@@ -1,7 +1,7 @@
 # IRIS — ERP pour métiers techniques
 
 **Propriété logicielle** : propriété exclusive de Nelson Cabral (OrizonLab), tous droits réservés ([LICENSE](LICENSE))\
-**Repo** : https://github.com/OrizonLab/iris (anciennement `Noxia-Groupe/iris`, dont les liens redirigent)\
+**Repo** : https://github.com/OrizonLab/iris
 **Déploiement** : une instance Iris dédiée par société cliente, avec sa propre base PostgreSQL
 
 ## Configuration d’une instance
