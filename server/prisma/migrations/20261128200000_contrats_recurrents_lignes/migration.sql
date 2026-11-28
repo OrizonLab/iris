@@ -47,7 +47,7 @@ ALTER TABLE "ContratRecurrentLigne" ADD CONSTRAINT "ContratRecurrentLigne_unite_
   CHECK ("unite" IS NULL OR (char_length("unite") BETWEEN 1 AND 40 AND "unite" = btrim("unite")));
 ALTER TABLE "ContratRecurrentLigne" ADD CONSTRAINT "ContratRecurrentLigne_catalogue_check"
   CHECK (("catalogueFamille" IS NULL AND "catalogueId" IS NULL)
-    OR ("catalogueFamille" IN ('prestations', 'articles', 'equipements') AND "catalogueId" IS NOT NULL));
+    OR ("catalogueFamille" IS NOT NULL AND "catalogueFamille" IN ('prestations', 'articles', 'equipements') AND "catalogueId" IS NOT NULL));
 ALTER TABLE "ContratRecurrentLigne" ADD CONSTRAINT "ContratRecurrentLigne_dates_check"
   CHECK ("dateDebut" = date_trunc('day', "dateDebut")
     AND ("dateFin" IS NULL OR ("dateFin" = date_trunc('day', "dateFin") AND "dateFin" >= "dateDebut" - interval '1 day')));

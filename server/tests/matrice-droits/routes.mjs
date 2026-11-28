@@ -117,6 +117,13 @@ export const ROUTES_SESSION = {
   'PATCH /api/contrats-recurrents/:id/statut': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/rattachement': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/detachement': A('contrat-recurrent'),
+  // Lignes de prix (lot (k), K-1a-2 ; « Lignes d'un contrat actif : oui » et réponse 10 « A » du 28-11-2026) : même garde.
+  // Écritures (a) : un corps vide est refusé (400 du motif) avant toute lecture, même sur un contrat ou une ligne
+  // inexistants. La clôture d'une ligne prend le couple contrat récurrent et ligne (famille ligne-contrat-recurrent de
+  // donnees.mjs, comme les coûts SAV). Aucune n'est marquée validation-avant-droit : le gestionnaire ne fait aucun
+  // contrôle de droit ni de périmètre après la garde. Leurs réponses sont éprouvées par contrats-recurrents-lignes.test.mjs.
+  'POST /api/contrats-recurrents/:id/lignes': A('contrat-recurrent'),
+  'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture': A('ligne-contrat-recurrent'),
   // --- Interventions SAV ---
   'POST /api/interventions': A(),
   'GET /api/interventions': L(),

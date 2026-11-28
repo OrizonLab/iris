@@ -486,6 +486,12 @@ AC | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « 
 AC | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -1214,6 +1220,12 @@ AD | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « 
 AD | POST /api/contrats-recurrents | — | défaut | 400
 AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
 AD | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+AD | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
+AD | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
+AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
+AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 400
+AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 400
+AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 AD | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 AD | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -1942,6 +1954,12 @@ AD-COM | POST /api/contrats-maintenance/generation-visites | — | défaut | 409
 AD-COM | POST /api/contrats-recurrents | — | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 AD-COM | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -2323,6 +2341,8 @@ ANONYME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant |
 ANONYME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Authentification requise »
@@ -2872,6 +2892,12 @@ AT | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « 
 AT | POST /api/contrats-recurrents | — | défaut | 400
 AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
 AT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+AT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
+AT | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
+AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
+AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 400
+AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 400
+AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 AT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 AT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 AT | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -3600,6 +3626,12 @@ COM | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 «
 COM | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -4328,6 +4360,12 @@ CPT | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 «
 CPT | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -5056,6 +5094,12 @@ CPT-FINANCE | POST /api/contrats-maintenance/generation-visites | — | défaut 
 CPT-FINANCE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -5784,6 +5828,12 @@ CT | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « 
 CT | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
@@ -6512,6 +6562,12 @@ CT-N1 | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 
 CT-N1 | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
@@ -7240,6 +7296,12 @@ DC | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « 
 DC | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -7621,6 +7683,8 @@ DESACTIVE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant
 DESACTIVE | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis/:id/acompte | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8170,6 +8234,12 @@ DIR | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 «
 DIR | POST /api/contrats-recurrents | — | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 DIR | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -8551,6 +8621,8 @@ JETON-INVALIDE | POST /api/contrats-maintenance/:id/generer-intervention | inexi
 JETON-INVALIDE | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9104,6 +9176,12 @@ RESP | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 �
 RESP | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
@@ -9832,6 +9910,12 @@ RESP-SANS-BRANCHE | POST /api/contrats-maintenance/generation-visites | — | d�
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
@@ -10560,6 +10644,12 @@ SA | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « 
 SA | POST /api/contrats-recurrents | — | défaut | 400
 SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
 SA | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+SA | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
+SA | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
+SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
+SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 400
+SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 400
+SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 SA | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 SA | POST /api/devis | — | défaut | 400 validation-avant-droit
@@ -10941,6 +11031,8 @@ SUPPRIME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant 
 SUPPRIME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -11143,6 +11235,8 @@ SYSTEME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant |
 SYSTEME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -11692,6 +11786,12 @@ TECH | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 �
 TECH | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
@@ -12420,6 +12520,12 @@ TECH-SANS-FICHE | POST /api/contrats-maintenance/generation-visites | — | déf
 TECH-SANS-FICHE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »

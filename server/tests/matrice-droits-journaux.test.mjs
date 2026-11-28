@@ -710,6 +710,10 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'PATCH /api/contrats-recurrents/:id/statut', 'contrat-recurrent-actif', 'défaut, corps statut=ANNULE et motif', () => ({ statut: 'ANNULE', motif: motif('annulation') }));
         ajouter(compte, 'POST /api/contrats-recurrents/:id/rattachement', 'contrat-recurrent-actif', 'défaut, corps contrat-actif et motif', () => ({ contratMaintenanceId: id('contrat', 'contrat-actif'), motif: motif('rattachement') }));
         ajouter(compte, 'POST /api/contrats-recurrents/:id/detachement', 'contrat-recurrent-rattache', 'défaut, corps motif', () => ({ motif: motif('détachement') }));
+        // Lignes de prix (lot K-1a-2 ; « Lignes d'un contrat actif : oui ») : entrées AJOUT_LIGNE et CLOTURE_LIGNE au journal
+        // du contrat récurrent (cible CONTRAT_RECURRENT), mêmes corps que la matrice des modifications.
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/lignes', 'contrat-recurrent-actif', 'défaut, corps ligne libre et motif', () => ({ designation: 'TEST Ligne ajoutée par la matrice des journaux', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, periodePrix: 'MOIS', tauxTva: 20, dateDebut: d.aujourdhui, motif: motif('ajout d’une ligne') }));
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture', 'ligne-contrat-recurrent-ouverte', 'défaut, corps date de fin et motif', () => ({ dateFin: d.aujourdhui, motif: motif('clôture d’une ligne') }));
       }
 
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est

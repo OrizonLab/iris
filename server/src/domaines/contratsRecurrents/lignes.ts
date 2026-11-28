@@ -51,11 +51,12 @@ export function lireLigne(valeur: unknown): LigneSaisie {
   if (prixUnitaireHt === null || prixUnitaireHt > PLAFOND_MONTANT) refuser('Le prix unitaire HT d’une ligne doit être un montant positif ou nul, deux décimales au plus.');
   const periodePrix = String(item.periodePrix ?? '');
   if (!(PERIODES_PRIX as readonly string[]).includes(periodePrix)) refuser('Indiquez si le prix de la ligne est par mois ou par an.');
-  if (item.tauxTva === undefined || item.tauxTva === null || item.tauxTva === '') refuser('Indiquez le taux de TVA de la ligne.');
+  const vide = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+  if (vide(item.tauxTva)) refuser('Indiquez le taux de TVA de la ligne.');
   const tauxTva = nombreDecimalNonNegatif(item.tauxTva, 3, true);
   if (tauxTva === null || !estTauxTvaFrancais(tauxTva)) refuser(REFUS_TAUX_TVA);
   let unite: string | null = null;
-  if (item.unite !== undefined && item.unite !== null && item.unite !== '') {
+  if (!vide(item.unite)) {
     unite = texteSansControle(item.unite, 1, 40) ?? refuser('L’unité d’une ligne contient au plus 40 caractères, sans caractère de contrôle.');
   }
   const dateDebut = dateIsoStricte(item.dateDebut) ?? refuser('La date de début d’une ligne doit être valide au format JJ-MM-AAAA.');

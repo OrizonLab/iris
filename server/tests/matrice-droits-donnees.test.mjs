@@ -431,7 +431,9 @@ if (!TEST_DATABASE_URL) {
       for (const { cibles } of Object.values(FAMILLES)) {
         for (const cible of cibles) {
           if (cible.nom === INEXISTANT || cible.nom === 'heures-tech-sous-intervention-autre') continue;
-          registre.ajouter(cible.ids.coutId ?? cible.ids.id, RENOMMES[cible.nom] ?? cible.nom);
+          // Couple d'un parent et d'un objet (coût SAV, ligne de prix d'un contrat récurrent, lot K-1a-2) : la cible nomme
+          // l'objet, non son parent, qui garde son propre nom.
+          registre.ajouter(cible.ids.coutId ?? cible.ids.ligneId ?? cible.ids.id, RENOMMES[cible.nom] ?? cible.nom);
         }
       }
       for (const cible of CIBLES_COMPLEMENTAIRES.intervention) registre.ajouter(cible.ids.id, cible.nom);

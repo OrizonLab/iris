@@ -401,6 +401,10 @@ AD | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type
 AD | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut, corps date de fin et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
+AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -718,6 +722,10 @@ AD-COM | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps 
 AD-COM | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut, corps date de fin et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD-COM | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD-COM | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -993,6 +1001,10 @@ AT | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type
 AT | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut, corps date de fin et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
+AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
@@ -2406,6 +2418,10 @@ DIR | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps typ
 DIR | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut, corps date de fin et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
+DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 DIR | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 DIR | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -3180,6 +3196,10 @@ SA | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type
 SA | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-contrat-recurrent | défaut, corps date de fin et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
+SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 SA | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 SA | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
