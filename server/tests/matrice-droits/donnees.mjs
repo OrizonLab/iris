@@ -167,6 +167,15 @@ export const FAMILLES = {
       C(INEXISTANT, 'identifiant absent'),
     ],
   },
+  // Registre des contrats récurrents (lot (k), K-1a-1) : un contrat actif, sans contrat de maintenance rattaché (le
+  // rattachement de contrat-actif s'y joue avec un corps valide, matrice des modifications).
+  'contrat-recurrent': {
+    libelle: 'contrat récurrent',
+    cibles: [
+      C('contrat-recurrent-actif', 'contrat récurrent actif de client-actif (abonnement), sans contrat de maintenance rattaché'),
+      C(INEXISTANT, 'identifiant absent'),
+    ],
+  },
   compte: {
     libelle: 'compte',
     cibles: [
@@ -469,6 +478,13 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   const contrat = await api(SA, 'POST', '/api/contrats-maintenance', { clientId: clientActif.id, titre: 'TEST Contrat matrice', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: ilYADeuxMois }, 201);
   const visite = await api(SA, 'POST', `/api/contrats-maintenance/${contrat.id}/generer-intervention`, {}, 201);
   fixer('contrat', 'contrat-actif', { id: contrat.id });
+  // Contrat récurrent (lot (k), K-1a-1) : abonnement actif de client-actif, mensuel, à échoir, engagé 12 mois sans
+  // reconduction tacite, sans contrat de maintenance rattaché.
+  const contratRecurrent = await api(SA, 'POST', '/api/contrats-recurrents', {
+    clientId: clientActif.id, type: 'ABONNEMENT', libelle: 'TEST Abonnement matrice', dateDebut: ilYAUnMois,
+    periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: false,
+  }, 201);
+  fixer('contrat-recurrent', 'contrat-recurrent-actif', { id: contratRecurrent.id });
 
   for (const [nom, intervention] of [
     ['intervention-affectee-tech', affecteeTech], ['curative-sans-chantier-branche', sansChantierBranche], ['intervention-creee-ct', creeeCt],
@@ -608,6 +624,8 @@ async function verifierFaits({ prisma, comptes, donnees, ids, intervenants }) {
   assert.equal((await intervention('intervention-creee-ct')).createdById, comptes.CT.id, 'intervention-creee-ct créée par CT');
   const visite = await intervention('visite-contrat');
   assert.deepEqual({ statut: visite.statut, contrat: visite.contratMaintenanceId }, { statut: 'A_PLANIFIER', contrat: ids('contrat', 'contrat-actif').id }, 'faits de visite-contrat');
+  const recurrent = await prisma.contratRecurrent.findUniqueOrThrow({ where: { id: ids('contrat-recurrent', 'contrat-recurrent-actif').id }, select: { statut: true, clientId: true, createdById: true, contratMaintenance: { select: { id: true } } } });
+  assert.deepEqual(recurrent, { statut: 'ACTIF', clientId: ids('client', 'client-actif').id, createdById: comptes.SA.id, contratMaintenance: null }, 'faits de contrat-recurrent-actif');
   const signature = await prisma.interventionSignature.count({ where: { rapportId: ids('compte-rendu', 'rapport-signe').id } });
   assert.equal(signature, 1, 'rapport-signe signé');
   assert.equal(await prisma.interventionSignature.count({ where: { rapportId: ids('compte-rendu', 'rapport-non-signe').id } }), 0, 'rapport-non-signe non signé');

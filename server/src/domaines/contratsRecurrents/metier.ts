@@ -57,50 +57,111 @@ export function lireDateSignature(value: unknown): string | null {
   return date;
 }
 
+type Bornes = { engagementMinMois: number; engagementMaxMois: number };
+const REFUS_PERIODICITE = 'Choisissez la périodicité de facturation : mensuelle, trimestrielle, semestrielle ou annuelle.';
+const REFUS_TERME = 'Choisissez le terme de facturation : à échoir ou échu.';
+const REFUS_RECONDUCTION_EXIGEE = 'Avec un engagement, choisissez la reconduction tacite : oui ou non.';
+const REFUS_RECONDUCTION_SANS_ENGAGEMENT = 'Un contrat sans engagement court jusqu’à sa résiliation : il n’a pas de reconduction tacite.';
+
+function lirePeriodicite(value: unknown): number {
+  const periodicite = entier(value);
+  if (!(PERIODICITES_FACTURATION_MOIS as readonly number[]).includes(periodicite)) throw new SaisieContratRecurrentInvalide(REFUS_PERIODICITE);
+  return periodicite;
+}
+function lireTerme(value: unknown): string {
+  const terme = String(value ?? '');
+  if (!(TERMES_CONTRAT_RECURRENT as readonly string[]).includes(terme)) throw new SaisieContratRecurrentInvalide(REFUS_TERME);
+  return terme;
+}
+// Durée d'engagement : null pour « sans engagement », sinon un entier entre les bornes de la société.
+function lireDureeEngagement(value: unknown, bornes: Bornes): number | null {
+  if (value === null) return null;
+  const duree = entier(value);
+  if (!Number.isInteger(duree) || duree < bornes.engagementMinMois || duree > bornes.engagementMaxMois) {
+    throw new SaisieContratRecurrentInvalide(`La durée d’engagement doit être un nombre entier de mois entre ${bornes.engagementMinMois} et ${bornes.engagementMaxMois}, ou aucune pour un contrat sans engagement.`);
+  }
+  return duree;
+}
+
 // Saisie de la création. Aucune valeur par défaut (réponse de Nelson du 28-11-2026, « pas de valeurs par
 // defaut ») : la périodicité, le terme et la durée d'engagement sont exigés ; une durée vide (null) dit
 // « sans engagement », et doit être écrite. Avec un engagement, la reconduction tacite est choisie (oui ou
 // non) ; sans engagement, le contrat court jusqu'à sa résiliation et n'en a pas (réponse du 28-11-2026 à la
 // question 7). Les bornes de l'engagement viennent des paramètres de la société.
-export function lireSaisieCreation(body: Record<string, unknown>, bornes: { engagementMinMois: number; engagementMaxMois: number }) {
+export function lireSaisieCreation(body: Record<string, unknown>, bornes: Bornes) {
   const type = String(body.type ?? '');
   if (!(TYPES_CONTRAT_RECURRENT as readonly string[]).includes(type)) throw new SaisieContratRecurrentInvalide('Le type du contrat doit être « Abonnement » ou « Maintenance ».');
   const libelle = lireLibelle(body.libelle);
   const dateDebut = dateIsoStricte(body.dateDebut);
   if (!dateDebut) throw new SaisieContratRecurrentInvalide('La date de début doit être valide au format JJ-MM-AAAA.');
   const dateSignature = lireDateSignature(body.dateSignature);
-  const periodiciteFacturationMois = entier(body.periodiciteFacturationMois);
-  if (!(PERIODICITES_FACTURATION_MOIS as readonly number[]).includes(periodiciteFacturationMois)) {
-    throw new SaisieContratRecurrentInvalide('Choisissez la périodicité de facturation : mensuelle, trimestrielle, semestrielle ou annuelle.');
-  }
-  const terme = String(body.terme ?? '');
-  if (!(TERMES_CONTRAT_RECURRENT as readonly string[]).includes(terme)) throw new SaisieContratRecurrentInvalide('Choisissez le terme de facturation : à échoir ou échu.');
+  const periodiciteFacturationMois = lirePeriodicite(body.periodiciteFacturationMois);
+  const terme = lireTerme(body.terme);
   if (!aLaCle(body, 'dureeEngagementMois')) throw new SaisieContratRecurrentInvalide('Indiquez la durée d’engagement, ou aucune pour un contrat sans engagement.');
-  let dureeEngagementMois: number | null = null;
+  const dureeEngagementMois = lireDureeEngagement(body.dureeEngagementMois, bornes);
   let reconductionTacite: boolean | null = null;
-  if (body.dureeEngagementMois !== null) {
-    dureeEngagementMois = entier(body.dureeEngagementMois);
-    if (!Number.isInteger(dureeEngagementMois) || dureeEngagementMois < bornes.engagementMinMois || dureeEngagementMois > bornes.engagementMaxMois) {
-      throw new SaisieContratRecurrentInvalide(`La durée d’engagement doit être un nombre entier de mois entre ${bornes.engagementMinMois} et ${bornes.engagementMaxMois}, ou aucune pour un contrat sans engagement.`);
-    }
-    if (typeof body.reconductionTacite !== 'boolean') throw new SaisieContratRecurrentInvalide('Avec un engagement, choisissez la reconduction tacite : oui ou non.');
+  if (dureeEngagementMois !== null) {
+    if (typeof body.reconductionTacite !== 'boolean') throw new SaisieContratRecurrentInvalide(REFUS_RECONDUCTION_EXIGEE);
     reconductionTacite = body.reconductionTacite;
   } else if (body.reconductionTacite !== undefined && body.reconductionTacite !== null) {
-    throw new SaisieContratRecurrentInvalide('Un contrat sans engagement court jusqu’à sa résiliation : il n’a pas de reconduction tacite.');
+    throw new SaisieContratRecurrentInvalide(REFUS_RECONDUCTION_SANS_ENGAGEMENT);
   }
   return { type, libelle, dateDebut, dateSignature, periodiciteFacturationMois, terme, dureeEngagementMois, reconductionTacite };
 }
 
 // Ce qui reste figé après la création (déclencheur contrat_recurrent_fige) : une demande qui le touche est
 // refusée en clair, plutôt qu'ignorée.
-export const CHAMPS_FIGES = ['clientId', 'type', 'dateDebut', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite'] as const;
+export const CHAMPS_FIGES = ['clientId', 'type', 'dateDebut'] as const;
 
-// Modification : le libellé et la date de signature seulement.
-export function lireModification(body: Record<string, unknown>) {
-  const donnees: { libelle?: string; dateSignature?: string | null } = {};
+// Modification : libellé, date de signature et options de facturation (réponse de Nelson du 28-11-2026 à la
+// question 12, « A » : modifiables, avec un motif, tant qu'aucune facture n'est émise sur le contrat). Seuls
+// les champs envoyés changent ; l'engagement et la reconduction restent cohérents avec l'état résultant :
+// passer à « sans engagement » retire la reconduction (elle n'a plus d'objet), passer d'aucun engagement à
+// un engagement exige de la choisir, et la choisir sans engagement est refusé. Aucune valeur par défaut.
+export function lireModification(body: Record<string, unknown>, actuel: { dureeEngagementMois: number | null; reconductionTacite: boolean | null }, bornes: Bornes) {
+  const donnees: {
+    libelle?: string; dateSignature?: string | null; periodiciteFacturationMois?: number; terme?: string;
+    dureeEngagementMois?: number | null; reconductionTacite?: boolean | null;
+  } = {};
   if (aLaCle(body, 'libelle')) donnees.libelle = lireLibelle(body.libelle);
   if (aLaCle(body, 'dateSignature')) donnees.dateSignature = lireDateSignature(body.dateSignature);
+  if (aLaCle(body, 'periodiciteFacturationMois')) donnees.periodiciteFacturationMois = lirePeriodicite(body.periodiciteFacturationMois);
+  if (aLaCle(body, 'terme')) donnees.terme = lireTerme(body.terme);
+  const engagementEnvoye = aLaCle(body, 'dureeEngagementMois');
+  const reconductionEnvoyee = aLaCle(body, 'reconductionTacite');
+  if (engagementEnvoye || reconductionEnvoyee) {
+    const duree = engagementEnvoye ? lireDureeEngagement(body.dureeEngagementMois, bornes) : actuel.dureeEngagementMois;
+    if (duree === null) {
+      if (reconductionEnvoyee && body.reconductionTacite !== null) throw new SaisieContratRecurrentInvalide(REFUS_RECONDUCTION_SANS_ENGAGEMENT);
+      donnees.dureeEngagementMois = null;
+      donnees.reconductionTacite = null;
+    } else {
+      let reconduction: boolean | null;
+      if (reconductionEnvoyee) {
+        if (typeof body.reconductionTacite !== 'boolean') throw new SaisieContratRecurrentInvalide(REFUS_RECONDUCTION_EXIGEE);
+        reconduction = body.reconductionTacite;
+      } else {
+        reconduction = actuel.reconductionTacite;
+        if (reconduction === null) throw new SaisieContratRecurrentInvalide(REFUS_RECONDUCTION_EXIGEE);
+      }
+      donnees.dureeEngagementMois = duree;
+      donnees.reconductionTacite = reconduction;
+    }
+  }
   return donnees;
+}
+
+// Vrai si la modification ne change rien au contrat (champ par champ ; dates seules comparées en ISO).
+export function modificationSansEffet(
+  donnees: ReturnType<typeof lireModification>,
+  contrat: { libelle: string; dateSignature: Date | null; periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null; reconductionTacite: boolean | null },
+): boolean {
+  return (donnees.libelle === undefined || donnees.libelle === contrat.libelle)
+    && (donnees.dateSignature === undefined || donnees.dateSignature === (contrat.dateSignature?.toISOString() ?? null))
+    && (donnees.periodiciteFacturationMois === undefined || donnees.periodiciteFacturationMois === contrat.periodiciteFacturationMois)
+    && (donnees.terme === undefined || donnees.terme === contrat.terme)
+    && (donnees.dureeEngagementMois === undefined || donnees.dureeEngagementMois === contrat.dureeEngagementMois)
+    && (donnees.reconductionTacite === undefined || donnees.reconductionTacite === contrat.reconductionTacite);
 }
 
 export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE';

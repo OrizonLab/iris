@@ -76,7 +76,7 @@ GET /api/contrats-maintenance/:id/marge requireAuth#07b983da0ce5 > requireAdmin#
 GET /api/contrats-maintenance/:id/document.pdf requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > imprimerContrat#66662fc8c94e
 GET /api/contrats-maintenance/:id/envois requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > lireEnvoisContrat#c5e2c38e52c5
 POST /api/contrats-maintenance/:id/envois requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > envoyerContrat#aa51e57bc40f
-POST /api/contrats-maintenance requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#cb003fe48a0c
+POST /api/contrats-maintenance requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > <anonymous>#cb003fe48a0c
 PATCH /api/contrats-maintenance/:id requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#d207d7ce9fc0
 PATCH /api/contrats-maintenance/:id/statut requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > <anonymous>#288570ca26c3
 POST /api/contrats-maintenance/:id/avancer-echeance requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > <anonymous>#6c7a62204870
@@ -85,8 +85,8 @@ GET /api/contrats-recurrents requireAuth#07b983da0ce5 > requireGestionContratsRe
 GET /api/contrats-recurrents/:id requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#ad063d8953ab
 GET /api/contrats-recurrents/:id/journal-saisies requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#e524e4339e28
 POST /api/contrats-recurrents requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#ed11c40192de
-PATCH /api/contrats-recurrents/:id requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#0f9404d4bb72
-PATCH /api/contrats-recurrents/:id/statut requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#73f133c09fd8
+PATCH /api/contrats-recurrents/:id requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#acf0f1ffd7e4
+PATCH /api/contrats-recurrents/:id/statut requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#9a45b8832682
 POST /api/contrats-recurrents/:id/rattachement requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#06b2250e1a51
 POST /api/contrats-recurrents/:id/detachement requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#746160291cd1
 POST /api/interventions requireAuth#07b983da0ce5 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed

@@ -134,6 +134,16 @@ const ROUTES_COMME_AD_AT2A = [
   'POST /api/contrats-maintenance/:id/generer-intervention',
 ];
 for (const route of ROUTES_COMME_AD_AT2A) ROUTES_COMME_AD.add(route);
+// Lot (k), K-1a-1 (réponses de Nelson du 28-11-2026 : « l'assistante technique doit avoir acces au registre », puis, à
+// 16:58:14 UTC, « 10.A » et « 13. Oui ») : le registre des contrats récurrents, consulté et géré comme l'administration
+// (requireGestionContratsRecurrents), et la création hors devis d'un contrat de maintenance (requireGestionContrats ; la
+// couverture reste à l'administration).
+const ROUTES_COMME_AD_K1A = [
+  'GET /api/contrats-recurrents', 'GET /api/contrats-recurrents/:id', 'GET /api/contrats-recurrents/:id/journal-saisies', 'POST /api/contrats-recurrents',
+  'PATCH /api/contrats-recurrents/:id', 'PATCH /api/contrats-recurrents/:id/statut', 'POST /api/contrats-recurrents/:id/rattachement',
+  'POST /api/contrats-recurrents/:id/detachement', 'POST /api/contrats-maintenance',
+];
+for (const route of ROUTES_COMME_AD_K1A) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];
@@ -187,12 +197,12 @@ const REFUS = {
   'GET /api/stats/fournisseurs': REFUS_TRAVAUX,
   'GET /api/stats/intervenants': REFUS_TRAVAUX,
   'GET /api/stats/types-chantiers': REFUS_TRAVAUX,
-  // AT-2a, restés à l'administration (requireAdmin) : acompte et annulation d'un devis (cadrage, « Devis ») ; création hors
-  // devis et couverture d'un contrat, réglage de l'anticipation (C1, choix par défaut, à confirmer) ; écriture du parc et
-  // routes du catalogue (C2, choix par défaut, à confirmer).
+  // AT-2a, restés à l'administration (requireAdmin) : acompte et annulation d'un devis (cadrage, « Devis ») ; couverture d'un
+  // contrat, réglage de l'anticipation (C1, choix par défaut, à confirmer) ; écriture du parc et routes du catalogue (C2,
+  // choix par défaut, à confirmer). La création hors devis d'un contrat lui est ouverte depuis le lot K-1a-1 (réponse de
+  // Nelson du 28-11-2026, « 13. Oui » : ROUTES_COMME_AD_K1A).
   'POST /api/devis/:id/acompte': REFUS_ADMINISTRATION,
   'POST /api/devis/:id/annulation': REFUS_ADMINISTRATION,
-  'POST /api/contrats-maintenance': REFUS_ADMINISTRATION,
   'PATCH /api/contrats-maintenance/:id': REFUS_ADMINISTRATION,
   'PUT /api/parametres': REFUS_ADMINISTRATION,
   'POST /api/clients/:clientId/equipements': REFUS_ADMINISTRATION,
@@ -555,10 +565,11 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     assert.match(ligne('PATCH /api/users/:id/est-commercial', 'inexistant'), /^403 « Accès réservé aux administrateurs »/);
     // Factures : fermées en AT-1, ouvertes par AT-3 pour les pièces de son poste (test « AT-3 » plus bas) : la liste lui répond
     // 200 et la création passe la garde (400 du corps vide). La liste des contrats et les devis, fermés en AT-1, s'ouvrent avec
-    // AT-2a (test suivant) ; la création d'un contrat hors devis reste à l'administration.
+    // AT-2a (test suivant) ; la création d'un contrat hors devis, restée à l'administration jusque-là, s'ouvre avec le lot
+    // K-1a-1 (réponse de Nelson du 28-11-2026, « 13. Oui ») : elle passe la garde (400 du corps vide).
     assert.equal(ligne('GET /api/factures'), '200');
     assert.equal(ligne('POST /api/factures'), '400');
-    assert.match(ligne('POST /api/contrats-maintenance'), /^403 « Accès réservé aux administrateurs »/);
+    assert.equal(ligne('POST /api/contrats-maintenance'), '400');
     // Module Planning coupé : fermé à AT comme aux autres comptes.
     assert.match(ligne('GET /api/planning/events', '—', 'planningActif=non'), /^403 PLANNING_DESACTIVE/);
   });
@@ -589,9 +600,11 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     assert.equal(ligne('GET /api/contrats-maintenance/:id/document.pdf', 'contrat-actif'), '200');
     assert.equal(ligne('GET /api/clients/:clientId/equipements', 'client-actif'), '200');
     assert.match(ligne('POST /api/contrats-maintenance/generation-visites'), /^409 « La génération automatique des visites est désactivée/, 'passage manuel admis, réglage vide');
-    // Refus restés à l'administration, message exact (choix par défaut, à confirmer, sauf l'acompte et l'annulation).
+    // Refus restés à l'administration, message exact (choix par défaut, à confirmer, sauf l'acompte et l'annulation). La
+    // création hors devis d'un contrat n'en est plus depuis le lot K-1a-1 (réponse de Nelson du 28-11-2026, « 13. Oui » ; test
+    // « K-1a-1 » plus bas).
     for (const [route, cible] of [
-      ['POST /api/devis/:id/acompte', 'devis-signe'], ['POST /api/devis/:id/annulation', 'devis-signe'], ['POST /api/contrats-maintenance'], ['PATCH /api/contrats-maintenance/:id', 'contrat-actif'],
+      ['POST /api/devis/:id/acompte', 'devis-signe'], ['POST /api/devis/:id/annulation', 'devis-signe'], ['PATCH /api/contrats-maintenance/:id', 'contrat-actif'],
       ['PUT /api/parametres'], ['POST /api/clients/:clientId/equipements', 'client-actif'], ['POST /api/clients/:clientId/equipements/:id/archiver', 'inexistant'],
       ['GET /api/catalogue/:family', 'family=prestations'], ['POST /api/catalogue/:family', 'family=prestations'], ['PUT /api/catalogue/:family/:id', 'prestation-catalogue'], ['DELETE /api/catalogue/:family/:id', 'inexistant'],
     ]) assert.equal(ligne(route, cible), `403 « ${REFUS_ADMINISTRATION} »`, `${route} ${cible ?? ''}`);
@@ -608,6 +621,43 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
       else if (['CT', 'CT-N1', 'RESP', 'RESP-SANS-BRANCHE', 'TECH', 'TECH-SANS-FICHE', 'COM', 'DC', 'AC', 'CPT', 'CPT-FINANCE'].includes(compte)) assert.match(reponse, new RegExp(`^403 « ${REFUS_GESTION} »( inchangé)?$`), `${compte} ${route}`);
     }
     for (const compte of ['CT', 'COM', 'AC', 'AT', 'AD']) for (const route of ROUTES_GARDEES) assert.ok(vues.has(`${compte} ${route}`), `${compte} ${route} : jouée`);
+  });
+
+  // Lot (k), K-1a-1 (réponses de Nelson du 28-11-2026 : « l'assistante technique doit avoir acces au registre » ; à 16:58:14 UTC,
+  // « 10.A » et « 13. Oui ») : le registre des contrats récurrents et la création hors devis d'un contrat de maintenance, lus
+  // dans les références des entrées et des écritures. AT y entre comme l'administration, et y écrit à son nom ; chaque autre
+  // compte hors administration reçoit le refus de la garde, au message exact ; la couverture d'un contrat reste à
+  // l'administration.
+  test('entrees.txt et ecritures-modifications.txt : registre des contrats récurrents (huit routes) et création hors devis d’un contrat de maintenance ouverts à AT comme à l’administration, refusés aux autres comptes au message de la garde ; couverture restée à l’administration', () => {
+    const at = lignesDe('entrees.txt', 'AT');
+    const ligne = (route, cible = '—') => at.get([route, cible, 'défaut'].join(SEPARATEUR));
+    assert.equal(ligne('GET /api/contrats-recurrents'), '200');
+    assert.equal(ligne('GET /api/contrats-recurrents/:id', 'contrat-recurrent-actif'), '200');
+    assert.equal(ligne('GET /api/contrats-recurrents/:id/journal-saisies', 'contrat-recurrent-actif'), '200');
+    assert.equal(ligne('GET /api/contrats-recurrents/:id', 'inexistant'), '404 « Contrat récurrent introuvable. »');
+    for (const [route, cible] of [['POST /api/contrats-recurrents'], ['PATCH /api/contrats-recurrents/:id', 'contrat-recurrent-actif'], ['PATCH /api/contrats-recurrents/:id/statut', 'contrat-recurrent-actif'],
+      ['POST /api/contrats-recurrents/:id/rattachement', 'contrat-recurrent-actif'], ['POST /api/contrats-recurrents/:id/detachement', 'contrat-recurrent-actif'], ['POST /api/contrats-maintenance']]) {
+      assert.equal(ligne(route, cible), '400', `${route} ${cible ?? ''} : la garde passe, corps vide refusé`);
+    }
+    assert.equal(ligne('PATCH /api/contrats-maintenance/:id', 'contrat-actif'), `403 « ${REFUS_ADMINISTRATION} »`, 'couverture restée à l’administration');
+    const cles = lire('entrees.txt').map((l) => l.split(SEPARATEUR));
+    const vues = new Set();
+    for (const [compte, route, , contexte, reponse] of cles) {
+      if (!ROUTES_COMME_AD_K1A.includes(route) || contexte !== 'défaut') continue;
+      vues.add(`${compte} ${route}`);
+      if (['SA', 'AD', 'AD-COM', 'DIR', 'AT'].includes(compte)) assert.doesNotMatch(reponse, /^40[13]/, `${compte} ${route} : ${reponse}`);
+      else if (['CT', 'CT-N1', 'RESP', 'RESP-SANS-BRANCHE', 'TECH', 'TECH-SANS-FICHE', 'COM', 'DC', 'AC', 'CPT', 'CPT-FINANCE'].includes(compte)) assert.match(reponse, new RegExp(`^403 « ${REFUS_GESTION} »$`), `${compte} ${route}`);
+      else assert.match(reponse, /^401 /, `${compte} ${route} : refus à l’authentification`);
+    }
+    for (const compte of ['CT', 'TECH', 'COM', 'AC', 'CPT', 'AT', 'AD', 'DIR']) for (const route of ROUTES_COMME_AD_K1A) assert.ok(vues.has(`${compte} ${route}`), `${compte} ${route} : jouée`);
+    // Écritures réelles : AT écrit, à son nom, ce qu'écrit l'administration.
+    const ecritures = lignesDe('ecritures-modifications.txt', 'AT');
+    const ad = lignesDe('ecritures-modifications.txt', 'AD');
+    const casK1a = [...ecritures.keys()].filter((cle) => ROUTES_COMME_AD_K1A.includes(cle.split(SEPARATEUR)[0]));
+    assert.ok(casK1a.length >= 10, `cas d’AT sur les routes du lot : ${casK1a.length}`);
+    for (const cle of casK1a) assert.equal(ecritures.get(cle), ad.get(cle), `${cle} : AT comme AD`);
+    assert.match(ecritures.get(['POST /api/contrats-maintenance', 'clientId=client-actif', 'défaut, corps titre, périodicité, durée et début'].join(SEPARATEUR)), /^201 écrit \(ContratMaintenance,JournalSaisieChantier\)$/);
+    assert.match(ecritures.get(['POST /api/contrats-recurrents/:id/detachement', 'contrat-recurrent-rattache', 'défaut, corps motif'].join(SEPARATEUR)), /^200 écrit \(ContratMaintenance,JournalSaisieChantier\)$/);
   });
 
   // PR AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, R1 et C1) : ouvertures et refus

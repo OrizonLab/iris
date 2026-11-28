@@ -51,11 +51,12 @@ ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_dates_check"
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_libelle_check"
   CHECK (char_length("libelle") BETWEEN 3 AND 200 AND "libelle" = btrim("libelle"));
 
--- Le contrat naît actif ; terminé et annulé sont terminaux : il ne se modifie plus. Son client, son
--- type, sa date de début et ses options de facturation sont figés dès la création (choix par défaut, le
--- plus restrictif, à confirmer) ; seuls le libellé, la date de signature et le statut changent. Seule
--- une suppression reste possible, que l'application n'offre pas ; le nettoyage d'une base jetable de
--- test en a besoin.
+-- Le contrat naît actif ; terminé et annulé sont terminaux : il ne se modifie plus. Son client et sa
+-- date de début sont figés dès la création (principe de la proposition du lot (k)), comme son type
+-- (confirmé par Nelson le 28-11-2026) ; ses options de facturation se modifient tant qu'aucune
+-- facture n'est émise sur le contrat (réponse de Nelson du 28-11-2026 à la question 12, « A » ; aucune
+-- facture n'existe dans ce sous-lot). Seule une suppression reste possible, que l'application n'offre
+-- pas ; le nettoyage d'une base jetable de test en a besoin.
 CREATE FUNCTION figer_contrat_recurrent() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD."statut" IN ('TERMINE', 'ANNULE') THEN
@@ -65,13 +66,9 @@ BEGIN
      OR NEW."clientId" IS DISTINCT FROM OLD."clientId"
      OR NEW."type" IS DISTINCT FROM OLD."type"
      OR NEW."dateDebut" IS DISTINCT FROM OLD."dateDebut"
-     OR NEW."periodiciteFacturationMois" IS DISTINCT FROM OLD."periodiciteFacturationMois"
-     OR NEW."terme" IS DISTINCT FROM OLD."terme"
-     OR NEW."dureeEngagementMois" IS DISTINCT FROM OLD."dureeEngagementMois"
-     OR NEW."reconductionTacite" IS DISTINCT FROM OLD."reconductionTacite"
      OR NEW."createdById" IS DISTINCT FROM OLD."createdById"
      OR NEW."createdAt" IS DISTINCT FROM OLD."createdAt" THEN
-    RAISE EXCEPTION 'Contrat récurrent : le client, le type, la date de début et les options de facturation sont figés.';
+    RAISE EXCEPTION 'Contrat récurrent : le client, le type et la date de début sont figés.';
   END IF;
   RETURN NEW;
 END $$;

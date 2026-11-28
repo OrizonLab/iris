@@ -102,6 +102,21 @@ export const ROUTES_SESSION = {
   'PATCH /api/contrats-maintenance/:id/statut': A('contrat'),
   'POST /api/contrats-maintenance/:id/avancer-echeance': A('contrat'),
   'POST /api/contrats-maintenance/:id/generer-intervention': B('contrat'),
+  // --- Registre des contrats récurrents (lot (k), K-1a-1) ---
+  // Garde requireGestionContratsRecurrents (administration et assistante technique, réponse de Nelson du 28-11-2026,
+  // « l'assistante technique doit avoir acces au registre », et réponse 10 « A » de 16:58:14 UTC). Écritures (a) : un corps
+  // vide est refusé (400) avant toute écriture, même sur un contrat inexistant (création : type ; modification : aucun
+  // champ modifiable ; statut : statut invalide ; rattachement et détachement : motif). Aucune n'est marquée
+  // validation-avant-droit : le gestionnaire ne fait aucun contrôle de droit ni de périmètre après la garde. Leurs
+  // réponses sont éprouvées par contrats-recurrents.test.mjs.
+  'GET /api/contrats-recurrents': L(),
+  'GET /api/contrats-recurrents/:id': L('contrat-recurrent'),
+  'GET /api/contrats-recurrents/:id/journal-saisies': L('contrat-recurrent'),
+  'POST /api/contrats-recurrents': A(),
+  'PATCH /api/contrats-recurrents/:id': A('contrat-recurrent'),
+  'PATCH /api/contrats-recurrents/:id/statut': A('contrat-recurrent'),
+  'POST /api/contrats-recurrents/:id/rattachement': A('contrat-recurrent'),
+  'POST /api/contrats-recurrents/:id/detachement': A('contrat-recurrent'),
   // --- Interventions SAV ---
   'POST /api/interventions': A(),
   'GET /api/interventions': L(),

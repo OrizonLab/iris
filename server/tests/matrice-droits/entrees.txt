@@ -133,6 +133,11 @@ AC | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 
 AC | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/devis | — | défaut | 200
 AC | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AC | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -352,6 +357,10 @@ AC | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Acc�
 AC | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 AC | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 AC | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -467,13 +476,18 @@ AC | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Acc
 AC | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-AC | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/devis | — | défaut | 400 validation-avant-droit
 AC | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -847,6 +861,11 @@ AD | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 
 AD | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 200
 AD | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 AD | GET /api/contrats-maintenance/generation-visites | — | défaut | 200
+AD | GET /api/contrats-recurrents | — | défaut | 200
+AD | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 200
+AD | GET /api/contrats-recurrents/:id | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
+AD | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD | GET /api/devis | — | défaut | 200
 AD | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AD | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -1066,6 +1085,10 @@ AD | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 400
 AD | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 400
 AD | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 400
 AD | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 400
+AD | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 400
+AD | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
+AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
+AD | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 AD | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 AD | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 AD | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -1188,6 +1211,11 @@ AD | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 AD | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 AD | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
 AD | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
+AD | POST /api/contrats-recurrents | — | défaut | 400
+AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
+AD | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
+AD | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 AD | POST /api/devis | — | défaut | 400 validation-avant-droit
 AD | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 AD | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -1561,6 +1589,11 @@ AD-COM | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défau
 AD-COM | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 200
 AD-COM | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 AD-COM | GET /api/contrats-maintenance/generation-visites | — | défaut | 200
+AD-COM | GET /api/contrats-recurrents | — | défaut | 200
+AD-COM | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 200
+AD-COM | GET /api/contrats-recurrents/:id | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
+AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD-COM | GET /api/devis | — | défaut | 200
 AD-COM | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AD-COM | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -1780,6 +1813,10 @@ AD-COM | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 400
 AD-COM | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 400
 AD-COM | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 400
 AD-COM | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 400
+AD-COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 400
+AD-COM | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
+AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
+AD-COM | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 AD-COM | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -1902,6 +1939,11 @@ AD-COM | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 4
 AD-COM | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
 AD-COM | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
+AD-COM | POST /api/contrats-recurrents | — | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 AD-COM | POST /api/devis | — | défaut | 400 validation-avant-droit
 AD-COM | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 AD-COM | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -2182,6 +2224,9 @@ ANONYME | GET /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 
 ANONYME | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-maintenance/generation-visites | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/contrats-recurrents | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Authentification requise »
@@ -2241,6 +2286,8 @@ ANONYME | PATCH /api/comptabilite/comptes/:id | inexistant | défaut | 401 « Au
 ANONYME | PATCH /api/comptabilite/comptes/:id/activation | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Authentification requise »
+ANONYME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/devis/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/heures/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Authentification requise »
@@ -2274,6 +2321,9 @@ ANONYME | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | dé
 ANONYME | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/contrats-recurrents | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Authentification requise »
@@ -2469,6 +2519,11 @@ AT | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 
 AT | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/contrats-maintenance/generation-visites | — | défaut | 200
+AT | GET /api/contrats-recurrents | — | défaut | 200
+AT | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 200
+AT | GET /api/contrats-recurrents/:id | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
+AT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AT | GET /api/devis | — | défaut | 200
 AT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -2688,6 +2743,10 @@ AT | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Acc�
 AT | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 400
 AT | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 400
+AT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 400
+AT | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
+AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
+AT | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 AT | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 AT | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 AT | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -2803,13 +2862,18 @@ AT | POST /api/clients/:clientId/sites | client-desactive | défaut | 400
 AT | POST /api/clients/:clientId/sites | inexistant | défaut | 400
 AT | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-AT | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | POST /api/contrats-maintenance | — | défaut | 400
 AT | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. »
 AT | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
 AT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 AT | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 AT | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
 AT | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
+AT | POST /api/contrats-recurrents | — | défaut | 400
+AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
+AT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+AT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
+AT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 AT | POST /api/devis | — | défaut | 400 validation-avant-droit
 AT | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -3183,6 +3247,11 @@ COM | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut |
 COM | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/devis | — | défaut | 200
 COM | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 COM | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -3402,6 +3471,10 @@ COM | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Acc
 COM | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 COM | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 COM | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -3517,13 +3590,18 @@ COM | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Ac
 COM | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-COM | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/devis | — | défaut | 400 validation-avant-droit
 COM | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -3897,6 +3975,11 @@ CPT | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut |
 CPT | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/devis | — | défaut | 200
 CPT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 CPT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -4116,6 +4199,10 @@ CPT | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Acc
 CPT | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 CPT | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 CPT | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -4231,13 +4318,18 @@ CPT | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Ac
 CPT | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-CPT | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/devis | — | défaut | 400 validation-avant-droit
 CPT | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -4611,6 +4703,11 @@ CPT-FINANCE | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | d
 CPT-FINANCE | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/devis | — | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -4830,6 +4927,10 @@ CPT-FINANCE | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 40
 CPT-FINANCE | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 CPT-FINANCE | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 CPT-FINANCE | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -4945,13 +5046,18 @@ CPT-FINANCE | POST /api/clients/:clientId/sites | client-desactive | défaut | 4
 CPT-FINANCE | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-CPT-FINANCE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/devis | — | défaut | 400 validation-avant-droit
 CPT-FINANCE | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -5325,6 +5431,11 @@ CT | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 
 CT | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -5544,6 +5655,10 @@ CT | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Acc�
 CT | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/devis/:id | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 CT | PATCH /api/devis/:id | devis-converti | défaut | 403 « Permission requise : devis:write »
 CT | PATCH /api/devis/:id | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -5659,13 +5774,18 @@ CT | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Acc
 CT | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-CT | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 CT | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -6039,6 +6159,11 @@ CT-N1 | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut
 CT-N1 | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -6258,6 +6383,10 @@ CT-N1 | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « A
 CT-N1 | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/devis/:id | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 CT-N1 | PATCH /api/devis/:id | devis-converti | défaut | 403 « Permission requise : devis:write »
 CT-N1 | PATCH /api/devis/:id | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -6373,13 +6502,18 @@ CT-N1 | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « 
 CT-N1 | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-CT-N1 | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 CT-N1 | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -6753,6 +6887,11 @@ DC | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 
 DC | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/devis | — | défaut | 200
 DC | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 DC | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -6972,6 +7111,10 @@ DC | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Acc�
 DC | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 DC | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 DC | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -7087,13 +7230,18 @@ DC | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Acc
 DC | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-DC | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/devis | — | défaut | 400 validation-avant-droit
 DC | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -7374,6 +7522,9 @@ DESACTIVE | GET /api/contrats-maintenance/:id/envois | inexistant | défaut | 40
 DESACTIVE | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-maintenance/generation-visites | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/contrats-recurrents | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -7433,6 +7584,8 @@ DESACTIVE | PATCH /api/comptabilite/comptes/:id | inexistant | défaut | 401 COM
 DESACTIVE | PATCH /api/comptabilite/comptes/:id/activation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/devis/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/heures/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -7466,6 +7619,9 @@ DESACTIVE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | d
 DESACTIVE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/contrats-recurrents | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis/:id/acompte | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis/:id/annulation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -7661,6 +7817,11 @@ DIR | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut |
 DIR | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 200
 DIR | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 DIR | GET /api/contrats-maintenance/generation-visites | — | défaut | 200
+DIR | GET /api/contrats-recurrents | — | défaut | 200
+DIR | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 200
+DIR | GET /api/contrats-recurrents/:id | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
+DIR | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 DIR | GET /api/devis | — | défaut | 200
 DIR | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 DIR | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -7880,6 +8041,10 @@ DIR | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 400
 DIR | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 400
 DIR | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 400
 DIR | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 400
+DIR | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 400
+DIR | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
+DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
+DIR | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 DIR | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 DIR | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 DIR | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -8002,6 +8167,11 @@ DIR | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 DIR | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
 DIR | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
+DIR | POST /api/contrats-recurrents | — | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 DIR | POST /api/devis | — | défaut | 400 validation-avant-droit
 DIR | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 DIR | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -8282,6 +8452,9 @@ JETON-INVALIDE | GET /api/contrats-maintenance/:id/envois | inexistant | défaut
 JETON-INVALIDE | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-maintenance/generation-visites | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/contrats-recurrents | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -8341,6 +8514,8 @@ JETON-INVALIDE | PATCH /api/comptabilite/comptes/:id | inexistant | défaut | 40
 JETON-INVALIDE | PATCH /api/comptabilite/comptes/:id/activation | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/devis/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/heures/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -8374,6 +8549,9 @@ JETON-INVALIDE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistan
 JETON-INVALIDE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/contrats-recurrents | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -8573,6 +8751,11 @@ RESP | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut 
 RESP | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -8792,6 +8975,10 @@ RESP | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Ac
 RESP | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/devis/:id | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 RESP | PATCH /api/devis/:id | devis-converti | défaut | 403 « Permission requise : devis:write »
 RESP | PATCH /api/devis/:id | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -8907,13 +9094,18 @@ RESP | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « A
 RESP | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-RESP | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 RESP | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -9287,6 +9479,11 @@ RESP-SANS-BRANCHE | GET /api/contrats-maintenance/:id/journal-saisies | inexista
 RESP-SANS-BRANCHE | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -9506,6 +9703,10 @@ RESP-SANS-BRANCHE | PATCH /api/contrats-maintenance/:id | contrat-actif | défau
 RESP-SANS-BRANCHE | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/devis/:id | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | PATCH /api/devis/:id | devis-converti | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | PATCH /api/devis/:id | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -9621,13 +9822,18 @@ RESP-SANS-BRANCHE | POST /api/clients/:clientId/sites | client-desactive | défa
 RESP-SANS-BRANCHE | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-RESP-SANS-BRANCHE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -10001,6 +10207,11 @@ SA | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 
 SA | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 200
 SA | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 SA | GET /api/contrats-maintenance/generation-visites | — | défaut | 200
+SA | GET /api/contrats-recurrents | — | défaut | 200
+SA | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 200
+SA | GET /api/contrats-recurrents/:id | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
+SA | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 SA | GET /api/devis | — | défaut | 200
 SA | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 SA | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -10220,6 +10431,10 @@ SA | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 400
 SA | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 400
 SA | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 400
 SA | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 400
+SA | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 400
+SA | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
+SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
+SA | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 SA | PATCH /api/devis/:id | devis-brouillon | défaut | 400 validation-avant-droit
 SA | PATCH /api/devis/:id | devis-converti | défaut | 400 validation-avant-droit
 SA | PATCH /api/devis/:id | devis-signe | défaut | 400 validation-avant-droit
@@ -10342,6 +10557,11 @@ SA | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 SA | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 SA | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
 SA | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
+SA | POST /api/contrats-recurrents | — | défaut | 400
+SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
+SA | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
+SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
+SA | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
 SA | POST /api/devis | — | défaut | 400 validation-avant-droit
 SA | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 SA | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -10622,6 +10842,9 @@ SUPPRIME | GET /api/contrats-maintenance/:id/envois | inexistant | défaut | 401
 SUPPRIME | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -10681,6 +10904,8 @@ SUPPRIME | PATCH /api/comptabilite/comptes/:id | inexistant | défaut | 401 « C
 SUPPRIME | PATCH /api/comptabilite/comptes/:id/activation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/devis/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -10714,6 +10939,9 @@ SUPPRIME | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | d�
 SUPPRIME | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -10816,6 +11044,9 @@ SYSTEME | GET /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 
 SYSTEME | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -10875,6 +11106,8 @@ SYSTEME | PATCH /api/comptabilite/comptes/:id | inexistant | défaut | 401 « Co
 SYSTEME | PATCH /api/comptabilite/comptes/:id/activation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/devis/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -10908,6 +11141,9 @@ SYSTEME | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | dé
 SYSTEME | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -11103,6 +11339,11 @@ TECH | GET /api/contrats-maintenance/:id/journal-saisies | inexistant | défaut 
 TECH | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -11322,6 +11563,10 @@ TECH | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut | 403 « Ac
 TECH | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/devis/:id | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 TECH | PATCH /api/devis/:id | devis-converti | défaut | 403 « Permission requise : devis:write »
 TECH | PATCH /api/devis/:id | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -11437,13 +11682,18 @@ TECH | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « A
 TECH | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-TECH | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 TECH | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -11817,6 +12067,11 @@ TECH-SANS-FICHE | GET /api/contrats-maintenance/:id/journal-saisies | inexistant
 TECH-SANS-FICHE | GET /api/contrats-maintenance/:id/marge | contrat-actif | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/contrats-maintenance/:id/marge | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -12036,6 +12291,10 @@ TECH-SANS-FICHE | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut 
 TECH-SANS-FICHE | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/devis/:id | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | PATCH /api/devis/:id | devis-converti | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | PATCH /api/devis/:id | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -12151,13 +12410,18 @@ TECH-SANS-FICHE | POST /api/clients/:clientId/sites | client-desactive | défaut
 TECH-SANS-FICHE | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
-TECH-SANS-FICHE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »

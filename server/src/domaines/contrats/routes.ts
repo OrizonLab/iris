@@ -74,8 +74,9 @@ const envoyerContrat: RequestHandler = async (req, res) => {
 
 export function enregistrerRoutesContrats(app: Express): void {
   // Gestion des contrats : l'administration et l'assistante technique (réponses de Nelson du 06-11-2026, 3
-  // et 9 ; cf. requireGestionContrats). Restent à l'administration, choix par défaut, le plus restrictif, à
-  // confirmer : la création hors devis et la couverture (requireAdmin ci-dessous).
+  // et 9 ; cf. requireGestionContrats), création hors devis comprise depuis la réponse du 28-11-2026 à la
+  // question 13 (« Oui »), couverture initiale comprise. Reste à l'administration (confirmé par Nelson le
+  // 28-11-2026) : la modification de la couverture (requireAdmin ci-dessous).
   // Le planning est une projection ; cette route crée le dossier métier traçable qui lui est
   // antérieur. Une affectation planning ou un pointage ne peut pas exister à sa place.
   // Contrats de maintenance : le contrat est le document source du cycle. Le planning ne sera
@@ -144,7 +145,7 @@ export function enregistrerRoutesContrats(app: Express): void {
   app.get('/api/contrats-maintenance/:id/envois', requireAuth, requireGestionContrats, lireEnvoisContrat);
   app.post('/api/contrats-maintenance/:id/envois', requireAuth, requireGestionContrats, envoyerContrat);
 
-  app.post('/api/contrats-maintenance', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/contrats-maintenance', requireAuth, requireGestionContrats, async (req: AuthRequest, res) => {
     try {
       const saisie = lireSaisieContrat(req.body || {});
       // Même règle que la création directe d’intervention : un client désactivé n'ouvre plus

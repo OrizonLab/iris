@@ -342,6 +342,9 @@ AD | PATCH /api/comptabilite/comptes/:id | compte-comptable-clients | défaut, c
 AD | PATCH /api/comptabilite/comptes/:id/activation | compte-comptable-clients | défaut, corps actif=non et motif | 409 « Compte utilisé par une règle comptable ou TVA : remappez la règle avant de désactiver. » inchangé
 AD | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps note de couverture et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -394,6 +397,11 @@ AD | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corps
 AD | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 AD | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+AD | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
+AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 AD | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -521,6 +529,7 @@ AD | PUT /api/interventions/:id/planning | intervention-creee-ct | défaut, corp
 AD | PUT /api/interventions/:id/planning | intervention-terminee-motif | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
 AD | PUT /api/interventions/:id/planning | intervention-terminee-signee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
 AD | PUT /api/interventions/:id/planning | visite-contrat | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
+AD | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserrées | 200 écrit (JournalAdministration,Parametres)
 AD | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres)
 AD | PUT /api/planning/types/:id | type-planning | défaut, corps libellé | 200 écrit (PlanningEventType)
 AD-COM | DELETE /api/achats/:id | achat-archive-chantier-ct | défaut, corps motif d’archivage | 409 « Cet achat est déjà archivé. » inchangé
@@ -650,6 +659,9 @@ AD-COM | PATCH /api/comptabilite/comptes/:id | compte-comptable-clients | défau
 AD-COM | PATCH /api/comptabilite/comptes/:id/activation | compte-comptable-clients | défaut, corps actif=non et motif | 409 « Compte utilisé par une règle comptable ou TVA : remappez la règle avant de désactiver. » inchangé
 AD-COM | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps note de couverture et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD-COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD-COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD-COM | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -702,6 +714,11 @@ AD-COM | POST /api/contrats-maintenance | clientId=client-desactive | défaut, c
 AD-COM | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 AD-COM | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+AD-COM | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD-COM | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD-COM | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 AD-COM | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -829,6 +846,7 @@ AD-COM | PUT /api/interventions/:id/planning | intervention-creee-ct | défaut, 
 AD-COM | PUT /api/interventions/:id/planning | intervention-terminee-motif | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
 AD-COM | PUT /api/interventions/:id/planning | intervention-terminee-signee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
 AD-COM | PUT /api/interventions/:id/planning | visite-contrat | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
+AD-COM | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserrées | 200 écrit (JournalAdministration,Parametres)
 AD-COM | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres)
 AD-COM | PUT /api/planning/types/:id | type-planning | défaut, corps libellé | 200 écrit (PlanningEventType)
 AT | DELETE /api/achats/:id | achat-archive-chantier-ct | droit chantiers:archive, corps motif d’archivage | 409 « Cet achat est déjà archivé. » inchangé
@@ -938,6 +956,9 @@ AT | PATCH /api/chantiers/:id/commercial | chantier-termine | défaut, corps com
 AT | PATCH /api/chantiers/:id/commercial | chantier-termine-encaisse | défaut, corps commercialId vide | 400 « Un chantier doit toujours avoir un commercial rattaché. » inchangé
 AT | PATCH /api/chantiers/:id/commercial | chantier-termine-encaisse | défaut, corps commercialId=COM | 403 « Ce chantier est clôturé : seul un administrateur peut encore en changer le commercial. » inchangé
 AT | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AT | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -963,9 +984,16 @@ AT | POST /api/clients/:clientId/contacts | client-actif | défaut, corps nom du
 AT | POST /api/clients/:clientId/contacts | client-desactive | défaut, corps nom du contact | 201 écrit (ClientContact)
 AT | POST /api/clients/:clientId/sites | client-actif | défaut, corps site | 201 écrit (ClientSite)
 AT | POST /api/clients/:clientId/sites | client-desactive | défaut, corps site | 201 écrit (ClientSite)
+AT | POST /api/contrats-maintenance | clientId=client-actif | défaut, corps titre, périodicité, durée et début | 201 écrit (ContratMaintenance,JournalSaisieChantier)
+AT | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corps titre, périodicité, durée et début | 404 « Client introuvable. » inchangé
 AT | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 AT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+AT | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
+AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -2319,6 +2347,9 @@ DIR | PATCH /api/comptabilite/comptes/:id | compte-comptable-clients | défaut, 
 DIR | PATCH /api/comptabilite/comptes/:id/activation | compte-comptable-clients | défaut, corps actif=non et motif | 409 « Compte utilisé par une règle comptable ou TVA : remappez la règle avant de désactiver. » inchangé
 DIR | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps note de couverture et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 DIR | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+DIR | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 DIR | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 DIR | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -2371,6 +2402,11 @@ DIR | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corp
 DIR | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 DIR | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+DIR | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
+DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 DIR | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 DIR | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 DIR | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -2498,6 +2534,7 @@ DIR | PUT /api/interventions/:id/planning | intervention-creee-ct | défaut, cor
 DIR | PUT /api/interventions/:id/planning | intervention-terminee-motif | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
 DIR | PUT /api/interventions/:id/planning | intervention-terminee-signee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
 DIR | PUT /api/interventions/:id/planning | visite-contrat | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
+DIR | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserrées | 200 écrit (JournalAdministration,Parametres)
 DIR | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres)
 DIR | PUT /api/planning/types/:id | type-planning | défaut, corps libellé | 200 écrit (PlanningEventType)
 RESP | DELETE /api/achats/:id | achat-archive-chantier-ct | défaut, corps motif d’archivage | 404 « Chantier introuvable » inchangé
@@ -3083,6 +3120,9 @@ SA | PATCH /api/comptabilite/comptes/:id | compte-comptable-clients | défaut, c
 SA | PATCH /api/comptabilite/comptes/:id/activation | compte-comptable-clients | défaut, corps actif=non et motif | 409 « Compte utilisé par une règle comptable ou TVA : remappez la règle avant de désactiver. » inchangé
 SA | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps note de couverture et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 SA | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+SA | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 SA | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 SA | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -3136,6 +3176,11 @@ SA | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corps
 SA | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 SA | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 SA | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+SA | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
+SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 SA | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 SA | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 SA | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -3267,6 +3312,7 @@ SA | PUT /api/interventions/:id/planning | intervention-terminee-signee | défau
 SA | PUT /api/interventions/:id/planning | visite-contrat | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 SA | PUT /api/journal-administration/conservation | — | défaut, corps durée de conservation changée | 200 écrit (JournalAdministration,Parametres)
 SA | PUT /api/modules | — | défaut, corps modeEnvoi=MESSAGERIE | 200 écrit (JournalAdministration,Parametres)
+SA | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserrées | 200 écrit (JournalAdministration,Parametres)
 SA | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres)
 SA | PUT /api/parametres/remuneration | — | défaut, corps barèmes relus, libellé changé | 200 écrit (JournalAdministration,ParametresRemuneration)
 SA | PUT /api/planning/types/:id | type-planning | défaut, corps libellé | 200 écrit (PlanningEventType)

@@ -393,6 +393,13 @@ if (!TEST_DATABASE_URL) {
       };
       await terminer(visite.id, 'TEST Compte rendu de la visite terminée.');
       CIBLES_PROPRES['contrat-visite-terminee'] = { ids: { id: contratTermine.id } };
+      // Registre des contrats récurrents (lot (k), K-1a-1) : un contrat récurrent auquel est rattaché un contrat de
+      // maintenance actif du même client, comme la cible propre de D1a-5b (son détachement écrit aux deux journaux). Son
+      // début, dans deux cents jours, le tient hors de l'anticipation de trente jours de la génération des visites.
+      const maintenanceRattachee = await api(SA, 'POST', '/api/contrats-maintenance', { clientId: d.clientActif, titre: 'TEST Contrat rattaché de la matrice des journaux', periodiciteMois: 6, dureePrevisionnelleMinutes: 60, dateDebut: jourSociete(200) }, 201);
+      const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true }, 201);
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentRattache.id}/rattachement`, { contratMaintenanceId: maintenanceRattachee.id, motif: 'TEST rattachement préalable de la matrice des journaux' });
+      CIBLES_PROPRES['contrat-recurrent-rattache'] = { ids: { id: recurrentRattache.id } };
       // Intervention terminée marquée « à suivre » (retrait de la marque), comme D1a-5b.
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice des journaux' }, 201);
       await terminer(aSuivre.id, 'TEST Compte rendu de l’intervention à suivre.');
@@ -480,6 +487,8 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'PUT /api/intervenants/:id/compte', 'fiche-libre', 'défaut, corps compte=TECH-SANS-FICHE', () => ({ userId: C['TECH-SANS-FICHE'].id }));
         ajouter(compte, 'PUT /api/intervenants/:id/main-oeuvre', 'fiche-libre', 'défaut, corps mainOeuvreId=main-oeuvre-matrice', () => ({ mainOeuvreId: d.mainOeuvre }));
         ajouter(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps margeCommercialeActive=non', () => ({ margeCommercialeActive: false }));
+        // Bornes de la durée d'engagement d'un contrat récurrent (lot (k), K-1a-1) : entrée PARAMETRES MODIFICATION.
+        ajouter(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps bornes de l’engagement resserrées', () => ({ engagementMinMois: 24, engagementMaxMois: 36 }));
         // Partage du planning : nouveau lien (route (c), jamais vue « écrit » en 5a et 5b, cadrage §2.1) ; fermeture du
         // lien, route (a) depuis le lot #587 (drapeau obligatoire en booléen strict, corps vide refusé : cadrage v2,
         // « Tests », matrices, point 3), couple de 5b, jouée avec { active: false } pour garder l'entrée DESACTIVATION.
@@ -681,10 +690,27 @@ if (!TEST_DATABASE_URL) {
       // Lot « Assistante technique », PR AT-2a (cadrage v2, C1 ; réponses 3 et 9 du 06-11-2026) : la gestion des contrats,
       // jouée par l'assistante technique, entrées à son nom ; la création hors devis et la couverture restent à
       // l'administration (choix par défaut, à confirmer), refusées en 5a et 5b.
+      // Création hors devis ouverte à l'assistante technique (réponse de Nelson du 28-11-2026, 16:58:14 UTC, « 13. Oui ») :
+      // entrée CONTRAT CREATION à son nom ; la couverture reste à l'administration.
+      ajouter('AT', 'POST /api/contrats-maintenance', 'clientId=client-actif', 'défaut, corps titre, périodicité, durée et début', () => ({ clientId: d.clientActif, titre: 'TEST Contrat créé par la matrice des journaux', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: d.aujourdhui }));
       ajouter('AT', 'PATCH /api/contrats-maintenance/:id/statut', 'contrat-actif', 'défaut, corps statut=SUSPENDU et motif', () => ({ statut: 'SUSPENDU', motif: motif('suspension') }));
       ajouter('AT', 'POST /api/contrats-maintenance/:id/envois', 'contrat-actif', 'défaut, corps destinataire, messagerie', () => ({ destinataire: DESTINATAIRE }));
       ajouter('AT', 'POST /api/contrats-maintenance/:id/generer-intervention', 'contrat-sans-visite', 'défaut', corpsVide);
       ajouter('AT', 'POST /api/contrats-maintenance/:id/avancer-echeance', 'contrat-visite-terminee', 'défaut, corps sans corps', corpsVide, { source: 'nouvelle' });
+
+      // Registre des contrats récurrents (lot (k), K-1a-1 ; réponses de Nelson du 28-11-2026, « l'assistante technique doit
+      // avoir acces au registre », puis 16:58:14 UTC, 10 « A » et 12 « A ») : journal du contrat récurrent (cible
+      // CONTRAT_RECURRENT), et, pour le rattachement et le détachement, aussi celui du contrat de maintenance (cible
+      // CONTRAT). Joués par l'administration et l'assistante technique, entrées à leur nom ; lus par l'administration,
+      // l'assistante technique, et refusés au conducteur (403).
+      for (const compte of [SA, 'AD', 'DIR', 'AT']) {
+        ajouter(compte, 'POST /api/contrats-recurrents', 'clientId=client-actif', 'défaut, corps type, libellé, début, périodicité, terme, sans engagement', () => ({ clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent créé par la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: null }));
+        ajouter(compte, 'PATCH /api/contrats-recurrents/:id', 'contrat-recurrent-actif', 'défaut, corps libellé, terme et motif', () => ({ libelle: 'TEST Abonnement renommé par la matrice des journaux', terme: 'ECHU', motif: motif('modification') }));
+        ajouter(compte, 'PATCH /api/contrats-recurrents/:id/statut', 'contrat-recurrent-actif', 'défaut, corps statut=TERMINE et motif', () => ({ statut: 'TERMINE', motif: motif('clôture') }));
+        ajouter(compte, 'PATCH /api/contrats-recurrents/:id/statut', 'contrat-recurrent-actif', 'défaut, corps statut=ANNULE et motif', () => ({ statut: 'ANNULE', motif: motif('annulation') }));
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/rattachement', 'contrat-recurrent-actif', 'défaut, corps contrat-actif et motif', () => ({ contratMaintenanceId: id('contrat', 'contrat-actif'), motif: motif('rattachement') }));
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/detachement', 'contrat-recurrent-rattache', 'défaut, corps motif', () => ({ motif: motif('détachement') }));
+      }
 
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est
       // rattachée au chantier, avec son entrée), envoi.

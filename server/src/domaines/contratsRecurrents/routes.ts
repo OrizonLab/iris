@@ -9,7 +9,7 @@ import { getParametres } from '../parametres/metier';
 import { journaliserContrat, motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import {
   CHAMPS_FIGES, CONTRAT_RECURRENT_INCLUDE, SaisieContratRecurrentInvalide, journaliserContratRecurrent, lireModification,
-  lireSaisieCreation, verrouillerContratRecurrent,
+  lireSaisieCreation, modificationSansEffet, verrouillerContratRecurrent,
 } from './metier';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
@@ -21,7 +21,8 @@ import {
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
 const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
-const REFUS_FIGES = 'Le client, le type, la date de début et les options de facturation d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.';
+const REFUS_FIGES = 'Le client, le type et la date de début d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.';
+const CHAMPS_MODIFIABLES = ['libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite'];
 
 // Réponse d'une écriture refusée sous verrou : statut HTTP et message.
 type Refus = { statut: number; message: string };
@@ -81,29 +82,34 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     }
   });
 
-  // Modification : le libellé et la date de signature seulement, avec un motif ; le reste est figé
-  // (choix par défaut, le plus restrictif, à confirmer). Une demande identique à l'existant est refusée.
+  // Modification : libellé, date de signature et options de facturation (périodicité, terme, engagement,
+  // reconduction), avec un motif, tant qu'aucune facture n'est émise sur le contrat (réponse de Nelson du
+  // 28-11-2026 à la question 12, « A » ; aucune facture n'existe dans ce sous-lot : la condition viendra avec
+  // la facture d'une échéance). Le client, le type et la date de début sont figés. La durée d'engagement est
+  // bornée par les paramètres en place. Une demande identique à l'existant est refusée.
   app.patch('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
       if (CHAMPS_FIGES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) return res.status(400).json({ error: REFUS_FIGES });
       if (Object.prototype.hasOwnProperty.call(body, 'statut')) return res.status(400).json({ error: 'Le statut d’un contrat récurrent se change par sa clôture ou son annulation.' });
-      const donnees = lireModification(body);
-      if (Object.keys(donnees).length === 0) return res.status(400).json({ error: 'Aucune modification : seuls le libellé et la date de signature se corrigent.' });
+      if (!CHAMPS_MODIFIABLES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) {
+        return res.status(400).json({ error: 'Aucune modification : le libellé, la date de signature et les options de facturation se modifient.' });
+      }
       const motif = motifContratValide(body.motif);
       if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      await getParametres();
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerContratRecurrent(tx, paramId(req));
-        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) } });
+        // Lu avec les mêmes jointures que la réponse : l'avant et l'après du journal ont la même forme.
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
         if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== contrat.updatedAt.toISOString()) {
           return refus(409, 'Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.');
         }
-        const libelleInchange = donnees.libelle === undefined || donnees.libelle === contrat.libelle;
-        const dateSignatureAvant = contrat.dateSignature?.toISOString() ?? null;
-        const signatureInchangee = donnees.dateSignature === undefined || donnees.dateSignature === dateSignatureAvant;
-        if (libelleInchange && signatureInchangee) return refus(409, 'Le contrat est inchangé.');
+        const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
+        const donnees = lireModification(body, contrat, bornes);
+        if (modificationSansEffet(donnees, contrat)) return refus(409, 'Le contrat est inchangé.');
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: donnees, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, 'MODIFICATION', contrat.id, contrat, maj, motif);
         return { contrat: maj };
@@ -127,7 +133,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerContratRecurrent(tx, paramId(req));
-        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) } });
+        // Lu avec les mêmes jointures que la réponse : l'avant et l'après du journal ont la même forme.
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne change plus de statut.');
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { statut }, include: CONTRAT_RECURRENT_INCLUDE });

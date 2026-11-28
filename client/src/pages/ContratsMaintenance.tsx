@@ -25,9 +25,9 @@ const libelleStatut: Record<string, string> = { ACTIF: 'Actif', BROUILLON: 'Brou
 
 // Écran ouvert à la gestion des contrats : l'administration et l'assistante technique (réponses de Nelson du
 // 06-11-2026, 3 et 9 ; cf. gereLesContrats et ROLES_CONTRATS). PDF, envoi, génération de l'intervention,
-// échéance suivante, suspension, réactivation et clôture leur sont ouverts ; la création hors devis, la
-// couverture et la marge du contrat (lot « marge d'un contrat ») restent à l'administration (choix par défaut, le
-// plus restrictif, à confirmer), comme le serveur.
+// échéance suivante, suspension, réactivation et clôture leur sont ouverts, et la création hors devis depuis la
+// réponse de Nelson du 28-11-2026 à la question 13 (« Oui ») ; la modification de la couverture (confirmée par Nelson
+// le 28-11-2026) et la marge du contrat (lot « marge d'un contrat ») restent à l'administration, comme le serveur.
 export default function ContratsMaintenance() {
   const role = useCurrentRole();
   const estAdmin = isAdminRole(role);
@@ -173,13 +173,13 @@ export default function ContratsMaintenance() {
   return <div className="space-y-6">
     <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
       <div><h1 className="text-2xl font-bold text-gray-900">Contrats de maintenance</h1><p className="text-gray-500">Les échéances contractuelles génèrent des dossiers d’intervention à planifier. Le planning reste une projection.</p></div>
-      {estAdmin && <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat</button>}
+      {gereLesContrats(role) && <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat</button>}
     </div>
     {erreur && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{erreur}</div>}
     {succes && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-700">{succes}</div>}
     {envoi && <EnvoiDocument key={envoi.chemin} document={envoi} onFermer={() => setEnvoi(null)} />}
     <GenerationVisites onGeneration={() => void charger()} regleAnticipation={estAdmin} lanceGeneration={gereLesContrats(role)} />
-    {estAdmin && formulaireOuvert && <form onSubmit={creer} className="rounded-xl border border-blue-200 bg-blue-50 p-5 space-y-3">
+    {gereLesContrats(role) && formulaireOuvert && <form onSubmit={creer} className="rounded-xl border border-blue-200 bg-blue-50 p-5 space-y-3">
       <h2 className="font-semibold">Nouveau contrat de maintenance</h2>
       <SelecteurClient id="client-contrat" name="clientId" label="Client du contrat" required valeur={clientIdFormulaire} onChange={(client) => { setClientIdFormulaire(client?.id ?? ''); void choisirClient(client?.id ?? ''); }} />
       {clientSelectionne && <select name="siteId" className="form-input" defaultValue=""><option value="">Tous sites / site non précisé</option>{clientSelectionne.sites.map((site) => <option key={site.id} value={site.id}>{site.nom} — {site.ville}{site.estSiteIntervention ? ' · intervention' : ''}</option>)}</select>}

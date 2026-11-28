@@ -16,9 +16,11 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //     crée le contrat du devis ; ni « Constater l'acompte » ni « Annuler », qui restent à l'administration ;
 //  3. sur la fiche du client, elle ajoute un contact ; le parc lui est montré en consultation seule, avec le prix d'achat HT
 //     du modèle de chaque équipement au format des documents (« 318,60 € »), et rien pour un modèle sans prix d'achat ;
-//  4. sur l'écran des contrats, sans « Nouveau contrat » ni « Modifier la couverture », elle suspend le contrat.
+//  4. sur l'écran des contrats, elle crée un contrat hors devis, couverture initiale comprise (réponse de Nelson du
+//     28-11-2026, 16:58:14 UTC, « 13. Oui », lot K-1a-1), sans « Modifier la couverture », restée à l'administration, et
+//     suspend le contrat issu du devis.
 // Chaque écriture est relue par l'API, à son nom.
-test('assistante technique : devis composé du catalogue avec le prix d’achat de la fiche, signé puis converti en contrat ; contact ajouté sur la fiche client ; contrat suspendu depuis l’écran des contrats', async ({ connexion, request, session, creerClient }) => {
+test('assistante technique : devis composé du catalogue avec le prix d’achat de la fiche, signé puis converti en contrat ; contact ajouté sur la fiche client ; contrat créé hors devis et contrat suspendu depuis l’écran des contrats', async ({ connexion, request, session, creerClient }) => {
   test.slow();
   const headers = { Authorization: `Bearer ${session.token}` };
   const envoyer = async (methode: 'post' | 'put', path: string, data?: object) => {
@@ -118,9 +120,29 @@ test('assistante technique : devis composé du catalogue avec le prix d’achat 
   const relu = await (await request.get(`${api}/clients/${client.id}`, { headers })).json() as { contacts: { nom: string; prenom: string }[] };
   expect(relu.contacts.some((c) => c.nom === `Martin ${suffixe}` && c.prenom === 'Camille')).toBeTruthy();
 
-  // 4. Écran des contrats : ni création hors devis ni couverture ; suspension par elle, motif demandé.
+  // 4. Écran des contrats : création hors devis par elle, couverture initiale comprise (« 13. Oui », lot K-1a-1) ; la
+  // modification de la couverture reste à l'administration ; suspension par elle, motif demandé.
   await page.goto('/contrats-maintenance', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('button', { name: /Nouveau contrat/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nouveau contrat' }).click();
+  const nouveau = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouveau contrat de maintenance' }) });
+  await choisirClient(nouveau, client);
+  const titreHorsDevis = `Contrat hors devis AT ${suffixe}`;
+  await nouveau.locator('input[name="titre"]').fill(titreHorsDevis);
+  await nouveau.locator('input[name="dateDebut"]').fill('01-10-2030');
+  await nouveau.locator('select[name="politiqueMainOeuvre"]').selectOption('INCLUSE');
+  await nouveau.locator('textarea[name="noteCouverture"]').fill('Main-d’œuvre incluse, matériel hors forfait');
+  const creationHorsDevis = page.waitForResponse((r) => r.url().endsWith('/api/contrats-maintenance') && r.request().method() === 'POST');
+  await nouveau.getByRole('button', { name: 'Créer le contrat' }).click();
+  const reponseHorsDevis = await creationHorsDevis;
+  expect(reponseHorsDevis.status(), await reponseHorsDevis.text()).toBe(201);
+  const horsDevis = await reponseHorsDevis.json() as { id: string; clientId: string; createdById: string; dateDebut: string; politiqueMainOeuvre: string; politiqueMateriel: string; noteCouverture: string | null };
+  expect([horsDevis.clientId, horsDevis.createdById, horsDevis.dateDebut, horsDevis.politiqueMainOeuvre, horsDevis.politiqueMateriel, horsDevis.noteCouverture])
+    .toEqual([client.id, compte.id, '2030-10-01T00:00:00.000Z', 'INCLUSE', 'HORS_FORFAIT', 'Main-d’œuvre incluse, matériel hors forfait']);
+  const carteHorsDevis = page.locator('article').filter({ has: page.getByRole('heading', { name: titreHorsDevis }) });
+  await expect(carteHorsDevis).toBeVisible();
+  await expect(carteHorsDevis.getByRole('button', { name: 'Modifier la couverture' })).toHaveCount(0);
+  const journalHorsDevis = await (await request.get(`${api}/contrats-maintenance/${horsDevis.id}/journal-saisies`, { headers })).json() as { action: string; auteurId: string }[];
+  expect(journalHorsDevis.map((e) => [e.action, e.auteurId])).toEqual([['CREATION', compte.id]]);
   const carte = page.locator('article').filter({ hasText: contrat.titre });
   await expect(carte).toBeVisible();
   await expect(carte.getByRole('button', { name: 'Modifier la couverture' })).toHaveCount(0);
