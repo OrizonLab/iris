@@ -72,10 +72,11 @@ export function gereLesContrats(role: string | undefined | null): boolean {
 }
 // - gereLesContratsRecurrents : registre des contrats récurrents (lot (k), K-1a-1 : liste, fiche, journal,
 //   création, libellé, date de signature et options de facturation, clôture et annulation, rattachement et
-//   détachement d'un contrat de maintenance). Réponse de Nelson du 28-11-2026 : « l'assistante technique doit avoir
-//   acces au registre » ; lecture « consulter et gérer », création comprise, confirmée par Nelson le 28-11-2026
-//   (question 10). Distinct de gereLesContrats (contrats de maintenance), avec les mêmes types de compte aujourd'hui :
-//   dans la cible, le registre a ses propres permissions (proposition du lot (k), section 7.3).
+//   détachement d'un contrat de maintenance ; K-1a-2 : lignes de prix, lues dans la fiche, prix compris, saisies à
+//   la création, ajoutées et clôturées avec un motif). Réponse de Nelson du 28-11-2026 : « l'assistante technique
+//   doit avoir acces au registre » ; lecture « consulter et gérer », création comprise, confirmée par Nelson le
+//   28-11-2026 (question 10). Distinct de gereLesContrats (contrats de maintenance), avec les mêmes types de compte
+//   aujourd'hui : dans la cible, le registre a ses propres permissions (proposition du lot (k), section 7.3).
 export function gereLesContratsRecurrents(role: string | undefined | null): boolean {
   return isAdminRole(role) || role === ROLE_ASSISTANTE_TECHNIQUE;
 }

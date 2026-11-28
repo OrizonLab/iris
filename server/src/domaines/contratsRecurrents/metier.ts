@@ -5,8 +5,8 @@ import { dateIsoStricte } from '../../commun/dates';
 import { auteurJournalSav } from '../interventions/metier';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1 ; option A, réponses de Nelson du 28-11-2026) :
-// lecture et contrôle des saisies, journal et verrou. Ni ligne de prix, ni échéance, ni facture dans ce
-// sous-lot.
+// lecture et contrôle des saisies, journal et verrou. Lignes de prix depuis le sous-lot K-1a-2 (jointure de la
+// fiche ici ; saisie, ajout et clôture dans lignes.ts). Ni échéance ni facture.
 
 // Listes de valeurs. La location viendra avec son sous-lot. Périodicités : réponse de Nelson du 28-11-2026
 // (« une facture annuelle, trimestrielle, semestrielle ou mensuel »), en mois. Terme : échu ou à échoir,

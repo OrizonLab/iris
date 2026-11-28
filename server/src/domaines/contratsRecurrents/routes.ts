@@ -17,7 +17,9 @@ import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreat
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
 // avoir acces au registre » ; lecture « consulter et gérer », création comprise, confirmée par Nelson le 28-11-2026,
 // question 10), en session seulement : aucune clé d'intégration, aucune route /api/v1. Le technicien et les
-// autres types de compte reçoivent 403. Ni ligne de prix, ni échéance, ni facture dans ce sous-lot.
+// autres types de compte reçoivent 403. Lignes de prix depuis le sous-lot K-1a-2, sous la même garde : saisies à la
+// création (ici), ajoutées et clôturées par lignes.ts ; seules la fiche et la création les rendent. Ni échéance ni
+// facture.
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
@@ -98,6 +100,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const body = (req.body || {}) as Record<string, unknown>;
       if (CHAMPS_FIGES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) return res.status(400).json({ error: REFUS_FIGES });
       if (Object.prototype.hasOwnProperty.call(body, 'statut')) return res.status(400).json({ error: 'Le statut d’un contrat récurrent se change par sa clôture ou son annulation.' });
+      if (Object.prototype.hasOwnProperty.call(body, 'lignes')) return res.status(400).json({ error: 'Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif.' });
       if (!CHAMPS_MODIFIABLES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) {
         return res.status(400).json({ error: 'Aucune modification : le libellé, la date de signature et les options de facturation se modifient.' });
       }

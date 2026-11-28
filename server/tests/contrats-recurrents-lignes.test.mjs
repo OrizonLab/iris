@@ -22,8 +22,12 @@
 //    (référence copiée, fiche qui ne suit plus, fiche désactivée et main-d'œuvre refusées) ;
 //  - création avec lignes (même transaction, ordre 0, 1, …, lignes dans l'« après » de l'entrée CREATION ; une ligne
 //    invalide refuse tout), ajout motivé (AJOUT_LIGNE), clôture motivée d'une ligne (CLOTURE_LIGNE), clôture du contrat
-//    refusée avec une ligne ouverte, annulation admise, concurrence de l'ajout et de la clôture du contrat ;
-//  - lectures : fiche avec ses lignes dans l'ordre, liste sans lignes, entrées du contrat sans lignes ;
+//    refusée avec une ligne ouverte, annulation admise ; concurrence sous le verrou du contrat : ajout et clôture du
+//    contrat, deux ajouts, clôture d'une ligne et annulation du contrat (T1 de l'audit des droits de #712) ;
+//  - lectures : fiche avec ses lignes dans l'ordre, liste sans lignes, entrées du contrat sans lignes ; prix annuel et
+//    mensuel relus tels que saisis par la fiche, le journal et la clôture, avant et après chaque changement de
+//    périodicité du contrat ; modification du contrat qui envoie des lignes refusée (400) sans rien écrire (C1 et N6 de
+//    l'audit des montants de #712) ;
 //  - exposition : aucune route lue par le technicien ne rend une ligne ni un prix ;
 //  - base : chaque contrainte, l'index unique, la clé étrangère, le déclencheur des lignes et celui du contrat remplacé,
 //    nommés, en SQL direct (cas refusés et admis).
@@ -76,6 +80,8 @@ const REFUS = {
   finTropTot: 'La date de fin d’une ligne est au plus tôt la veille de sa date de début (ligne retirée sans aucun jour couvert).',
   dateFin: 'La date de fin de la ligne doit être valide au format JJ-MM-AAAA.',
   lignesOuvertes: 'Clôturez d’abord les lignes du contrat.',
+  // Audit des montants de #712, N6 : la modification du contrat refuse un corps qui porte des lignes (avant le motif).
+  lignesParModification: 'Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif.',
 };
 const FUSEAU = 'Europe/Paris';
 // Clés exactes d'un contrat de la liste et des entrées MODIFICATION, CLOTURE et ANNULATION (sans lignes), et de la fiche
@@ -449,7 +455,7 @@ if (!TEST_DATABASE_URL) {
     // plafond ou en notation scientifique accepté ; une désignation vide, trop longue, avec un caractère de contrôle ou
     // invisible ; une unité trop longue ou non textuelle ; une date impossible ou d'un autre format ; un motif absent,
     // court ou avec un caractère de contrôle (contrainte du journal hors création).
-    test('ajout refusé (400, rien d’écrit) pour chaque champ invalide : désignation, nature, quantité, prix unitaire HT, base du prix, taux de TVA (absent, null ou vide, ou hors des taux français), unité, date de début, motif', async () => {
+    test('ajout refusé (400, rien d’écrit) pour chaque champ invalide : désignation, nature, quantité, prix unitaire HT, base du prix, taux de TVA (absent, null, vide ou fait d’espaces, ou hors des taux français), unité, date de début, motif', async () => {
       const client = await creerClient('refus de saisie');
       const contrat = await creerRecurrent(client.id);
       const base = corpsLigne();
@@ -478,6 +484,8 @@ if (!TEST_DATABASE_URL) {
         ['base du prix « MENSUEL »', { ...base, periodePrix: 'MENSUEL' }, REFUS.periode], ['base du prix « ANNUEL »', { ...base, periodePrix: 'ANNUEL' }, REFUS.periode],
         ['base du prix « TRIMESTRE »', { ...base, periodePrix: 'TRIMESTRE' }, REFUS.periode],
         ['TVA absente', sansCle('tauxTva'), REFUS.tvaAbsente], ['TVA nulle (null)', { ...base, tauxTva: null }, REFUS.tvaAbsente], ['TVA vide', { ...base, tauxTva: '' }, REFUS.tvaAbsente],
+        // TVA faite d'espaces : lue comme absente (correctif de f7dd930, à la demande de Claude Code), non comme un taux refusé.
+        ['TVA faite d’espaces', { ...base, tauxTva: '   ' }, REFUS.tvaAbsente],
         ['TVA à 19,6 %', { ...base, tauxTva: 19.6 }, REFUS.tva], ['TVA à 7 %', { ...base, tauxTva: 7 }, REFUS.tva], ['TVA à 2,1 %', { ...base, tauxTva: '2,1' }, REFUS.tva],
         ['TVA à 8,5 %', { ...base, tauxTva: 8.5 }, REFUS.tva], ['TVA à 21 %', { ...base, tauxTva: 21 }, REFUS.tva], ['TVA négative', { ...base, tauxTva: -20 }, REFUS.tva],
         ['TVA « 20 % »', { ...base, tauxTva: '20 %' }, REFUS.tva], ['TVA textuelle', { ...base, tauxTva: 'vingt' }, REFUS.tva], ['TVA booléenne', { ...base, tauxTva: true }, REFUS.tva],
@@ -499,10 +507,10 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Cas limites admis. Écarte : une désignation comptée en octets (500 « é » refusés) ; une désignation d'un caractère
-    // refusée ; une unité absente, nulle ou vide remplacée par une valeur par défaut (« unité », « mois ») ; une date de
-    // début égale à celle du contrat refusée (borne exclusive) ; une date de début après la fin d'engagement refusée (Q3 :
-    // admise) ; une date ISO (champ HTML) refusée.
-    test('ajout : désignation d’un et de 500 caractères accentués, unité absente, nulle ou vide (aucune unité), date de début égale à celle du contrat, postérieure à la fin d’engagement, au format AAAA-MM-JJ : admis', async () => {
+    // refusée ; une unité absente, nulle, vide ou faite d'espaces remplacée par une valeur par défaut (« unité », « mois »),
+    // ou refusée ; une date de début égale à celle du contrat refusée (borne exclusive) ; une date de début après la fin
+    // d'engagement refusée (Q3 : admise) ; une date ISO (champ HTML) refusée.
+    test('ajout : désignation d’un et de 500 caractères accentués, unité absente, nulle, vide ou faite d’espaces (aucune unité), date de début égale à celle du contrat, postérieure à la fin d’engagement, au format AAAA-MM-JJ : admis', async () => {
       const client = await creerClient('limites');
       const contrat = await creerRecurrent(client.id);
       for (const [quoi, extra, attendu] of [
@@ -511,6 +519,8 @@ if (!TEST_DATABASE_URL) {
         ['unité absente', {}, { unite: null }],
         ['unité nulle', { unite: null }, { unite: null }],
         ['unité vide', { unite: '' }, { unite: null }],
+        // Unité faite d'espaces : lue comme absente (correctif de f7dd930, à la demande de Claude Code), non refusée.
+        ['unité faite d’espaces', { unite: '   ' }, { unite: null }],
         ['début le jour du contrat', { dateDebut: '15-01-2027' }, { dateDebut: '2027-01-15T00:00:00.000Z' }],
         ['début après la fin d’engagement (24 mois)', { dateDebut: '16-01-2029' }, { dateDebut: '2029-01-16T00:00:00.000Z' }],
         ['début au format AAAA-MM-JJ', { dateDebut: '2027-03-31' }, { dateDebut: '2027-03-31T00:00:00.000Z' }],
@@ -874,6 +884,41 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // Audit des droits de #712, T1 : la clôture d'une ligne prend, elle aussi, le verrou du contrat. Écarte : une clôture
+    // de ligne sans ce verrou (elle n'attendrait pas la ligne tenue du contrat et pourrait clore une ligne d'un contrat que
+    // l'annulation simultanée vient de figer : écriture sur un contrat terminal, entrée CLOTURE_LIGNE après l'ANNULATION) ;
+    // un 500 (déclencheur) au lieu du 409 ; une entrée écrite pour le perdant.
+    test('concurrence : clôture d’une ligne et annulation du contrat simultanées ; les deux attendent le verrou du contrat ; jamais une ligne close après l’annulation, une entrée par écriture admise', async () => {
+      const client = await creerClient('clôture de ligne concurrente');
+      const issues = new Set();
+      for (let tour = 1; tour <= 4; tour += 1) {
+        const contrat = await creerRecurrent(client.id);
+        const ligne = await nouvelleLigne(contrat.id);
+        const journalAvant = await prisma.journalSaisieChantier.count();
+        const [cloture, annulation] = await enConcurrence(contrat.id, () => [
+          cloturerLigne(contrat.id, ligne.id, { dateFin: '30-06-2027', motif: `TEST clôture concurrente de la ligne ${tour}` }),
+          changerStatut(contrat.id, { statut: 'ANNULE', motif: `TEST annulation concurrente ${tour}` }),
+        ]);
+        const constat = `tour ${tour} : clôture ${cloture.status} ${JSON.stringify(cloture.body).slice(0, 120)} / annulation ${annulation.status} ${JSON.stringify(annulation.body).slice(0, 120)}`;
+        assert.equal(annulation.status, 200, constat);
+        assert.equal((await ligneContrat(contrat.id)).statut, 'ANNULE', constat);
+        const actions = (await prisma.journalSaisieChantier.findMany({ where: { contratRecurrentId: contrat.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((e) => e.action);
+        if (cloture.status === 200) {
+          assert.equal((await ligneEnBase(ligne.id)).dateFin?.toISOString(), iso('30-06-2027'), constat);
+          assert.deepEqual(actions.slice(-2), ['CLOTURE_LIGNE', 'ANNULATION'], `${constat} : la clôture de la ligne précède l’annulation`);
+          assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 2, `${constat} : deux entrées`);
+          issues.add('clôture de la ligne d’abord');
+        } else {
+          assert.deepEqual([cloture.status, cloture.body.error], [409, REFUS.terminal], constat);
+          assert.equal((await ligneEnBase(ligne.id)).dateFin, null, `${constat} : la ligne reste ouverte`);
+          assert.equal(actions.at(-1), 'ANNULATION', constat);
+          assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 1, `${constat} : une seule entrée`);
+          issues.add('annulation d’abord');
+        }
+      }
+      assert.ok(issues.size >= 1, `issues observées : ${[...issues].join(', ')}`);
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Lectures (cadrage, « API » ; v2, N6) : fiche avec ses lignes, liste sans lignes, entrées du contrat sans lignes.
     // ------------------------------------------------------------------------------------------------------------------
@@ -932,6 +977,68 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(trie(Object.keys(res.body)), CLES_CONTRAT, 'réponse sans lignes');
       assert.deepEqual([trie(Object.keys(nouvelles[0].avant)), trie(Object.keys(nouvelles[0].apres))], [CLES_CONTRAT, CLES_CONTRAT], 'avant et après sans lignes');
       assert.deepEqual(json(await ligneEnBase(ligne.id)), avant, 'ligne inchangée');
+    });
+    // Audit des montants de #712 (C1) : un prix annuel est relu tel quel par chaque lecture (fiche, journal, réponse de la
+    // clôture), par chaque compte admis, avant et après chaque changement de périodicité du contrat (paramètre du contrat
+    // modifié entre deux actions, réponse 12 « A ») ; une modification du contrat qui envoie des lignes est refusée, 400
+    // « Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif. », avant le
+    // motif et sans rien écrire (N6 du même audit : seul l'ajout motivé ajoute une ligne). Écarte : une fiche qui rendrait
+    // un prix annuel converti par mois
+    // (1 234,56 / 12 = 102,88), par période de facturation (trimestrielle : 308,64 ; semestrielle : 617,28), ou une ligne
+    // annuelle relue en ligne mensuelle ; un prix mensuel relu par période (45,50 × 3 = 136,50 : option 5 B, écartée) ; une
+    // réponse de clôture convertie ; un changement de périodicité qui ré-exprimerait les lignes (le déclencheur le
+    // refuserait : 500) ; des lignes écrites ou réécrites par la modification du contrat, ou des lignes ignorées en silence
+    // avec la modification des autres champs (200), ou lues après le motif. Les périodicités successives (3,
+    // puis 12, 1 et 6) font différer chaque lecture écartée de la saisie au moins une fois (sous 12, la lecture « par
+    // période » d'un prix annuel coïncide avec la saisie ; sous 1, celle d'un prix mensuel).
+    test('prix annuel et prix mensuel relus tels que saisis par la fiche, le journal et la clôture, avant et après chaque changement de périodicité ; une modification du contrat qui envoie des lignes est refusée (400) sans rien écrire', async () => {
+      const client = await creerClient('prix annuel relu');
+      const contrat = await creerRecurrent(client.id);
+      assert.equal(contrat.periodiciteFacturationMois, 3, 'contrat trimestriel au départ');
+      const annuelle = await nouvelleLigne(contrat.id, { quantite: '2,125', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5' });
+      const mensuelle = await nouvelleLigne(contrat.id, { quantite: '3', prixUnitaireHt: '45,50', periodePrix: 'MOIS', tauxTva: '20' });
+      const attendus = [
+        [annuelle.id, { quantite: 2.125, prixUnitaireHt: 1234.56, periodePrix: 'AN', tauxTva: 5.5 }, { quantite: '2.125', prix: '1234.56', tva: '5.50', base: 'AN' }],
+        [mensuelle.id, { quantite: 3, prixUnitaireHt: 45.5, periodePrix: 'MOIS', tauxTva: 20 }, { quantite: '3.000', prix: '45.50', tva: '20.00', base: 'MOIS' }],
+      ];
+      const montants = (l) => ({ quantite: l.quantite, prixUnitaireHt: l.prixUnitaireHt, periodePrix: l.periodePrix, tauxTva: l.tauxTva });
+      const verifier = async (quoi) => {
+        for (const [compte, auth] of ADMIS()) {
+          const fiche = await ok(appeler('get', `/contrats-recurrents/${contrat.id}`, undefined, auth));
+          for (const [id, api] of attendus) {
+            assert.deepEqual(montants(fiche.lignes.find((l) => l.id === id)), api, `${quoi}, ${compte} : ligne ${api.periodePrix} relue par la fiche telle que saisie`);
+          }
+        }
+        for (const [id, , base] of attendus) assert.deepEqual(await decimauxEnBase(id), base, `${quoi} : décimaux exacts en base`);
+      };
+      await verifier('après les ajouts');
+      const journal = await ok(appeler('get', `/contrats-recurrents/${contrat.id}/journal-saisies`, undefined, comptes.AT.auth));
+      for (const [id, api] of attendus) {
+        const entree = journal.find((e) => e.action === 'AJOUT_LIGNE' && e.apres.id === id);
+        assert.deepEqual(montants(entree.apres), api, `journal : ligne ${api.periodePrix} telle que saisie`);
+      }
+      for (const periodicite of [12, 1, 6]) {
+        const modifie = await ok(modifier(contrat.id, { periodiciteFacturationMois: periodicite, motif: `TEST périodicité ${periodicite} avec des lignes` }));
+        assert.equal(modifie.periodiciteFacturationMois, periodicite);
+        await verifier(`périodicité ${periodicite}`);
+      }
+      // Modification qui envoie des lignes (N6 de l'audit des montants de #712) : refusée 400, au message exact, avant le
+      // motif (même sans motif, même avec une liste vide ou nulle), sans rien écrire (empreinte de toute la base : ni ligne,
+      // ni libellé, ni entrée).
+      const avant = json(await prisma.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'asc' } }));
+      for (const [quoi, corps] of [
+        ['libellé, une ligne et motif', { libelle: `TEST Libellé avec lignes ${suffixe()}`, lignes: [corpsLigne({ prixUnitaireHt: '999' })], motif: 'TEST modification envoyant des lignes' }],
+        ['lignes seules, sans motif', { lignes: [corpsLigne()] }],
+        ['liste vide et périodicité', { periodiciteFacturationMois: 12, lignes: [], motif: 'TEST modification avec une liste vide' }],
+        ['lignes nulles et terme', { terme: 'ECHU', lignes: null, motif: 'TEST modification avec des lignes nulles' }],
+      ]) await sansEcriture(() => modifier(contrat.id, corps), 400, REFUS.lignesParModification, `modification envoyant des lignes : ${quoi}`);
+      assert.deepEqual(json(await prisma.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'asc' } })), avant, 'aucune ligne écrite ni changée par la modification du contrat');
+      // Clôture de chaque ligne : la réponse rend la ligne telle que saisie.
+      for (const [id, api] of attendus) {
+        const close = await ok(cloturerLigne(contrat.id, id, { dateFin: '31-12-2027', motif: `TEST clôture de la ligne ${api.periodePrix}` }));
+        assert.deepEqual(montants(close), api, `clôture : ligne ${api.periodePrix} rendue telle que saisie`);
+      }
+      await verifier('après les clôtures');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -1030,6 +1137,10 @@ if (!TEST_DATABASE_URL) {
         ['ContratRecurrentLigne_nature_check', { nature: 'MAIN_OEUVRE' }], ['ContratRecurrentLigne_nature_check', { nature: 'prestation' }],
         ['ContratRecurrentLigne_periodePrix_check', { periodePrix: 'MENSUEL' }], ['ContratRecurrentLigne_periodePrix_check', { periodePrix: 'mois' }], ['ContratRecurrentLigne_periodePrix_check', { periodePrix: 'ANNUEL' }],
         ['ContratRecurrentLigne_tauxTva_check', { tauxTva: '19.6' }], ['ContratRecurrentLigne_tauxTva_check', { tauxTva: '7' }], ['ContratRecurrentLigne_tauxTva_check', { tauxTva: '5.55' }],
+        // Audit des montants de #712 (C1) : taux appliqués en France hors des quatre décidés (2,1 % ; 8,5 % des DOM), et base du
+        // prix par période de facturation (option 5 B, écartée par la réponse 5 bis « A »).
+        ['ContratRecurrentLigne_tauxTva_check', { tauxTva: '2.1' }], ['ContratRecurrentLigne_tauxTva_check', { tauxTva: '8.5' }],
+        ['ContratRecurrentLigne_periodePrix_check', { periodePrix: 'TRIMESTRE' }], ['ContratRecurrentLigne_periodePrix_check', { periodePrix: 'SEMESTRE' }],
         ['ContratRecurrentLigne_quantite_check', { quantite: '0' }], ['ContratRecurrentLigne_quantite_check', { quantite: '-1' }],
         ['ContratRecurrentLigne_prix_check', { prixUnitaireHt: '-0.01' }],
         ['ContratRecurrentLigne_designation_check', { designation: '' }], ['ContratRecurrentLigne_designation_check', { designation: ' TEST non rogné' }], ['ContratRecurrentLigne_designation_check', { designation: 'x'.repeat(501) }],

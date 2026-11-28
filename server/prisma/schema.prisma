@@ -1185,9 +1185,10 @@ model ContratMaintenance {
 
 // Contrat récurrent (lot (k), sous-lot K-1a-1) : le contrat commun du modèle cible (option A, réponse
 // de Nelson du 28-11-2026 à NK-01), qui portera le prix et l'échéancier d'un abonnement ou d'un contrat
-// de maintenance facturé au forfait (NK-02). Ce sous-lot n'en tient que le registre : ni ligne de prix,
-// ni échéance, ni facture. Géré par l'administration et l'assistante technique (réponse du 28-11-2026,
-// « l'assistante technique doit avoir acces au registre »), en session seulement.
+// de maintenance facturé au forfait (NK-02). K-1a-1 n'en tenait que le registre ; K-1a-2 y ajoute les
+// lignes de prix (ContratRecurrentLigne), sans échéance ni facture. Géré par l'administration et
+// l'assistante technique (réponse du 28-11-2026, « l'assistante technique doit avoir acces au registre »),
+// en session seulement.
 // Aucune valeur par défaut pour les options (même réponse, « pas de valeurs par defaut ») : périodicité,
 // terme, engagement et reconduction se saisissent à la création. Le contrat naît actif ; son client et sa
 // date de début sont figés, comme son type (confirmé par Nelson le 28-11-2026 ; déclencheur
