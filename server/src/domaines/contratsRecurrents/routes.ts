@@ -1,0 +1,211 @@
+import type { Express } from 'express';
+import { Prisma } from '@prisma/client';
+import { prisma, transactionVerifiee } from '../../db';
+import { type AuthRequest, requireAuth } from '../../http/auth';
+import { requireGestionContratsRecurrents } from '../../http/gardes';
+import { paramId } from '../../http/requete';
+import { decimalToNumber } from '../../commun/montants';
+import { getParametres } from '../parametres/metier';
+import { journaliserContrat, motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
+import {
+  CHAMPS_FIGES, CONTRAT_RECURRENT_INCLUDE, SaisieContratRecurrentInvalide, journaliserContratRecurrent, lireModification,
+  lireSaisieCreation, verrouillerContratRecurrent,
+} from './metier';
+
+// Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
+// l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
+// avoir acces au registre » ; lecture retenue : consulter et gérer, création comprise, soumise à Nelson, à
+// confirmer), en session seulement : aucune clé d'intégration, aucune route /api/v1. Le technicien et les
+// autres types de compte reçoivent 403. Ni ligne de prix, ni échéance, ni facture dans ce sous-lot.
+
+const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
+const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
+const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
+const REFUS_FIGES = 'Le client, le type, la date de début et les options de facturation d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.';
+
+// Réponse d'une écriture refusée sous verrou : statut HTTP et message.
+type Refus = { statut: number; message: string };
+const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
+
+export function enregistrerRoutesContratsRecurrents(app: Express): void {
+  app.get('/api/contrats-recurrents', requireAuth, requireGestionContratsRecurrents, async (_req, res) => {
+    try {
+      const contrats = await prisma.contratRecurrent.findMany({ include: CONTRAT_RECURRENT_INCLUDE, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
+      res.json(decimalToNumber(contrats));
+    } catch (error) {
+      res.status(500).json({ error: 'Lecture des contrats récurrents impossible.' });
+    }
+  });
+
+  app.get('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
+    try {
+      const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
+      if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
+      res.json(decimalToNumber(contrat));
+    } catch (error) {
+      res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
+    }
+  });
+
+  app.get('/api/contrats-recurrents/:id/journal-saisies', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
+    try {
+      const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, select: { id: true } });
+      if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
+      const entrees = await prisma.journalSaisieChantier.findMany({ where: { contratRecurrentId: contrat.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+      res.json(decimalToNumber(entrees));
+    } catch (error) {
+      res.status(500).json({ error: 'Lecture du journal du contrat récurrent impossible.' });
+    }
+  });
+
+  // Création : le contrat naît actif, au nom du compte en session, et s'écrit au journal dans la même
+  // transaction. Un client désactivé n'ouvre plus de contrat, comme pour un contrat de maintenance.
+  app.post('/api/contrats-recurrents', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      await getParametres();
+      const resultat = await transactionVerifiee(async (tx) => {
+        const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
+        const saisie = lireSaisieCreation(body, bornes);
+        const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true } });
+        if (!client) return refus(404, 'Client introuvable.');
+        const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, createdById: req.user!.id }, include: CONTRAT_RECURRENT_INCLUDE });
+        await journaliserContratRecurrent(tx, req, 'CREATION', cree.id, null, cree);
+        return { contrat: cree };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.status(201).json(decimalToNumber(resultat.contrat));
+    } catch (error) {
+      if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
+      res.status(500).json({ error: 'Création du contrat récurrent impossible.' });
+    }
+  });
+
+  // Modification : le libellé et la date de signature seulement, avec un motif ; le reste est figé
+  // (choix par défaut, le plus restrictif, à confirmer). Une demande identique à l'existant est refusée.
+  app.patch('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      if (CHAMPS_FIGES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) return res.status(400).json({ error: REFUS_FIGES });
+      if (Object.prototype.hasOwnProperty.call(body, 'statut')) return res.status(400).json({ error: 'Le statut d’un contrat récurrent se change par sa clôture ou son annulation.' });
+      const donnees = lireModification(body);
+      if (Object.keys(donnees).length === 0) return res.status(400).json({ error: 'Aucune modification : seuls le libellé et la date de signature se corrigent.' });
+      const motif = motifContratValide(body.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) } });
+        if (!contrat) return refus(404, REFUS_INTROUVABLE);
+        if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== contrat.updatedAt.toISOString()) {
+          return refus(409, 'Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.');
+        }
+        const libelleInchange = donnees.libelle === undefined || donnees.libelle === contrat.libelle;
+        const dateSignatureAvant = contrat.dateSignature?.toISOString() ?? null;
+        const signatureInchangee = donnees.dateSignature === undefined || donnees.dateSignature === dateSignatureAvant;
+        if (libelleInchange && signatureInchangee) return refus(409, 'Le contrat est inchangé.');
+        const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: donnees, include: CONTRAT_RECURRENT_INCLUDE });
+        await journaliserContratRecurrent(tx, req, 'MODIFICATION', contrat.id, contrat, maj, motif);
+        return { contrat: maj };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.json(decimalToNumber(resultat.contrat));
+    } catch (error) {
+      if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
+      res.status(500).json({ error: 'Modification du contrat récurrent impossible.' });
+    }
+  });
+
+  // Clôture (TERMINE) ou annulation (ANNULE), motivées, terminales. L'annulation n'exige pas encore
+  // l'absence de facture : aucune facture n'existe dans ce sous-lot (la condition viendra avec la facture
+  // d'une échéance). Aucune cascade vers le contrat de maintenance rattaché.
+  app.patch('/api/contrats-recurrents/:id/statut', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const statut = String(req.body?.statut || '');
+      if (!['TERMINE', 'ANNULE'].includes(statut)) return res.status(400).json({ error: 'Statut de contrat récurrent invalide : terminé ou annulé.' });
+      const motif = motifContratValide(req.body?.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) } });
+        if (!contrat) return refus(404, REFUS_INTROUVABLE);
+        if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne change plus de statut.');
+        const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { statut }, include: CONTRAT_RECURRENT_INCLUDE });
+        await journaliserContratRecurrent(tx, req, statut === 'TERMINE' ? 'CLOTURE' : 'ANNULATION', contrat.id, contrat, maj, motif);
+        return { contrat: maj };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.json(decimalToNumber(resultat.contrat));
+    } catch (error) {
+      res.status(500).json({ error: 'Changement de statut du contrat récurrent impossible.' });
+    }
+  });
+
+  // Rattachement d'un contrat de maintenance (ses visites) au contrat récurrent qui porte son prix et son
+  // échéancier (option A, réponses de Nelson du 28-11-2026 à NK-01 et NK-02) : même client, contrat
+  // récurrent actif, contrat de maintenance actif (un contrat suspendu se réactive d'abord ; choix par
+  // défaut, le plus restrictif, à confirmer), au plus un de chaque côté. Écrit aux deux journaux.
+  app.post('/api/contrats-recurrents/:id/rattachement', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const motif = motifContratValide(req.body?.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const contratMaintenanceId = typeof req.body?.contratMaintenanceId === 'string' ? req.body.contratMaintenanceId : '';
+      if (!contratMaintenanceId) return res.status(400).json({ error: 'Choisissez le contrat de maintenance à rattacher.' });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { contratMaintenance: { select: { id: true } } } });
+        if (!contrat) return refus(404, REFUS_INTROUVABLE);
+        if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        await verrouillerContratMaintenance(tx, contratMaintenanceId);
+        const maintenance = await tx.contratMaintenance.findUnique({ where: { id: contratMaintenanceId } });
+        if (!maintenance) return refus(404, 'Contrat de maintenance introuvable.');
+        if (maintenance.contratRecurrentId === contrat.id) return refus(409, 'Ce contrat de maintenance est déjà rattaché à ce contrat récurrent.');
+        if (maintenance.contratRecurrentId) return refus(409, 'Ce contrat de maintenance est déjà rattaché à un autre contrat récurrent.');
+        if (contrat.contratMaintenance) return refus(409, 'Ce contrat récurrent a déjà un contrat de maintenance rattaché : détachez-le d’abord.');
+        if (maintenance.clientId !== contrat.clientId) return refus(409, 'Le contrat de maintenance doit être celui du même client.');
+        if (maintenance.statut !== 'ACTIF') return refus(409, 'Seul un contrat de maintenance actif se rattache.');
+        const maintenanceApres = await tx.contratMaintenance.update({ where: { id: maintenance.id }, data: { contratRecurrentId: contrat.id } });
+        await journaliserContratRecurrent(tx, req, 'RATTACHEMENT_MAINTENANCE', contrat.id,
+          { contratMaintenance: null }, { contratMaintenance: { id: maintenance.id, titre: maintenance.titre } }, motif);
+        await journaliserContrat(tx, req, 'RATTACHEMENT_CONTRAT_RECURRENT', maintenanceApres, maintenance, motif);
+        return { contrat: await tx.contratRecurrent.findUniqueOrThrow({ where: { id: contrat.id }, include: CONTRAT_RECURRENT_INCLUDE }) };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.json(decimalToNumber(resultat.contrat));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return res.status(409).json({ error: 'Ce contrat de maintenance est déjà rattaché à un autre contrat récurrent.' });
+      }
+      res.status(500).json({ error: 'Rattachement du contrat de maintenance impossible.' });
+    }
+  });
+
+  // Détachement : retire le lien, avec un motif, tant que le contrat récurrent est actif ; écrit aux deux
+  // journaux. Un contrat de maintenance annulé avec son devis ne se modifie plus (déclencheur
+  // contrat_annule_fige) : il reste rattaché.
+  app.post('/api/contrats-recurrents/:id/detachement', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const motif = motifContratValide(req.body?.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { contratMaintenance: { select: { id: true } } } });
+        if (!contrat) return refus(404, REFUS_INTROUVABLE);
+        if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        if (!contrat.contratMaintenance) return refus(409, 'Aucun contrat de maintenance n’est rattaché à ce contrat récurrent.');
+        await verrouillerContratMaintenance(tx, contrat.contratMaintenance.id);
+        const maintenance = await tx.contratMaintenance.findUniqueOrThrow({ where: { id: contrat.contratMaintenance.id } });
+        if (maintenance.statut === 'ANNULE') return refus(409, 'Ce contrat de maintenance a été annulé avec son devis : il ne se modifie plus.');
+        const maintenanceApres = await tx.contratMaintenance.update({ where: { id: maintenance.id }, data: { contratRecurrentId: null } });
+        await journaliserContratRecurrent(tx, req, 'DETACHEMENT_MAINTENANCE', contrat.id,
+          { contratMaintenance: { id: maintenance.id, titre: maintenance.titre } }, { contratMaintenance: null }, motif);
+        await journaliserContrat(tx, req, 'DETACHEMENT_CONTRAT_RECURRENT', maintenanceApres, maintenance, motif);
+        return { contrat: await tx.contratRecurrent.findUniqueOrThrow({ where: { id: contrat.id }, include: CONTRAT_RECURRENT_INCLUDE }) };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.json(decimalToNumber(resultat.contrat));
+    } catch (error) {
+      res.status(500).json({ error: 'Détachement du contrat de maintenance impossible.' });
+    }
+  });
+}

@@ -231,14 +231,16 @@ model AchatReel {
 
 model JournalSaisieChantier {
   id             String   @id @default(uuid())
-  // Un journal couvre les écritures Travaux, les dossiers SAV et les contrats : un seul objet
-  // append-only, mais une cible métier explicite et un seul parent renseigné à la fois.
+  // Un journal couvre les écritures Travaux, les dossiers SAV, les contrats de maintenance et les
+  // contrats récurrents (lot (k), K-1a-1) : un seul objet append-only, mais une cible métier explicite
+  // et un seul parent renseigné à la fois (contrainte JournalSaisieChantier_parent_unique_check).
   chantierId     String?
   interventionId String?
   contratMaintenanceId String?
-  cible          String   // ACHAT | HEURE | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis)
+  contratRecurrentId String?
+  cible          String   // ACHAT | HEURE | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis)
   cibleId        String
-  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT
+  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT
   // Toute nouvelle écriture a un compte auteur (contrainte CHECK en base, décision de Nelson du
   // 22-10-2026) : la génération automatique des visites écrit au nom du compte système, et seulement
   // la création de la visite d'un contrat ou l'avancement de son échéance. Vide pour les seules
@@ -257,6 +259,7 @@ model JournalSaisieChantier {
   @@index([chantierId, createdAt])
   @@index([interventionId, createdAt])
   @@index([contratMaintenanceId, createdAt])
+  @@index([contratRecurrentId, createdAt])
   @@index([cible, cibleId, createdAt])
 }
 
@@ -417,6 +420,13 @@ model Parametres {
   // la génération reste désactivée tant que la société ne l'a pas réglée (décision de Nelson du
   // 22-10-2026). Réglée par un administrateur, et journalisée.
   anticipationVisitesJours Int?
+  // Bornes de la durée d'engagement d'un contrat récurrent (lot (k), K-1a-1), en mois entiers : 12 et
+  // 60 à l'installation (décision A4 de Nelson ; réponse du 28-11-2026 : « entre 12 et 60 mois »).
+  // Un contrat sans engagement reste possible (même réponse). CHECK en base : minimum d'au moins un mois,
+  // et pas au-dessus du maximum. Réglées par un administrateur (PUT /api/parametres), et journalisées ;
+  // sans effet sur les contrats déjà créés, qui gardent leur durée.
+  engagementMinMois        Int      @default(12)
+  engagementMaxMois        Int      @default(60)
   // Pas du temps passé (lot « devis au temps passé », décisions de Nelson des 24 et 25-10-2026) : au-delà
   // de la première heure, le temps passé se facture par ce pas, en minutes, toujours arrondi au pas
   // supérieur. Vide au démarrage (décision du 25-10-2026, « Aucune, à régler ») : un devis au temps passé
@@ -526,6 +536,7 @@ model Client {
   devis                Devis[]
   interventions        Intervention[]
   contratsMaintenance  ContratMaintenance[]
+  contratsRecurrents   ContratRecurrent[]
   chantiers            Chantier[] @relation("ChantierClient")
   factures             Facture[]
   reglements           Reglement[]
@@ -1157,6 +1168,12 @@ model ContratMaintenance {
   createdById                 String?
   createdAt                   DateTime    @default(now())
   updatedAt                   DateTime    @updatedAt
+  // Contrat récurrent qui porte le prix et l'échéancier de ce contrat de maintenance quand il est
+  // facturé (option A, réponses de Nelson du 28-11-2026 à NK-01 et NK-02) : facultatif, au plus un
+  // contrat de maintenance par contrat récurrent (unique). Posé et retiré par les routes du registre
+  // (/api/contrats-recurrents/:id/rattachement et /detachement), journalisé des deux côtés.
+  contratRecurrentId          String?     @unique
+  contratRecurrent            ContratRecurrent? @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
   interventions               Intervention[]
   factures                    Facture[] @relation("FactureContratMaintenance")
   envois                      EnvoiDocument[]
@@ -1164,6 +1181,45 @@ model ContratMaintenance {
   @@index([clientId, statut])
   @@index([siteId])
   @@index([statut, prochaineEcheance])
+}
+
+// Contrat récurrent (lot (k), sous-lot K-1a-1) : le contrat commun du modèle cible (option A, réponse
+// de Nelson du 28-11-2026 à NK-01), qui portera le prix et l'échéancier d'un abonnement ou d'un contrat
+// de maintenance facturé au forfait (NK-02). Ce sous-lot n'en tient que le registre : ni ligne de prix,
+// ni échéance, ni facture. Géré par l'administration et l'assistante technique (réponse du 28-11-2026,
+// « l'assistante technique doit avoir acces au registre »), en session seulement.
+// Aucune valeur par défaut pour les options (même réponse, « pas de valeurs par defaut ») : périodicité,
+// terme, engagement et reconduction se saisissent à la création. Le contrat naît actif ; ses options de
+// facturation, son client, son type et sa date de début sont figés (déclencheur contrat_recurrent_fige ;
+// choix par défaut, le plus restrictif, à confirmer) ; seuls le libellé et la date de signature se
+// corrigent, avec un motif. Terminé (clôture) et annulé sont terminaux, motivés et journalisés.
+model ContratRecurrent {
+  id                         String    @id @default(uuid())
+  clientId                   String
+  client                     Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  type                       String    // ABONNEMENT | MAINTENANCE (CHECK en base ; la location viendra avec son sous-lot)
+  statut                     String    @default("ACTIF") // ACTIF | TERMINE | ANNULE (CHECK en base)
+  libelle                    String
+  // Dates seules, à minuit UTC (jour civil saisi, C-13).
+  dateSignature              DateTime?
+  dateDebut                  DateTime
+  // Périodicité de facturation, en mois : 1, 3, 6 ou 12 (réponse de Nelson du 28-11-2026 : « annuelle,
+  // trimestrielle, semestrielle ou mensuel » ; CHECK en base).
+  periodiciteFacturationMois Int
+  terme                      String    // ECHU | A_ECHOIR (CHECK en base)
+  // Durée d'engagement en mois, à compter de la date de début ; vide : sans engagement (réponse du
+  // 28-11-2026). Bornée à la création par les paramètres engagementMinMois et engagementMaxMois.
+  dureeEngagementMois        Int?
+  // Reconduction tacite : choisie avec un engagement, vide sans engagement (CHECK en base ; un contrat
+  // sans engagement court jusqu'à sa résiliation, réponse de Nelson du 28-11-2026 à la question 7).
+  reconductionTacite         Boolean?
+  createdById                String
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+  contratMaintenance         ContratMaintenance?
+
+  @@index([clientId, statut])
+  @@index([statut, createdAt])
 }
 
 // Compteur annuel atomique des références d'intervention : I26-0001, I26-0002…

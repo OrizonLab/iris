@@ -14,6 +14,7 @@ import { ROLE_DIRECTEUR } from '../../droits/roles';
 // lui-même cette restriction (choix par défaut, à confirmer). Renvoyer la valeur en place reste admis,
 // l'écran des réglages envoyant toutes ses cases.
 const REFUS_REGLAGE_DIRECTEUR = 'Un directeur ne règle pas la rentabilité des directeurs.';
+const REFUS_BORNES_ENGAGEMENT = 'La durée d’engagement minimale ne peut pas dépasser la durée maximale.';
 
 export function enregistrerRoutesParametres(app: Express): void {
   // Paramètres globaux (admin uniquement)
@@ -118,7 +119,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
     }
   });
 
-  // N'écrit QUE les réglages de marge, d'acompte, d'alertes, d'anticipation des visites et du temps passé (pas, minimum) : l'activation des modules (planningActif) et le
+  // N'écrit QUE les réglages de marge, d'acompte, d'alertes, d'anticipation des visites, du temps passé (pas, minimum) et des bornes de l'engagement : l'activation des modules (planningActif) et le
   // mode d'envoi des documents (modeEnvoi) sont réservés au superadmin et passent par PUT /api/modules — un ADMIN ne doit pas pouvoir les
   // modifier, même en glissant le champ dans le corps de cette requête.
   app.put('/api/parametres', requireAuth, requireAdmin, async (req, res) => {
@@ -192,6 +193,19 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         if (error instanceof TempsPasseSaisieError) return res.status(400).json({ error: error.message });
         throw error;
       }
+      // Bornes de la durée d'engagement d'un contrat récurrent (lot (k), K-1a-1) : nombres entiers de mois,
+      // au moins 1 ; le minimum ne dépasse pas le maximum (vérifié sous le verrou, avec la valeur en place
+      // de la borne non envoyée, et par la base). Sans effet sur les contrats déjà créés.
+      for (const champ of ['engagementMinMois', 'engagementMaxMois'] as const) {
+        if (!(champ in req.body)) continue;
+        const brut = req.body[champ];
+        const mois = typeof brut === 'number' ? brut : typeof brut === 'string' && /^\d{1,10}$/.test(brut.trim()) ? Number(brut.trim()) : NaN;
+        // 2 147 483 647 : limite technique de la colonne (entier), et non une borne métier.
+        if (!Number.isInteger(mois) || mois < 1 || mois > 2147483647) {
+          return res.status(400).json({ error: 'Les bornes de la durée d’engagement sont des nombres entiers de mois, d’au moins 1.' });
+        }
+        data[champ] = mois;
+      }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une
       // chaîne « false » ne soit jamais lue comme une activation.
@@ -212,6 +226,10 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
           && data.rentabiliteDirecteurs !== (avant ? avant.rentabiliteDirecteurs : true)) {
           throw Object.assign(new Error(REFUS_REGLAGE_DIRECTEUR), { code: 'REGLAGE_DIRECTEUR' });
         }
+        // Sans ligne de paramètres, les valeurs en place sont les défauts du schéma (12 et 60 mois).
+        const minimum = (data.engagementMinMois as number | undefined) ?? avant?.engagementMinMois ?? 12;
+        const maximum = (data.engagementMaxMois as number | undefined) ?? avant?.engagementMaxMois ?? 60;
+        if (minimum > maximum) throw Object.assign(new Error(REFUS_BORNES_ENGAGEMENT), { code: 'BORNES_ENGAGEMENT' });
         const apres = await tx.parametres.upsert({
           where: { id: 'singleton' },
           update: data,
@@ -224,6 +242,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
       res.json(decimalToNumber(p));
     } catch (error) {
       if ((error as { code?: string })?.code === 'REGLAGE_DIRECTEUR') return res.status(403).json({ error: REFUS_REGLAGE_DIRECTEUR });
+      if ((error as { code?: string })?.code === 'BORNES_ENGAGEMENT') return res.status(400).json({ error: REFUS_BORNES_ENGAGEMENT });
       res.status(500).json({ error: 'Error updating parametres' });
     }
   });

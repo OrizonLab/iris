@@ -69,6 +69,14 @@ export function gereLesClients(role: string | undefined | null): boolean {
 export function gereLesContrats(role: string | undefined | null): boolean {
   return isAdminRole(role) || role === ROLE_ASSISTANTE_TECHNIQUE;
 }
+// - gereLesContratsRecurrents : registre des contrats récurrents (lot (k), K-1a-1 : liste, fiche, journal,
+//   création, libellé et date de signature, clôture et annulation, rattachement et détachement d'un contrat de
+//   maintenance). Réponse de Nelson du 28-11-2026 : « l'assistante technique doit avoir acces au registre » ;
+//   lecture retenue, soumise à Nelson, à confirmer : consulter et gérer, création comprise. Distinct de
+//   gereLesContrats, dont la création hors devis reste à l'administration.
+export function gereLesContratsRecurrents(role: string | undefined | null): boolean {
+  return isAdminRole(role) || role === ROLE_ASSISTANTE_TECHNIQUE;
+}
 // - litEtEcritPrixAchatDevis : prix d'achat prévu des lignes de devis (lecture et écriture), et, en lecture,
 //   celui des fiches du catalogue et du parc ; jamais le taux horaire ni le coût de main-d'œuvre.
 export function litEtEcritPrixAchatDevis(role: string | undefined | null): boolean {
