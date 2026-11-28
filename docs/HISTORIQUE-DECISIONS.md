@@ -8302,6 +8302,75 @@ Statut : le lot (k) reste **prévu**, hors pilote, sans code ; K-1 est le procha
 - **Textes remplacés.** Les remplacements de cette passe portent sur des textes ajoutés par la section de 16:47:13 UTC dans la même PR, jamais fusionnés : ils sont réécrits sans nouvel archivage ; les textes d'origine à `9382ddf` sont archivés dans [la sous-section de 16:47:13 UTC](#textes-remplacés-de-la-passation-28-11-2026-164713-utc-lot-k).
 
 
+## Confirmations de Nelson du 28-11-2026 (17:10:22 UTC, lot (k))
+
+*Rédigé le 28-11-2026, `main` à `8c1e0d7` (après la fusion de #707).* Nelson répond, le 28-11-2026 à 17:10:22 UTC, aux trois choix par défaut que Claude Code lui avait présentés à 17:02:39 UTC pour le lot (k), à la suite de l'audit de #707.
+
+- **Message de Nelson du 28-11-2026 à 17:10:22 UTC, mot pour mot** (message de la session de travail) :
+
+> Type de contrat : oui
+> Couverture d'un contrat de maintenance : oui
+> Facture qui rattrape : oui je confirme
+
+- **Les trois choix par défaut présentés par Claude Code à 17:02:39 UTC** (texte de Claude Code, et non parole de Nelson, mot pour mot) :
+
+> **Choix par défaut, à confirmer :**
+> - **Type du contrat :** il reste figé une fois le contrat créé, car ta question 12 ne portait pas sur lui.
+> - **Couverture d'un contrat de maintenance :** l'assistante technique la choisit à la création. La modifier ensuite reste réservé à l'administration.
+> - **Facture qui rattrape l'écart d'arrondi :** la dernière de chaque année civile et la dernière du contrat. Ce n'est qu'une lecture de ta réponse, à confirmer quand je préparerai le calendrier des échéances.
+
+**Lectures retenues par Claude Code (à corriger par Nelson si besoin).** Ce ne sont pas des paroles de Nelson ; ne sont mot pour mot que le bloc de Nelson ci-dessus.
+
+1. **Type du contrat récurrent : confirmé.** Le type reste figé après la création du contrat. Le « choix par défaut, le plus restrictif, à confirmer » de la lecture 4 de [la section de 16:58:14 UTC](#réponses-de-nelson-du-28-11-2026-165814-utc-lot-k) (réponse 12) devient une décision.
+2. **Couverture d'un contrat de maintenance : confirmé.** L'assistante technique choisit la couverture à la création directe d'un contrat de maintenance (réponse 13) ; sa modification ensuite reste à l'administration. Le choix par défaut d'AT-2a, pour la modification, devient une décision. Le changement de droit pour la création sera codé avec le registre (K-1a-1, nom provisoire) ; aucune ligne de code n'est fusionnée.
+3. **Facture qui rattrape l'écart d'arrondi d'un prix annuel (5 bis « A » : confirmé).** C'est la dernière facture de chaque année civile et la dernière facture du contrat, une année incomplète se facturant au prorata avec le même rattrapage sur sa dernière facture. La lecture « à confirmer au cadrage de l'échéancier » du point 1 de la section de 16:58:14 UTC devient une décision.
+4. **Ce qui reste.** L'échéancier attend son cadrage (horizon d'un contrat sans engagement : point ouvert non posé à Nelson, choix d'affichage) ; K-1b attend QK-01 (cabinet) ; NK-09 est répondue en partie (point N1 ci-dessous).
+
+Statut : le lot (k) reste **prévu**, hors pilote, sans code ; **aucune règle n'est décidée au-delà des mots de Nelson et des trois choix qu'il vient de confirmer** ; aucun code, montant ni variable d'environnement ne change ; rien n'est validé comptablement ni pour mise en service.
+
+### Notes N1 à N7 de l'audit de #707 (commentaire 7242786199 de #707)
+
+Versées par cette PR documentaire ; aucun texte daté de l'historique n'est réécrit (les notes de suite remplacent, sous cette section).
+
+- **N1.** NK-09 est en grande partie répondue : « Lignes d'un contrat actif : oui » (16:33:36 UTC) et la question 11 « A » (prorata d'une ligne ajoutée ou close en cours de période). Elle s'écrit désormais **« en partie »** (la modification d'une ligne déjà facturée reste le choix le plus restrictif, à confirmer). Là où le texte disait « plus aucune question NK de K-1 n'est ouverte », il dit « plus aucune question NK bloquante pour K-1 » (passation, point de reprise et bloc « Lot (k) » ; textes remplacés archivés ci-dessous). **Note de suite sur l'historique de 16:58:14 UTC, point 6, non réécrit** : son texte « Plus aucune question NK de K-1 n'est ouverte ; restent posées avant leur sous-lot NK-09, NK-11 et NK-13 à NK-26 (et la seconde partie de NK-12) » se lit « plus aucune question NK bloquante pour K-1 ; NK-09 répondue en partie ».
+- **N2.** La couverture d'un contrat de maintenance est **confirmée par Nelson le 28-11-2026 à 17:10:22 UTC** ; la passation et la proposition le disent là où elles écrivaient « reste à l'administration (hors question) » ou « choix par défaut, à confirmer » (textes remplacés archivés ci-dessous).
+- **N3.** Dans la proposition, les notes datées de la section 9 et le point 7 de la section 13 disent « K-1a-3 (K-1a-4 depuis 16:58:14 UTC) » quand il désigne l'échéancier (textes remplacés archivés ci-dessous).
+- **N4.** La liste des « ajouts sans remplacement » de [la sous-section de 16:47:13 UTC](#textes-remplacés-de-la-passation-28-11-2026-164713-utc-lot-k) omet le **point 15 de la section 13** de la proposition (découpage provisoire de K-1a, ajouté sans remplacement) ; cette section de l'historique n'est pas réécrite : la liste se lit « points 13, 14 et 15 de la section 13 ».
+- **N5.** Deux retraits de la PR de 16:58:14 UTC (`9382ddf`) n'étaient couverts par aucune archive ; leur texte d'origine :
+  - proposition, ligne 247 à `9382ddf` : « | NK-06 | **En partie** : prorata au mois civil de la première période (voir NK-05) ; », devenu « | NK-06 | **Répondue** (16:58:14 UTC ; en partie jusque-là) : prorata au mois civil de la première période (voir NK-05) ; » ;
+  - passation, ligne 32 à `9382ddf` : « **en partie** : NK-06 (restent le changement de quantité en cours de période ; le prorata de la dernière période est une lecture retenue) et NK-12 (« Sans reconduction : la facturation s'arrête-t-elle au terme ? » reste ouverte) », devenu « **En partie** : NK-12 (…) » (passation, ligne 545 à `8c1e0d7`) : le mot « et » avant NK-12 est retiré avec NK-06 (NK-06 est répondue).
+- **N6.** `MODELE-DROITS-COMPTES.md` (création hors devis d'un contrat de maintenance par l'assistante technique) : mis à jour par la PR de code du registre (K-1a-1), qui code ce changement de droit ; rien dans cette PR.
+- **N7.** Colonne « Ce que dit Nelson » du tableau 10.1 de la proposition : rien à faire, note seulement ; le tableau n'est pas touché.
+
+### Textes remplacés de la passation (28-11-2026, 17:10:22 UTC, lot (k))
+
+Textes de la passation et de la proposition remplacés par la PR documentaire qui consigne ces confirmations, fragments copiés sans changement, avec leur numéro de ligne dans le fichier au commit `8c1e0d7` (le texte d'après est dans le fichier). Les fragments sont ceux qui ont été remplacés ; le reste de la ligne n'a pas changé.
+
+  - passation, ligne 12 : « la modification de la couverture d'un contrat de maintenance reste à l'administration (hors question) ; »
+  - passation, ligne 12 : « lecture retenue, à confirmer au cadrage de l'échéancier : la proposition de Claude Code »
+  - passation, ligne 12 : « client, date de début et type du contrat restent figés, le type par choix par défaut le plus restrictif, à confirmer) »
+  - passation, ligne 22 : « plus aucune question NK de K-1 n'est ouverte : »
+  - passation, ligne 34 : « **ouvertes** : NK-09, NK-11 et NK-13 à NK-26, posées avant leur sous-lot »
+  - passation, ligne 34 : « 13 oui : création directe d'un contrat de maintenance par l'assistante technique) ; »
+  - passation, ligne 540 : « Les autres (NK-09, NK-11 à NK-26 : »
+  - passation, ligne 549 : « quelle « dernière facture » : proposition de Claude Code retenue, la dernière de chaque année civile et la dernière du contrat, à confirmer au cadrage de l'échéancier) »
+  - passation, ligne 549 : « client, date de début et type figés, le type par choix par défaut, à confirmer) »
+  - passation, ligne 549 : « la couverture d'un contrat de maintenance reste à l'administration ; changement de droit codé avec le registre) »
+  - passation, ligne 1597 : « création d'un contrat hors devis et couverture d'un contrat : à l'administration (la question de la réponse 9 visait les contrats créés par conversion) ; »
+  - proposition, ligne 15 : « retenue, à confirmer au cadrage de l'échéancier) ; »
+  - proposition, ligne 15 : « client, date de début et type figés, le type par choix par défaut, à confirmer) »
+  - proposition, ligne 164 : « reste à l'administration (choix par défaut, à confirmer) ; »
+  - proposition, ligne 226 : « à arrêter au cadrage de K-1a-3) »
+  - proposition, ligne 323 : « à arrêter au cadrage de K-1a-3 ; »
+  - proposition, ligne 334 : « le type du contrat aussi (le type n'était pas dans la question : choix par défaut, le plus restrictif, à confirmer) »
+  - proposition, ligne 334 : « la modification de la couverture d'un contrat de maintenance reste à l'administration (hors question : choix par défaut, à confirmer) »
+  - proposition, ligne 335 : « à confirmer au cadrage de l'échéancier. Le sens »
+
+**Ajouts sans remplacement** : puce « Confirmations de Nelson du 28-11-2026, 17:10:22 UTC » du point de reprise de la passation ; note de suite de l'en-tête de la proposition (paragraphe « Suite du 28-11-2026 (17:10:22 UTC …) »), des sections 7.3 et 10.2 et point 16 de la section 13 ; note de suite du modèle de données. Aucune migration, route, variable d'environnement ni ligne de code.
+
+**Documents mis à jour** : la passation (point de reprise, section 3 question prioritaire 8 et bloc « Lot (k) », section 3 « AT-2a » pour la couverture) ; [`ABONNEMENTS-LOCATIONS-CIBLE.md`](ABONNEMENTS-LOCATIONS-CIBLE.md) ; [`MODELE-DONNEES-CIBLE.md`](MODELE-DONNEES-CIBLE.md). `README.md` : la ligne « Contrats » doit passer « quelle dernière facture : à confirmer au cadrage » à « confirmé par Nelson le 28-11-2026 » (modification par Claude Code, hors `docs/`).
+
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
