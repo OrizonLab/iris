@@ -1,6 +1,6 @@
 import express from 'express';
 import type { AuthRequest } from './auth';
-import { ROLE_ASSISTANTE_COMMERCIALE, ROLE_COMPTABLE, ROLE_DIRECTEUR_COMMERCIAL, ROLE_RESPONSABLE, ROLE_TECHNICIEN, gereLesClients, gereLesContrats, gereLesFactures, isAdminRole, isSuperAdminRole } from '../droits/roles';
+import { ROLE_ASSISTANTE_COMMERCIALE, ROLE_COMPTABLE, ROLE_DIRECTEUR_COMMERCIAL, ROLE_RESPONSABLE, ROLE_TECHNICIEN, gereLesClients, gereLesContrats, gereLesContratsRecurrents, gereLesFactures, isAdminRole, isSuperAdminRole } from '../droits/roles';
 
 // Sans compte connecté (req.user absent), une garde de type de compte refuse comme requireAuth sans en-tête :
 // 401 « Authentification requise » (#672 ; invariant de droits, règle 5, l'option la plus restrictive, choix par
@@ -33,6 +33,15 @@ export const requireGestionClients: express.RequestHandler = (req, res, next) =>
 };
 export const requireGestionContrats: express.RequestHandler = (req, res, next) => {
   if (!gereLesContrats((req as AuthRequest).user?.role)) {
+    res.status(403).json({ error: REFUS_GESTION_ADMINISTRATION_ASSISTANTE });
+    return;
+  }
+  next();
+};
+// Registre des contrats récurrents (lot (k), K-1a-1 ; réponse de Nelson du 28-11-2026 ; cf.
+// gereLesContratsRecurrents) : l'administration et l'assistante technique, en session.
+export const requireGestionContratsRecurrents: express.RequestHandler = (req, res, next) => {
+  if (!gereLesContratsRecurrents((req as AuthRequest).user?.role)) {
     res.status(403).json({ error: REFUS_GESTION_ADMINISTRATION_ASSISTANTE });
     return;
   }

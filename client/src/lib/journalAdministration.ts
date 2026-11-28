@@ -50,6 +50,9 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   seuilMargeFaible: 'Seuil de marge faible (%)',
   joursSansSaisie: 'Jours sans saisie',
   anticipationVisitesJours: 'Anticipation des visites (jours)',
+  // Bornes de la durée d'engagement d'un contrat récurrent (lot (k), K-1a-1).
+  engagementMinMois: 'Engagement minimal (mois)',
+  engagementMaxMois: 'Engagement maximal (mois)',
   pasTempsPasseMinutes: 'Pas du temps passé (minutes)',
   tempsMinimumMinutes: 'Temps minimum facturé (minutes)',
   rentabiliteConducteur: 'Rentabilité : conducteur',

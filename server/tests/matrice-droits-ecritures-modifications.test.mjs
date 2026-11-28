@@ -108,6 +108,7 @@ const CIBLE_DU_CORPS = {
   'POST /api/interventions': { famille: 'chantier', champ: 'chantierId' },
   'POST /api/planning/events': { famille: 'chantier', champ: 'chantierId' },
   'POST /api/contrats-maintenance': { famille: 'client', champ: 'clientId' },
+  'POST /api/contrats-recurrents': { famille: 'client', champ: 'clientId' },
   'POST /api/achats': { famille: 'chantier', champ: 'chantierId' },
   'POST /api/heures': { famille: 'chantier', champ: 'chantierId' },
   'POST /api/devis': { famille: 'client', champ: 'clientId' },
@@ -240,6 +241,19 @@ const CORPS = {
   'PATCH /api/contrats-maintenance/:id/statut': () => [{ nom: 'statut=SUSPENDU et motif', corps: () => ({ statut: 'SUSPENDU', motif: motif('suspension') }) }],
   'POST /api/contrats-maintenance/:id/avancer-echeance': () => [{ nom: 'sans corps', corps: () => ({}) }],
   'POST /api/contrats-maintenance/:id/envois': () => [{ nom: 'destinataire, messagerie', corps: () => ({ destinataire: DESTINATAIRE }) }],
+  // --- Registre des contrats récurrents (lot (k), K-1a-1 ; réponses de Nelson du 28-11-2026, 16:58:14 UTC, 10 « A » et
+  // 12 « A ») : création sans engagement (aucune valeur par défaut : chaque option écrite), modification d'une option et du
+  // libellé avec un motif, clôture et annulation motivées, rattachement de contrat-actif (même client, actif, libre) et
+  // détachement (sur contrat-recurrent-actif, sans contrat rattaché : 409 ; sur la cible propre contrat-recurrent-rattache :
+  // écrit) ---
+  'POST /api/contrats-recurrents': (cible, d) => [{ nom: 'type, libellé, début, périodicité, terme, sans engagement', corps: () => ({ clientId: cible.ids.id, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent créé par la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: null }) }],
+  'PATCH /api/contrats-recurrents/:id': () => [{ nom: 'libellé, terme et motif', corps: () => ({ libelle: 'TEST Abonnement renommé par la matrice', terme: 'ECHU', motif: motif('modification') }) }],
+  'PATCH /api/contrats-recurrents/:id/statut': () => [
+    { nom: 'statut=TERMINE et motif', corps: () => ({ statut: 'TERMINE', motif: motif('clôture') }) },
+    { nom: 'statut=ANNULE et motif', corps: () => ({ statut: 'ANNULE', motif: motif('annulation') }) },
+  ],
+  'POST /api/contrats-recurrents/:id/rattachement': (_cible, d) => [{ nom: 'contrat-actif et motif', corps: () => ({ contratMaintenanceId: d.contratActif, motif: motif('rattachement') }) }],
+  'POST /api/contrats-recurrents/:id/detachement': () => [{ nom: 'motif', corps: () => ({ motif: motif('détachement') }) }],
   // --- Comptabilité (paramètres fixes cle=CLIENT, taux=20 ; versions relues en base avant la matrice) ---
   'POST /api/comptabilite/comptes': () => [{ nom: 'compte de fournisseurs', corps: () => ({ code: '401000', libelle: 'TEST Fournisseurs matrice', nature: 'PASSIF' }) }],
   'PATCH /api/comptabilite/comptes/:id': (_cible, d) => [{ nom: 'libellé, motif et version', corps: () => ({ libelle: 'TEST Clients matrice renommé', motif: motif('renommage'), expectedUpdatedAt: d.compta.compteClientsMaj }) }],
@@ -252,7 +266,11 @@ const CORPS = {
   'POST /api/mentions-legales': () => [{ nom: 'mentions, CGV et pénalités', corps: () => ({ mentions: 'TEST mentions de la matrice des modifications', cgv: 'TEST CGV', penalites: 'TEST pénalités' }) }],
   // --- Clés, société, réglages (sans planningActif ni destinataires de la rentabilité, réservés à 5d) ---
   'POST /api/admin/api-keys': () => [{ nom: 'nom et scope', corps: () => ({ nom: 'TEST Clé créée par la matrice', scopes: ['clients:read'] }) }],
-  'PUT /api/parametres': () => [{ nom: 'margeCommercialeActive=non', corps: () => ({ margeCommercialeActive: false }) }],
+  // Lot (k), K-1a-1 : les bornes de la durée d'engagement d'un contrat récurrent (réglage de l'administration, journalisé).
+  'PUT /api/parametres': () => [
+    { nom: 'margeCommercialeActive=non', corps: () => ({ margeCommercialeActive: false }) },
+    { nom: 'bornes de l’engagement resserrées', corps: () => ({ engagementMinMois: 24, engagementMaxMois: 36 }) },
+  ],
   'PUT /api/parametres/remuneration': (_cible, d) => [{ nom: 'barèmes relus, libellé changé', corps: () => ({ ...d.remuneration, libelleBaremeReduit: 'TEST Barème réduit de la matrice' }) }],
   'PUT /api/modules': () => [{ nom: 'modeEnvoi=MESSAGERIE', corps: () => ({ modeEnvoi: 'MESSAGERIE' }) }],
   'PUT /api/company': () => [{ nom: 'identité, téléphone changé', corps: () => ({ ...SOCIETE, telephone: '02 31 00 00 09' }) }],
@@ -501,6 +519,7 @@ if (!TEST_DATABASE_URL) {
         clientActif: id('client', 'client-actif'), categorie: id('categorie', 'categorie'), fournisseur: id('fournisseur', 'fournisseur'),
         ficheLibre: id('fiche-intervenant', 'fiche-libre'), ficheTech: id('fiche-intervenant', 'fiche-tech'),
         typePlanning: id('type-planning', 'type-planning'), chantierAutre: id('chantier', 'chantier-autre'),
+        contratActif: id('contrat', 'contrat-actif'),
       });
 
       // --- Objets et cibles propres à ce fichier, construits par l'API (avenant, section 3) ---
@@ -590,6 +609,12 @@ if (!TEST_DATABASE_URL) {
       // nouvelle publication écrit).
       const contrat = await api(SA, 'POST', '/api/contrats-maintenance', { clientId: d.clientActif, titre: 'TEST Contrat sans visite de la matrice', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: d.aujourdhui }, 201);
       CIBLES_PROPRES['POST /api/contrats-maintenance/:id/generer-intervention'] = [{ nom: 'contrat-sans-visite', ids: { id: contrat.id }, relations: {} }];
+      // Registre des contrats récurrents (lot (k), K-1a-1) : un contrat récurrent auquel est rattaché un contrat de
+      // maintenance actif du même client (son détachement écrit aux deux journaux).
+      const maintenanceRattachee = await api(SA, 'POST', '/api/contrats-maintenance', { clientId: d.clientActif, titre: 'TEST Contrat rattaché de la matrice', periodiciteMois: 6, dureePrevisionnelleMinutes: 60, dateDebut: d.aujourdhui }, 201);
+      const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true }, 201);
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentRattache.id}/rattachement`, { contratMaintenanceId: maintenanceRattachee.id, motif: 'TEST rattachement préalable de la matrice' });
+      CIBLES_PROPRES['POST /api/contrats-recurrents/:id/detachement'] = [{ nom: 'contrat-recurrent-rattache', ids: { id: recurrentRattache.id }, relations: {} }];
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice' }, 201);
       await api(SA, 'PUT', `/api/interventions/${aSuivre.id}/planning`, { dateDebut: d.hier, creneau: 'JOURNEE', intervenantIds: [d.ficheTech] }, [200, 201]);
       await api(SA, 'PATCH', `/api/interventions/${aSuivre.id}/statut`, { statut: 'EN_COURS' });
@@ -670,11 +695,12 @@ if (!TEST_DATABASE_URL) {
     // Avenant, ligne D1a-5b : « Routes (a) de session non marquées sur cibles réelles, avec un corps valide, hors des
     // routes et des champs réservés à 5d » ; ligne D1a-5d : « factures, avoirs et règlements, toutes leurs routes
     // d'écriture (a) ». Étude préalable, §1.1 : 91 routes (a), dont 16 marquées. Lot #587 (cadrage v2, « Tests »,
-    // matrices, point 1) : le partage du planning passe des (c) aux (a) non marquées (76, dont 65 jouées).
-    testPrepare('périmètre : les 76 routes (a) non marquées, moins les 8 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 76, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // matrices, point 1) : le partage du planning passe des (c) aux (a) non marquées (76, dont 65 jouées). Lot (k), K-1a-1 :
+    // les 5 écritures du registre des contrats récurrents s'y ajoutent (81, dont 70 jouées).
+    testPrepare('périmètre : les 81 routes (a) non marquées, moins les 8 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 81, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 65, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 70, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

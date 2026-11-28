@@ -144,6 +144,8 @@ const PARENTS_SAISIE = [
   ['interventionId', 'interventions', 'COM'],
   // Journal du contrat : administration seule (403 pour le conducteur).
   ['contratMaintenanceId', 'contrats-maintenance', 'CT'],
+  // Journal du contrat récurrent (lot (k), K-1a-1) : administration et assistante technique (403 pour le conducteur).
+  ['contratRecurrentId', 'contrats-recurrents', 'CT'],
 ];
 const etatIdentique = (ligne, champs) => (res) => elementsDe(res.body).some((e) => e?.id === ligne.id && champs.every(([champ, egal]) => egal(e[champ], ligne[champ])));
 const memeBooleen = (a, b) => !!a === !!b;

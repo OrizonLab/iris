@@ -48,6 +48,7 @@ import { enregistrerRoutesChantiers, enregistrerRoutesAnalyseChantier } from './
 import { enregistrerRoutesSaisiesTravaux } from './src/domaines/chantiers/saisies';
 import { dateDemandeCurative, dateHeuresIntervention } from './src/domaines/interventions/metier';
 import { enregistrerRoutesContrats } from './src/domaines/contrats/routes';
+import { enregistrerRoutesContratsRecurrents } from './src/domaines/contratsRecurrents/routes';
 import { demarrerGenerationAutomatique, executerGenerationVisites, etatGenerationVisites, alerteGenerationVisites } from './src/domaines/contrats/generation';
 import { enregistrerRoutesInterventions } from './src/domaines/interventions/routes';
 import { enregistrerRoutesPlanning } from './src/domaines/planning/routes';
@@ -100,6 +101,9 @@ enregistrerRoutesReglements(app);
 
 // --- Contrats de maintenance (src/domaines/contrats/routes.ts) ---
 enregistrerRoutesContrats(app);
+
+// --- Registre des contrats récurrents, lot (k) (src/domaines/contratsRecurrents/routes.ts) ---
+enregistrerRoutesContratsRecurrents(app);
 
 // --- Interventions SAV, coûts, comptes rendus et placement au planning (src/domaines/interventions/routes.ts) ---
 enregistrerRoutesInterventions(app);

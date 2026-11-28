@@ -64,9 +64,19 @@ export function litToutesLesAffaires(role: string | undefined | null): boolean {
 export function gereLesClients(role: string | undefined | null): boolean {
   return isAdminRole(role) || role === ROLE_ASSISTANTE_TECHNIQUE;
 }
-// - gereLesContrats : contrats de maintenance (liste, fiche, statut, visites, génération, PDF, envois, journal)
-//   et conversion d'un devis en contrat ; création hors devis, couverture et réglages restent à l'administration.
+// - gereLesContrats : contrats de maintenance (liste, fiche, statut, visites, génération, PDF, envois, journal,
+//   création hors devis depuis la réponse de Nelson du 28-11-2026 à la question 13, « Oui ») et conversion d'un
+//   devis en contrat ; la modification de la couverture et les réglages restent à l'administration.
 export function gereLesContrats(role: string | undefined | null): boolean {
+  return isAdminRole(role) || role === ROLE_ASSISTANTE_TECHNIQUE;
+}
+// - gereLesContratsRecurrents : registre des contrats récurrents (lot (k), K-1a-1 : liste, fiche, journal,
+//   création, libellé, date de signature et options de facturation, clôture et annulation, rattachement et
+//   détachement d'un contrat de maintenance). Réponse de Nelson du 28-11-2026 : « l'assistante technique doit avoir
+//   acces au registre » ; lecture « consulter et gérer », création comprise, confirmée par Nelson le 28-11-2026
+//   (question 10). Distinct de gereLesContrats (contrats de maintenance), avec les mêmes types de compte aujourd'hui :
+//   dans la cible, le registre a ses propres permissions (proposition du lot (k), section 7.3).
+export function gereLesContratsRecurrents(role: string | undefined | null): boolean {
   return isAdminRole(role) || role === ROLE_ASSISTANTE_TECHNIQUE;
 }
 // - litEtEcritPrixAchatDevis : prix d'achat prévu des lignes de devis (lecture et écriture), et, en lecture,

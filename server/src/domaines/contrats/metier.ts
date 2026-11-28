@@ -6,7 +6,10 @@ import { CHANTIER_INTERVENTION_SELECT, auteurJournalSav, journaliserIntervention
 
 // `req` null : écriture de la génération automatique des visites (lot pilote 5). ANNULATION :
 // annulation du contrat avec le devis dont il est issu (lot 4 suite, cf. devis/annulation.ts).
-export async function journaliserContrat(tx: Prisma.TransactionClient, req: AuthRequest | null, action: 'CREATION' | 'SUSPENSION' | 'REACTIVATION' | 'CLOTURE' | 'MODIFICATION_COUVERTURE' | 'AVANCEMENT_ECHEANCE' | 'ANNULATION', contrat: unknown, avant: unknown, motif?: string) {
+// RATTACHEMENT_CONTRAT_RECURRENT, DETACHEMENT_CONTRAT_RECURRENT : lien posé ou retiré par le registre des
+// contrats récurrents (lot (k), K-1a-1, cf. contratsRecurrents/routes.ts), écrit aussi au journal du
+// contrat récurrent.
+export async function journaliserContrat(tx: Prisma.TransactionClient, req: AuthRequest | null, action: 'CREATION' | 'SUSPENSION' | 'REACTIVATION' | 'CLOTURE' | 'MODIFICATION_COUVERTURE' | 'AVANCEMENT_ECHEANCE' | 'ANNULATION' | 'RATTACHEMENT_CONTRAT_RECURRENT' | 'DETACHEMENT_CONTRAT_RECURRENT', contrat: unknown, avant: unknown, motif?: string) {
   const cibleId = String((contrat as { id: string }).id);
   await tx.journalSaisieChantier.create({ data: {
     chantierId: null, interventionId: null, contratMaintenanceId: cibleId, cible: 'CONTRAT', cibleId, action,

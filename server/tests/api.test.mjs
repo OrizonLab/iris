@@ -27700,11 +27700,13 @@ if (!TEST_DATABASE_URL) {
     // cours, prouvés par le bloc « Assistante technique (AT-2b) » : leurs entrées d'AT-1 sont remplacées ici par les refus qui
     // restent sur la même affaire (vendu sans réglage, statut au message reformulé, commercial vidé, archivage sans
     // chantiers:archive) ; le chantier inexistant répond 404, sans refus de type avant.
-    test('refus : vendu sans réglage, statut d’une affaire (403 « … clôturer ni à rouvrir … »), commercial vidé, archivage des saisies Travaux, rapport de chantier, partage du planning, statistiques et performances, factures à régler et export comptable, contrat hors devis, comptes et catalogue ; rien n’est écrit', async () => {
+    // Lot K-1a-1 (réponse de Nelson du 28-11-2026, 16:58:14 UTC, « 13. Oui ») : la création hors devis d'un contrat de
+    // maintenance lui est ouverte ; elle sort de cette liste de refus et est éprouvée par le bloc « Assistante technique
+    // (AT-2a) », test « contrats ».
+    test('refus : vendu sans réglage, statut d’une affaire (403 « … clôturer ni à rouvrir … »), commercial vidé, archivage des saisies Travaux, rapport de chantier, partage du planning, statistiques et performances, factures à régler et export comptable, comptes et catalogue ; rien n’est écrit', async () => {
       const assistante = jeton('assistante');
       const chantier = await chantierDe('refus', comptes.conducteur.id, { budgetGlobalVendu: 1000, budgetMaterielVendu: 300, budgetMainOeuvreVendu: 700, heuresVendues: 20, commercialId: comptes.commercial.id });
       assert.equal((await lire(`/api/chantiers/${chantier.id}`, assistante)).status, 200, 'elle lit la fiche');
-      const date = await aujourdhui();
       const avant = await empreinte();
       const refus = [
         ['fiche d’une affaire, avec le vendu, sans sa rentabilité', () => envoyer('patch', `/api/chantiers/${chantier.id}`, assistante, { nom: `TEST AT-1 renommé ${suffixe}`, budgetGlobalVendu: 1 }), 403, REFUS_VENDU],
@@ -27730,7 +27732,6 @@ if (!TEST_DATABASE_URL) {
         ['export comptable', () => lire('/api/factures/export-comptable.csv', assistante), 403, REFUS_ADMINISTRATION],
         ['prêt à facturer', () => lire('/api/facturation/prete-a-facturer', assistante), 403, REFUS_ADMINISTRATION],
         ['règlements', () => lire('/api/reglements', assistante), 403, REFUS_ADMINISTRATION],
-        ['contrat (création hors devis)', () => envoyer('post', '/api/contrats-maintenance', assistante, { clientId: client.id, titre: 'TEST AT-1 contrat refusé', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: date }), 403, REFUS_ADMINISTRATION],
         ['comptes (liste)', () => lire('/api/users', assistante), 403, REFUS_ADMINISTRATION],
         ['compte (création)', () => envoyer('post', '/api/users', assistante, { email: `at1.refus.${suffixe}@iris.test`, name: 'TEST AT-1 refus', role: 'ASSISTANTE_TECHNIQUE' }), 403, REFUS_ADMINISTRATION],
         ['type de son propre compte', () => envoyer('patch', `/api/users/${comptes.assistante.id}/role`, assistante, { role: 'ADMIN' }), 403, REFUS_ADMINISTRATION],
@@ -28167,7 +28168,7 @@ if (!TEST_DATABASE_URL) {
   //    0,5 × 5,03 = 2,515 → 2,52 ; soit 160,48 €. Lectures écartées : arrondi du seul total (160,47 €), arrondi flottant ou
   //    troncature par ligne (1,50 et 2,51 : 160,46 €), prix de vente des fournitures (267,85 €), vendu du devis (427,85 €),
   //    main-d'œuvre comptée à son prix de vente (320,48 €), prix d'achat unitaire de la première ligne (52,15 €).
-  describe('Assistante technique (AT-2a) : devis et prix d’achat prévu, sans coût prévu des chantiers ; clients et parc en lecture ; contrats et génération des visites ; acompte, annulation, contrat hors devis, couverture, anticipation, écriture du parc et catalogue à l’administration', () => {
+  describe('Assistante technique (AT-2a) : devis et prix d’achat prévu, sans coût prévu des chantiers ; clients et parc en lecture ; contrats et génération des visites, création hors devis comprise depuis le lot K-1a-1 ; acompte, annulation, modification de la couverture, anticipation, écriture du parc et catalogue à l’administration', () => {
     let sa = {};
     let saJeton = '';
     const comptes = {};
@@ -28575,9 +28576,10 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Cadrage v2, C1 (réponses 3 et 9) : requireGestionContrats sur la liste, le PDF, les envois, le journal, l'avance
-    // d'échéance, la génération d'une visite et le statut ; la création hors devis, la couverture et l'anticipation restent à
-    // l'administration (choix par défaut, à confirmer). Journaux à son nom (cadrage, « Contrats »).
-    test('contrats : liste, PDF, envois, visite générée, échéance avancée, suspension, réactivation et clôture par elle, journaux et envoi à son nom ; création hors devis, couverture et anticipation refusées sans écriture ; les sept autres types refusés au message exact sur chaque route', async () => {
+    // d'échéance, la génération d'une visite et le statut ; la couverture et l'anticipation restent à l'administration (choix
+    // par défaut, à confirmer). Journaux à son nom (cadrage, « Contrats »). Lot K-1a-1 (réponse de Nelson du 28-11-2026,
+    // 16:58:14 UTC, « 13. Oui ») : la création hors devis lui est ouverte, couverture initiale comprise (requireGestionContrats).
+    test('contrats : liste, PDF, envois, visite générée, échéance avancée, suspension, réactivation et clôture par elle, journaux et envoi à son nom ; création hors devis par elle, couverture initiale comprise (lot K-1a-1) ; couverture et anticipation refusées sans écriture ; les sept autres types refusés au message exact sur chaque route', async () => {
       const assistante = jeton('assistante');
       const contrat = await nouveauContrat('contrat géré');
       const liste = await lire('/api/contrats-maintenance', assistante);
@@ -28622,13 +28624,22 @@ if (!TEST_DATABASE_URL) {
       assert.ok(Array.isArray(entrees), JSON.stringify(lu.body).slice(0, 300));
       for (const action of ['CREATION', 'AVANCEMENT_ECHEANCE', 'SUSPENSION', 'REACTIVATION', 'CLOTURE']) assert.ok(entrees.some((e) => e.action === action), `journal lu : ${action}`);
 
+      // Création hors devis par elle (lot K-1a-1, « 13. Oui »), couverture initiale comprise : contrat actif à son nom, entrée
+      // CREATION à son nom, seule entrée du contrat.
+      const corpsCreation = { clientId: client.id, titre: `TEST AT-2a contrat hors devis ${suffixe}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: await aujourdhui(), politiqueMainOeuvre: 'INCLUSE', noteCouverture: 'TEST AT-2a couverture initiale' };
+      const horsDevis = await envoyer('post', '/api/contrats-maintenance', assistante, corpsCreation);
+      assert.equal(horsDevis.status, 201, JSON.stringify(horsDevis.body));
+      const creeParElle = await prisma.contratMaintenance.findUniqueOrThrow({ where: { id: horsDevis.body.id } });
+      assert.deepEqual([creeParElle.clientId, creeParElle.createdById, creeParElle.statut, creeParElle.politiqueMainOeuvre, creeParElle.politiqueMateriel, creeParElle.noteCouverture],
+        [client.id, comptes.assistante.id, 'ACTIF', 'INCLUSE', 'HORS_FORFAIT', 'TEST AT-2a couverture initiale']);
+      const journalCreation = await prisma.journalSaisieChantier.findMany({ where: { contratMaintenanceId: creeParElle.id } });
+      assert.deepEqual(journalCreation.map((e) => [e.action, e.auteurId, e.auteurNom]), [['CREATION', comptes.assistante.id, comptes.assistante.name]]);
+
       // Refus restés à l'administration, corps valides, sans écriture ; témoin : l'administration écrit la couverture.
       const autre = await nouveauContrat('contrat couvert');
-      const corpsCreation = { clientId: client.id, titre: `TEST AT-2a contrat hors devis ${suffixe}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: await aujourdhui() };
       const corpsCouverture = { noteCouverture: 'TEST AT-2a couverture modifiée', motif: 'TEST AT-2a couverture' };
       const avant = await empreinte();
       for (const [cas, appel] of [
-        ['création hors devis', () => envoyer('post', '/api/contrats-maintenance', assistante, corpsCreation)],
         ['couverture', () => envoyer('patch', `/api/contrats-maintenance/${autre.id}`, assistante, corpsCouverture)],
         ['anticipation de la génération', () => envoyer('put', '/api/parametres', assistante, { anticipationVisitesJours: 45 })],
       ]) {
@@ -28639,9 +28650,11 @@ if (!TEST_DATABASE_URL) {
       const couvert = await envoyer('patch', `/api/contrats-maintenance/${autre.id}`, sa, corpsCouverture);
       assert.equal(couvert.status, 200, JSON.stringify(couvert.body));
 
-      // Les sept autres types, sur les dix routes de la gestion des contrats : refus au message exact, sans écriture.
+      // Les sept autres types, sur les onze routes de la gestion des contrats (création hors devis comprise depuis le lot
+      // K-1a-1) : refus au message exact, sans écriture.
       const routes = [
         ['liste', (auth) => lire('/api/contrats-maintenance', auth)],
+        ['création hors devis', (auth) => envoyer('post', '/api/contrats-maintenance', auth, { ...corpsCreation, titre: `TEST AT-2a contrat refusé ${suffixe}` })],
         ['état de la génération', (auth) => lire('/api/contrats-maintenance/generation-visites', auth)],
         ['passage manuel', (auth) => envoyer('post', '/api/contrats-maintenance/generation-visites', auth, {})],
         ['journal', (auth) => lire(`/api/contrats-maintenance/${autre.id}/journal-saisies`, auth)],
