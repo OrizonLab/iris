@@ -8187,6 +8187,121 @@ Statut : le lot (k) reste **prévu**, hors pilote, sans code ; aucun montant ne 
 Statut : le lot (k) reste **prévu**, hors pilote, sans code ; **aucune règle de montant n'est décidée** (ni sens du prix, ni calage des périodes, ni prorata de la dernière période, ni arrondi) ; rien n'est validé pour mise en service. Notes de suite : proposition (sections 9, 10.1 et 13), passation (question prioritaire 8, bloc « Lot (k) »), modèle de données. Ajouts et remplacements du texte de cette PR : aucun texte de la passation antérieur à cette PR n'est remplacé par cette suite.
 
 
+## Réponses de Nelson du 28-11-2026 (16:47:13 UTC, lot (k))
+
+*Rédigé le 28-11-2026, `main` à `9382ddf` (après la fusion de #706).* Nelson répond, le 28-11-2026 à 16:47:13 UTC, aux questions 5 à 9 posées par Claude Code à 16:25:16 et 16:36:34 UTC (texte : [Suite, 16:23:53 UTC](#suite-162353-utc) et [Questions posées à 16:36:34 UTC](#questions-posées-à-163634-utc)). Claude Code lui avait posé entre-temps les questions 10 à 13 (16:40:40 UTC) ; il lui pose ensuite la question 5 bis (16:48:13 UTC). Il répond à 5 bis et aux questions 10 à 13 à 16:58:14 UTC : [section suivante](#réponses-de-nelson-du-28-11-2026-165814-utc-lot-k).
+
+- **Message de Nelson du 28-11-2026 à 16:47:13 UTC, mot pour mot** (message de la session de travail ; ses cinq lignes répondent, dans l'ordre, aux questions 5 à 9 ; « derniere », « recuperer », « ecart », « arrondit », « un derniere mensualité », « quelque centimes », « methode » et « facon » sont ceux du message) :
+
+> 5. Il faudrait dans ces cas que la derniere facture puisse recuperer les ecart a cause des arrondit, cela ferait un derniere mensualité de quelque centimes.
+> 6. Oui cela me convient comme methode pour cette facon de compter: C
+> 7. Oui c'est bien cela
+> 8. A
+> 9. A
+
+**Lectures retenues par Claude Code (à corriger par Nelson si besoin).** Ce ne sont pas des paroles de Nelson ; ne sont mot pour mot que le bloc ci-dessus et les questions de Claude Code citées plus bas.
+
+1. **Question 6, option C : répondue.** En facturation trimestrielle, semestrielle ou annuelle, la première période va du jour de début à la fin du trimestre (semestre, année) civil et se facture au prorata ; les périodes suivantes suivent le trimestre (semestre, année) civil. En facturation mensuelle, la règle de NK-05 (première période jusqu'à la fin du mois civil) reste celle de 16:23:53 UTC. **NK-05 est donc restreinte à la facturation mensuelle**, et complétée par 6 « C » pour les autres périodicités (note N2 du second audit de #706).
+2. **Question 7 : oui.** Un abonnement sans engagement court jusqu'à sa résiliation ; l'option de reconduction tacite n'est pas proposée. Le choix par défaut provisoire (« d'ici la réponse, choix par défaut le plus restrictif, à confirmer ») devient une décision ; la question touchait le registre, et non un montant (note N3).
+3. **Question 8, option A : répondue.** Une dernière période incomplète (fin d'engagement en cours de mois) se facture au prorata des jours (14 jours sur 31 dans l'exemple de la question). La « lecture retenue » de 16:23:53 UTC sur la dernière période est confirmée : elle est **décidée** (note N1).
+4. **Question 9, option A : répondue.** Le montant HT de la ligne est arrondi au centime le plus proche (16,45 € dans l'exemple), comme les autres lignes de facture. Aucune règle d'arrondi n'est ajoutée : pour le demi-centime, c'est celle des lignes de facture existantes, qui n'est pas redite ici.
+5. **Question 5 : non tranchée entre A et B.** Nelson ajoute une règle : quand un prix ne se divise pas exactement en factures au centime (exemple de la question de rappel : 1 000 € par an en mensualités de 83,33 €), la dernière facture rattrape l'écart d'arrondi (« un derniere mensualité de quelque centimes »). La **question 5 bis** lui est posée (texte plus bas) ; elle n'a pas de réponse. Elle bloque l'entrée des lignes de prix du registre et le calcul de l'échéancier.
+6. **Questions 10 à 13 : sans réponse** (texte plus bas). 10 : accès de l'assistante technique (d'ici la réponse, la lecture « consulter et gérer », création comprise, s'applique, déjà soumise à Nelson à 16:34:25 UTC) ; 11 : ligne ajoutée ou close en cours de période (prorata ou période suivante ; touche un montant et bloque l'échéancier ; second volet de NK-06) ; 12 : options d'un contrat actif (d'ici la réponse, choix le plus restrictif : figées, seuls le libellé et la date de signature se modifient) ; 13 : création directe d'un contrat de maintenance par l'assistante technique.
+7. **NK-06 reste en partie** (question 11) ; **NK-12 en partie, inchangée**.
+8. **Ce qui bloque encore.** L'échéancier de K-1a (calcul des montants) attend les questions 5 bis et 11 ; les lignes de prix du registre attendent la 5 bis ; K-1b attend en outre QK-01 (cabinet) ; l'horizon de l'échéancier d'un contrat sans engagement reste un point ouvert, non posé à Nelson (choix d'affichage). Le registre sans lignes de prix peut être codé.
+
+- **Questions posées par Claude Code à 16:40:40 UTC** (questions 10 à 13 ; texte de Claude Code, et non parole de Nelson, mot pour mot ; sans réponse) :
+
+> **10. Accès de l'assistante technique au registre.** Peut-elle :
+> - **A.** consulter et gérer : créer un contrat, modifier ses options, ajouter ou clore une ligne, changer son statut ? C'est ma lecture actuelle.
+> - **B.** seulement consulter ?
+>
+> **11. Ligne ajoutée ou close en cours de période.** Exemple : en facturation mensuelle, on ajoute une ligne le 10 avril.
+> - **A.** Avril se facture au prorata pour cette ligne, du 10 au 30, soit 21 jours sur 30, comme la première période. C'est ce que je recommande.
+> - **B.** La ligne ne compte qu'à partir de la période suivante, le 1er mai.
+>
+> **12. Modifier les options d'un contrat actif** (périodicité, terme, engagement, reconduction) :
+> - **A.** On peut les modifier, avec un motif tracé, tant qu'aucune facture n'a été émise sur le contrat. C'est ce que je recommande.
+> - **B.** Elles sont figées à la création. Une erreur se corrige en annulant le contrat, avec un motif, puis en en créant un nouveau.
+> - **C.** Un statut « brouillon » permet de tout modifier jusqu'à l'activation du contrat.
+>
+> **13. Contrat de maintenance créé directement.** Aujourd'hui, l'assistante technique ne peut pas créer un contrat de maintenance directement, sans passer par un devis : c'est réservé à l'administration. Avec le registre, elle pourra créer un contrat récurrent de type maintenance, mais pas le contrat de maintenance qui porte ses visites. Faut-il lui ouvrir aussi cette création ? Oui ou non.
+>
+> D'ici tes réponses, je commence le code avec les choix les plus prudents :
+> - l'assistante technique a l'accès complet de la lecture A ;
+> - les options de facturation sont figées, comme en 12 B ;
+> - on ne modifie que le libellé et la date de signature.
+
+- **Question posée par Claude Code à 16:48:13 UTC** (question 5 bis, née de la règle du rattrapage ; texte de Claude Code, et non parole de Nelson, mot pour mot ; sans réponse) :
+
+> **5 bis. Le prix d'une ligne se saisit :**
+> - **A.** au choix, par mois ou par an. Je le recommande. Un prix mensuel (30 €) se facture tel quel. Un prix annuel (1 000 €) facturé chaque mois donne 11 factures de 83,33 € et une dernière de 83,37 €, pour que l'année fasse exactement 1 000 €.
+> - **B.** toujours par mois. Il n'y a alors aucun écart à rattraper : 30 € par mois font 360 € par an.
+> - **C.** toujours par an, avec le même rattrapage qu'en A.
+>
+> **Si A ou C, quelle facture rattrape l'écart ?** Je propose la dernière facture de chaque année civile, puisque les périodes suivent le calendrier (ta réponse 6 C), et la dernière facture du contrat. Une année incomplète, comme celle du début du contrat, se facture au prorata, avec le même rattrapage sur sa dernière facture.
+>
+> Les questions 10 à 13 de mon message précédent attendent aussi ta réponse. En attendant, je code le registre sans les lignes de prix, qui dépendent de la question 5.
+
+- **Notes du second audit de #706** (commentaire 7242578410 de #706), versées par cette PR : N1 (dernière période : décidée par 8 « A »), N2 (NK-05 restreinte à la facturation mensuelle ; 6 « C » pour les autres), N3 (la question 7 touche le registre, pas un montant ; elle est répondue), N4 (passation, bloc « Lot (k) » de la section 2 : liste complète des questions posées), N5 (« K-1a-3 » est le nom provisoire d'un découpage de K-1a non décidé : [proposition](ABONNEMENTS-LOCATIONS-CIBLE.md#9-découpage-en-sous-lots), note de la section 9), N6 (lien du paragraphe de la section 10.1 vers [Suite, 16:23:53 UTC](#suite-162353-utc) ; en-tête du tableau de la section 10.1), N7 (l'échéancier attend aussi le changement en cours de période, question 11), N8 (préparation d'une facture d'échéance par l'assistante technique : à trancher au cadrage de K-1b ; note seulement, section 7.3 de la proposition).
+
+Statut : le lot (k) reste **prévu**, hors pilote, sans code ; K-1 est le prochain lot de code ; **aucune règle de montant n'est décidée au-delà des mots de Nelson** (6 « C », 8 « A », 9 « A » et le rattrapage de l'écart d'arrondi par la dernière facture, dont la facture exacte et le sens du prix d'une ligne restent à fixer) ; aucun code, montant ni variable d'environnement ne change ; rien n'est validé comptablement ni pour mise en service.
+
+- **Documents mis à jour** par la PR documentaire qui consigne ces réponses : la passation (point de reprise, section 2 « Lots décidés hors pilote », section 3 bloc « Lot (k) », question prioritaire 8) ; [`ABONNEMENTS-LOCATIONS-CIBLE.md`](ABONNEMENTS-LOCATIONS-CIBLE.md) (notes de suite : en-tête, sections 7.3, 9, 10.1 et 13) ; [`MODELE-DONNEES-CIBLE.md`](MODELE-DONNEES-CIBLE.md) (note de suite). `README.md` (ligne « Contrats ») : mis à jour par Claude Code dans la même PR, hors du périmètre du documentaliste ; `CLAUDE.md` et `.agents/AGENTS.md` : aucun changement demandé.
+
+### Textes remplacés de la passation (28-11-2026, 16:47:13 UTC, lot (k))
+
+Textes de la passation et de la proposition remplacés par la PR documentaire qui consigne ces réponses, copiés sans changement, avec leur numéro de ligne dans le fichier au commit `9382ddf` (le texte d'après est dans le fichier). Les ajouts sans remplacement (nouvelle puce « Réponses de Nelson du 28-11-2026, 16:47:13 UTC » du point de reprise, puce « Suite, 16:47:13 UTC » de la section 3, nouvelle note de suite de l'en-tête et des sections 7.3, 9 et 13 de la proposition, points 13 et 14 de la section 13, note de suite du modèle de données) ne figurent pas ici.
+
+  - passation, ligne 10 : « NK-05 répondue et NK-06 en partie (option B : première période du jour de début à la fin du mois civil, facturée au prorata des jours de ce mois, puis mois civils ; dernière période incomplète au prorata de même, lecture retenue ; reste ouvert le changement de quantité en cours de période) »
+  - passation, ligne 10 : « **Questions 5 à 9 posées à Nelson le 28-11-2026 (16:25:16 puis 16:36:34 UTC), sans réponse** »
+  - passation, ligne 10 : « les questions 5, 6, 8 et 9 touchent un montant et bloquent le calcul des montants de l'échéancier de K-1a (la 5 conditionne aussi l'entrée des lignes de prix dans le premier sous-lot du registre), pas l'enregistrement de la périodicité ni des autres options ; la question 7 touche le registre : d'ici la réponse, choix par défaut le plus restrictif, à confirmer : sans engagement, la reconduction tacite n'est pas proposée. K-1a (registre) peut être codé ; K-1b attend en outre QK-01. »
+  - passation, ligne 20 : « restent ouvertes les questions 5 à 9 (prix d'une ligne, calage des périodes, abonnement sans engagement, fin d'engagement en cours de mois, arrondi du prorata) : les questions 5, 6, 8 et 9 bloquent l'échéancier de K-1a ; »
+  - passation, ligne 21 : « le calcul des montants de son échéancier attend les questions 5, 6, 8 et 9 (montants), posées à Nelson le 28-11-2026 à 16:25:16 et 16:36:34 UTC, la question 7 touchant le registre, et K-1b, qui suit K-1a, attend en outre QK-01 ([historique](HISTORIQUE-DECISIONS.md#suite-162353-utc) ; les quatre questions de précision de 16:13:14 UTC ont reçu réponse à 16:23:53 UTC) ; les questions 5 à 9, NK-09, NK-11 et NK-13 à NK-26 (et la seconde partie de NK-12) attendent Nelson. »
+  - passation, ligne 32 : « NK-05 (première période au prorata du mois civil, puis mois civils) »
+  - passation, ligne 32 : « **questions 5 à 9 posées à Nelson le 28-11-2026 (16:25:16 et 16:36:34 UTC), sans réponse** ([historique](HISTORIQUE-DECISIONS.md#questions-posées-à-163634-utc)) : prix d'une ligne (mensuel ou de la période), calage des périodes non mensuelles (trois options), abonnement sans engagement (7 ; d'ici la réponse, choix par défaut le plus restrictif, à confirmer : pas de reconduction tacite), fin d'engagement en cours de mois, arrondi du prorata ; elles touchent un montant et bloquent l'échéancier de K-1a (calcul des montants d'une échéance), pas l'enregistrement de la périodicité ni des autres options ; »
+  - passation, ligne 32 : « NK-06 (restent le changement de quantité en cours de période ; le prorata de la dernière période est une lecture retenue) »
+  - passation, ligne 462 : « deux questions nouvelles (prix d'une ligne, calage des périodes) lui sont posées et bloquent l'échéancier de K-1a ; QK-01 bloque K-1b. »
+  - passation, ligne 538 : « état à jour après les réponses du 28-11-2026 : suite « après-midi » ci-dessous (les questions 5, 6, 8 et 9 bloquent l'échéancier de K-1a, la 7 touche le registre ; les quatre questions de précision ont reçu réponse à 16:23:53 UTC). »
+  - passation, ligne 544 : « NK-05 (option B : première période du jour de début à la fin du mois civil, au prorata des jours de ce mois, puis mois civils) et NK-07 (12 à 60 mois, tout nombre entier ; sans engagement possible ; engagement depuis la date de début) ; **en partie** NK-06 (le prorata de la dernière période est une lecture retenue ; reste le changement de quantité en cours de période). **Questions 5 à 9 posées à Nelson, sans réponse** (16:25:16 »
+  - passation, ligne 544 : « Les questions 5, 6, 8 et 9 touchent un montant : **aucune règle de montant n'est décidée** au-delà des mots de Nelson. »
+  - passation, ligne 546 : « le calcul des montants de son échéancier attend les questions 5, 6, 8 et 9 ; K-1b, qui suit K-1a, attend en outre QK-01 ; le découpage de K-1a en sous-lots est en cours de cadrage, non décidé. »
+  - proposition, ligne 240 : « | N | Statut au 28-11-2026 (16:23:53 UTC) | Ce que dit Nelson, ou la question posée | »
+  - proposition, ligne 246 : « et se facture au prorata des jours de ce mois ; ensuite, les périodes suivent le mois civil | 16:13:14 UTC : « elles partent de la date de debut » ; 16:23:53 UTC : « 2. B » | »
+  - proposition, ligne 247 : « lecture retenue, désormais posée à Nelson (question 8) : une dernière période incomplète se facture au prorata de même ; **restent ouverts** le changement de quantité en cours de période, le sens du prix d'une ligne (question 5), le calage des périodes non mensuelles (question 6), la fin d'engagement en cours de mois (question 8) et l'arrondi du prorata (question 9) | 16:13:14 UTC : « calculer avec un prorata au mois civil » ; 16:23:53 UTC : « 2. B » | »
+  - proposition, ligne 253 : « **Questions de précision posées à Nelson le 28-11-2026** (texte dans l'[historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)) : les quatre (périodicité NK-03, prorata NK-05 et NK-06, engagement NK-07, terme NK-04) ont reçu réponse le 28-11-2026 à 16:23:53 UTC ([historique](HISTORIQUE-DECISIONS.md#suite-162353-utc)). **Cinq questions lui sont posées, sans réponse** (texte dans l'historique : [16:25:16 UTC](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k), puis [16:36:34 UTC](HISTORIQUE-DECISIONS.md#questions-posées-à-163634-utc)) : 5. sens du prix d'une ligne (mensuel ou de la période de facturation) ; 6. calage des périodes non mensuelles après la première période incomplète (trois options, A, B et C) ; 7. abonnement sans engagement (court jusqu'à sa résiliation, sans reconduction tacite ?) ; 8. fin d'engagement en cours de mois (dernière période au prorata ou mois entier) ; 9. arrondi du prorata. Les questions 5, 6, 8 et 9 touchent un montant : elles bloquent l'échéancier de K-1a (K-1a-3 : calcul des montants d'une échéance), pas l'enregistrement de la périodicité ni des autres options ; la 5 conditionne aussi l'entrée des lignes de prix dans le premier sous-lot du registre. La question 7 touche le registre : d'ici la réponse, choix par défaut le plus restrictif, à confirmer : sans engagement, la reconduction tacite n'est pas proposée. QK-01 bloque K-1b. »
+
+
+## Réponses de Nelson du 28-11-2026 (16:58:14 UTC, lot (k))
+
+*Rédigé le 28-11-2026, `main` à `9382ddf` (après la fusion de #706).* Nelson répond, le 28-11-2026 à 16:58:14 UTC, à la question 5 bis (16:48:13 UTC) et aux questions 10 à 13 (16:40:40 UTC), dont le texte est cité dans [la section de 16:47:13 UTC](#réponses-de-nelson-du-28-11-2026-164713-utc-lot-k).
+
+- **Message de Nelson du 28-11-2026 à 16:58:14 UTC, mot pour mot** (message de la session de travail ; la ligne vide entre « l'ecart. » et « 10.A » est celle du message ; « derniere » et « ecart » sont ceux du message) :
+
+> 5bis : A
+> La derniere facture rattrape l'ecart.
+>
+> 10.A
+> 11. A
+> 12. A
+> 13. Oui
+
+**Lectures retenues par Claude Code (à corriger par Nelson si besoin).** Ce ne sont pas des paroles de Nelson ; ne sont mot pour mot que le bloc ci-dessus.
+
+1. **5 bis, option A : répondue.** Le prix d'une ligne se saisit au choix, par mois ou par an. Un prix mensuel se facture tel quel ; un prix annuel est découpé selon la périodicité (exemple de la question : 1 000 € par an facturés chaque mois, 11 factures de 83,33 € et une dernière de 83,37 €), et la dernière facture rattrape l'écart d'arrondi. **Quelle** « dernière facture » : Claude Code avait proposé « la dernière facture de chaque année civile, puisque les périodes suivent le calendrier (ta réponse 6 C), et la dernière facture du contrat », une année incomplète se facturant au prorata avec le même rattrapage ; Nelson répond « La derniere facture rattrape l'ecart. » sans contredire la proposition : lecture retenue = la proposition, à confirmer au cadrage de l'échéancier. **La question 5 est répondue, et NK-06 aussi** (le sens du prix est décidé).
+2. **10, A : confirmée.** L'assistante technique consulte et gère le registre (créer un contrat, modifier ses options, ajouter ou clore une ligne, changer son statut) : la lecture retenue à 16:33:36 UTC est confirmée.
+3. **11, A : répondue.** Une ligne ajoutée ou close en cours de période se facture au prorata des jours (exemple : ajoutée le 10 avril, 21 jours sur 30). Second volet de NK-06 répondu : **NK-06 est répondue**.
+4. **12, A : répondue.** Les options d'un contrat actif (périodicité, terme, engagement, reconduction) se modifient, avec un motif tracé, tant qu'aucune facture n'a été émise sur le contrat. Le choix provisoire « figées » tombe. Le client et la date de début restent figés (principe de la proposition) ; le type du contrat n'était pas dans la question : il reste figé (choix par défaut, le plus restrictif, à confirmer).
+5. **13, oui : répondue.** L'assistante technique peut aussi créer un contrat de maintenance directement, hors devis (aujourd'hui réservé à l'administration, choix par défaut d'AT-2a, `POST /api/contrats-maintenance`). La modification de la couverture d'un contrat de maintenance n'était pas dans la question et reste à l'administration. Ce changement de droit sera codé avec le registre (K-1a-1) ; aucune ligne de code n'est fusionnée.
+6. **Ce qui bloque encore.** Plus aucune question de Nelson ne bloque K-1a ; l'échéancier attend seulement son cadrage (horizon d'un contrat sans engagement : point ouvert non posé, choix d'affichage) ; K-1b attend QK-01 (cabinet). Plus aucune question NK de K-1 n'est ouverte ; restent posées avant leur sous-lot NK-09, NK-11 et NK-13 à NK-26 (et la seconde partie de NK-12).
+7. **Découpage provisoire de K-1a** (noms provisoires, choix de Claude Code, non soumis à Nelson) : K-1a-1 registre (en-tête du contrat, options, rattachement, journal, droits), K-1a-2 lignes de prix, K-1a-3 écran, K-1a-4 échéancier. Il remplace l'emploi provisoire de « K-1a-3 » pour l'échéancier des sections de 16:36:34 et 16:47:13 UTC (textes datés, non réécrits dans l'historique).
+
+Statut : le lot (k) reste **prévu**, hors pilote, sans code ; K-1 est le prochain lot de code ; **aucune règle n'est décidée au-delà des mots de Nelson** (5 bis « A », 10 « A », 11 « A », 12 « A », 13 oui, avec 6 « C », 8 « A », 9 « A » de 16:47:13 UTC) ; aucun code, montant ni variable d'environnement ne change ; rien n'est validé comptablement ni pour mise en service.
+
+- **Documents mis à jour** : la passation (point de reprise, section 2 « Lots décidés hors pilote », section 3 bloc « Lot (k) », question prioritaire 8 ; la section 4 ne recopie aucun choix du lot (k), rien à y changer) ; [`ABONNEMENTS-LOCATIONS-CIBLE.md`](ABONNEMENTS-LOCATIONS-CIBLE.md) (notes de suite : en-tête, sections 7.3, 9, 10.1 et 13) ; [`MODELE-DONNEES-CIBLE.md`](MODELE-DONNEES-CIBLE.md) (note de suite). `MODELE-DROITS-CIBLE.md` : aucune note nécessaire (la section 7.3 de la proposition porte les permissions de l'assistante technique). `README.md` : ligne « Contrats », mise à jour par Claude Code dans la même PR.
+- **Textes remplacés.** Les remplacements de cette passe portent sur des textes ajoutés par la section de 16:47:13 UTC dans la même PR, jamais fusionnés : ils sont réécrits sans nouvel archivage ; les textes d'origine à `9382ddf` sont archivés dans [la sous-section de 16:47:13 UTC](#textes-remplacés-de-la-passation-28-11-2026-164713-utc-lot-k).
+
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
