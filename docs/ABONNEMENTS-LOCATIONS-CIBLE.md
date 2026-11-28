@@ -6,6 +6,8 @@
 >
 > **Suite du 28-11-2026 (réponses de Nelson ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026)).** NK-01 est **répondue : option A** (message de Nelson, mot pour mot : « 2. A » ; lecture retenue par Claude Code, à corriger par Nelson si besoin) : un `Contrat` commun porte les lignes, les prix, l'engagement et les échéances ; le `ContratMaintenance` existant garde ses visites et s'y rattache quand il est facturé. La sous-question de l'association (N-09) est répondue : « Association » est confirmé comme sixième type de client (« 3. Oui »). **Restent ouvertes** : NK-02 à NK-26 et QK-01 à QK-05 ; le premier sous-lot de code (K-1) reste bloqué par NK-02 à NK-08 et NK-10 (et QK-01 pour K-1b). Le lot (k) reste **prévu**, hors pilote ; rien n'est implémenté ni validé pour mise en service. Les textes datés ci-dessous ne sont pas réécrits : les notes de suite des sections 1, 6, 7.3, 8.1, 10.1 et 13 les complètent.
 >
+> **Suite du 28-11-2026 (après-midi ; réponses de Nelson, [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)).** Lectures retenues par Claude Code, à corriger par Nelson si besoin : la seconde question de NK-01 est **confirmée** (« NK-01 : oui c'est bien ca. ») ; NK-02 est répondue **oui** ; NK-08 est répondue ; NK-04, NK-05, NK-07 et NK-12 le sont en partie ; NK-10 est répondue (« Calendrier : des que possible et le mieux ») : **K-1 est le prochain lot de code**, cadré dès maintenant. **Quatre questions de précision sont posées à Nelson** (périodicité NK-03, prorata NK-05 et NK-06, engagement NK-07, terme NK-04) et bloquent K-1 ; QK-01 bloque K-1b. Le lot (k) reste **prévu**, **hors pilote** (Nelson n'a pas dit qu'il entre au pilote), sans code ; aucune règle de prorata, de périodicité, de terme ni d'arrondi n'est décidée ; rien n'est validé pour mise en service. Les notes de suite des sections 7.1, 9, 10.1, 10.3 et 13 les complètent.
+>
 > **Portée de sa fusion** (choix par défaut, à confirmer) :
 > - fusionner la proposition valide l'inventaire (sections 3 et 4) et le découpage en sous-lots (section 9) comme base de travail ;
 > - les questions (section 10) restent ouvertes jusqu'à leur réponse ; aucune n'est présumée ;
@@ -134,6 +136,8 @@ Quelle que soit l'option : une table d'échéances (période unique par contrat,
 | Délai d'échéance de paiement | Celui de toute facture (B-34, aucun délai par défaut) | Inchangé | — |
 | Comptes comptables | Règles comptables existantes, aucun compte imposé | CLAUDE.md, mode de livraison | Journaux comptables existants |
 
+*Note de suite, 28-11-2026 (après-midi ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)) : les lignes du tableau ci-dessus ne sont pas réécrites. Ce que Nelson a dit, mot pour mot, et la lecture retenue (à corriger par Nelson si besoin), paramètre par paramètre, sans valeur inventée. **Bornes de l'engagement** : « duree d'engagement de 1 a 5 ans » ; la lecture retenue est que cela concorde avec les 12 à 60 mois de A4 ; années entières ou mois, abonnement sans engagement et point de départ restent à préciser (question de précision 3). **Périodicités** : « on doit pouvoir choisir la periodicité de 1 a 5 ans » est ambigu (périodicité en années, ou durée du contrat) ; **aucune périodicité n'est encore retenue** (question de précision 1). **Reconduction** : option de chaque contrat (« Dans les options du contrat on peut choisir avec reconduction tacite ») ; quand elle est choisie, durée « si legal », sinon 1 an (lecture retenue) ; cela rejoint la ligne « Reconduction proposée à la création » (choisie à chaque contrat), sans valeur de durée posée par défaut : la durée « si legal » dépend de la réponse du cabinet (QK-03). **Terme** : non répondu explicitement (question de précision 4). **Début des périodes** : date de début du contrat (NK-05, répondue en partie) ; règle du prorata non décidée (question de précision 2).*
+
 ### 7.2 Ce qui reste dans le code, avec sa raison
 
 - Numérotation continue et chronologique des factures et des avoirs (`SequenceFacture`, `SequenceAvoir`) : obligation légale. Une facturation par lots attribue les numéros dans l'ordre des émissions.
@@ -204,6 +208,8 @@ Ordre proposé, à confirmer par Nelson. Chaque sous-lot est une PR, avec le pas
 
 **Premier sous-lot utile : K-1 (K-1a puis K-1b).** Il réalise le cœur de A4, « les abonnements sont facturés au client », sans automatisme ni règle non décidée : périodes entières ou prorata selon la réponse à NK-06, bloquante (aucun n'est proposé par défaut), pas de révision, pas de résiliation anticipée, pas de conversion depuis un devis, pas de location.
 
+*Note de suite, 28-11-2026 (après-midi ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)) : NK-10 est répondue (« Calendrier : des que possible et le mieux ») ; lecture retenue, à corriger par Nelson si besoin : **K-1 est le prochain lot de code**, cadré dès maintenant ; les correctifs d'issues non bloquants restants passent après ; la facturation électronique garde son échéance de recette avant le 01-06-2027 (cadrage du 19-11-2026), et son ordre relatif à K-1 sera revu si un conflit apparaît. **K-1a** (registre des abonnements, modèle de données option A) peut être cadré ; son échéancier dépend des questions de précision 1 à 3 ; **K-1b** dépend de la question 4 et de QK-01 (cabinet). Aucun code n'est écrit ; l'ordre du tableau, proposé, n'est pas modifié.*
+
 ## 10. Questions
 
 ### 10.1 Pour Nelson, bloquantes pour K-1
@@ -219,6 +225,23 @@ Ordre proposé, à confirmer par Nelson. Chaque sous-lot est une PR, avec le pas
 | NK-07 | « durées d'engagement de 12 à 60 mois » : toute durée en mois entre 12 et 60, ou une liste de durées ? Un abonnement sans engagement est-il possible ? L'engagement court-il de la signature, du début de la facturation ou d'une mise en service ? | A4 | Paramètre ; échéancier |
 | NK-08 | Une facture par échéance d'un abonnement, ou une facture par client et par période regroupant ses abonnements ? | `MODELE-DONNEES-CIBLE.md` l. 75 | Lien facture-échéance ; montants |
 | NK-10 | Le cadrage étant fait, quand coder K-1 : avant, pendant ou après les lots FE-1 à FE-12, et après quels correctifs d'issues ? | Demande du 26-11-2026 (« cadrer ») ; ordre du 20-11-2026 ; section 2 de la passation, « Hors pilote » | Lot entier hors pilote |
+
+*Note de suite, 28-11-2026 (après-midi ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)) : réponses de Nelson, lectures retenues par Claude Code, à corriger par Nelson si besoin ; les lignes du tableau ne sont pas réécrites. Les mots de Nelson cités le sont tels quels.*
+
+| N | Statut au 28-11-2026 (après-midi) | Ce que dit Nelson, ou la question posée |
+|---|---|---|
+| NK-01 | **Répondue en entier** : seconde question confirmée ; réserve « lecture retenue, à confirmer » caduque | « NK-01 : oui c'est bien ca. » (le contrat commun porte le prix et l'échéancier, le contrat de maintenance porte les visites) |
+| NK-02 | **Répondue : oui** : la facturation périodique sert aussi un contrat de maintenance au forfait, via le `Contrat` commun auquel le `ContratMaintenance` se rattache (option A) ; touche les contrats de maintenance du pilote, aucun code | « NK-02 : oui » |
+| NK-03 | **Ouverte, question de précision 1** | « on doit pouvoir choisir la periodicité de 1 a 5 ans » : ambigu (facture tous les 1 à 5 ans, ou durée du contrat) |
+| NK-04 | **En partie** : reconduction répondue, option de chaque contrat ; **terme non répondu, question de précision 4** | « Dans les options du contrat on peut choisir avec reconduction tacite avec le choix de la duree si legal ou 1 an » |
+| NK-05 | **Répondue en partie** : les périodes partent de la date de début ; la question de précision 2 porte sur NK-05 et NK-06 ensemble (son option B ferait suivre le mois civil après la première période) | « elles partent de la date de debut » |
+| NK-06 | **Ouverte quant à la règle, question de précision 2** : le principe d'un prorata « au mois civil » est posé, sa règle exacte est ambiguë | « calculer avec un prorata au mois civil » |
+| NK-07 | **En partie** : durée de 1 à 5 ans (concorde avec A4, 12 à 60 mois) ; années entières ou mois, abonnement sans engagement, point de départ : **question de précision 3** | « duree d'engagement de 1 a 5 ans » |
+| NK-08 | **Répondue** : une facture par échéance d'un abonnement, sans regroupement par client et par période | « Factures : une par abonnement » |
+| NK-10 | **Répondue** : K-1 prochain lot de code, cadré dès maintenant (voir la note de la section 9) ; le lot reste hors pilote | « Calendrier : des que possible et le mieux » |
+| NK-12 | **En partie** : durée de la reconduction tacite « si legal », sinon 1 an ; sans reconduction, la facturation s'arrête-t-elle au terme ? reste ouverte (K-3) | voir NK-04 |
+
+**Questions de précision posées à Nelson le 28-11-2026** (texte dans l'[historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)) : 1. périodicité de facturation (NK-03) ; 2. prorata (NK-05 et NK-06) ; 3. engagement (NK-07) ; 4. terme (NK-04). Elles bloquent K-1 ; QK-01 bloque K-1b. Aucune n'a de réponse.
 
 ### 10.2 Pour Nelson, plus tard (avant le sous-lot indiqué)
 
@@ -252,6 +275,8 @@ Ordre proposé, à confirmer par Nelson. Chaque sous-lot est une PR, avec le pas
 | QK-04 | Comptabilisation : comptes de produits, facture à échoir à cheval sur deux exercices | K-1b, sans bloquer (comptes paramétrables, aucun imposé) |
 | QK-05 | E-reporting des abonnements et des loyers facturés à des particuliers | FE-8 |
 
+*Note de suite, 28-11-2026 (après-midi ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)) : **QK-03 est étendue** à la durée légale de la reconduction tacite (Nelson : durée « si legal », sinon 1 an), notamment pour un abonnement souscrit par un particulier : le cabinet dit quelle durée est légale, sans que rien soit tranché ici (lecture retenue, à corriger par Nelson si besoin).*
+
 ## 11. Hors périmètre
 
 Tout code avant la réponse aux questions bloquantes et le placement par Nelson (NK-10) ; le plan commercial (lot (i)), sauf les données notées en 8.2 ; la banque et le rapprochement ; toute reprise de données (règle 4).
@@ -275,7 +300,7 @@ Tout code avant la réponse aux questions bloquantes et le placement par Nelson 
 3. Premier sous-lot : K-1, en deux PR (K-1a, K-1b).
 4. Droits de K-1 : administration seule, en session, aucune clé d'intégration (section 7.3).
 5. Origine de facture nouvelle (libellé proposé : *Abonnement*), plutôt que l'origine `CONTRAT`, affichée « Contrat de maintenance ».
-6. Terme et reconduction : aucune valeur proposée à la création ; choisis à chaque abonnement.
+6. Terme et reconduction : aucune valeur proposée à la création ; choisis à chaque abonnement. *(Note de suite, 28-11-2026 (après-midi) : la reconduction tacite est une option de chaque contrat, de durée « si legal », sinon 1 an (lecture retenue, à corriger par Nelson si besoin) ; le choix par défaut « choisie à chaque abonnement » reste en vigueur, la réponse allant dans le même sens, sans le confirmer comme tel ; le terme reste à préciser (question de précision 4) ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026-après-midi-lot-k).)*
 7. Échéancier prévisionnel calculé jusqu'à la fin de l'engagement, avant K-3.
 8. Facturation automatique désactivée à l'installation (K-2).
 9. Période d'une facture d'échéance écrite dans la désignation de la ligne jusqu'à FE-2.

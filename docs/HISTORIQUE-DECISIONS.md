@@ -8025,6 +8025,67 @@ Textes de la passation remplacés par la PR documentaire qui consigne #703, copi
   - ligne 1535 : « ; il n'annonce pas l'annulation par le devis, qui n'y est pas écrite. »
   - ligne 1537 : « **Non journalisés** : l'annulation par le devis (décidée le 28-11-2026, lot AG-c **prévu** : section 3) ; »
 
+## Réponses de Nelson du 28-11-2026 (après-midi, lot (k))
+
+*Rédigé le 28-11-2026, `main` à `aa1e4f8`.* Nelson répond, le 28-11-2026 à 16:13:14 UTC, au message de Claude Code qui suivait la fusion de #705 : confirmation de la seconde question de NK-01 (« le contrat commun porte le prix et l'échéancier, et le contrat de maintenance porte les visites ») et questions bloquantes de K-1 (NK-02 ; facturation : périodicités, terme et reconduction ; périodes et prorata ; engagement ; factures ; calendrier). Questions d'origine : [`ABONNEMENTS-LOCATIONS-CIBLE.md`](ABONNEMENTS-LOCATIONS-CIBLE.md#101-pour-nelson-bloquantes-pour-k-1), section 10.1.
+
+- **Message de Nelson du 28-11-2026 à 16:13:14 UTC, mot pour mot** (message de la session de travail ; l'historique date en UTC ; la ligne « Facturation » se termine par une espace avant le saut de ligne, dans le message d'origine ; cette espace finale est retirée ci-dessous, parce que `git diff --check` la refuse) :
+
+> NK-01 : oui c'est bien ca.
+> NK-02 : oui
+> Facturation : on doit pouvoir choisir la periodicité de 1 a 5 ans. Dans les options du contrat on peut choisir avec reconduction tacite avec le choix de la duree si legal ou 1 an
+> Periodes: elles partent de la date de debut et calculer avec un prorata au mois civil.
+> Engagement : duree d'engagement de 1 a 5 ans
+> Factures : une par abonnement
+> Calendrier : des que possible et le mieux
+
+**Lectures retenues par Claude Code (à corriger par Nelson si besoin).** Ce ne sont pas des paroles de Nelson ; ne sont mot pour mot que le bloc ci-dessus et les questions de précision citées plus bas.
+
+1. **NK-01, seconde question : confirmée.** La question (« Un abonnement et un contrat de maintenance peuvent-ils être un même contrat (abonnement avec visites) ? ») avait été tenue pour répondue par une lecture retenue, à confirmer ([Réponses de Nelson du 28-11-2026](#réponses-de-nelson-du-28-11-2026), lecture 2). « NK-01 : oui c'est bien ca. » la confirme, au sens de cette lecture : le contrat commun porte le prix et l'échéancier, le contrat de maintenance porte les visites. La réserve « lecture retenue, à confirmer » est caduque.
+2. **NK-02 : oui.** La facturation périodique sert aussi à facturer un contrat de maintenance au forfait (via le `Contrat` commun auquel le `ContratMaintenance` se rattache, option A), et pas seulement les abonnements et les locations. Cela touche les contrats de maintenance du pilote ; aucun code n'est encore écrit.
+3. **Périodicité de facturation (NK-03) : ambiguë, question posée (question 1 ci-dessous).** « on doit pouvoir choisir la periodicité de 1 a 5 ans » peut vouloir dire une facture tous les 1 à 5 ans, ou la durée du contrat. NK-03 reste ouverte ; aucune périodicité n'est retenue.
+4. **Reconduction (NK-04 en partie, NK-12 en partie).** La reconduction tacite est une option de chaque contrat (« Dans les options du contrat on peut choisir avec reconduction tacite ») ; quand elle est choisie, la durée de reconduction est au choix « si legal », sinon 1 an. La légalité de la durée (notamment pour un client particulier) relève du cabinet : elle est rattachée à QK-03 (information avant reconduction, code de la consommation, selon notre lecture), sans rien trancher. Reste ouverte : la fin de la facturation d'un contrat sans reconduction (NK-12, seconde partie).
+5. **Terme (NK-04) : non répondu explicitement** ; question de précision posée (question 4).
+6. **Périodes (NK-05) : répondue en partie** : « elles partent de la date de debut ». **Prorata (NK-06)** : le principe d'un prorata « au mois civil » est posé, mais sa règle exacte est ambiguë ; question posée (question 2). NK-06 reste ouverte quant à sa règle.
+7. **Engagement (NK-07) : répondue en partie.** Durée d'engagement de 1 à 5 ans, ce qui concorde avec A4 (12 à 60 mois). Restent à préciser (question 3) : années entières ou mois, abonnement sans engagement, point de départ.
+8. **Factures (NK-08) : répondue.** « une par abonnement » : une facture par échéance d'un abonnement, sans regroupement par client et par période.
+9. **Calendrier (NK-10) : répondue.** « des que possible et le mieux ». Lecture retenue : K-1 devient le **prochain lot de code**, cadré dès maintenant ; les correctifs d'issues non bloquants restants passent après ; la facturation électronique garde son échéance de recette avant le 01-06-2027 (cadrage du 19-11-2026), et son ordre relatif à K-1 sera revu si un conflit apparaît. K-1a (registre des abonnements, modèle de données option A) peut être cadré ; son échéancier dépend des questions 1 à 3 ; K-1b (facture d'une échéance) dépend de la question 4 et de QK-01 (cabinet). Nelson n'a pas dit que le lot (k) entre au pilote : il reste **hors pilote**, avec le calendrier « dès que possible ».
+
+- **Questions de précision posées à Nelson le 28-11-2026** (texte de Claude Code, et non parole de Nelson, mot pour mot ; elles figurent dans le message de Claude Code qui répond à celui de 16:13:14 UTC) :
+
+> **1. Périodicité de facturation (NK-03).** Tu écris « on doit pouvoir choisir la periodicité de 1 a 5 ans ». Veux-tu dire :
+> - **A.** la facture d'un abonnement est émise une fois par an, ou tous les 2, 3, 4 ou 5 ans, au choix pour chaque contrat ;
+> - **B.** tu parlais de la durée du contrat, et la facture est émise chaque mois, chaque trimestre, chaque semestre ou chaque année, au choix pour chaque contrat ?
+>
+> **2. Prorata (NK-05 et NK-06).** Exemple : un abonnement à 30 € par mois qui démarre le 15 mars.
+> - **A.** Les périodes vont du 15 au 14 (15 mars au 14 avril, puis 15 avril au 14 mai…). Le prorata ne sert qu'à une période incomplète, par exemple quand le contrat s'arrête en cours de période, et il se calcule sur les jours du mois civil.
+> - **B.** La première période va du 15 au 31 mars et se facture au prorata (17 jours sur 31 de 30 €). Ensuite, les périodes suivent le mois civil (1er au 30 avril, 1er au 31 mai…).
+>
+> **3. Engagement (NK-07).** « De 1 à 5 ans » : en années entières (1, 2, 3, 4 ou 5 ans), ou n'importe quel nombre de mois entre 12 et 60 ? Un abonnement sans engagement est-il possible ? L'engagement part-il de la date de début ?
+>
+> **4. Terme (NK-04).** Je comprends que le terme (échu ou à échoir) se choisit, comme la reconduction, dans les options de chaque contrat. À échoir, la facture d'une période est établie au début de la période ; échue, à sa fin. Est-ce bien cela ?
+
+- **Ce qui reste ouvert** : les réponses de Nelson aux quatre questions ci-dessus (NK-03, NK-05 et NK-06, NK-07, NK-04) ; le sens de NK-12 sans reconduction ; NK-09 et NK-11 à NK-26 ; QK-01 à QK-05 (QK-01 bloque K-1b). **Aucune règle de prorata, de périodicité, de terme ni d'arrondi n'est décidée.**
+
+Statut : le lot (k) reste **prévu**, hors pilote ; ni code, ni montant, ni variable d'environnement, ni validation comptable, ni validation pour mise en service.
+
+- **Documents mis à jour** par la PR documentaire qui consigne ces réponses : la passation (point de reprise, « Prochaine action », sections 2 et 3, question prioritaire 8) ; [`ABONNEMENTS-LOCATIONS-CIBLE.md`](ABONNEMENTS-LOCATIONS-CIBLE.md) (notes de suite : en-tête, sections 7.1, 9, 10.1, 10.3 et 13) ; [`MODELE-DONNEES-CIBLE.md`](MODELE-DONNEES-CIBLE.md) (note de suite). `README.md`, `CLAUDE.md` et `.agents/AGENTS.md` : aucun changement demandé.
+
+### Textes remplacés de la passation (28-11-2026, après-midi, lot (k))
+
+Textes de la passation remplacés par la PR documentaire qui consigne ces réponses, copiés sans changement, avec leur numéro de ligne dans la passation au commit `aa1e4f8` (le texte d'après est dans la passation). Les ajouts sans remplacement (puce « Réponses de Nelson du 28-11-2026, après-midi » du point de reprise, phrase ajoutée à la ligne 372, puce « Suite du 28-11-2026 (après-midi) » de la section 3, suite de la section 2) ne figurent pas ici.
+
+  - ligne 8 : « et K-1 reste bloqué par NK-02 à NK-08 et NK-10 (et QK-01 pour K-1b) (question prioritaire 8) »
+  - ligne 18 : « sont posées à Nelson** (NK-01 à NK-08 et NK-10, dont NK-01 répondue le 28-11-2026 ; QK-01 »
+  - ligne 18 : « **aucun code de (k) avant le placement par Nelson (NK-10)** ; l'ordre du 20-11-2026 (correctifs d'issues d'abord, puis facturation électronique) reste en vigueur ; »
+  - ligne 19 : « l'ordre des correctifs d'issues est inchangé ; les questions NK restantes (NK-02 à NK-26) attendent Nelson. »
+  - ligne 30 : «   8. lot (k), abonnements et locations ([proposition fusionnée par #688](ABONNEMENTS-LOCATIONS-CIBLE.md#10-questions) ; **prévu**, aucun code) : pour Nelson, NK-02 à NK-08 et NK-10 bloquent K-1 (NK-01 est répondue) (NK-10 : le placement du lot, avant, pendant ou après FE-1 à FE-12) ; pour le cabinet, que Nelson porte, QK-01 bloque K-1b ; **NK-01 est répondue : option A** (Nelson, 28-11-2026 : « 2. A » ; lecture retenue, à corriger par Nelson si besoin : un `Contrat` commun qui porte les lignes, les prix, l'engagement et les échéances, le `ContratMaintenance` existant gardant ses visites ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-28-11-2026) ; le 26-11-2026 au soir, il avait écrit « Je n'ai pas les choix de modele, je ne sais pas ce qu'est le modele A B ou C » : [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-26-11-2026-soir)) ; NK-02 à NK-26 et QK-01 à QK-05 restent ouvertes ; résumé : section 3, bloc « Lot (k) ». »
+  - ligne 460 : « et aucun sous-lot de code ne commence sans le placement par Nelson (NK-10). »
+  - ligne 460 : « ; K-1 reste bloqué par NK-02 à NK-08 et NK-10 (et QK-01 pour K-1b). »
+  - ligne 536 : « **Bloquent K-1 (premier sous-lot utile)** : NK-02 à NK-08 (NK-01, modèle de données, est répondue : suite du 28-11-2026 ; moteur de facturation périodique et contrats de maintenance ; périodicités ; terme et reconduction ; départ des périodes ; prorata ; durées d'engagement ; une facture par échéance ou regroupée) et NK-10 (placement du lot par rapport à FE-1 à FE-12 et aux correctifs d'issues).  »
+  - ligne 538 : « K-1 reste bloqué par NK-02 à NK-08 et NK-10 (et QK-01 pour K-1b). Le lot (k) »
+
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
