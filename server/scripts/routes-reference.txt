@@ -82,13 +82,15 @@ PATCH /api/contrats-maintenance/:id/statut requireAuth#07b983da0ce5 > requireGes
 POST /api/contrats-maintenance/:id/avancer-echeance requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > <anonymous>#6c7a62204870
 POST /api/contrats-maintenance/:id/generer-intervention requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > <anonymous>#ff2867025ef0
 GET /api/contrats-recurrents requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#d41779f3a198
-GET /api/contrats-recurrents/:id requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#ad063d8953ab
+GET /api/contrats-recurrents/:id requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#51bf55c3c1ac
 GET /api/contrats-recurrents/:id/journal-saisies requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#e524e4339e28
-POST /api/contrats-recurrents requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#ed11c40192de
+POST /api/contrats-recurrents requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#5a7b5e4763a0
 PATCH /api/contrats-recurrents/:id requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#acf0f1ffd7e4
-PATCH /api/contrats-recurrents/:id/statut requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#9a45b8832682
+PATCH /api/contrats-recurrents/:id/statut requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#d17bdbf64a1c
 POST /api/contrats-recurrents/:id/rattachement requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#06b2250e1a51
 POST /api/contrats-recurrents/:id/detachement requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#746160291cd1
+POST /api/contrats-recurrents/:id/lignes requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#8342ab1ba51e
+POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#07b983da0ce5 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#e10e6a67bec6
 POST /api/interventions requireAuth#07b983da0ce5 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed
 GET /api/interventions requireAuth#07b983da0ce5 > blockCommercial#761028700e7a > <anonymous>#3367306260fa
 GET /api/interventions/journee requireAuth#07b983da0ce5 > blockCommercial#761028700e7a > <anonymous>#c20552bc49ac
