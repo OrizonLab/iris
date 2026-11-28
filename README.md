@@ -27,7 +27,7 @@ Iris est un ERP français pour métiers techniques : interventions SAV et travau
 
 1. **Interventions SAV** — suivi, historique client, rapports signés
 2. **Interventions Travaux** — planning, heures, achats, devis, facture
-3. **Contrats & Maintenance récurrente** — échéances automatiques ; le prorata et le renouvellement ne sont pas décidés ([proposition du lot (k)](docs/ABONNEMENTS-LOCATIONS-CIBLE.md), NK-02 et NK-06)
+3. **Contrats & Maintenance récurrente** — échéances automatiques ; un contrat facturé au forfait passera par la facturation périodique du lot (k), prévu (NK-02, réponse du 28-11-2026) ; prorata de la première période au mois civil décidé le 28-11-2026 (NK-05) ; le reste du prorata (NK-06) et le renouvellement (NK-12) ne sont décidés qu'en partie ([proposition du lot (k)](docs/ABONNEMENTS-LOCATIONS-CIBLE.md))
 4. **Abonnements** (la télécom, avec la 4G, la fibre et les box, n'en est qu'un exemple) — cycle de facturation, suspension, résiliation : lot (k), prévu, hors pilote, générique ; rien de propre à la télécom n'est écrit en dur ([proposition](docs/ABONNEMENTS-LOCATIONS-CIBLE.md))
 5. **Financeurs** (Grenke et LPB sont des exemples ; les financeurs et le périmètre de l'API restent à décider) — suivi des financements liés aux équipements/interventions : lot (k), prévu ([proposition](docs/ABONNEMENTS-LOCATIONS-CIBLE.md), NK-21 et NK-22)
 6. **Rapprochement bancaire** — relevés automatiques + rapprochement factures / paiements
