@@ -37,6 +37,8 @@
 
 **Location et financeurs** : `Financeur` porte l'identité de l'organisme (par exemple Grenke). Une location passe par un financeur ; un abonnement est facturé par l'entreprise à son client (A4). Ce que produit l'échéancier d'un contrat `LOCATION` reste ouvert (plus bas). Les simulations passeront par l'API du financeur ; elles ne créent rien dans Iris tant qu'elles ne sont pas acceptées (`SimulationFinancement` : contrat ou devis, financeur, paramètres envoyés, réponse reçue, date).
 
+*Note de suite, 28-11-2026 (#709, K-1a-1 implémenté ; [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-709)) : le code porte `ContratRecurrent` (client, type `ABONNEMENT` ou `MAINTENANCE`, statut `ACTIF`, `TERMINE` ou `ANNULE`, libellé, date de signature, date de début, périodicité en mois, terme, durée d'engagement, reconduction tacite) et `ContratMaintenance.contratRecurrentId` (facultatif, unique). Écarts avec le tableau ci-dessus, qui n'est pas réécrit : le `Contrat` cible y porte un site de facturation et un commercial, que l'entité codée n'a pas (le site de facturation vient de la fiche du client, règle C-13 bis ; le commercial viendra avec le lot (i)) ; le type `LOCATION` n'existe pas encore ; `ContratLigne`, `RevisionContrat` et `EcheanceContrat` restent **prévus**. Le nom `ContratRecurrent` remplace `Contrat` dans le code.*
+
 ## Règlements (lot pilote 1, décision A3)
 
 | Entité | Rôle | Champs principaux |

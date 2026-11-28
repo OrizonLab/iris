@@ -8371,6 +8371,36 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 **Documents mis à jour** : la passation (point de reprise, dont la question prioritaire 8 ; section 3, bloc « Lot (k) » ; section 4, bloc de l'assistante technique (AT-2a), pour la couverture) ; [`ABONNEMENTS-LOCATIONS-CIBLE.md`](ABONNEMENTS-LOCATIONS-CIBLE.md) ; [`MODELE-DONNEES-CIBLE.md`](MODELE-DONNEES-CIBLE.md). `README.md` : la ligne « Contrats » passe de « quelle dernière facture : à confirmer au cadrage » à « confirmé par Nelson le 28-11-2026 » (modifiée par Claude Code dans la même PR, hors `docs/`).
 
 
+## Lot du 28-11-2026 (#709)
+
+*Rédigé le 28-11-2026, `main` à `a794f9d`.* Une PR de code fusionnée par Claude Code, par commit de fusion : #709 (`a794f9d`, 28-11-2026 à 19:32:05 UTC ; tête `99404b8`). **#709 livre le sous-lot K-1a-1 du lot (k) : le registre des contrats récurrents, côté serveur, et la création directe d'un contrat de maintenance par l'assistante technique. Aucun montant (ni ligne de prix, ni échéance, ni facture) et aucune variable d'environnement ; statut : implémenté, non validé pour mise en service ; la fusion ne vaut pas validation comptable.**
+
+### #709, lot (k), sous-lot K-1a-1 : registre des contrats récurrents (fusion `a794f9d`, tête `99404b8`, 28-11-2026)
+
+- **Décisions de Nelson appliquées** (consignées par #706, #707 et #708 ; lectures retenues par Claude Code, à corriger par Nelson si besoin) :
+  - option A de NK-01 (un contrat commun porte le prix et l'échéancier, le contrat de maintenance garde ses visites et s'y rattache) et NK-02 ([Réponses de Nelson du 28-11-2026](#réponses-de-nelson-du-28-11-2026), [après-midi](#réponses-de-nelson-du-28-11-2026-après-midi-lot-k)) ;
+  - question 10 « A » (accès de l'assistante technique, création comprise), question 12 « A » (options d'un contrat actif modifiables avec un motif tant qu'aucune facture n'est émise), question 13 « Oui » (création directe d'un contrat de maintenance par l'assistante technique) ([Réponses de Nelson du 28-11-2026 (16:58:14 UTC, lot (k))](#réponses-de-nelson-du-28-11-2026-165814-utc-lot-k)) ;
+  - type figé et couverture d'un contrat de maintenance à l'administration ([Confirmations de Nelson du 28-11-2026 (17:10:22 UTC, lot (k))](#confirmations-de-nelson-du-28-11-2026-171022-utc-lot-k)) ; la facture qui rattrape l'écart d'arrondi, confirmée en même temps, relève des lignes de prix et de l'échéancier (K-1a-2, K-1a-4) : #709 ne l'applique pas.
+- **Ce qui est livré** (corps de la PR) :
+  - **Modèle** (migration `20261128120000_contrats_recurrents_registre`) : `ContratRecurrent` (client, type `ABONNEMENT` ou `MAINTENANCE`, statut `ACTIF`, `TERMINE` ou `ANNULE`, libellé, date de signature, date de début, périodicité en mois 1, 3, 6 ou 12, terme, durée d'engagement ou vide, reconduction tacite ou vide) ; CHECK de chaque liste et de la cohérence engagement et reconduction ; déclencheur `contrat_recurrent_fige` (statut terminal : plus aucune écriture ; client, type, date de début et auteur figés) ; `ContratMaintenance.contratRecurrentId` (facultatif, unique) ; journal des saisies à quatrième parent `contratRecurrentId` (cible `CONTRAT_RECURRENT`, motif obligatoire hors création) ; paramètres : bornes de l'engagement (12 et 60 mois à l'installation), réglées par `PUT /api/parametres` et journalisées.
+  - **API** (`server/src/domaines/contratsRecurrents/`) : liste, fiche, journal ; création sans valeur par défaut (périodicité, terme et durée d'engagement exigés, `null` pour un contrat sans engagement) ; modification avec motif (client, type et date de début refusés) ; clôture et annulation motivées ; rattachement et détachement d'un contrat de maintenance (même client, contrat récurrent actif, un de chaque côté, écrits aux deux journaux) ; verrous dans l'ordre contrat récurrent puis contrat de maintenance.
+  - **Droits** : garde propre `requireGestionContratsRecurrents` (administration et assistante technique, en session seulement, aucune clé, aucune route `/api/v1`) ; `POST /api/contrats-maintenance` passe de `requireAdmin` à `requireGestionContrats` (bouton « Nouveau contrat » ouvert à l'assistante technique) ; la modification de la couverture reste à l'administration.
+  - **Documentation** : `docs/MODELE-DROITS-COMPTES.md`, `server/tests/README.md`, libellés du journal d'administration pour les bornes de l'engagement.
+- **Choix par défaut, à confirmer** (règle 5 de la méthode ; passation, section 4, bloc « Lot (k), K-1a-1 (#709) ») : périodicités en constante ; seul un contrat de maintenance actif se rattache, détachement possible tant que le contrat récurrent est actif sauf pour un contrat de maintenance annulé avec son devis ; aucune cascade de statut.
+- **Tests** (`redacteur-tests`) : `server/tests/contrats-recurrents.test.mjs` (26 tests, 18 mutants joués, 18 tués) ; huit routes ajoutées aux matrices de droits ; tests existants adaptés (`api.test.mjs`, E2E `assistante-technique-devis-contrats.spec.ts`). Sur `868ffb2` : suite backend 1 898 sur 1 898 ; client vert ; E2E des contrats verts ; `routes.mjs --verifier` identique (236 routes).
+- **Audits.**
+  - **`controleur-coherence`, mode 1, sur le cadrage : à reprendre** (C1 à C8), corrections intégrées au cadrage.
+  - **`auditeur-droits-securite`, sur `868ffb2` : non fusionnable** (R 0, C 1, T 1, N 5) ; C1 (documentation des droits) et T1 (test de concurrence) faits par `7ffb06d` ; 25 mutants dont 23 tués, les 2 survivants tués par T1 ; sur `99404b8` : **fusionnable**.
+  - **`controleur-coherence`, mode 2, sur `868ffb2` : non fusionnable** (R 0, C 2, T 0, N 9) ; C1 (modèle des droits) et C2 (commentaires des droits) faites par `7ffb06d` ; sur `99404b8` : **fusionnable** (notes nouvelles : N10, versée à #710 ; N11, faite dans le corps).
+  - « CI — synthèse » `success` sur `99404b8` (`62ef354` intégré, sans conflit).
+- **Statut.** **Implémenté**, non validé pour mise en service ; aucun montant ne change. Le lot (k) passe de **prévu** à **partiel** : K-1a-2 (lignes de prix, avec l'`auditeur-montants`), K-1a-3 (écran), K-1a-4 (échéancier) et K-1b (facture d'une échéance, après QK-01) restent **prévus** ; prochain lot de code : K-1a-2.
+
+### Suivis et notes versées (28-11-2026, #709)
+
+- [#710](https://github.com/OrizonLab/iris/issues/710) (`suivi-audit`, ouverte) : notes non bloquantes des deux audits. Droits : N1 (un contrat de maintenance reste bloqué sur un contrat récurrent clos ou annulé ; à trancher au cadrage de K-1a-3 : refuser la clôture tant qu'un contrat de maintenance est rattaché, ou admettre le détachement depuis un contrat terminal), N3 (section « Structure » de `server/src/README.md`). Cohérence : N3 (contrat de maintenance annulé avec son devis, resté rattaché ; question du forfait facturé à poser à K-1b ou K-5), N4 (`titre` et `libelle`), N9 (NK-26, rien à faire sans écran), N10 (commentaire d'un test de matrice, l. 691-692 de `matrice-droits-journaux.test.mjs`, qui dit encore « choix par défaut, à confirmer » alors que Nelson l'a confirmé à 17:10:22 UTC).
+- **Notes de l'audit de #709 versées par cette PR documentaire** : N4 de l'audit des droits et N5 du contrôle de cohérence (passation : création hors devis d'un contrat de maintenance, désormais ouverte à l'assistante technique, aux l. 78, 712 et 1598 environ ; « registre des abonnements » harmonisé en « registre des contrats récurrents » pour K-1a, par une note dans la passation et dans la proposition du lot (k) ; notes de suite dans [`MODELE-DONNEES-CIBLE.md`](MODELE-DONNEES-CIBLE.md) et dans la proposition, sections 7.1 et 9 ; trois choix par défaut en section 4 de la passation). La ligne `ASSISTANTE_TECHNIQUE` du modèle des droits était déjà faite par #709.
+- **Notes de l'audit de #708** (commentaire 7242947740, versées ici) : N1 (le reste de NK-09, réécrire une ligne déjà facturée, est déjà exclu par « Lignes d'un contrat actif : oui » : **NK-09 est tenue pour répondue**, lecture retenue, à corriger par Nelson si besoin ; la passation ne la dit plus « en partie » dans ses statuts à jour ; la puce datée du 17:10:22 UTC du point de reprise le dit encore, à sa date, avec un renvoi à l'état à jour) ; N2 (« Prochaine action » citait NK-09 sans « en partie » : alignée sur ce statut) ; N4 (un fragment archivé sans avoir été remplacé, sans dommage : rien à faire).
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
@@ -8996,6 +9026,106 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Paragraphe d'état de `main`** :
 
 > **État de `main` au commit `4884daa` (26-11-2026), après la PR [#699](https://github.com/OrizonLab/iris/pull/699).** Depuis le commit `ced7d92` : **#697, passation après #695** (documentaire, `d1a4cd9`, tête `849e17d`) ; **#698, validation comptable du 26-11-2026 et réponses de Nelson du soir** (documentaire, `492f75e`, tête `503aec8`) ; **#699, lot AG-b : journal de la clôture et de la réouverture d'un chantier** (`4884daa`, tête `9e6fec8`, [historique](#lot-du-26-11-2026-699)). **Statut** : #697 et #698 ne changent que la documentation (#698 consigne la validation comptable de Nelson du 26-11-2026, sans aucune validation pour mise en service) ; #699 est **implémenté**, non validé pour mise en service (aucun calcul de montant ne change ; la fusion ne vaut pas validation comptable) ; la facturation électronique et le lot (k) restent **prévus**. L'état précédent (écrit au commit `ced7d92`) est archivé : [historique](#en-tête-de-la-passation-au-26-11-2026-commit-492f75e) ; ceux d'avant aussi ([`5fcdbbe`](#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et les en-têtes qu'ils renvoient). Choix par défaut en vigueur, à confirmer : section 4. Depuis #504, « administration », « administrateur » et `requireAdmin` désignent dans cette passation `SUPERADMIN`, `ADMIN` et `DIRECTEUR`, sauf mention « super administrateur » ou `ADMIN`, comme dans le [modèle de droits](MODELE-DROITS-COMPTES.md) ; les mentions qui décrivent l'état d'avant #504 (textes archivés, états datés d'avant le lot) s'entendent à leur date. L'assistante technique n'en fait pas partie. **Suivis** : la liste à jour est celle des issues ouvertes. État du code, pas attestation de conformité ni feu vert de production.
+
+## En-tête de la passation au 28-11-2026 (commit `1f7d201`)
+
+*Archivé le 28-11-2026.* La passation tenait en tête le résumé ci-dessous de l'état de `main`, écrit par la PR documentaire #705 à l'état « au commit `1f7d201` » (fusionnée en `aa1e4f8`, tête `d976501`) et laissé tel quel par #706, #707 et #708 ; la PR documentaire qui consigne #709 le remplace par l'état au commit `a794f9d`. Textes copiés mot pour mot, avec les autres fragments de la passation remplacés par cette PR.
+
+- **Ligne « État »** :
+
+> - **État** : `main` au commit `1f7d201` (28-11-2026), après #703 (lot AG-c, `1f7d201`, tête `eb879fd` : journal de l'annulation d'une affaire par son devis, suite de #451, décision de Nelson du 28-11-2026 « 1. Oui » ; **implémenté**, non validé pour mise en service ; [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-703)), fusionnée ; avant, #702 (documentaire, `083d318`, tête `13a2e63` : réponses de Nelson du 28-11-2026), #701 (documentaire, `ae82a20`, tête `618084f` : passation après #699) et #699 (lot AG-b, `4884daa`, tête `9e6fec8`). #703 ne change aucun calcul de montant et n'ajoute ni migration, ni route, ni variable d'environnement ; la facturation électronique et le lot (k) restent **prévus**, rien n'en est implémenté. L'état précédent de ce point de reprise (écrit « au commit `4884daa` », complété par #702 : commit `083d318`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-083d318) ; ceux d'avant aussi ([`492f75e`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-492f75e), [`5fcdbbe`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et précédents, que ces en-têtes énumèrent). Le dépôt est `OrizonLab/iris` (de nouveau public depuis le 18-11-2026, [historique](HISTORIQUE-DECISIONS.md#ci-bloquée-du-17-au-18-11-2026) ; il avait été privé) ; l'ancienne adresse `Noxia-Groupe/iris` redirige. **Ouvrir toute nouvelle session de Claude Code avec `OrizonLab/iris` comme dépôt source** : la session cloud ouverte avant le transfert, rattachée à l'ancienne adresse, ne reçoit plus les événements GitHub (CI, revues) ([historique](HISTORIQUE-DECISIONS.md#lot-du-13-au-14-11-2026)).
+
+- **Paragraphe d'état de `main`** :
+
+> **État de `main` au commit `1f7d201` (28-11-2026), après la PR [#703](https://github.com/OrizonLab/iris/pull/703).** Depuis le commit `4884daa` : **#701, passation après #699** (documentaire, `ae82a20`, tête `618084f`) ; **#702, réponses de Nelson du 28-11-2026** (documentaire, `083d318`, tête `13a2e63`) ; **#703, lot AG-c : journal de l'annulation d'une affaire par son devis** (`1f7d201`, tête `eb879fd`, [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-703)). **Statut** : #701 et #702 ne changent que la documentation (#702 consigne les réponses de Nelson du 28-11-2026, sans aucune validation pour mise en service) ; #703 est **implémenté**, non validé pour mise en service (aucun calcul de montant ne change ; la fusion ne vaut pas validation comptable) ; la facturation électronique et le lot (k) restent **prévus**. L'état précédent (écrit au commit `4884daa`, complété par #702 : `083d318`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-083d318) ; ceux d'avant aussi ([`492f75e`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-492f75e), [`5fcdbbe`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et les en-têtes qu'ils renvoient). Choix par défaut en vigueur, à confirmer : section 4. Depuis #504, « administration », « administrateur » et `requireAdmin` désignent dans cette passation `SUPERADMIN`, `ADMIN` et `DIRECTEUR`, sauf mention « super administrateur » ou `ADMIN`, comme dans le [modèle de droits](MODELE-DROITS-COMPTES.md) ; les mentions qui décrivent l'état d'avant #504 (textes archivés, états datés d'avant le lot) s'entendent à leur date. L'assistante technique n'en fait pas partie. **Suivis** : la liste à jour est celle des issues ouvertes. État du code, pas attestation de conformité ni feu vert de production.
+
+- **Liste des PR de la ligne « Aucune, hors la PR documentaire de cette passation » (début)** :
+
+> - Aucune, hors la PR documentaire de cette passation. Les PR #703 (
+
+- **Mention de date de la liste des PR ouvertes (début)** :
+
+> PR ouvertes au 26-11-2026, hors la PR documentaire de cette passation
+
+- **Ligne « PR ouvertes » (vérification)** :
+
+> (vérifié par l'API de GitHub le 28-11-2026, après la fusion de #703)
+
+- **Ligne « PR ouvertes » (statut du lot (k))** :
+
+> le lot (k) a sa proposition de cadrage, fusionnée, **prévue**, sans code (section 2, « Lots décidés hors pilote »).
+
+- **« Prochaine action » (début)** :
+
+> **K-1 (lot (k), abonnements) est le prochain lot de code** (NK-10 ; lecture retenue, à corriger par Nelson si besoin ; lot hors pilote, aucun code encore écrit ; détail plus bas)
+
+- **« Prochaine action » (dernière PR de code)** :
+
+> dernière PR de code fusionnée : #703 ; aucune PR ouverte
+
+- **« Prochaine action » (PR ouvertes)** :
+
+> (aucune au 28-11-2026 après la fusion de #703, hors la PR documentaire de ce point de reprise)
+
+- **« Prochaine action » (état au 28-11-2026)** :
+
+> (au 26-11-2026, après #688 : le lot (k) a sa proposition de cadrage, fusionnée, **prévue**, sans code ; aucune PR ouverte hors la PR documentaire de ce point de reprise)
+
+- **« Prochaine action » (K-1a)** :
+
+> K-1a (registre des abonnements, option A) peut être codé ; le calcul
+
+- **« Prochaine action » (NK-09)** :
+
+> NK-09, NK-11 et NK-13 à NK-26 (et la seconde partie de NK-12) attendent Nelson.
+
+- **Question prioritaire 8 (statut)** :
+
+> ([proposition fusionnée par #688](ABONNEMENTS-LOCATIONS-CIBLE.md#10-questions) ; **prévu**, aucun code ;
+
+- **Question prioritaire 8 (NK-09)** :
+
+> **en partie** : NK-09 (« Lignes d'un contrat actif : oui », 16:33:36 UTC, et 11 « A » : ajout et clôture d'une ligne d'un contrat actif sans réécriture, prorata en cours de période ; réécrire une ligne déjà facturée reste le choix le plus restrictif, à confirmer) ;
+
+- **Section 3, bloc « Lot (k) » (statut)** :
+
+> (cadrage fusionné par #688 ; **prévu**, sans code ;
+
+- **Section 3, bloc « Lot (k) » (NK-09, début)** :
+
+> Les autres (NK-09, en partie répondue, NK-11 à NK-26 :
+
+- **Section 3, bloc « Lot (k) » (NK-09, fin)** :
+
+> module activable) sont posées avant leur sous-lot.
+
+- **Section 3, bloc « Lot (k) » (dernière puce, début)** :
+
+> Le lot (k) reste **prévu**, hors pilote, sans code ; rien n'est validé pour mise en service ; K-1 est le prochain lot de code ; K-1a (registre : contrat, lignes, options dont périodicité, terme, engagement, reconduction) peut être codé, le calcul des montants de son échéancier n'attend plus de question de Nelson, seulement son cadrage ; K-1b, qui suit K-1a, attend en outre QK-01 ;
+
+- **Section 2, lot (k) (statut)** :
+
+> QK-01 bloque K-1b.
+>
+>   Le squelette de données proposé
+
+- **Section 1, assistante technique (« Fermés »)** :
+
+> la création d'un contrat hors devis, sa couverture et le réglage de l'anticipation
+
+- **Contrats de maintenance (#381), droits** :
+
+> (`requireGestionContrats` ; la création hors devis et la couverture restent à l'administration seule, `requireAdmin`)
+
+- **Route d'envoi des contrats, droits (lot 6a-4d)** :
+
+> comme les autres routes des contrats, sauf la création hors devis et la couverture, restées à l'administration (`requireAdmin`)
+
+- **Contrats de maintenance, création hors devis** :
+
+> (réponse 13, codée avec K-1a-1, **prévu**)
+
+Les fragments des puces de statut du lot (k) ci-dessus (question prioritaire 8, section 3 bloc « Lot (k) », « Prochaine action ») sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Réponses de Nelson du 28-11-2026 » et « Confirmations de Nelson du 28-11-2026 (17:10:22 UTC, lot (k)) ».
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
