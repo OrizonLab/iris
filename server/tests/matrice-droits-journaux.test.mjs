@@ -688,8 +688,8 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'POST /api/contrats-maintenance/:id/avancer-echeance', 'contrat-visite-terminee', 'défaut, corps sans corps', corpsVide, { source: 'nouvelle' });
       }
       // Lot « Assistante technique », PR AT-2a (cadrage v2, C1 ; réponses 3 et 9 du 06-11-2026) : la gestion des contrats,
-      // jouée par l'assistante technique, entrées à son nom ; la création hors devis et la couverture restent à
-      // l'administration (choix par défaut, à confirmer), refusées en 5a et 5b.
+      // jouée par l'assistante technique, entrées à son nom ; la modification de la couverture reste à l'administration (choix
+      // par défaut, à confirmer), refusée en 5a et 5b ; la création hors devis lui est ouverte depuis le lot K-1a-1 (ci-dessous).
       // Création hors devis ouverte à l'assistante technique (réponse de Nelson du 28-11-2026, 16:58:14 UTC, « 13. Oui ») :
       // entrée CONTRAT CREATION à son nom ; la couverture reste à l'administration.
       ajouter('AT', 'POST /api/contrats-maintenance', 'clientId=client-actif', 'défaut, corps titre, périodicité, durée et début', () => ({ clientId: d.clientActif, titre: 'TEST Contrat créé par la matrice des journaux', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: d.aujourdhui }));

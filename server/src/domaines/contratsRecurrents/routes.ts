@@ -14,8 +14,8 @@ import {
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
-// avoir acces au registre » ; lecture retenue : consulter et gérer, création comprise, soumise à Nelson, à
-// confirmer), en session seulement : aucune clé d'intégration, aucune route /api/v1. Le technicien et les
+// avoir acces au registre » ; lecture « consulter et gérer », création comprise, confirmée par Nelson le 28-11-2026,
+// question 10), en session seulement : aucune clé d'intégration, aucune route /api/v1. Le technicien et les
 // autres types de compte reçoivent 403. Ni ligne de prix, ni échéance, ni facture dans ce sous-lot.
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';

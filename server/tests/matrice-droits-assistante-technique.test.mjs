@@ -577,7 +577,7 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
   // PR AT-2a (cadrage v1, « AT-2a », et v2, C1 et C2 ; réponses 3, 4, 5, 8 et 9 du 06-11-2026) : ouvertures et refus lus dans la
   // référence des entrées ; le refus des gardes de la gestion des clients et des contrats, au message exact, pour chaque autre
   // compte hors administration, et l'administration et le directeur admis comme elle.
-  test('entrees.txt : ouvertures et refus du cadrage AT-2a (devis, clients et parc en lecture, contrats et génération ; acompte, annulation, contrat hors devis, couverture, anticipation, écriture du parc et catalogue à l’administration), lus ligne à ligne', () => {
+  test('entrees.txt : ouvertures et refus du cadrage AT-2a (devis, clients et parc en lecture, contrats et génération ; acompte, annulation, modification de la couverture, anticipation, écriture du parc et catalogue à l’administration ; création hors devis ouverte depuis le lot K-1a-1), lus ligne à ligne', () => {
     const at = lignesDe('entrees.txt', 'AT');
     const ligne = (route, cible = '—', contexte = 'défaut', lignes = at) => lignes.get([route, cible, contexte].join(SEPARATEUR));
     // Ouvertures : admises à l'entrée (2xx, ou 400/404/409 après la garde, jamais 401 ni 403).

@@ -20,7 +20,8 @@
 //    ligne relue en base, tables écrites exactement, contenu exact des entrées du journal (cible CONTRAT_RECURRENT, et
 //    CONTRAT pour le contrat de maintenance), chaque refus sans écriture ;
 //  - bornes de l'engagement lues dans les paramètres au moment de la saisie, sans effet sur les contrats existants ;
-//  - concurrence du rattachement (un seul gagne) ; aucune cascade de statut ;
+//  - concurrence du rattachement (un seul gagne), de la modification (version, « avant » sérialisé) et du statut (une seule
+//    clôture ou annulation) ; aucune cascade de statut ;
 //  - base : chaque contrainte et le déclencheur de la migration, nommés, en SQL direct (cas refusés et admis) ;
 //  - les routes des interventions, des visites et des contrats de maintenance n'exposent jamais le contrat récurrent ;
 //  - un compte qui a écrit au registre est auteur de données tracées (suppression refusée, 409).
@@ -932,6 +933,55 @@ if (!TEST_DATABASE_URL) {
         assert.equal(resultats.find((r) => r.status === 409).body.error, REFUS.recurrentDejaRattache, `tour inverse ${tour} : refus du perdant`);
         assert.equal(await prisma.contratMaintenance.count({ where: { contratRecurrentId: contrat.id } }), 1, `tour inverse ${tour} : un seul contrat de maintenance rattaché`);
         assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 2, `tour inverse ${tour} : deux entrées seulement`);
+      }
+    });
+
+    // Audit des droits et de la sécurité de #709 (T1) : la modification et le changement de statut prennent le verrou du contrat
+    // récurrent avant de le relire, comme le rattachement. Une transaction de test tient la ligne ; les deux requêtes partent
+    // et l'attendent. Écarte : une modification perdue (deux éditeurs à la même version, deux réussites) ; une entrée du
+    // journal dont l'« avant » ne serait pas l'état laissé par l'écriture validée juste avant ; un 500 (déclencheur
+    // contrat_recurrent_fige) au lieu du 409 quand deux clôtures ou annulations se croisent.
+    test('concurrence : deux modifications à la même version (une seule réussit, l’autre 409 « périmé »), deux modifications sans version (l’« avant » de la seconde est l’« après » de la première), une clôture et une annulation simultanées (une seule réussit, l’autre 409)', async () => {
+      const client = await creerClient('concurrence modification');
+      for (let tour = 1; tour <= 3; tour += 1) {
+        const contrat = await creerRecurrent(client.id);
+        const version = (await ligneContrat(contrat.id)).updatedAt.toISOString();
+        const journalAvant = await prisma.journalSaisieChantier.count();
+        const resultats = await enConcurrence('ContratRecurrent', contrat.id, () => [
+          modifier(contrat.id, { libelle: `TEST Libellé concurrent ${tour}`, expectedUpdatedAt: version, motif: `TEST concurrence à la même version A ${tour}` }),
+          modifier(contrat.id, { terme: 'ECHU', expectedUpdatedAt: version, motif: `TEST concurrence à la même version B ${tour}` }),
+        ]);
+        assert.deepEqual(trie(resultats.map((r) => r.status)), [200, 409], `version, tour ${tour} : ${resultats.map((r) => `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`).join(' / ')}`);
+        assert.equal(resultats.find((r) => r.status === 409).body.error, REFUS.perime, `version, tour ${tour} : refus du perdant`);
+        assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 1, `version, tour ${tour} : une seule entrée`);
+      }
+      for (let tour = 1; tour <= 3; tour += 1) {
+        const contrat = await creerRecurrent(client.id);
+        const libelle = `TEST Libellé concurrent sans version ${tour}`;
+        const [motifA, motifB] = [`TEST concurrence sans version A ${tour}`, `TEST concurrence sans version B ${tour}`];
+        const resultats = await enConcurrence('ContratRecurrent', contrat.id, () => [
+          modifier(contrat.id, { libelle, motif: motifA }),
+          modifier(contrat.id, { terme: 'ECHU', motif: motifB }),
+        ]);
+        assert.deepEqual(resultats.map((r) => r.status), [200, 200], `sans version, tour ${tour}`);
+        const ligne = await ligneContrat(contrat.id);
+        assert.deepEqual([ligne.libelle, ligne.terme], [libelle, 'ECHU'], `sans version, tour ${tour} : les deux modifications gardées`);
+        const [a] = await prisma.journalSaisieChantier.findMany({ where: { contratRecurrentId: contrat.id, motif: motifA } });
+        const [b] = await prisma.journalSaisieChantier.findMany({ where: { contratRecurrentId: contrat.id, motif: motifB } });
+        const bApresA = b.avant.libelle === libelle && b.avant.terme === 'A_ECHOIR' && a.avant.libelle === contrat.libelle && a.avant.terme === 'A_ECHOIR';
+        const aApresB = a.avant.terme === 'ECHU' && a.avant.libelle === contrat.libelle && b.avant.libelle === contrat.libelle && b.avant.terme === 'A_ECHOIR';
+        assert.ok(bApresA !== aApresB, `sans version, tour ${tour} : l’« avant » de la seconde entrée est l’« après » de la première (A : ${JSON.stringify([a.avant.libelle, a.avant.terme])}, B : ${JSON.stringify([b.avant.libelle, b.avant.terme])})`);
+      }
+      for (let tour = 1; tour <= 3; tour += 1) {
+        const contrat = await creerRecurrent(client.id);
+        const journalAvant = await prisma.journalSaisieChantier.count();
+        const resultats = await enConcurrence('ContratRecurrent', contrat.id, () => [
+          changerStatut(contrat.id, { statut: 'TERMINE', motif: `TEST clôture concurrente ${tour}` }),
+          changerStatut(contrat.id, { statut: 'ANNULE', motif: `TEST annulation concurrente ${tour}` }),
+        ]);
+        assert.deepEqual(trie(resultats.map((r) => r.status)), [200, 409], `statut, tour ${tour} : ${resultats.map((r) => `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`).join(' / ')}`);
+        assert.equal(resultats.find((r) => r.status === 409).body.error, REFUS.statutTerminal, `statut, tour ${tour} : refus du perdant`);
+        assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 1, `statut, tour ${tour} : une seule entrée`);
       }
     });
 

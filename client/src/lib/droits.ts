@@ -240,7 +240,8 @@ export function gereLesClients(role?: string | null): boolean {
 
 /**
  * Gestion des contrats de maintenance (liste, statut, visites, passage manuel de la génération, PDF, envois,
- * journal) et conversion d'un devis en contrat. La création hors devis, la couverture et le réglage de
+ * journal, création hors devis avec sa couverture initiale depuis la réponse de Nelson du 28-11-2026 à la
+ * question 13) et conversion d'un devis en contrat. La modification de la couverture et le réglage de
  * l'anticipation restent à l'administration. Même règle que gereLesContrats côté serveur.
  */
 export function gereLesContrats(role?: string | null): boolean {

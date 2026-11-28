@@ -28168,7 +28168,7 @@ if (!TEST_DATABASE_URL) {
   //    0,5 × 5,03 = 2,515 → 2,52 ; soit 160,48 €. Lectures écartées : arrondi du seul total (160,47 €), arrondi flottant ou
   //    troncature par ligne (1,50 et 2,51 : 160,46 €), prix de vente des fournitures (267,85 €), vendu du devis (427,85 €),
   //    main-d'œuvre comptée à son prix de vente (320,48 €), prix d'achat unitaire de la première ligne (52,15 €).
-  describe('Assistante technique (AT-2a) : devis et prix d’achat prévu, sans coût prévu des chantiers ; clients et parc en lecture ; contrats et génération des visites ; acompte, annulation, contrat hors devis, couverture, anticipation, écriture du parc et catalogue à l’administration', () => {
+  describe('Assistante technique (AT-2a) : devis et prix d’achat prévu, sans coût prévu des chantiers ; clients et parc en lecture ; contrats et génération des visites, création hors devis comprise depuis le lot K-1a-1 ; acompte, annulation, modification de la couverture, anticipation, écriture du parc et catalogue à l’administration', () => {
     let sa = {};
     let saJeton = '';
     const comptes = {};
