@@ -240,7 +240,7 @@ model JournalSaisieChantier {
   contratRecurrentId String?
   cible          String   // ACHAT | HEURE | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis)
   cibleId        String
-  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT
+  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT
   // Toute nouvelle écriture a un compte auteur (contrainte CHECK en base, décision de Nelson du
   // 22-10-2026) : la génération automatique des visites écrit au nom du compte système, et seulement
   // la création de la visite d'un contrat ou l'avancement de son échéance. Vide pour les seules
@@ -1185,9 +1185,10 @@ model ContratMaintenance {
 
 // Contrat récurrent (lot (k), sous-lot K-1a-1) : le contrat commun du modèle cible (option A, réponse
 // de Nelson du 28-11-2026 à NK-01), qui portera le prix et l'échéancier d'un abonnement ou d'un contrat
-// de maintenance facturé au forfait (NK-02). Ce sous-lot n'en tient que le registre : ni ligne de prix,
-// ni échéance, ni facture. Géré par l'administration et l'assistante technique (réponse du 28-11-2026,
-// « l'assistante technique doit avoir acces au registre »), en session seulement.
+// de maintenance facturé au forfait (NK-02). K-1a-1 n'en tenait que le registre ; K-1a-2 y ajoute les
+// lignes de prix (ContratRecurrentLigne), sans échéance ni facture. Géré par l'administration et
+// l'assistante technique (réponse du 28-11-2026, « l'assistante technique doit avoir acces au registre »),
+// en session seulement.
 // Aucune valeur par défaut pour les options (même réponse, « pas de valeurs par defaut ») : périodicité,
 // terme, engagement et reconduction se saisissent à la création. Le contrat naît actif ; son client et sa
 // date de début sont figés, comme son type (confirmé par Nelson le 28-11-2026 ; déclencheur
@@ -1218,9 +1219,43 @@ model ContratRecurrent {
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
   contratMaintenance         ContratMaintenance?
+  lignes                     ContratRecurrentLigne[]
 
   @@index([clientId, statut])
   @@index([statut, createdAt])
+}
+
+// Ligne de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
+// réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
+// une nouvelle ligne, par conséquence. Le prix se saisit par mois ou par an (réponse 5 bis, « A ») et se stocke
+// tel quel, sans conversion ni montant dérivé : le découpage, le prorata et l'arrondi viendront avec
+// l'échéancier. Aucune valeur par défaut (lecture retenue de « pas de valeurs par defaut »). Une copie du
+// catalogue garde sa trace (référence, famille, identifiant), comme une ligne de devis (A8) ; une main-d'œuvre
+// en est exclue (choix par défaut, à confirmer). Dates seules, à minuit UTC ; la date de fin est le dernier jour
+// couvert, inclus, posée une seule fois par la clôture ; la veille de la date de début retire une ligne saisie
+// par erreur, sans aucun jour couvert (choix par défaut, à confirmer). Déclencheur ligne_contrat_recurrent_figee.
+model ContratRecurrentLigne {
+  id                 String           @id @default(uuid())
+  contratRecurrentId String
+  contratRecurrent   ContratRecurrent @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  ordre              Int
+  designation        String
+  nature             String           // PRESTATION | ARTICLE (CHECK en base ; natures des lignes de facture)
+  quantite           Decimal          @db.Decimal(12, 3)
+  prixUnitaireHt     Decimal          @db.Decimal(12, 2)
+  periodePrix        String           // MOIS | AN (CHECK en base ; réponse 5 bis)
+  tauxTva            Decimal          @db.Decimal(5, 2)
+  unite              String?
+  reference          String?
+  catalogueFamille   String?
+  catalogueId        String?
+  dateDebut          DateTime
+  dateFin            DateTime?
+  createdById        String
+  createdAt          DateTime         @default(now())
+
+  @@unique([contratRecurrentId, ordre])
+  @@index([contratRecurrentId, dateDebut])
 }
 
 // Compteur annuel atomique des références d'intervention : I26-0001, I26-0002…

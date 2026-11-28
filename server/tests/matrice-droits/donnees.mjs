@@ -172,8 +172,21 @@ export const FAMILLES = {
   'contrat-recurrent': {
     libelle: 'contrat récurrent',
     cibles: [
-      C('contrat-recurrent-actif', 'contrat récurrent actif de client-actif (abonnement), sans contrat de maintenance rattaché'),
+      C('contrat-recurrent-actif', 'contrat récurrent actif de client-actif (abonnement), sans contrat de maintenance rattaché, une ligne de prix close'),
       C(INEXISTANT, 'identifiant absent'),
+    ],
+  },
+  // Lignes de prix des contrats récurrents (lot (k), K-1a-2) : couple contrat récurrent et ligne, comme les coûts SAV.
+  // contrat-recurrent-actif ne porte qu'une ligne close (sa clôture, jouée par les matrices des écritures et des
+  // journaux, reste admise : « Clôturez d'abord les lignes du contrat ») ; la ligne ouverte est portée par un second
+  // contrat de client-actif, « TEST Abonnement à ligne matrice », qui n'est pas une cible (nommé par son libellé).
+  'ligne-contrat-recurrent': {
+    libelle: 'contrat récurrent (ligne de prix) : couple contrat récurrent et ligne',
+    cibles: [
+      C('ligne-contrat-recurrent-ouverte', 'ligne ouverte du contrat « TEST Abonnement à ligne matrice » (client-actif), sous ce contrat'),
+      C('ligne-contrat-recurrent-close', 'ligne close de contrat-recurrent-actif, sous ce contrat'),
+      C('ligne-autre-contrat-recurrent', 'ligne ouverte du contrat « TEST Abonnement à ligne matrice », sous contrat-recurrent-actif (couple incohérent)'),
+      C(INEXISTANT, 'contrat-recurrent-actif et ligne absente'),
     ],
   },
   compte: {
@@ -281,6 +294,7 @@ export function cheminPour(chemin, famille, cible) {
     if (famille && cible) {
       const ids = cible.ids;
       if (nom === 'coutId') return ids.coutId;
+      if (nom === 'ligneId') return ids.ligneId;
       // Type de coût porté par la cible (matériel) ; sinon, la valeur fixe (heures).
       if (nom === 'type' && ids.type) return ids.type;
       if (nom === 'clientId') return ids.clientId ?? ids.id;
@@ -479,12 +493,25 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   const visite = await api(SA, 'POST', `/api/contrats-maintenance/${contrat.id}/generer-intervention`, {}, 201);
   fixer('contrat', 'contrat-actif', { id: contrat.id });
   // Contrat récurrent (lot (k), K-1a-1) : abonnement actif de client-actif, mensuel, à échoir, engagé 12 mois sans
-  // reconduction tacite, sans contrat de maintenance rattaché.
+  // reconduction tacite, sans contrat de maintenance rattaché. Lot K-1a-2 : créé avec une ligne de prix, close ensuite
+  // (dernier jour couvert : hier) ; un second contrat de client-actif porte une ligne ouverte.
   const contratRecurrent = await api(SA, 'POST', '/api/contrats-recurrents', {
     clientId: clientActif.id, type: 'ABONNEMENT', libelle: 'TEST Abonnement matrice', dateDebut: ilYAUnMois,
     periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: false,
+    lignes: [{ designation: 'TEST Ligne close matrice', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 25, periodePrix: 'MOIS', tauxTva: 20, dateDebut: ilYAUnMois }],
   }, 201);
   fixer('contrat-recurrent', 'contrat-recurrent-actif', { id: contratRecurrent.id });
+  const ligneClose = contratRecurrent.lignes[0];
+  await api(SA, 'POST', `/api/contrats-recurrents/${contratRecurrent.id}/lignes/${ligneClose.id}/cloture`, { dateFin: hier, motif: 'TEST clôture de la ligne de la matrice' });
+  const contratALigne = await api(SA, 'POST', '/api/contrats-recurrents', {
+    clientId: clientActif.id, type: 'ABONNEMENT', libelle: 'TEST Abonnement à ligne matrice', dateDebut: ilYAUnMois,
+    periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+    lignes: [{ designation: 'TEST Ligne ouverte matrice', nature: 'ARTICLE', quantite: 2, prixUnitaireHt: 12.5, periodePrix: 'AN', tauxTva: 10, unite: 'licence', dateDebut: ilYAUnMois }],
+  }, 201);
+  const ligneOuverte = contratALigne.lignes[0];
+  fixer('ligne-contrat-recurrent', 'ligne-contrat-recurrent-ouverte', { id: contratALigne.id, ligneId: ligneOuverte.id });
+  fixer('ligne-contrat-recurrent', 'ligne-contrat-recurrent-close', { id: contratRecurrent.id, ligneId: ligneClose.id });
+  fixer('ligne-contrat-recurrent', 'ligne-autre-contrat-recurrent', { id: contratRecurrent.id, ligneId: ligneOuverte.id });
 
   for (const [nom, intervention] of [
     ['intervention-affectee-tech', affecteeTech], ['curative-sans-chantier-branche', sansChantierBranche], ['intervention-creee-ct', creeeCt],
@@ -560,6 +587,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
     for (const c of cibles) if (c.nom === INEXISTANT) {
       if (['contact', 'site', 'equipement'].includes(famille)) fixer(famille, INEXISTANT, { clientId: clientActif.id, id: ID_INEXISTANT });
       else if (famille === 'cout-sav') fixer(famille, INEXISTANT, { id: affecteeTech.id, coutId: ID_INEXISTANT });
+      else if (famille === 'ligne-contrat-recurrent') fixer(famille, INEXISTANT, { id: contratRecurrent.id, ligneId: ID_INEXISTANT });
       else fixer(famille, INEXISTANT, { id: ID_INEXISTANT });
     }
   }
@@ -626,6 +654,16 @@ async function verifierFaits({ prisma, comptes, donnees, ids, intervenants }) {
   assert.deepEqual({ statut: visite.statut, contrat: visite.contratMaintenanceId }, { statut: 'A_PLANIFIER', contrat: ids('contrat', 'contrat-actif').id }, 'faits de visite-contrat');
   const recurrent = await prisma.contratRecurrent.findUniqueOrThrow({ where: { id: ids('contrat-recurrent', 'contrat-recurrent-actif').id }, select: { statut: true, clientId: true, createdById: true, contratMaintenance: { select: { id: true } } } });
   assert.deepEqual(recurrent, { statut: 'ACTIF', clientId: ids('client', 'client-actif').id, createdById: comptes.SA.id, contratMaintenance: null }, 'faits de contrat-recurrent-actif');
+  // Lignes de prix (lot K-1a-2) : contrat-recurrent-actif sans ligne ouverte (sa clôture reste jouée) ; la ligne close sous
+  // lui ; la ligne ouverte sous le second contrat ; le couple incohérent, la ligne ouverte sous contrat-recurrent-actif.
+  const idRecurrent = ids('contrat-recurrent', 'contrat-recurrent-actif').id;
+  const ligneDe = (nom) => prisma.contratRecurrentLigne.findUniqueOrThrow({ where: { id: ids('ligne-contrat-recurrent', nom).ligneId }, select: { contratRecurrentId: true, dateFin: true } });
+  const close = await ligneDe('ligne-contrat-recurrent-close');
+  assert.ok(close.contratRecurrentId === idRecurrent && close.dateFin !== null, 'faits de ligne-contrat-recurrent-close');
+  const ouverte = await ligneDe('ligne-contrat-recurrent-ouverte');
+  assert.ok(ouverte.contratRecurrentId === ids('ligne-contrat-recurrent', 'ligne-contrat-recurrent-ouverte').id && ouverte.contratRecurrentId !== idRecurrent && ouverte.dateFin === null, 'faits de ligne-contrat-recurrent-ouverte');
+  assert.deepEqual(ids('ligne-contrat-recurrent', 'ligne-autre-contrat-recurrent'), { id: idRecurrent, ligneId: ids('ligne-contrat-recurrent', 'ligne-contrat-recurrent-ouverte').ligneId }, 'faits de ligne-autre-contrat-recurrent');
+  assert.equal(await prisma.contratRecurrentLigne.count({ where: { contratRecurrentId: idRecurrent, dateFin: null } }), 0, 'contrat-recurrent-actif sans ligne ouverte');
   const signature = await prisma.interventionSignature.count({ where: { rapportId: ids('compte-rendu', 'rapport-signe').id } });
   assert.equal(signature, 1, 'rapport-signe signé');
   assert.equal(await prisma.interventionSignature.count({ where: { rapportId: ids('compte-rendu', 'rapport-non-signe').id } }), 0, 'rapport-non-signe non signé');

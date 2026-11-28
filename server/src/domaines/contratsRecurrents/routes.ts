@@ -8,15 +8,18 @@ import { decimalToNumber } from '../../commun/montants';
 import { getParametres } from '../parametres/metier';
 import { journaliserContrat, motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import {
-  CHAMPS_FIGES, CONTRAT_RECURRENT_INCLUDE, SaisieContratRecurrentInvalide, journaliserContratRecurrent, lireModification,
-  lireSaisieCreation, modificationSansEffet, verrouillerContratRecurrent,
+  CHAMPS_FIGES, CONTRAT_RECURRENT_FICHE_INCLUDE, CONTRAT_RECURRENT_INCLUDE, SaisieContratRecurrentInvalide, journaliserContratRecurrent,
+  lireModification, lireSaisieCreation, modificationSansEffet, verrouillerContratRecurrent,
 } from './metier';
+import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
 // avoir acces au registre » ; lecture « consulter et gérer », création comprise, confirmée par Nelson le 28-11-2026,
 // question 10), en session seulement : aucune clé d'intégration, aucune route /api/v1. Le technicien et les
-// autres types de compte reçoivent 403. Ni ligne de prix, ni échéance, ni facture dans ce sous-lot.
+// autres types de compte reçoivent 403. Lignes de prix depuis le sous-lot K-1a-2, sous la même garde : saisies à la
+// création (ici), ajoutées et clôturées par lignes.ts ; seules la fiche et la création les rendent. Ni échéance ni
+// facture.
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
@@ -40,7 +43,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
 
   app.get('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
     try {
-      const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
+      const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
       if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
       res.json(decimalToNumber(contrat));
     } catch (error) {
@@ -68,11 +71,16 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const resultat = await transactionVerifiee(async (tx) => {
         const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
         const saisie = lireSaisieCreation(body, bornes);
+        const lignes = lireLignesCreation(body.lignes);
         const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true } });
         if (!client) return refus(404, 'Client introuvable.');
-        const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, createdById: req.user!.id }, include: CONTRAT_RECURRENT_INCLUDE });
-        await journaliserContratRecurrent(tx, req, 'CREATION', cree.id, null, cree);
-        return { contrat: cree };
+        const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, createdById: req.user!.id } });
+        // Lignes facultatives à la création (lot K-1a-2), dans la même transaction et dans l'entrée de création ;
+        // ensuite, une ligne s'ajoute par un ajout motivé (choix par défaut, à confirmer).
+        await creerLignes(tx, cree, lignes, req.user!.id);
+        const fiche = await tx.contratRecurrent.findUniqueOrThrow({ where: { id: cree.id }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
+        await journaliserContratRecurrent(tx, req, 'CREATION', cree.id, null, fiche);
+        return { contrat: fiche };
       });
       if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
       res.status(201).json(decimalToNumber(resultat.contrat));
@@ -92,6 +100,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const body = (req.body || {}) as Record<string, unknown>;
       if (CHAMPS_FIGES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) return res.status(400).json({ error: REFUS_FIGES });
       if (Object.prototype.hasOwnProperty.call(body, 'statut')) return res.status(400).json({ error: 'Le statut d’un contrat récurrent se change par sa clôture ou son annulation.' });
+      if (Object.prototype.hasOwnProperty.call(body, 'lignes')) return res.status(400).json({ error: 'Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif.' });
       if (!CHAMPS_MODIFIABLES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) {
         return res.status(400).json({ error: 'Aucune modification : le libellé, la date de signature et les options de facturation se modifient.' });
       }
@@ -137,6 +146,12 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne change plus de statut.');
+        // Une ligne ouverte resterait sans fin pour l'échéancier : la clôture attend que toutes aient une date de
+        // fin (lot K-1a-2 ; choix par défaut, le plus restrictif, à confirmer ; la base le vérifie aussi). Compté
+        // sous le verrou du contrat, que l'ajout d'une ligne prend aussi. L'annulation reste admise.
+        if (statut === 'TERMINE' && await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contrat.id, dateFin: null } }) > 0) {
+          return refus(409, 'Clôturez d’abord les lignes du contrat.');
+        }
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { statut }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, statut === 'TERMINE' ? 'CLOTURE' : 'ANNULATION', contrat.id, contrat, maj, motif);
         return { contrat: maj };
@@ -215,4 +230,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       res.status(500).json({ error: 'Détachement du contrat de maintenance impossible.' });
     }
   });
+
+  // Lignes de prix (lot K-1a-2, cf. lignes.ts).
+  enregistrerRoutesLignesContratsRecurrents(app);
 }

@@ -25,7 +25,10 @@
 //  - base : chaque contrainte et le déclencheur de la migration, nommés, en SQL direct (cas refusés et admis) ;
 //  - les routes des interventions, des visites et des contrats de maintenance n'exposent jamais le contrat récurrent ;
 //  - un compte qui a écrit au registre est auteur de données tracées (suppression refusée, 409).
-// Aucun montant : ce sous-lot ne porte ni ligne de prix, ni échéance, ni facture.
+// Aucun montant : ce sous-lot ne porte ni ligne de prix, ni échéance, ni facture. Depuis le lot K-1a-2 (lignes de prix,
+// éprouvées par contrats-recurrents-lignes.test.mjs), la fiche et la réponse de la création portent les lignes du contrat
+// (vides ici), comme l'« après » de l'entrée CREATION ; la liste et les entrées MODIFICATION, CLOTURE et ANNULATION ne
+// les portent pas (cadrage K-1a-2, v2, N6). Seules ces adaptations sont faites ici.
 //
 // Fichier propre au lot, avec sa base jetable : `node --test` exécute les fichiers en parallèle, et api.test.mjs, qui
 // tourne en même temps sur TEST_DATABASE_URL, purge les données « TEST ». TEST_DATABASE_URL ne sert ici que de connexion
@@ -87,6 +90,8 @@ const FUSEAU = 'Europe/Paris';
 const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // Clés exactes d'un contrat rendu par les routes du registre (ni prix, ni échéance, ni commercial, ni site).
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'terme', 'type', 'updatedAt'];
+// Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix.
+const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const trie = (liste) => [...liste].sort();
 
@@ -162,7 +167,13 @@ if (!TEST_DATABASE_URL) {
     const ligneMaintenance = (id) => prisma.contratMaintenance.findUniqueOrThrow({ where: { id } });
     // Le contrat tel que la fiche le rend (client et contrat de maintenance compris) : l'« avant » d'une modification, d'une
     // clôture ou d'une annulation a cette forme, comme l'« après » (correction de la note N1 de la rédaction des tests).
-    const ficheContrat = async (id) => ok(appeler('get', `/contrats-recurrents/${id}`));
+    // Depuis le lot K-1a-2, la fiche porte aussi les lignes de prix, que ces entrées ne recopient pas (cadrage K-1a-2, v2,
+    // N6) : elles sont retirées ici, après avoir vérifié qu'elles sont une liste.
+    const ficheContrat = async (id) => {
+      const fiche = await ok(appeler('get', `/contrats-recurrents/${id}`));
+      assert.ok(Array.isArray(fiche.lignes), `fiche ${id} : lignes de prix en liste`);
+      return sans(fiche, ['lignes']);
+    };
 
     // Un refus : statut et message attendus, empreinte de toute la base inchangée.
     const sansEcriture = async (appel, statut, message, quoi) => {
@@ -412,12 +423,14 @@ if (!TEST_DATABASE_URL) {
         const corps = { clientId: client.id, libelle: `   ${libelle}  `, ...variantes[i], statut: 'TERMINE', createdById: comptes.CT.id };
         const { res, tables, nouvelles } = await ecritureAdmise(() => appeler('post', '/contrats-recurrents', corps, auth), 201, `création par ${compte}`);
         assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${compte} : seuls le contrat et le journal sont écrits`);
-        assert.deepEqual(trie(Object.keys(res.body)), CLES_CONTRAT, `${compte} : clés de la réponse`);
+        // Lot K-1a-2 : la réponse est la fiche, lignes de prix comprises (aucune ici).
+        assert.deepEqual(trie(Object.keys(res.body)), CLES_FICHE, `${compte} : clés de la réponse`);
+        assert.deepEqual(res.body.lignes, [], `${compte} : aucune ligne de prix`);
         assert.deepEqual(res.body.client, { id: client.id, raisonSociale: client.raisonSociale }, `${compte} : client de la réponse`);
         assert.equal(res.body.contratMaintenance, null, `${compte} : aucun contrat de maintenance rattaché`);
         const relu = json(await ligneContrat(res.body.id));
         assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...attendus[i] }, `${compte} : ligne relue en base`);
-        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance']), relu, `${compte} : la réponse est la ligne en base`);
+        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes']), relu, `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée nouvelle, toutes cibles comprises`);
         assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, res.body, null), `${compte} : entrée de création`);
       }
@@ -578,7 +591,10 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(lu.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'ACTIF' }, `${compte} : contrat de maintenance rattaché`);
         assert.equal(liste.find((c) => c.id === premier.id).contratMaintenance, null, `${compte} : premier contrat sans rattachement`);
         const fiche = await ok(appeler('get', `/contrats-recurrents/${second.id}`, undefined, auth));
-        assert.deepEqual(fiche, lu, `${compte} : la fiche est le contrat de la liste`);
+        // Lot K-1a-2 : la fiche porte en plus les lignes de prix (aucune ici), que la liste ne porte pas.
+        assert.deepEqual(trie(Object.keys(fiche)), CLES_FICHE, `${compte} : clés de la fiche`);
+        assert.deepEqual(fiche.lignes, [], `${compte} : aucune ligne de prix`);
+        assert.deepEqual(sans(fiche, ['lignes']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${second.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['MODIFICATION', 'RATTACHEMENT_MAINTENANCE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
         assert.ok(journal.every((e) => e.cible === 'CONTRAT_RECURRENT' && e.contratRecurrentId === second.id && e.cibleId === second.id), `${compte} : seules les entrées du contrat`);

@@ -1,0 +1,177 @@
+import type { Express } from 'express';
+import { Prisma } from '@prisma/client';
+import { transactionVerifiee } from '../../db';
+import { type AuthRequest, requireAuth } from '../../http/auth';
+import { requireGestionContratsRecurrents } from '../../http/gardes';
+import { paramId } from '../../http/requete';
+import { decimalToNumber, PLAFOND_MONTANT } from '../../commun/montants';
+import { nombreDecimalNonNegatif } from '../../commun/validation';
+import { estTauxTvaFrancais, REFUS_TAUX_TVA } from '../../commun/tva';
+import { dateIsoStricte } from '../../commun/dates';
+import { catalogueFamily } from '../catalogue/metier';
+import { motifContratValide } from '../contrats/metier';
+import { SaisieContratRecurrentInvalide, journaliserContratRecurrent, texteSansControle, verrouillerContratRecurrent } from './metier';
+
+// Lignes de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
+// réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
+// une nouvelle ligne, par conséquence. Aucun montant n'est calculé ni stocké ici : le découpage d'un prix annuel,
+// le prorata et l'arrondi viendront avec l'échéancier. Mêmes droits que le registre (administration et
+// assistante technique, réponse 10 « A »), en session seulement.
+
+// Base du prix : par mois ou par an (réponse 5 bis, « A »), stockée telle que saisie, sans conversion. Constante
+// vérifiée en base, plutôt qu'un paramètre : choix par défaut, à confirmer (écart à la règle permanente 1, comme
+// les périodicités). Natures : celles des lignes de facture (ventilation comptable).
+export const PERIODES_PRIX = ['MOIS', 'AN'] as const;
+export const NATURES_LIGNE = ['PRESTATION', 'ARTICLE'] as const;
+
+// Fiche du catalogue reprise par une ligne : une prestation donne une prestation, un article ou un équipement un
+// article.
+const NATURE_DE_FAMILLE = { prestations: 'PRESTATION', articles: 'ARTICLE', equipements: 'ARTICLE' } as const;
+
+export type LigneSaisie = {
+  designation: string; nature: string; quantite: number; prixUnitaireHt: number; periodePrix: string; tauxTva: number;
+  unite: string | null; dateDebut: string; catalogue: { famille: keyof typeof NATURE_DE_FAMILLE; id: string } | null;
+};
+
+const refuser = (message: string): never => { throw new SaisieContratRecurrentInvalide(message); };
+
+// Saisie d'une ligne. Aucune valeur par défaut (lecture retenue de « pas de valeurs par defaut ») : désignation,
+// nature, quantité, prix, base du prix, taux de TVA et date de début sont exigés ; l'unité est facultative.
+// Saisies décimales : règle commune (#394), aux échelles des colonnes (quantité au millième, prix au centime).
+export function lireLigne(valeur: unknown): LigneSaisie {
+  const item = (valeur && typeof valeur === 'object' && !Array.isArray(valeur) ? valeur : null) as Record<string, unknown> | null;
+  if (!item) return refuser('Ligne de contrat invalide.');
+  const designation = texteSansControle(item.designation, 1, 500)
+    ?? refuser('La désignation d’une ligne doit contenir entre 1 et 500 caractères, sans caractère de contrôle.');
+  const nature = String(item.nature ?? '');
+  if (!(NATURES_LIGNE as readonly string[]).includes(nature)) refuser('Choisissez la nature de la ligne : prestation ou article.');
+  const quantite = nombreDecimalNonNegatif(item.quantite, 9, false, 3)
+    ?? refuser('La quantité d’une ligne doit être un nombre positif, trois décimales au plus.');
+  const prixUnitaireHt = nombreDecimalNonNegatif(item.prixUnitaireHt, 10, true);
+  if (prixUnitaireHt === null || prixUnitaireHt > PLAFOND_MONTANT) refuser('Le prix unitaire HT d’une ligne doit être un montant positif ou nul, deux décimales au plus.');
+  const periodePrix = String(item.periodePrix ?? '');
+  if (!(PERIODES_PRIX as readonly string[]).includes(periodePrix)) refuser('Indiquez si le prix de la ligne est par mois ou par an.');
+  const vide = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+  if (vide(item.tauxTva)) refuser('Indiquez le taux de TVA de la ligne.');
+  const tauxTva = nombreDecimalNonNegatif(item.tauxTva, 3, true);
+  if (tauxTva === null || !estTauxTvaFrancais(tauxTva)) refuser(REFUS_TAUX_TVA);
+  let unite: string | null = null;
+  if (!vide(item.unite)) {
+    unite = texteSansControle(item.unite, 1, 40) ?? refuser('L’unité d’une ligne contient au plus 40 caractères, sans caractère de contrôle.');
+  }
+  const dateDebut = dateIsoStricte(item.dateDebut) ?? refuser('La date de début d’une ligne doit être valide au format JJ-MM-AAAA.');
+  let catalogue: LigneSaisie['catalogue'] = null;
+  const familleEnvoyee = item.catalogueFamille !== undefined && item.catalogueFamille !== null;
+  const idEnvoye = item.catalogueId !== undefined && item.catalogueId !== null;
+  if (familleEnvoyee || idEnvoye) {
+    const famille = catalogueFamily(String(item.catalogueFamille ?? ''));
+    const id = typeof item.catalogueId === 'string' ? item.catalogueId.trim() : '';
+    if (!famille || !id) refuser('Référence au catalogue invalide : famille et fiche sont attendues ensemble.');
+    if (NATURE_DE_FAMILLE[famille!] !== nature) refuser('La nature de la ligne ne correspond pas à la fiche du catalogue.');
+    catalogue = { famille: famille!, id };
+  }
+  return { designation, nature, quantite, prixUnitaireHt: prixUnitaireHt!, periodePrix, tauxTva: tauxTva!, unite, dateDebut, catalogue };
+}
+
+// Lignes envoyées à la création d'un contrat : facultatives (un contrat sans ligne reste valide).
+export function lireLignesCreation(valeur: unknown): LigneSaisie[] {
+  if (valeur === undefined || valeur === null) return [];
+  if (!Array.isArray(valeur)) return refuser('Les lignes du contrat doivent être une liste.');
+  return valeur.map(lireLigne);
+}
+
+// Écrit les lignes d'un contrat, dans la transaction de l'appelant, qui a pris le verrou du contrat (ou vient de
+// le créer). La copie du catalogue garde sa trace (référence, famille, identifiant) ; la fiche ne suit plus. Une
+// fiche désactivée est refusée ; une main-d'œuvre aussi (plusieurs prix de vente, à l'heure ou au jour, hors ou
+// sous contrat : le choix de l'un d'eux serait une règle de montant non décidée ; choix par défaut, à confirmer).
+// L'ordre suit le dernier de ce contrat.
+export async function creerLignes(tx: Prisma.TransactionClient, contrat: { id: string; dateDebut: Date }, lignes: LigneSaisie[], auteurId: string) {
+  const derniere = await tx.contratRecurrentLigne.findFirst({ where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'desc' }, select: { ordre: true } });
+  let ordre = derniere ? derniere.ordre + 1 : 0;
+  const creees = [];
+  for (const ligne of lignes) {
+    if (new Date(ligne.dateDebut).getTime() < contrat.dateDebut.getTime()) refuser('Une ligne ne commence pas avant le contrat.');
+    let reference: string | null = null;
+    if (ligne.catalogue) {
+      const prestation = ligne.catalogue.famille === 'prestations';
+      const delegues = { prestations: tx.cataloguePrestation, articles: tx.catalogueArticle, equipements: tx.catalogueEquipement };
+      const fiche = await (delegues[ligne.catalogue.famille] as unknown as { findUnique: (args: unknown) => Promise<{ reference: string; actif: boolean; estMainOeuvre?: boolean } | null> })
+        .findUnique({ where: { id: ligne.catalogue.id }, select: { reference: true, actif: true, ...(prestation ? { estMainOeuvre: true } : {}) } });
+      if (!fiche || !fiche.actif) refuser('Fiche catalogue introuvable ou désactivée.');
+      if (fiche!.estMainOeuvre) refuser('Une main-d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.');
+      reference = fiche!.reference;
+    }
+    creees.push(await tx.contratRecurrentLigne.create({ data: {
+      contratRecurrentId: contrat.id, ordre, designation: ligne.designation, nature: ligne.nature, quantite: ligne.quantite,
+      prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix, tauxTva: ligne.tauxTva, unite: ligne.unite,
+      reference, catalogueFamille: ligne.catalogue?.famille ?? null, catalogueId: ligne.catalogue?.id ?? null,
+      dateDebut: ligne.dateDebut, createdById: auteurId,
+    } }));
+    ordre += 1;
+  }
+  return creees;
+}
+
+const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
+// Réponse d'une écriture refusée sous verrou : statut HTTP et message (comme routes.ts).
+type Refus = { statut: number; message: string };
+const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
+const UN_JOUR_MS = 24 * 60 * 60 * 1000;
+
+export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
+  // Ajout d'une ligne à un contrat actif, motivé (le journal exige un motif hors de la création).
+  app.post('/api/contrats-recurrents/:id/lignes', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const motif = motifContratValide(body.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const ligne = lireLigne(body);
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, select: { id: true, statut: true, dateDebut: true } });
+        if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
+        if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne se modifie plus.');
+        const [creee] = await creerLignes(tx, contrat, [ligne], req.user!.id);
+        await journaliserContratRecurrent(tx, req, 'AJOUT_LIGNE', contrat.id, null, creee, motif);
+        return { ligne: creee };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.status(201).json(decimalToNumber(resultat.ligne));
+    } catch (error) {
+      if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
+      res.status(500).json({ error: 'Ajout de la ligne du contrat récurrent impossible.' });
+    }
+  });
+
+  // Clôture d'une ligne : sa date de fin (dernier jour couvert, inclus), posée une seule fois, motivée. La veille
+  // de sa date de début la retire sans aucun jour couvert (ligne saisie par erreur ; choix par défaut, à
+  // confirmer). Aucune borne liée aux factures dans ce sous-lot (elle viendra avec la facture d'une échéance).
+  app.post('/api/contrats-recurrents/:id/lignes/:ligneId/cloture', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const motif = motifContratValide(body.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const dateFin = dateIsoStricte(body.dateFin);
+      if (!dateFin) return res.status(400).json({ error: 'La date de fin de la ligne doit être valide au format JJ-MM-AAAA.' });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, select: { id: true, statut: true } });
+        if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
+        const ligne = await tx.contratRecurrentLigne.findFirst({ where: { id: String(req.params.ligneId), contratRecurrentId: contrat.id } });
+        if (!ligne) return refus(404, 'Ligne du contrat récurrent introuvable.');
+        if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne se modifie plus.');
+        if (ligne.dateFin) return refus(409, 'Cette ligne est déjà clôturée.');
+        if (new Date(dateFin).getTime() < ligne.dateDebut.getTime() - UN_JOUR_MS) {
+          return refus(400, 'La date de fin d’une ligne est au plus tôt la veille de sa date de début (ligne retirée sans aucun jour couvert).');
+        }
+        const maj = await tx.contratRecurrentLigne.update({ where: { id: ligne.id }, data: { dateFin } });
+        await journaliserContratRecurrent(tx, req, 'CLOTURE_LIGNE', contrat.id, ligne, maj, motif);
+        return { ligne: maj };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.json(decimalToNumber(resultat.ligne));
+    } catch (error) {
+      res.status(500).json({ error: 'Clôture de la ligne du contrat récurrent impossible.' });
+    }
+  });
+}

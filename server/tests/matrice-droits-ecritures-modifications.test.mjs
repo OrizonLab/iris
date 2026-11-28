@@ -254,6 +254,11 @@ const CORPS = {
   ],
   'POST /api/contrats-recurrents/:id/rattachement': (_cible, d) => [{ nom: 'contrat-actif et motif', corps: () => ({ contratMaintenanceId: d.contratActif, motif: motif('rattachement') }) }],
   'POST /api/contrats-recurrents/:id/detachement': () => [{ nom: 'motif', corps: () => ({ motif: motif('détachement') }) }],
+  // --- Lignes de prix (lot (k), K-1a-2 ; « Lignes d'un contrat actif : oui », réponses 5 bis « A » et 10 « A ») : ajout
+  // d'une ligne libre, motivé, sans valeur par défaut (chaque champ obligatoire écrit), sur contrat-recurrent-actif ;
+  // clôture d'une ligne au jour présent, motivée (ligne ouverte : écrit ; ligne close : 409 ; couple incohérent : 404) ---
+  'POST /api/contrats-recurrents/:id/lignes': (_cible, d) => [{ nom: 'ligne libre et motif', corps: () => ({ designation: 'TEST Ligne ajoutée par la matrice', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, periodePrix: 'MOIS', tauxTva: 20, dateDebut: d.aujourdhui, motif: motif('ajout d’une ligne') }) }],
+  'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture': (_cible, d) => [{ nom: 'date de fin et motif', corps: () => ({ dateFin: d.aujourdhui, motif: motif('clôture d’une ligne') }) }],
   // --- Comptabilité (paramètres fixes cle=CLIENT, taux=20 ; versions relues en base avant la matrice) ---
   'POST /api/comptabilite/comptes': () => [{ nom: 'compte de fournisseurs', corps: () => ({ code: '401000', libelle: 'TEST Fournisseurs matrice', nature: 'PASSIF' }) }],
   'PATCH /api/comptabilite/comptes/:id': (_cible, d) => [{ nom: 'libellé, motif et version', corps: () => ({ libelle: 'TEST Clients matrice renommé', motif: motif('renommage'), expectedUpdatedAt: d.compta.compteClientsMaj }) }],
@@ -696,11 +701,12 @@ if (!TEST_DATABASE_URL) {
     // routes et des champs réservés à 5d » ; ligne D1a-5d : « factures, avoirs et règlements, toutes leurs routes
     // d'écriture (a) ». Étude préalable, §1.1 : 91 routes (a), dont 16 marquées. Lot #587 (cadrage v2, « Tests »,
     // matrices, point 1) : le partage du planning passe des (c) aux (a) non marquées (76, dont 65 jouées). Lot (k), K-1a-1 :
-    // les 5 écritures du registre des contrats récurrents s'y ajoutent (81, dont 70 jouées).
-    testPrepare('périmètre : les 81 routes (a) non marquées, moins les 8 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 81, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // les 5 écritures du registre des contrats récurrents s'y ajoutent (81, dont 70 jouées) ; lot K-1a-2 : l'ajout et la
+    // clôture d'une ligne de prix (83, dont 72 jouées).
+    testPrepare('périmètre : les 83 routes (a) non marquées, moins les 8 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 83, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 70, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 72, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

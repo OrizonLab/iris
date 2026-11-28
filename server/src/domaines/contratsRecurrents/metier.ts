@@ -5,8 +5,8 @@ import { dateIsoStricte } from '../../commun/dates';
 import { auteurJournalSav } from '../interventions/metier';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1 ; option A, réponses de Nelson du 28-11-2026) :
-// lecture et contrôle des saisies, journal et verrou. Ni ligne de prix, ni échéance, ni facture dans ce
-// sous-lot.
+// lecture et contrôle des saisies, journal et verrou. Lignes de prix depuis le sous-lot K-1a-2 (jointure de la
+// fiche ici ; saisie, ajout et clôture dans lignes.ts). Ni échéance ni facture.
 
 // Listes de valeurs. La location viendra avec son sous-lot. Périodicités : réponse de Nelson du 28-11-2026
 // (« une facture annuelle, trimestrielle, semestrielle ou mensuel »), en mois. Terme : échu ou à échoir,
@@ -22,12 +22,19 @@ export const CONTRAT_RECURRENT_INCLUDE = {
   contratMaintenance: { select: { id: true, titre: true, statut: true } },
 } as const;
 
+// Fiche d'un contrat, avec ses lignes de prix (lot K-1a-2), dans l'ordre. La liste et les entrées du journal du
+// contrat (modification, clôture, annulation) gardent CONTRAT_RECURRENT_INCLUDE : elles ne recopient pas les prix.
+export const CONTRAT_RECURRENT_FICHE_INCLUDE = {
+  ...CONTRAT_RECURRENT_INCLUDE,
+  lignes: { orderBy: { ordre: 'asc' } },
+} as const;
+
 export class SaisieContratRecurrentInvalide extends Error {}
 
 const aLaCle = (body: Record<string, unknown>, cle: string) => Object.prototype.hasOwnProperty.call(body, cle);
 
 // Texte libre d'une ligne : sans caractère de contrôle ni de mise en forme invisible, comme un motif.
-function texteSansControle(value: unknown, min: number, max: number): string | null {
+export function texteSansControle(value: unknown, min: number, max: number): string | null {
   if (typeof value !== 'string') return null;
   const texte = value.trim();
   const longueur = [...texte].length;
@@ -164,7 +171,7 @@ export function modificationSansEffet(
     && (donnees.reconductionTacite === undefined || donnees.reconductionTacite === contrat.reconductionTacite);
 }
 
-export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE';
+export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE';
 
 // Journal des chantiers, interventions et contrats (ajout seul, horodaté par la base), cible propre :
 // chaque écriture du registre y entre dans sa transaction (« sans la trace, le changement n'a pas lieu »,

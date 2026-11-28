@@ -144,6 +144,10 @@ const ROUTES_COMME_AD_K1A = [
   'POST /api/contrats-recurrents/:id/detachement', 'POST /api/contrats-maintenance',
 ];
 for (const route of ROUTES_COMME_AD_K1A) ROUTES_COMME_AD.add(route);
+// Lot (k), K-1a-2 (réponse de Nelson du 28-11-2026, 16:58:14 UTC, « 10.A » : le registre, lignes de prix comprises) :
+// l'ajout et la clôture d'une ligne de prix, sous la même garde (requireGestionContratsRecurrents).
+const ROUTES_COMME_AD_K1A2 = ['POST /api/contrats-recurrents/:id/lignes', 'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture'];
+for (const route of ROUTES_COMME_AD_K1A2) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];
@@ -658,6 +662,38 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     for (const cle of casK1a) assert.equal(ecritures.get(cle), ad.get(cle), `${cle} : AT comme AD`);
     assert.match(ecritures.get(['POST /api/contrats-maintenance', 'clientId=client-actif', 'défaut, corps titre, périodicité, durée et début'].join(SEPARATEUR)), /^201 écrit \(ContratMaintenance,JournalSaisieChantier\)$/);
     assert.match(ecritures.get(['POST /api/contrats-recurrents/:id/detachement', 'contrat-recurrent-rattache', 'défaut, corps motif'].join(SEPARATEUR)), /^200 écrit \(ContratMaintenance,JournalSaisieChantier\)$/);
+  });
+
+  // Lot (k), K-1a-2 (réponse de Nelson du 28-11-2026, 16:58:14 UTC, « 10.A ») : l'ajout et la clôture d'une ligne de prix, lus
+  // dans les références des entrées et des écritures. AT y entre comme l'administration (corps vide : 400 du motif, sur chaque
+  // cible), y écrit à son nom ce qu'elle écrit, et reçoit les mêmes refus métier (ligne close : 409 ; couple incohérent : 404) ;
+  // chaque autre compte hors administration reçoit le refus de la garde, au message exact.
+  test('entrees.txt et ecritures-modifications.txt : ajout et clôture d’une ligne de prix d’un contrat récurrent ouverts à AT comme à l’administration (écriture, ligne close refusée 409, couple incohérent 404), refusés aux autres comptes au message de la garde', () => {
+    const at = lignesDe('entrees.txt', 'AT');
+    const ligne = (route, cible) => at.get([route, cible, 'défaut'].join(SEPARATEUR));
+    const [ajout, cloture] = ROUTES_COMME_AD_K1A2;
+    for (const cible of ['contrat-recurrent-actif', 'inexistant']) assert.equal(ligne(ajout, cible), '400', `${ajout} ${cible} : la garde passe, corps vide refusé`);
+    for (const cible of ['ligne-contrat-recurrent-ouverte', 'ligne-contrat-recurrent-close', 'ligne-autre-contrat-recurrent', 'inexistant']) assert.equal(ligne(cloture, cible), '400', `${cloture} ${cible} : la garde passe, corps vide refusé`);
+    const vues = new Set();
+    for (const [compte, route, , contexte, reponse] of lire('entrees.txt').map((l) => l.split(SEPARATEUR))) {
+      if (!ROUTES_COMME_AD_K1A2.includes(route) || contexte !== 'défaut') continue;
+      vues.add(`${compte} ${route}`);
+      if (['SA', 'AD', 'AD-COM', 'DIR', 'AT'].includes(compte)) assert.equal(reponse, '400', `${compte} ${route} : ${reponse}`);
+      else if (['CT', 'CT-N1', 'RESP', 'RESP-SANS-BRANCHE', 'TECH', 'TECH-SANS-FICHE', 'COM', 'DC', 'AC', 'CPT', 'CPT-FINANCE'].includes(compte)) assert.match(reponse, new RegExp(`^403 « ${REFUS_GESTION} »$`), `${compte} ${route}`);
+      else assert.match(reponse, /^401 /, `${compte} ${route} : refus à l’authentification`);
+    }
+    for (const compte of ['CT', 'TECH', 'COM', 'AC', 'CPT', 'AT', 'AD', 'DIR']) for (const route of ROUTES_COMME_AD_K1A2) assert.ok(vues.has(`${compte} ${route}`), `${compte} ${route} : jouée`);
+    // Écritures réelles : AT écrit, à son nom, ce qu'écrit l'administration, et reçoit ses refus.
+    const ecritures = lignesDe('ecritures-modifications.txt', 'AT');
+    const ad = lignesDe('ecritures-modifications.txt', 'AD');
+    const cas = [...ecritures.keys()].filter((cle) => ROUTES_COMME_AD_K1A2.includes(cle.split(SEPARATEUR)[0]));
+    assert.equal(cas.length, 4, `cas d’AT sur les deux routes : ${cas.join(' / ')}`);
+    for (const cle of cas) assert.equal(ecritures.get(cle), ad.get(cle), `${cle} : AT comme AD`);
+    const ecrite = (route, cible, corps) => ecritures.get([route, cible, `défaut, corps ${corps}`].join(SEPARATEUR));
+    assert.equal(ecrite(ajout, 'contrat-recurrent-actif', 'ligne libre et motif'), '201 écrit (ContratRecurrentLigne,JournalSaisieChantier)');
+    assert.equal(ecrite(cloture, 'ligne-contrat-recurrent-ouverte', 'date de fin et motif'), '200 écrit (ContratRecurrentLigne,JournalSaisieChantier)');
+    assert.equal(ecrite(cloture, 'ligne-contrat-recurrent-close', 'date de fin et motif'), '409 « Cette ligne est déjà clôturée. » inchangé');
+    assert.equal(ecrite(cloture, 'ligne-autre-contrat-recurrent', 'date de fin et motif'), '404 « Ligne du contrat récurrent introuvable. » inchangé');
   });
 
   // PR AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, R1 et C1) : ouvertures et refus
