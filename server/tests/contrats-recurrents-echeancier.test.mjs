@@ -1,0 +1,530 @@
+// Lot (k), sous-lot K-1a-4 : échéancier de facturation prévisionnel d'un contrat récurrent et règle de clôture, côté serveur, sur
+// PostgreSQL (cadrage K-1a-4 ; consigne des tests du 29-11-2026).
+//
+// Décisions appliquées (réponses de Nelson du 29-11-2026, 20:06:54 UTC, mot pour mot : « 1. B / 2. B / 3a. Oui / 3b. Oui / 4. C
+// / 5. A / 6. A ») et lectures retenues par Claude Code, à corriger par Nelson si besoin (détail dans
+// contrats-recurrents-echeancier-calcul.test.mjs, qui éprouve le calcul sans base) :
+//  - 4 « C » : « On ne peut clore le contrat qu'une fois la dernière date de fin atteinte » ; « Clos » veut dire qu'il ne reste
+//    rien à facturer. Lecture retenue : la clôture attend le dernier jour facturé (date de fin la plus tardive des lignes, bornée
+//    par la fin de l'engagement sans reconduction, réponse 3a), comparé au jour civil de l'entreprise (fuseau de la société) ;
+//    ce jour atteint, elle est admise ; refus 409 « Une ligne se facture encore jusqu’au JJ-MM-AAAA : le contrat se clôt à partir de
+//    cette date. » ;
+//  - réponse « 10.A » du 28-11-2026 : l'administration (super administrateur, administrateur, administrateur aussi commercial,
+//    directeur) et l'assistante technique consultent le registre ; les sept autres types reçoivent 403 ; en session seulement.
+// Choix du cadrage (choix par défaut, à confirmer) : échéancier calculé à chaque lecture, rien n'est stocké (aucune table, aucune
+// écriture par la lecture) ; contrat annulé sans échéancier ; horizon d'un échéancier sans fin connue compté depuis le jour civil
+// de l'entreprise ; refus 422 au-delà de `PLAFOND_MONTANT`.
+//
+// Ce que le fichier prouve, par des requêtes HTTP réelles sur une base jetable propre au fichier :
+//  - droits de `GET /api/contrats-recurrents/:id/echeancier` : 200 identique pour chaque compte admis, 403 au message de la garde
+//    pour les sept autres types, 401 sans session, avec un jeton invalide ou une clé d'intégration aux 13 scopes, aucune route
+//    /api/v1, 404 « Contrat récurrent introuvable. » ; aucune lecture n'écrit (empreinte de toute la base) ;
+//  - réponse : clés exactes, montants HT relus sur des lignes réelles (décimaux de la base), jour civil de l'entreprise et horizon
+//    (fuseau de la société, et non UTC), contrat qui commence plus tard, 3a, contrat annulé, plafond (422), échéancier recalculé
+//    après une modification des options ou la clôture d'une ligne, et inchangé quand la fiche du catalogue change ;
+//  - clôture (4 « C ») : 409 tant que le dernier jour facturé est futur, par chaque compte admis, sans écriture ; 200 le jour même ;
+//    ligne la plus tardive ; engagement sans reconduction passé avec une ligne close plus tard, ligne retirée, ligne commencée après
+//    l'engagement, contrat sans ligne : admis ; refus existants inchangés et leur ordre (lignes ouvertes d'abord ; contrat de
+//    maintenance rattaché après la date) ; annulation toujours admise ; échéancier d'un contrat terminé égal à celui d'avant sa
+//    clôture.
+// Horloge : `mock.timers` sur `Date` seulement (Node 20.11 au moins), figée sur un instant où le jour de la société (Europe/Paris)
+// diffère du jour UTC, remise dans un `finally`. Les jetons de session sont signés sans expiration (le rôle est relu en base), pour
+// rester valables sous l'horloge figée.
+//
+// Fichier propre au lot, avec sa base jetable, comme contrats-recurrents-lignes.test.mjs (K-1a-2), dont il reprend les aides.
+// Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test, { after, before, describe, mock } from 'node:test';
+import pg from 'pg';
+
+const TITRE = 'Lot K-1a-4 : échéancier de facturation prévisionnel et clôture d’un contrat récurrent (réponses de Nelson du 29-11-2026)';
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+
+// Messages exacts (apostrophe typographique), relevés dans le code du lot (routes.ts, echeancier.ts) et dans la consigne.
+const REFUS = {
+  garde: 'Accès réservé à l’administration et à l’assistante technique.',
+  authentification: 'Authentification requise',
+  session: 'Session expirée ou invalide',
+  introuvable: 'Contrat récurrent introuvable.',
+  plafond: 'Montant d’échéance hors des limites acceptées.',
+  statutTerminal: 'Un contrat récurrent terminé ou annulé ne change plus de statut.',
+  statutInvalide: 'Statut de contrat récurrent invalide : terminé ou annulé.',
+  motif: 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.',
+  lignesOuvertes: 'Clôturez d’abord les lignes du contrat.',
+  maintenanceVivante: 'Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord.',
+};
+// Réponse 4 « C » : texte du refus, la date au format JJ-MM-AAAA.
+const encoreFacturee = (jour) => `Une ligne se facture encore jusqu’au ${jour} : le contrat se clôt à partir de cette date.`;
+const FUSEAU = 'Europe/Paris';
+// Instants figés : 22 h 30 UTC un jour d'été, déjà le lendemain à Paris (UTC+2).
+const INSTANT_1ER_JUIN_2027 = Date.UTC(2027, 4, 31, 22, 30); // UTC 31-05-2027, Paris 01-06-2027
+const INSTANT_1ER_JUILLET_2027 = Date.UTC(2027, 5, 30, 22, 30); // UTC 30-06-2027, Paris 01-07-2027
+const INSTANT_31_DECEMBRE_2027 = Date.UTC(2027, 11, 30, 23, 30); // UTC 30-12-2027, Paris 31-12-2027 (UTC+1)
+const CLES_ECHEANCIER = ['aujourdhui', 'calculeJusquAu', 'finEngagement', 'finFacturation', 'periodes', 'sansFinConnue'];
+const CLES_PERIODE = ['dateFacturationPrevue', 'debut', 'fin', 'lignes', 'totalHt'];
+const CLES_LIGNE_ECHEANCE = ['debut', 'designation', 'fin', 'ligneId', 'montantHt', 'ordre', 'rattrapage', 'tauxTva'];
+const trie = (liste) => [...liste].sort();
+
+if (!TEST_DATABASE_URL) {
+  describe(TITRE, { skip: 'TEST_DATABASE_URL absent — voir tests/README.md' }, () => {
+    test('non exécuté', () => {});
+  });
+} else {
+  describe(TITRE, () => {
+    const source = new URL(TEST_DATABASE_URL);
+    // « test » comme mot (règle de client/scripts/base-jetable.mjs) et un suffixe tiré au hasard.
+    const nomBase = `iris_test_k1a4_${randomBytes(6).toString('hex')}`;
+    const maintenancePg = new URL(source);
+    maintenancePg.pathname = '/postgres';
+    const cible = new URL(source);
+    cible.pathname = `/${nomBase}`;
+    const administrationPg = new pg.Client({ connectionString: maintenancePg.toString() });
+    let baseCreee = false;
+
+    let request; let app; let prisma; let appPrisma; let jwt;
+    let secours = { id: '', name: '' };
+    const entete = (jeton) => ({ Authorization: `Bearer ${jeton}` });
+    // Jetons sans expiration : la session de secours (une heure à compter de sa vraie ouverture) serait expirée sous une horloge
+    // figée plus tard ; requireAuth relit le compte et son rôle en base à chaque requête.
+    const jetonDe = (id) => entete(jwt.sign({ id }, process.env.JWT_SECRET));
+    const admin = () => jetonDe(secours.id);
+    let rang = 0;
+    const suffixe = () => `${Date.now()}${(rang += 1)}${randomBytes(2).toString('hex')}`;
+    const comptes = {};
+    const creerCompte = async (role, cle, extra = {}) => {
+      const s = suffixe();
+      const compte = await prisma.user.create({ data: { email: `k1a4.${cle.toLowerCase()}.${s}@iris.test`, name: `TEST ${cle} ${s}`, role, ...extra } });
+      return { ...compte, auth: jetonDe(compte.id) };
+    };
+    const ADMIS = () => [['SA', admin(), secours], ['AD', comptes.AD.auth, comptes.AD], ['AD-COM', comptes['AD-COM'].auth, comptes['AD-COM']], ['DIR', comptes.DIR.auth, comptes.DIR], ['AT', comptes.AT.auth, comptes.AT]];
+    const REFUSES = () => ['CT', 'RESP', 'DC', 'AC', 'CPT', 'TECH', 'COM'].map((cle) => [cle, comptes[cle].auth]);
+
+    // --- Appels ---
+    const appeler = (methode, chemin, corps, auth = admin()) => {
+      const requete = request(app)[methode](`/api${chemin}`);
+      if (auth) requete.set(auth);
+      return methode === 'get' ? requete : requete.send(corps ?? {});
+    };
+    const ok = async (reponse, statut = 200) => {
+      const res = await reponse;
+      assert.equal(res.status, statut, `${res.req?.method} ${res.req?.path} : ${JSON.stringify(res.body)}`);
+      return res.body;
+    };
+    const lireEcheancier = (id, auth = admin()) => appeler('get', `/contrats-recurrents/${id}/echeancier`, undefined, auth);
+    const echeancier = async (id, auth = admin()) => ok(lireEcheancier(id, auth));
+
+    // --- État de la base (aides de K-1a-1 et K-1a-2) ---
+    const sqlEmpreinte = (table) => `SELECT '${table}' AS t, count(*)::int AS n, md5(coalesce(string_agg(x::text, '|' ORDER BY x::text), '')) AS h FROM "${table}" x`;
+    let requeteEmpreinte = null;
+    const empreinte = async () => {
+      if (!requeteEmpreinte) {
+        const tables = (await prisma.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`).map((t) => t.tablename);
+        assert.ok(tables.includes('ContratRecurrentLigne') && tables.includes('ContratRecurrent') && tables.includes('JournalSaisieChantier') && tables.length > 40, `tables relevées : ${tables.join(', ')}`);
+        assert.ok(tables.every((table) => /^[A-Za-z_]+$/.test(table)), 'noms de tables sans guillemet');
+        // Aucune table d'échéances : l'échéancier n'est pas stocké (choix du cadrage, « Calculé, non stocké »).
+        assert.ok(!tables.some((table) => /ech[eé]an/i.test(table) && /recurrent/i.test(table)), `aucune table d'échéances de contrat récurrent : ${tables.join(', ')}`);
+        requeteEmpreinte = tables.map(sqlEmpreinte).join(' UNION ALL ');
+      }
+      return Object.fromEntries((await prisma.$queryRawUnsafe(requeteEmpreinte)).map(({ t, n, h }) => [t, `${n}:${h}`]));
+    };
+    const tablesChangees = (avant, apres) => Object.keys({ ...avant, ...apres }).filter((t) => avant[t] !== apres[t]).sort();
+    const sansEcriture = async (appel, statut, message, quoi) => {
+      const avant = await empreinte();
+      const res = await appel();
+      assert.equal(res.status, statut, `${quoi} : ${res.status} ${JSON.stringify(res.body)}`);
+      if (message !== undefined) assert.equal(res.body.error, message, quoi);
+      assert.deepEqual(tablesChangees(avant, await empreinte()), [], `${quoi} : rien ne doit être écrit`);
+      return res;
+    };
+
+    // --- Horloge ---
+    const sousHorloge = async (instant, corps) => {
+      mock.timers.enable({ apis: ['Date'], now: instant });
+      try { return await corps(); } finally { mock.timers.reset(); }
+    };
+
+    // --- Données ---
+    const creerClient = async (libelle) => ok(appeler('post', '/clients', { raisonSociale: `TEST Client K-1a-4 ${libelle} ${suffixe()}` }), 201);
+    // Ligne valide, chaque champ écrit (aucune valeur par défaut) ; chaque test donne ses prix et ses dates (JJ-MM-AAAA).
+    const corpsLigne = (extra = {}) => ({ designation: `TEST Ligne K-1a-4 ${suffixe()}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '30', periodePrix: 'MOIS', tauxTva: '20', ...extra });
+    // Contrat mensuel à échoir sans engagement, début le 15-03-2027, avec ses lignes (créées dans la même transaction).
+    const creerRecurrent = async (clientId, extra = {}, lignes = []) => ok(appeler('post', '/contrats-recurrents', {
+      clientId, type: 'ABONNEMENT', libelle: `TEST Abonnement K-1a-4 ${suffixe()}`, dateDebut: '15-03-2027',
+      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, ...extra, lignes,
+    }), 201);
+    const cloturerLigne = (id, ligneId, dateFin, auth = admin()) => appeler('post', `/contrats-recurrents/${id}/lignes/${ligneId}/cloture`, { dateFin, motif: 'TEST clôture de la ligne' }, auth);
+    const fermerLigne = async (id, ligneId, dateFin) => ok(cloturerLigne(id, ligneId, dateFin));
+    const ajouterLigne = async (id, ligne) => ok(appeler('post', `/contrats-recurrents/${id}/lignes`, { ...ligne, motif: 'TEST ajout de la ligne' }), 201);
+    const changerStatut = (id, corps, auth = admin()) => appeler('patch', `/contrats-recurrents/${id}/statut`, corps, auth);
+    const cloturer = (id, auth = admin()) => changerStatut(id, { statut: 'TERMINE', motif: 'TEST clôture du contrat' }, auth);
+    // Contrat dont chaque ligne est close à la date donnée (JJ-MM-AAAA), créé et clos sous l'horloge réelle.
+    const contratAvecLignesCloses = async (libelle, finLignes, extra = {}, lignes = null) => {
+      const client = await creerClient(libelle);
+      const contrat = await creerRecurrent(client.id, extra, lignes ?? finLignes.map(() => corpsLigne({ dateDebut: '15-03-2027' })));
+      for (let i = 0; i < finLignes.length; i += 1) await fermerLigne(contrat.id, contrat.lignes[i].id, finLignes[i]);
+      return contrat;
+    };
+    const sansCle = (objet, cle) => Object.fromEntries(Object.entries(objet).filter(([c]) => c !== cle));
+    const statutEnBase = async (id) => (await prisma.contratRecurrent.findUniqueOrThrow({ where: { id } })).statut;
+    // Échéancier réduit à ce qui se compare : [début, fin, date prévue, total HT, [[désignation, début, fin, montant, taux, rattrapage]]].
+    const resume = (e) => e.periodes.map((p) => [p.debut, p.fin, p.dateFacturationPrevue, p.totalHt, p.lignes.map((l) => [l.designation, l.debut, l.fin, l.montantHt, l.tauxTva, l.rattrapage])]);
+
+    before(async () => {
+      assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
+      assert.notEqual(source.pathname.slice(1), nomBase);
+      await administrationPg.connect();
+      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      baseCreee = true;
+      const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
+        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
+      });
+      process.env.DATABASE_URL = cible.toString();
+      process.env.NODE_ENV = 'test';
+      process.env.JWT_SECRET = 'secret-de-test-uniquement';
+      process.env.BREAK_GLASS_EMAIL = 'secours@iris.test';
+      process.env.BREAK_GLASS_TOKEN = 'jeton-de-secours-de-test-au-moins-32-caracteres';
+      process.env.SUPERADMIN_EMAILS = 'secours@iris.test';
+      request = (await import('supertest')).default;
+      const serveur = await import('../dist/index.js');
+      app = serveur.app;
+      appPrisma = serveur.prisma;
+      const { PrismaClient } = await import('@prisma/client');
+      prisma = new PrismaClient({ datasources: { db: { url: cible.toString() } } });
+      jwt = (await import('jsonwebtoken')).default;
+      await serveur.initDb();
+      await serveur.ensureSuperAdmins();
+      const connexion = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(connexion.status, 200, JSON.stringify(connexion.body));
+      secours = await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' }, select: { id: true, name: true, role: true } });
+      assert.equal(secours.role, 'SUPERADMIN', 'le compte de secours est super administrateur');
+      await ok(appeler('put', '/company', { raisonSociale: 'TEST Émetteur lot K-1a-4', siret: '45245245200052', adresse: '4 rue de l’Échéancier', codePostal: '14000', ville: 'Caen', fuseauHoraire: FUSEAU }));
+      await ok(appeler('get', '/parametres'));
+      comptes.AD = await creerCompte('ADMIN', 'AD');
+      comptes['AD-COM'] = await creerCompte('ADMIN', 'AD-COM', { estCommercial: true });
+      for (const [cle, role] of [['CT', 'CONDUCTEUR_TRAVAUX'], ['RESP', 'RESPONSABLE'], ['DC', 'DIRECTEUR_COMMERCIAL'], ['AC', 'ASSISTANTE_COMMERCIALE'], ['CPT', 'COMPTABLE'], ['TECH', 'TECHNICIEN'], ['COM', 'COMMERCIAL'], ['AT', 'ASSISTANTE_TECHNIQUE'], ['DIR', 'DIRECTEUR']]) {
+        comptes[cle] = await creerCompte(role, cle);
+      }
+    });
+
+    after(async () => {
+      mock.timers.reset();
+      await prisma?.$disconnect().catch(() => {});
+      await appPrisma?.$disconnect().catch(() => {});
+      try {
+        if (baseCreee) {
+          for (let essai = 1; ; essai += 1) {
+            try { await administrationPg.query(`DROP DATABASE IF EXISTS "${nomBase}" WITH (FORCE)`); break; } catch (erreur) {
+              if (essai >= 5) throw erreur;
+              await new Promise((r) => setTimeout(r, 500 * essai));
+            }
+          }
+        }
+      } finally {
+        await administrationPg.end().catch(() => {});
+      }
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Droits de la lecture (réponse « 10.A » ; même garde que la fiche, qui rend déjà les prix).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Écarte : une garde requireAdmin (assistante technique refusée) ; une route ouverte au technicien ou à un autre type ; une
+    // réponse qui dépendrait du compte (montants masqués pour l'assistante technique) ; une lecture qui écrirait (échéances
+    // stockées, journal) ; un 404 servi avant la garde (existence d'un contrat dite à un compte refusé).
+    test('échéancier lu par le super administrateur, l’administrateur, l’administrateur aussi commercial, le directeur et l’assistante technique : 200, même réponse pour tous, rien d’écrit ; refusé 403 aux sept autres types, contrat existant ou non', async () => {
+      const client = await creerClient('droits');
+      const contrat = await creerRecurrent(client.id, {}, [corpsLigne({ prixUnitaireHt: '1000', periodePrix: 'AN', dateDebut: '15-03-2027' })]);
+      await fermerLigne(contrat.id, contrat.lignes[0].id, '31-12-2027');
+      const reponses = [];
+      for (const [compte, auth] of ADMIS()) {
+        const res = await sansEcriture(() => lireEcheancier(contrat.id, auth), 200, undefined, `${compte} : lecture`);
+        reponses.push([compte, res.body]);
+      }
+      for (const [compte, corps] of reponses) assert.deepEqual(corps, reponses[0][1], `${compte} : même échéancier que le super administrateur`);
+      assert.equal(reponses[0][1].periodes.length, 10);
+      const inconnu = randomUUID();
+      for (const [compte, auth] of REFUSES()) {
+        await sansEcriture(() => lireEcheancier(contrat.id, auth), 403, REFUS.garde, `${compte} : contrat existant`);
+        await sansEcriture(() => lireEcheancier(inconnu, auth), 403, REFUS.garde, `${compte} : contrat inexistant`);
+      }
+      for (const [compte, auth] of ADMIS()) await sansEcriture(() => lireEcheancier(inconnu, auth), 404, REFUS.introuvable, `${compte} : contrat inexistant`);
+    });
+
+    // Écarte : une lecture sans session ; un jeton d'un autre secret ; une clé d'intégration admise (même aux 13 scopes) ; une
+    // route /api/v1 de l'échéancier.
+    test('échéancier sans session, avec un jeton invalide ou une clé d’intégration aux 13 scopes : 401, rien d’écrit ; aucune route /api/v1', async () => {
+      const client = await creerClient('sans session');
+      const contrat = await creerRecurrent(client.id, {}, [corpsLigne({ dateDebut: '15-03-2027' })]);
+      const { scopes } = await ok(appeler('get', '/admin/api-scopes'));
+      assert.equal(scopes.length, 13);
+      const cle = await ok(appeler('post', '/admin/api-keys', { nom: `TEST Clé K-1a-4 ${suffixe()}`, scopes }), 201);
+      const chemin = `/contrats-recurrents/${contrat.id}/echeancier`;
+      await sansEcriture(() => appeler('get', chemin, undefined, null), 401, REFUS.authentification, 'sans session');
+      await sansEcriture(() => appeler('get', chemin, undefined, entete(jwt.sign({ id: comptes.AD.id }, 'autre-secret'))), 401, REFUS.session, 'jeton d’un autre secret');
+      await sansEcriture(() => appeler('get', chemin, undefined, entete(cle.apiKey)), 401, REFUS.session, 'clé d’intégration');
+      await sansEcriture(() => appeler('get', `/v1${chemin}`, undefined, entete(cle.apiKey)), 404, undefined, 'clé d’intégration sous /api/v1 : route absente');
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Réponse et montants sur des lignes réelles (questions 1, 2 et 5 ; décimaux de la base).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Trois lignes du même contrat (mensuel, à échoir, du 15-03-2027), relues en décimal depuis la base :
+    //  - Abonnement, 1 000 € par an à 20 %, close le 31-12-2027 : mars 46,58 € (17/365), avril à novembre 83,33 €, décembre 86,78 €
+    //    (rattrapage, 800,00 € sur l'année) ; écarte A (45,70 € puis 83,36 €), l'absence de rattrapage (83,33 €) ;
+    //  - Licences, 7 × 10 € par mois à 10 % : mars 38,39 € ; écarte B (7 × 5,48 € = 38,36 €) et le prorata sur 30 jours (39,67 €) ;
+    //  - Option, 1,5 × 45,50 € par mois à 5,5 %, du 16-04-2027 au 30-04-2027 : 34,13 € (34,125 €, moitié vers le haut) ; écarte
+    //    l'arrondi au pair et la troncature (34,12 €), une quantité entière (45,50 € ou 22,75 €), une ligne gardée hors d'avril.
+    // Totaux : somme des lignes de la période (mars 84,97 € ; avril 187,46 € ; mai à novembre 153,33 € ; décembre 156,78 €).
+    // Écarte aussi : des clés de TVA ou de TTC (HT seulement, K-1b) ; des dates en ISO avec l'heure ; des montants en texte.
+    test('échéancier d’un contrat à trois lignes (prix annuel, 7 licences, quantité 1,5) : montants HT exacts de chaque ligne et total de chaque période, clés exactes, dates seules, aucun montant de TVA ni TTC', async () => {
+      await sousHorloge(INSTANT_1ER_JUIN_2027, async () => {
+        const client = await creerClient('montants');
+        const contrat = await creerRecurrent(client.id, {}, [
+          corpsLigne({ designation: 'Abonnement', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-03-2027' }),
+          corpsLigne({ designation: 'Licences', quantite: '7', prixUnitaireHt: '10', periodePrix: 'MOIS', tauxTva: '10', dateDebut: '15-03-2027' }),
+          corpsLigne({ designation: 'Option', quantite: '1,5', prixUnitaireHt: '45,50', periodePrix: 'MOIS', tauxTva: '5,5', dateDebut: '16-04-2027' }),
+        ]);
+        await fermerLigne(contrat.id, contrat.lignes[0].id, '31-12-2027');
+        await fermerLigne(contrat.id, contrat.lignes[1].id, '31-12-2027');
+        await fermerLigne(contrat.id, contrat.lignes[2].id, '30-04-2027');
+        const e = await echeancier(contrat.id);
+        assert.deepEqual(trie(Object.keys(e)), CLES_ECHEANCIER);
+        assert.deepEqual([e.aujourdhui, e.finEngagement, e.finFacturation, e.calculeJusquAu, e.sansFinConnue], ['2027-06-01', null, null, '2027-12-31', false]);
+        for (const p of e.periodes) {
+          assert.deepEqual(trie(Object.keys(p)), CLES_PERIODE);
+          for (const l of p.lignes) assert.deepEqual(trie(Object.keys(l)), CLES_LIGNE_ECHEANCE);
+        }
+        const mois = (m, fin) => [`2027-${m}-01`, `2027-${m}-${fin}`];
+        const ab = (d, f, montant, r = false) => ['Abonnement', d, f, montant, 20, r];
+        const li = (d, f, montant) => ['Licences', d, f, montant, 10, false];
+        assert.deepEqual(resume(e), [
+          ['2027-03-15', '2027-03-31', '2027-03-15', 84.97, [ab('2027-03-15', '2027-03-31', 46.58), li('2027-03-15', '2027-03-31', 38.39)]],
+          ['2027-04-01', '2027-04-30', '2027-04-01', 187.46, [ab('2027-04-01', '2027-04-30', 83.33), li('2027-04-01', '2027-04-30', 70), ['Option', '2027-04-16', '2027-04-30', 34.13, 5.5, false]]],
+          ...[['05', '31'], ['06', '30'], ['07', '31'], ['08', '31'], ['09', '30'], ['10', '31'], ['11', '30']].map(([m, fin]) => [...mois(m, fin), `2027-${m}-01`, 153.33, [ab(...mois(m, fin), 83.33), li(...mois(m, fin), 70)]]),
+          ['2027-12-01', '2027-12-31', '2027-12-01', 156.78, [ab('2027-12-01', '2027-12-31', 86.78, true), li('2027-12-01', '2027-12-31', 70)]],
+        ]);
+        // Identifiants et ordre des lignes : ceux de la fiche.
+        assert.deepEqual(e.periodes[1].lignes.map((l) => [l.ligneId, l.ordre]), contrat.lignes.map((l) => [l.id, l.ordre]));
+      });
+    });
+
+    // Choix du cadrage : horizon compté depuis le jour civil de l'entreprise. Instant figé au 31-05-2027 22 h 30 UTC : 01-06-2027 à
+    // Paris, encore 31-05-2027 à Cayenne (UTC−3). Écarte : le jour UTC (aujourd'hui 31-05-2027 et calcul jusqu'au 31-05-2028 sous
+    // Paris) ; un fuseau écrit en dur (même horizon sous les deux fuseaux) ; un horizon compté depuis le jour pour un contrat qui
+    // commence plus tard (aucune période pour celui du 15-09-2028).
+    test('ligne sans date de fin : « aujourdhui » est le jour civil de l’entreprise (fuseau de la société, et non UTC), et l’échéancier va jusqu’à la fin de la période qui contient la fin du douzième mois civil suivant (ou suivant le début d’un contrat qui commence plus tard)', async () => {
+      await sousHorloge(INSTANT_1ER_JUIN_2027, async () => {
+        const client = await creerClient('horizon');
+        const ouvert = await creerRecurrent(client.id, {}, [corpsLigne({ dateDebut: '15-03-2027' })]);
+        const paris = await echeancier(ouvert.id);
+        assert.deepEqual([paris.aujourdhui, paris.calculeJusquAu, paris.sansFinConnue, paris.periodes.length], ['2027-06-01', '2028-06-30', true, 16]);
+        assert.deepEqual(paris.periodes.at(-1).lignes.map((l) => [l.debut, l.fin, l.montantHt]), [['2028-06-01', '2028-06-30', 30]]);
+        const trimestriel = await creerRecurrent(client.id, { periodiciteFacturationMois: 3 }, [corpsLigne({ dateDebut: '15-03-2027' })]);
+        assert.equal((await echeancier(trimestriel.id)).calculeJusquAu, '2028-06-30');
+        const futur = await creerRecurrent(client.id, { dateDebut: '15-09-2028' }, [corpsLigne({ dateDebut: '15-09-2028' })]);
+        const ef = await echeancier(futur.id);
+        assert.deepEqual([ef.calculeJusquAu, ef.periodes.length, ef.periodes[0].debut, ef.periodes[0].totalHt], ['2029-09-30', 13, '2028-09-15', 16]);
+        try {
+          await ok(appeler('put', '/company', { fuseauHoraire: 'America/Cayenne' }));
+          const cayenne = await echeancier(ouvert.id);
+          assert.deepEqual([cayenne.aujourdhui, cayenne.calculeJusquAu, cayenne.periodes.length], ['2027-05-31', '2028-05-31', 15]);
+        } finally {
+          await ok(appeler('put', '/company', { fuseauHoraire: FUSEAU }));
+        }
+      });
+    });
+
+    // Réponse 3a. Écarte : une ligne ouverte facturée au-delà de l'engagement ; une fin le jour anniversaire (14,52 €) ou en fin de
+    // mois (30,00 €) ; une échéance échue datée du 31-03-2028.
+    test('3a par l’API : engagement de 12 mois sans reconduction depuis le 15-03-2027, ligne à 30 € par mois jamais close : dernière période du 01-03-2028 au 14-03-2028, 13,55 €, facture échue prévue le 14-03-2028, rien après', async () => {
+      await sousHorloge(INSTANT_1ER_JUIN_2027, async () => {
+        const client = await creerClient('3a');
+        const contrat = await creerRecurrent(client.id, { terme: 'ECHU', dureeEngagementMois: 12, reconductionTacite: false }, [corpsLigne({ designation: 'Télésurveillance', dateDebut: '15-03-2027' })]);
+        const e = await echeancier(contrat.id);
+        assert.deepEqual([e.finEngagement, e.finFacturation, e.calculeJusquAu, e.sansFinConnue, e.periodes.length], ['2028-03-14', '2028-03-14', '2028-03-14', false, 13]);
+        assert.deepEqual(resume(e).at(-1), ['2028-03-01', '2028-03-14', '2028-03-14', 13.55, [['Télésurveillance', '2028-03-01', '2028-03-14', 13.55, 20, false]]]);
+        // Reconduction tacite (3b) : la même ligne continue jusqu'à l'horizon.
+        await ok(appeler('patch', `/contrats-recurrents/${contrat.id}`, { reconductionTacite: true, motif: 'TEST reconduction tacite' }));
+        const reconduit = await echeancier(contrat.id);
+        assert.deepEqual([reconduit.finEngagement, reconduit.finFacturation, reconduit.calculeJusquAu, reconduit.sansFinConnue], ['2028-03-14', null, '2028-06-30', true]);
+      });
+    });
+
+    // Choix du cadrage (« un contrat ANNULE garde ses lignes ouvertes, que l'échéancier devra ignorer »). Écarte : un contrat annulé
+    // facturé ; un 404 ou un 409 au lieu d'un échéancier vide ; une lecture qui écrirait.
+    test('contrat annulé, lignes ouvertes : 200, aucune période, aucun horizon, fin d’engagement rappelée ; rien d’écrit', async () => {
+      const client = await creerClient('annulé');
+      const contrat = await creerRecurrent(client.id, { dureeEngagementMois: 24, reconductionTacite: true }, [corpsLigne({ dateDebut: '15-03-2027' }), corpsLigne({ dateDebut: '01-06-2027' })]);
+      assert.ok((await echeancier(contrat.id)).periodes.length > 0, 'actif : des périodes');
+      await ok(changerStatut(contrat.id, { statut: 'ANNULE', motif: 'TEST annulation du contrat' }));
+      for (const [compte, auth] of ADMIS()) {
+        const res = await sansEcriture(() => lireEcheancier(contrat.id, auth), 200, undefined, `${compte} : contrat annulé`);
+        assert.deepEqual(sansCle(res.body, 'aujourdhui'), { finEngagement: '2029-03-14', finFacturation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [] }, compte);
+      }
+    });
+
+    // Plafond (#713 N1 ; audit des montants de #712). Écarte : un montant au-delà du plafond rendu (10 009 999 999,98 €) ; un 500 ;
+    // un plafond exclusif (9 999 999 999,99 € refusé) ; une fiche rendue illisible par l'échéancier.
+    test('plafond : un montant d’échéance au-delà de 9 999 999 999,99 € répond 422 « Montant d’échéance hors des limites acceptées. », sans rien écrire, la fiche restant lisible ; le plafond lui-même est admis', async () => {
+      const client = await creerClient('plafond');
+      const auPlafond = await creerRecurrent(client.id, { dateDebut: '01-01-2027' }, [corpsLigne({ prixUnitaireHt: '9999999999,99', dateDebut: '01-01-2027' })]);
+      await fermerLigne(auPlafond.id, auPlafond.lignes[0].id, '31-01-2027');
+      assert.deepEqual(resume(await echeancier(auPlafond.id)), [['2027-01-01', '2027-01-31', '2027-01-01', 9999999999.99, [[auPlafond.lignes[0].designation, '2027-01-01', '2027-01-31', 9999999999.99, 20, false]]]]);
+      const auDela = await creerRecurrent(client.id, { dateDebut: '01-01-2027' }, [corpsLigne({ quantite: '1,001', prixUnitaireHt: '9999999999,99', dateDebut: '01-01-2027' })]);
+      for (const [compte, auth] of ADMIS()) await sansEcriture(() => lireEcheancier(auDela.id, auth), 422, REFUS.plafond, `${compte} : au-delà du plafond`);
+      assert.equal((await ok(appeler('get', `/contrats-recurrents/${auDela.id}`))).lignes.length, 1, 'la fiche reste lisible');
+      // Deux lignes chacune au plafond : le total de la période le dépasse.
+      const deux = await creerRecurrent(client.id, { dateDebut: '01-01-2027' }, [corpsLigne({ prixUnitaireHt: '9999999999,99', dateDebut: '01-01-2027' }), corpsLigne({ prixUnitaireHt: '0,01', dateDebut: '01-01-2027' })]);
+      await sansEcriture(() => lireEcheancier(deux.id), 422, REFUS.plafond, 'total de la période au-delà du plafond');
+    });
+
+    // Choix du cadrage (« Calculé, non stocké »), et copie de la ligne. Écarte : un échéancier figé à sa première lecture (périodicité,
+    // terme ou date de fin d'une ligne changés sans effet) ; un prix relu dans la fiche du catalogue après coup (la ligne garde le
+    // sien : 30,00 € et non 80,00 € ni 95,00 €).
+    test('échéancier recalculé à chaque lecture : périodicité, terme et clôture d’une ligne changés le changent ; un prix de la fiche du catalogue changé après coup ne le change pas', async () => {
+      await sousHorloge(INSTANT_1ER_JUIN_2027, async () => {
+        const client = await creerClient('recalcul');
+        const fiche = await ok(appeler('post', '/catalogue/prestations', { reference: `TEST-K1A4-${suffixe()}`, nom: `TEST Fiche K-1a-4 ${suffixe()}`, prixVenteHt: '80', tauxTva: '20' }), 201);
+        const contrat = await creerRecurrent(client.id, {}, [corpsLigne({ designation: 'Supervision', catalogueFamille: 'prestations', catalogueId: fiche.id, dateDebut: '15-03-2027' })]);
+        await fermerLigne(contrat.id, contrat.lignes[0].id, '31-12-2027');
+        const mensuel = await echeancier(contrat.id);
+        assert.deepEqual(mensuel.periodes.map((p) => p.totalHt), [16.45, ...Array(9).fill(30)]);
+        await ok(appeler('put', `/catalogue/prestations/${fiche.id}`, { reference: fiche.reference, nom: fiche.nom, prixVenteHt: '95', tauxTva: '10' }));
+        assert.deepEqual(await echeancier(contrat.id), mensuel, 'fiche du catalogue changée : échéancier inchangé');
+        await ok(appeler('patch', `/contrats-recurrents/${contrat.id}`, { periodiciteFacturationMois: 3, terme: 'ECHU', motif: 'TEST facturation trimestrielle échue' }));
+        const trimestriel = await echeancier(contrat.id);
+        assert.deepEqual(trimestriel.periodes.map((p) => [p.debut, p.fin, p.dateFacturationPrevue, p.totalHt]), [
+          ['2027-03-15', '2027-03-31', '2027-03-31', 16.45], ['2027-04-01', '2027-06-30', '2027-06-30', 90], ['2027-07-01', '2027-09-30', '2027-09-30', 90], ['2027-10-01', '2027-12-31', '2027-12-31', 90],
+        ]);
+        // Une ligne ajoutée puis retirée (fin la veille de son début) ne change rien.
+        const retiree = await ajouterLigne(contrat.id, corpsLigne({ prixUnitaireHt: '500', dateDebut: '01-09-2027' }));
+        await fermerLigne(contrat.id, retiree.id, '31-08-2027');
+        assert.deepEqual(await echeancier(contrat.id), trimestriel, 'ligne retirée : aucun montant');
+      });
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Clôture (réponse 4 « C »).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Horloge figée au 30-06-2027 22 h 30 UTC : 01-07-2027 à Paris. Écarte : la règle d'avant (toutes les lignes closes suffisent :
+    // 200 avec une ligne close au 02-07-2027) ; le jour UTC (30-06-2027 : la ligne close au 01-07-2027 refusée) ; une comparaison
+    // large (refus le jour même) ; une date au format ISO dans le message ; un refus qui écrirait (statut, journal).
+    test('4 « C » : clôture refusée 409 « Une ligne se facture encore jusqu’au 02-07-2027 : le contrat se clôt à partir de cette date. » par chaque compte admis tant que le dernier jour facturé est futur, sans rien écrire ; admise le jour même (01-07-2027 à Paris, encore 30-06-2027 en UTC)', async () => {
+      const demain = await contratAvecLignesCloses('clôture demain', ['02-07-2027']);
+      const ceJour = await contratAvecLignesCloses('clôture ce jour', ['01-07-2027']);
+      await sousHorloge(INSTANT_1ER_JUILLET_2027, async () => {
+        for (const [compte, auth] of ADMIS()) await sansEcriture(() => cloturer(demain.id, auth), 409, encoreFacturee('02-07-2027'), `${compte} : ligne close au 02-07-2027`);
+        const avant = await echeancier(ceJour.id);
+        const res = await cloturer(ceJour.id, comptes.AT.auth);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.body.statut, 'TERMINE');
+        const entree = await prisma.journalSaisieChantier.findFirstOrThrow({ where: { contratRecurrentId: ceJour.id, action: 'CLOTURE' } });
+        assert.deepEqual([entree.auteurId, entree.motif, entree.avant.statut, entree.apres.statut], [comptes.AT.id, 'TEST clôture du contrat', 'ACTIF', 'TERMINE']);
+        // Contrat terminé : son échéancier est celui d'avant la clôture (rien n'est retiré ni ajouté).
+        assert.deepEqual(await echeancier(ceJour.id), avant);
+      });
+      assert.equal(await statutEnBase(demain.id), 'ACTIF');
+    });
+
+    // Écarte : la première date de fin retenue au lieu de la plus tardive (« 15-06-2027 », clôture admise) ; une clôture qui ne se
+    // ferait jamais (refus encore le 31-12-2027).
+    test('4 « C » : la date du refus est celle de la ligne qui finit le plus tard (31-12-2027) ; le 31-12-2027 à Paris (encore 30-12-2027 en UTC), la clôture est admise', async () => {
+      const contrat = await contratAvecLignesCloses('ligne la plus tardive', ['15-06-2027', '31-12-2027', '30-09-2027']);
+      await sousHorloge(INSTANT_1ER_JUILLET_2027, async () => {
+        await sansEcriture(() => cloturer(contrat.id), 409, encoreFacturee('31-12-2027'), 'au 01-07-2027');
+      });
+      await sousHorloge(INSTANT_31_DECEMBRE_2027, async () => {
+        await ok(cloturer(contrat.id));
+      });
+      assert.equal(await statutEnBase(contrat.id), 'TERMINE');
+    });
+
+    // Réponses 3a et 4 « C » combinées (cadrage, « Si la question 4 reçoit C ») : le dernier jour facturé est borné par la fin de
+    // l'engagement sans reconduction. Écarte : la date de fin de la ligne retenue malgré l'engagement (refus « 31-12-2027 » d'un
+    // contrat qui n'est plus facturé depuis le 14-03-2027) ; une borne appliquée avec reconduction tacite (témoin refusé).
+    test('4 « C » et 3a : engagement sans reconduction terminé le 14-03-2027, ligne close au 31-12-2027 : clôture admise au 01-07-2027 ; avec reconduction tacite, refusée jusqu’au 31-12-2027 ; ligne restée ouverte : « Clôturez d’abord les lignes du contrat. », puis admise une fois close, même au 31-12-2099', async () => {
+      const lignes = [corpsLigne({ dateDebut: '15-03-2026' })];
+      const sans = await contratAvecLignesCloses('3a sans reconduction', ['31-12-2027'], { dateDebut: '15-03-2026', dureeEngagementMois: 12, reconductionTacite: false }, lignes);
+      const avec = await contratAvecLignesCloses('3a avec reconduction', ['31-12-2027'], { dateDebut: '15-03-2026', dureeEngagementMois: 12, reconductionTacite: true }, lignes);
+      // Ligne restée ouverte sur un engagement sans reconduction terminé : plus rien n'est facturé (3a), mais la clôture attend
+      // toujours que chaque ligne ait une date de fin (règle de K-1a-2, confirmée le 29-11-2026, « Contrat clos : oui » ; cadrage,
+      // « Si la question 4 reçoit C ») ; close à n'importe quelle date, même future, elle ne retarde plus la clôture.
+      const ouverte = await creerRecurrent((await creerClient('3a ligne ouverte')).id, { dateDebut: '15-03-2026', dureeEngagementMois: 12, reconductionTacite: false }, [corpsLigne({ dateDebut: '15-03-2026' })]);
+      await sousHorloge(INSTANT_1ER_JUILLET_2027, async () => {
+        assert.equal((await echeancier(sans.id)).calculeJusquAu, '2027-03-14');
+        await ok(cloturer(sans.id));
+        await sansEcriture(() => cloturer(avec.id), 409, encoreFacturee('31-12-2027'), 'avec reconduction tacite');
+        assert.deepEqual([(await echeancier(ouverte.id)).calculeJusquAu, (await echeancier(ouverte.id)).sansFinConnue], ['2027-03-14', false]);
+        await sansEcriture(() => cloturer(ouverte.id), 409, REFUS.lignesOuvertes, 'ligne ouverte, engagement sans reconduction terminé');
+        await fermerLigne(ouverte.id, ouverte.lignes[0].id, '31-12-2099');
+        await ok(cloturer(ouverte.id));
+      });
+      assert.deepEqual([await statutEnBase(sans.id), await statutEnBase(avec.id), await statutEnBase(ouverte.id)], ['TERMINE', 'ACTIF', 'TERMINE']);
+    });
+
+    // Écarte : une ligne retirée (fin la veille du début, 31-08-2027) ou une ligne commencée après la fin de l'engagement sans
+    // reconduction (jamais facturée, close au 31-12-2027) prises pour la dernière ligne facturée ; un contrat sans ligne refusé.
+    test('4 « C » : une ligne retirée, une ligne commencée après la fin d’un engagement sans reconduction et un contrat sans ligne ne retardent pas la clôture', async () => {
+      const client = await creerClient('lignes sans jour facturé');
+      const retiree = await creerRecurrent(client.id, {}, [corpsLigne({ dateDebut: '15-03-2027' }), corpsLigne({ dateDebut: '01-09-2027' })]);
+      await fermerLigne(retiree.id, retiree.lignes[0].id, '30-06-2027');
+      await fermerLigne(retiree.id, retiree.lignes[1].id, '31-08-2027');
+      const apresEngagement = await creerRecurrent(client.id, { dateDebut: '15-03-2026', dureeEngagementMois: 12, reconductionTacite: false }, [corpsLigne({ dateDebut: '15-03-2026' }), corpsLigne({ dateDebut: '01-04-2027' })]);
+      await fermerLigne(apresEngagement.id, apresEngagement.lignes[0].id, '31-05-2026');
+      await fermerLigne(apresEngagement.id, apresEngagement.lignes[1].id, '31-12-2027');
+      const sansLigne = await creerRecurrent(client.id);
+      await sousHorloge(INSTANT_1ER_JUILLET_2027, async () => {
+        assert.equal((await echeancier(apresEngagement.id)).calculeJusquAu, '2026-05-31', 'la ligne commencée après l’engagement n’est jamais facturée');
+        for (const contrat of [retiree, apresEngagement, sansLigne]) await ok(cloturer(contrat.id));
+      });
+      for (const contrat of [retiree, apresEngagement, sansLigne]) assert.equal(await statutEnBase(contrat.id), 'TERMINE');
+    });
+
+    // Refus existants et leur ordre. Écarte : le refus de date servi avant celui des lignes ouvertes (une ligne ouverte qui commence
+    // plus tard) ; le refus du contrat de maintenance servi avant celui de la date ; une annulation soumise à la règle de clôture ;
+    // un message ou un statut changé pour le statut invalide, le motif, le contrat inconnu et le contrat déjà terminé.
+    test('refus existants inchangés : statut invalide (400), motif (400), contrat inconnu (404), lignes ouvertes (409, avant la date), contrat de maintenance rattaché (409, après la date), contrat déjà terminé (409) ; l’annulation reste admise avec une ligne future ou ouverte', async () => {
+      const client = await creerClient('refus');
+      await sousHorloge(INSTANT_1ER_JUILLET_2027, async () => {
+        const ouvert = await creerRecurrent(client.id, {}, [corpsLigne({ dateDebut: '15-03-2027' }), corpsLigne({ dateDebut: '01-09-2027' })]);
+        await fermerLigne(ouvert.id, ouvert.lignes[0].id, '31-12-2027');
+        await sansEcriture(() => changerStatut(ouvert.id, { statut: 'SUSPENDU', motif: 'TEST statut invalide' }), 400, REFUS.statutInvalide, 'statut invalide');
+        await sansEcriture(() => changerStatut(ouvert.id, { statut: 'TERMINE' }), 400, REFUS.motif, 'motif absent');
+        await sansEcriture(() => cloturer(randomUUID()), 404, REFUS.introuvable, 'contrat inconnu');
+        await sansEcriture(() => cloturer(ouvert.id), 409, REFUS.lignesOuvertes, 'ligne ouverte qui commence plus tard, l’autre close au 31-12-2027');
+        // Contrat de maintenance actif rattaché : la date d'abord, puis, la date atteinte, le contrat de maintenance.
+        const rattache = await creerRecurrent(client.id, {}, [corpsLigne({ dateDebut: '15-03-2027' })]);
+        await fermerLigne(rattache.id, rattache.lignes[0].id, '02-07-2027');
+        const maintenance = await ok(appeler('post', '/contrats-maintenance', { clientId: client.id, titre: `TEST Maintenance K-1a-4 ${suffixe()}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-03-2099' }), 201);
+        await ok(appeler('post', `/contrats-recurrents/${rattache.id}/rattachement`, { contratMaintenanceId: maintenance.id, motif: 'TEST rattachement' }));
+        await sansEcriture(() => cloturer(rattache.id), 409, encoreFacturee('02-07-2027'), 'date avant le contrat de maintenance');
+        // Annulation : admise avec une ligne ouverte et une ligne close plus tard.
+        await ok(changerStatut(ouvert.id, { statut: 'ANNULE', motif: 'TEST annulation du contrat' }));
+        await sansEcriture(() => cloturer(ouvert.id), 409, REFUS.statutTerminal, 'contrat annulé');
+        // Contrat déjà terminé.
+        const termine = await contratAvecLignesCloses('déjà terminé', ['30-06-2027']);
+        await ok(cloturer(termine.id));
+        await sansEcriture(() => cloturer(termine.id), 409, REFUS.statutTerminal, 'contrat déjà terminé');
+        mock.timers.setTime(Date.UTC(2027, 6, 2, 12));
+        await sansEcriture(() => cloturer(rattache.id), 409, REFUS.maintenanceVivante, 'date atteinte : contrat de maintenance rattaché');
+        await ok(appeler('post', `/contrats-recurrents/${rattache.id}/detachement`, { motif: 'TEST détachement' }));
+        await ok(cloturer(rattache.id));
+      });
+    });
+
+    // Droits de la clôture inchangés : la règle de date ne s'applique qu'après la garde. Écarte : un refus de date (409) servi à un
+    // compte refusé, qui dirait la date de fin d'une ligne.
+    test('clôture d’un contrat dont une ligne se facture encore : 403 au message de la garde pour les sept autres types, sans rien écrire', async () => {
+      const contrat = await contratAvecLignesCloses('droits de la clôture', ['31-12-2099']);
+      for (const [compte, auth] of REFUSES()) await sansEcriture(() => cloturer(contrat.id, auth), 403, REFUS.garde, compte);
+      await sansEcriture(() => cloturer(contrat.id), 409, encoreFacturee('31-12-2099'), 'super administrateur, horloge réelle');
+    });
+  });
+}

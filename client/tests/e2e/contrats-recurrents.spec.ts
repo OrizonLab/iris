@@ -23,6 +23,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // clôture refusée tant qu'il est rattaché ; le détache ; clôture le contrat. L'historique dit chaque action en français, sans
 // « { » ni date ISO ; la liste filtre par statut. Un technicien n'a ni l'entrée du menu ni les routes, et aucune requête du
 // registre ni du catalogue n'aboutit pour lui. Chaque écriture est relue par l'API.
+// Lot K-1a-4 (réponse de Nelson du 29-11-2026 à la question 4, « C » ; #716, N5) : la clôture du contrat attend le dernier jour
+// facturé, et une ligne sans date de fin qui n'a pas commencé s'affiche « À venir » ; le premier parcours est donc daté en 2025
+// (dates déjà atteintes, « En cours » et clôture admise quel que soit le jour), et l'aide du dialogue de clôture suit le lot.
 
 const NBSP = ' ';
 const NNBSP = ' ';
@@ -157,7 +160,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await zone(premiere, 'Prix unitaire HT (€)').fill('49,90');
   await liste(premiere, 'Base du prix').selectOption({ label: 'par mois' });
   await zone(premiere, 'Taux de TVA (%)').fill('20');
-  await zone(premiere, 'Date de début (JJ-MM-AAAA)').fill('15-01-2027');
+  await zone(premiere, 'Date de début (JJ-MM-AAAA)').fill('15-01-2025');
   // Ligne 2, saisie libre, prix par an.
   const seconde = lignesSaisies.nth(1);
   const supervision = `Supervision annuelle K1A3 ${suffixe}`;
@@ -167,14 +170,14 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await zone(seconde, 'Prix unitaire HT (€)').fill('1234,56');
   await liste(seconde, 'Base du prix').selectOption({ label: 'par an' });
   await zone(seconde, 'Taux de TVA (%)').fill('5,5');
-  await zone(seconde, 'Date de début (JJ-MM-AAAA)').fill('01-02-2027');
+  await zone(seconde, 'Date de début (JJ-MM-AAAA)').fill('01-02-2025');
   // En-tête du contrat.
   await choisirClient(page, client);
   const libelle = `Télésurveillance du siège K1A3 ${suffixe}`;
   await liste(formulaire, 'Type').selectOption({ label: 'Abonnement' });
-  await zone(formulaire, 'Date de début (JJ-MM-AAAA)').first().fill('15-01-2027');
+  await zone(formulaire, 'Date de début (JJ-MM-AAAA)').first().fill('15-01-2025');
   await zone(formulaire, 'Libellé').fill(libelle);
-  await zone(formulaire, 'Date de signature (facultative, JJ-MM-AAAA)').fill('20-12-2026');
+  await zone(formulaire, 'Date de signature (facultative, JJ-MM-AAAA)').fill('20-12-2024');
   await liste(formulaire, 'Périodicité de facturation').selectOption({ label: 'Trimestrielle' });
   await liste(formulaire, 'Terme').selectOption({ label: 'À échoir' });
   await zone(formulaire, 'Durée d’engagement (mois)').fill('24');
@@ -185,11 +188,11 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect(reponseCreation.status(), await reponseCreation.text()).toBe(201);
   // Corps envoyé : les saisies telles que tapées ; la ligne reprise porte la trace du catalogue, sans référence ni prix de la fiche.
   expect(reponseCreation.request().postDataJSON()).toEqual({
-    clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
-    dateSignature: '20-12-2026', dureeEngagementMois: '24', reconductionTacite: true,
+    clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: '15-01-2025', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
+    dateSignature: '20-12-2024', dureeEngagementMois: '24', reconductionTacite: true,
     lignes: [
-      { designation: prestation.nom, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '49,90', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-01-2027', unite: 'mois', catalogueFamille: 'prestations', catalogueId: prestation.id },
-      { designation: supervision, nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', dateDebut: '01-02-2027' },
+      { designation: prestation.nom, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '49,90', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-01-2025', unite: 'mois', catalogueFamille: 'prestations', catalogueId: prestation.id },
+      { designation: supervision, nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', dateDebut: '01-02-2025' },
     ],
   });
   const contratId = (await reponseCreation.json()).id as string;
@@ -201,22 +204,22 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await expect(page.getByRole('heading', { level: 1, name: libelle })).toBeVisible();
   const enTete = async () => Object.fromEntries(await page.locator('main dl > div').evaluateAll((blocs) => blocs.map((b) => [b.querySelector('dt')?.textContent ?? '', b.querySelector('dd')?.textContent ?? ''])));
   expect(await enTete()).toEqual({
-    Client: client.raisonSociale, Type: 'Abonnement', Statut: 'Actif', 'Date de début': '15-01-2027', 'Date de signature': '20-12-2026',
+    Client: client.raisonSociale, Type: 'Abonnement', Statut: 'Actif', 'Date de début': '15-01-2025', 'Date de signature': '20-12-2024',
     'Périodicité de facturation': 'Trimestrielle', Terme: 'À échoir', Engagement: '24 mois', 'Reconduction tacite': 'Oui',
   });
   const sectionLignes = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Lignes de prix', exact: true }) });
   const tableau = async () => sectionLignes.locator('tbody tr').evaluateAll((rangs) => rangs.map((r) => [...r.querySelectorAll('td')].slice(0, 7).map((c) => c.textContent ?? '')));
   await expect(sectionLignes.locator('tbody tr')).toHaveCount(2);
   expect(await tableau()).toEqual([
-    [`${prestation.nom}Réf. ${prestation.reference}`, 'Prestation', '1 mois', `49,90${NBSP}€ par mois`, '20 %', '15-01-2027', 'En cours'],
-    [supervision, 'Article', '2,5', `1${NNBSP}234,56${NBSP}€ par an`, '5,5 %', '01-02-2027', 'En cours'],
+    [`${prestation.nom}Réf. ${prestation.reference}`, 'Prestation', '1 mois', `49,90${NBSP}€ par mois`, '20 %', '15-01-2025', 'En cours'],
+    [supervision, 'Article', '2,5', `1${NNBSP}234,56${NBSP}€ par an`, '5,5 %', '01-02-2025', 'En cours'],
   ]);
   await expect(sectionLignes).not.toContainText('89,90');
   // Relu par l'API : valeurs exactes, référence recopiée par le serveur.
   const lignesApi = (await lire(`/contrats-recurrents/${contratId}`)).lignes as LigneApi[];
   expect(lignesApi.map((l) => [l.designation, l.nature, l.quantite, l.prixUnitaireHt, l.periodePrix, l.tauxTva, l.unite, l.reference, l.catalogueFamille, l.catalogueId, l.dateDebut, l.dateFin])).toEqual([
-    [prestation.nom, 'PRESTATION', 1, 49.9, 'MOIS', 20, 'mois', prestation.reference, 'prestations', prestation.id, '2027-01-15T00:00:00.000Z', null],
-    [supervision, 'ARTICLE', 2.5, 1234.56, 'AN', 5.5, null, null, null, null, '2027-02-01T00:00:00.000Z', null],
+    [prestation.nom, 'PRESTATION', 1, 49.9, 'MOIS', 20, 'mois', prestation.reference, 'prestations', prestation.id, '2025-01-15T00:00:00.000Z', null],
+    [supervision, 'ARTICLE', 2.5, 1234.56, 'AN', 5.5, null, null, null, null, '2025-02-01T00:00:00.000Z', null],
   ]);
 
   // 5. Modification avec motif : passage sans engagement ; seul ce champ part, avec la version lue ; la reconduction disparaît.
@@ -266,7 +269,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await zone(ajout, 'Prix unitaire HT (€)').fill('15');
   await liste(ajout, 'Base du prix').selectOption({ label: 'par mois' });
   await zone(ajout, 'Taux de TVA (%)').fill('10');
-  await zone(ajout, 'Date de début (JJ-MM-AAAA)').fill('01-03-2027');
+  await zone(ajout, 'Date de début (JJ-MM-AAAA)').fill('01-03-2025');
   const avantMotif = ecritures.length;
   await ajout.getByRole('button', { name: 'Ajouter la ligne' }).click();
   await expect(sectionLignes.getByRole('alert')).toHaveText(/^Le motif doit compter de \d+ à \d+ caractères/);
@@ -276,7 +279,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await ajout.getByRole('button', { name: 'Ajouter la ligne' }).click();
   expect((await ajoutLigne).status()).toBe(201);
   await expect(sectionLignes.locator('tbody tr')).toHaveCount(3);
-  expect((await tableau())[2]).toEqual([astreinte, 'Prestation', '1', `15,00${NBSP}€ par mois`, '10 %', '01-03-2027', 'En cours']);
+  expect((await tableau())[2]).toEqual([astreinte, 'Prestation', '1', `15,00${NBSP}€ par mois`, '10 %', '01-03-2025', 'En cours']);
   // La fiche relue montre la périodicité de l'autre poste ; l'éditeur, resté ouvert, garde sa saisie et sa version.
   await expect.poll(async () => (await enTete())['Périodicité de facturation']).toBe('Annuelle');
   await expect(edition).toBeVisible();
@@ -298,7 +301,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   const dialogueCloture = async (attendu: number, message?: string) => {
     await page.getByRole('button', { name: 'Clôturer le contrat', exact: true }).click();
     const dialogue = page.getByRole('dialog', { name: 'Clôturer le contrat récurrent' });
-    await expect(dialogue).toContainText('Le contrat passera « Terminé » et ne se modifiera plus. Toutes ses lignes doivent avoir une date de fin, et un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
+    await expect(dialogue).toContainText('Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, déjà atteinte. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
     await zone(dialogue, 'Motif (obligatoire)').fill('Fin du contrat demandée par le client');
     const statut = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contratId}/statut` && r.request().method() === 'PATCH');
     await dialogue.getByRole('button', { name: 'Clôturer le contrat' }).click();
@@ -339,12 +342,12 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
     await sectionLignes.locator('form').getByRole('button', { name: 'Fermer' }).click();
     return texte;
   };
-  expect(await aideFin(astreinte)).toContain('La veille de la date de début (01-03-2027) retire une ligne saisie par erreur, sans aucun jour couvert.');
-  await cloturerLigne(astreinte, '28-02-2027', 'Retirée (aucun jour couvert)');
-  await cloturerLigne(prestation.nom, '31-03-2027', 'Jusqu’au 31-03-2027 inclus');
-  await cloturerLigne(supervision, '31-12-2027', 'Jusqu’au 31-12-2027 inclus');
+  expect(await aideFin(astreinte)).toContain('La veille de la date de début (01-03-2025) retire une ligne saisie par erreur, sans aucun jour couvert.');
+  await cloturerLigne(astreinte, '28-02-2025', 'Retirée (aucun jour couvert)');
+  await cloturerLigne(prestation.nom, '31-03-2025', 'Jusqu’au 31-03-2025 inclus');
+  await cloturerLigne(supervision, '31-12-2025', 'Jusqu’au 31-12-2025 inclus');
   expect(((await lire(`/contrats-recurrents/${contratId}`)).lignes as LigneApi[]).map((l) => [l.designation, l.dateFin])).toEqual([
-    [prestation.nom, '2027-03-31T00:00:00.000Z'], [supervision, '2027-12-31T00:00:00.000Z'], [astreinte, '2027-02-28T00:00:00.000Z'],
+    [prestation.nom, '2025-03-31T00:00:00.000Z'], [supervision, '2025-12-31T00:00:00.000Z'], [astreinte, '2025-02-28T00:00:00.000Z'],
   ]);
 
   // 9. Rattachement : seul le contrat de maintenance actif du même client, sans contrat récurrent, est proposé.
@@ -398,8 +401,8 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect(texteHistorique).not.toMatch(/\d{4}-\d{2}-\d{2}|T\d{2}:\d{2}/);
   for (const [rang, contenu] of [
     [0, 'Statut : Actif → Terminé'], [1, `Contrat de maintenance détaché : ${visites.titre}`], [2, `Contrat de maintenance rattaché : ${visites.titre}`],
-    [3, `Ligne « ${supervision} » : jusqu’au 31-12-2027 inclus`], [5, `Ligne « ${astreinte} » : retirée (aucun jour couvert)`],
-    [6, `Ligne ajoutée : ${astreinte} · Prestation · quantité 1 · prix unitaire HT 15,00${NBSP}€ par mois · TVA 10 % · à partir du 01-03-2027`],
+    [3, `Ligne « ${supervision} » : jusqu’au 31-12-2025 inclus`], [5, `Ligne « ${astreinte} » : retirée (aucun jour couvert)`],
+    [6, `Ligne ajoutée : ${astreinte} · Prestation · quantité 1 · prix unitaire HT 15,00${NBSP}€ par mois · TVA 10 % · à partir du 01-03-2025`],
     [7, 'Périodicité de facturation : Trimestrielle → Annuelle'], [7, 'Motif : Périodicité changée par un autre poste'],
     [8, 'Engagement : 24 mois → Sans engagement'], [8, 'Reconduction tacite : Oui → —'], [8, 'Motif : Client passé sans engagement'],
     [9, `Contrat « ${libelle} » créé, avec 2 lignes.`],
@@ -435,7 +438,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect(await options(filtre)).toEqual(['Tous les statuts', 'Actif', 'Terminé', 'Annulé']);
   const carte = page.locator('article').filter({ has: page.getByRole('link', { name: libelle, exact: true }) });
   await expect(carte).toContainText(`${client.raisonSociale} · Abonnement`);
-  await expect(carte).toContainText('Début : 15-01-2027 · Facturation annuelle · Sans engagement');
+  await expect(carte).toContainText('Début : 15-01-2025 · Facturation annuelle · Sans engagement');
   await expect(carte).toContainText('Terminé');
   await filtre.selectOption({ label: 'Actif' });
   await expect(carte).toHaveCount(0);

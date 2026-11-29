@@ -124,6 +124,10 @@ export const ROUTES_SESSION = {
   // contrôle de droit ni de périmètre après la garde. Leurs réponses sont éprouvées par contrats-recurrents-lignes.test.mjs.
   'POST /api/contrats-recurrents/:id/lignes': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture': A('ligne-contrat-recurrent'),
+  // Échéancier de facturation prévisionnel (lot (k), K-1a-4) : lecture sous la même garde, sans contrôle de droit ni de
+  // périmètre après elle. Ses montants, son 404, son 422 (plafond) et le contrat annulé sont éprouvés par
+  // contrats-recurrents-echeancier.test.mjs, son calcul par contrats-recurrents-echeancier-calcul.test.mjs.
+  'GET /api/contrats-recurrents/:id/echeancier': L('contrat-recurrent'),
   // --- Interventions SAV ---
   'POST /api/interventions': A(),
   'GET /api/interventions': L(),

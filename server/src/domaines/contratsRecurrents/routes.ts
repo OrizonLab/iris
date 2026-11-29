@@ -65,13 +65,15 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // même garde que la fiche, qui rend déjà ces prix. `aujourdhui` est le jour civil de l'entreprise, qui borne un
   // échéancier sans fin connue et sert à l'écran.
   app.get('/api/contrats-recurrents/:id/echeancier', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
+    let aujourdhui: string | null = null;
     try {
       const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
       if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
-      const aujourdhui = await aujourdhuiSociete(prisma);
+      aujourdhui = await aujourdhuiSociete(prisma);
       res.json({ aujourdhui, ...calculerEcheancier(contrat, contrat.lignes, aujourdhui) });
     } catch (error) {
-      if (error instanceof EcheancierHorsLimites) return res.status(422).json({ error: error.message });
+      // Le jour de l'entreprise accompagne le refus : la fiche dit encore « À venir » d'une ligne qui n'a pas commencé.
+      if (error instanceof EcheancierHorsLimites) return res.status(422).json({ error: error.message, aujourdhui });
       res.status(500).json({ error: 'Calcul de l’échéancier impossible.' });
     }
   });

@@ -421,8 +421,9 @@ if (!TEST_DATABASE_URL) {
       // GET /api/factures/deja-facturee (AT-4 : repère « déjà facturée », session seulement), plus
       // GET /api/contrats-maintenance/:id/marge (lot « marge d'un contrat » : administration seule, session seulement), plus
       // les 8 routes du registre des contrats récurrents (lot (k), K-1a-1 : session seulement, aucune route /api/v1), plus
-      // les 2 routes des lignes de prix (lot K-1a-2 : ajout et clôture d'une ligne, session seulement).
-      assert.equal(routesSession.length, 204, 'routes de session de la table de D1a-1');
+      // les 2 routes des lignes de prix (lot K-1a-2 : ajout et clôture d'une ligne, session seulement), plus
+      // GET /api/contrats-recurrents/:id/echeancier (lot K-1a-4 : échéancier de facturation prévisionnel, session seulement).
+      assert.equal(routesSession.length, 205, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

@@ -27,6 +27,7 @@ export default function ContratRecurrentDetail() {
   const [erreurJournal, setErreurJournal] = useState('');
   const [echeancier, setEcheancier] = useState<Echeancier | null>(null);
   const [erreurEcheancier, setErreurEcheancier] = useState('');
+  const [aujourdhui, setAujourdhui] = useState<string | undefined>(undefined);
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(true);
   const [edition, setEdition] = useState(false);
@@ -48,6 +49,7 @@ export default function ContratRecurrentDetail() {
       const calcul = await reponseEcheancier.json().catch(() => null);
       setEcheancier(reponseEcheancier.ok ? calcul as Echeancier : null);
       setErreurEcheancier(reponseEcheancier.ok ? '' : (calcul?.error || 'Calcul de l’échéancier impossible.'));
+      setAujourdhui(typeof calcul?.aujourdhui === 'string' ? calcul.aujourdhui : undefined);
       setErreur('');
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Lecture du contrat récurrent impossible.');
@@ -85,7 +87,7 @@ export default function ContratRecurrentDetail() {
     </section>
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
-      aujourdhui={echeancier?.aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} />
+      aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} />
     <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
