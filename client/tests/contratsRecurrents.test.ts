@@ -25,7 +25,7 @@ import {
   contratActif, corpsCreation, corpsLigne, corpsModification, detachementPossible, fichesProposables, finDeLigne, horodatageEntree, jourDe,
   libelleEngagement, libellePeriodicite, libelleReconduction, LIBELLES_ACTION, LIBELLES_NATURE, LIBELLES_PERIODE_PRIX, LIBELLES_PERIODICITE,
   LIBELLES_STATUT, LIBELLES_STATUT_MAINTENANCE, LIBELLES_TERME, LIBELLES_TYPE, ligneDepuisFiche, ligneVide, natureDeFamille, optionsDe,
-  optionsVides, prixUnitaireLisible, quantiteLisible, resumeEntree, saisieDe, tvaLisible,
+  optionsVides, periodeLisible, prixUnitaireLisible, quantiteLisible, resumeEntree, saisieDe, tvaLisible,
   type ContratRecurrent, type EntreeJournalContrat, type LigneSaisie, type OptionsSaisies,
 } from '../src/lib/contratsRecurrents.ts';
 
@@ -169,6 +169,39 @@ test('fin d’une ligne : « En cours », « Jusqu’au JJ-MM-AAAA inclus », «
   assert.equal(finDeLigne({ dateDebut: '2027-02-01T00:00:00.000Z', dateFin: '2027-02-01T00:00:00.000Z' }), 'Jusqu’au 01-02-2027 inclus');
   assert.equal(finDeLigne({ dateDebut: '2027-02-01T00:00:00.000Z', dateFin: '2027-01-31T00:00:00.000Z' }), 'Retirée (aucun jour couvert)');
   assert.equal(finDeLigne({ dateDebut: '2027-01-01T00:00:00.000Z', dateFin: '2026-12-31T00:00:00.000Z' }), 'Retirée (aucun jour couvert)', 'veille au changement d’année');
+});
+
+// Lot K-1a-4 (#716, N5 de l'audit des montants de #715 ; choix d'affichage par défaut, à confirmer) : une ligne sans date de fin
+// n'est « En cours » que si elle a commencé (jour civil de l'entreprise rendu par le serveur, `aujourdhui` de l'échéancier) et
+// si le contrat n'est pas annulé (un contrat annulé n'est pas facturé). Écarte : « En cours » pour une ligne qui commence demain
+// ou pour une ligne d'un contrat annulé ; « À venir » le jour même de son début ; un jour lu au fuseau du processus (UTC-9 : la
+// veille) ; « À venir » ou « Sans suite » à la place d'une date de fin saisie (la ligne close garde « Jusqu’au … » ou
+// « Retirée ») ; un changement d'affichage sans le contexte (« En cours », comme avant le lot).
+test('fin d’une ligne sans date de fin selon le contexte : « À venir » avant son premier jour, « En cours » dès ce jour, « Sans suite (contrat annulé) » sur un contrat annulé ; une date de fin saisie s’affiche toujours', () => {
+  const sansFin = (dateDebut: string) => ({ dateDebut, dateFin: null });
+  assert.equal(finDeLigne(sansFin('2027-02-01T00:00:00.000Z'), { aujourdhui: '2027-01-31' }), 'À venir');
+  assert.equal(finDeLigne(sansFin('2027-02-01T00:00:00.000Z'), { aujourdhui: '2027-02-01' }), 'En cours', 'commence aujourd’hui');
+  assert.equal(finDeLigne(sansFin('2027-02-01T00:00:00.000Z'), { aujourdhui: '2027-03-15' }), 'En cours');
+  assert.equal(finDeLigne(sansFin('2028-01-01T00:00:00.000Z'), { aujourdhui: '2027-12-31' }), 'À venir', 'veille au changement d’année');
+  assert.equal(finDeLigne(sansFin('2027-02-01T00:00:00.000Z')), 'En cours', 'sans contexte : comme avant le lot');
+  assert.equal(finDeLigne(sansFin('2027-02-01T00:00:00.000Z'), {}), 'En cours');
+  for (const aujourdhui of [undefined, '2027-01-31', '2027-03-15']) {
+    assert.equal(finDeLigne(sansFin('2027-02-01T00:00:00.000Z'), { aujourdhui, contratAnnule: true }), 'Sans suite (contrat annulé)', `contrat annulé, jour ${aujourdhui}`);
+  }
+  assert.equal(finDeLigne(sansFin('2027-02-01T00:00:00.000Z'), { aujourdhui: '2027-03-15', contratAnnule: false }), 'En cours');
+  // Date de fin saisie : affichée telle quelle, contrat annulé ou ligne qui n'a pas commencé compris.
+  assert.equal(finDeLigne({ dateDebut: '2027-02-01T00:00:00.000Z', dateFin: '2027-03-31T00:00:00.000Z' }, { aujourdhui: '2027-01-15', contratAnnule: true }), 'Jusqu’au 31-03-2027 inclus');
+  assert.equal(finDeLigne({ dateDebut: '2027-02-01T00:00:00.000Z', dateFin: '2027-01-31T00:00:00.000Z' }, { aujourdhui: '2027-01-15', contratAnnule: true }), 'Retirée (aucun jour couvert)');
+});
+
+// Période d'un échéancier (lot K-1a-4 ; dates seules rendues par le serveur, AAAA-MM-JJ). Écarte : une date ISO affichée ; une
+// date lue au fuseau du processus (UTC-9 : la veille) ; « du 01-03-2028 au 01-03-2028 » pour un seul jour ; un ordre inversé.
+test('période d’un échéancier : « du JJ-MM-AAAA au JJ-MM-AAAA », ou « le JJ-MM-AAAA » sur un seul jour', () => {
+  assert.equal(periodeLisible('2027-03-15', '2027-03-31'), 'du 15-03-2027 au 31-03-2027');
+  assert.equal(periodeLisible('2027-12-01', '2028-01-31'), 'du 01-12-2027 au 31-01-2028');
+  assert.equal(periodeLisible('2028-03-01', '2028-03-01'), 'le 01-03-2028');
+  assert.equal(periodeLisible('2028-02-29', '2028-02-29'), 'le 29-02-2028');
+  assert.equal(periodeLisible('2027-01-01T00:00:00.000Z', '2027-03-31T00:00:00.000Z'), 'du 01-01-2027 au 31-03-2027', 'date-heure de l’API lue au jour écrit');
 });
 
 // Actions de la fiche (cadrage, « Actions de la fiche » : contrat actif seulement) et détachement : le serveur refuse le

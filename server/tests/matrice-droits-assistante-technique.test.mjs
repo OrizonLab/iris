@@ -148,6 +148,10 @@ for (const route of ROUTES_COMME_AD_K1A) ROUTES_COMME_AD.add(route);
 // l'ajout et la clôture d'une ligne de prix, sous la même garde (requireGestionContratsRecurrents).
 const ROUTES_COMME_AD_K1A2 = ['POST /api/contrats-recurrents/:id/lignes', 'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture'];
 for (const route of ROUTES_COMME_AD_K1A2) ROUTES_COMME_AD.add(route);
+// Lot (k), K-1a-4 (même réponse « 10.A ») : l'échéancier de facturation prévisionnel d'un contrat récurrent, lu sous la même
+// garde, avec les mêmes montants que l'administration (aucun montant masqué pour l'assistante technique).
+const ROUTES_COMME_AD_K1A4 = ['GET /api/contrats-recurrents/:id/echeancier'];
+for (const route of ROUTES_COMME_AD_K1A4) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];
@@ -694,6 +698,33 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     assert.equal(ecrite(cloture, 'ligne-contrat-recurrent-ouverte', 'date de fin et motif'), '200 écrit (ContratRecurrentLigne,JournalSaisieChantier)');
     assert.equal(ecrite(cloture, 'ligne-contrat-recurrent-close', 'date de fin et motif'), '409 « Cette ligne est déjà clôturée. » inchangé');
     assert.equal(ecrite(cloture, 'ligne-autre-contrat-recurrent', 'date de fin et motif'), '404 « Ligne du contrat récurrent introuvable. » inchangé');
+  });
+
+  // Lot (k), K-1a-4 (réponse « 10.A » du 28-11-2026) : l'échéancier de facturation prévisionnel, lu dans les références des entrées
+  // et des données visibles. AT le lit comme l'administration (200, 404 sur un contrat inexistant), avec les mêmes clés, montants
+  // compris ; chaque autre compte hors administration reçoit le refus de la garde, au message exact ; aucune clé ne l'ouvre.
+  test('entrees.txt, donnees.txt et cles.txt : échéancier d’un contrat récurrent lu par AT comme par l’administration (mêmes clés, montants compris), refusé aux autres comptes au message de la garde, fermé aux clés', () => {
+    const [route] = ROUTES_COMME_AD_K1A4;
+    const at = lignesDe('entrees.txt', 'AT');
+    assert.equal(at.get([route, 'contrat-recurrent-actif', 'défaut'].join(SEPARATEUR)), '200');
+    assert.equal(at.get([route, 'inexistant', 'défaut'].join(SEPARATEUR)), '404 « Contrat récurrent introuvable. »');
+    const vues = new Set();
+    for (const [compte, routeLue, , contexte, reponse] of lire('entrees.txt').map((l) => l.split(SEPARATEUR))) {
+      if (routeLue !== route || contexte !== 'défaut') continue;
+      vues.add(compte);
+      if (['SA', 'AD', 'AD-COM', 'DIR', 'AT'].includes(compte)) assert.match(reponse, /^(200|404 « Contrat récurrent introuvable. »)$/, `${compte} : ${reponse}`);
+      else if (['CT', 'CT-N1', 'RESP', 'RESP-SANS-BRANCHE', 'TECH', 'TECH-SANS-FICHE', 'COM', 'DC', 'AC', 'CPT', 'CPT-FINANCE'].includes(compte)) assert.match(reponse, new RegExp(`^403 « ${REFUS_GESTION} »$`), compte);
+      else assert.match(reponse, /^401 /, `${compte} : refus à l’authentification`);
+    }
+    for (const compte of ['SA', 'AD', 'AD-COM', 'DIR', 'AT', 'CT', 'RESP', 'DC', 'AC', 'CPT', 'TECH', 'COM', 'ANONYME']) assert.ok(vues.has(compte), `${compte} : joué`);
+    // Données visibles : AT voit les mêmes clés que l'administration, montants HT des lignes et totaux compris.
+    const donneesAt = [...lignesDe('donnees.txt', 'AT')].filter(([cle]) => cle.startsWith(`${route}${SEPARATEUR}`));
+    const donneesAd = [...lignesDe('donnees.txt', 'AD')].filter(([cle]) => cle.startsWith(`${route}${SEPARATEUR}`));
+    assert.equal(donneesAt.length, 3, donneesAt.map(([cle]) => cle).join(' / '));
+    assert.deepEqual(donneesAt, donneesAd, 'AT comme AD');
+    assert.ok(donneesAt.some(([, valeur]) => /\bmontantHt\b/.test(valeur)) && donneesAt.some(([, valeur]) => /\btotalHt\b/.test(valeur)), 'montants présents');
+    // Aucune clé n'ouvre la route (session seulement).
+    assert.equal(lignesDe('cles.txt', 'CLE-TOUS-SCOPES').get([route, 'inexistant', 'défaut'].join(SEPARATEUR)), '401 « Session expirée ou invalide »');
   });
 
   // PR AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, R1 et C1) : ouvertures et refus

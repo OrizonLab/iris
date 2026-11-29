@@ -780,13 +780,18 @@ if (!TEST_DATABASE_URL) {
       for (const dateFin of ['31-03-2028', '30-04-2028', '29-02-2028']) {
         await sansEcriture(() => cloturerLigne(contrat.id, ligne.id, corps({ dateFin })), 409, REFUS.dejaCloturee, `seconde clôture au ${dateFin}`);
       }
-      // Contrat annulé avec une ligne ouverte : la ligne ne se clôt plus. Contrat terminé (lignes closes) : plus rien.
+      // Contrat annulé avec une ligne ouverte : la ligne ne se clôt plus. Contrat terminé (lignes closes) : plus rien. Lot K-1a-4
+      // (réponse de Nelson du 29-11-2026 à la question 4, « C ») : la clôture attend le dernier jour facturé ; le contrat terminé
+      // est donc daté au passé (début le 15-01-2025, ligne close au 31-03-2025).
       const annule = await creerRecurrent(client.id);
       const ouverte = await nouvelleLigne(annule.id);
       await ok(changerStatut(annule.id, { statut: 'ANNULE', motif: 'TEST annulation avec une ligne ouverte' }));
       await sansEcriture(() => cloturerLigne(annule.id, ouverte.id, corps({ dateFin: '28-02-2027' })), 409, REFUS.terminal, 'ligne ouverte d’un contrat annulé');
-      await ok(changerStatut(contrat.id, { statut: 'TERMINE', motif: 'TEST clôture du contrat aux lignes closes' }));
-      await sansEcriture(() => cloturerLigne(contrat.id, ligne.id, corps({ dateFin: '30-04-2028' })), 409, REFUS.terminal, 'ligne d’un contrat terminé');
+      const termine = await creerRecurrent(client.id, { dateDebut: '15-01-2025' });
+      const ligneTerminee = await nouvelleLigne(termine.id, { dateDebut: '01-03-2025' });
+      await fermerLigne(termine.id, ligneTerminee.id, '31-03-2025');
+      await ok(changerStatut(termine.id, { statut: 'TERMINE', motif: 'TEST clôture du contrat aux lignes closes' }));
+      await sansEcriture(() => cloturerLigne(termine.id, ligneTerminee.id, corps({ dateFin: '30-04-2025' })), 409, REFUS.terminal, 'ligne d’un contrat terminé');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -799,15 +804,16 @@ if (!TEST_DATABASE_URL) {
     // une entrée CLOTURE ou ANNULATION qui recopierait les lignes.
     test('clôture d’un contrat refusée 409 « Clôturez d’abord les lignes du contrat. » tant qu’une ligne est ouverte, sans rien écrire ; admise quand toutes ont une date de fin (une ligne close sans effet ne bloque pas) ; annulation admise avec des lignes ouvertes, qui restent ouvertes', async () => {
       const client = await creerClient('clôture du contrat');
-      const contrat = await creerRecurrent(client.id);
-      const close = await nouvelleLigne(contrat.id, { dateDebut: '01-02-2027' });
-      const ouverte = await nouvelleLigne(contrat.id, { dateDebut: '01-03-2027' });
-      await fermerLigne(contrat.id, close.id, '30-06-2027');
+      // Lot K-1a-4 (réponse 4 « C ») : la clôture attend aussi le dernier jour facturé ; contrat et lignes datés au passé.
+      const contrat = await creerRecurrent(client.id, { dateDebut: '15-01-2025' });
+      const close = await nouvelleLigne(contrat.id, { dateDebut: '01-02-2025' });
+      const ouverte = await nouvelleLigne(contrat.id, { dateDebut: '01-03-2025' });
+      await fermerLigne(contrat.id, close.id, '30-06-2025');
       for (const [compte, auth] of ADMIS()) {
         await sansEcriture(() => changerStatut(contrat.id, { statut: 'TERMINE', motif: `TEST clôture refusée pour ${compte}` }, auth), 409, REFUS.lignesOuvertes, `${compte} : clôture avec une ligne ouverte`);
       }
       // Ligne retirée sans effet (veille de son début) : plus aucune ligne ouverte.
-      await fermerLigne(contrat.id, ouverte.id, '28-02-2027');
+      await fermerLigne(contrat.id, ouverte.id, '28-02-2025');
       const { res, tables, nouvelles } = await ecritureAdmise(() => changerStatut(contrat.id, { statut: 'TERMINE', motif: 'TEST clôture aux lignes closes' }, comptes.AT.auth), 200, 'clôture aux lignes closes');
       assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier']);
       assert.equal(res.body.statut, 'TERMINE');
@@ -831,15 +837,16 @@ if (!TEST_DATABASE_URL) {
     // un refus qui persisterait après le détachement.
     test('ordre des refus : clôture avec une ligne ouverte et un contrat de maintenance actif rattaché, « Clôturez d’abord les lignes du contrat. » ; annulation, refus du contrat de maintenance ; lignes closes, refus du contrat de maintenance pour les deux ; admise après le détachement ; rien d’écrit sur refus', async () => {
       const client = await creerClient('ordre des refus');
-      const contrat = await creerRecurrent(client.id);
-      const ligne = await nouvelleLigne(contrat.id);
+      // Lot K-1a-4 (réponse 4 « C ») : contrat et ligne datés au passé, pour que la date de fin de la ligne soit atteinte.
+      const contrat = await creerRecurrent(client.id, { dateDebut: '15-01-2025' });
+      const ligne = await nouvelleLigne(contrat.id, { dateDebut: '01-02-2025' });
       const maintenance = await creerMaintenance(client.id, 'ordre des refus');
       await ok(rattacher(contrat.id, maintenance.id));
       for (const [compte, auth] of ADMIS()) {
         await sansEcriture(() => changerStatut(contrat.id, { statut: 'TERMINE', motif: `TEST clôture refusée pour ${compte}` }, auth), 409, REFUS.lignesOuvertes, `${compte} : clôture, ligne ouverte et contrat de maintenance actif`);
         await sansEcriture(() => changerStatut(contrat.id, { statut: 'ANNULE', motif: `TEST annulation refusée pour ${compte}` }, auth), 409, REFUS.maintenanceVivante, `${compte} : annulation, ligne ouverte et contrat de maintenance actif`);
       }
-      await fermerLigne(contrat.id, ligne.id, '31-03-2027');
+      await fermerLigne(contrat.id, ligne.id, '31-03-2025');
       for (const statut of ['TERMINE', 'ANNULE']) {
         await sansEcriture(() => changerStatut(contrat.id, { statut, motif: `TEST ${statut} refusé, lignes closes` }), 409, REFUS.maintenanceVivante, `${statut}, lignes closes et contrat de maintenance actif`);
       }
@@ -873,9 +880,10 @@ if (!TEST_DATABASE_URL) {
       const client = await creerClient('concurrence');
       const issues = new Set();
       for (let tour = 1; tour <= 4; tour += 1) {
-        const contrat = await creerRecurrent(client.id);
-        const ancienne = await nouvelleLigne(contrat.id);
-        await fermerLigne(contrat.id, ancienne.id, '30-06-2027');
+        // Lot K-1a-4 (réponse 4 « C ») : contrat et ligne close datés au passé, pour que la clôture ne bute que sur la ligne ajoutée.
+        const contrat = await creerRecurrent(client.id, { dateDebut: '15-01-2025' });
+        const ancienne = await nouvelleLigne(contrat.id, { dateDebut: '01-02-2025' });
+        await fermerLigne(contrat.id, ancienne.id, '30-06-2025');
         const journalAvant = await prisma.journalSaisieChantier.count();
         const [ajout, cloture] = await enConcurrence(contrat.id, () => [
           ajouterLigne(contrat.id, corpsLigne(), `TEST ajout concurrent ${tour}`),

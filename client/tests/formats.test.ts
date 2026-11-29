@@ -623,6 +623,11 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // règlements). Lecture écartée : la forme des documents (aucun PDF du registre).
   ['lib/contratsRecurrents.ts', 'centime en devise'],
   ['components/LignesContratRecurrent.tsx', 'centime en devise'],
+  // Lot (k), sous-lot K-1a-4 (consigne de Claude Code du 29-11-2026) : l'échéancier de facturation prévisionnel de la fiche
+  // (EcheancierContrat.tsx), montants HT de chaque ligne et total de chaque période, à la forme des documents (fmtMontantDocument :
+  // deux décimales, une espace ordinaire avant « € »), qui sera celle de la facture d'une échéance (K-1b). Lecture écartée : le
+  // centime en devise des prix de la même fiche (une espace insécable avant « € »).
+  ['components/EcheancierContrat.tsx', 'forme des documents'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

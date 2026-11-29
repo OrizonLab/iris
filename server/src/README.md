@@ -81,6 +81,11 @@ server/
                               (PDF du contrat), productionPdf.ts (PDF du contrat : lecture dans une
                               transaction donnée, puis rendu après elle), envois.ts (envoi du
                               contrat, commun à la messagerie et à Microsoft 365)
+    domaines/contratsRecurrents/ routes.ts (registre des contrats récurrents : liste, fiche, journal,
+                              création, modification, statut, rattachement d'un contrat de maintenance,
+                              échéancier), metier.ts (saisies, journal, verrou), lignes.ts (lignes de
+                              prix : saisie, ajout, clôture), echeancier.ts (échéancier de facturation
+                              prévisionnel, fonction pure)
     domaines/planning/        routes.ts (événements, types, partage, lien public), metier.ts
                               (module actif, validation des événements)
     domaines/factures/        routes.ts, metier.ts (sélection, adresse, avoirs), pdf.ts, productionPdf.ts

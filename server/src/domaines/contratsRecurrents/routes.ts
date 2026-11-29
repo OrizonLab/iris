@@ -5,6 +5,7 @@ import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireGestionContratsRecurrents } from '../../http/gardes';
 import { paramId } from '../../http/requete';
 import { decimalToNumber } from '../../commun/montants';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateFrancaise } from '../../commun/dates';
 import { getParametres } from '../parametres/metier';
 import { journaliserContrat, motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import {
@@ -12,13 +13,15 @@ import {
   lireModification, lireSaisieCreation, modificationSansEffet, verrouillerContratRecurrent,
 } from './metier';
 import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
+import { EcheancierHorsLimites, calculerEcheancier, dernierJourFacture } from './echeancier';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
 // avoir acces au registre » ; lecture « consulter et gérer », création comprise, confirmée par Nelson le 28-11-2026,
 // question 10), en session seulement : aucune clé d'intégration, aucune route /api/v1. Le technicien et les
 // autres types de compte reçoivent 403. Lignes de prix depuis le sous-lot K-1a-2, sous la même garde : saisies à la
-// création (ici), ajoutées et clôturées par lignes.ts ; seules la fiche et la création les rendent. Ni échéance ni
+// création (ici), ajoutées et clôturées par lignes.ts ; seules la fiche et la création les rendent. Échéancier de
+// facturation prévisionnel depuis le sous-lot K-1a-4 (echeancier.ts), calculé à chaque lecture, sans rien stocker. Aucune
 // facture.
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
@@ -30,6 +33,12 @@ const CHAMPS_MODIFIABLES = ['libelle', 'dateSignature', 'periodiciteFacturationM
 // Réponse d'une écriture refusée sous verrou : statut HTTP et message.
 type Refus = { statut: number; message: string };
 const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
+
+// Jour civil de l'entreprise : la fin d'un échéancier ouvert et la clôture d'un contrat se comparent à la date du jour.
+async function aujourdhuiSociete(db: Pick<Prisma.TransactionClient, 'companySettings'>): Promise<string> {
+  const societe = await db.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
+  return aujourdHuiEntreprise(societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
+}
 
 export function enregistrerRoutesContratsRecurrents(app: Express): void {
   app.get('/api/contrats-recurrents', requireAuth, requireGestionContratsRecurrents, async (_req, res) => {
@@ -48,6 +57,24 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       res.json(decimalToNumber(contrat));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
+    }
+  });
+
+  // Échéancier de facturation prévisionnel (lot K-1a-4) : périodes, date de facturation prévue, montant HT de chaque ligne
+  // et total HT de chaque période, calculés depuis les options et les lignes du contrat (echeancier.ts). Lecture seule,
+  // même garde que la fiche, qui rend déjà ces prix. `aujourdhui` est le jour civil de l'entreprise, qui borne un
+  // échéancier sans fin connue et sert à l'écran.
+  app.get('/api/contrats-recurrents/:id/echeancier', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
+    let aujourdhui: string | null = null;
+    try {
+      const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
+      if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
+      aujourdhui = await aujourdhuiSociete(prisma);
+      res.json({ aujourdhui, ...calculerEcheancier(contrat, contrat.lignes, aujourdhui) });
+    } catch (error) {
+      // Le jour de l'entreprise accompagne le refus : la fiche dit encore « À venir » d'une ligne qui n'a pas commencé.
+      if (error instanceof EcheancierHorsLimites) return res.status(422).json({ error: error.message, aujourdhui });
+      res.status(500).json({ error: 'Calcul de l’échéancier impossible.' });
     }
   });
 
@@ -152,6 +179,17 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         // prend aussi. L'annulation reste admise.
         if (statut === 'TERMINE' && await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contrat.id, dateFin: null } }) > 0) {
           return refus(409, 'Clôturez d’abord les lignes du contrat.');
+        }
+        // « Clos » veut dire qu'il ne reste rien à facturer (réponse de Nelson du 29-11-2026 à la question 4, « C ») : la
+        // clôture attend le dernier jour facturé, celui de la ligne qui finit le plus tard, borné par la fin de l'engagement
+        // sans reconduction tacite (question 3a). Comparé au jour civil de l'entreprise ; vérifié par l'API seulement (la base
+        // ne connaît pas ce jour). Les lignes sont lues sous le verrou du contrat, que leur ajout et leur clôture prennent aussi.
+        if (statut === 'TERMINE') {
+          const lignes = await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, select: { dateDebut: true, dateFin: true } });
+          const dernier = dernierJourFacture(contrat, lignes);
+          if (dernier && dernier > await aujourdhuiSociete(tx)) {
+            return refus(409, `Une ligne se facture encore jusqu’au ${dateFrancaise(new Date(`${dernier}T00:00:00.000Z`))} : le contrat se clôt à partir de cette date.`);
+          }
         }
         // Un contrat de maintenance actif ou suspendu rattaché ne pourrait plus être détaché d'un contrat terminal,
         // ni rattaché à un autre (#710, N1) : la clôture et l'annulation attendent qu'il soit détaché ou clôturé

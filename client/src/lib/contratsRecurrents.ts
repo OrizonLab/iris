@@ -1,7 +1,8 @@
 // Registre des contrats récurrents (lot (k), écran K-1a-3) : types, libellés français, formats et règles
 // d'affichage. Le serveur (server/src/domaines/contratsRecurrents/) reste la source de toutes les règles : l'écran
 // n'en duplique aucune, il affiche ses refus. Aucun montant n'est calculé ici : un prix est affiché tel que saisi,
-// « par mois » ou « par an », sans total ni équivalent (l'échéancier viendra avec K-1a-4).
+// « par mois » ou « par an », sans total ni équivalent ; l'échéancier de facturation prévisionnel (K-1a-4) est calculé
+// par le serveur et affiché tel qu'il le rend.
 import { fmtEuroCentime, fmtPourcentage, fmtQuantite, toDateFrancaise } from './formats';
 import { formatCompanyDateTime, jourCivilEntrepriseIso, jourFrancais } from './dateFormatting';
 import type { FamilleCatalogue, FicheCatalogueDevis } from './catalogueDevis';
@@ -26,6 +27,14 @@ export type ContratRecurrent = {
   periodiciteFacturationMois: number; terme: TermeContrat; dureeEngagementMois: number | null;
   reconductionTacite: boolean | null; contratMaintenance: MaintenanceRattachee | null; lignes?: LigneContratRecurrent[];
   updatedAt: string;
+};
+
+// Échéancier de facturation prévisionnel rendu par le serveur (lot K-1a-4) : montants HT au centime, dates seules.
+export type LigneEcheance = { ligneId: string; ordre: number; designation: string; debut: string; fin: string; montantHt: number; tauxTva: number; rattrapage: boolean };
+export type PeriodeEcheancier = { debut: string; fin: string; dateFacturationPrevue: string; lignes: LigneEcheance[]; totalHt: number };
+export type Echeancier = {
+  aujourdhui: string; finEngagement: string | null; finFacturation: string | null; calculeJusquAu: string | null;
+  sansFinConnue: boolean; periodes: PeriodeEcheancier[];
 };
 
 export type EntreeJournalContrat = {
@@ -71,11 +80,20 @@ export const quantiteLisible = (l: Pick<LigneContratRecurrent, 'quantite' | 'uni
 
 // Fin d'une ligne : la date de fin est le dernier jour couvert, inclus (confirmé par Nelson le 29-11-2026) ; la
 // veille du début retire une ligne saisie par erreur, sans aucun jour couvert.
-export function finDeLigne(l: Pick<LigneContratRecurrent, 'dateDebut' | 'dateFin'>): string {
+// Sans date de fin : « À venir » avant son premier jour, « Sans suite (contrat annulé) » sur un contrat annulé, qui
+// n'est pas facturé, sinon « En cours » (#716, N5 de l'audit des montants de #715 ; choix d'affichage par défaut, à
+// confirmer). `aujourdhui` est le jour civil de l'entreprise rendu par le serveur ; sans lui, « En cours ».
+export function finDeLigne(l: Pick<LigneContratRecurrent, 'dateDebut' | 'dateFin'>, contexte: { aujourdhui?: string; contratAnnule?: boolean } = {}): string {
+  if (!l.dateFin && contexte.contratAnnule) return 'Sans suite (contrat annulé)';
+  if (!l.dateFin && contexte.aujourdhui && l.dateDebut.slice(0, 10) > contexte.aujourdhui) return 'À venir';
   if (!l.dateFin) return 'En cours';
   if (l.dateFin.slice(0, 10) < l.dateDebut.slice(0, 10)) return 'Retirée (aucun jour couvert)';
   return `Jusqu’au ${jourDe(l.dateFin)} inclus`;
 }
+
+// Période d'un échéancier : « du 15-03-2027 au 31-03-2027 », ou « le 01-03-2028 » sur un seul jour.
+export const periodeLisible = (debut: string, fin: string) =>
+  (debut === fin ? `le ${jourDe(debut)}` : `du ${jourDe(debut)} au ${jourDe(fin)}`);
 
 export const contratActif = (c: Pick<ContratRecurrent, 'statut'>) => c.statut === 'ACTIF';
 // Un contrat de maintenance annulé avec son devis ne se modifie plus : le serveur refuse son détachement.
