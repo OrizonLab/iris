@@ -33,6 +33,8 @@ AT | route /clients/:id | client | défaut | hors menu ; accessible
 AT | route /commerciaux | — | défaut | hors menu ; redirigée vers /
 AT | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 AT | route /contrats-maintenance | — | défaut | menu « Interventions › Contrats de maintenance » ; accessible
+AT | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible
+AT | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; accessible
 AT | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 AT | route /factures | — | défaut | menu « Facturation › Factures » ; accessible
 AT | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible

@@ -34,6 +34,8 @@ AD | route /clients/:id | client | défaut | hors menu ; accessible
 AD | route /commerciaux | — | défaut | menu « Pilotage › Mes commerciaux » ; accessible
 AD | route /comptabilite | — | défaut | menu « Facturation › Plan comptable » ; accessible
 AD | route /contrats-maintenance | — | défaut | menu « Interventions › Contrats de maintenance » ; accessible
+AD | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible
+AD | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; accessible
 AD | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 AD | route /factures | — | défaut | menu « Facturation › Factures » ; accessible
 AD | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible

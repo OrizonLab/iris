@@ -62,6 +62,7 @@ export function RattachementMaintenance({ contrat, onModifie }: { contrat: Contr
         {' '}· {LIBELLES_STATUT_MAINTENANCE[contrat.contratMaintenance.statut] ?? contrat.contratMaintenance.statut}</p>
       : <p className="m-0 text-sm text-gray-500">Aucun.</p>}
     {detachementPossible(contrat) && <button type="button" className="btn btn-secondary" onClick={() => setDetachement(true)}>Détacher le contrat de maintenance</button>}
+    {contrat.contratMaintenance?.statut === 'ANNULE' && <p className="m-0 text-sm text-gray-600">Annulé avec son devis, ce contrat de maintenance ne se modifie plus : il reste rattaché, et ce contrat récurrent n’en reçoit pas d’autre.</p>}
     {peutRattacher && candidats && (candidats.length === 0
       ? <p className="m-0 text-sm text-gray-500">Aucun contrat de maintenance actif de ce client ne peut être rattaché.</p>
       : <form onSubmit={rattacher} className="space-y-2">

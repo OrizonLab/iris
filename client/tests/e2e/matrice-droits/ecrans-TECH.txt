@@ -29,6 +29,8 @@ TECH | route /clients/:id | client | défaut | hors menu ; accessible
 TECH | route /commerciaux | — | défaut | hors menu ; redirigée vers /
 TECH | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 TECH | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
+TECH | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
+TECH | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
 TECH | route /devis | — | défaut | hors menu ; redirigée vers /
 TECH | route /factures | — | défaut | hors menu ; redirigée vers /
 TECH | route /heures | — | défaut | hors menu ; redirigée vers /

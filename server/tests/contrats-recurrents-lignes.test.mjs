@@ -31,6 +31,9 @@
 //  - exposition : aucune route lue par le technicien ne rend une ligne ni un prix ;
 //  - base : chaque contrainte, l'index unique, la clé étrangère, le déclencheur des lignes et celui du contrat remplacé,
 //    nommés, en SQL direct (cas refusés et admis).
+// Lot K-1a-3 (consigne des tests de K-1a-3, point 2) : message de la main d'œuvre harmonisé (« main d’œuvre », N9 de #713),
+// et ordre des refus de la clôture du contrat : lignes ouvertes, puis contrat de maintenance actif ou suspendu rattaché
+// (#710, N1 ; refus éprouvé par contrats-recurrents.test.mjs).
 // Montants : aucun montant n'est calculé ni stocké ; chaque valeur relue (API et base, en texte décimal) est exactement
 // celle saisie, et chaque valeur choisie diffère sous chaque autre lecture plausible (commentaire « Écarte » de chaque
 // test).
@@ -73,13 +76,16 @@ const REFUS = {
   catalogueCouple: 'Référence au catalogue invalide : famille et fiche sont attendues ensemble.',
   catalogueNature: 'La nature de la ligne ne correspond pas à la fiche du catalogue.',
   ficheInactive: 'Fiche catalogue introuvable ou désactivée.',
-  mainOeuvre: 'Une main-d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.',
+  // Lot K-1a-3 (N9 de #713) : « main d’œuvre », sans trait d'union, comme le catalogue.
+  mainOeuvre: 'Une main d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.',
   avantContrat: 'Une ligne ne commence pas avant le contrat.',
   ligneIntrouvable: 'Ligne du contrat récurrent introuvable.',
   dejaCloturee: 'Cette ligne est déjà clôturée.',
   finTropTot: 'La date de fin d’une ligne est au plus tôt la veille de sa date de début (ligne retirée sans aucun jour couvert).',
   dateFin: 'La date de fin de la ligne doit être valide au format JJ-MM-AAAA.',
   lignesOuvertes: 'Clôturez d’abord les lignes du contrat.',
+  // Lot K-1a-3 (#710, N1) : clôture et annulation refusées tant qu'un contrat de maintenance actif ou suspendu est rattaché.
+  maintenanceVivante: 'Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord.',
   // Audit des montants de #712, N6 : la modification du contrat refuse un corps qui porte des lignes (avant le motif).
   lignesParModification: 'Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif.',
 };
@@ -815,6 +821,33 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(annulation.tables, ['ContratRecurrent', 'JournalSaisieChantier'], 'aucune ligne close en cascade');
       assert.deepEqual([(await ligneEnBase(a.id)).dateFin, (await ligneEnBase(b.id)).dateFin], [null, null], 'les lignes restent ouvertes');
       assert.deepEqual(trie(Object.keys(annulation.nouvelles[0].apres)), CLES_CONTRAT, 'l’après d’ANNULATION ne recopie pas les lignes');
+    });
+
+    // Lot K-1a-3 (#710, N1 ; consigne des tests de K-1a-3, point 2 : « ordre des refus lignes puis maintenance ») : la
+    // clôture compte d'abord les lignes ouvertes, puis regarde le contrat de maintenance rattaché ; l'annulation, que les
+    // lignes ouvertes ne bloquent pas, s'arrête au contrat de maintenance actif. Écarte : l'ordre inverse (le refus du
+    // contrat de maintenance pour une clôture qui a aussi une ligne ouverte) ; une annulation refusée pour ses lignes
+    // ouvertes, ou admise avec un contrat de maintenance actif ; un ordre propre à un type de compte ; un refus qui écrirait ;
+    // un refus qui persisterait après le détachement.
+    test('ordre des refus : clôture avec une ligne ouverte et un contrat de maintenance actif rattaché, « Clôturez d’abord les lignes du contrat. » ; annulation, refus du contrat de maintenance ; lignes closes, refus du contrat de maintenance pour les deux ; admise après le détachement ; rien d’écrit sur refus', async () => {
+      const client = await creerClient('ordre des refus');
+      const contrat = await creerRecurrent(client.id);
+      const ligne = await nouvelleLigne(contrat.id);
+      const maintenance = await creerMaintenance(client.id, 'ordre des refus');
+      await ok(rattacher(contrat.id, maintenance.id));
+      for (const [compte, auth] of ADMIS()) {
+        await sansEcriture(() => changerStatut(contrat.id, { statut: 'TERMINE', motif: `TEST clôture refusée pour ${compte}` }, auth), 409, REFUS.lignesOuvertes, `${compte} : clôture, ligne ouverte et contrat de maintenance actif`);
+        await sansEcriture(() => changerStatut(contrat.id, { statut: 'ANNULE', motif: `TEST annulation refusée pour ${compte}` }, auth), 409, REFUS.maintenanceVivante, `${compte} : annulation, ligne ouverte et contrat de maintenance actif`);
+      }
+      await fermerLigne(contrat.id, ligne.id, '31-03-2027');
+      for (const statut of ['TERMINE', 'ANNULE']) {
+        await sansEcriture(() => changerStatut(contrat.id, { statut, motif: `TEST ${statut} refusé, lignes closes` }), 409, REFUS.maintenanceVivante, `${statut}, lignes closes et contrat de maintenance actif`);
+      }
+      await ok(appeler('post', `/contrats-recurrents/${contrat.id}/detachement`, { motif: 'TEST détachement avant la clôture' }));
+      const { res, tables } = await ecritureAdmise(() => changerStatut(contrat.id, { statut: 'TERMINE', motif: 'TEST clôture après le détachement' }, comptes.AT.auth), 200, 'clôture après le détachement');
+      assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier']);
+      assert.deepEqual([res.body.statut, res.body.contratMaintenance], ['TERMINE', null]);
+      assert.equal((await ligneContrat(contrat.id)).statut, 'TERMINE');
     });
 
     // Concurrence (consigne : « le verrou du contrat les sérialise ; un seul ordre de résultat cohérent, jamais un contrat

@@ -42,7 +42,7 @@ export default function ContratsRecurrents() {
   return <div className="space-y-6 min-w-0">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div><h1 className="text-2xl font-bold text-gray-900">Contrats récurrents</h1>
-        <p className="text-gray-600">Abonnements et contrats de maintenance facturés au forfait : options, lignes de prix et contrat de maintenance rattaché.</p></div>
+        <p className="text-gray-600">Abonnements et maintenances facturés au forfait : options, lignes de prix et contrat de maintenance (visites) rattaché.</p></div>
       <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
     </div>
     {formulaireOuvert && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(false)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}

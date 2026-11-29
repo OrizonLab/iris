@@ -19,6 +19,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // de assistante-technique-chantiers.spec.ts.
 // PR AT-3 (décisions du 24-10-2026, points 27, 30 et 36) : la section Facturation entre à son menu, réduite à « Factures » ; son
 // parcours est celui de assistante-technique-factures.spec.ts.
+// Lot (k), sous-lot K-1a-3 (réponse « 10.A » du 28-11-2026) : « Contrats récurrents » entre à son menu, après « Contrats de
+// maintenance » ; son parcours est celui de contrats-recurrents.spec.ts.
 
 test('assistante technique : autorisée dans l’administration, elle a son menu, crée une intervention, en saisit le matériel au format français et la place au planning', async ({ connexion, request, session, creerClient }) => {
   test.slow();
@@ -61,7 +63,7 @@ test('assistante technique : autorisée dans l’administration, elle a son menu
   const menu = page.locator('#menu-principal');
   await expect(menu.getByRole('link', { name: 'Interventions SAV' })).toBeVisible();
   const entrees = await menu.locator('a').evaluateAll((liens) => liens.map((lien) => (lien.textContent || '').trim()));
-  expect(entrees).toEqual(['Tableau de bord', 'Liste des chantiers', 'Devis', 'Planning', 'Journal des achats', 'Journal des heures', 'Interventions SAV', 'Contrats de maintenance', 'Factures', 'Clients', 'Administration']);
+  expect(entrees).toEqual(['Tableau de bord', 'Liste des chantiers', 'Devis', 'Planning', 'Journal des achats', 'Journal des heures', 'Interventions SAV', 'Contrats de maintenance', 'Contrats récurrents', 'Factures', 'Clients', 'Administration']);
   for (const ferme of ['Prêt à facturer', 'Règlements', 'Mentions & CGV', 'Plan comptable', 'Statistiques', 'Performances', 'Mes commerciaux', 'Catalogue']) {
     await expect(menu.getByRole('link', { name: ferme, exact: true }), ferme).toHaveCount(0);
   }

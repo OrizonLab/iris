@@ -31,6 +31,8 @@ RESP | route /clients/:id | client | défaut | hors menu ; redirigée vers /
 RESP | route /commerciaux | — | défaut | hors menu ; redirigée vers /
 RESP | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 RESP | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
+RESP | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
+RESP | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
 RESP | route /devis | — | défaut | hors menu ; redirigée vers /
 RESP | route /factures | — | défaut | hors menu ; redirigée vers /
 RESP | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible

@@ -30,6 +30,14 @@
 // (vides ici), comme l'« après » de l'entrée CREATION ; la liste et les entrées MODIFICATION, CLOTURE et ANNULATION ne
 // les portent pas (cadrage K-1a-2, v2, N6). Seules ces adaptations sont faites ici.
 //
+// Lot K-1a-3 (écran du registre ; #710, N1 ; consigne des tests de K-1a-3, point 2 ; choix par défaut, le plus restrictif,
+// à confirmer) : la clôture et l'annulation d'un contrat récurrent sont refusées (409) tant qu'un contrat de maintenance
+// actif ou suspendu lui est rattaché ; un contrat de maintenance terminé, ou annulé avec son devis, reste rattaché comme
+// historique et ne bloque pas. Adaptés en conséquence : le test de la clôture et de l'annulation par chaque compte admis
+// (contrat de maintenance rattaché puis clôturé, et non plus actif) et celui du détachement (contrat récurrent terminal
+// dont le contrat de maintenance a d'abord été clôturé). Ajoutés : le refus, l'admission avec un contrat de maintenance
+// annulé avec son devis, et la concurrence avec la clôture du contrat de maintenance et avec le détachement.
+//
 // Fichier propre au lot, avec sa base jetable : `node --test` exécute les fichiers en parallèle, et api.test.mjs, qui
 // tourne en même temps sur TEST_DATABASE_URL, purge les données « TEST ». TEST_DATABASE_URL ne sert ici que de connexion
 // administrative : une base neuve est créée, migrée depuis le vide (`prisma migrate deploy` : la migration du lot
@@ -82,6 +90,8 @@ const REFUS = {
   maintenanceNonActive: 'Seul un contrat de maintenance actif se rattache.',
   aucunRattache: 'Aucun contrat de maintenance n’est rattaché à ce contrat récurrent.',
   maintenanceAnnulee: 'Ce contrat de maintenance a été annulé avec son devis : il ne se modifie plus.',
+  // Lot K-1a-3 (#710, N1) : clôture et annulation refusées tant qu'un contrat de maintenance actif ou suspendu est rattaché.
+  maintenanceVivante: 'Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord.',
   bornesFormat: 'Les bornes de la durée d’engagement sont des nombres entiers de mois, d’au moins 1.',
   bornesOrdre: 'La durée d’engagement minimale ne peut pas dépasser la durée maximale.',
   auteurTrace: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.',
@@ -728,26 +738,106 @@ if (!TEST_DATABASE_URL) {
     // Écarte : une clôture journalisée ANNULATION ou l'inverse ; une entrée sans motif ; un « avant » d'une autre forme que
     // l'« après » (sans le client ni le contrat de maintenance rattaché) ; un statut terminal qui se rouvre,
     // ou passe de terminé à annulé ; un retour à ACTIF ; une cascade sur le contrat de maintenance rattaché (statut,
-    // lien, journal) ; une autre table écrite.
-    test('clôture (TERMINE, entrée CLOTURE) et annulation (ANNULE, entrée ANNULATION) par chaque compte admis, motivées ; le contrat de maintenance rattaché reste actif et rattaché, son journal inchangé', async () => {
+    // lien, journal) ; une autre table écrite ; un contrat de maintenance terminé qui bloquerait la clôture ou l'annulation,
+    // ou qui serait détaché par elles (il reste rattaché comme historique).
+    // Lot K-1a-3 (#710, N1 ; consigne des tests de K-1a-3, point 2) : jusqu'à ce lot, le contrat de maintenance restait
+    // rattaché actif ; il est désormais clôturé avant la clôture ou l'annulation du contrat récurrent, qu'un contrat de
+    // maintenance actif ou suspendu bloque (test suivant).
+    test('clôture (TERMINE, entrée CLOTURE) et annulation (ANNULE, entrée ANNULATION) par chaque compte admis, motivées, avec un contrat de maintenance rattaché puis clôturé : il reste rattaché et terminé, inchangé, son journal aussi', async () => {
       const client = await creerClient('statut');
       for (const [compte, auth, auteur] of ADMIS()) {
         for (const [statut, action] of [['TERMINE', 'CLOTURE'], ['ANNULE', 'ANNULATION']]) {
           const contrat = await creerRecurrent(client.id);
           const maintenance = await creerMaintenance(client.id, `statut ${compte} ${statut}`);
           await ok(rattacher(contrat.id, maintenance.id));
+          await ok(appeler('patch', `/contrats-maintenance/${maintenance.id}/statut`, { statut: 'TERMINE', motif: 'TEST clôture du contrat de maintenance avant celle du contrat récurrent' }));
           const maintenanceAvant = json(await ligneMaintenance(maintenance.id));
+          assert.deepEqual([maintenanceAvant.statut, maintenanceAvant.contratRecurrentId], ['TERMINE', contrat.id], `${compte} ${statut} : contrat de maintenance terminé, toujours rattaché`);
           const avant = await ficheContrat(contrat.id);
-          assert.deepEqual(avant.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'ACTIF' }, `${compte} ${statut} : fiche lue avant, contrat de maintenance compris`);
+          assert.deepEqual(avant.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'TERMINE' }, `${compte} ${statut} : fiche lue avant, contrat de maintenance compris`);
           const motif = `TEST ${action} par ${compte}`;
           const { res, tables, nouvelles } = await ecritureAdmise(() => changerStatut(contrat.id, { statut, motif: ` ${motif} ` }, auth), 200, `${compte} : ${statut}`);
           assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${compte} ${statut} : seuls le contrat et son journal sont écrits`);
           assert.equal(res.body.statut, statut);
-          assert.deepEqual(res.body.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'ACTIF' }, `${compte} ${statut} : le contrat de maintenance reste rattaché et actif`);
+          assert.equal((await ligneContrat(contrat.id)).statut, statut, `${compte} ${statut} : statut relu en base`);
+          assert.deepEqual(res.body.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'TERMINE' }, `${compte} ${statut} : le contrat de maintenance reste rattaché et terminé`);
           assert.deepEqual(json(await ligneMaintenance(maintenance.id)), maintenanceAvant, `${compte} ${statut} : contrat de maintenance inchangé`);
           assert.equal(nouvelles.length, 1, `${compte} ${statut} : une seule entrée, aucune au journal du contrat de maintenance`);
           assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(contrat.id, action, auteur, avant, res.body, motif), `${compte} ${statut} : entrée`);
         }
+      }
+    });
+
+    // Lot K-1a-3 (#710, N1 ; consigne des tests de K-1a-3, point 2 ; choix par défaut, le plus restrictif, à confirmer) : un
+    // contrat de maintenance actif ou suspendu rattaché ne pourrait plus être détaché d'un contrat récurrent terminal, ni
+    // rattaché à un autre ; la clôture et l'annulation attendent qu'il soit détaché ou clôturé. Écarte : un refus limité à la
+    // clôture (l'annulation laisserait le même contrat de maintenance bloqué) ; un refus limité au contrat de maintenance
+    // actif (un contrat suspendu se réactive) ; un refus propre à un type de compte ; un refus qui écrirait (statut, lien,
+    // journal) ; une clôture du contrat de maintenance, ou un détachement, faits en cascade au lieu du refus ; un refus qui
+    // persisterait après le détachement ou la clôture du contrat de maintenance ; un détachement implicite à la clôture.
+    test('clôture et annulation refusées 409 « Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord. » à chaque compte admis, contrat de maintenance rattaché actif puis suspendu, sans rien écrire ; admises après son détachement ou sa clôture', async () => {
+      const client = await creerClient('maintenance vivante');
+      for (const [compte, auth] of ADMIS()) {
+        for (const statut of ['TERMINE', 'ANNULE']) {
+          const contrat = await creerRecurrent(client.id);
+          const maintenance = await creerMaintenance(client.id, `vivante ${compte} ${statut}`);
+          await ok(rattacher(contrat.id, maintenance.id));
+          await sansEcriture(() => changerStatut(contrat.id, { statut, motif: `TEST ${statut} refusé par ${compte}, contrat de maintenance actif` }, auth), 409, REFUS.maintenanceVivante, `${compte} ${statut}, contrat de maintenance actif`);
+          await ok(appeler('patch', `/contrats-maintenance/${maintenance.id}/statut`, { statut: 'SUSPENDU', motif: 'TEST suspension du contrat de maintenance' }));
+          await sansEcriture(() => changerStatut(contrat.id, { statut, motif: `TEST ${statut} refusé par ${compte}, contrat de maintenance suspendu` }, auth), 409, REFUS.maintenanceVivante, `${compte} ${statut}, contrat de maintenance suspendu`);
+          const [recurrent, visites] = [await ligneContrat(contrat.id), await ligneMaintenance(maintenance.id)];
+          assert.deepEqual([recurrent.statut, visites.statut, visites.contratRecurrentId], ['ACTIF', 'SUSPENDU', contrat.id], `${compte} ${statut} : rien n’a bougé`);
+        }
+      }
+      for (const [statut, action] of [['TERMINE', 'CLOTURE'], ['ANNULE', 'ANNULATION']]) {
+        // Détaché (le contrat de maintenance reste actif, libre) : admise, sans toucher au contrat de maintenance.
+        const detache = await creerRecurrent(client.id);
+        const libre = await creerMaintenance(client.id, `détaché avant ${statut}`);
+        await ok(rattacher(detache.id, libre.id));
+        await sansEcriture(() => changerStatut(detache.id, { statut, motif: `TEST ${statut} avant détachement` }), 409, REFUS.maintenanceVivante, `${statut} avant détachement`);
+        await ok(detacher(detache.id));
+        const libreAvant = json(await ligneMaintenance(libre.id));
+        const apresDetachement = await ecritureAdmise(() => changerStatut(detache.id, { statut, motif: `TEST ${statut} après détachement` }), 200, `${statut} après détachement`);
+        assert.deepEqual(apresDetachement.tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${statut} après détachement : tables écrites`);
+        assert.deepEqual([apresDetachement.res.body.statut, apresDetachement.res.body.contratMaintenance], [statut, null], `${statut} après détachement : réponse`);
+        assert.deepEqual(apresDetachement.nouvelles.map((e) => [e.cible, e.action]), [['CONTRAT_RECURRENT', action]], `${statut} après détachement : une seule entrée`);
+        assert.deepEqual(json(await ligneMaintenance(libre.id)), libreAvant, `${statut} après détachement : contrat de maintenance libre inchangé`);
+        assert.equal(libreAvant.statut, 'ACTIF');
+        // Suspendu, puis clôturé : admise, le contrat de maintenance reste rattaché, terminé.
+        const clos = await creerRecurrent(client.id);
+        const suspendu = await creerMaintenance(client.id, `clôturé avant ${statut}`);
+        await ok(rattacher(clos.id, suspendu.id));
+        await ok(appeler('patch', `/contrats-maintenance/${suspendu.id}/statut`, { statut: 'SUSPENDU', motif: 'TEST suspension du contrat de maintenance' }));
+        await sansEcriture(() => changerStatut(clos.id, { statut, motif: `TEST ${statut} avant clôture du contrat de maintenance` }), 409, REFUS.maintenanceVivante, `${statut}, contrat de maintenance suspendu`);
+        await ok(appeler('patch', `/contrats-maintenance/${suspendu.id}/statut`, { statut: 'TERMINE', motif: 'TEST clôture du contrat de maintenance suspendu' }));
+        const apresCloture = await ecritureAdmise(() => changerStatut(clos.id, { statut, motif: `TEST ${statut} après clôture du contrat de maintenance` }), 200, `${statut} après clôture du contrat de maintenance`);
+        assert.deepEqual(apresCloture.tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${statut} après clôture du contrat de maintenance : tables écrites`);
+        assert.deepEqual(apresCloture.res.body.contratMaintenance, { id: suspendu.id, titre: suspendu.titre, statut: 'TERMINE' }, `${statut} : rattaché, terminé`);
+        assert.equal((await ligneMaintenance(suspendu.id)).contratRecurrentId, clos.id, `${statut} : lien gardé`);
+      }
+    });
+
+    // Lot K-1a-3 (#710, N1) : un contrat de maintenance annulé avec son devis ne se modifie plus et ne se détache pas
+    // (déclencheur contrat_annule_fige) ; il reste rattaché comme historique et ne bloque pas. Écarte : un refus étendu au
+    // contrat de maintenance annulé (le contrat récurrent resterait bloqué pour toujours) ; une écriture du contrat de
+    // maintenance annulé (lien retiré, ou 500 du déclencheur) ; une seconde entrée.
+    test('clôture et annulation admises avec un contrat de maintenance rattaché puis annulé avec son devis : 200, il reste rattaché, annulé et inchangé, une seule entrée', async () => {
+      for (const [statut, action] of [['TERMINE', 'CLOTURE'], ['ANNULE', 'ANNULATION']]) {
+        const annule = await maintenanceDeDevis(`annulé puis ${statut}`);
+        const contrat = await creerRecurrent(annule.client.id);
+        await ok(rattacher(contrat.id, annule.maintenance.id));
+        await ok(appeler('post', `/devis/${annule.devis.id}/annulation`, { motif: 'TEST annulation du devis d’un contrat rattaché' }));
+        const maintenanceAvant = json(await ligneMaintenance(annule.maintenance.id));
+        assert.deepEqual([maintenanceAvant.statut, maintenanceAvant.contratRecurrentId], ['ANNULE', contrat.id], `${statut} : contrat de maintenance annulé, toujours rattaché`);
+        const avant = await ficheContrat(contrat.id);
+        const motif = `TEST ${action} avec un contrat de maintenance annulé avec son devis`;
+        const { res, tables, nouvelles } = await ecritureAdmise(() => changerStatut(contrat.id, { statut, motif }, comptes.AT.auth), 200, `${statut} avec un contrat de maintenance annulé`);
+        assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${statut} : seuls le contrat et son journal sont écrits`);
+        assert.equal(res.body.statut, statut);
+        assert.deepEqual(res.body.contratMaintenance, { id: annule.maintenance.id, titre: annule.maintenance.titre, statut: 'ANNULE' }, `${statut} : rattaché, annulé`);
+        assert.deepEqual(json(await ligneMaintenance(annule.maintenance.id)), maintenanceAvant, `${statut} : contrat de maintenance inchangé`);
+        assert.equal(nouvelles.length, 1, `${statut} : une seule entrée`);
+        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(contrat.id, action, comptes.AT, avant, res.body, motif), `${statut} : entrée`);
       }
     });
 
@@ -886,11 +976,16 @@ if (!TEST_DATABASE_URL) {
       await sansEcriture(() => appeler('post', `/contrats-recurrents/${seul.id}/detachement`, {}), 400, REFUS.motif, 'motif absent');
       await sansEcriture(() => detacher(randomUUID()), 404, REFUS.introuvable, 'contrat récurrent inexistant');
       await sansEcriture(() => detacher(seul.id), 409, REFUS.aucunRattache, 'rien de rattaché');
+      // Contrat récurrent terminé ou annulé : depuis le lot K-1a-3 (#710, N1), il ne se ferme qu'une fois son contrat de
+      // maintenance clôturé ou détaché ; clôturé ici, il reste rattaché, et le détachement est refusé (contrat terminal).
       for (const statut of ['TERMINE', 'ANNULE']) {
         const ferme = await creerRecurrent(client.id);
-        await ok(rattacher(ferme.id, (await creerMaintenance(client.id, `détachement ${statut}`)).id));
+        const visites = await creerMaintenance(client.id, `détachement ${statut}`);
+        await ok(rattacher(ferme.id, visites.id));
+        await ok(appeler('patch', `/contrats-maintenance/${visites.id}/statut`, { statut: 'TERMINE', motif: 'TEST clôture du contrat de maintenance' }));
         await ok(changerStatut(ferme.id, { statut, motif: `TEST passage à ${statut}` }));
         await sansEcriture(() => detacher(ferme.id), 409, REFUS.terminal, `contrat récurrent ${statut}`);
+        assert.equal((await ligneMaintenance(visites.id)).contratRecurrentId, ferme.id, `contrat récurrent ${statut} : le contrat de maintenance clôturé reste rattaché`);
       }
       // Contrat de maintenance rattaché, puis annulé avec son devis : il reste rattaché, figé.
       const annule = await maintenanceDeDevis('annulé après rattachement');
@@ -998,6 +1093,98 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(trie(resultats.map((r) => r.status)), [200, 409], `statut, tour ${tour} : ${resultats.map((r) => `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`).join(' / ')}`);
         assert.equal(resultats.find((r) => r.status === 409).body.error, REFUS.statutTerminal, `statut, tour ${tour} : refus du perdant`);
         assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 1, `statut, tour ${tour} : une seule entrée`);
+      }
+    });
+
+    // Lot K-1a-3 (#710, N1 ; consigne des tests de K-1a-3, point 2 : « concurrence avec une clôture du contrat de maintenance
+    // si utile ») : le statut du contrat de maintenance est relu sous son verrou, pris après celui du contrat récurrent, et
+    // la jointure du contrat de maintenance est lue sous le verrou du contrat récurrent, que le détachement prend aussi. Une
+    // transaction de test tient une ligne (FOR UPDATE) ; les requêtes partent l'une après l'autre, chacune attendant ce verrou
+    // avant que la suivante parte (pg_blocking_pids), et sont servies dans leur ordre de départ (file d'attente du verrou de
+    // ligne de PostgreSQL) ; la transaction de test est validée sans rien changer. Écarte : un statut du contrat de
+    // maintenance lu avant son verrou, dans la jointure de la fiche (la clôture du contrat récurrent, partie après celle du
+    // contrat de maintenance et servie après elle, serait refusée sur un « actif » périmé) ; un verrou du contrat de
+    // maintenance absent (la clôture du contrat récurrent n'attendrait pas) ; un contrat de maintenance lu avant le verrou du
+    // contrat récurrent (la clôture servie après un détachement le verrait encore rattaché) ; un 500 ; un contrat récurrent
+    // terminal avec un contrat de maintenance encore actif ou suspendu rattaché.
+    const enFile = async (table, idTenu, lanceurs) => {
+      const reponses = [];
+      await prisma.$transaction(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+        await tx.$queryRawUnsafe(`SELECT "id" FROM "${table}" WHERE "id" = $1 FOR UPDATE`, idTenu);
+        for (const [rang, lancer] of lanceurs.entries()) {
+          reponses.push(lancer().then((r) => r));
+          let enAttente = 0;
+          for (let tour = 0; tour < 300 && enAttente < rang + 1; tour += 1) {
+            enAttente = (await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND pid <> ${pid}::int AND cardinality(pg_blocking_pids(pid)) > 0`)[0].n;
+            if (enAttente < rang + 1) await new Promise((r) => setTimeout(r, 20));
+          }
+          assert.equal(enAttente, rang + 1, `requête ${rang + 1} : elle attend la ligne tenue, derrière les précédentes`);
+        }
+      }, { timeout: 30_000, maxWait: 10_000 });
+      return Promise.all(reponses);
+    };
+    const resume = (reponses) => reponses.map((r) => `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`).join(' / ');
+    test('concurrence : la clôture du contrat récurrent servie après celle du contrat de maintenance passe (statut relu sous son verrou), servie avant elle est refusée ; servie après un détachement elle passe, avant lui elle est refusée ; jamais un contrat récurrent terminé avec un contrat de maintenance actif rattaché', async () => {
+      const client = await creerClient('concurrence maintenance');
+      const clotureMaintenance = (id) => appeler('patch', `/contrats-maintenance/${id}/statut`, { statut: 'TERMINE', motif: 'TEST clôture concurrente du contrat de maintenance' });
+      for (let tour = 1; tour <= 2; tour += 1) {
+        // Le contrat de maintenance est clôturé d'abord : la clôture du contrat récurrent, servie ensuite, passe.
+        const contrat = await creerRecurrent(client.id);
+        const maintenance = await creerMaintenance(client.id, `concurrence ${tour} a`);
+        await ok(rattacher(contrat.id, maintenance.id));
+        let journalAvant = await prisma.journalSaisieChantier.count();
+        let [deLaMaintenance, duRecurrent] = await enFile('ContratMaintenance', maintenance.id, [
+          () => clotureMaintenance(maintenance.id),
+          () => changerStatut(contrat.id, { statut: 'TERMINE', motif: `TEST clôture servie après celle du contrat de maintenance ${tour}` }),
+        ]);
+        assert.deepEqual([deLaMaintenance.status, duRecurrent.status], [200, 200], `tour ${tour}, contrat de maintenance d’abord : ${resume([deLaMaintenance, duRecurrent])}`);
+        assert.deepEqual(duRecurrent.body.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'TERMINE' }, `tour ${tour} : la clôture a relu le contrat de maintenance terminé`);
+        assert.deepEqual([(await ligneContrat(contrat.id)).statut, (await ligneMaintenance(maintenance.id)).statut, (await ligneMaintenance(maintenance.id)).contratRecurrentId], ['TERMINE', 'TERMINE', contrat.id], `tour ${tour} : état final`);
+        assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 2, `tour ${tour} : une entrée de chaque côté`);
+        // La clôture du contrat récurrent est servie d'abord : refusée, le contrat de maintenance actif étant rattaché ; la
+        // clôture du contrat de maintenance passe ensuite, puis celle du contrat récurrent.
+        const second = await creerRecurrent(client.id);
+        const visites = await creerMaintenance(client.id, `concurrence ${tour} b`);
+        await ok(rattacher(second.id, visites.id));
+        journalAvant = await prisma.journalSaisieChantier.count();
+        [duRecurrent, deLaMaintenance] = await enFile('ContratMaintenance', visites.id, [
+          () => changerStatut(second.id, { statut: 'TERMINE', motif: `TEST clôture servie avant celle du contrat de maintenance ${tour}` }),
+          () => clotureMaintenance(visites.id),
+        ]);
+        assert.deepEqual([duRecurrent.status, deLaMaintenance.status], [409, 200], `tour ${tour}, contrat récurrent d’abord : ${resume([duRecurrent, deLaMaintenance])}`);
+        assert.equal(duRecurrent.body.error, REFUS.maintenanceVivante, `tour ${tour} : refus du contrat récurrent`);
+        assert.deepEqual([(await ligneContrat(second.id)).statut, (await ligneMaintenance(visites.id)).statut], ['ACTIF', 'TERMINE'], `tour ${tour} : contrat récurrent resté actif`);
+        assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 1, `tour ${tour} : seule l’entrée du contrat de maintenance`);
+        await ok(changerStatut(second.id, { statut: 'TERMINE', motif: `TEST clôture après celle du contrat de maintenance ${tour}` }));
+      }
+      for (let tour = 1; tour <= 2; tour += 1) {
+        // Détachement servi d'abord : la clôture, servie ensuite, relit le contrat sans contrat de maintenance et passe.
+        const contrat = await creerRecurrent(client.id);
+        const maintenance = await creerMaintenance(client.id, `concurrence détachement ${tour} a`);
+        await ok(rattacher(contrat.id, maintenance.id));
+        let journalAvant = await prisma.journalSaisieChantier.count();
+        let [detachement, cloture] = await enFile('ContratRecurrent', contrat.id, [
+          () => detacher(contrat.id, `TEST détachement concurrent ${tour}`),
+          () => changerStatut(contrat.id, { statut: 'TERMINE', motif: `TEST clôture servie après le détachement ${tour}` }),
+        ]);
+        assert.deepEqual([detachement.status, cloture.status], [200, 200], `tour ${tour}, détachement d’abord : ${resume([detachement, cloture])}`);
+        assert.equal(cloture.body.contratMaintenance, null, `tour ${tour} : la clôture a relu le contrat sans contrat de maintenance`);
+        assert.deepEqual([(await ligneContrat(contrat.id)).statut, (await ligneMaintenance(maintenance.id)).contratRecurrentId, (await ligneMaintenance(maintenance.id)).statut], ['TERMINE', null, 'ACTIF'], `tour ${tour} : état final`);
+        assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 3, `tour ${tour} : deux entrées du détachement, une de la clôture`);
+        // Clôture servie d'abord : refusée ; le détachement passe ensuite.
+        const second = await creerRecurrent(client.id);
+        const visites = await creerMaintenance(client.id, `concurrence détachement ${tour} b`);
+        await ok(rattacher(second.id, visites.id));
+        journalAvant = await prisma.journalSaisieChantier.count();
+        [cloture, detachement] = await enFile('ContratRecurrent', second.id, [
+          () => changerStatut(second.id, { statut: 'TERMINE', motif: `TEST clôture servie avant le détachement ${tour}` }),
+          () => detacher(second.id, `TEST détachement servi après la clôture ${tour}`),
+        ]);
+        assert.deepEqual([cloture.status, detachement.status], [409, 200], `tour ${tour}, clôture d’abord : ${resume([cloture, detachement])}`);
+        assert.equal(cloture.body.error, REFUS.maintenanceVivante, `tour ${tour} : refus de la clôture`);
+        assert.deepEqual([(await ligneContrat(second.id)).statut, (await ligneMaintenance(visites.id)).contratRecurrentId], ['ACTIF', null], `tour ${tour} : contrat actif, contrat de maintenance détaché`);
+        assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 2, `tour ${tour} : seules les entrées du détachement`);
       }
     });
 

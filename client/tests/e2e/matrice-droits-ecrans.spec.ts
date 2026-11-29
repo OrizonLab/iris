@@ -142,10 +142,15 @@ async function preparer(appel: Appel, creerClient: (libelle: string) => Promise<
   const devisSigne = await appel('post', '/devis', { clientId: client.id, objet: objets.signe, lignes: lignesDevis });
   await appel('put', `/devis/${devisSigne.id}/statut`, { statut: 'ENVOYE' });
   await appel('post', `/devis/${devisSigne.id}/signature`, { signataire: 'Client E2E', confirme: true });
+  // Lot (k), sous-lot K-1a-3 : un contrat récurrent du client, cible de la route /contrats-recurrents/:id (choix par défaut
+  // du rédacteur des tests : sans ligne de prix, aucun montant n'étant lu par la matrice).
+  const contratRecurrent = await appel('post', '/contrats-recurrents', {
+    clientId: client.id, type: 'ABONNEMENT', libelle: `Écrans contrat récurrent ${s}`, dateDebut: dateDuJour(), periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null,
+  }) as { id: string };
   return {
     comptes,
     ids: {
-      client: client.id, planifiee: planifiee.id, terminee: terminee.id,
+      client: client.id, planifiee: planifiee.id, terminee: terminee.id, contratRecurrent: contratRecurrent.id,
       chantiers: { 'chantier-en-cours': enCours.chantier.id, 'chantier-termine': termine.chantier.id, 'chantier-titulaire-dc': titulaireDc.chantier.id, 'chantier-titulaire-tech': titulaireTech.chantier.id, 'chantier-annule': annule.chantier.id },
     },
     objets,
@@ -211,6 +216,7 @@ async function parcourir(cle: string, contexte: string, jeu: JeuDeDonnees, conne
     '/chantiers/:id': [`/chantiers/${jeu.ids.chantiers['chantier-en-cours']}`, 'chantier-en-cours'],
     '/interventions/:id': [`/interventions/${jeu.ids.planifiee}`, 'intervention-planifiee'],
     '/clients/:id': [`/clients/${jeu.ids.client}`, 'client'],
+    '/contrats-recurrents/:id': [`/contrats-recurrents/${jeu.ids.contratRecurrent}`, 'contrat-recurrent'],
   };
   for (const route of privees) {
     if (selection && !selection.routes.includes(route)) continue;
@@ -418,7 +424,9 @@ test.describe('Matrice des droits à l’écran (lot D1a-6)', () => {
   // section Facturation entre au menu, réduite à « Factures », et la route /factures s'ouvre ; l'écran des factures garde
   // « Actualiser » et « Nouvelle facture », sans « Export comptable » (point 36). Prêt à facturer, Règlements, Mentions & CGV et
   // Plan comptable restent redirigés.
-  test('assistante technique : ecrans-AT.txt est ecrans-CT.txt, sauf la liste fermée des écarts (menu sans Pilotage, avec la Facturation réduite aux factures, statistiques fermées, affaires de toute la société avec les boutons du conducteur titulaire, sans « Clôturer » ni filtres de rentabilité ; devis et contrats comme l’administration, sans acompte ni annulation ; factures sans export comptable ; onglet Chantiers par défaut)', () => {
+  // Lot (k), sous-lot K-1a-3 (cadrage, « Navigation » ; réponse « 10.A » de Nelson du 28-11-2026) : le registre des contrats
+  // récurrents s'ouvre, menu « Interventions › Contrats récurrents », liste et fiche, comme à l'administration.
+  test('assistante technique : ecrans-AT.txt est ecrans-CT.txt, sauf la liste fermée des écarts (menu sans Pilotage, avec la Facturation réduite aux factures, statistiques fermées, affaires de toute la société avec les boutons du conducteur titulaire, sans « Clôturer » ni filtres de rentabilité ; devis et contrats comme l’administration, sans acompte ni annulation ; factures sans export comptable ; onglet Chantiers par défaut ; contrats récurrents ouverts)', () => {
     const parCle = (cle: string) => new Map(lireReference(`ecrans-${cle}.txt`).map((ligne) => {
       const champs = ligne.split(SEPARATEUR);
       expect(champs[0], ligne).toBe(cle);
@@ -459,6 +467,9 @@ test.describe('Matrice des droits à l’écran (lot D1a-6)', () => {
       // AT-3 : factures ouvertes (menu et route) ; l'écran d'AD sans « Export comptable » (point 36).
       [cle('route /factures', '—', 'défaut')]: () => 'menu « Facturation › Factures » ; accessible',
       [cle('factures', 'hors lignes', 'défaut')]: () => sansBoutons(['Export comptable'])(ad.get(cle('factures', 'hors lignes', 'défaut'))!),
+      // Lot K-1a-3 (réponse « 10.A » du 28-11-2026) : registre des contrats récurrents ouvert (menu, liste et fiche).
+      [cle('route /contrats-recurrents', '—', 'défaut')]: () => 'menu « Interventions › Contrats récurrents » ; accessible',
+      [cle('route /contrats-recurrents/:id', 'contrat-recurrent', 'défaut')]: () => 'hors menu ; accessible',
     };
     // Lignes des devis, que le conducteur n'a pas (écran redirigé) : celles d'AD, sans l'acompte ni l'annulation.
     const LIGNES_DEVIS: Record<string, string> = Object.fromEntries(['devis-brouillon', 'devis-signe'].map((cible) => [
@@ -505,13 +516,33 @@ test.describe('Matrice des droits à l’écran (lot D1a-6)', () => {
     expect(at.get(cle('fiche intervention', 'intervention-terminee', 'défaut'))).toContain('Marquer « à suivre »');
     // Fermés : catalogue, performances, mes commerciaux, Société, API, prêt à facturer, règlements, mentions et plan comptable
     // (redirigés vers l'accueil) ; les devis et les contrats s'ouvrent avec AT-2a, les factures avec AT-3.
-    for (const route of ['/devis', '/contrats-maintenance', '/factures']) expect(at.get(cle(`route ${route}`, '—', 'défaut')), route).toMatch(/^menu « .* » ; accessible$/);
+    for (const route of ['/devis', '/contrats-maintenance', '/factures', '/contrats-recurrents']) expect(at.get(cle(`route ${route}`, '—', 'défaut')), route).toMatch(/^menu « .* » ; accessible$/);
     for (const route of ['/catalogue', '/performances', '/commerciaux', '/societe', '/administration/api', '/prete-a-facturer', '/reglements', '/mentions-legales', '/comptabilite']) {
       expect(at.get(cle(`route ${route}`, '—', 'défaut')), route).toBe('hors menu ; redirigée vers /');
     }
     // AT-3 : l'écran des factures, sans l'export comptable que l'administration a (témoin).
     expect(at.get(cle('factures', 'hors lignes', 'défaut'))).toBe('titre « Factures » ; boutons : Actualiser, Nouvelle facture');
     expect(ad.get(cle('factures', 'hors lignes', 'défaut')), 'témoin : l’administration a l’export').toContain('Export comptable');
+  });
+
+  // Lot (k), sous-lot K-1a-3 (cadrage, « Navigation » : « route /contrats-recurrents (liste) et /contrats-recurrents/:id
+  // (fiche), PrivateRoute sur la même liste de rôles » que le menu ; réponse « 10.A » de Nelson du 28-11-2026 ; consigne des
+  // tests de K-1a-3, point 2). Lu dans les onze références, type par type, attendus écrits ici à part : l'administration
+  // (super administrateur, administrateur, directeur) et l'assistante technique ont l'entrée du menu et les deux routes ; les
+  // sept autres types n'ont pas l'entrée et sont ramenés à l'accueil, sur la liste comme sur la fiche d'un contrat existant.
+  test('registre des contrats récurrents : menu « Interventions › Contrats récurrents », liste et fiche accessibles à l’administration et à l’assistante technique ; hors menu et redirigées vers l’accueil pour les sept autres types', () => {
+    const OUVERTS = ['SA', 'AD', 'DIR', 'AT'];
+    for (const type of TYPES) {
+      const lignes = new Map(lireReference(`ecrans-${type.cle}.txt`).map((ligne) => {
+        const champs = ligne.split(SEPARATEUR);
+        return [champs.slice(1, 4).join(SEPARATEUR), champs.slice(4).join(SEPARATEUR)] as const;
+      }));
+      const ouvert = OUVERTS.includes(type.cle);
+      expect(lignes.get(['route /contrats-recurrents', '—', 'défaut'].join(SEPARATEUR)), `${type.cle} : liste`)
+        .toBe(ouvert ? 'menu « Interventions › Contrats récurrents » ; accessible' : 'hors menu ; redirigée vers /');
+      expect(lignes.get(['route /contrats-recurrents/:id', 'contrat-recurrent', 'défaut'].join(SEPARATEUR)), `${type.cle} : fiche`)
+        .toBe(ouvert ? 'hors menu ; accessible' : 'hors menu ; redirigée vers /');
+    }
   });
 
   // Témoins de la garde « aucun montant » (cadrage §5, T3 du contrôle) : un par branche, que lui seul déclenche ; les

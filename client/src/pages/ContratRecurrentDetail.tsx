@@ -81,8 +81,8 @@ export default function ContratRecurrentDetail() {
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
       aide={dialogue === 'TERMINE'
-        ? 'Le contrat passera « Terminé » et ne se modifiera plus. Toutes ses lignes doivent avoir une date de fin.'
-        : 'Le contrat passera « Annulé » et ne se modifiera plus.'}
+        ? 'Le contrat passera « Terminé » et ne se modifiera plus. Toutes ses lignes doivent avoir une date de fin, et un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
+        : 'Le contrat passera « Annulé » et ne se modifiera plus. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'}
       libelleConfirmer={dialogue === 'TERMINE' ? 'Clôturer le contrat' : 'Annuler le contrat'}
       libelleEnvoi="Enregistrement…" libelleFermer="Fermer" echecParDefaut="Changement de statut impossible."
       envoyer={(motif) => apiFetch(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/statut`, { method: 'PATCH', body: JSON.stringify({ statut: dialogue, motif }) })}
