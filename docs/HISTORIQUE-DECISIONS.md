@@ -8401,6 +8401,71 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Notes de l'audit de #709 versées par cette PR documentaire** : N4 de l'audit des droits et N5 du contrôle de cohérence (passation : création hors devis d'un contrat de maintenance, désormais ouverte à l'assistante technique, aux l. 78, 712 et 1598 environ ; « registre des abonnements » harmonisé en « registre des contrats récurrents » pour K-1a, par une note dans la passation et dans la proposition du lot (k) ; notes de suite dans [`MODELE-DONNEES-CIBLE.md`](MODELE-DONNEES-CIBLE.md) et dans la proposition, sections 7.1 et 9 ; trois choix par défaut en section 4 de la passation). La ligne `ASSISTANTE_TECHNIQUE` du modèle des droits était déjà faite par #709.
 - **Notes de l'audit de #708** (commentaire 7242947740, versées ici) : N1 (le reste de NK-09, réécrire une ligne déjà facturée, est déjà exclu par « Lignes d'un contrat actif : oui » : **NK-09 est tenue pour répondue**, lecture retenue, à corriger par Nelson si besoin ; la passation ne la dit plus « en partie » dans ses statuts à jour ; la puce datée du 17:10:22 UTC du point de reprise le dit encore, à sa date, avec un renvoi à l'état à jour) ; N2 (« Prochaine action » citait NK-09 sans « en partie » : alignée sur ce statut) ; N4 (un fragment archivé sans avoir été remplacé, sans dommage : rien à faire).
 
+## Lot du 28-11-2026 (#712)
+
+*Rédigé le 29-11-2026, `main` à `783d2d1`.* Une PR de code fusionnée par Claude Code, par commit de fusion : #712 (`783d2d1`, 28-11-2026 à 22:29:41 UTC ; tête `42b94cb`). **#712 livre le sous-lot K-1a-2 du lot (k) : les lignes de prix des contrats récurrents, côté serveur. Aucun montant calculé (ni total, ni prorata, ni découpage d'un prix annuel, ni échéance, ni facture) et aucune variable d'environnement ; statut : implémenté, non validé pour mise en service ; la fusion ne vaut pas validation comptable.**
+
+### #712, lot (k), sous-lot K-1a-2 : lignes de prix des contrats récurrents (fusion `783d2d1`, tête `42b94cb`, 28-11-2026)
+
+- **Décisions de Nelson appliquées** (corps de la PR ; lectures retenues par Claude Code, à corriger par Nelson si besoin) :
+  - « Lignes d'un contrat actif : oui » (Nelson, 28-11-2026, 16:33:36 UTC, sur le choix présenté : ajouter ou clore une ligne, pas la réécrire) : un changement de prix est une nouvelle ligne ;
+  - 5 bis « A » (16:58:14 UTC) : le prix d'une ligne se saisit par mois ou par an et est stocké tel quel ; le découpage d'un prix annuel et la facture qui rattrape l'écart (dernière de chaque année civile et du contrat, confirmée à 17:10:22 UTC) viendront avec l'échéancier (K-1a-4) ;
+  - 10 « A » : l'administration et l'assistante technique gèrent le registre, lignes comprises ; le technicien jamais ;
+  - « Valeurs non decidees : pas de valeurs par defaut » (16:33:36 UTC) : son extension à la nature, au taux de TVA, à la base du prix et aux dates est une **lecture retenue**, à corriger par Nelson si besoin ;
+  - le tableau `ContratLigne` de `docs/MODELE-DONNEES-CIBLE.md` est une proposition (option A retenue, détail non tranché) ; taux de TVA français seulement (#364).
+- **Ce qui est livré** (corps de la PR) :
+  - **Modèle** (migration `20261128200000_contrats_recurrents_lignes`) : `ContratRecurrentLigne` (ordre, désignation, nature `PRESTATION` ou `ARTICLE`, quantité au millième, prix unitaire HT au centime, base du prix `periodePrix` `MOIS` ou `AN`, taux de TVA, unité facultative, copie du catalogue : référence, famille, identifiant, date de début, date de fin = dernier jour couvert, inclus). CHECK des listes, des bornes (quantité > 0, prix ≥ 0) et des dates (minuit UTC ; fin au plus tôt la veille du début) ; échelles par le type des colonnes, refusées par l'API. Déclencheur `ligne_contrat_recurrent_figee` : une ligne ne s'écrit que sur un contrat actif, ne commence pas avant lui, ne se réécrit pas ; seule sa date de fin se pose, une fois. `figer_contrat_recurrent` est remplacé : la clôture (`TERMINE`) est refusée en base tant qu'une ligne est ouverte.
+  - **API** (`server/src/domaines/contratsRecurrents/lignes.ts`) : lignes facultatives à la création (`POST /api/contrats-recurrents`, champ `lignes`, dans l'entrée `CREATION`) ; ajout motivé (`POST …/:id/lignes`, entrée `AJOUT_LIGNE`) ; clôture motivée (`POST …/:id/lignes/:ligneId/cloture`, entrée `CLOTURE_LIGNE`) ; lignes dans la fiche (`GET …/:id`, par ordre) ; la liste et les entrées de modification, de clôture et d'annulation du contrat ne recopient pas les prix ; clôture du contrat refusée (409, « Clôturez d’abord les lignes du contrat. ») tant qu'une ligne est ouverte ; une modification du contrat (`PATCH …/:id`) qui envoie des lignes est refusée (400) ; ordre automatique sous le verrou du contrat.
+  - **Droits** : garde du registre (administration et assistante technique), en session ; aucune route lue par le technicien n'expose une ligne ni un prix.
+  - **Documentation** : `docs/MODELE-DROITS-COMPTES.md` (lignes de prix), `server/tests/README.md`.
+- **Choix par défaut de la PR** (corps de la PR, « Choix par défaut, à confirmer ») :
+  - quatre d'entre eux ont été **confirmés par Nelson le 29-11-2026** ([Confirmations de Nelson du 29-11-2026](#confirmations-de-nelson-du-29-11-2026-081251-utc-lot-k)) : base du prix en constante ; date de fin = dernier jour couvert, inclus ; clôture du contrat refusée tant qu'une ligne est ouverte (l'annulation reste admise) ; main-d'œuvre du catalogue refusée sur une ligne de contrat ;
+  - **restent à confirmer** (passation, section 4, bloc « Lot (k), K-1a-2 (#712) ») : lignes facultatives à la création, puis ajout motivé ; une ligne ne commence pas avant le contrat et est admise après la fin d'engagement (Q3) ; clôture d'une ligne libre, une fois, sans borne haute (Q4) ; ordre automatique (Q6) ; nature imposée par la famille du catalogue (plus stricte que le devis) ; refus d'une modification du contrat qui envoie des lignes ; aucune borne de la quantité × prix au-delà du plafond des colonnes (à traiter avec l'échéancier ou la facture).
+- **Tests** (`redacteur-tests`) : `server/tests/contrats-recurrents-lignes.test.mjs` (26 tests après les audits : droits, saisie, cas limites, copie du catalogue, création avec lignes et atomicité, ajout, clôture d'une ligne, clôture du contrat, concurrence, lectures, exposition au technicien, contraintes et déclencheurs en base, montants relus en décimal exact ; 44 mutants, 41 tués, les 3 survivants équivalents) ; `contrats-recurrents.test.mjs` (K-1a-1) adapté ; deux routes ajoutées aux matrices de droits, références régénérées. Sur `f7dd930` : suite backend 1 924 sur 1 924 (deux fois par l'auditeur des montants) ; sur `42b94cb` : « CI — synthèse » `success` (backend 1 926 sur 1 926, E2E 380, tous les travaux exécutés et réussis), `routes.mjs --verifier` identique (238 routes). Défaut trouvé par les tests et corrigé : `ContratRecurrentLigne_catalogue_check` admettait une fiche sans famille.
+- **Audits** (commentaires de la PR).
+  - **`controleur-coherence`, mode 1, sur le cadrage : à reprendre** (C1 date de fin, C2 attribution, C3 règle permanente 1, C4 lignes ouvertes d'un contrat clos), puis « prêt à coder » sur la v2.
+  - **`auditeur-montants`, sur `f7dd930` : non fusionnable** (R 0, C 2, T 0, N 9) ; code des montants exact ; C1 (tests de relecture des prix et des contraintes, 8 mutants survivants) et C2 (commentaires) faites par `42b94cb` ; 54 mutants ; suite complète deux fois ; sur `42b94cb` : **fusionnable** (8 mutants tués, fichier du lot 26 sur 26 deux fois).
+  - **`auditeur-droits-securite`, sur `f7dd930` : non fusionnable** (R 0, C 1, T 1, N 2) ; aucune fuite ni écriture non autorisée ; C1 (commentaires des droits) et T1 (concurrence de la clôture d'une ligne) faites par `42b94cb` ; sur `42b94cb` : **fusionnable**.
+  - **`controleur-coherence`, mode 2, sur `42b94cb` : fusionnable** (R 0, C 0, T 0, N 9) ; cadrage v2 et ses sept réponses respectés ; N1 à N3 faites dans le corps de la PR, N4 à N9 versées à [#713](https://github.com/OrizonLab/iris/issues/713).
+  - Fusion sans conflit avec `main` (`6a8e9c4`).
+- **Statut.** **Implémenté**, non validé pour mise en service ; aucun montant n'est calculé. Le lot (k) reste **partiel** : K-1a-1 (#709) et K-1a-2 sont implémentés ; **K-1a-3 (écran du registre) est le prochain lot de code** ; K-1a-4 (échéancier) et K-1b (facture d'une échéance, après QK-01) restent **prévus**.
+
+### Suivis et notes versées (28-11-2026, #712)
+
+- [#713](https://github.com/OrizonLab/iris/issues/713) (`suivi-audit`, ouverte) : notes non bloquantes des audits. Montants : N1 (quantité × prix sans borne au-delà du plafond : condition au cadrage de l'échéancier, chaque montant d'échéance en `Prisma.Decimal` et borné par `PLAFOND_MONTANT`, avec un refus en clair), N4 (déclencheur sans verrou, même constat que N1 des droits : `figer_ligne_contrat_recurrent` lit le contrat sans verrou, `SELECT … FOR SHARE` proposé dans une migration ultérieure avec un test SQL concurrent ; aucune voie de l'API n'est exposée), N5 (une ligne se supprime en base ; à revoir au cadrage de K-1b), N7 (le refus d'un prix au-delà du plafond ne parle que des décimales). Cohérence : N5 (cadrage de l'écran), N6 (cadrage de l'échéancier), N9 (« main-d’œuvre » du code contre « main d’œuvre » du catalogue, à harmoniser à K-1a-3).
+- **Notes versées par cette PR documentaire** (commentaire de l'audit des montants et commentaire du contrôle de cohérence sur [#713](https://github.com/OrizonLab/iris/issues/713), 7246753322) :
+  - **N8 de l'audit des montants** (choix par défaut de #712 en section 4 de la passation, ligne « Contrats » du README) et **N4 du contrôle de cohérence** (Q3, Q4, Q6, nature imposée par la famille du catalogue, refus d'un `PATCH` qui envoie des lignes) : faits en section 4 de la passation, bloc « Lot (k), K-1a-2 (#712) » ; la ligne « Contrats » du README est modifiée par Claude Code dans la même PR (hors du périmètre du documentaliste).
+  - **N2 de l'audit des droits** et **N8 du contrôle de cohérence** : `docs/MODELE-DROITS-COMPTES.md` dit désormais que les lignes saisies à la création entrent dans l'entrée `CREATION`, sans motif ni entrée `AJOUT_LIGNE` ; la règle n'est pas réécrite. Le rappel de `lignes.ts` au point N3 de [#710](https://github.com/OrizonLab/iris/issues/710) (section « Structure » de `server/src/README.md`) reste à Claude Code.
+  - **N7 du contrôle de cohérence** (statuts périmés après #712) : passation (en-tête, points 2 et 3 du point de reprise, sections 2, 3 et 4), `docs/MODELE-DONNEES-CIBLE.md` (« `ContratLigne` … restent **prévus** » ; note sur le nom `ContratRecurrentLigne` et la convention de la date de fin, inclusive), notes de `docs/ABONNEMENTS-LOCATIONS-CIBLE.md` (paragraphe du début et note de la section 9), `README.md` l. 30-31 (« sans ligne de prix » : modifiées par Claude Code dans la même PR).
+  - **Questions reportées** : pour l'échéancier (K-1a-4), sens de `TERMINE` quand une ligne couvre des jours futurs (N6 : question pour Nelson si elle touche les montants), base du prorata d'une année incomplète pour un prix annuel (déjà notée par #708), horizon de l'échéancier d'un contrat sans engagement (déjà noté), condition de l'audit des montants (N1) ; pour l'écran (K-1a-3), [#710](https://github.com/OrizonLab/iris/issues/710) et N5 et N9 de [#713](https://github.com/OrizonLab/iris/issues/713) : passation, section 3, bloc « Lot (k) ».
+- Restent dans [#713](https://github.com/OrizonLab/iris/issues/713), sans action documentaire : N1 de l'audit des droits (ci-dessus, avec N4 des montants), N5 et N7 des montants, N9 de l'audit (corps de la PR, fait).
+
+## Confirmations de Nelson du 29-11-2026 (08:12:51 UTC, lot (k))
+
+*Rédigé le 29-11-2026, `main` à `783d2d1` (après la fusion de #712).* Nelson répond, le 29-11-2026 à 08:12:51 UTC, aux quatre choix par défaut de #712 que Claude Code lui avait présentés le 28-11-2026 à 22:31:33 UTC.
+
+- **Message de Nelson du 29-11-2026 à 08:12:51 UTC, mot pour mot** (message de la session de travail) :
+
+> Date de fin : ok
+> Base du prix : oui
+> Contrat clos : oui
+> Main d'oeuvre du catalogue : refusé sur une ligne de contrat
+
+- **Choix présentés par Claude Code le 28-11-2026 à 22:31:33 UTC** (texte de Claude Code, copié tel quel) :
+
+> **Choix par défaut, à confirmer :**
+> - **Date de fin d'une ligne :** dernier jour couvert, inclus. Une ligne saisie par erreur se retire en mettant sa date de fin la veille de son début.
+> - **Base du prix :** « par mois » ou « par an », écrite dans le code plutôt que réglable par la société.
+> - **Contrat clos :** refusé tant qu'une ligne est ouverte ; l'annulation reste possible.
+> - **Main-d'œuvre du catalogue :** refusée sur une ligne de contrat. Elle a plusieurs prix possibles, et choisir lequel serait une règle de montant non décidée.
+
+- **Lectures retenues par Claude Code, à corriger par Nelson si besoin** : les quatre choix par défaut deviennent des **décisions** :
+  - **Date de fin d'une ligne** (« Date de fin : ok ») : le dernier jour couvert, inclus ; mettre la date de fin la veille du début retire une ligne saisie par erreur.
+  - **Base du prix** (« Base du prix : oui ») : « par mois » ou « par an », écrite dans le code (constante, vérifiée en base) et non réglable par la société ; l'écart à la règle permanente 1 est accepté par Nelson pour cette liste.
+  - **Contrat clos** (« Contrat clos : oui ») : la clôture d'un contrat récurrent est refusée tant qu'une ligne est ouverte ; l'annulation reste possible.
+  - **Main-d'œuvre du catalogue** (« Main d'oeuvre du catalogue : refusé sur une ligne de contrat ») : refusée sur une ligne de contrat ; la raison donnée à Nelson (plusieurs prix possibles, choisir l'un d'eux serait une règle de montant non décidée) est celle du texte ci-dessus.
+- **Ce que ces confirmations ne couvrent pas** : les autres choix par défaut de #712 (lignes facultatives à la création, début et clôture d'une ligne, ordre automatique, nature imposée par la famille du catalogue, refus d'une modification du contrat qui envoie des lignes, aucune borne de la quantité × prix) restent **à confirmer** (passation, section 4, bloc « Lot (k), K-1a-2 (#712) »). Ce message ne donne ni validation comptable ni validation pour mise en service, et ne change en lui-même aucun code, montant ni variable d'environnement.
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
@@ -9126,6 +9191,100 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 > (réponse 13, codée avec K-1a-1, **prévu**)
 
 Les fragments des puces de statut du lot (k) ci-dessus (question prioritaire 8, section 3 bloc « Lot (k) », « Prochaine action ») sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Réponses de Nelson du 28-11-2026 » et « Confirmations de Nelson du 28-11-2026 (17:10:22 UTC, lot (k)) ».
+
+## En-tête de la passation au 28-11-2026 (commit `a794f9d`)
+
+*Archivé le 29-11-2026.* La passation tenait en tête le résumé ci-dessous de l'état de `main`, écrit par la PR documentaire #711 à l'état « au commit `a794f9d` » (fusionnée en `6a8e9c4`, tête `e47693c`) ; la PR documentaire qui consigne #712 le remplace par l'état au commit `783d2d1`. Textes copiés mot pour mot, avec les autres fragments de la passation remplacés par cette PR (ajouts purs non listés : puce « Confirmations de Nelson du 29-11-2026 », entrée #712 des PR fusionnées, puces « Confirmations du 29-11-2026 (08:12:51 UTC) et points reportés aux sous-lots suivants » (section 3) et bloc « Lot (k), K-1a-2 (#712) » (section 4) ; seul le titre du point de reprise change de date, de « (28-11-2026) » à « (29-11-2026) »).
+
+- **Titre du point de reprise** :
+
+> ## Point de reprise (28-11-2026)
+
+- **Ligne « État » (début)** :
+
+> - **État** : `main` au commit `a794f9d` (28-11-2026), après #709 (lot (k), sous-lot K-1a-1, `a794f9d`, tête `99404b8` : registre des contrats récurrents, côté serveur, et création directe d'un contrat de maintenance par l'assistante technique ; **implémenté**, non validé pour mise en service ; [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-709)), fusionnée ; **dernière PR de code fusionnée : #709**. Avant, quatre PR documentaires du 28-11-2026 : #705 (`aa1e4f8`, tête `d976501` : passation après #703), #706 (`9382ddf`, tête `d413e73`), #707 (`8c1e0d7`, tête `8bd4822`) et #708 (`fd143fa`, tête `403863c`), qui consignent les réponses et confirmations de Nelson sur le lot (k), puis `62ef354` (modification du `README.md` par Nelson) ; avant, #703 (lot AG-c, `1f7d201`). #709 ne change aucun calcul de montant (ni ligne de prix, ni échéance, ni facture) ; elle ajoute une migration, huit routes et une garde de droits, et aucune variable d'environnement. **Le lot (k) est partiel** : K-1a-1 est **implémenté** ; K-1a-2 (lignes de prix), K-1a-3 (écran), K-1a-4 (échéancier) et K-1b (facture d'une échéance) sont **prévus** ; la facturation électronique reste **prévue** ; rien n'est validé pour mise en service. L'état précédent de ce point de reprise (écrit « au commit `1f7d201` ») est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-1f7d201) ; ceux d'avant aussi ([`083d318`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-083d318), [`492f75e`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-492f75e), [`5fcdbbe`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et précédents, que ces en-têtes énumèrent).
+
+- **PR ouvertes (vérification)** :
+
+> aucune, hors la PR documentaire de ce point de reprise (vérifié par l'API de GitHub le 28-11-2026, après la fusion de #709)
+
+- **PR ouvertes (statut du lot (k))** :
+
+> le lot (k) est **partiel** : K-1a-1 est **implémenté** par #709 (ci-dessous), le reste est **prévu** (section 2, « Lots décidés hors pilote »)
+
+- **Suivis ouverts (début)** :
+
+> **Suivis ouverts** (la liste à jour est celle des issues ouvertes) : [#683]
+
+- **Statuts des lots fusionnés (liste)** :
+
+> #695, #699, #703) sont tous
+
+- **Statuts des lots fusionnés (montants)** :
+
+> pour #703 : journal de l'annulation par le devis, aucun calcul ; la fusion ne vaut pas validation comptable) ;
+
+- **Statuts des lots fusionnés (PR documentaires)** :
+
+> #694, #697, #698, #701, #702) ne changent
+
+- **« Prochaine action » (début)** :
+
+> **K-1a-2 (lot (k), lignes de prix du contrat récurrent ; avec l'`auditeur-montants`) est le prochain lot de code** (K-1a-1 est **implémenté** par #709 ; NK-10 ; lecture retenue, à corriger par Nelson si besoin ; lot hors pilote ; suites de #709 : [#710](https://github.com/OrizonLab/iris/issues/710) ; détail plus bas)
+
+- **« Prochaine action » (PR ouvertes)** :
+
+> (aucune au 28-11-2026 après la fusion de #709, hors la PR documentaire de ce point de reprise)
+
+- **« Prochaine action » (dernière PR de code)** :
+
+> (dernière PR de code fusionnée : #709 ; aucune PR ouverte)
+
+- **« Prochaine action » (état au 28-11-2026)** :
+
+> (au 28-11-2026, après #709 : le lot (k) est **partiel**, K-1a-1 **implémenté**, le reste **prévu** ; aucune PR ouverte hors la PR documentaire de ce point de reprise)
+
+- **« Prochaine action » (K-1a)** :
+
+> K-1a-1 (registre des contrats récurrents, option A) est **implémenté** par #709 et le reste de K-1a peut être codé ;
+
+- **Question prioritaire 8 (statut)** :
+
+> **partiel** : K-1a-1 **implémenté** par #709, le reste **prévu** ; réponses
+
+- **Question prioritaire 8 (confirmations)** :
+
+> dernière facture de chaque année civile et du contrat pour le rattrapage) ;
+
+- **Paragraphe d'état de `main` (début)** :
+
+> > **État de `main` au commit `a794f9d` (28-11-2026), après la PR [#709](https://github.com/OrizonLab/iris/pull/709).** Depuis le commit `1f7d201` : **#705, passation après #703** (documentaire, `aa1e4f8`, tête `d976501`) ; **#706, #707 et #708, réponses et confirmations de Nelson du 28-11-2026 sur le lot (k)** (documentaires, `9382ddf`, `8c1e0d7` et `fd143fa`) ; `62ef354` (modification du `README.md` par Nelson) ; **#709, lot (k), sous-lot K-1a-1 : registre des contrats récurrents, côté serveur** (`a794f9d`, tête `99404b8`, [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-709)). **Statut** : #705 à #708 ne changent que la documentation (aucune validation pour mise en service) ; #709 est **implémenté**, non validé pour mise en service (aucun montant ne change ; la fusion ne vaut pas validation comptable) ; le lot (k) est **partiel** (K-1a-2, K-1a-3, K-1a-4 et K-1b **prévus**) ; la facturation électronique reste **prévue**. L'état précédent (écrit au commit `1f7d201`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-1f7d201) ; ceux d'avant aussi ([`083d318`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-083d318), [`492f75e`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-492f75e), [`5fcdbbe`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et les en-têtes qu'ils renvoient).
+
+- **Liste des PR (début)** :
+
+> > - Aucune, hors la PR documentaire de cette passation. Les PR #709 (lot (k), K-1a-1, `a794f9d`),
+
+- **Section 2, lot (k) (statut)** :
+
+> **Statut après #709 (28-11-2026).** Le lot (k) est **partiel**, hors pilote : **K-1a-1 est implémenté** par #709 ([historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-709) ; registre des contrats récurrents côté serveur, création directe d'un contrat de maintenance par l'assistante technique ; non validé pour mise en service, aucun montant) ; K-1a-2 (lignes de prix), K-1a-3 (écran), K-1a-4 (échéancier) et K-1b (facture d'une échéance) sont **prévus** ; K-2 à K-9 restent **prévus**. Prochain lot de code : K-1a-2.
+
+- **Section 2, lot (k) (suites)** :
+
+> désigne, pour K-1a, ce même registre des contrats récurrents (le mot « abonnement » reste le type `ABONNEMENT` d'un contrat récurrent). Suites : [#710](https://github.com/OrizonLab/iris/issues/710).
+
+- **Section 3, bloc « Lot (k) » (statut)** :
+
+> lot **partiel** : K-1a-1 **implémenté** par #709, le reste **prévu** ;
+
+- **Section 3, bloc « Lot (k) » (« Après #709 »)** :
+
+> - **Après #709** : le lot (k) est **partiel**, hors pilote : **K-1a-1 est implémenté** (registre des contrats récurrents, côté serveur ; non validé pour mise en service) ; K-1a-2, K-1a-3, K-1a-4 et K-1b sont **prévus** ; rien n'est validé pour mise en service ; **K-1a-2 est le prochain lot de code** ;
+
+- **`docs/MODELE-DONNEES-CIBLE.md`, note de suite du 28-11-2026 (#709), fin** :
+
+> `ContratLigne`, `RevisionContrat` et `EcheanceContrat` restent **prévus**. Le nom `ContratRecurrent` remplace `Contrat` dans le code.*
+
+Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Réponses de Nelson du 28-11-2026 », « Confirmations de Nelson du 28-11-2026 (17:10:22 UTC, lot (k)) » et « Confirmations de Nelson du 29-11-2026 (08:12:51 UTC, lot (k)) ».
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
