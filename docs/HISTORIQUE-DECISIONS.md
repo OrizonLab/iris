@@ -9373,7 +9373,7 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 - **Bloc « État de `main` » : renvoi vers l'état précédent** (N1 de l'audit de cette PR) :
 
-> L'état précédent (écrit au commit `a794f9d`) est archivé : [historique](#en-tête-de-la-passation-au-28-11-2026-commit-a794f9d)
+> L'état précédent (écrit au commit `a794f9d`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-a794f9d)
 
 - **Bloc « État de `main` » : date des PR ouvertes** :
 
