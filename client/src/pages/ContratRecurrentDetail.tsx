@@ -6,24 +6,27 @@ import { FormulaireContratRecurrent } from '../components/FormulaireContratRecur
 import { LignesContratRecurrent } from '../components/LignesContratRecurrent';
 import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecurrent';
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
+import { EcheancierContrat } from '../components/EcheancierContrat';
 import {
   contratActif, jourDe, libelleEngagement, libellePeriodicite, libelleReconduction, LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE,
-  type ContratRecurrent, type EntreeJournalContrat,
+  type ContratRecurrent, type Echeancier, type EntreeJournalContrat,
 } from '../lib/contratsRecurrents';
 
 // ---------------------------------------------------------------------------
-// Fiche d'un contrat récurrent (lot (k), écran K-1a-3) : options en français, lignes de prix, contrat de
-// maintenance rattaché, historique. Sur un contrat actif : modifier les options, clôturer, annuler, rattacher ou
+// Fiche d'un contrat récurrent (lot (k), écran K-1a-3) : options en français, lignes de prix, échéancier de
+// facturation prévisionnel (K-1a-4, calculé par le serveur), contrat de maintenance rattaché, historique. Sur un contrat actif : modifier les options, clôturer, annuler, rattacher ou
 // détacher un contrat de maintenance, ajouter ou clôturer une ligne, chacun avec un motif. Les règles (clôture
-// refusée tant qu'une ligne est ouverte ou qu'un contrat de maintenance vivant est rattaché, etc.) restent celles
-// du serveur : l'écran affiche son refus. Après chaque écriture, la fiche et l'historique sont relus (seule la
-// fiche porte les lignes).
+// refusée tant qu'il reste à facturer ou qu'un contrat de maintenance vivant est rattaché, etc.) restent celles
+// du serveur : l'écran affiche son refus. Après chaque écriture, la fiche, l'échéancier et l'historique sont relus
+// (seule la fiche porte les lignes).
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
   const [contrat, setContrat] = useState<ContratRecurrent | null>(null);
   const [journal, setJournal] = useState<EntreeJournalContrat[]>([]);
   const [erreurJournal, setErreurJournal] = useState('');
+  const [echeancier, setEcheancier] = useState<Echeancier | null>(null);
+  const [erreurEcheancier, setErreurEcheancier] = useState('');
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(true);
   const [edition, setEdition] = useState(false);
@@ -31,9 +34,10 @@ export default function ContratRecurrentDetail() {
 
   const charger = useCallback(async () => {
     try {
-      const [reponseFiche, reponseJournal] = await Promise.all([
+      const [reponseFiche, reponseJournal, reponseEcheancier] = await Promise.all([
         apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}`),
         apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}/journal-saisies`),
+        apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}/echeancier`),
       ]);
       const fiche = await reponseFiche.json().catch(() => null);
       if (!reponseFiche.ok) throw new Error(fiche?.error || 'Lecture du contrat récurrent impossible.');
@@ -41,6 +45,9 @@ export default function ContratRecurrentDetail() {
       setContrat(fiche as ContratRecurrent);
       setJournal(reponseJournal.ok ? entrees as EntreeJournalContrat[] : []);
       setErreurJournal(reponseJournal.ok ? '' : (entrees?.error || 'Lecture de l’historique impossible.'));
+      const calcul = await reponseEcheancier.json().catch(() => null);
+      setEcheancier(reponseEcheancier.ok ? calcul as Echeancier : null);
+      setErreurEcheancier(reponseEcheancier.ok ? '' : (calcul?.error || 'Calcul de l’échéancier impossible.'));
       setErreur('');
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Lecture du contrat récurrent impossible.');
@@ -77,13 +84,15 @@ export default function ContratRecurrentDetail() {
       </div>}
     </section>
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
-    <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()} />
+    <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
+      aujourdhui={echeancier?.aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} />
+    <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
       aide={dialogue === 'TERMINE'
-        ? 'Le contrat passera « Terminé » et ne se modifiera plus. Toutes ses lignes doivent avoir une date de fin, et un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
+        ? 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, déjà atteinte. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : 'Le contrat passera « Annulé » et ne se modifiera plus. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'}
       libelleConfirmer={dialogue === 'TERMINE' ? 'Clôturer le contrat' : 'Annuler le contrat'}
       libelleEnvoi="Enregistrement…" libelleFermer="Fermer" echecParDefaut="Changement de statut impossible."

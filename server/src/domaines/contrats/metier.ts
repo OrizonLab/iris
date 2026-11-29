@@ -1,7 +1,7 @@
 import { Prisma, type ContratMaintenance } from '@prisma/client';
 import type { AuthRequest } from '../../http/auth';
 import { valeurJournal } from '../../commun/journal-administration';
-import { FUSEAU_HORAIRE_PAR_DEFAUT, anneeEntreprise, dateFrancaise, dateIsoStricte } from '../../commun/dates';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, ajouterMoisUTC, anneeEntreprise, dateFrancaise, dateIsoStricte } from '../../commun/dates';
 import { CHANTIER_INTERVENTION_SELECT, auteurJournalSav, journaliserIntervention, prochaineReferenceIntervention } from '../interventions/metier';
 
 // `req` null : écriture de la génération automatique des visites (lot pilote 5). ANNULATION :
@@ -75,15 +75,6 @@ export async function creerContratMaintenance(
 // relire le statut : aucune création ou modification ne peut contourner une clôture.
 export async function verrouillerContratMaintenance(tx: Prisma.TransactionClient, contratId: string) {
   await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "ContratMaintenance" WHERE "id" = ${contratId} FOR UPDATE`);
-}
-
-function ajouterMoisUTC(date: Date, nombreDeMois: number): Date {
-  // On conserve le jour d'échéance autant que le mois cible le permet (31 janvier → 28 février).
-  const jour = date.getUTCDate();
-  const cible = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + nombreDeMois, 1));
-  const dernierJour = new Date(Date.UTC(cible.getUTCFullYear(), cible.getUTCMonth() + 1, 0)).getUTCDate();
-  cible.setUTCDate(Math.min(jour, dernierJour));
-  return cible;
 }
 
 export function echeanceSuivante(dateDebut: Date, echeanceCourante: Date, periodiciteMois: number): Date {

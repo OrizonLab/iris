@@ -101,4 +101,15 @@ export function debutJourCivilEntreprise(jour: string, fuseauHoraire: string): D
   return instant;
 }
 
+// Ajoute un nombre de mois à une date-seule (minuit UTC) en conservant le jour autant que le mois cible le permet
+// (31 janvier → 28 février). Partagé par les échéances des visites d'un contrat de maintenance et par la fin
+// d'engagement d'un contrat récurrent (réponse de Nelson du 29-11-2026 à la question 6, « A » : un seul calcul).
+export function ajouterMoisUTC(date: Date, nombreDeMois: number): Date {
+  const jour = date.getUTCDate();
+  const cible = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + nombreDeMois, 1));
+  const dernierJour = new Date(Date.UTC(cible.getUTCFullYear(), cible.getUTCMonth() + 1, 0)).getUTCDate();
+  cible.setUTCDate(Math.min(jour, dernierJour));
+  return cible;
+}
+
 export const dateFrancaise = (date: Date) => date.toISOString().slice(0, 10).split('-').reverse().join('-');

@@ -66,6 +66,18 @@ export function arrondiCommercialLigneHt(quantite: unknown, prixUnitaireHt: unkn
   return Number((milliemes * centimesPu + 500n) / 1000n) / 100;
 }
 
+// Montant HT au centime d'une ligne de contrat récurrent sur une part de période (lot (k), K-1a-4) : quantité (au
+// millième) × prix unitaire HT (au centime) × fraction exacte numérateur / dénominateur (jours couverts sur jours du
+// mois ou de l'année, ou mois sur 12), calculé d'un seul tenant puis arrondi une seule fois (réponse de Nelson du
+// 29-11-2026 à la question 5, « A » ; question 9, « A » : montant HT de la ligne arrondi au centime). Entiers exacts,
+// moitié vers le haut, comme `arrondiCommercialLigneHt`. Rend des centimes.
+export function centimesProrataLigne(quantite: unknown, prixUnitaireHt: unknown, numerateur: bigint, denominateur: bigint): bigint {
+  if (numerateur < 0n || denominateur <= 0n) throw new FactureInvalideError('Fraction de période invalide.');
+  const produit = entierDecimal(quantite, 3) * entierDecimal(prixUnitaireHt, 2) * numerateur;
+  const diviseur = 1000n * denominateur;
+  return (2n * produit + diviseur) / (2n * diviseur);
+}
+
 export function centimesTtcLigne(totalHt: number, tauxTva: unknown): number {
   const centimesHt = entierDecimal(totalHt, 2);
   const millièmesTaux = entierDecimal(tauxTva, 3);

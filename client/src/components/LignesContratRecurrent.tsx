@@ -28,8 +28,8 @@ async function envoyer(chemin: string, corps: Record<string, unknown>): Promise<
 // clôturant la ligne la veille et en en ajoutant une nouvelle. La date de fin est le dernier jour couvert,
 // inclus ; la veille du début retire une ligne saisie par erreur.
 // ---------------------------------------------------------------------------
-export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifie }: {
-  contratId: string; lignes: LigneContratRecurrent[]; modifiable: boolean; onModifie: () => void;
+export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifie, aujourdhui, contratAnnule = false }: {
+  contratId: string; lignes: LigneContratRecurrent[]; modifiable: boolean; onModifie: () => void; aujourdhui?: string; contratAnnule?: boolean;
 }) {
   const [ajout, setAjout] = useState<LigneSaisie | null>(null);
   const [motifAjout, setMotifAjout] = useState('');
@@ -79,7 +79,7 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
             <td className="py-2 pr-3 whitespace-nowrap">{prixUnitaireLisible(l)}</td>
             <td className="py-2 pr-3 whitespace-nowrap">{tvaLisible(l.tauxTva)}</td>
             <td className="py-2 pr-3 whitespace-nowrap">{jourDe(l.dateDebut)}</td>
-            <td className="py-2 pr-3">{finDeLigne(l)}</td>
+            <td className="py-2 pr-3">{finDeLigne(l, { aujourdhui, contratAnnule })}</td>
             {modifiable && <td className="py-2">{!l.dateFin && <button type="button" className="btn btn-secondary" onClick={() => { setCloture({ ligne: l, dateFin: '', motif: '' }); setErreur(''); }}>Clôturer la ligne</button>}</td>}
           </tr>))}</tbody>
       </table>
