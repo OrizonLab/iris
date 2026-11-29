@@ -5,11 +5,11 @@
 // (User.role est obligatoire en base : seul un stockage local altéré y conduit).
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, Award, BookOpen, Briefcase, Building2, CalendarCheck, CalendarDays, CheckCircle2, Clock, FileText, FolderOpen,
+  Activity, Award, BookOpen, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarRange, CheckCircle2, Clock, FileText, FolderOpen,
   HandCoins, KeyRound, Landmark, LayoutDashboard, PieChart, Receipt, Repeat, ScrollText, Settings, ShoppingCart, TrendingUp, Wrench,
 } from 'lucide-react';
 import {
-  gereLesContrats, gereLesFactures, isAdminRole, isSuperAdminRole, peutAccederAuxDevis, peutConsulterAnnuaire, peutConsulterPlanning, peutOuvrirAdministration, peutVoirInterventions,
+  gereLesContrats, gereLesContratsRecurrents, gereLesFactures, isAdminRole, isSuperAdminRole, peutAccederAuxDevis, peutConsulterAnnuaire, peutConsulterPlanning, peutOuvrirAdministration, peutVoirInterventions,
   peutVoirStatistiques, peutVoirTravaux, roleDuCompte, ROLE_COMMERCIAL, ROLE_TECHNICIEN, type CurrentUser,
 } from './droits';
 
@@ -56,6 +56,9 @@ export function sectionsMenu(user: CurrentUser | null | undefined, planningActif
       // Contrats de maintenance : l'administration et l'assistante technique (même liste que la route,
       // ROLES_CONTRATS ; cf. gereLesContrats).
       { to: '/contrats-maintenance', libelle: 'Contrats de maintenance', icone: Repeat, visible: gereLesContrats(role) },
+      // Contrats récurrents (lot (k), K-1a-3) : l'administration et l'assistante technique (même liste que les routes,
+      // ROLES_CONTRATS_RECURRENTS ; cf. gereLesContratsRecurrents). Pas encore de module activable (NK-26, ouverte).
+      { to: '/contrats-recurrents', libelle: 'Contrats récurrents', icone: CalendarRange, visible: gereLesContratsRecurrents(role) },
     ] },
     { titre: 'Facturation', entrees: [
       { to: '/prete-a-facturer', libelle: 'Prêt à facturer', icone: CheckCircle2, visible: isAdmin },

@@ -483,6 +483,8 @@ const FAMILLES_MONTANT: Record<string, string> = {
   formatEuros: 'forme des documents',
   formatPrix: 'forme des documents',
   formatPrixFacultatif: 'forme des documents',
+  // Lot K-1a-3 : prix unitaire HT d'une ligne de contrat récurrent, suivi de sa base (lib/contratsRecurrents.ts).
+  prixUnitaireLisible: 'centime en devise',
 };
 // Relevé par le parseur TypeScript : seuls les identifiants du code comptent (N9 de la vérification de l'audit de #500).
 // Un commentaire, une chaîne, une expression régulière ou un texte JSX peuvent nommer une famille, ou contenir « /* » et
@@ -614,6 +616,13 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // y devient « 1 235 € » (effet visible déclaré). Lecture écartée : le centime en devise de la marge et des dépenses d'avant
   // le lot (arrondiCentime(…).toLocaleString()).
   ['components/ChantierIndicateurs.tsx', 'euro près'],
+  // Lot (k), sous-lot K-1a-3 (cadrage, « Fiche » : prix HT « 1 234,56 € par an » ; consigne des tests de K-1a-3, point 2) : le
+  // prix unitaire HT d'une ligne de contrat récurrent, affiché tel que saisi, au centime en devise, suivi de sa base (« par
+  // mois », « par an »), par prixUnitaireLisible (enveloppe comptée dans FAMILLES_MONTANT), dans le tableau des lignes de la
+  // fiche (LignesContratRecurrent.tsx) et dans le résumé de l'historique, comme les montants des écrans de gestion (factures,
+  // règlements). Lecture écartée : la forme des documents (aucun PDF du registre).
+  ['lib/contratsRecurrents.ts', 'centime en devise'],
+  ['components/LignesContratRecurrent.tsx', 'centime en devise'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

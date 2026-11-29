@@ -31,6 +31,8 @@ DC | route /clients/:id | client | défaut | hors menu ; redirigée vers /
 DC | route /commerciaux | — | défaut | hors menu ; redirigée vers /
 DC | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 DC | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
+DC | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
+DC | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
 DC | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 DC | route /factures | — | défaut | hors menu ; redirigée vers /
 DC | route /heures | — | défaut | hors menu ; redirigée vers /

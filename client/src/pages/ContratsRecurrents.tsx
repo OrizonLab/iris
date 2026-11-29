@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CalendarRange, FilePlus2 } from 'lucide-react';
+import { apiFetch } from '../api';
+import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
+import {
+  jourDe, libelleEngagement, libellePeriodicite, LIBELLES_STATUT, LIBELLES_TYPE, type ContratRecurrent, type StatutContratRecurrent,
+} from '../lib/contratsRecurrents';
+
+// ---------------------------------------------------------------------------
+// Registre des contrats récurrents (lot (k), écran K-1a-3) : liste dans l'ordre du serveur (les plus récents
+// d'abord), filtre facultatif par statut, réglé au départ sur « Tous les statuts » (choix par défaut, à confirmer),
+// et création. Ouvert à l'administration et à l'assistante technique (route et menu, ROLES_CONTRATS_RECURRENTS).
+// La liste ne porte aucun prix : les lignes se lisent sur la fiche.
+// ---------------------------------------------------------------------------
+export default function ContratsRecurrents() {
+  const navigate = useNavigate();
+  const [contrats, setContrats] = useState<ContratRecurrent[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState('');
+  const [filtre, setFiltre] = useState<StatutContratRecurrent | ''>('');
+  const [formulaireOuvert, setFormulaireOuvert] = useState(false);
+
+  const charger = useCallback(async () => {
+    setChargement(true);
+    try {
+      const reponse = await apiFetch('/contrats-recurrents');
+      const data = await reponse.json().catch(() => null);
+      if (!reponse.ok) throw new Error(data?.error || 'Lecture des contrats récurrents impossible.');
+      setContrats(data as ContratRecurrent[]);
+      setErreur('');
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Lecture des contrats récurrents impossible.');
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+  useEffect(() => { void charger(); }, [charger]);
+
+  const visibles = filtre ? contrats.filter((c) => c.statut === filtre) : contrats;
+
+  return <div className="space-y-6 min-w-0">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div><h1 className="text-2xl font-bold text-gray-900">Contrats récurrents</h1>
+        <p className="text-gray-600">Abonnements et maintenances au forfait : options, lignes de prix et contrat de maintenance (visites) rattaché.</p></div>
+      <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
+    </div>
+    {formulaireOuvert && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(false)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
+    <label className="text-sm text-gray-700 flex items-center gap-2">Statut
+      <select className="form-input w-auto" value={filtre} onChange={(e) => setFiltre(e.target.value as StatutContratRecurrent | '')}>
+        <option value="">Tous les statuts</option>
+        {Object.entries(LIBELLES_STATUT).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+      </select>
+    </label>
+    {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
+    {chargement ? <p className="text-gray-500">Chargement…</p> : visibles.length === 0
+      ? <div className="rounded-xl border border-dashed p-10 text-center text-gray-500"><CalendarRange className="mx-auto mb-3" />Aucun contrat récurrent.</div>
+      : <div className="grid grid-cols-1 gap-3">{visibles.map((c) => (
+        <article key={c.id} className="rounded-xl border bg-white p-5 shadow-sm break-words">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row">
+            <div className="min-w-0">
+              <h2 className="font-semibold text-gray-900 m-0"><Link to={`/contrats-recurrents/${encodeURIComponent(c.id)}`} className="hover:underline">{c.libelle}</Link></h2>
+              <p className="mt-1 text-sm text-gray-600">{c.client.raisonSociale} · {LIBELLES_TYPE[c.type]}</p>
+              <p className="mt-1 text-sm text-gray-500">Début : {jourDe(c.dateDebut)} · Facturation {libellePeriodicite(c.periodiciteFacturationMois).toLowerCase()} · {libelleEngagement(c)}</p>
+              {c.contratMaintenance && <p className="mt-1 text-sm text-gray-500">Contrat de maintenance rattaché : {c.contratMaintenance.titre}</p>}
+            </div>
+            <span className={`self-start rounded-full px-3 py-1 text-sm font-medium ${c.statut === 'ACTIF' ? 'bg-emerald-50 text-emerald-700' : c.statut === 'ANNULE' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>{LIBELLES_STATUT[c.statut]}</span>
+          </div>
+        </article>))}</div>}
+  </div>;
+}

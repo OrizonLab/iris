@@ -147,10 +147,26 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne change plus de statut.');
         // Une ligne ouverte resterait sans fin pour l'échéancier : la clôture attend que toutes aient une date de
-        // fin (lot K-1a-2 ; choix par défaut, le plus restrictif, à confirmer ; la base le vérifie aussi). Compté
-        // sous le verrou du contrat, que l'ajout d'une ligne prend aussi. L'annulation reste admise.
+        // fin (lot K-1a-2 ; confirmé par Nelson le 29-11-2026, « Contrat clos : oui » ; la base le vérifie aussi,
+        // hors concurrence en SQL direct, cf. #713). Compté sous le verrou du contrat, que l'ajout d'une ligne
+        // prend aussi. L'annulation reste admise.
         if (statut === 'TERMINE' && await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contrat.id, dateFin: null } }) > 0) {
           return refus(409, 'Clôturez d’abord les lignes du contrat.');
+        }
+        // Un contrat de maintenance actif ou suspendu rattaché ne pourrait plus être détaché d'un contrat terminal,
+        // ni rattaché à un autre (#710, N1) : la clôture et l'annulation attendent qu'il soit détaché ou clôturé
+        // (lot K-1a-3 ; choix par défaut, le plus restrictif, à confirmer). Un contrat de maintenance terminé, ou
+        // annulé avec son devis, reste rattaché comme historique. Son statut est relu sous son verrou, pris après
+        // celui du contrat récurrent (ordre de tous les parcours du registre).
+        if (contrat.contratMaintenance) {
+          await verrouillerContratMaintenance(tx, contrat.contratMaintenance.id);
+          const maintenance = await tx.contratMaintenance.findUniqueOrThrow({ where: { id: contrat.contratMaintenance.id }, select: { statut: true } });
+          if (['ACTIF', 'SUSPENDU'].includes(maintenance.statut)) {
+            return refus(409, 'Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord.');
+          }
+          // L'« avant » du journal porte ce statut, relu sous le verrou, sur lequel la clôture est décidée, et non celui lu
+          // avant ce verrou, qu'une clôture concurrente du contrat de maintenance a pu changer (audit des droits de #715, R1).
+          contrat.contratMaintenance.statut = maintenance.statut;
         }
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { statut }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, statut === 'TERMINE' ? 'CLOTURE' : 'ANNULATION', contrat.id, contrat, maj, motif);

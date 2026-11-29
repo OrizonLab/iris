@@ -5,7 +5,7 @@ import {
   estEncadrementSav, estEncadrementSuivi, estExcluDesOperations, gereLesChantiersEnCours, gereLesClients, gereLesContrats, gereLesFactures, isAdminRole, isSuperAdminRole,
   litToutesLesAffaires, peutAccederAuxDevis, peutConsulterAnnuaire, peutConsulterPlanning, peutEtreAussiCommercial, peutModifierChantier, peutOuvrirAdministration, peutVoirFinance,
   peutVoirInterventions, peutVoirStatistiques, peutVoirTravaux, roleLabel, ROLES_ANNUAIRE, ROLES_CONTRATS, ROLES_FACTURES, ROLES_INTERVENTIONS, ROLES_TRAVAUX, TYPES_ADMINISTRATION, TYPES_COMPTE,
-  voitPrixAchatDevis,
+  voitPrixAchatDevis, gereLesContratsRecurrents, ROLES_CONTRATS_RECURRENTS,
 } from '../src/lib/droits.ts';
 
 const liens = (role: string, planningActif = true, permissions: string[] = []) =>
@@ -25,6 +25,8 @@ const liens = (role: string, planningActif = true, permissions: string[] = []) =
 // comme l'administration (gereLesContrats, ROLES_CONTRATS) ; avec la PR AT-2b (réponse 10 du 06-11-2026), les journaux
 // des achats et des heures (peutVoirTravaux, ROLES_TRAVAUX), sans les statistiques Travaux ; enfin, avec la PR AT-3 (décisions
 // du 24-10-2026, points 27, 30 et 36), l'entrée « Factures » seule de la section Facturation (gereLesFactures, ROLES_FACTURES).
+// Lot (k), sous-lot K-1a-3 (cadrage, « Navigation » ; réponse « 10.A » de Nelson du 28-11-2026) : « Contrats récurrents », pour
+// l'administration et l'assistante technique (gereLesContratsRecurrents, ROLES_CONTRATS_RECURRENTS).
 function attendu(role: string, planningActif: boolean, permissions: string[]) {
   const admin = role === 'ADMIN' || role === 'SUPERADMIN' || role === 'DIRECTEUR';
   const commercial = role === 'COMMERCIAL';
@@ -36,7 +38,7 @@ function attendu(role: string, planningActif: boolean, permissions: string[]) {
     ['/', true], ['/chantiers', true],
     ['/devis', role === 'SUPERADMIN' || permissions.includes('devis:read')],
     ['/interventions', travaux || role === 'TECHNICIEN' || role === 'ASSISTANTE_TECHNIQUE'],
-    ['/contrats-maintenance', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/prete-a-facturer', admin], ['/factures', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/reglements', admin], ['/mentions-legales', admin],
+    ['/contrats-maintenance', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/contrats-recurrents', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/prete-a-facturer', admin], ['/factures', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/reglements', admin], ['/mentions-legales', admin],
     ['/comptabilite', admin], ['/clients', admin || role === 'TECHNICIEN' || role === 'CONDUCTEUR_TRAVAUX' || role === 'ASSISTANTE_TECHNIQUE'], ['/catalogue', admin],
     ['/achats', travaux || role === 'ASSISTANTE_TECHNIQUE'], ['/heures', travaux || role === 'ASSISTANTE_TECHNIQUE'], ['/statistiques', travaux],
     ['/planning', !exclu && !sansPlanning && planningActif], ['/resultat-commercial', commercial],
@@ -237,21 +239,22 @@ test('le directeur commercial, l’assistante commerciale et le comptable n’on
 // devis:read que son type porte désormais, et Contrats de maintenance (gereLesContrats). PR AT-2b (réponse 10 du 06-11-2026) :
 // Journal des achats et Journal des heures (peutVoirTravaux). PR AT-3 (points 27, 30 et 36 du 24-10-2026 ; T7 du contrôle de
 // cohérence) : la section Facturation, réduite à « Factures » (gereLesFactures) ; « Prêt à facturer », « Règlements »,
-// « Mentions & CGV » et « Plan comptable » restent à l'administration.
-test('assistante technique : menu exact (Liste des chantiers, Devis, Planning, Journal des achats, Journal des heures, Interventions SAV, Contrats de maintenance, Factures, Clients, Administration), sans prêt à facturer, règlements, mentions, plan comptable, statistiques ni catalogue', () => {
+// « Mentions & CGV » et « Plan comptable » restent à l'administration. Lot K-1a-3 (réponse « 10.A » du 28-11-2026) : « Contrats
+// récurrents », après « Contrats de maintenance » (gereLesContratsRecurrents).
+test('assistante technique : menu exact (Liste des chantiers, Devis, Planning, Journal des achats, Journal des heures, Interventions SAV, Contrats de maintenance, Contrats récurrents, Factures, Clients, Administration), sans prêt à facturer, règlements, mentions, plan comptable, statistiques ni catalogue', () => {
   // Permissions par défaut du type (DEFAULT_USER_PERMISSIONS côté serveur) depuis AT-2b.
   const permissions = ['clients:read', 'chantiers:read', 'chantiers:write', 'devis:read', 'devis:write'];
   const sections = sectionsMenu({ role: 'ASSISTANTE_TECHNIQUE', permissions }, true);
   assert.deepEqual(sections.map((s) => [s.titre ?? 'Accueil', s.entrees.map((e) => e.libelle)]), [
     ['Accueil', ['Tableau de bord']],
     ['Chantiers', ['Liste des chantiers', 'Devis', 'Planning', 'Journal des achats', 'Journal des heures']],
-    ['Interventions', ['Interventions SAV', 'Contrats de maintenance']],
+    ['Interventions', ['Interventions SAV', 'Contrats de maintenance', 'Contrats récurrents']],
     ['Facturation', ['Factures']],
     ['Référentiels', ['Clients']],
     ['Réglages', ['Administration']],
   ]);
   const visibles = liens('ASSISTANTE_TECHNIQUE', true, permissions);
-  for (const to of ['/devis', '/contrats-maintenance', '/interventions', '/planning', '/chantiers', '/clients', '/admin', '/achats', '/heures', '/factures']) assert.equal(visibles.includes(to), true, to);
+  for (const to of ['/devis', '/contrats-maintenance', '/contrats-recurrents', '/interventions', '/planning', '/chantiers', '/clients', '/admin', '/achats', '/heures', '/factures']) assert.equal(visibles.includes(to), true, to);
   for (const to of ['/prete-a-facturer', '/reglements', '/mentions-legales', '/comptabilite',
     '/statistiques', '/resultat-commercial', '/performances', '/commerciaux', '/catalogue', '/societe', '/administration/api']) {
     assert.equal(visibles.includes(to), false, to);
@@ -381,6 +384,50 @@ test('factures (gereLesFactures, ROLES_FACTURES) : l’administration et l’ass
   // Rôle absent ou inconnu, ou écrit dans une autre casse : rien n'est ouvert (#206).
   for (const role of ['', null, undefined, 'INCONNU', 'assistante_technique']) assert.equal(gereLesFactures(role), false, String(role));
   assert.equal(gereLesFactures(), false, 'sans argument');
+});
+
+// Lot (k), sous-lot K-1a-3 (cadrage, « Navigation » : « entrée de menu « Contrats récurrents » à côté de « Contrats de
+// maintenance », visible pour l'administration et l'assistante technique (miroir client du prédicat
+// gereLesContratsRecurrents) ; route /contrats-recurrents et /contrats-recurrents/:id, PrivateRoute sur la même liste de
+// rôles » ; réponse « 10.A » de Nelson du 28-11-2026 : l'assistante technique consulte et gère le registre). Attendus écrits ici
+// à part, type par type, et non relus du code ; mêmes types que la garde du serveur (requireGestionContratsRecurrents, éprouvée
+// par server/tests/contrats-recurrents.test.mjs).
+test('contrats récurrents (gereLesContratsRecurrents, ROLES_CONTRATS_RECURRENTS) : l’administration et l’assistante technique, type par type ; l’entrée « Contrats récurrents » suit la même liste, juste après « Contrats de maintenance », quels que soient les permissions et le planning', () => {
+  const OUVERTS = ['SUPERADMIN', 'ADMIN', 'DIRECTEUR', 'ASSISTANTE_TECHNIQUE'];
+  assert.deepEqual([...ROLES_CONTRATS_RECURRENTS].sort(), [...OUVERTS].sort());
+  assert.equal(TYPES_COMPTE.length, 11);
+  for (const { valeur } of TYPES_COMPTE) {
+    const attendu = OUVERTS.includes(valeur);
+    assert.equal(gereLesContratsRecurrents(valeur), attendu, `gereLesContratsRecurrents(${valeur})`);
+    assert.equal(ROLES_CONTRATS_RECURRENTS.includes(valeur), attendu, `ROLES_CONTRATS_RECURRENTS, ${valeur}`);
+    for (const permissions of [[], ['devis:read', 'devis:write'], ['clients:read', 'chantiers:read', 'chantiers:write', 'devis:read', 'devis:write']]) {
+      for (const planningActif of [true, false]) {
+        assert.equal(liens(valeur, planningActif, permissions).includes('/contrats-recurrents'), attendu, `menu des contrats récurrents, ${valeur} ${permissions.join(',')} planning=${planningActif}`);
+      }
+    }
+  }
+  // Section Interventions : « Contrats récurrents » juste après « Contrats de maintenance », libellé exact, pour chaque type admis.
+  for (const role of OUVERTS) {
+    const section = sectionsMenu({ role, permissions: ['devis:read'] }, true).find((s) => s.titre === 'Interventions')!;
+    assert.deepEqual(section.entrees.map((e) => [e.to, e.libelle]), [
+      ['/interventions', 'Interventions SAV'], ['/contrats-maintenance', 'Contrats de maintenance'], ['/contrats-recurrents', 'Contrats récurrents'],
+    ], role);
+    assert.equal(section.entrees.find((e) => e.to === '/contrats-recurrents')!.exact, undefined, `${role} : actif aussi sur la fiche /contrats-recurrents/:id`);
+  }
+  // Le technicien, le conducteur et le responsable gardent leur section Interventions, sans le registre.
+  for (const role of ['TECHNICIEN', 'CONDUCTEUR_TRAVAUX', 'RESPONSABLE']) {
+    const section = sectionsMenu({ role, permissions: [] }, true).find((s) => s.titre === 'Interventions');
+    assert.deepEqual(section?.entrees.map((e) => e.to), ['/interventions'], role);
+  }
+  // Lectures écartées, nommées : isAdminRole (sans l'assistante technique), l'encadrement SAV (avec le conducteur), la permission
+  // devis (que le comptable ou l'assistante commerciale peuvent porter) et la case « Finance ».
+  assert.notEqual(gereLesContratsRecurrents('ASSISTANTE_TECHNIQUE'), isAdminRole('ASSISTANTE_TECHNIQUE'));
+  assert.notEqual(gereLesContratsRecurrents('CONDUCTEUR_TRAVAUX'), estEncadrementSav('CONDUCTEUR_TRAVAUX'));
+  for (const role of ['COMPTABLE', 'ASSISTANTE_COMMERCIALE', 'COMMERCIAL']) assert.equal(liens(role, true, ['devis:read', 'devis:write']).includes('/contrats-recurrents'), false, `${role} avec le droit devis`);
+  assert.equal(sectionsMenu({ role: 'CONDUCTEUR_TRAVAUX', permissions: [], accesFinance: true }, true).flatMap((s) => s.entrees).some((e) => e.to === '/contrats-recurrents'), false, 'la case « Finance » n’ouvre pas le registre');
+  // Rôle absent ou inconnu, ou écrit dans une autre casse : rien n'est ouvert (#206).
+  for (const role of ['', null, undefined, 'INCONNU', 'assistante_technique']) assert.equal(gereLesContratsRecurrents(role), false, String(role));
+  assert.equal(gereLesContratsRecurrents(), false, 'sans argument');
 });
 
 // Lot « Assistante technique », PR AT-2b (cadrage AT-2, v1, « Saisies Travaux » et « Chantiers » ; v4, T1 : « tests unitaires du

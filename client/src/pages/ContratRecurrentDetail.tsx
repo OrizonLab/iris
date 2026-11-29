@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { apiFetch } from '../api';
+import { DialogueMotif } from '../components/DialogueMotif';
+import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
+import { LignesContratRecurrent } from '../components/LignesContratRecurrent';
+import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecurrent';
+import { RattachementMaintenance } from '../components/RattachementMaintenance';
+import {
+  contratActif, jourDe, libelleEngagement, libellePeriodicite, libelleReconduction, LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE,
+  type ContratRecurrent, type EntreeJournalContrat,
+} from '../lib/contratsRecurrents';
+
+// ---------------------------------------------------------------------------
+// Fiche d'un contrat récurrent (lot (k), écran K-1a-3) : options en français, lignes de prix, contrat de
+// maintenance rattaché, historique. Sur un contrat actif : modifier les options, clôturer, annuler, rattacher ou
+// détacher un contrat de maintenance, ajouter ou clôturer une ligne, chacun avec un motif. Les règles (clôture
+// refusée tant qu'une ligne est ouverte ou qu'un contrat de maintenance vivant est rattaché, etc.) restent celles
+// du serveur : l'écran affiche son refus. Après chaque écriture, la fiche et l'historique sont relus (seule la
+// fiche porte les lignes).
+// ---------------------------------------------------------------------------
+export default function ContratRecurrentDetail() {
+  const { id = '' } = useParams();
+  const [contrat, setContrat] = useState<ContratRecurrent | null>(null);
+  const [journal, setJournal] = useState<EntreeJournalContrat[]>([]);
+  const [erreurJournal, setErreurJournal] = useState('');
+  const [erreur, setErreur] = useState('');
+  const [chargement, setChargement] = useState(true);
+  const [edition, setEdition] = useState(false);
+  const [dialogue, setDialogue] = useState<'TERMINE' | 'ANNULE' | null>(null);
+
+  const charger = useCallback(async () => {
+    try {
+      const [reponseFiche, reponseJournal] = await Promise.all([
+        apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}`),
+        apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}/journal-saisies`),
+      ]);
+      const fiche = await reponseFiche.json().catch(() => null);
+      if (!reponseFiche.ok) throw new Error(fiche?.error || 'Lecture du contrat récurrent impossible.');
+      const entrees = await reponseJournal.json().catch(() => null);
+      setContrat(fiche as ContratRecurrent);
+      setJournal(reponseJournal.ok ? entrees as EntreeJournalContrat[] : []);
+      setErreurJournal(reponseJournal.ok ? '' : (entrees?.error || 'Lecture de l’historique impossible.'));
+      setErreur('');
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Lecture du contrat récurrent impossible.');
+    } finally {
+      setChargement(false);
+    }
+  }, [id]);
+  useEffect(() => { void charger(); }, [charger]);
+
+  if (chargement) return <p className="text-gray-500">Chargement…</p>;
+  if (!contrat) return <div className="space-y-3"><p role="alert" className="text-red-700">{erreur || 'Contrat récurrent introuvable.'}</p><Link to="/contrats-recurrents" className="underline">Retour aux contrats récurrents</Link></div>;
+
+  const actif = contratActif(contrat);
+  const options: [string, string][] = [
+    ['Client', contrat.client.raisonSociale], ['Type', LIBELLES_TYPE[contrat.type]], ['Statut', LIBELLES_STATUT[contrat.statut]],
+    ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
+    ['Périodicité de facturation', libellePeriodicite(contrat.periodiciteFacturationMois)], ['Terme', LIBELLES_TERME[contrat.terme]],
+    ['Engagement', libelleEngagement(contrat)], ['Reconduction tacite', libelleReconduction(contrat)],
+  ];
+
+  return <div className="space-y-6 min-w-0">
+    <div className="space-y-1">
+      <Link to="/contrats-recurrents" className="text-sm underline">Contrats récurrents</Link>
+      <h1 className="text-2xl font-bold text-gray-900 break-words">{contrat.libelle}</h1>
+    </div>
+    {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
+    <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
+      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{options.map(([terme, valeur]) => (
+        <div key={terme} className="min-w-0"><dt className="text-sm text-gray-500">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
+      {actif && !edition && <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
+      </div>}
+    </section>
+    {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
+    <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()} />
+    <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
+    {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
+    {dialogue && <DialogueMotif
+      titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
+      aide={dialogue === 'TERMINE'
+        ? 'Le contrat passera « Terminé » et ne se modifiera plus. Toutes ses lignes doivent avoir une date de fin, et un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
+        : 'Le contrat passera « Annulé » et ne se modifiera plus. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'}
+      libelleConfirmer={dialogue === 'TERMINE' ? 'Clôturer le contrat' : 'Annuler le contrat'}
+      libelleEnvoi="Enregistrement…" libelleFermer="Fermer" echecParDefaut="Changement de statut impossible."
+      envoyer={(motif) => apiFetch(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/statut`, { method: 'PATCH', body: JSON.stringify({ statut: dialogue, motif }) })}
+      onClose={() => setDialogue(null)} onFait={() => { setDialogue(null); void charger(); }} />}
+  </div>;
+}

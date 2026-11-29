@@ -31,6 +31,8 @@ COM | route /clients/:id | client | défaut | hors menu ; redirigée vers /
 COM | route /commerciaux | — | défaut | hors menu ; redirigée vers /
 COM | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 COM | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
+COM | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
+COM | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
 COM | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 COM | route /factures | — | défaut | hors menu ; redirigée vers /
 COM | route /heures | — | défaut | hors menu ; redirigée vers /
