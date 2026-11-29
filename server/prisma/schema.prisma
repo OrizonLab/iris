@@ -1230,10 +1230,11 @@ model ContratRecurrent {
 // une nouvelle ligne, par conséquence. Le prix se saisit par mois ou par an (réponse 5 bis, « A ») et se stocke
 // tel quel, sans conversion ni montant dérivé : le découpage, le prorata et l'arrondi viendront avec
 // l'échéancier. Aucune valeur par défaut (lecture retenue de « pas de valeurs par defaut »). Une copie du
-// catalogue garde sa trace (référence, famille, identifiant), comme une ligne de devis (A8) ; une main-d'œuvre
-// en est exclue (choix par défaut, à confirmer). Dates seules, à minuit UTC ; la date de fin est le dernier jour
-// couvert, inclus, posée une seule fois par la clôture ; la veille de la date de début retire une ligne saisie
-// par erreur, sans aucun jour couvert (choix par défaut, à confirmer). Déclencheur ligne_contrat_recurrent_figee.
+// catalogue garde sa trace (référence, famille, identifiant), comme une ligne de devis (A8) ; une main d'œuvre
+// en est exclue (confirmé par Nelson le 29-11-2026). Dates seules, à minuit UTC ; la date de fin est le dernier
+// jour couvert, inclus, posée une seule fois par la clôture ; la veille de la date de début retire une ligne
+// saisie par erreur, sans aucun jour couvert (confirmé par Nelson le 29-11-2026). Déclencheur
+// ligne_contrat_recurrent_figee.
 model ContratRecurrentLigne {
   id                 String           @id @default(uuid())
   contratRecurrentId String

@@ -26,13 +26,15 @@ import Devis from './pages/Devis';
 import Interventions from './pages/Interventions';
 import MaJournee from './pages/MaJournee';
 import ContratsMaintenance from './pages/ContratsMaintenance';
+import ContratsRecurrents from './pages/ContratsRecurrents';
+import ContratRecurrentDetail from './pages/ContratRecurrentDetail';
 import Factures from './pages/Factures';
 import Reglements from './pages/Reglements';
 import Comptabilite from './pages/Comptabilite';
 import MentionsLegales from './pages/MentionsLegales';
 import PreteAFacturer from './pages/PreteAFacturer';
 import { ErrorBoundary } from './ErrorBoundary';
-import { useCurrentUser, peutAccederAuxDevis, peutConsulterPlanning, peutOuvrirAdministration, ROLES_ANNUAIRE, ROLES_CONTRATS, ROLES_FACTURES, ROLES_INTERVENTIONS, ROLES_TRAVAUX, ROLE_COMMERCIAL, ROLE_CONDUCTEUR, ROLE_RESPONSABLE, ROLE_SUPERADMIN, ROLE_TECHNICIEN, TYPES_ADMINISTRATION } from './roles';
+import { useCurrentUser, peutAccederAuxDevis, peutConsulterPlanning, peutOuvrirAdministration, ROLES_ANNUAIRE, ROLES_CONTRATS, ROLES_CONTRATS_RECURRENTS, ROLES_FACTURES, ROLES_INTERVENTIONS, ROLES_TRAVAUX, ROLE_COMMERCIAL, ROLE_CONDUCTEUR, ROLE_RESPONSABLE, ROLE_SUPERADMIN, ROLE_TECHNICIEN, TYPES_ADMINISTRATION } from './roles';
 import { useModules } from './modules';
 import { CompanyTimezoneProvider } from './companyTimezone';
 
@@ -162,6 +164,18 @@ function App() {
         <Route path="/contrats-maintenance" element={
           <PrivateRoute requiredRoles={ROLES_CONTRATS}>
             <ContratsMaintenance />
+          </PrivateRoute>
+        } />
+        {/* Contrats récurrents (lot (k), K-1a-3) : l'administration et l'assistante technique
+            (ROLES_CONTRATS_RECURRENTS, même liste que le menu ; cf. gereLesContratsRecurrents). */}
+        <Route path="/contrats-recurrents" element={
+          <PrivateRoute requiredRoles={ROLES_CONTRATS_RECURRENTS}>
+            <ContratsRecurrents />
+          </PrivateRoute>
+        } />
+        <Route path="/contrats-recurrents/:id" element={
+          <PrivateRoute requiredRoles={ROLES_CONTRATS_RECURRENTS}>
+            <ContratRecurrentDetail />
           </PrivateRoute>
         } />
         {/* Factures : l'administration et l'assistante technique (ROLES_FACTURES, même liste que le menu ;

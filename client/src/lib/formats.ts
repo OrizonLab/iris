@@ -24,6 +24,9 @@ export const fmtNombreHeures = (heures: number, decimalesMax: 2 | 3 = 2) => Numb
 // Le même nombre suivi de « h » : « 18,75 h », « 8 h ».
 export const fmtHeures = (heures: number, decimalesMax: 2 | 3 = 2) => `${fmtNombreHeures(heures, decimalesMax)} h`;
 
+// Quantité d'une ligne (au millième), au format français : « 2,125 », « 1 000 », sans décimale inutile.
+export const fmtQuantite = (quantite: number) => Number(quantite).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+
 // Solde d'heures (vendues moins réalisées) arrondi au centième, moitié vers l'extérieur, comme les montants : un écart
 // qui s'arrondit à zéro vaut 0, jamais -0. Le signe et la couleur se lisent sur cette valeur, celle qu'on affiche
 // (lot V, #212) ; « +1,25 h », « -0,5 h », et « 0 h » sans signe, jamais « +0 h » ni « -0 h ».

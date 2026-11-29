@@ -19,8 +19,8 @@ import { SaisieContratRecurrentInvalide, journaliserContratRecurrent, texteSansC
 // assistante technique, réponse 10 « A »), en session seulement.
 
 // Base du prix : par mois ou par an (réponse 5 bis, « A »), stockée telle que saisie, sans conversion. Constante
-// vérifiée en base, plutôt qu'un paramètre : choix par défaut, à confirmer (écart à la règle permanente 1, comme
-// les périodicités). Natures : celles des lignes de facture (ventilation comptable).
+// vérifiée en base, plutôt qu'un paramètre : confirmé par Nelson le 29-11-2026 (« Base du prix : oui » ; écart à la
+// règle permanente 1). Natures : celles des lignes de facture (ventilation comptable).
 export const PERIODES_PRIX = ['MOIS', 'AN'] as const;
 export const NATURES_LIGNE = ['PRESTATION', 'ARTICLE'] as const;
 
@@ -82,8 +82,9 @@ export function lireLignesCreation(valeur: unknown): LigneSaisie[] {
 
 // Écrit les lignes d'un contrat, dans la transaction de l'appelant, qui a pris le verrou du contrat (ou vient de
 // le créer). La copie du catalogue garde sa trace (référence, famille, identifiant) ; la fiche ne suit plus. Une
-// fiche désactivée est refusée ; une main-d'œuvre aussi (plusieurs prix de vente, à l'heure ou au jour, hors ou
-// sous contrat : le choix de l'un d'eux serait une règle de montant non décidée ; choix par défaut, à confirmer).
+// fiche désactivée est refusée ; une main d'œuvre aussi (plusieurs prix de vente, à l'heure ou au jour, hors ou
+// sous contrat : le choix de l'un d'eux serait une règle de montant non décidée ; confirmé par Nelson le 29-11-2026,
+// « Main d'oeuvre du catalogue : refusé sur une ligne de contrat »).
 // L'ordre suit le dernier de ce contrat.
 export async function creerLignes(tx: Prisma.TransactionClient, contrat: { id: string; dateDebut: Date }, lignes: LigneSaisie[], auteurId: string) {
   const derniere = await tx.contratRecurrentLigne.findFirst({ where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'desc' }, select: { ordre: true } });
@@ -98,7 +99,7 @@ export async function creerLignes(tx: Prisma.TransactionClient, contrat: { id: s
       const fiche = await (delegues[ligne.catalogue.famille] as unknown as { findUnique: (args: unknown) => Promise<{ reference: string; actif: boolean; estMainOeuvre?: boolean } | null> })
         .findUnique({ where: { id: ligne.catalogue.id }, select: { reference: true, actif: true, ...(prestation ? { estMainOeuvre: true } : {}) } });
       if (!fiche || !fiche.actif) refuser('Fiche catalogue introuvable ou désactivée.');
-      if (fiche!.estMainOeuvre) refuser('Une main-d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.');
+      if (fiche!.estMainOeuvre) refuser('Une main d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.');
       reference = fiche!.reference;
     }
     creees.push(await tx.contratRecurrentLigne.create({ data: {
@@ -144,8 +145,8 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
   });
 
   // Clôture d'une ligne : sa date de fin (dernier jour couvert, inclus), posée une seule fois, motivée. La veille
-  // de sa date de début la retire sans aucun jour couvert (ligne saisie par erreur ; choix par défaut, à
-  // confirmer). Aucune borne liée aux factures dans ce sous-lot (elle viendra avec la facture d'une échéance).
+  // de sa date de début la retire sans aucun jour couvert (ligne saisie par erreur ; confirmé par Nelson le
+  // 29-11-2026, « Date de fin : ok »). Aucune borne liée aux factures dans ce sous-lot (elle viendra avec la facture d'une échéance).
   app.post('/api/contrats-recurrents/:id/lignes/:ligneId/cloture', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;

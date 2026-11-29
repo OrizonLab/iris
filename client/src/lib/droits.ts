@@ -255,6 +255,22 @@ export function gereLesContrats(role?: string | null): boolean {
 export const ROLES_CONTRATS = [...TYPES_ADMINISTRATION, ROLE_ASSISTANTE_TECHNIQUE];
 
 /**
+ * Registre des contrats récurrents (lot (k), K-1a-3) : l'administration et l'assistante technique, qui le consulte
+ * et le gère, création comprise (réponse de Nelson du 28-11-2026, « 10.A »). Même règle que
+ * gereLesContratsRecurrents côté serveur, distincte de gereLesContrats (contrats de maintenance) : dans la cible, le
+ * registre a ses propres permissions.
+ */
+export function gereLesContratsRecurrents(role?: string | null): boolean {
+  return isAdminRole(role) || role === ROLE_ASSISTANTE_TECHNIQUE;
+}
+
+/**
+ * Écran du registre des contrats récurrents : même liste pour le menu et les routes /contrats-recurrents et
+ * /contrats-recurrents/:id (cf. gereLesContratsRecurrents).
+ */
+export const ROLES_CONTRATS_RECURRENTS = [...TYPES_ADMINISTRATION, ROLE_ASSISTANTE_TECHNIQUE];
+
+/**
  * Factures (AT-3) : l'administration et l'assistante technique, qui ne voit que les pièces de son poste (les
  * factures créées par une assistante technique et leurs avoirs), crée un brouillon de toute origine et émet
  * ceux d'une assistante technique. Depuis AT-4, elle crée aussi des avoirs partiels, annule par l'avoir total
