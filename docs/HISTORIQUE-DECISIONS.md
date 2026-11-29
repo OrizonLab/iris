@@ -8466,6 +8466,55 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
   - **Main-d'œuvre du catalogue** (« Main d'oeuvre du catalogue : refusé sur une ligne de contrat ») : refusée sur une ligne de contrat ; la raison donnée à Nelson (plusieurs prix possibles, choisir l'un d'eux serait une règle de montant non décidée) est celle du texte ci-dessus.
 - **Ce que ces confirmations ne couvrent pas** : les autres choix par défaut de #712 (lignes facultatives à la création, début et clôture d'une ligne, ordre automatique, nature imposée par la famille du catalogue, refus d'une modification du contrat qui envoie des lignes, aucune borne de la quantité × prix) restent **à confirmer** (passation, section 4, bloc « Lot (k), K-1a-2 (#712) »). Ce message ne donne ni validation comptable ni validation pour mise en service, et ne change en lui-même aucun code, montant ni variable d'environnement.
 
+## Questions posées à Nelson le 29-11-2026 (08:29:54 UTC, lot (k))
+
+*Rédigé le 29-11-2026, `main` à `d1965b3` (après la fusion de #715).* Claude Code pose à Nelson, le 29-11-2026 à 08:29:54 UTC, deux questions : la première naît du constat N1 de [#710](https://github.com/OrizonLab/iris/issues/710), la seconde de NK-26. **Elles n'ont reçu aucune réponse** à la date de cette section.
+
+- **Texte de Claude Code** (message de la session de travail, cité tel quel) :
+
+> Une question pour toi, qui touche une règle métier. Aujourd'hui, si on clôt ou annule un contrat récurrent alors qu'un contrat de maintenance lui est rattaché, ce contrat de maintenance reste bloqué. On ne peut plus le détacher, ni le rattacher à un nouveau contrat.
+>
+> **Clore ou annuler un contrat récurrent qui a un contrat de maintenance actif ou suspendu rattaché :**
+> - **A.** C'est refusé tant que le contrat de maintenance n'est pas détaché ou clôturé (recommandé). Je le code ainsi d'ici ta réponse, comme choix le plus prudent.
+> - **B.** C'est autorisé, et on peut ensuite détacher le contrat de maintenance d'un contrat récurrent clos.
+>
+> Une question moins urgente, à trancher avant la mise en service : le module « Abonnements » doit-il être actif d'office à l'installation, ou activable par le super administrateur, comme le planning ?
+
+- **Ce que ces questions touchent** (lectures retenues par Claude Code, à corriger par Nelson si besoin). La **première** touche une règle métier : clore ou annuler un contrat récurrent alors qu'un contrat de maintenance actif ou suspendu lui est rattaché. D'ici la réponse, l'option A (refus) est codée par #715, comme choix le plus prudent ; l'option B n'est pas codée ; aucune réponse n'est présumée. La **seconde** (NK-26) est moins urgente : à trancher avant la mise en service ; l'entrée de menu « Contrats récurrents » apparaît, en attendant, sans interrupteur de module.
+- **Précision sur « Contrat clos : oui »** (N3 du contrôle de cohérence de #715 ; note du documentaliste, hors du texte cité ci-dessus). La réponse de Nelson du 29-11-2026 à 08:12:51 UTC ([Confirmations de Nelson du 29-11-2026](#confirmations-de-nelson-du-29-11-2026-081251-utc-lot-k)), « Contrat clos : oui », a été lue par Claude Code : « la clôture d'un contrat récurrent est refusée tant qu'une ligne est ouverte ; l'annulation reste possible ». La règle de #715 refuse l'annulation pour une autre raison, un contrat de maintenance actif ou suspendu rattaché ; ce n'est pas une réponse de Nelson : c'est l'objet de la première question.
+- **Statut** : questions ouvertes ; elles sont dans la passation, section 3, bloc « Lot (k) », puce « Questions du 29-11-2026 », et en question prioritaire 8.
+
+## Lot du 29-11-2026 (#715)
+
+*Rédigé le 29-11-2026, `main` à `d1965b3` (après la fusion de #715).*
+
+- **PR fusionnée** : [#715](https://github.com/OrizonLab/iris/pull/715), lot (k), sous-lot **K-1a-3** : écran du registre des contrats récurrents, et refus de clore ou d'annuler un contrat récurrent tant qu'un contrat de maintenance vivant lui est rattaché ([#710](https://github.com/OrizonLab/iris/issues/710), N1). Fusionnée le 29-11-2026 par commit de fusion `d1965b3` (tête `7de9e9f`), sans conflit avec `main` (`319a82b`). Précédée de la PR documentaire #714 (`319a82b`, tête `87e1a85`, passation après #712).
+- **Statut.** **Implémenté**, non validé pour mise en service ; aucun montant n'est calculé : les prix s'affichent tels que saisis, « par mois » ou « par an », sans total ni équivalent. Le lot (k) reste **partiel** : K-1a-1 (#709), K-1a-2 (#712) et K-1a-3 sont implémentés ; **K-1a-4 (échéancier) est le prochain lot de code, après son cadrage** ; K-1b (facture d'une échéance, après QK-01) reste **prévu**. Aucune validation comptable n'est donnée ni présumée : la fusion ne la vaut pas.
+- **Décisions qui fondent le lot** (consignées sur `main`, rappelées par le corps de la PR) : 10 « A » (28-11-2026), l'administration et l'assistante technique consultent et gèrent le registre, création comprise ; « Valeurs non decidees : pas de valeurs par defaut » (28-11-2026, 16:33:36 UTC), dont l'extension à tous les champs saisis (listes, dates, quantité, nature, base du prix, taux de TVA) est une **lecture retenue**, à corriger par Nelson si besoin ; confirmations du 29-11-2026 à 08:12:51 UTC (date de fin d'une ligne = dernier jour couvert, inclus ; base du prix « par mois » ou « par an » ; clôture refusée tant qu'une ligne est ouverte ; main-d'œuvre du catalogue refusée sur une ligne) ; type figé et couverture d'un contrat de maintenance modifiée par l'administration seule (28-11-2026, 17:10:22 UTC).
+- **Périmètre livré** (corps de la PR).
+  - **Serveur** : `PATCH /api/contrats-recurrents/:id/statut` refuse `TERMINE` et `ANNULE` (409 « Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord. ») tant qu'un contrat de maintenance `ACTIF` ou `SUSPENDU` est rattaché (verrou du contrat de maintenance pris après celui du contrat récurrent) ; un contrat de maintenance terminé ou annulé avec son devis reste rattaché comme historique et ne bloque pas. Message « Une main d’œuvre du catalogue… » sans trait d'union (graphie du catalogue). Commentaires du code et du schéma à jour des confirmations du 29-11-2026.
+  - **Client** : menu « Contrats récurrents » (section Interventions, après « Contrats de maintenance ») et routes `/contrats-recurrents` (liste, filtre « Tous les statuts », création) et `/contrats-recurrents/:id` (fiche), pour l'administration et l'assistante technique (`gereLesContratsRecurrents`, `ROLES_CONTRATS_RECURRENTS`) ; création sans aucune valeur préremplie, lignes facultatives ; fiche : options en français, lignes (prix unitaire HT « 1 234,56 € par an », TVA « 5,5 % », fin « Jusqu’au JJ-MM-AAAA inclus » ou « Retirée (aucun jour couvert) »), contrat de maintenance rattaché, historique en français (jamais de JSON brut) ; actions motivées sur un contrat actif : modifier (seuls les champs changés, avec la version lue), clôturer, annuler, ajouter et clôturer une ligne, rattacher (contrat de maintenance actif du même client sans contrat récurrent) et détacher ; reprise du catalogue par `GET /api/devis/catalogue` : désignation, unité et nature (verrouillée, selon la famille) seulement, ni prix, ni base, ni TVA, ni quantité ; main-d'œuvre non proposée ; refus du serveur affichés tels quels. `fmtQuantite` ajouté aux formats.
+  - **Documentation** : `docs/MODELE-DROITS-COMPTES.md` (écran du registre, refus avec un contrat de maintenance rattaché).
+- **Choix par défaut de la PR** (corps de la PR, « Choix par défaut, à confirmer » ; passation, section 4, bloc « Lot (k), K-1a-3 (#715) ») : refus de clore ou d'annuler tant qu'un contrat de maintenance actif ou suspendu est rattaché (règle métier, option A, question posée à Nelson le 29-11-2026 à 08:29:54 UTC, [sans réponse](#questions-posées-à-nelson-le-29-11-2026-082954-utc-lot-k)) ; liste dans l'ordre du serveur, filtre « Tous les statuts » ; durée d'engagement en entier libre, bornes non affichées ; libellé du type « Maintenance » ; reprise du catalogue sans prix, base ni TVA ; micro-choix d'affichage déclarés par N6 du contrôle de cohérence (lien du contrat de maintenance vers la liste ; « Annulé avec son devis » sur le registre).
+- **Hors périmètre** : échéancier (K-1a-4) ; facture (K-1b) ; module activable (NK-26, ouverte) ; contrat de maintenance annulé avec son devis resté rattaché (#710, N3 : expliqué à l'écran, à trancher avec K-1b ou K-5).
+- **Tests** (`redacteur-tests`, corps de la PR et comptes rendus d'audit) : client `contratsRecurrents.test.ts` (17 tests après les audits), `menu.test.ts` et `formats.test.ts` adaptés, 278 sur 278 ; E2E `contrats-recurrents.spec.ts` (parcours complet de l'assistante technique ; technicien redirigé, API 403), `assistante-technique.spec.ts` et `matrice-droits-ecrans.spec.ts` adaptés, 24 sur 24 deux fois, puis, après les audits, 20 sur 20 deux fois (deux parcours, éditeur périmé, contrat de maintenance annulé avec son devis, fiche proposée sans prix, erreur de l'historique) ; serveur `contrats-recurrents.test.mjs` et `contrats-recurrents-lignes.test.mjs`, 56 sur 56 trois fois, suite complète 1 930 sur 1 930 ; mutants : 29 côté client et 8 côté serveur, tous tués. « CI — synthèse » `success` sur `7de9e9f` (backend 1 930 sur 1 930, E2E 383, tous les travaux exécutés et réussis).
+- **Règles permanentes** : aucun paramètre nouveau, aucune variable d'environnement, aucune migration ; fichiers sous 800 lignes (le plus long, `lib/contratsRecurrents.ts`, environ 230 lignes).
+- **Audits** (commentaires de la PR).
+  - **`controleur-coherence`, mode 1, sur le cadrage : à reprendre** (C1 aucune valeur préremplie, C2 reprise du catalogue, C3 « Prix unitaire HT », C4 historique en français, C5 tests de droits des écrans), toutes intégrées au code.
+  - **Sur `aec1df4`, trois relecteurs : non fusionnables.** `controleur-coherence`, mode 2 (R 0, C 1, T 1, N 8) ; `auditeur-montants` (R 1, C 1, N 10) ; `auditeur-droits-securite` (R 1, C 1, T 1, N 7). **Défauts réels corrigés par `7de9e9f`** : R1 des montants, l'éditeur des options recalculait sa base et sa version à chaque relecture de la fiche, si bien que la modification d'un autre poste pouvait être écrasée en silence (prouvé dans Chromium ; valeurs et version figées à l'ouverture, cas E2E ajouté) ; R1 des droits, l'« avant » des entrées de clôture et d'annulation pouvait porter un statut périmé du contrat de maintenance (statut relu sous verrou, assertion ajoutée). Aussi faits : C1 du contrôle et des droits (ligne de l'assistante technique du modèle des droits, avec la capacité du registre), C1 des montants (tests de l'affichage et des motifs de saisie, 7 mutants survivants tués), T1 des droits (fiche proposée sans prix), N4, N5 et N7 du contrôle.
+  - **Sur `7de9e9f` : les trois relecteurs jugent la PR fusionnable** (`auditeur-droits-securite`, `auditeur-montants`, `controleur-coherence` mode 2).
+
+### Suivis et notes versées (29-11-2026, #715)
+
+- [#716](https://github.com/OrizonLab/iris/issues/716) (`suivi-audit`, ouverte) : remarques non bloquantes des audits de #715, sur `aec1df4`. **Contrôle de cohérence** : T1 (l'annulation depuis l'écran, dialogue « Annuler le contrat », n'est pas exercée en E2E ; refus avec un contrat de maintenance rattaché, succès ; couverte côté serveur) ; N1 (#710 N4 : l'écran du registre dit « Libellé », la conversion d'un devis « Titre », le formulaire du contrat de maintenance n'a pas d'étiquette) ; N8 (graphie « main-d’œuvre » ailleurs dans le client, 72 occurrences antérieures ; #713 N9 harmonisé pour le registre seulement). **Audit des montants** : N4 (l'historique de la création ne donne que le nombre de lignes, sans leurs prix), N5 (« En cours » pour une ligne sans date de fin d'un contrat annulé, ou d'une ligne qui n'a pas commencé : à revoir avec l'échéancier), N6 (`fmtQuantite` absent de `NOMS_DU_MODULE`), N8 (`key={i}` sur les lignes de la création), N9 (recherche du catalogue plafonnée à 50 fiches, mains d'œuvre comprises), N10 (l'historique écrit la quantité sans son unité). **Audit des droits** : N2 (la règle « pas de clôture avec un contrat de maintenance vivant rattaché » n'existe qu'à l'API, sans garde en base), N3 (l'entrée `MODIFICATION` recopie le statut du contrat de maintenance sans son verrou, antérieur au lot), N7 (le sélecteur de rattachement dépend de `gereLesContrats` ; il échouera si la refonte des droits sépare les deux prédicats).
+- **Notes versées par cette PR documentaire** (note de #716 « pour le `documentaliste` » et comptes rendus d'audit) :
+  - **N2 du contrôle de cohérence** : passation (en-tête, PR fusionnées, sections 2, 3 et 4 : K-1a-3 implémenté ; seul un contrat de maintenance terminé ou annulé reste rattaché à un contrat récurrent clos ou annulé ; questions du 29-11-2026 ; choix par défaut de K-1a-3) ; `docs/ABONNEMENTS-LOCATIONS-CIBLE.md` (paragraphe du début et note de suite de la section 9) ; la ligne 31 du `README.md` est modifiée par Claude Code dans la même PR (hors du périmètre du documentaliste) ; les commentaires d'état de #710 et de #713 restent à Claude Code.
+  - **N3 du contrôle de cohérence** : dit en section 4 de la passation (bloc « Lot (k), K-1a-2 (#712) », puce « Contrat clos », et bloc « Lot (k), K-1a-3 (#715) ») et dans la question à Nelson ([ci-dessus](#questions-posées-à-nelson-le-29-11-2026-082954-utc-lot-k)).
+  - **N6 du contrôle de cohérence** (micro-choix d'affichage) : déclarés « choix par défaut, à confirmer » en section 4, bloc « Lot (k), K-1a-3 (#715) ».
+  - **N7 de l'audit des montants** (choix par défaut de K-1a-3 à verser en section 4 de la passation, en particulier le 409 avec un contrat de maintenance actif ou suspendu, le filtre réglé sur « Tous les statuts », le libellé « Maintenance » et la reprise du catalogue sans prix ni TVA) : versés en section 4, bloc « Lot (k), K-1a-3 (#715) » ; c'est pourquoi #716 ne la reprend pas.
+- **Questions reportées** : pour l'échéancier (K-1a-4), après son cadrage : sens de `TERMINE` quand une ligne couvre des jours futurs ; prorata d'une année incomplète pour un prix annuel ; horizon de l'échéancier d'un contrat sans engagement ; montants en décimal exact, bornés par `PLAFOND_MONTANT` (condition de l'audit des montants de #712, #713 N1). Aucune de ces questions n'est posée à Nelson.
+- **Passage hebdomadaire du `controleur-coherence`** : dû à la première session de travail de la semaine du 30-11-2026 (CLAUDE.md) ; la passation n'en date aucun autre.
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
@@ -9285,6 +9334,80 @@ Les fragments des puces de statut du lot (k) ci-dessus (question prioritaire 8, 
 > `ContratLigne`, `RevisionContrat` et `EcheanceContrat` restent **prévus**. Le nom `ContratRecurrent` remplace `Contrat` dans le code.*
 
 Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Réponses de Nelson du 28-11-2026 », « Confirmations de Nelson du 28-11-2026 (17:10:22 UTC, lot (k)) » et « Confirmations de Nelson du 29-11-2026 (08:12:51 UTC, lot (k)) ».
+
+## En-tête de la passation au 29-11-2026 (commit `783d2d1`)
+
+*Archivé le 29-11-2026.* La passation tenait en tête le résumé ci-dessous de l'état de `main`, écrit par la PR documentaire #714 à l'état « au commit `783d2d1` » (fusionnée en `319a82b`, tête `87e1a85`) ; la PR documentaire qui consigne #715 le remplace par l'état au commit `d1965b3`. Textes copiés mot pour mot, avec les autres fragments de la passation remplacés par cette PR. Ajouts purs, non listés : section 3 (puce « Questions du 29-11-2026 »), section 4 (bloc « Lot (k), K-1a-3 (#715) », précision ajoutée à la puce « Contrat clos »), entrée #715 des PR fusionnées, suivi [#716](https://github.com/OrizonLab/iris/issues/716) dans la liste des suivis ouverts.
+
+- **Ligne « État » (début)** :
+
+> - **État** : `main` au commit `783d2d1` (28-11-2026), après #712 (lot (k), sous-lot K-1a-2, `783d2d1`, tête `42b94cb` : lignes de prix des contrats récurrents, côté serveur ; **implémenté**, non validé pour mise en service ; [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-712)), fusionnée ; **dernière PR de code fusionnée : #712**. Avant, #711 (documentaire, `6a8e9c4`, tête `e47693c` : passation après #709) et #709 (lot (k), K-1a-1, `a794f9d`, tête `99404b8`). #712 ne calcule aucun montant (ni total, ni prorata, ni échéance, ni facture) : elle stocke les lignes de prix saisies (quantité, prix unitaire HT, taux de TVA, base du prix « par mois » ou « par an ») ; elle ajoute une migration et deux routes, et aucune variable d'environnement. **Le lot (k) est partiel** : K-1a-1 et K-1a-2 sont **implémentés** ; **K-1a-3 (écran du registre) est le prochain lot de code** ; K-1a-4 (échéancier) et K-1b (facture d'une échéance) sont **prévus** ; la facturation électronique reste **prévue** ; rien n'est validé pour mise en service. **Confirmations de Nelson du 29-11-2026 à 08:12:51 UTC** sur les quatre choix par défaut de #712 : puce « Confirmations de Nelson du 29-11-2026 », ci-dessous. L'état précédent de ce point de reprise (écrit « au commit `a794f9d` ») est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-a794f9d) ; ceux d'avant aussi ([`1f7d201`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-1f7d201), [`083d318`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-083d318), [`492f75e`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-492f75e), [`5fcdbbe`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et précédents, que ces en-têtes énumèrent).
+
+- **Ligne « PR ouvertes » (début)** :
+
+> - **PR ouvertes** : aucune, hors la PR documentaire de ce point de reprise (vérifié par l'API de GitHub le 29-11-2026, après la fusion de #712) ; aucun lot de code n'est ouvert ; AG-b (journal de la clôture et de la réouverture d'un chantier) est **implémenté** par #699 et AG-c (journal de l'annulation d'une affaire par son devis, décidé par la réponse A de Nelson du 28-11-2026) par #703 (ci-dessous) ; le lot (k) est **partiel** : K-1a-1 et K-1a-2 sont **implémentés** par #709 et #712 (ci-dessous), K-1a-3 (écran) est le prochain lot de code, le reste est **prévu** (section 2, « Lots décidés hors pilote »). **Derniers lots de code fusionnés les 25, 26 et 28-11-2026**
+
+- **Puce #699 (PR fusionnées)** :
+
+>   - **#699** (lot AG-b, `4884daa`, tête `9e6fec8`, 26-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-26-11-2026-699)) : journal de la clôture et de la réouverture d'un chantier, suite de [#451](https://github.com/OrizonLab/iris/issues/451) (« 1. A ») ; **implémenté**, non validé pour mise en service ; aucun calcul de montant ne change ; section 4, bloc « Lot AG-b (#699) » ; suivis : [#700](https://github.com/OrizonLab/iris/issues/700), [#451](https://github.com/OrizonLab/iris/issues/451).
+
+- **Puce #695 (PR fusionnées)** :
+
+>   - **#695** (lot AG-a, `ced7d92`, tête `e94cd56`, 26-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-26-11-2026-695)) : clôture d'un chantier, suites de [#451](https://github.com/OrizonLab/iris/issues/451) ; **implémenté**, non validé pour mise en service ; contrainte `Chantier_annule_non_encaisse` en base, refus 403 « Ce chantier est déjà clôturé. » (**choix par défaut, à confirmer**, section 4, bloc « Lot AG-a (#695) ») ; suivi [#696](https://github.com/OrizonLab/iris/issues/696).
+
+- **Suivis ouverts : fragment de #710** :
+
+> (`suivi-audit`, née de l'audit de #709 : un contrat de maintenance reste bloqué sur un contrat récurrent clos ou annulé, à trancher au cadrage de K-1a-3 ;
+
+- **Prochaine action : fragment** :
+
+> **K-1a-3 (lot (k), écran du registre des contrats récurrents) est le prochain lot de code** (K-1a-1 et K-1a-2 sont **implémentés** par #709 et #712 ; NK-10 ; lecture retenue, à corriger par Nelson si besoin ; lot hors pilote ; suites : [#710](https://github.com/OrizonLab/iris/issues/710), [#713](https://github.com/OrizonLab/iris/issues/713) ; points à arrêter à l'écran et à l'échéancier : section 3, bloc « Lot (k) » ; détail plus bas)
+
+- **Question prioritaire 8 : fragment** :
+
+> **partiel** : K-1a-1 et K-1a-2 **implémentés** par #709 et #712, K-1a-3 prochain lot de code, le reste **prévu**
+
+- **Bloc « État de `main` » (début, jusqu'à l'état précédent)** :
+
+> > **État de `main` au commit `783d2d1` (28-11-2026), après la PR [#712](https://github.com/OrizonLab/iris/pull/712).** Depuis le commit `a794f9d` : **#711, passation après #709** (documentaire, `6a8e9c4`, tête `e47693c`) ; **#712, lot (k), sous-lot K-1a-2 : lignes de prix des contrats récurrents, côté serveur** (`783d2d1`, tête `42b94cb`, [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-712)). **Statut** : #711 ne change que la documentation (aucune validation pour mise en service) ; #712 est **implémenté**, non validé pour mise en service (aucun montant n'est calculé ; la fusion ne vaut pas validation comptable) ; le lot (k) est **partiel** (K-1a-1 et K-1a-2 **implémentés**, K-1a-3 prochain lot de code, K-1a-4 et K-1b **prévus**) ; la facturation électronique reste **prévue**.
+
+- **Bloc « État de `main` » : date des PR ouvertes** :
+
+> PR ouvertes au 28-11-2026, hors la PR documentaire de cette passation :
+
+- **Bloc « État de `main` » : liste des PR fusionnées (début)** :
+
+> Les PR #712 (lot (k), K-1a-2, `783d2d1`), #711
+
+- **Bloc « État de `main` » : fin de la phrase sur l'historique** :
+
+> qui tient aussi les décisions et les lots du 18-10 au 28-11-2026
+
+- **Section 2, lot (k) : « Statut après #712 (28-11-2026) »** :
+
+>   **Statut après #712 (28-11-2026).** Le lot (k) est **partiel**, hors pilote : **K-1a-1 est implémenté** par #709 ([historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-709) ; registre des contrats récurrents côté serveur, création directe d'un contrat de maintenance par l'assistante technique ; aucun montant) et **K-1a-2 est implémenté** par #712 ([historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-712) ; lignes de prix des contrats récurrents côté serveur ; aucun montant calculé) ; tous deux non validés pour mise en service ; K-1a-3 (écran du registre) est le **prochain lot de code** ; K-1a-4 (échéancier) et K-1b (facture d'une échéance) sont **prévus** ; K-2 à K-9 restent **prévus**. Nom : le code parle de « contrat récurrent » ; « registre des abonnements », employé avant #709 (proposition, passation), désigne, pour K-1a, ce même registre des contrats récurrents (le mot « abonnement » reste le type `ABONNEMENT` d'un contrat récurrent). Suites : [#710](https://github.com/OrizonLab/iris/issues/710), [#713](https://github.com/OrizonLab/iris/issues/713).
+
+- **Section 3, bloc « Lot (k) » : intitulé** :
+
+> lot **partiel** : K-1a-1 et K-1a-2 **implémentés** par #709 et #712, le reste **prévu**
+
+- **Section 3, bloc « Lot (k) » : puce « Après #712 »** :
+
+>     - **Après #712** : le lot (k) est **partiel**, hors pilote : **K-1a-1 et K-1a-2 sont implémentés** (registre des contrats récurrents et lignes de prix, côté serveur ; non validés pour mise en service) ; K-1a-3, K-1a-4 et K-1b sont **prévus** ; rien n'est validé pour mise en service ; **K-1a-3 (écran) est le prochain lot de code** ; le calcul des montants de l'échéancier (K-1a-4) n'attend plus de question de Nelson, seulement son cadrage ; K-1b, qui suit K-1a, attend en outre QK-01 ; découpage provisoire de K-1a (noms provisoires, choix de Claude Code, non soumis à Nelson) : K-1a-1 registre (en-tête du contrat, options, rattachement, journal, droits), K-1a-2 lignes de prix, K-1a-3 écran, K-1a-4 échéancier (« K-1a-3 », employé dans l'historique du 16:36:34 pour le calcul des montants, est un ancien emploi provisoire).
+
+- **Section 3, bloc « Lot (k) » : puce « Reportés à l'écran (K-1a-3) »** :
+
+>       - **Reportés à l'écran (K-1a-3)** : [#710](https://github.com/OrizonLab/iris/issues/710) (contrat de maintenance bloqué sur un contrat récurrent clos ou annulé ; deux noms `titre` et `libelle`) ; N5 de [#713](https://github.com/OrizonLab/iris/issues/713) (seules la fiche et la création rendent `lignes` ; l'écran relit la fiche après chaque écriture ; libellés français pour `AJOUT_LIGNE`, `CLOTURE_LIGNE`, `MOIS` et `AN` (« par mois », « par an »), `PRESTATION` et `ARTICLE`) ; N9 (« main-d’œuvre » du code contre « main d’œuvre » du catalogue : harmoniser).
+
+- **Section 4, bloc K-1a-1 : « Rattachement d'un contrat de maintenance » (fragment)** :
+
+> un contrat récurrent clos ou annulé laisse son contrat de maintenance rattaché (constats N1 de l'audit des droits et N3 du contrôle de cohérence, [#710](https://github.com/OrizonLab/iris/issues/710), à trancher au cadrage de K-1a-3 ; la facturation d'un forfait de contrat de maintenance annulé est à poser à K-1b ou K-5)
+
+- **Section 4, bloc K-1a-1 : « Deux noms pour une notion » (fragment)** :
+
+> un seul libellé français à l'écran, à arrêter à K-1a-3 (N4 du contrôle de cohérence, [#710](https://github.com/OrizonLab/iris/issues/710)).
+
+Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Confirmations de Nelson du 29-11-2026 (08:12:51 UTC, lot (k)) » et « Réponses de Nelson du 28-11-2026 ».
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
