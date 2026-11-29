@@ -8508,7 +8508,7 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 
 - [#716](https://github.com/OrizonLab/iris/issues/716) (`suivi-audit`, ouverte) : remarques non bloquantes des audits de #715, sur `aec1df4`. **Contrôle de cohérence** : T1 (l'annulation depuis l'écran, dialogue « Annuler le contrat », n'est pas exercée en E2E ; refus avec un contrat de maintenance rattaché, succès ; couverte côté serveur) ; N1 (#710 N4 : l'écran du registre dit « Libellé », la conversion d'un devis « Titre », le formulaire du contrat de maintenance n'a pas d'étiquette) ; N8 (graphie « main-d’œuvre » ailleurs dans le client, 72 occurrences antérieures ; #713 N9 harmonisé pour le registre seulement). **Audit des montants** : N4 (l'historique de la création ne donne que le nombre de lignes, sans leurs prix), N5 (« En cours » pour une ligne sans date de fin d'un contrat annulé, ou d'une ligne qui n'a pas commencé : à revoir avec l'échéancier), N6 (`fmtQuantite` absent de `NOMS_DU_MODULE`), N8 (`key={i}` sur les lignes de la création), N9 (recherche du catalogue plafonnée à 50 fiches, mains d'œuvre comprises), N10 (l'historique écrit la quantité sans son unité). **Audit des droits** : N2 (la règle « pas de clôture avec un contrat de maintenance vivant rattaché » n'existe qu'à l'API, sans garde en base), N3 (l'entrée `MODIFICATION` recopie le statut du contrat de maintenance sans son verrou, antérieur au lot), N7 (le sélecteur de rattachement dépend de `gereLesContrats` ; il échouera si la refonte des droits sépare les deux prédicats).
 - **Notes versées par cette PR documentaire** (note de #716 « pour le `documentaliste` » et comptes rendus d'audit) :
-  - **N2 du contrôle de cohérence** : passation (en-tête, PR fusionnées, sections 2, 3 et 4 : K-1a-3 implémenté ; seul un contrat de maintenance terminé ou annulé reste rattaché à un contrat récurrent clos ou annulé ; questions du 29-11-2026 ; choix par défaut de K-1a-3) ; `docs/ABONNEMENTS-LOCATIONS-CIBLE.md` (paragraphe du début et note de suite de la section 9) ; la ligne 31 du `README.md` est modifiée par Claude Code dans la même PR (hors du périmètre du documentaliste) ; les commentaires d'état de #710 et de #713 restent à Claude Code.
+  - **N2 du contrôle de cohérence** : passation (en-tête, PR fusionnées, sections 2, 3 et 4 : K-1a-3 implémenté ; seul un contrat de maintenance terminé ou annulé reste rattaché à un contrat récurrent clos ou annulé ; questions du 29-11-2026 ; choix par défaut de K-1a-3) ; `docs/ABONNEMENTS-LOCATIONS-CIBLE.md` (paragraphe du début et note de suite de la section 9) ; les lignes 30 et 31 du `README.md` (lignes 3 et 4 de la vision) sont modifiées par Claude Code dans la même PR (hors du périmètre du documentaliste) ; les commentaires d'état de #710 et de #713 restent à Claude Code.
   - **N3 du contrôle de cohérence** : dit en section 4 de la passation (bloc « Lot (k), K-1a-2 (#712) », puce « Contrat clos », et bloc « Lot (k), K-1a-3 (#715) ») et dans la question à Nelson ([ci-dessus](#questions-posées-à-nelson-le-29-11-2026-082954-utc-lot-k)).
   - **N6 du contrôle de cohérence** (micro-choix d'affichage) : déclarés « choix par défaut, à confirmer » en section 4, bloc « Lot (k), K-1a-3 (#715) ».
   - **N7 de l'audit des montants** (choix par défaut de K-1a-3 à verser en section 4 de la passation, en particulier le 409 avec un contrat de maintenance actif ou suspendu, le filtre réglé sur « Tous les statuts », le libellé « Maintenance » et la reprise du catalogue sans prix ni TVA) : versés en section 4, bloc « Lot (k), K-1a-3 (#715) » ; c'est pourquoi #716 ne la reprend pas.
@@ -9371,6 +9371,10 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 > > **État de `main` au commit `783d2d1` (28-11-2026), après la PR [#712](https://github.com/OrizonLab/iris/pull/712).** Depuis le commit `a794f9d` : **#711, passation après #709** (documentaire, `6a8e9c4`, tête `e47693c`) ; **#712, lot (k), sous-lot K-1a-2 : lignes de prix des contrats récurrents, côté serveur** (`783d2d1`, tête `42b94cb`, [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-712)). **Statut** : #711 ne change que la documentation (aucune validation pour mise en service) ; #712 est **implémenté**, non validé pour mise en service (aucun montant n'est calculé ; la fusion ne vaut pas validation comptable) ; le lot (k) est **partiel** (K-1a-1 et K-1a-2 **implémentés**, K-1a-3 prochain lot de code, K-1a-4 et K-1b **prévus**) ; la facturation électronique reste **prévue**.
 
+- **Bloc « État de `main` » : renvoi vers l'état précédent** (N1 de l'audit de cette PR) :
+
+> L'état précédent (écrit au commit `a794f9d`) est archivé : [historique](#en-tête-de-la-passation-au-28-11-2026-commit-a794f9d)
+
 - **Bloc « État de `main` » : date des PR ouvertes** :
 
 > PR ouvertes au 28-11-2026, hors la PR documentaire de cette passation :
@@ -9406,6 +9410,22 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 4, bloc K-1a-1 : « Deux noms pour une notion » (fragment)** :
 
 > un seul libellé français à l'écran, à arrêter à K-1a-3 (N4 du contrôle de cohérence, [#710](https://github.com/OrizonLab/iris/issues/710)).
+
+- **« Prochaine action » : état au 28-11-2026** :
+
+> **État au 28-11-2026** : la suite des issues de la règle 2 continue (dernière PR de code fusionnée : #712 ; aucune PR ouverte)
+
+- **« Prochaine action » : lot (k) au 29-11-2026** :
+
+> (au 29-11-2026, après #712 : le lot (k) est **partiel**, K-1a-1 et K-1a-2 **implémentés**, K-1a-3 prochain lot de code, le reste **prévu** ;
+
+- **« Prochaine action » : PR ouvertes** :
+
+> (aucune au 29-11-2026 après la fusion de #712, hors la PR documentaire de ce point de reprise)
+
+- **« Prochaine action » : K-1a** :
+
+> K-1a-1 (registre des contrats récurrents, option A) et K-1a-2 (lignes de prix) sont **implémentés** par #709 et #712 et le reste de K-1a peut être codé (K-1a-3, l'écran, d'abord) ;
 
 Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Confirmations de Nelson du 29-11-2026 (08:12:51 UTC, lot (k)) » et « Réponses de Nelson du 28-11-2026 ».
 
