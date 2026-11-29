@@ -55,7 +55,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   // Catalogue : une prestation ordinaire et une main d'œuvre que la même recherche trouve ; leurs prix et TVA (89,90 € à 10 %)
   // diffèrent de ceux saisis sur la ligne (49,90 € à 20 %) : une reprise du prix ou de la TVA se verrait.
   const recherche = `Télésurveillance K1A3 ${suffixe}`;
-  const prestation = await envoyer('post', '/catalogue/prestations', { reference: `E2E-K1A3-P-${suffixe}`, nom: `${recherche} prestation`, unite: 'mois', prixVenteHt: '89.90', tauxTva: '10' }) as Fiche;
+  const prestation = await envoyer('post', '/catalogue/prestations', { reference: `E2E-K1A3-P-${suffixe}`, nom: `${recherche} prestation`, unite: 'mois', prixVenteHt: '89.90', tauxTva: '10', prixAchatHt: '61.37' }) as Fiche;
   const mainOeuvre = await envoyer('post', '/catalogue/prestations', {
     estMainOeuvre: true, reference: `E2E-K1A3-MO-${suffixe}`, nom: `${recherche} main d’œuvre`, tauxTva: '20',
     prixVenteHt: '45.50', prixJourHorsContratHt: '320', prixHeureSousContratHt: '40', prixJourSousContratHt: '280.25', heuresParJour: '7.5',
@@ -120,13 +120,30 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   // 3. Ligne 1 reprise du catalogue : la recherche rend la main d'œuvre (réponse du serveur), l'écran ne la propose pas. La
   // reprise copie la désignation, l'unité et la nature (verrouillée), et laisse vides le prix, la base, la TVA et la quantité.
   const premiere = lignesSaisies.first();
+  // N5 du contrôle de cohérence de #715 : une recherche qui ne trouve que la main d'œuvre dit pourquoi rien n'est proposé ; une
+  // recherche qui ne trouve rien le dit autrement. Écarte : un même message pour les deux cas ; la main d'œuvre proposée.
+  for (const [terme, message] of [
+    [mainOeuvre.reference, 'Aucune fiche proposée : une main d’œuvre ne se reprend pas sur une ligne de contrat.'],
+    [`Introuvable K1A3 ${suffixe}`, 'Aucune fiche trouvée.'],
+  ] as const) {
+    const reponse = page.waitForResponse((r) => r.url().includes('/api/devis/catalogue') && r.url().includes(encodeURIComponent(terme)));
+    await zone(premiere, 'Reprendre une fiche du catalogue (facultatif)').fill(terme);
+    expect((await (await reponse).json() as { id: string }[]).map((f) => f.id), terme).toEqual(terme === mainOeuvre.reference ? [mainOeuvre.id] : []);
+    await expect(premiere.getByText(message, { exact: true })).toBeVisible();
+    await expect(premiere.getByRole('listitem')).toHaveCount(0);
+  }
   const reponseCatalogue = page.waitForResponse((r) => r.url().includes('/api/devis/catalogue') && r.url().includes(encodeURIComponent(recherche)));
   await zone(premiere, 'Reprendre une fiche du catalogue (facultatif)').fill(recherche);
-  const fichesRendues = await (await reponseCatalogue).json() as { id: string; estMainOeuvre?: boolean }[];
+  const fichesRendues = await (await reponseCatalogue).json() as { id: string; estMainOeuvre?: boolean; prixVenteHt?: number; prixAchatHt?: number; tauxTva?: number }[];
   expect(fichesRendues.map((f) => f.id).sort(), 'le serveur rend la prestation et la main d’œuvre').toEqual([prestation.id, mainOeuvre.id].sort());
   const proposees = premiere.getByRole('listitem');
   await expect(proposees).toHaveCount(1);
   await expect(proposees).toContainText(prestation.nom);
+  // Audit des droits de #715, T1 : la proposition ne montre que le nom, la famille et la référence de la fiche, ni son prix de
+  // vente, ni son prix d'achat, ni son taux de TVA, que la réponse du serveur porte pourtant. Écarte : un prix ou un taux
+  // de la fiche affiché dans la liste des fiches proposées.
+  expect(fichesRendues.find((f) => f.id === prestation.id), 'la réponse porte les prix de la fiche').toMatchObject({ prixVenteHt: 89.9, prixAchatHt: 61.37, tauxTva: 10 });
+  await expect(proposees).toHaveText(`${prestation.nom} · Prestation · Réf. ${prestation.reference}`);
   await expect(premiere.getByRole('button', { name: new RegExp(mainOeuvre.nom) })).toHaveCount(0);
   await proposees.getByRole('button').click();
   await expect(zone(premiere, 'Désignation')).toHaveValue(prestation.nom);
@@ -218,12 +235,25 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   const corpsModification = reponseModification.request().postDataJSON();
   expect(Object.keys(corpsModification).sort()).toEqual(['dureeEngagementMois', 'expectedUpdatedAt', 'motif']);
   expect([corpsModification.dureeEngagementMois, corpsModification.motif]).toEqual([null, 'Client passé sans engagement']);
+  const versionModifiee = (await reponseModification.json()).updatedAt as string;
   await expect(edition).toHaveCount(0);
   await expect.poll(async () => (await enTete()).Engagement).toBe('Sans engagement');
   expect((await enTete())['Reconduction tacite']).toBe('—');
   expect(await lire(`/contrats-recurrents/${contratId}`)).toMatchObject({ dureeEngagementMois: null, reconductionTacite: null });
 
-  // 6. Ajout d'une ligne avec motif : un motif manquant est refusé par l'écran, sans requête.
+  // 6. Audit des montants de #715, R1 : l'éditeur fige les valeurs et la version lues à son ouverture. Il est ouvert ; un autre
+  // poste change la périodicité (par l'API) ; une ligne est ajoutée depuis l'écran, ce qui relit la fiche ; l'enregistrement du
+  // seul libellé est alors refusé (409, version périmée), et la périodicité de l'autre poste reste. Écarte : un éditeur qui
+  // reprendrait la fiche relue comme base des champs changés et sa version (il renverrait la périodicité trimestrielle saisie
+  // à son ouverture avec la version fraîche, et écraserait en silence l'écriture de l'autre poste).
+  await page.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await expect(edition).toBeVisible();
+  await expect(liste(edition, 'Périodicité de facturation')).toHaveValue('3');
+  const autrePoste = await envoyer('patch', `/contrats-recurrents/${contratId}`, { periodiciteFacturationMois: 12, motif: 'Périodicité changée par un autre poste' }) as { updatedAt: string; periodiciteFacturationMois: number };
+  expect(autrePoste.periodiciteFacturationMois).toBe(12);
+  expect(autrePoste.updatedAt).not.toBe(versionModifiee);
+
+  // Ajout d'une ligne avec motif : un motif manquant est refusé par l'écran, sans requête.
   await sectionLignes.getByRole('button', { name: 'Ajouter une ligne', exact: true }).click();
   const ajout = sectionLignes.locator('form').filter({ has: page.getByRole('button', { name: 'Ajouter la ligne' }) });
   const champsAjout = await valeurs(ajout);
@@ -247,11 +277,28 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect((await ajoutLigne).status()).toBe(201);
   await expect(sectionLignes.locator('tbody tr')).toHaveCount(3);
   expect((await tableau())[2]).toEqual([astreinte, 'Prestation', '1', `15,00${NBSP}€ par mois`, '10 %', '01-03-2027', 'En cours']);
+  // La fiche relue montre la périodicité de l'autre poste ; l'éditeur, resté ouvert, garde sa saisie et sa version.
+  await expect.poll(async () => (await enTete())['Périodicité de facturation']).toBe('Annuelle');
+  await expect(edition).toBeVisible();
+  await expect(liste(edition, 'Périodicité de facturation')).toHaveValue('3');
+  await zone(edition, 'Libellé').fill(`${libelle} (siège social)`);
+  await zone(edition, 'Motif (obligatoire)').fill('Libellé précisé');
+  const perimee = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contratId}` && r.request().method() === 'PATCH');
+  await edition.getByRole('button', { name: 'Enregistrer les modifications' }).click();
+  const reponsePerimee = await perimee;
+  expect(reponsePerimee.status(), await reponsePerimee.text()).toBe(409);
+  expect(reponsePerimee.request().postDataJSON()).toEqual({ libelle: `${libelle} (siège social)`, motif: 'Libellé précisé', expectedUpdatedAt: versionModifiee });
+  await expect(edition.getByRole('alert')).toHaveText('Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.');
+  expect(await lire(`/contrats-recurrents/${contratId}`)).toMatchObject({ libelle, periodiciteFacturationMois: 12, updatedAt: autrePoste.updatedAt });
+  await edition.getByRole('button', { name: 'Fermer' }).click();
+  await expect(edition).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: libelle, exact: true })).toBeVisible();
 
   // 7. Clôture refusée tant qu'une ligne est ouverte : le message du serveur s'affiche dans le dialogue ; rien ne change.
   const dialogueCloture = async (attendu: number, message?: string) => {
     await page.getByRole('button', { name: 'Clôturer le contrat', exact: true }).click();
     const dialogue = page.getByRole('dialog', { name: 'Clôturer le contrat récurrent' });
+    await expect(dialogue).toContainText('Le contrat passera « Terminé » et ne se modifiera plus. Toutes ses lignes doivent avoir une date de fin, et un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
     await zone(dialogue, 'Motif (obligatoire)').fill('Fin du contrat demandée par le client');
     const statut = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contratId}/statut` && r.request().method() === 'PATCH');
     await dialogue.getByRole('button', { name: 'Clôturer le contrat' }).click();
@@ -262,6 +309,14 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
     }
     await expect(dialogue).toHaveCount(0);
   };
+  // Aide de l'annulation : la même condition du contrat de maintenance ; fermée sans requête.
+  const avantAnnulation = ecritures.length;
+  await page.getByRole('button', { name: 'Annuler le contrat', exact: true }).click();
+  const dialogueAnnulation = page.getByRole('dialog', { name: 'Annuler le contrat récurrent' });
+  await expect(dialogueAnnulation).toContainText('Le contrat passera « Annulé » et ne se modifiera plus. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
+  await dialogueAnnulation.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialogueAnnulation).toHaveCount(0);
+  expect(ecritures.length, 'aucune requête à la fermeture du dialogue').toBe(avantAnnulation);
   await dialogueCloture(409, 'Clôturez d’abord les lignes du contrat.');
   expect((await lire(`/contrats-recurrents/${contratId}`)).statut).toBe('ACTIF');
 
@@ -333,10 +388,10 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   // heure en JJ-MM-AAAA HH:MM ; motifs affichés.
   const historique = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Historique', exact: true }) });
   const entrees = historique.locator('li');
-  await expect(entrees).toHaveCount(9);
+  await expect(entrees).toHaveCount(10);
   expect(await entrees.evaluateAll((liste) => liste.map((li) => li.querySelector('span')?.textContent ?? ''))).toEqual([
     'Clôture', 'Détachement du contrat de maintenance', 'Rattachement d’un contrat de maintenance', 'Clôture d’une ligne', 'Clôture d’une ligne',
-    'Clôture d’une ligne', 'Ajout d’une ligne', 'Modification', 'Création',
+    'Clôture d’une ligne', 'Ajout d’une ligne', 'Modification', 'Modification', 'Création',
   ]);
   const texteHistorique = (await historique.textContent()) ?? '';
   expect(texteHistorique).not.toMatch(/[{}]/);
@@ -345,12 +400,32 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
     [0, 'Statut : Actif → Terminé'], [1, `Contrat de maintenance détaché : ${visites.titre}`], [2, `Contrat de maintenance rattaché : ${visites.titre}`],
     [3, `Ligne « ${supervision} » : jusqu’au 31-12-2027 inclus`], [5, `Ligne « ${astreinte} » : retirée (aucun jour couvert)`],
     [6, `Ligne ajoutée : ${astreinte} · Prestation · quantité 1 · prix unitaire HT 15,00${NBSP}€ par mois · TVA 10 % · à partir du 01-03-2027`],
-    [7, 'Engagement : 24 mois → Sans engagement'], [7, 'Reconduction tacite : Oui → —'], [7, 'Motif : Client passé sans engagement'],
-    [8, `Contrat « ${libelle} » créé, avec 2 lignes.`],
+    [7, 'Périodicité de facturation : Trimestrielle → Annuelle'], [7, 'Motif : Périodicité changée par un autre poste'],
+    [8, 'Engagement : 24 mois → Sans engagement'], [8, 'Reconduction tacite : Oui → —'], [8, 'Motif : Client passé sans engagement'],
+    [9, `Contrat « ${libelle} » créé, avec 2 lignes.`],
   ] as const) {
     expect(await entrees.nth(rang).textContent(), `entrée ${rang + 1}`).toContain(contenu);
   }
-  for (const rang of [0, 8]) await expect(entrees.nth(rang)).toContainText(/ · \d{2}-\d{2}-\d{4} \d{2}:\d{2} · Assistante technique K1A3 /);
+  expect(texteHistorique, 'aucune entrée du libellé refusé').not.toContain('siège social');
+  for (const rang of [0, 8, 9]) await expect(entrees.nth(rang)).toContainText(/ · \d{2}-\d{2}-\d{4} \d{2}:\d{2} · Assistante technique K1A3 /);
+
+  // Historique illisible (réponse du journal interceptée) : l'erreur s'affiche à la place de l'historique, et non un historique
+  // vide qui ferait croire à un contrat sans écriture ; le message du serveur quand il en donne un, sinon « Lecture de
+  // l’historique impossible. ». La fiche reste lisible.
+  const journal = `**/api/contrats-recurrents/${contratId}/journal-saisies`;
+  for (const [statut, corps, message] of [
+    [500, '{}', 'Lecture de l’historique impossible.'],
+    [403, JSON.stringify({ error: 'Accès réservé à l’administration et à l’assistante technique.' }), 'Accès réservé à l’administration et à l’assistante technique.'],
+  ] as const) {
+    await page.route(journal, (route) => route.fulfill({ status: statut, contentType: 'application/json', body: corps }));
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('main').getByRole('alert')).toHaveText(message);
+    await expect(historique).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: libelle, exact: true })).toBeVisible();
+    await page.unroute(journal);
+  }
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(entrees).toHaveCount(10);
 
   // 14. Liste : le contrat, ses options en français ; filtre par statut, « Tous les statuts » au départ.
   await page.locator('main').getByRole('link', { name: 'Contrats récurrents', exact: true }).click();
@@ -360,7 +435,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect(await options(filtre)).toEqual(['Tous les statuts', 'Actif', 'Terminé', 'Annulé']);
   const carte = page.locator('article').filter({ has: page.getByRole('link', { name: libelle, exact: true }) });
   await expect(carte).toContainText(`${client.raisonSociale} · Abonnement`);
-  await expect(carte).toContainText('Début : 15-01-2027 · Facturation trimestrielle · Sans engagement');
+  await expect(carte).toContainText('Début : 15-01-2027 · Facturation annuelle · Sans engagement');
   await expect(carte).toContainText('Terminé');
   await filtre.selectOption({ label: 'Actif' });
   await expect(carte).toHaveCount(0);
@@ -383,4 +458,50 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect(reponsesTechnicien.filter((r) => r.ok()).map((r) => r.url()), 'aucune réponse du registre ni du catalogue pour le technicien').toEqual([]);
   const refus = await request.get(`${api}/contrats-recurrents/${contratId}`, { headers: { Authorization: `Bearer ${jetonPour(technicien.id)}` } });
   expect(refus.status()).toBe(403);
+});
+
+// Lot K-1a-3 (#710, N1, et N2 du rapport des tests : texte ajouté à l'écran par #715) : un contrat de maintenance rattaché puis
+// annulé avec son devis ne se modifie plus. La fiche le dit (« Annulé avec son devis, ce contrat de maintenance ne se modifie
+// plus : … »), ne propose ni son détachement ni un autre rattachement, et la clôture du contrat récurrent reste admise (un
+// contrat de maintenance annulé ne bloque pas). Écarte : un bouton « Détacher » qui mènerait au refus du serveur ; un formulaire
+// de rattachement proposé ; une clôture refusée pour un contrat de maintenance annulé.
+test('contrats récurrents : un contrat de maintenance rattaché puis annulé avec son devis est expliqué sur la fiche, sans détachement ni rattachement proposé ; la clôture du contrat récurrent reste admise', async ({ connexion, request, session, creerClient }) => {
+  const headers = { Authorization: `Bearer ${session.token}` };
+  const envoyer = async (methode: 'post' | 'put', path: string, data?: object) => {
+    const reponse = await request[methode](`${api}${path}`, { headers, data });
+    expect(reponse.ok(), `${path} : ${await reponse.text()}`).toBeTruthy();
+    return reponse.json();
+  };
+  const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+  const client = await creerClient(`contrats récurrents annulé ${suffixe}`);
+  const devis = await envoyer('post', '/devis', { clientId: client.id, objet: `Visites K1A3 ${suffixe}`, lignes: [{ designation: 'Visite annuelle', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] }) as { id: string };
+  await envoyer('put', `/devis/${devis.id}/statut`, { statut: 'ENVOYE' });
+  await envoyer('post', `/devis/${devis.id}/signature`, { signataire: 'Client E2E', confirme: true });
+  const maintenance = await envoyer('post', `/devis/${devis.id}/convertir`, { cible: 'CONTRAT', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-01-2099' }) as { id: string; titre: string };
+  const libelle = `Maintenance au forfait K1A3 ${suffixe}`;
+  const contrat = await envoyer('post', '/contrats-recurrents', { clientId: client.id, type: 'MAINTENANCE', libelle, dateDebut: '01-01-2027', periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null }) as { id: string };
+  await envoyer('post', `/contrats-recurrents/${contrat.id}/rattachement`, { contratMaintenanceId: maintenance.id, motif: 'Visites facturées par ce contrat' });
+  await envoyer('post', `/devis/${devis.id}/annulation`, { motif: 'Annulation E2E du devis du contrat de maintenance' });
+  const relu = await (await request.get(`${api}/contrats-recurrents/${contrat.id}`, { headers })).json();
+  expect(relu.contratMaintenance).toEqual({ id: maintenance.id, titre: maintenance.titre, statut: 'ANNULE' });
+  const assistante = await envoyer('post', '/users', { email: `k1a3.at.annule.${suffixe}@iris.test`, name: `Assistante technique K1A3 annulé ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' }) as { id: string };
+
+  const page = await connexion(assistante);
+  await page.goto(`/contrats-recurrents/${contrat.id}`, { waitUntil: 'networkidle' });
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contrat de maintenance rattaché', exact: true }) });
+  await expect(section.locator('p').first()).toHaveText(`${maintenance.titre} · Annulé avec son devis`);
+  await expect(section).toContainText('Annulé avec son devis, ce contrat de maintenance ne se modifie plus : il reste rattaché, et ce contrat récurrent n’en reçoit pas d’autre.');
+  await expect(section.getByRole('button')).toHaveCount(0);
+  await expect(section.getByRole('combobox')).toHaveCount(0);
+  // Clôture admise : aucune ligne ouverte, et le contrat de maintenance annulé ne bloque pas.
+  await page.getByRole('button', { name: 'Clôturer le contrat', exact: true }).click();
+  const dialogue = page.getByRole('dialog', { name: 'Clôturer le contrat récurrent' });
+  await dialogue.getByRole('textbox', { name: 'Motif (obligatoire)', exact: true }).fill('Fin du forfait de maintenance');
+  const statut = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contrat.id}/statut` && r.request().method() === 'PATCH');
+  await dialogue.getByRole('button', { name: 'Clôturer le contrat' }).click();
+  expect((await statut).status()).toBe(200);
+  await expect(dialogue).toHaveCount(0);
+  await expect(page.locator('main dl')).toContainText('Terminé');
+  await expect(section.locator('p').first()).toHaveText(`${maintenance.titre} · Annulé avec son devis`);
+  expect(await (await request.get(`${api}/contrats-recurrents/${contrat.id}`, { headers })).json()).toMatchObject({ statut: 'TERMINE', contratMaintenance: { id: maintenance.id, statut: 'ANNULE' } });
 });

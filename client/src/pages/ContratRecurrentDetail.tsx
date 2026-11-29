@@ -23,6 +23,7 @@ export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
   const [contrat, setContrat] = useState<ContratRecurrent | null>(null);
   const [journal, setJournal] = useState<EntreeJournalContrat[]>([]);
+  const [erreurJournal, setErreurJournal] = useState('');
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(true);
   const [edition, setEdition] = useState(false);
@@ -39,6 +40,7 @@ export default function ContratRecurrentDetail() {
       const entrees = await reponseJournal.json().catch(() => null);
       setContrat(fiche as ContratRecurrent);
       setJournal(reponseJournal.ok ? entrees as EntreeJournalContrat[] : []);
+      setErreurJournal(reponseJournal.ok ? '' : (entrees?.error || 'Lecture de l’historique impossible.'));
       setErreur('');
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Lecture du contrat récurrent impossible.');
@@ -77,7 +79,7 @@ export default function ContratRecurrentDetail() {
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
-    <HistoriqueContratRecurrent entrees={journal} />
+    {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
       aide={dialogue === 'TERMINE'

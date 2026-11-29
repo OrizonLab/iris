@@ -17,8 +17,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { fmtEuro, fmtMontantDocument, fmtQuantite } from '../src/lib/formats.ts';
 import type { FicheCatalogueDevis } from '../src/lib/catalogueDevis.ts';
+import { MOTIF_PRIX_DEVIS, MOTIF_QUANTITE_DEVIS, MOTIF_TVA_DEVIS } from '../src/lib/catalogueDevis.ts';
 import {
   contratActif, corpsCreation, corpsLigne, corpsModification, detachementPossible, fichesProposables, finDeLigne, horodatageEntree, jourDe,
   libelleEngagement, libellePeriodicite, libelleReconduction, LIBELLES_ACTION, LIBELLES_NATURE, LIBELLES_PERIODE_PRIX, LIBELLES_PERIODICITE,
@@ -380,4 +382,83 @@ test('horodatage d’une entrée : JJ-MM-AAAA HH:MM au fuseau de la société ; 
   assert.equal(horodatageEntree({ createdAt: '2026-11-29T23:30:00.000Z' }, 'Europe/Paris'), '30-11-2026 00:30');
   assert.equal(horodatageEntree({ createdAt: '2026-07-01T06:05:00.000Z' }, 'Europe/Paris'), '01-07-2026 08:05');
   assert.equal(horodatageEntree({ createdAt: 'pas une date' }, 'Europe/Paris'), '');
+});
+
+// Audit des montants de K-1a-3, C1 (mutants survivants : historique). L'historique d'un ajout de ligne écrit ses montants
+// comme le tableau des lignes : un prix nul (« 0,00 € », une ligne offerte), une TVA nulle (« 0 % ») et une quantité au
+// millième (« 2,125 »). Écarte : un prix ou une TVA nuls effacés du résumé (test de vérité au lieu du type) ; une quantité
+// écrite à deux décimales au plus (« 2,13 », fmtNombreHeures).
+test('historique d’un ajout de ligne : prix nul « 0,00 € », TVA « 0 % », quantité au millième « 2,125 »', () => {
+  const ajout = entree('AJOUT_LIGNE', null, ligneEnBase({ designation: 'Mise en service offerte', quantite: 2.125, prixUnitaireHt: 0, periodePrix: 'MOIS', tauxTva: 0 }));
+  assert.deepEqual(resumeEntree(ajout), [`Ligne ajoutée : Mise en service offerte · Article · quantité 2,125 · prix unitaire HT 0,00${NBSP}€ par mois · TVA 0 % · à partir du 01-02-2027`]);
+});
+
+// Audit des montants de K-1a-3, C1 (mutants survivants : saisie d'une ligne). Chaque champ de montant de la saisie d'une ligne
+// (components/SaisieLigneContrat.tsx) porte le motif aux bornes de lireLigne (server/src/domaines/contratsRecurrents/lignes.ts),
+// relevées dans ses sources : quantité strictement positive, neuf chiffres, trois décimales ; prix unitaire HT nul admis, dix
+// chiffres, deux décimales ; taux de TVA, trois chiffres, deux décimales (le serveur juge ensuite le taux français). Chaque
+// champ est requis, en texte décimal, et sa valeur est la saisie telle que tapée. Relevé par le parseur TypeScript : seul le JSX
+// compte. Écarte : une quantité au motif du prix (« 2,125 » refusé par le navigateur, alors que le serveur l'admet) ; un prix au
+// motif de la quantité ou strictement positif (une ligne à 0,00 € refusée) ; un champ sans motif ; un motif plus large ou plus
+// étroit que le serveur.
+const SAISIE_LIGNE = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'components', 'SaisieLigneContrat.tsx'), 'utf8');
+function champDuLibelle(texte: string, libelle: string): Record<string, string> {
+  const arbre = ts.createSourceFile('SaisieLigneContrat.tsx', texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const trouves: Record<string, string>[] = [];
+  const visiter = (noeud: ts.Node): void => {
+    if (ts.isJsxElement(noeud) && noeud.openingElement.tagName.getText(arbre) === 'label') {
+      const premierTexte = noeud.children.find((enfant): enfant is ts.JsxText => ts.isJsxText(enfant) && enfant.text.trim() !== '');
+      const champ = noeud.children.find((enfant): enfant is ts.JsxSelfClosingElement => ts.isJsxSelfClosingElement(enfant) && enfant.tagName.getText(arbre) === 'input');
+      if (premierTexte?.text.trim() === libelle && champ) {
+        const attributs: Record<string, string> = {};
+        for (const attribut of champ.attributes.properties) {
+          if (!ts.isJsxAttribute(attribut)) continue;
+          const valeur = attribut.initializer;
+          attributs[attribut.name.getText(arbre)] = !valeur ? 'true' : ts.isStringLiteral(valeur) ? valeur.text : ts.isJsxExpression(valeur) && valeur.expression ? valeur.expression.getText(arbre) : '';
+        }
+        trouves.push(attributs);
+      }
+    }
+    ts.forEachChild(noeud, visiter);
+  };
+  visiter(arbre);
+  assert.equal(trouves.length, 1, `un seul champ « ${libelle} »`);
+  return trouves[0];
+}
+
+test('saisie d’une ligne : quantité, prix unitaire HT et TVA aux motifs des bornes du serveur (quantité au millième, prix nul admis), requis, saisies telles que tapées', () => {
+  const champs = [
+    ['Quantité', 'MOTIF_QUANTITE_DEVIS', 'TITRE_QUANTITE_DEVIS', 'ligne.quantite'],
+    ['Prix unitaire HT (€)', 'MOTIF_PRIX_DEVIS', 'TITRE_PRIX_DEVIS', 'ligne.prixUnitaireHt'],
+    ['Taux de TVA (%)', 'MOTIF_TVA_DEVIS', 'TITRE_TVA_DEVIS', 'ligne.tauxTva'],
+  ] as const;
+  for (const [libelle, motif, titre, valeur] of champs) {
+    const champ = champDuLibelle(SAISIE_LIGNE, libelle);
+    assert.deepEqual([champ.pattern, champ.title, champ.value, champ.required, champ.inputMode, champ.type], [motif, titre, valeur, 'true', 'decimal', undefined], libelle);
+  }
+  // Bornes de lireLigne, relevées dans ses sources : nombreDecimalNonNegatif(item.<champ>, entiers, zéro admis, décimales).
+  const bornes = (champ: string) => {
+    const appel = LIGNES.match(new RegExp(`nombreDecimalNonNegatif\\(item\\.${champ}, (\\d+)(?:, (true|false))?(?:, (\\d+))?\\)`));
+    assert.ok(appel, `bornes de ${champ} relevées dans lignes.ts`);
+    return { entiers: Number(appel[1]), zero: appel[2] === 'true', decimales: appel[3] ? Number(appel[3]) : 2 };
+  };
+  assert.deepEqual([bornes('quantite'), bornes('prixUnitaireHt'), bornes('tauxTva')], [
+    { entiers: 9, zero: false, decimales: 3 }, { entiers: 10, zero: true, decimales: 2 }, { entiers: 3, zero: true, decimales: 2 },
+  ], 'témoin du relevé');
+  const compiler = (motif: string) => new RegExp(`^(?:${motif})$`, 'v');
+  const admiseParLeServeur = (saisie: string, b: ReturnType<typeof bornes>) =>
+    new RegExp(`^\\d{1,${b.entiers}}(?:[,.]\\d{1,${b.decimales}})?$`).test(saisie) && (b.zero || /[1-9]/.test(saisie));
+  const entiers = ['0', '00', '1', '01', '7', '10', '100', '999', '1000', '123456789', '0123456789', '1234567890', '12345678901'];
+  const decimales = ['', ',0', ',00', ',000', ',0000', ',5', ',05', ',50', ',125', ',001', ',1255', '.5', '.125', '.00'];
+  const saisies = [...entiers.flatMap((e) => decimales.map((d) => `${e}${d}`)), '', ' 1', '1 ', '-1', '1e3', ',5', '1,', '1 000', '1,5,5', '5,5 %'];
+  for (const [motif, champ] of [[MOTIF_QUANTITE_DEVIS, 'quantite'], [MOTIF_PRIX_DEVIS, 'prixUnitaireHt'], [MOTIF_TVA_DEVIS, 'tauxTva']] as const) {
+    const b = bornes(champ);
+    const ecarts = saisies.filter((saisie) => compiler(motif).test(saisie) !== admiseParLeServeur(saisie, b));
+    assert.deepEqual(ecarts, [], `${champ} : saisies où le motif diffère du serveur`);
+  }
+  // Témoins nommés.
+  assert.deepEqual(['0', '0,00', '49,90', '9999999999,99'].map((s) => compiler(MOTIF_PRIX_DEVIS).test(s)), [true, true, true, true], 'prix nul ou au plafond admis');
+  assert.deepEqual(['18,755', '10000000000'].map((s) => compiler(MOTIF_PRIX_DEVIS).test(s)), [false, false], 'prix au millième ou au-delà du plafond refusé');
+  assert.deepEqual(['2,125', '0,001', '1', '2,5'].map((s) => compiler(MOTIF_QUANTITE_DEVIS).test(s)), [true, true, true, true], 'quantité au millième admise');
+  assert.deepEqual(['0', '0,000', '2,1255'].map((s) => compiler(MOTIF_QUANTITE_DEVIS).test(s)), [false, false, false], 'quantité nulle ou au dix-millième refusée');
 });

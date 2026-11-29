@@ -11,7 +11,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // Création d'un contrat récurrent, ou modification de ses options (lot (k), écran K-1a-3). À la création, aucun
-// champ n'est prérempli (« pas de valeurs par defaut ») : listes sur « Choisir… », dates et nombres vides ; les
+// champ n'est prérempli (lecture retenue de « pas de valeurs par defaut ») : listes sur « Choisir… », dates et nombres vides ; les
 // lignes de prix sont facultatives. En modification, les valeurs en place s'affichent ; le client, le type et la
 // date de début sont figés et ne se saisissent pas ; seuls les champs changés sont envoyés, avec un motif et la
 // version lue (un autre poste a pu modifier le contrat entre-temps). La reconduction tacite ne se propose qu'avec
@@ -22,7 +22,11 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   contrat?: ContratRecurrent; onFait: (contrat: ContratRecurrent) => void; onAnnuler: () => void;
 }) {
   const modification = !!contrat;
-  const initiales = contrat ? optionsDe(contrat) : optionsVides();
+  // Valeurs et version lues à l'ouverture de l'éditeur, figées : une relecture de la fiche pendant l'édition (ajout ou
+  // clôture d'une ligne, rattachement) ne change ni la base des champs changés ni la version envoyée. Une modification
+  // faite entre-temps par un autre poste est alors refusée par le serveur (409), au lieu d'être écrasée en silence.
+  const [initiales] = useState<OptionsSaisies>(() => (contrat ? optionsDe(contrat) : optionsVides()));
+  const [versionLue] = useState(contrat?.updatedAt);
   const [options, setOptions] = useState<OptionsSaisies>(initiales);
   const [clientId, setClientId] = useState('');
   const [type, setType] = useState<TypeContratRecurrent | ''>('');
@@ -44,7 +48,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
       if (Object.keys(corps).length === 0) { setErreur('Aucune modification à enregistrer.'); return; }
       const motifValide = motifInterventionValide(motif);
       if (!motifValide) { setErreur(`Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`); return; }
-      corps = { ...corps, motif: motifValide, expectedUpdatedAt: contrat.updatedAt };
+      corps = { ...corps, motif: motifValide, expectedUpdatedAt: versionLue };
       chemin = `/contrats-recurrents/${encodeURIComponent(contrat.id)}`;
       methode = 'PATCH';
     } else {

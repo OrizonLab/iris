@@ -164,6 +164,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           if (['ACTIF', 'SUSPENDU'].includes(maintenance.statut)) {
             return refus(409, 'Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord.');
           }
+          // L'« avant » du journal porte ce statut, relu sous le verrou, sur lequel la clôture est décidée, et non celui lu
+          // avant ce verrou, qu'une clôture concurrente du contrat de maintenance a pu changer (audit des droits de #715, R1).
+          contrat.contratMaintenance.statut = maintenance.statut;
         }
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { statut }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, statut === 'TERMINE' ? 'CLOTURE' : 'ANNULATION', contrat.id, contrat, maj, motif);

@@ -6,7 +6,7 @@ import { fichesProposables, ligneDepuisFiche, LIBELLES_NATURE, LIBELLES_PERIODE_
 
 // ---------------------------------------------------------------------------
 // Saisie d'une ligne de prix d'un contrat récurrent (lot (k), écran K-1a-3), à la création du contrat comme à
-// l'ajout d'une ligne. Aucun champ n'est prérempli (« pas de valeurs par defaut ») : nature, quantité, prix unitaire
+// l'ajout d'une ligne. Aucun champ n'est prérempli (lecture retenue de « pas de valeurs par defaut ») : nature, quantité, prix unitaire
 // HT, base du prix (par mois ou par an), taux de TVA et date de début se saisissent. La reprise d'une fiche du
 // catalogue (par la recherche des devis) ne copie que la désignation, l'unité et la nature (déduite de la famille,
 // verrouillée tant que la ligne y reste liée) ; la référence, recopiée par le serveur, est seulement affichée. Une
@@ -20,6 +20,7 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer }: {
   const [recherche, setRecherche] = useState('');
   const [fiches, setFiches] = useState<FicheCatalogueDevis[] | null>(null);
   const [erreurCatalogue, setErreurCatalogue] = useState('');
+  const [mainsOeuvreEcartees, setMainsOeuvreEcartees] = useState(false);
   const requete = useRef(0);
   const champ = (cle: keyof LigneSaisie, valeur: string) => onChange({ ...ligne, [cle]: valeur });
 
@@ -32,7 +33,10 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer }: {
         const reponse = await apiFetch(`/devis/catalogue?q=${encodeURIComponent(q)}`);
         const data = await reponse.json().catch(() => null);
         if (!reponse.ok) throw new Error(data?.error || 'Recherche dans le catalogue impossible.');
-        if (numero === requete.current) { setFiches(fichesProposables(data as FicheCatalogueDevis[])); setErreurCatalogue(''); }
+        if (numero === requete.current) {
+          const proposables = fichesProposables(data as FicheCatalogueDevis[]);
+          setFiches(proposables); setMainsOeuvreEcartees(proposables.length < (data as FicheCatalogueDevis[]).length); setErreurCatalogue('');
+        }
       } catch (e) {
         if (numero === requete.current) setErreurCatalogue(e instanceof Error ? e.message : 'Recherche dans le catalogue impossible.');
       }
@@ -50,7 +54,7 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer }: {
         <input id={`${idBase}-catalogue`} className="form-input" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher par nom ou référence" />
         {erreurCatalogue && <p role="alert" className="text-sm text-amber-700 m-0">{erreurCatalogue} La ligne peut être saisie librement.</p>}
         {fiches && (fiches.length === 0
-          ? <p className="text-sm text-gray-500 m-0">Aucune fiche proposée (une main d’œuvre ne se reprend pas sur une ligne de contrat).</p>
+          ? <p className="text-sm text-gray-500 m-0">{mainsOeuvreEcartees ? 'Aucune fiche proposée : une main d’œuvre ne se reprend pas sur une ligne de contrat.' : 'Aucune fiche trouvée.'}</p>
           : <ul className="divide-y rounded border text-sm">{fiches.map((f) => (
             <li key={`${f.famille}-${f.id}`}><button type="button" className="w-full text-left px-3 py-2 hover:bg-gray-50" onClick={() => reprendre(f)}>
               {f.nom} <span className="text-gray-500">· {LIBELLES_FAMILLES[f.famille]} · Réf. {f.reference}</span>

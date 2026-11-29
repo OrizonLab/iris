@@ -89,7 +89,7 @@ export const detachementPossible = (c: Pick<ContratRecurrent, 'statut' | 'contra
 export const natureDeFamille = (famille: FamilleCatalogue): NatureLigneContrat => (famille === 'prestations' ? 'PRESTATION' : 'ARTICLE');
 export const fichesProposables = (fiches: FicheCatalogueDevis[]) => fiches.filter((f) => !f.estMainOeuvre);
 
-// Ligne en cours de saisie : chaque champ part vide (« pas de valeurs par defaut »).
+// Ligne en cours de saisie : chaque champ part vide (lecture retenue de « pas de valeurs par defaut »).
 export type LigneSaisie = {
   designation: string; nature: NatureLigneContrat | ''; quantite: string; prixUnitaireHt: string; periodePrix: PeriodePrix | '';
   tauxTva: string; unite: string; dateDebut: string; catalogue: { famille: FamilleCatalogue; id: string; reference: string } | null;

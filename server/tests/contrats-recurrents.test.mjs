@@ -1142,6 +1142,13 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(duRecurrent.body.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'TERMINE' }, `tour ${tour} : la clôture a relu le contrat de maintenance terminé`);
         assert.deepEqual([(await ligneContrat(contrat.id)).statut, (await ligneMaintenance(maintenance.id)).statut, (await ligneMaintenance(maintenance.id)).contratRecurrentId], ['TERMINE', 'TERMINE', contrat.id], `tour ${tour} : état final`);
         assert.equal(await prisma.journalSaisieChantier.count(), journalAvant + 2, `tour ${tour} : une entrée de chaque côté`);
+        // Audit des droits de #715, R1 : l'« avant » de l'entrée CLOTURE porte le statut du contrat de maintenance relu sous son
+        // verrou, celui sur lequel la clôture est décidée, et non celui lu avant ce verrou (« actif », périmé), qui ferait
+        // croire à une clôture admise avec un contrat de maintenance actif, ou à une cascade sur lui. Écarte : un « avant »
+        // tiré de la lecture faite avant le verrou du contrat de maintenance.
+        const entreeCloture = await prisma.journalSaisieChantier.findFirst({ where: { contratRecurrentId: contrat.id, action: 'CLOTURE' } });
+        const termine = { id: maintenance.id, titre: maintenance.titre, statut: 'TERMINE' };
+        assert.deepEqual([entreeCloture.avant.statut, entreeCloture.avant.contratMaintenance, entreeCloture.apres.contratMaintenance], ['ACTIF', termine, termine], `tour ${tour} : « avant » et « après » de l’entrée CLOTURE`);
         // La clôture du contrat récurrent est servie d'abord : refusée, le contrat de maintenance actif étant rattaché ; la
         // clôture du contrat de maintenance passe ensuite, puis celle du contrat récurrent.
         const second = await creerRecurrent(client.id);
