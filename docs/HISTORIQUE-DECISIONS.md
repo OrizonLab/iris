@@ -8515,6 +8515,123 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Questions reportées** : pour l'échéancier (K-1a-4), après son cadrage : sens de `TERMINE` quand une ligne couvre des jours futurs ; prorata d'une année incomplète pour un prix annuel ; horizon de l'échéancier d'un contrat sans engagement ; montants en décimal exact, bornés par `PLAFOND_MONTANT` (condition de l'audit des montants de #712, #713 N1). Aucune de ces questions n'est posée à Nelson.
 - **Passage hebdomadaire du `controleur-coherence`** : dû à la première session de travail de la semaine du 30-11-2026 (CLAUDE.md) ; la passation n'en date aucun autre.
 
+## Questions posées à Nelson le 29-11-2026 (11:33:11 UTC, lot (k))
+
+*Rédigé le 29-11-2026, `main` à `56f2421` (après la fusion de #718).* Claude Code pose à Nelson, le 29-11-2026 à 11:33:11 UTC, six questions qui touchent les montants, pour calculer le calendrier de facturation des contrats récurrents (sous-lot K-1a-4 du lot (k)). Le cadrage du sous-lot avait été contrôlé en mode 1 par le `controleur-coherence`, dont les remarques C1 à C7 étaient corrigées avant l'envoi. Nelson répond à 20:06:54 UTC : [section suivante](#réponses-de-nelson-du-29-11-2026-200654-utc-lot-k).
+
+- **Texte de Claude Code** (message de la session de travail, cité tel quel d'après le journal de session, avec sa phrase sur le contrôleur de cohérence et son rappel final) :
+
+> Pour calculer le calendrier de facturation des contrats récurrents, il me faut tes réponses à six questions. Elles touchent toutes les montants. Le contrôleur de cohérence les a relues et a recalculé tous les exemples : ils sont exacts.
+>
+> **1. Prorata d'une année incomplète, pour un prix annuel.** Exemple : 1 000 € par an, facturation annuelle, début le 15 mars 2027. La première période va du 15 mars au 31 décembre.
+> - **A.** Mois par mois : 9 mois entiers (avril à décembre) à 1 000 € ÷ 12, plus mars au prorata de ses jours (17 jours sur 31), soit **795,70 €**. Je le recommande.
+> - **B.** Au jour sur l'année : 292 jours sur 365, soit **800,00 €** (sur 366 une année bissextile : 797,81 € en 2028).
+>
+> La règle choisie vaut pour toute année incomplète d'un prix annuel : début et fin du contrat, ligne ajoutée ou close en cours d'année.
+>
+> Pour un prix mensuel, je compte déjà un mois incomplet au prorata de ses jours, selon ta règle du « prorata au mois civil ». Exemple : facturation trimestrielle démarrée le 10 février 2027, à 30 € par mois. La première période fait 19/28 × 30 € + 30 € = **50,36 €**, et non 50 jours sur les 90 du trimestre (50,00 €).
+>
+> **2. Rattrapage des centimes.** Même exemple qu'en 1, mais en facturation mensuelle.
+> - Avec A, mars fait 45,70 € et avril à novembre font 83,33 € chacun. Décembre fait 83,36 €, pour que l'année fasse exactement 795,70 €. On calcule donc d'abord le total de l'année incomplète, arrondi au centime, puis sa dernière facture prend l'écart.
+> - Avec B, mars ferait 46,58 € (17 jours sur 365). Si avril à novembre restent à 83,33 €, décembre ferait 86,78 € pour atteindre 800,00 € : l'écart rattrapé ne serait plus de quelques centimes.
+>
+> Le calcul se fait ligne par ligne. Une ligne close en cours d'année rattrape son propre écart sur sa dernière facture. Exemple : 1 000 € par an, facturation mensuelle, ligne close le 30 juin. Janvier à mai font 83,33 €, et juin fait 83,35 €, pour que le semestre fasse exactement 500,00 €. Sans cela, la ligne perdrait 0,02 €.
+>
+> Est-ce bien cela ?
+>
+> **3. Fin de la facturation.** Je comprends ceci :
+> - **3a.** Un contrat avec engagement, **sans** reconduction tacite, n'est plus facturé après la fin de son engagement, même si ses lignes n'ont pas été closes. C'était le point de départ de ma question 8, à laquelle tu as répondu A : un contrat de 12 mois démarré le 15 mars prend fin le 14 mars de l'année suivante.
+> - **3b.** **Avec** reconduction tacite, la facturation continue après l'engagement, au prix des lignes en cours. La révision des prix, prévue par ailleurs, viendra avec sa propre étape. D'ici la gestion du préavis et de la résiliation, le calendrier prolonge la facturation jusqu'à la clôture des lignes.
+>
+> Est-ce bien cela, pour 3a et pour 3b ?
+>
+> **4. Contrat clos alors qu'une ligne court encore.** Aujourd'hui, on peut clore un contrat dès que toutes ses lignes ont une date de fin, même future. Exemple : contrat clos le 10 juin, avec une ligne qui se termine le 31 décembre.
+> - **A.** La ligne se facture jusqu'au 31 décembre. Le contrat est clos, mais encore facturé.
+> - **B.** La facturation s'arrête le jour de la clôture, le 10 juin. Il faudrait alors enregistrer la date de clôture.
+> - **C.** On ne peut clore le contrat qu'une fois la dernière date de fin atteinte : ici, à partir du 31 décembre. « Clos » veut alors dire qu'il ne reste rien à facturer. Je le recommande.
+>
+> **5. Quantité et arrondi.** Exemple : une ligne de 7 licences à 10 € par mois, pour un mois incomplet de 17 jours sur 31.
+> - **A.** On calcule le montant de la ligne d'un seul tenant, puis on l'arrondit une fois : 7 × 10 € × 17/31 = 38,387… €, soit **38,39 €**. C'est ma lecture de ta réponse 9 A : on arrondit le montant de la ligne, pas un prix intermédiaire. Je le recommande.
+> - **B.** On arrondit d'abord le prix d'une licence pour la période, 10 € × 17/31 = 5,48 €, puis on le multiplie par la quantité, comme sur une ligne de facture : 7 × 5,48 € = **38,36 €**.
+>
+> C'est pareil pour un prix annuel facturé chaque mois. Avec A, 3 licences à 1 000 € par an font 250,00 € chaque mois. Avec B, on aurait 11 mois à 249,99 € (3 × 83,33 €) et un dernier à 250,11 €.
+>
+> **6. Fin d'un engagement qui commence un 29, 30 ou 31.** Un engagement finit la veille du même jour, N mois plus tard : 15 mars → 14 mars. Quand ce jour n'existe pas, par exemple pour un engagement de 18 mois démarré le 31 août 2027 (il n'y a pas de 31 février 2029) :
+> - **A.** il finit le 27 février 2029, veille du 28 février. C'est le calcul déjà utilisé pour les échéances des contrats de maintenance, qui ramène le 31 au dernier jour du mois. Je le recommande, pour garder un seul calcul.
+> - **B.** il finit le 28 février 2029, dernier jour de février.
+>
+> D'ici tes réponses, je prépare la structure du calendrier : les périodes et leurs dates. Je ne fusionnerai rien avant tes réponses.
+>
+> Deux questions du 29-11 attendent aussi ta réponse :
+> - clore ou annuler un contrat récurrent qui a un contrat de maintenance actif ou suspendu : refusé tant qu'il est rattaché (A, codé en attendant), ou B ;
+> - le module « Abonnements » : activé d'office à l'installation, ou activable.
+
+- **Ce que ces questions touchent** : les montants, toutes, comme le dit le message. Aucune réponse n'est présumée ; le sous-lot ne se fusionne qu'après elles (« Je ne fusionnerai rien avant tes réponses »).
+- **Statut** : les six questions ont reçu réponse le 29-11-2026 à 20:06:54 UTC. Le rappel final (les deux questions de 08:29:54 UTC : [questions du 29-11-2026](#questions-posées-à-nelson-le-29-11-2026-082954-utc-lot-k)) n'a **reçu aucune réponse** dans ce message de Nelson.
+
+## Réponses de Nelson du 29-11-2026 (20:06:54 UTC, lot (k))
+
+*Rédigé le 29-11-2026, `main` à `56f2421` (après la fusion de #718).* Nelson répond, le 29-11-2026 à 20:06:54 UTC, aux six questions que Claude Code lui avait posées à 11:33:11 UTC ([ci-dessus](#questions-posées-à-nelson-le-29-11-2026-113311-utc-lot-k)).
+
+- **Message de Nelson du 29-11-2026 à 20:06:54 UTC, mot pour mot** (message de la session de travail ; journal de session, message de 2026-11-29T20:06:54.441Z) :
+
+> 1. B
+> 2. B
+> 3a. Oui
+> 3b. Oui
+> 4. C
+> 5. A
+> 6. A
+
+- **Lectures retenues par Claude Code, à corriger par Nelson si besoin** (celles du corps de #718 ; l'`auditeur-montants` a jugé celles de 1 « B » et 2 « B » fidèles aux mots de Nelson et aux exemples qu'il avait vus, et conformes le prix mensuel, la quantité, la fin d'engagement, 3a et 3b, l'horizon, le terme et la clôture selon 4 « C ») :
+  - **1 « B » et 2 « B »**, pour un prix annuel (option B de la question 1, « Au jour sur l'année », et option B de la question 2) : une période civile entière couverte vaut prix × périodicité / 12 ; une période incomplète vaut prix × jours couverts / jours de l'année (365 ou 366) ; la dernière période de la ligne dans l'année civile rattrape l'écart avec le total de l'année compté au jour. Un « B » pur, où avril vaudrait 30/365, contredirait l'exemple que Nelson avait vu (mars 46,58 €, avril à novembre 83,33 €, décembre 86,78 €). Exemples à 1 000 € par an : du 15-03-2027 au 31-12-2027, facturation annuelle, une période de 800,00 € ; même contrat en facturation mensuelle, mars 46,58 €, avril à novembre 83,33 €, décembre 86,78 € ; année entière, 11 × 83,33 € puis 83,37 € ; ligne close le 30-06-2027, janvier à mai 83,33 € puis juin 79,24 € (le total de la ligne fait 181/365 de 1 000 €, soit 495,89 €, conséquence de 1 « B »).
+  - **Prix mensuel** (lecture retenue, montrée à Nelson dans la question 1 ; elle n'a pas eu de question propre) : mois entiers au prix, mois incomplet au prorata de ses jours, un seul arrondi, sans rattrapage. Exemple de la question : facturation trimestrielle depuis le 10-02-2027 à 30 € par mois, première période 50,36 €.
+  - **3a et 3b, « Oui »** (réponse à « Est-ce bien cela, pour 3a et pour 3b ? ») : sans reconduction tacite, la facturation s'arrête à la fin de l'engagement, même si des lignes n'ont pas été closes ; avec reconduction, ou sans engagement, elle va jusqu'à la date de fin des lignes, au prix des lignes en cours. La révision des prix et la gestion du préavis et de la résiliation viendront avec leurs propres étapes. Cela répond à la seconde partie de NK-12 (« Sans reconduction : la facturation s'arrête-t-elle au terme ? »).
+  - **4 « C »** : on ne peut clore un contrat récurrent qu'une fois le dernier jour facturé atteint ; « clos » veut dire qu'il ne reste rien à facturer. Elle étend « Contrat clos : oui » ([confirmations du 29-11-2026](#confirmations-de-nelson-du-29-11-2026-081251-utc-lot-k)), lu « la clôture d'un contrat récurrent est refusée tant qu'une ligne est ouverte ; l'annulation reste possible ».
+  - **5 « A »** : le montant de la ligne est calculé d'un seul tenant, puis arrondi une fois (7 × 10 € × 17/31 = 38,39 €).
+  - **6 « A »** : la fin d'un engagement qui commence un 29, 30 ou 31 suit le calcul déjà utilisé pour les échéances des contrats de maintenance (18 mois depuis le 31-08-2027 finissent le 27-02-2029).
+- **Ce que ces réponses ne couvrent pas** :
+  - les deux questions de 08:29:54 UTC rappelées par le message de 11:33:11 UTC (clore ou annuler un contrat récurrent qui a un contrat de maintenance rattaché ; module « Abonnements ») : **toujours sans réponse** ;
+  - les conséquences de 1 « B » que Nelson n'a pas vues et les autres questions notées dans [#719](https://github.com/OrizonLab/iris/issues/719) (rattrapage négatif, date de fin non corrigible avec 4 « C ») : **non posées** ;
+  - les choix par défaut et les choix techniques de #718, **à confirmer** (passation, section 4, bloc « Lot (k), K-1a-4 (#718) »).
+- **Ce que ces réponses ne sont pas** : ni une validation comptable des montants de l'échéancier, ni une validation pour mise en service ; les montants de K-1a-4 sont prévisionnels, rien n'est facturé.
+- **Statut** : décisions appliquées par #718 ([lot du 29-11-2026 (#718)](#lot-du-29-11-2026-718)), lectures à corriger par Nelson si besoin.
+
+## Lot du 29-11-2026 (#718)
+
+*Rédigé le 29-11-2026, `main` à `56f2421` (après la fusion de #718).*
+
+- **PR fusionnée** : [#718](https://github.com/OrizonLab/iris/pull/718), lot (k), sous-lot **K-1a-4** : échéancier de facturation prévisionnel d'un contrat récurrent, et clôture d'un contrat seulement quand il ne reste rien à facturer. Fusionnée le 29-11-2026 (23:11:08 UTC, date du commit de fusion) par commit de fusion `56f2421` (tête `8f6ada2`), sans conflit avec `main` (`e458dc8`). Précédée de la PR documentaire #717 (`e458dc8`, tête `d8ec398`, passation après #715).
+- **Statut.** **Implémenté**, non validé comptablement ni pour mise en service. Le sous-lot calcule des montants **prévisionnels** et ne facture rien ; les réponses de Nelson fixent des règles de calcul sans valoir validation comptable. Le lot (k) reste **partiel** : K-1a-1 (#709), K-1a-2 (#712), K-1a-3 (#715) et K-1a-4 sont implémentés ; K-1b (facture d'une échéance) est **prévu** et attend QK-01 (cabinet, que Nelson porte) et les questions de #719 à poser à Nelson. Selon la lecture retenue de NK-10 (« Calendrier : des que possible et le mieux »), K-1, donc K-1a puis K-1b, reste le prochain lot de code ; Nelson n'a pas dit quel travail mener tant que K-1b attend ces réponses. Aucune validation comptable ni pour mise en service n'est donnée ni présumée : la fusion ne la vaut pas.
+- **Décisions qui fondent le lot** (corps de la PR) : réponses de Nelson du 29-11-2026 à 20:06:54 UTC ([ci-dessus](#réponses-de-nelson-du-29-11-2026-200654-utc-lot-k)), aux questions posées à 11:33:11 UTC, avec leurs lectures retenues, à corriger par Nelson si besoin ; règles déjà décidées : périodes sur le calendrier civil (NK-05, 6 « C »), prorata des jours (8 « A », 11 « A »), arrondi au centime (9 « A »), prix par mois ou par an (5 bis « A »), rattrapage par la dernière facture de l'année et du contrat (confirmé à 17:10:22 UTC le 28-11-2026), terme (NK-04), droits du registre (10 « A »).
+- **Périmètre livré** (corps de la PR).
+  - **Serveur** : `contratsRecurrents/echeancier.ts` (nouveau, fonction pure `calculerEcheancier`) ; route `GET /api/contrats-recurrents/:id/echeancier`, sous `requireGestionContratsRecurrents`, en session seulement ; règle de clôture dans `routes.ts` (`PATCH …/statut` vers `TERMINE` : 409 « Une ligne se facture encore jusqu’au JJ-MM-AAAA : le contrat se clôt à partir de cette date. » tant que le dernier jour facturé dépasse le jour civil de l'entreprise ; les refus existants restent ; vérifiée par l'API seule, la base ne connaissant pas le jour de l'entreprise) ; `centimesProrataLigne` (`commun/montants.ts`) ; `ajouterMoisUTC` déplacé dans `commun/dates.ts` ; `routes-reference.txt` (239 routes).
+  - **Client** : `EcheancierContrat.tsx` (nouveau, bloc « Échéancier de facturation (prévisionnel) » : périodes, date de facturation prévue, montant HT de chaque ligne, total HT de chaque période) ; fiche `ContratRecurrentDetail.tsx` (troisième lecture, aide du dialogue de clôture) ; `lib/contratsRecurrents.ts` (types, `periodeLisible`, `finDeLigne`) ; `LignesContratRecurrent.tsx`.
+  - **Documentation** : `docs/MODELE-DROITS-COMPTES.md` (route, clôture) ; `server/src/README.md` (domaine `contratsRecurrents/`, N3 de #710).
+- **Choix par défaut et choix techniques de la PR** (corps de la PR ; passation, section 4, bloc « Lot (k), K-1a-4 (#718) ») : calculé et non stocké (fonction pure en entiers exacts, moitié vers le haut, ni table ni migration) ; horizon de douze mois civils pour une ligne sans fin connue, qui remplace pour ces contrats le choix 7 de la section 13 de la proposition ; contrat annulé sans échéancier (« Contrat annulé : aucune facturation prévue. ») ; hors taxes seulement ; terme (à échoir, premier jour de la période ; échu, dernier jour, y compris le dernier jour couvert d'une dernière période incomplète) ; vocabulaire « Échéancier de facturation » et « Date de facturation prévue » ; libellés d'une ligne sans date de fin (« À venir », « Sans suite (contrat annulé) », « En cours » : N5 de #716) ; plafond `PLAFOND_MONTANT` (422, N1 de #713) ; borne de sûreté de 1 200 périodes et 31-12-9999 (R1 des deux audits : 422 « Échéancier trop long : plus de 1 200 périodes à calculer. ») ; format des montants `fmtMontantDocument` (N2 du contrôle de cohérence) ; rattrapage négatif affiché tel quel (cas limite −3,88 €, à traiter avec K-1b).
+- **Hors périmètre** : facture d'une échéance (K-1b, QK-01) ; stockage des échéances ; reconduction, préavis et résiliation (K-3) ; révision de prix (K-4) ; TVA ; regroupement (exclu par NK-08) ; module activable (NK-26). Aucune donnée réelle : rien d'historique ni de reprise.
+- **Tests** (`redacteur-tests`, corps de la PR et comptes rendus d'audit) :
+  - calcul pur (`contrats-recurrents-echeancier-calcul.test.mjs`, sans base) : 28 tests, dont la borne de sûreté et le calendrier borné au 31-12-9999 (processus à part, borné en durée), les exemples des six questions, les années bissextiles, chaque périodicité et chaque terme, la quantité décimale et supérieure à 1, l'horizon, le plafond et le rattrapage négatif ; calcul comparé à une règle réécrite à part sur 600 contrats tirés au hasard ;
+  - API (`contrats-recurrents-echeancier.test.mjs`, base propre) : 17 tests (droits : administration, directeur et assistante technique 200, les sept autres types 403, 401, aucune route `/api/v1`, 404 ; jour civil de la société avec une horloge figée ; 422 au-delà du plafond et au-delà de 1 200 périodes (an 9999) ; clôture selon 4 « C » : refus, admission le jour même, engagement expiré, ordre des refus ; annulation hors règle de date) ;
+  - E2E (`contrats-recurrents-echeancier.spec.ts`) : 4 parcours de l'assistante technique ; matrice des droits : route ajoutée (205 routes de session, `ROUTES_COMME_AD_K1A4`) ; tests de K-1a-2 et premier parcours E2E de K-1a-3 adaptés à 4 « C » (contrats datés en 2025, plus rien à facturer) ;
+  - erreurs volontaires injectées par le rédacteur : 47 sur 48 détectées pour le calcul (le survivant est sans effet réel), 11 sur 11 pour les routes, 7 sur 7 pour les tests du client, 10 sur 10 pour les E2E ;
+  - « CI — synthèse » `success` sur `8f6ada2` (backend 1 976 sur 1 976, aucun test sauté ; 387 parcours E2E réussis).
+- **Règles permanentes** : aucune variable d'environnement ajoutée, modifiée ou retirée ; aucune migration ni aucun paramètre ; trois valeurs en dur nommées en passation (horizon de 12 mois, borne de 1 200 périodes, condition de clôture 4 « C »).
+- **Audits** (commentaires de la PR).
+  - **Sur `d0bf898`** : `auditeur-montants` non fusionnable (R 1, C 0, T 0, N 9) ; `auditeur-droits-securite` non fusionnable (R 1, C 0, T 2, N 6). **R1 commune aux deux audits** : une date de fin en 9999 faisait boucler le calcul sans fin et figeait le serveur (prouvé sur un serveur réel) ; **faite par `8f6ada2`** (arrêt des boucles sur leur dernière période, plafond de 1 200 périodes, borne au 31-12-9999 de l'horizon et de la fin d'engagement), avec T1 (ordre « lignes ouvertes, puis date »), T2 (annulation hors règle de date), N1 (volume de la réponse, couvert par le plafond), N3 (aide du dialogue de clôture) et N4 (formule du modèle des droits) de l'audit des droits. L'`auditeur-montants` juge la lecture de 1 « B » et 2 « B » fidèle aux mots de Nelson et aux exemples qu'il avait vus.
+  - **Sur `8f6ada2`** : `auditeur-montants` fusionnable ; `auditeur-droits-securite` fusionnable ; `controleur-coherence`, mode 2, fusionnable (R 0, C 0, T 0, N 8 ; citation de Nelson comparée par programme au journal de session). CI verte sur cette SHA.
+
+### Suivis et notes versées (29-11-2026, #718)
+
+- [#719](https://github.com/OrizonLab/iris/issues/719) (`suivi-audit`, ouverte) : remarques non bloquantes des audits de #718, sur `d0bf898`, et notes du contrôle de cohérence, mode 2, sur `8f6ada2`.
+  - **Audit des montants** : N1 (conséquences de 1 « B » que Nelson n'a pas vues : 1 002,19 € sur 12 mois du 15-03-2027 au 14-03-2028, 1 497,27 € sur 18 mois depuis le 01-01-2027, 84,93 € pour janvier seul, semestres à 495,89 € et 504,11 €) ; N2 (rattrapage négatif : −2,28 €, −0,68 €, −3,88 € ; à poser avant K-1b : avoir, report ou montant borné à zéro) ; N3 (avec 4 « C », une date de fin saisie par erreur ne se corrige plus : borne haute ou correction tant que rien n'est facturé) ; N4 (années 0 à 99 lues 1900 à 1999 : borne de saisie des dates) ; N5 (à échoir, ligne ajoutée en cours de période facturée au début de la période : avec K-1b) ; N6 (`texteDecimal` passe un flottant, sans effet aujourd'hui) ; N7 (branches équivalentes ou inatteignables) ; N8 (nombre de lignes non borné) ; N9 (consigner réponses, questions et lectures : fait par cette PR documentaire).
+  - **Audit des droits** : N2 (années 0100 à 0999 : 500 « Calcul de l’échéancier impossible. » pour une ligne « par an », ni blocage ni fuite ; avec la borne de saisie) ; N5 (choix par défaut à verser en section 4 : fait) ; N6 (la règle de clôture n'existe qu'à l'API, déjà suivi dans #716).
+  - **Contrôle de cohérence, mode 2** : N2 (format des montants : fait en section 4) ; N3 (refus 422 « Montant d’échéance hors des limites acceptées. » : proposition « Montant de l’échéancier hors des limites acceptées. », à trancher avec K-1b) ; N4 (« En cours » pour une ligne que 3a ne facture plus ; choix Q3 de K-1a-2 à revoir avec 3a) ; N5 (l'engagement n'est pas un minimum de facturation : question pour K-3) ; N6 (conséquences de 1 « B » confirmées sur la tête : renvoie aux N1 et N2 des montants) ; N7 (trois valeurs en dur à nommer : fait en section 4) ; tests (deux lignes de `server/tests/README.md` à compléter pour la borne de 1 200 périodes et le calendrier borné au 31-12-9999 : **hors de `docs/`**, à Claude Code) ; N1 (corps de la PR : fait avant la fusion) ; N8 (travail du `documentaliste` : fait par cette PR).
+- **Commentaires d'état postés après la fusion** (par Claude Code) : [#716](https://github.com/OrizonLab/iris/issues/716) (fait par #718 : N5 de l'audit des montants ; complément ouvert dans #719 ; le reste de l'issue reste à faire) ; [#713](https://github.com/OrizonLab/iris/issues/713) (fait par #718 : N1 des montants, N6 du contrôle de cohérence de #712, partie `server/src/README.md` de N2 des droits ; reste : `FOR SHARE` dans le déclencheur des lignes (N1 des droits, N4 des montants), suppression en base au cadrage de K-1b (N5 des montants), message du plafond (N7 des montants)) ; [#710](https://github.com/OrizonLab/iris/issues/710) (fait par #718 : N3 de l'audit des droits, domaine `contratsRecurrents/` cité dans `server/src/README.md` ; reste : N3 du contrôle (forfait d'un contrat de maintenance annulé avec son devis, à poser au cadrage de K-1b ou de K-5), N4 (un seul libellé pour `titre` et `libelle`, repris par #716 N1), N9 (NK-26, question posée, sans réponse), N10 (commentaire d'un test de matrice)).
+- **Notes versées par cette PR documentaire** : N9 des montants et N8 du contrôle de cohérence (réponses, questions et lectures : sections « Questions posées à Nelson le 29-11-2026 (11:33:11 UTC, lot (k)) » et « Réponses de Nelson du 29-11-2026 (20:06:54 UTC, lot (k)) » ci-dessus, passation sections 3 et 4) ; N5 des droits et N7 du contrôle de cohérence (choix par défaut, valeurs en dur nommées, format des montants : passation, section 4, bloc « Lot (k), K-1a-4 (#718) ») ; `docs/ABONNEMENTS-LOCATIONS-CIBLE.md` (en-tête, note de suite de la section 9, choix 7 de la section 13). Les lignes 30 et 31 du `README.md` et les deux lignes de `server/tests/README.md` sont hors du périmètre du documentaliste : Claude Code les modifie dans la même PR.
+- **Questions reportées** : pour K-1b, après QK-01 : questions de #719 ci-dessus ; pour K-3 : l'engagement n'est pas un minimum de facturation ; la reconduction, le préavis et la résiliation. Aucune de ces questions n'est posée à Nelson.
+- **Passage hebdomadaire du `controleur-coherence`** : dû à la première session de travail de la semaine du 30-11-2026 (CLAUDE.md) ; la passation n'en date aucun autre.
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
@@ -9428,6 +9545,104 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 > K-1a-1 (registre des contrats récurrents, option A) et K-1a-2 (lignes de prix) sont **implémentés** par #709 et #712 et le reste de K-1a peut être codé (K-1a-3, l'écran, d'abord) ;
 
 Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Confirmations de Nelson du 29-11-2026 (08:12:51 UTC, lot (k)) » et « Réponses de Nelson du 28-11-2026 ».
+
+## En-tête de la passation au 29-11-2026 (commit `d1965b3`)
+
+*Archivé le 29-11-2026.* La passation tenait en tête le résumé ci-dessous de l'état de `main`, écrit par la PR documentaire #717 à l'état « au commit `d1965b3` » (fusionnée en `e458dc8`, tête `d8ec398`) ; la PR documentaire qui consigne #718 le remplace par l'état au commit `56f2421`. Textes copiés mot pour mot, avec les autres fragments de la passation remplacés par cette PR (les trois entrées #715, #712 et #709 des PR fusionnées sont remplacées par des versions plus courtes, qui gardent le renvoi vers leur section de l'historique). Ajouts purs, non listés : en-tête (puce « Réponses de Nelson du 29-11-2026, 20:06:54 UTC »), entrée #718 des PR fusionnées, section 3 (puce « Questions du 29-11-2026 (11:33:11 UTC, lot (k)) et réponses de Nelson (20:06:54 UTC) », avec les questions ouvertes de #719, non posées), section 4 (bloc « Lot (k), K-1a-4 (#718) » et notes de suite en italique des blocs K-1a-2 et K-1a-3), section 5 (puce du lot K-1a-4), suivi [#719](https://github.com/OrizonLab/iris/issues/719) dans la liste des suivis ouverts.
+
+- **Ligne « État » (début, jusqu'au renvoi vers les états archivés)** :
+
+> - **État** : `main` au commit `d1965b3` (29-11-2026), après #715 (lot (k), sous-lot K-1a-3, `d1965b3`, tête `7de9e9f` : écran du registre des contrats récurrents, et refus de clore ou d'annuler un contrat récurrent tant qu'un contrat de maintenance actif ou suspendu lui est rattaché ; **implémenté**, non validé pour mise en service ; [historique](HISTORIQUE-DECISIONS.md#lot-du-29-11-2026-715)), fusionnée ; **dernière PR de code fusionnée : #715**. Avant, #714 (documentaire, `319a82b`, tête `87e1a85` : passation après #712) et #712 (lot (k), K-1a-2, `783d2d1`, tête `42b94cb`). #715 ne calcule aucun montant : l'écran affiche les prix tels que saisis (« par mois » ou « par an »), sans total ni équivalent ; elle ajoute un refus côté serveur, sans migration, sans paramètre et sans variable d'environnement. **Le lot (k) est partiel** : K-1a-1, K-1a-2 et K-1a-3 sont **implémentés** ; **K-1a-4 (échéancier) est le prochain lot de code, après son cadrage** ; K-1b (facture d'une échéance) est **prévu** ; la facturation électronique reste **prévue** ; rien n'est validé pour mise en service. **Deux questions posées à Nelson le 29-11-2026 à 08:29:54 UTC, sans réponse** (clôture et annulation d'un contrat récurrent qui a un contrat de maintenance rattaché ; NK-26) : section 3, bloc « Lot (k) », puce « Questions du 29-11-2026 ». L'état précédent de ce point de reprise (écrit « au commit `783d2d1` ») est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-29-11-2026-commit-783d2d1) ; ceux d'avant aussi ([`a794f9d`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-a794f9d), [`1f7d201`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-1f7d201), [`083d318`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-083d318), [`492f75e`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-492f75e), [`5fcdbbe`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et précédents, que ces en-têtes énumèrent).
+
+- **Ligne « PR ouvertes » : date de vérification** :
+
+> (vérifié par l'API de GitHub le 29-11-2026, après la fusion de #715)
+
+- **Ligne « PR ouvertes » : statut du lot (k)** :
+
+> le lot (k) est **partiel** : K-1a-1, K-1a-2 et K-1a-3 sont **implémentés** par #709, #712 et #715 (ci-dessous), K-1a-4 (échéancier) est le prochain lot de code, après son cadrage, le reste est **prévu**
+
+- **Entrée #715 (PR fusionnées)** :
+
+>   - **#715** (lot (k), sous-lot K-1a-3, `d1965b3`, tête `7de9e9f`, 29-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-29-11-2026-715)) : écran du registre des contrats récurrents (menu « Contrats récurrents », liste, fiche, création sans aucune valeur préremplie, actions motivées, reprise du catalogue sans prix, base ni TVA, historique en français) pour l'administration et l'assistante technique ; refus du serveur de clore ou d'annuler un contrat récurrent tant qu'un contrat de maintenance actif ou suspendu lui est rattaché (N1 de [#710](https://github.com/OrizonLab/iris/issues/710) ; **choix par défaut, à confirmer**, option A codée d'ici la réponse de Nelson, question posée le 29-11-2026 à 08:29:54 UTC) ; **implémenté**, non validé pour mise en service ; aucun montant calculé (les prix s'affichent tels que saisis, sans total ni équivalent) ; aucune migration, aucun paramètre, aucune variable d'environnement ; section 4, bloc « Lot (k), K-1a-3 (#715) » ; suites : [#716](https://github.com/OrizonLab/iris/issues/716) (`suivi-audit`), [#710](https://github.com/OrizonLab/iris/issues/710), [#713](https://github.com/OrizonLab/iris/issues/713).
+
+- **Entrée #712 (PR fusionnées)** :
+
+>   - **#712** (lot (k), sous-lot K-1a-2, `783d2d1`, tête `42b94cb`, 28-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-712)) : lignes de prix des contrats récurrents, côté serveur (`ContratRecurrentLigne` : désignation, nature `PRESTATION` ou `ARTICLE`, quantité, prix unitaire HT, base du prix `MOIS` ou `AN`, taux de TVA français, dates de début et de fin) ; saisies à la création du contrat, ajoutées ou clôturées avec un motif (`AJOUT_LIGNE`, `CLOTURE_LIGNE`), lues dans la fiche ; clôture du contrat refusée tant qu'une ligne est ouverte ; **implémenté**, non validé pour mise en service ; aucun montant calculé (ni total, ni prorata, ni échéance, ni facture) ; section 4, bloc « Lot (k), K-1a-2 (#712) » ; suites : [#713](https://github.com/OrizonLab/iris/issues/713) (`suivi-audit`), [#710](https://github.com/OrizonLab/iris/issues/710).
+
+- **Entrée #709 (PR fusionnées)** :
+
+>   - **#709** (lot (k), sous-lot K-1a-1, `a794f9d`, tête `99404b8`, 28-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-709)) : registre des contrats récurrents, côté serveur (`ContratRecurrent`, journal des saisies, garde `requireGestionContratsRecurrents`, rattachement d'un contrat de maintenance) et création directe d'un contrat de maintenance par l'assistante technique (réponse 13 de Nelson) ; **implémenté**, non validé pour mise en service ; aucun montant (ni ligne de prix, ni échéance, ni facture) ; section 4, bloc « Lot (k), K-1a-1 (#709) » ; suites : [#710](https://github.com/OrizonLab/iris/issues/710) (`suivi-audit`).
+
+- **Entrée « Lot de montants précédent, #678 » : fin du paragraphe sur #709 et #712** :
+
+> la fusion ne vaut pas validation comptable, et les montants de K-1a-4 et de K-1b demanderont leur propre validation (section 5) ;
+
+- **« Prochaine action » : K-1a-4** :
+
+> **K-1a-4 (lot (k), échéancier du registre des contrats récurrents) est le prochain lot de code, après son cadrage** (K-1a-1, K-1a-2 et K-1a-3 sont **implémentés** par #709, #712 et #715 ; NK-10 ; lecture retenue, à corriger par Nelson si besoin ; lot hors pilote ; suites : [#710](https://github.com/OrizonLab/iris/issues/710), [#713](https://github.com/OrizonLab/iris/issues/713), [#716](https://github.com/OrizonLab/iris/issues/716) ; points à arrêter à l'échéancier : section 3, bloc « Lot (k) » ; détail plus bas)
+
+- **« Prochaine action » : PR ouvertes** :
+
+> **Vérifier d'abord les PR ouvertes** (aucune au 29-11-2026 après la fusion de #715, hors la PR documentaire de ce point de reprise)
+
+- **« Prochaine action » : état au 29-11-2026** :
+
+> (dernière PR de code fusionnée : #715 ; aucune PR ouverte)
+
+- **« Prochaine action » : lot (k) au 29-11-2026** :
+
+> (au 29-11-2026, après #715 : le lot (k) est **partiel**, K-1a-1, K-1a-2 et K-1a-3 **implémentés**, K-1a-4 (échéancier) prochain lot de code après son cadrage, le reste **prévu** ;
+
+- **« Prochaine action » : K-1a implémenté, échéancier à cadrer** :
+
+> et K-1a-4 (échéancier) peut être codé après son cadrage ; le calcul des montants de son échéancier n'attend plus de question de Nelson, seulement son cadrage (les questions 6 à 9,
+
+- **« Prochaine action » : NK-12** :
+
+> NK-11 et NK-13 à NK-26 (et la seconde partie de NK-12) attendent Nelson
+
+- **Question prioritaire 8 : statut** :
+
+> **partiel** : K-1a-1, K-1a-2 et K-1a-3 **implémentés** par #709, #712 et #715, K-1a-4 (échéancier) prochain lot de code après son cadrage, le reste **prévu** ;
+
+- **Question prioritaire 8 : NK-12 en partie** :
+
+> **en partie** : NK-12 (« Sans reconduction : la facturation s'arrête-t-elle au terme ? » reste ouverte)
+
+- **Question prioritaire 8 : fin des réponses du 29-11-2026** :
+
+> refusée sur une ligne de contrat) ; plus aucune question de Nelson ne bloque K-1a, dont l'échéancier attend son cadrage ;
+
+- **Bloc « État de `main` » (début, jusqu'aux renvois)** :
+
+> > **État de `main` au commit `d1965b3` (29-11-2026), après la PR [#715](https://github.com/OrizonLab/iris/pull/715).** Depuis le commit `783d2d1` : **#714, passation après #712** (documentaire, `319a82b`, tête `87e1a85`) ; **#715, lot (k), sous-lot K-1a-3 : écran du registre des contrats récurrents, et refus de clore ou d'annuler un contrat récurrent tant qu'un contrat de maintenance actif ou suspendu lui est rattaché** (`d1965b3`, tête `7de9e9f`, [historique](HISTORIQUE-DECISIONS.md#lot-du-29-11-2026-715)). **Statut** : #714 ne change que la documentation (aucune validation pour mise en service) ; #715 est **implémenté**, non validé pour mise en service (aucun montant n'est calculé ; la fusion ne vaut pas validation comptable) ; le lot (k) est **partiel** (K-1a-1, K-1a-2 et K-1a-3 **implémentés**, K-1a-4 prochain lot de code après son cadrage, K-1b **prévu**) ; la facturation électronique reste **prévue**. L'état précédent (écrit au commit `783d2d1`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-29-11-2026-commit-783d2d1) ; ceux d'avant aussi ([`a794f9d`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-a794f9d), [`1f7d201`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-1f7d201), [`083d318`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-28-11-2026-commit-083d318), [`492f75e`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-492f75e), [`5fcdbbe`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-5fcdbbe), [`85e9ad9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-85e9ad9), [`ff0a10f`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-26-11-2026-commit-ff0a10f), [`0e95db2`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-0e95db2), [`c5405d1`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-24-11-2026-commit-c5405d1) et les en-têtes qu'ils renvoient).
+
+- **Bloc « État de `main` » : liste des PR fusionnées (début)** :
+
+> > - Aucune, hors la PR documentaire de cette passation. Les PR #715 (lot (k), K-1a-3, `d1965b3`), #714
+
+- **Section 2, lot (k) : « Statut après #715 (29-11-2026) »** :
+
+>   **Statut après #715 (29-11-2026).** Le lot (k) est **partiel**, hors pilote : **K-1a-1 est implémenté** par #709 ([historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-709) ; registre des contrats récurrents côté serveur, création directe d'un contrat de maintenance par l'assistante technique ; aucun montant), **K-1a-2 est implémenté** par #712 ([historique](HISTORIQUE-DECISIONS.md#lot-du-28-11-2026-712) ; lignes de prix des contrats récurrents côté serveur ; aucun montant calculé) et **K-1a-3 est implémenté** par #715 ([historique](HISTORIQUE-DECISIONS.md#lot-du-29-11-2026-715) ; écran du registre pour l'administration et l'assistante technique, refus de clore ou d'annuler un contrat récurrent tant qu'un contrat de maintenance actif ou suspendu lui est rattaché ; aucun montant calculé) ; tous trois non validés pour mise en service ; K-1a-4 (échéancier) est le **prochain lot de code**, après son cadrage ; K-1b (facture d'une échéance) est **prévu** ; K-2 à K-9 restent **prévus**. Nom : le code parle de « contrat récurrent » ; « registre des abonnements », employé avant #709 (proposition, passation), désigne, pour K-1a, ce même registre des contrats récurrents (le mot « abonnement » reste le type `ABONNEMENT` d'un contrat récurrent). Suites : [#710](https://github.com/OrizonLab/iris/issues/710), [#713](https://github.com/OrizonLab/iris/issues/713), [#716](https://github.com/OrizonLab/iris/issues/716).
+
+- **Section 3, bloc « Lot (k) » : intitulé** :
+
+> lot **partiel** : K-1a-1, K-1a-2 et K-1a-3 **implémentés** par #709, #712 et #715, le reste **prévu** ; les questions sont dans la [section 10
+
+- **Section 3, bloc « Lot (k) » : fin de la puce « 26 questions »** :
+
+> plus aucune ne bloque K-1a, dont l'échéancier attend son cadrage). Les autres (NK-11
+
+- **Section 3, bloc « Lot (k) » : puce « Après #715 »** :
+
+>     - **Après #715** : le lot (k) est **partiel**, hors pilote : **K-1a-1, K-1a-2 et K-1a-3 sont implémentés** (registre des contrats récurrents, lignes de prix, puis écran du registre ; non validés pour mise en service) ; K-1a-4 et K-1b sont **prévus** ; rien n'est validé pour mise en service ; **K-1a-4 (échéancier) est le prochain lot de code**, après son cadrage ; le calcul des montants de l'échéancier n'attend plus de question de Nelson, seulement son cadrage ; K-1b, qui suit K-1a, attend en outre QK-01 ; découpage provisoire de K-1a (noms provisoires, choix de Claude Code, non soumis à Nelson) : K-1a-1 registre (en-tête du contrat, options, rattachement, journal, droits), K-1a-2 lignes de prix, K-1a-3 écran, K-1a-4 échéancier (« K-1a-3 », employé dans l'historique du 16:36:34 pour le calcul des montants, est un ancien emploi provisoire).
+
+- **Section 3, bloc « Lot (k) » : « Reportés à l'échéancier (K-1a-4) »** :
+
+>       - **Reportés à l'échéancier (K-1a-4)** : le sens de `TERMINE` pour l'échéancier quand une ligne couvre des jours futurs (N6 du contrôle de cohérence de #712 ; un contrat `ANNULE` garde ses lignes ouvertes, que l'échéancier devra ignorer ; question pour Nelson si elle touche les montants, non posée) ; la base du prorata d'une année incomplète pour un prix annuel (déjà notée par #708) ; l'horizon de l'échéancier d'un contrat sans engagement (déjà noté, point ouvert non posé) ; condition de l'audit des montants (N1, [#713](https://github.com/OrizonLab/iris/issues/713)) : chaque montant d'échéance calculé en décimal exact (`Prisma.Decimal`) et borné par `PLAFOND_MONTANT`, avec un refus en clair.
+
+Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils étaient ; les décisions de Nelson qu'ils rapportent restent consignées dans les sections « Confirmations de Nelson du 29-11-2026 (08:12:51 UTC, lot (k)) », « Questions posées à Nelson le 29-11-2026 (08:29:54 UTC, lot (k)) » et « Réponses de Nelson du 28-11-2026 », et celles du 29-11-2026 (11:33:11 et 20:06:54 UTC) dans les deux sections qui leur sont consacrées.
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
