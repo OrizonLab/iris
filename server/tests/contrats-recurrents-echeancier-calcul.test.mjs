@@ -29,6 +29,7 @@
 // Fonctions compilées importées directement (`dist/src/…`), sans export ajouté à `index.ts`, comme perimetre-sans-porteur.
 // Les routes (droits, 404, 422, contrat annulé, clôture) sont éprouvées sur PostgreSQL par contrats-recurrents-echeancier.test.mjs.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test, { describe } from 'node:test';
 
 const echeancierJs = await import('../dist/src/domaines/contratsRecurrents/echeancier.js');
@@ -594,6 +595,113 @@ describe('Lot K-1a-4 : calcul de l’échéancier de facturation prévisionnel (
     assert.equal(centimesProrataLigne('1', '1000', 0n, 365n), 0n);
     assert.throws(() => centimesProrataLigne('1', '1000', -1n, 365n), /Fraction de période invalide/);
     assert.throws(() => centimesProrataLigne('1', '1000', 1n, 0n), /Fraction de période invalide/);
+  });
+
+  // --------------------------------------------------------------------------------------------------------------------
+  // Borne de sûreté du calcul (audit des montants de #718, R1).
+  // --------------------------------------------------------------------------------------------------------------------
+
+  // Une date de fin au 31-12-9999 (admise par la clôture d'une ligne, sans borne haute, et qui ne se corrige plus) ne doit ni
+  // bloquer le serveur ni rendre un échéancier démesuré. Écarte : une boucle sans fin (le lendemain du 31-12-9999 s'écrit
+  // « +010000-01-01 » et se classe avant toute date AAAA-MM-JJ) ; un échéancier de 95 700 périodes rendu ; une borne exclusive ou
+  // décalée d'une période (1 200 périodes admises, 1 201 refusées) ; un contrat de l'année 9999 refusé ou mal calculé (800,00 € :
+  // 292 jours sur 365). Les calculs tournent dans un processus à part, borné à 60 s : une boucle sans fin fait échouer ce test au
+  // lieu de bloquer toute la suite.
+  test('borne de sûreté : 1 200 périodes au plus (cent ans de facturation mensuelle) ; une ligne close au 31-12-9999 est refusée (EcheancierHorsLimites) sans bloquer le calcul ; un contrat de l’année 9999 se calcule', () => {
+    const module = new URL('../dist/src/domaines/contratsRecurrents/echeancier.js', import.meta.url).href;
+    const script = `
+      const m = await import(${JSON.stringify(module)});
+      const { calculerEcheancier, EcheancierHorsLimites } = m.default ?? m;
+      const c = (x = {}) => ({ statut: 'ACTIF', dateDebut: '2027-01-01', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, reconductionTacite: null, ...x });
+      const l = (x = {}) => ({ id: 'L0', ordre: 0, designation: 'A', quantite: 1, prixUnitaireHt: 30, periodePrix: 'MOIS', tauxTva: 20, dateDebut: '2027-01-01', dateFin: '2126-12-31', ...x });
+      const essai = (contrat, lignes) => {
+        try {
+          const e = calculerEcheancier(contrat, lignes, '2027-05-10');
+          const bornes = (p) => [p.debut, p.fin, p.dateFacturationPrevue, p.totalHt];
+          return { periodes: e.periodes.length, premiere: bornes(e.periodes[0]), derniere: bornes(e.periodes.at(-1)), calculeJusquAu: e.calculeJusquAu };
+        } catch (erreur) {
+          return { refus: erreur instanceof EcheancierHorsLimites, message: erreur.message };
+        }
+      };
+      console.log(JSON.stringify({
+        cent: essai(c(), [l()]),
+        centUn: essai(c(), [l({ dateFin: '2127-01-31' })]),
+        mensuel9999: essai(c(), [l({ dateFin: '9999-12-31' })]),
+        annuel9999: essai(c({ periodiciteFacturationMois: 12 }), [l({ periodePrix: 'AN', prixUnitaireHt: 1000, dateFin: '9999-12-31' })]),
+        annee9999: essai(c({ dateDebut: '9999-03-15', periodiciteFacturationMois: 12 }), [l({ periodePrix: 'AN', prixUnitaireHt: 1000, dateDebut: '9999-03-15', dateFin: '9999-12-31' })]),
+        decembre9999: essai(c({ dateDebut: '9999-12-01', terme: 'ECHU' }), [l({ dateDebut: '9999-12-01', dateFin: '9999-12-31' })]),
+      }));
+    `;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 60_000 });
+    assert.equal(r.error, undefined, `le calcul doit finir en moins de 60 s : ${r.error?.message}`);
+    assert.equal(r.status, 0, r.stderr);
+    const refus = { refus: true, message: 'Échéancier trop long : plus de 1 200 périodes à calculer.' };
+    assert.deepEqual(JSON.parse(r.stdout), {
+      cent: { periodes: 1200, premiere: ['2027-01-01', '2027-01-31', '2027-01-01', 30], derniere: ['2126-12-01', '2126-12-31', '2126-12-01', 30], calculeJusquAu: '2126-12-31' },
+      centUn: refus,
+      mensuel9999: refus,
+      annuel9999: refus,
+      annee9999: { periodes: 1, premiere: ['9999-03-15', '9999-12-31', '9999-03-15', 800], derniere: ['9999-03-15', '9999-12-31', '9999-03-15', 800], calculeJusquAu: '9999-12-31' },
+      decembre9999: { periodes: 1, premiere: ['9999-12-01', '9999-12-31', '9999-12-31', 30], derniere: ['9999-12-01', '9999-12-31', '9999-12-31', 30], calculeJusquAu: '9999-12-31' },
+    });
+  });
+
+  // Audit des droits et de la sécurité de #718 (R1 ; tests proposés, adaptés au correctif combiné avec la borne de 1 200 périodes
+  // de l'audit des montants) : une date-seule s'arrête au 31-12-9999 (`dateIsoStricte` n'admet pas d'année à cinq chiffres), et le
+  // lendemain s'écrit « +010000-01-01 », classé avant toute date. Le calendrier s'arrête donc au 31-12-9999 : dernière période et
+  // dernier mois d'une somme mensuelle sans lendemain calculé, horizon « sans fin connue » et fin d'engagement au-delà de l'an 9999
+  // bornés à cette date. Les calculs tournent dans un processus à part, borné à 30 s : une boucle sans fin fait échouer le test au
+  // lieu de le bloquer. Montants : décembre 9999 du 01 au 30, 30/31 de 30 € = 29,03 € (écarte un mois entier, 30,00 €) ; T4 9999 à
+  // 1 000 € par an, 250,00 € (écarte un rattrapage faussé par un lendemain hors calendrier). Écarte aussi : la boucle des périodes
+  // qui repart après le 31-12-9999 (refus « trop long » au lieu de 12 périodes) ; la somme mensuelle qui ne s'arrête pas (boucle ou
+  // montant faux) ; un horizon au-delà de l'an 9999 (« +010000-… ») ; une fin d'engagement écrite « +010002-12 » (ligne jamais
+  // facturée) ; une borne d'un jour trop tôt (fin d'engagement au 30-12-9999 pour un anniversaire en l'an 10000) ; une borne qui
+  // s'appliquerait dès l'an 9999 (horizon au 31-12-9999 au lieu du 31-05-9999 pour un douzième mois en mai 9999).
+  test('calendrier borné au 31-12-9999 : contrat et lignes de l’an 9999, ligne ouverte dont l’horizon dépasserait l’an 9999, fin d’engagement au-delà de l’an 9999 bornée au 31-12-9999 ; calcul fini', () => {
+    const module = new URL('../dist/src/domaines/contratsRecurrents/echeancier.js', import.meta.url).href;
+    const cas = [
+      // [nom, contrat, ligne, jour, attendu : [périodes, horizon, sans fin connue, fin d'engagement, fin de facturation, dernière période [début, fin, total HT]]]
+      ['mensuel, 30 € par mois du 01-01-9999 au 30-12-9999', { dateDebut: '9999-01-01' },
+        { periodePrix: 'MOIS', prixUnitaireHt: 30, dateDebut: '9999-01-01', dateFin: '9999-12-30' }, AUJOURDHUI, [12, '9999-12-30', false, null, null, ['9999-12-01', '9999-12-30', 29.03]]],
+      ['mensuel, 30 € par mois du 01-01-9999 au 31-12-9999', { dateDebut: '9999-01-01' },
+        { periodePrix: 'MOIS', prixUnitaireHt: 30, dateDebut: '9999-01-01', dateFin: '9999-12-31' }, AUJOURDHUI, [12, '9999-12-31', false, null, null, ['9999-12-01', '9999-12-31', 30]]],
+      ['trimestriel, 1 000 € par an du 01-01-9999 au 31-12-9999', { dateDebut: '9999-01-01', periodiciteFacturationMois: 3 },
+        { dateDebut: '9999-01-01', dateFin: '9999-12-31' }, AUJOURDHUI, [4, '9999-12-31', false, null, null, ['9999-10-01', '9999-12-31', 250]]],
+      ['mensuel, ligne ouverte sur un contrat du 01-06-9999 (douzième mois suivant en l’an 10000)', { dateDebut: '9999-06-01' },
+        { periodePrix: 'MOIS', prixUnitaireHt: 30, dateDebut: '9999-06-01', dateFin: null }, AUJOURDHUI, [7, '9999-12-31', true, null, null, ['9999-12-01', '9999-12-31', 30]]],
+      ['mensuel, ligne ouverte depuis le 01-01-9998, jour du 10-05-9999 (douzième mois suivant en l’an 10000)', { dateDebut: '9998-01-01' },
+        { periodePrix: 'MOIS', prixUnitaireHt: 30, dateDebut: '9998-01-01', dateFin: null }, '9999-05-10', [24, '9999-12-31', true, null, null, ['9999-12-01', '9999-12-31', 30]]],
+      ['mensuel, ligne ouverte depuis le 01-01-9998, jour du 10-05-9998 (douzième mois suivant en mai 9999, sans borne)', { dateDebut: '9998-01-01' },
+        { periodePrix: 'MOIS', prixUnitaireHt: 30, dateDebut: '9998-01-01', dateFin: null }, '9998-05-10', [17, '9999-05-31', true, null, null, ['9999-05-01', '9999-05-31', 30]]],
+      ['annuel, ligne ouverte depuis le 01-01-9998, jour du 01-02-9998 (douzième mois suivant en 9999, sans borne)', { dateDebut: '9998-01-01', periodiciteFacturationMois: 12 },
+        { periodePrix: 'MOIS', prixUnitaireHt: 30, dateDebut: '9998-01-01', dateFin: null }, '9998-02-01', [2, '9999-12-31', true, null, null, ['9999-01-01', '9999-12-31', 360]]],
+      ['mensuel, engagement de 60 mois sans reconduction depuis le 01-01-9998 (anniversaire en l’an 10003), ligne ouverte', { dateDebut: '9998-01-01', dureeEngagementMois: 60, reconductionTacite: false },
+        { periodePrix: 'MOIS', prixUnitaireHt: 30, dateDebut: '9998-01-01', dateFin: null }, AUJOURDHUI, [24, '9999-12-31', false, '9999-12-31', '9999-12-31', ['9999-12-01', '9999-12-31', 30]]],
+    ];
+    const script = `
+      const m = await import(${JSON.stringify(module)});
+      const { calculerEcheancier, finEngagement, dernierJourFacture } = m.default ?? m;
+      const [cas] = JSON.parse(process.argv[1]);
+      const resultats = cas.map(([, c, l, jour]) => {
+        try {
+          const e = calculerEcheancier(c, [l], jour); const d = e.periodes.at(-1);
+          return [e.periodes.length, e.calculeJusquAu, e.sansFinConnue, e.finEngagement, e.finFacturation, d && [d.debut, d.fin, d.totalHt]];
+        } catch (erreur) { return { erreur: erreur.message }; }
+      });
+      const engagement = [finEngagement('9998-01-01', 60), finEngagement('9995-01-01', 60), finEngagement('9994-12-31', 60), finEngagement('9995-01-31', 59), finEngagement('9999-12-31', 12)];
+      const dernier = dernierJourFacture(cas[7][1], [{ dateDebut: '9998-01-01', dateFin: null }]);
+      process.stdout.write(JSON.stringify({ resultats, engagement, dernier }));
+    `;
+    const entree = JSON.stringify([cas.map(([nom, c, l, jour]) => [nom, contrat(c), ligne(l), jour])]);
+    const enfant = spawnSync(process.execPath, ['--input-type=module', '-e', script, entree], { encoding: 'utf8', timeout: 30_000, maxBuffer: 1 << 20 });
+    assert.equal(enfant.signal, null, `calcul arrêté au bout de 30 s (boucle sans fin) : ${enfant.signal}`);
+    assert.equal(enfant.status, 0, enfant.stderr);
+    const { resultats, engagement, dernier } = JSON.parse(enfant.stdout);
+    cas.forEach(([nom, , , , attendu], i) => assert.deepEqual(resultats[i], attendu, nom));
+    // Fin d'engagement : bornée au 31-12-9999 quand l'anniversaire tombe en l'an 10000 ou après ; juste en deçà, la veille du jour.
+    assert.deepEqual(engagement, ['9999-12-31', '9999-12-31', '9999-12-30', '9999-12-30', '9999-12-31']);
+    // Dernier jour facturé (clôture, réponse 4 « C ») d'une ligne ouverte sur cet engagement : le 31-12-9999.
+    assert.equal(dernier, '9999-12-31');
   });
 
   // --------------------------------------------------------------------------------------------------------------------

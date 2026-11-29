@@ -25,7 +25,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 const NNBSP = ' '; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
 const TITRE = 'Échéancier de facturation (prévisionnel)';
-const AIDE_CLOTURE = 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, déjà atteinte. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.';
+// Aide du dialogue de clôture (réponse 4 « C ») : texte revu par N3 de l'audit des droits de #718 (« son dernier jour facturé doit
+// être atteint »).
+const AIDE_CLOTURE = 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, et son dernier jour facturé doit être atteint. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.';
 const MONTANTS_HT = 'Montants hors taxes, calculés depuis les options et les lignes du contrat. Rien n’est encore facturé.';
 type Ligne = { id: string; designation: string };
 type Contrat = { id: string; libelle: string; lignes: Ligne[] };

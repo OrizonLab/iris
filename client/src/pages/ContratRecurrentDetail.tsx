@@ -94,7 +94,7 @@ export default function ContratRecurrentDetail() {
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
       aide={dialogue === 'TERMINE'
-        ? 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, déjà atteinte. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
+        ? 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, et son dernier jour facturé doit être atteint. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : 'Le contrat passera « Annulé » et ne se modifiera plus. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'}
       libelleConfirmer={dialogue === 'TERMINE' ? 'Clôturer le contrat' : 'Annuler le contrat'}
       libelleEnvoi="Enregistrement…" libelleFermer="Fermer" echecParDefaut="Changement de statut impossible."

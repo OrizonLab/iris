@@ -301,7 +301,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   const dialogueCloture = async (attendu: number, message?: string) => {
     await page.getByRole('button', { name: 'Clôturer le contrat', exact: true }).click();
     const dialogue = page.getByRole('dialog', { name: 'Clôturer le contrat récurrent' });
-    await expect(dialogue).toContainText('Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, déjà atteinte. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
+    await expect(dialogue).toContainText('Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, et son dernier jour facturé doit être atteint. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
     await zone(dialogue, 'Motif (obligatoire)').fill('Fin du contrat demandée par le client');
     const statut = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contratId}/statut` && r.request().method() === 'PATCH');
     await dialogue.getByRole('button', { name: 'Clôturer le contrat' }).click();

@@ -76,6 +76,16 @@ export type Echeancier = {
 
 export class EcheancierHorsLimites extends Error {}
 
+// Borne de sûreté du calcul, et non règle métier : au plus 1 200 périodes civiles parcourues, cent ans de facturation
+// mensuelle. Une date de fin lointaine (31-12-9999, par exemple, que la clôture d'une ligne admet et qui ne se corrige plus)
+// donnerait sinon un échéancier démesuré, recalculé à chaque lecture de la fiche ; il est refusé comme un montant hors limites.
+export const PERIODES_MAX = 1200;
+export const MESSAGE_ECHEANCIER_TROP_LONG = 'Échéancier trop long : plus de 1 200 périodes à calculer.';
+// Dernier jour d'une date-seule à quatre chiffres (`dateIsoStricte` n'admet pas d'année au-delà de 9999) : l'horizon et la fin
+// d'engagement s'y arrêtent. Le jour suivant s'écrirait « +010000-01-01 », qui se classe avant toute date AAAA-MM-JJ (audit
+// des droits de #718, R1).
+const DERNIER_JOUR_CALENDRIER = '9999-12-31';
+
 const PLAFOND_CENTIMES = BigInt(Math.round(PLAFOND_MONTANT * 100));
 const jour = (valeur: Date | string) => dateSeuleEnJourCivil(valeur);
 const enDate = (j: string) => new Date(`${j}T00:00:00.000Z`);
@@ -105,7 +115,9 @@ function blocCivil(j: string, periodicite: number): { debut: string; fin: string
 // Fin d'engagement : veille du même jour, N mois après la date de début (question 6, « A »).
 export function finEngagement(dateDebut: Date | string, dureeEngagementMois: number | null): string | null {
   if (!dureeEngagementMois) return null;
-  return ajouterJoursCivils(ajouterMoisUTC(enDate(jour(dateDebut)), dureeEngagementMois).toISOString().slice(0, 10), -1);
+  const anniversaire = ajouterMoisUTC(enDate(jour(dateDebut)), dureeEngagementMois);
+  if (anniversaire.getUTCFullYear() > 9999) return DERNIER_JOUR_CALENDRIER;
+  return ajouterJoursCivils(anniversaire.toISOString().slice(0, 10), -1);
 }
 
 // Dernier jour facturé d'une ligne : sa date de fin, bornée par la fin de l'engagement sans reconduction (question 3a).
@@ -144,6 +156,7 @@ function fractionMensuelle(debut: string, fin: string): [bigint, bigint] {
     const joursMois = BigInt(joursDuMois(a, m));
     numerateur = numerateur * joursMois + couverts * denominateur;
     denominateur *= joursMois;
+    if (finMois >= fin) break; // même raison que la boucle des périodes : pas de lendemain du 31-12-9999
     curseur = ajouterJoursCivils(finMois, 1);
   }
   return [numerateur, denominateur];
@@ -168,7 +181,8 @@ export function calculerEcheancier(contrat: ContratPourEcheancier, lignes: Ligne
   if (sansFinConnue) {
     const base = max(aujourdhui, debutContrat);
     const totalMois = annee(base) * 12 + (mois(base) - 1) + 12;
-    horizon = blocCivil(finDuMois(Math.floor(totalMois / 12), (totalMois % 12) + 1), periodicite).fin;
+    const anneeFin = Math.floor(totalMois / 12);
+    horizon = anneeFin > 9999 ? DERNIER_JOUR_CALENDRIER : blocCivil(finDuMois(anneeFin, (totalMois % 12) + 1), periodicite).fin;
   } else {
     horizon = facturees.reduce((dernier, l) => max(dernier, l.fin as string), '');
   }
@@ -177,7 +191,10 @@ export function calculerEcheancier(contrat: ContratPourEcheancier, lignes: Ligne
   const cumulAnnuel = new Map<string, bigint>();
   const periodes: PeriodeEcheancier[] = [];
   let debutPeriode = debutContrat;
+  let parcourues = 0;
   while (debutPeriode <= horizon) {
+    parcourues += 1;
+    if (parcourues > PERIODES_MAX) throw new EcheancierHorsLimites(MESSAGE_ECHEANCIER_TROP_LONG);
     const bloc = blocCivil(debutPeriode, periodicite);
     const finPeriode = min(bloc.fin, horizon);
     const lignesPeriode: LigneEcheance[] = [];
@@ -229,6 +246,9 @@ export function calculerEcheancier(contrat: ContratPourEcheancier, lignes: Ligne
         lignes: lignesPeriode, totalHt: euros(totalCentimes),
       });
     }
+    // Dernière période atteinte : on s'arrête sur sa fin, sans calculer le lendemain, qui pour le 31-12-9999 s'écrirait
+    // « +010000-01-01 » et se classerait avant toute date AAAA-MM-JJ (la boucle ne finirait pas).
+    if (bloc.fin >= horizon) break;
     debutPeriode = ajouterJoursCivils(bloc.fin, 1);
   }
   return { finEngagement: engagement, finFacturation, calculeJusquAu: horizon, sansFinConnue, periodes };

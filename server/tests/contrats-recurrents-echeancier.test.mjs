@@ -34,7 +34,7 @@
 // Fichier propre au lot, avec sa base jetable, comme contrats-recurrents-lignes.test.mjs (K-1a-2), dont il reprend les aides.
 // Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +56,8 @@ const REFUS = {
   motif: 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.',
   lignesOuvertes: 'Clôturez d’abord les lignes du contrat.',
   maintenanceVivante: 'Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord.',
+  // Audit des montants de #718, R1 : borne de sûreté du calcul (1 200 périodes).
+  tropLong: 'Échéancier trop long : plus de 1 200 périodes à calculer.',
 };
 // Réponse 4 « C » : texte du refus, la date au format JJ-MM-AAAA.
 const encoreFacturee = (jour) => `Une ligne se facture encore jusqu’au ${jour} : le contrat se clôt à partir de cette date.`;
@@ -525,6 +527,88 @@ if (!TEST_DATABASE_URL) {
       const contrat = await contratAvecLignesCloses('droits de la clôture', ['31-12-2099']);
       for (const [compte, auth] of REFUSES()) await sansEcriture(() => cloturer(contrat.id, auth), 403, REFUS.garde, compte);
       await sansEcriture(() => cloturer(contrat.id), 409, encoreFacturee('31-12-2099'), 'super administrateur, horloge réelle');
+    });
+
+    // Audit des droits et de la sécurité de #718 (T1, T2 des tests proposés) : l'ordre « lignes ouvertes, puis date » et
+    // l'annulation hors de la règle de date n'étaient éprouvés que sur un contrat sans engagement à ligne ouverte, dont le dernier
+    // jour facturé est inconnu (la règle de date n'y refuse rien) : inverser l'ordre des deux refus, ou appliquer la règle de date à
+    // l'annulation, n'y changeait rien. Ici, la ligne ouverte d'un engagement sans reconduction a un dernier jour facturé (la fin de
+    // l'engagement, 14-03-2028, future au 01-07-2027), et l'annulation porte sur un contrat dont la seule ligne est close au
+    // 31-12-2099. Écarte : le refus de date servi avant celui des lignes ouvertes ; une annulation refusée tant qu'une ligne se
+    // facture encore.
+    test('ordre des refus avec un dernier jour facturé connu : ligne ouverte d’un engagement sans reconduction encore en cours, « Clôturez d’abord les lignes du contrat. » ; annulation admise avec une ligne close au 31-12-2099', async () => {
+      const client = await creerClient('ordre et annulation');
+      const engage = await creerRecurrent(client.id, { dureeEngagementMois: 12, reconductionTacite: false }, [corpsLigne({ dateDebut: '15-03-2027' })]);
+      const future = await contratAvecLignesCloses('annulation ligne future', ['31-12-2099']);
+      await sousHorloge(INSTANT_1ER_JUILLET_2027, async () => {
+        assert.equal((await echeancier(engage.id)).calculeJusquAu, '2028-03-14');
+        await sansEcriture(() => cloturer(engage.id), 409, REFUS.lignesOuvertes, 'ligne ouverte, engagement sans reconduction en cours');
+        await sansEcriture(() => cloturer(future.id), 409, encoreFacturee('31-12-2099'), 'clôture d’un contrat facturé jusqu’au 31-12-2099');
+        await ok(changerStatut(future.id, { statut: 'ANNULE', motif: 'TEST annulation du contrat' }));
+      });
+      assert.deepEqual([await statutEnBase(engage.id), await statutEnBase(future.id)], ['ACTIF', 'ANNULE']);
+    });
+
+    // --- Calendrier borné (audit des droits de #718, R1 ; audit des montants de #718, R1 : borne de 1 200 périodes) ---
+    // Le calcul de chaque contrat, relu en base, est d'abord joué dans un processus à part borné à 20 s : une régression qui ferait
+    // boucler le calcul (le lendemain du 31-12-9999 s'écrit « +010000-01-01 » et se classe avant toute date) fait échouer le test au
+    // lieu de figer son processus, puis la route est appelée.
+    const MODULE_ECHEANCIER = resolve(dirname(fileURLToPath(import.meta.url)), '../dist/src/domaines/contratsRecurrents/echeancier.js');
+    const calculBorne = async (id) => {
+      const relu = await prisma.contratRecurrent.findUniqueOrThrow({ where: { id }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
+      const script = `const { calculerEcheancier } = require(${JSON.stringify(MODULE_ECHEANCIER)}); const [c, a] = JSON.parse(process.argv[1]);
+        let r; try { const e = calculerEcheancier(c, c.lignes, a); r = { periodes: e.periodes.length, calculeJusquAu: e.calculeJusquAu }; } catch (x) { r = { erreur: x.message }; }
+        process.stdout.write(JSON.stringify(r));`;
+      const enfant = spawnSync(process.execPath, ['-e', script, JSON.stringify([relu, new Date().toISOString().slice(0, 10)])], { encoding: 'utf8', timeout: 20_000 });
+      assert.equal(enfant.signal, null, `calcul arrêté au bout de 20 s (boucle sans fin) : ${enfant.signal}`);
+      assert.equal(enfant.status, 0, enfant.stderr);
+      return JSON.parse(enfant.stdout);
+    };
+
+    // Ligne close au 31-12-9999 (fin indéterminée, admise par la clôture d'une ligne et qui ne se corrige plus) sur un contrat annuel
+    // de 2027 : 7 973 périodes, au-delà de la borne de sûreté. Écarte : une route qui ne répond pas (boucle) ; un échéancier
+    // démesuré rendu (200) ; un 500 ; un refus qui écrirait ; une fiche rendue illisible ; une clôture admise (le dernier jour facturé,
+    // 31-12-9999, n'est pas atteint).
+    test('ligne close au 31-12-9999 sur un contrat de 2027 : échéancier refusé 422 « Échéancier trop long : plus de 1 200 périodes à calculer. », sans rien écrire, la fiche restant lisible ; clôture refusée jusqu’au 31-12-9999', async () => {
+      const client = await creerClient('31-12-9999');
+      const contrat = await creerRecurrent(client.id, { dateDebut: '01-01-2027', periodiciteFacturationMois: 12 }, [corpsLigne({ dateDebut: '01-01-2027' })]);
+      await fermerLigne(contrat.id, contrat.lignes[0].id, '31-12-9999');
+      assert.deepEqual(await calculBorne(contrat.id), { erreur: REFUS.tropLong });
+      for (const [compte, auth] of ADMIS()) await sansEcriture(() => lireEcheancier(contrat.id, auth), 422, REFUS.tropLong, `${compte} : échéancier d’une ligne close au 31-12-9999`);
+      assert.equal((await ok(appeler('get', `/contrats-recurrents/${contrat.id}`))).lignes[0].dateFin, '9999-12-31T00:00:00.000Z', 'la fiche reste lisible');
+      await sansEcriture(() => cloturer(contrat.id), 409, encoreFacturee('31-12-9999'), 'clôture d’un contrat facturé jusqu’au 31-12-9999');
+    });
+
+    // Contrats de l'an 9999, et fin d'engagement au-delà de l'an 9999. Écarte : un horizon « sans fin connue » au-delà de l'an 9999
+    // (douzième mois suivant juin 9999 en l'an 10000 : « +010000-… », boucle ou échéancier vide) ; une dernière période qui
+    // repartirait après le 31-12-9999 ; une fin d'engagement écrite « +010002-12 » (ligne jamais facturée, échéancier vide) ou
+    // bornée un jour trop tôt ; décembre 9999 au prorata d'un mois de 30 jours ; une clôture admise avant le dernier jour facturé ;
+    // l'ordre « lignes ouvertes, puis date » inversé.
+    test('contrat de l’an 9999 : ligne ouverte calculée jusqu’au 31-12-9999 (7 périodes), ligne close au 31-12-9999 (200) ; engagement de 60 mois sans reconduction depuis le 01-01-9998 : fin d’engagement et de facturation au 31-12-9999 (24 périodes) ; clôtures refusées', async () => {
+      const client = await creerClient('an 9999');
+      const ouvert = await creerRecurrent(client.id, { dateDebut: '01-06-9999' }, [corpsLigne({ designation: 'TEST Ligne ouverte 9999', dateDebut: '01-06-9999' })]);
+      const clos = await creerRecurrent(client.id, { dateDebut: '01-06-9999', terme: 'ECHU' }, [corpsLigne({ designation: 'TEST Ligne close 9999', dateDebut: '01-06-9999' })]);
+      await fermerLigne(clos.id, clos.lignes[0].id, '31-12-9999');
+      const engage = await creerRecurrent(client.id, { dateDebut: '01-01-9998', dureeEngagementMois: 60, reconductionTacite: false }, [corpsLigne({ designation: 'TEST Ligne engagée 9998', dateDebut: '01-01-9998' })]);
+      assert.deepEqual(await calculBorne(ouvert.id), { periodes: 7, calculeJusquAu: '9999-12-31' });
+      assert.deepEqual(await calculBorne(clos.id), { periodes: 7, calculeJusquAu: '9999-12-31' });
+      assert.deepEqual(await calculBorne(engage.id), { periodes: 24, calculeJusquAu: '9999-12-31' });
+      const eo = (await sansEcriture(() => lireEcheancier(ouvert.id), 200, undefined, 'contrat de 9999, ligne ouverte')).body;
+      assert.deepEqual([eo.finEngagement, eo.finFacturation, eo.calculeJusquAu, eo.sansFinConnue, eo.periodes.length], [null, null, '9999-12-31', true, 7]);
+      assert.deepEqual(resume(eo).at(-1), ['9999-12-01', '9999-12-31', '9999-12-01', 30, [['TEST Ligne ouverte 9999', '9999-12-01', '9999-12-31', 30, 20, false]]]);
+      const ec = (await sansEcriture(() => lireEcheancier(clos.id), 200, undefined, 'contrat de 9999, ligne close au 31-12-9999')).body;
+      assert.deepEqual([ec.calculeJusquAu, ec.sansFinConnue, ec.periodes.length], ['9999-12-31', false, 7]);
+      assert.deepEqual(resume(ec).at(-1), ['9999-12-01', '9999-12-31', '9999-12-31', 30, [['TEST Ligne close 9999', '9999-12-01', '9999-12-31', 30, 20, false]]]);
+      const ee = (await sansEcriture(() => lireEcheancier(engage.id), 200, undefined, 'engagement jusqu’en l’an 10003')).body;
+      assert.deepEqual([ee.finEngagement, ee.finFacturation, ee.calculeJusquAu, ee.sansFinConnue, ee.periodes.length], ['9999-12-31', '9999-12-31', '9999-12-31', false, 24]);
+      assert.deepEqual(resume(ee).at(-1), ['9999-12-01', '9999-12-31', '9999-12-01', 30, [['TEST Ligne engagée 9998', '9999-12-01', '9999-12-31', 30, 20, false]]]);
+      // Clôtures : lignes ouvertes d'abord, puis le dernier jour facturé (31-12-9999), jamais atteint.
+      await sansEcriture(() => cloturer(ouvert.id), 409, REFUS.lignesOuvertes, 'contrat de 9999, ligne ouverte');
+      await sansEcriture(() => cloturer(engage.id), 409, REFUS.lignesOuvertes, 'engagement jusqu’au 31-12-9999, ligne ouverte');
+      await sansEcriture(() => cloturer(clos.id), 409, encoreFacturee('31-12-9999'), 'contrat de 9999, ligne close au 31-12-9999');
+      await fermerLigne(engage.id, engage.lignes[0].id, '31-12-9999');
+      assert.deepEqual(await calculBorne(engage.id), { periodes: 24, calculeJusquAu: '9999-12-31' });
+      await sansEcriture(() => cloturer(engage.id), 409, encoreFacturee('31-12-9999'), 'engagement jusqu’au 31-12-9999, ligne close');
     });
   });
 }
