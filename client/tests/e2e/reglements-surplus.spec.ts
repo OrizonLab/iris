@@ -83,7 +83,7 @@ test.describe('Règlements — surplus annoncé avant l’envoi (#156, point 1)'
     await montant.fill('1150');
     await part1.fill('150');
     await part2.fill('1000');
-    await expect(resume).toHaveText(/^Affecté : 1 150,00 € sur 1 150,00 €$/);
+    await expect(resume).toHaveText(/^Affecté : 1\u202F150,00\u00A0€ sur 1\u202F150,00\u00A0€$/);
     const message = `Le surplus ne peut aller sur la facture ${f1.numero} tant que la facture ${f2.numero} de ce règlement reste due.`;
     await expect(refus).toHaveText(message);
     // N4 : un paragraphe sans rôle d'alerte, et aucune alerte sur la page (lecture écartée : second role="alert").
@@ -114,30 +114,96 @@ test.describe('Règlements — surplus annoncé avant l’envoi (#156, point 1)'
     // 4. F2 vidée : la part nulle n'est pas envoyée et ne compte pas ; le surplus redevient admis, le trop-perçu est annoncé.
     await part2.fill('');
     await expect(refus).toHaveCount(0);
-    await expect(tropPercus).toHaveText(new RegExp(`^Trop-perçu de 30,00 € sur la facture ${echapper(f1.numero)} : elle sera réglée, avec un reste dû négatif\\.$`));
+    await expect(tropPercus).toHaveText(new RegExp(`^Trop-perçu de 30,00\u00A0€ sur la facture ${echapper(f1.numero)} : elle sera réglée, avec un reste dû négatif\\.$`));
 
     // 5. F2 couverte exactement : ni surplus ni due ; le surplus de F1 est admis, annoncé seul, et le règlement s'enregistre (201).
     await part2.fill('1200');
     await montant.fill('1350');
-    await expect(resume).toHaveText(/^Affecté : 1 350,00 € sur 1 350,00 €$/);
+    await expect(resume).toHaveText(/^Affecté : 1\u202F350,00\u00A0€ sur 1\u202F350,00\u00A0€$/);
     await expect(refus).toHaveCount(0);
     await expect(tropPercus).toHaveCount(1);
-    await expect(tropPercus).toHaveText(new RegExp(`^Trop-perçu de 30,00 € sur la facture ${echapper(f1.numero)} : elle sera réglée, avec un reste dû négatif\\.$`));
+    await expect(tropPercus).toHaveText(new RegExp(`^Trop-perçu de 30,00\u00A0€ sur la facture ${echapper(f1.numero)} : elle sera réglée, avec un reste dû négatif\\.$`));
     await expect(envoyer).toBeEnabled();
     const reference = `VIR surplus ${Date.now()}`;
     await formulaire.getByLabel('Référence du règlement').fill(reference);
     const reponse = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/reglements');
     await envoyer.click();
     expect((await reponse).status()).toBe(201);
-    await expect(page.getByRole('status').filter({ hasText: /^Règlement de 1 350,00 € enregistré pour / })).toHaveText(`Règlement de 1 350,00 € enregistré pour ${client.raisonSociale}.`);
+    await expect(page.getByRole('status').filter({ hasText: /^Règlement de 1\u202F350,00\u00A0€ enregistré pour / })).toHaveText(`Règlement de 1\u202F350,00\u00A0€ enregistré pour ${client.raisonSociale}.`);
     const ligne = page.getByRole('table', { name: 'Règlements enregistrés' }).locator('tr', { hasText: reference });
-    await expect(ligne).toContainText(new RegExp(`${echapper(f1.numero)} : 150,00 €`));
-    await expect(ligne).toContainText(new RegExp(`${echapper(f2.numero)} : 1 200,00 €`));
+    await expect(ligne).toContainText(new RegExp(`${echapper(f1.numero)} : 150,00\u00A0€`));
+    await expect(ligne).toContainText(new RegExp(`${echapper(f2.numero)} : 1\u202F200,00\u00A0€`));
     // En base : les deux factures sortent de la liste « à régler » ; F1 réglée avec un trop-perçu de 30,00 € (reste dû −30,00 €), F2
     // réglée à 0,00 €. Lecture écartée : surplus réparti sur F2 (F1 à 0,00 €, F2 à −30,00 €).
     expect(await soldesARegler()).toEqual([[], []]);
     const liste = await (await apiAdmin.get('/factures')).json() as FactureListee[];
     expect([f1, f2].map((f) => liste.filter((x) => x.id === f.id).map((x) => [x.statut, x.resteDu, x.montantRegle]))).toEqual([[['REGLEE', -30, 150]], [['REGLEE', 0, 1200]]]);
     expect(await reglementsDuClient()).toBe(1);
+  });
+
+  // Audit des montants de #735 : la règle de l'écran compare des centimes, et le reste dû y passe par centimesDe, comme au serveur
+  // (centimesEntiers). Reste dû de 1,15 €, que le binaire ne représente pas (1,15 × 100 = 114,999…) : la part de 1,15 € est égale au
+  // reste dû, ni surplus ni facture due. « Répartir le montant » solde F1 et règle F2 en partie : rien n'est refusé, et le serveur
+  // admet le règlement (201). Puis le surplus se mesure au reste dû, et non au total de la facture : F2 doit encore 71,15 € sur
+  // 120,00 € ; 80,00 € sur F2 (8,85 € de surplus) pendant que F3 reçoit 100,00 € sur 120,00 € : refus annoncé, envoi désactivé.
+  // Lectures écartées : reste dû de l'écran pris en euros × 100 sans arrondi (Reglements.tsx), qui dirait la part de F1 en surplus
+  // pendant que F2 reste due et bloquerait à l'écran un règlement que le serveur admet ; reste dû remplacé par le total TTC de la
+  // facture (champ voisin de la liste « à régler »), qui laisserait envoyer le second règlement, que le serveur refuse.
+  test('reste dû de 1,15 € (non représentable en binaire) : F1 soldée et F2 réglée en partie par « Répartir le montant » : aucun refus annoncé, envoi admis (201), soldes exacts ; puis surplus de F2 mesuré à son reste dû (71,15 €) et non à son total (120,00 €) : refus annoncé, envoi désactivé', async ({ allerSurPageAdmin, creerClient, apiAdmin, request, session }) => {
+    await horsDuPassageDeMinuit();
+    const headers = { Authorization: `Bearer ${session.token}` };
+    const client = await creerClient('règlement centime binaire');
+    const jour = dateDuJour();
+    const emettre = async (libelle: string, prixUnitaireHt: number, dateEcheance: string) => {
+      const brouillon = await request.post(`${api}/factures`, { headers, data: { clientId: client.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: `Centime binaire, ${libelle}`, dateEmission: jour, dateEcheance, lignes: [{ designation: `Contrôle ${libelle}`, quantite: 1, prixUnitaireHt, tauxTva: 20 }] } });
+      expect(brouillon.ok(), await brouillon.text()).toBeTruthy();
+      const emission = await request.post(`${api}/factures/${(await brouillon.json()).id}/emettre`, { headers });
+      expect(emission.ok(), await emission.text()).toBeTruthy();
+      return emission.json() as Promise<Facture>;
+    };
+    // F1 : 0,96 € HT à 20 % (TVA 0,192 arrondie à 0,19) = 1,15 € TTC ; F2 et F3 : 100,00 € HT = 120,00 € TTC, échéances à 30 et 60 jours.
+    const f1 = await emettre('première facture', 0.96, jour);
+    const f2 = await emettre('seconde facture', 100, plusJours(jour, 30));
+    const f3 = await emettre('troisième facture', 100, plusJours(jour, 60));
+    expect([f1.totalTtc, f2.totalTtc, f3.totalTtc]).toEqual([1.15, 120, 120]);
+    expect(f1.totalTtc * 100).not.toBe(115);
+
+    const page = await allerSurPageAdmin(`/reglements?facture=${f1.id}`);
+    const formulaire = page.getByRole('form', { name: 'Nouveau règlement' });
+    const montant = formulaire.getByLabel('Montant reçu');
+    const part = (f: Facture) => formulaire.getByRole('textbox', { name: `Montant affecté à la facture ${f.numero}` });
+    const resume = formulaire.getByRole('status', { name: 'Affectation du règlement' });
+    const refus = formulaire.getByTestId('surplus-refuse');
+    const envoyer = formulaire.getByRole('button', { name: 'Enregistrer le règlement' });
+    await expect(part(f1)).toHaveValue('1,15');
+    await montant.fill('50');
+    await formulaire.getByRole('button', { name: 'Répartir le montant' }).click();
+    await expect(part(f1)).toHaveValue('1,15');
+    await expect(part(f2)).toHaveValue('48,85');
+    await expect(part(f3)).toHaveValue('');
+    await expect(resume).toHaveText(/^Affecté : 50,00\u00A0€ sur 50,00\u00A0€$/);
+    await expect(refus).toHaveCount(0);
+    await expect(formulaire.getByText(/^Trop-perçu de/)).toHaveCount(0);
+    await expect(envoyer).toBeEnabled();
+    const reponse = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/reglements');
+    await envoyer.click();
+    expect((await reponse).status()).toBe(201);
+    // F1 réglée à 0,00 € (1,15 € reçus), F2 émise avec 71,15 € dus (48,85 € reçus), F3 intacte.
+    const soldes = async () => {
+      const liste = await (await apiAdmin.get('/factures')).json() as FactureListee[];
+      return [f1, f2, f3].map((f) => liste.filter((x) => x.id === f.id).map((x) => [x.statut, x.resteDu, x.montantRegle]));
+    };
+    expect(await soldes()).toEqual([[['REGLEE', 0, 1.15]], [['EMISE', 71.15, 48.85]], [['EMISE', 120, 0]]]);
+
+    // Second règlement : 80,00 € sur F2 (reste dû 71,15 €, surplus de 8,85 €) et 100,00 € sur F3 (20,00 € encore dus).
+    await page.goto(`/reglements?facture=${f2.id}`, { waitUntil: 'networkidle' });
+    await expect(part(f2)).toHaveValue('71,15');
+    await montant.fill('180');
+    await part(f2).fill('80');
+    await part(f3).fill('100');
+    await expect(resume).toHaveText(/^Affecté : 180,00\u00A0€ sur 180,00\u00A0€$/);
+    await expect(refus).toHaveText(`Le surplus ne peut aller sur la facture ${f2.numero} tant que la facture ${f3.numero} de ce règlement reste due.`);
+    await expect(envoyer).toBeDisabled();
+    expect(await soldes()).toEqual([[['REGLEE', 0, 1.15]], [['EMISE', 71.15, 48.85]], [['EMISE', 120, 0]]]);
   });
 });

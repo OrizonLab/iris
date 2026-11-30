@@ -56,6 +56,20 @@ export function joursDuMoment(instant = new Date(), fuseau = SOCIETE.fuseauHorai
   return { hier: jourSociete(-1, fuseau, instant), aujourdhui: jourSociete(0, fuseau, instant), demain: jourSociete(1, fuseau, instant) };
 }
 
+// Millisecondes qui restent avant le prochain minuit de la société, si elles sont moins que `margeMs` ; 0 sinon (#700, audit des
+// droits de la PR #735). Une lecture sans paramètre daté qui répond selon le jour du serveur, GET /api/interventions/journee
+// (« à faire » le jour même, « restées ouvertes » avant), ne suit pas l'instant du jeu de données : passé minuit après la
+// construction, ses éléments changent de liste. Le fichier qui la compare attend donc minuit avant de construire son jeu s'il en est
+// trop près, et se déroule tout entier dans un même jour (même garde que les parcours du navigateur, horsDuPassageDeMinuit, #366).
+// Le reste du jour vaut 24 h moins l'heure locale : en Europe/Paris, aucun changement d'heure n'a lieu entre 03:00 et minuit.
+export function attenteAvantMinuit(margeMs, instant = new Date(), fuseau = SOCIETE.fuseauHoraire) {
+  const parties = new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(instant);
+  const valeur = (type) => Number(parties.find((partie) => partie.type === type).value);
+  const ecoule = ((valeur('hour') * 60 + valeur('minute')) * 60 + valeur('second')) * 1000 + instant.getUTCMilliseconds();
+  const reste = 86_400_000 - ecoule;
+  return reste < margeMs ? reste : 0;
+}
+
 // --- Tables des familles ---
 // Chaque famille : le paramètre de chemin qu'elle remplit, et ses cibles. Une cible : nom, description, relations
 // par compte (clé du compte → relation), et `ids` (rempli par le constructeur : identifiant de chaque paramètre).

@@ -39,7 +39,7 @@ import {
   comparerAvecReference, empreinteBase, enParallele, routesDeLApplication, tablesChangees, tablesDeLaBase,
 } from './matrice-droits/outils.mjs';
 import { COMPTES_JOUES, COMPTE_SYSTEME_ID, creerComptes } from './matrice-droits/comptes.mjs';
-import { FAMILLES, INEXISTANT, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
+import { FAMILLES, INEXISTANT, attenteAvantMinuit, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
 import { ROUTES_CLES, ROUTES_SESSION } from './matrice-droits/routes.mjs';
 import { CHAMPS_MASQUES_HORS_MONTANTS, MONTANTS_MASQUES, MONTANTS_MIS_A_ZERO, RENTABILITE_ASSISTANTES_TECHNIQUES, TYPES_MONTANTS, VALEURS_DERIVEES } from './matrice-droits/montants-masques.mjs';
 import {
@@ -76,6 +76,9 @@ const isoDe = (jour) => jour.split('-').reverse().join('-');
 // « la veille » ne serait plus le jour des saisies, et la période demandée pourrait ne plus les contenir (un lundi, un premier du
 // mois). Les valeurs sont les mêmes hors passage de minuit : la référence ne change pas.
 let instantDuJeu = null;
+// GET /api/interventions/journee n'a pas de paramètre daté : elle répond selon le jour du serveur. Le jeu de données n'est construit
+// qu'à plus de cinq minutes du minuit de la société (attenteAvantMinuit), durée très supérieure à celle du fichier (15 à 45 s).
+const MARGE_AVANT_MINUIT_MS = 300_000;
 const jourDuJeu = (jours) => {
   assert.ok(instantDuJeu, 'jeu de données non construit : ses jours ne sont pas connus');
   return jourSociete(jours, undefined, instantDuJeu);
@@ -355,6 +358,9 @@ if (!TEST_DATABASE_URL) {
         },
       });
       comptes = crees.comptes;
+      // Trop près de minuit, attendre qu'il soit passé : la journée des interventions serait sinon lue le lendemain du jeu (#700).
+      const attente = attenteAvantMinuit(MARGE_AVANT_MINUIT_MS);
+      if (attente) await new Promise((suite) => setTimeout(suite, attente + 1_000));
       instantDuJeu = (await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees })).instantDuJeu;
 
       // --- Compléments propres à D1a-3, par l'API (session du super administrateur, sauf mention) ---
@@ -817,3 +823,18 @@ if (!TEST_DATABASE_URL) {
     });
   });
 }
+
+// #700 (audit des droits de la PR #735), sans base : attenteAvantMinuit rend le temps qui reste avant le minuit de la société, s'il est
+// moins que la marge, et 0 sinon ; heure d'hiver (UTC+1) et heure d'été (UTC+2) à Paris, au jour du passage à l'heure d'hiver.
+// Lectures écartées : minuit UTC au lieu du minuit de Paris ; reste du jour rendu même au-delà de la marge.
+test('attenteAvantMinuit (#700) : temps restant avant le minuit de la société, seulement s’il est moins que la marge', () => {
+  const cinqMinutes = 300_000;
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T22:58:00.000Z')), 120_000, '23:58 à Paris, en hiver');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T22:59:59.999Z')), 1, '23:59:59,999 à Paris');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T22:55:00.000Z')), 0, 'cinq minutes avant minuit : hors de la marge');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T23:00:00.000Z')), 0, 'minuit passé');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T23:58:00.000Z')), 0, '00:58 à Paris (23:58 UTC)');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2027-06-30T21:57:30.000Z')), 150_000, '23:57:30 à Paris, en été');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-10-25T22:59:00.000Z')), 60_000, '23:59 le 25-10-2026, jour de 25 heures');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T14:00:00.000Z')), 0, 'en journée');
+});

@@ -32828,7 +32828,7 @@ if (!TEST_DATABASE_URL) {
         await refuse(() => regler(auth, [[facture, '69.99']], '70.00'), 400, 'Le règlement doit être entièrement affecté : 69,99 € répartis pour un montant de 70,00 €.', `${quoi}, un centime de moins`);
         await refuse(() => regler(auth, [[facture, 70.01]], 70), 400, 'Le règlement doit être entièrement affecté : 70,01 € répartis pour un montant de 70,00 €.', `${quoi}, un centime de plus`);
       }
-      for (const ecartee of ['Le règlement doit être entièrement affecté : 70,00 € répartis pour un montant de 69,99 €.', 'Le règlement doit être entièrement affecté : 69.99 répartis pour un montant de 70.00.', 'Le règlement doit être entièrement affecté : 6 999,00 € répartis pour un montant de 70,00 €.', 'Le règlement doit être entièrement affecté : 70,00 € répartis pour un montant de 70,00 €.', 'Le règlement doit être entièrement affecté : 69,99 € répartis pour un montant de 70,00 €.']) {
+      for (const ecartee of ['Le règlement doit être entièrement affecté : 70,00 € répartis pour un montant de 69,99 €.', 'Le règlement doit être entièrement affecté : 69.99 répartis pour un montant de 70.00.', 'Le règlement doit être entièrement affecté : 6\u202F999,00 € répartis pour un montant de 70,00 €.', 'Le règlement doit être entièrement affecté : 70,00 € répartis pour un montant de 70,00 €.', 'Le règlement doit être entièrement affecté : 69,99\u00A0€ répartis pour un montant de 70,00\u00A0€.']) {
         assert.notEqual(ecartee, 'Le règlement doit être entièrement affecté : 69,99 € répartis pour un montant de 70,00 €.');
       }
       assert.deepEqual(await soldes([facture]), [['EMISE', 0, 120]]);
@@ -32842,17 +32842,17 @@ if (!TEST_DATABASE_URL) {
       const f1 = await factureEmise('milliers, première', 1000);
       const f2 = await factureEmise('milliers, seconde', 250);
       assert.deepEqual([f1.totalTtc, f2.totalTtc], [1200, 300]);
-      const attendu = 'Le règlement doit être entièrement affecté : 1 234,55 € répartis pour un montant de 1 234,56 €.';
+      const attendu = 'Le règlement doit être entièrement affecté : 1\u202F234,55 € répartis pour un montant de 1\u202F234,56 €.';
       await refuse(() => regler(jeton('admin'), [[f1, '1000.00'], [f2, '234.55']], '1234.56'), 400, attendu, 'montants en texte');
       await refuse(() => regler(jeton('admin'), [[f1, 1000], [f2, 234.55]], 1234.56), 400, attendu, 'montants en nombres');
       for (const ecartee of [
-        'Le règlement doit être entièrement affecté : 1 000,00 € répartis pour un montant de 1 234,56 €.',
-        'Le règlement doit être entièrement affecté : 234,55 € répartis pour un montant de 1 234,56 €.',
+        'Le règlement doit être entièrement affecté : 1\u202F000,00 € répartis pour un montant de 1\u202F234,56 €.',
+        'Le règlement doit être entièrement affecté : 234,55 € répartis pour un montant de 1\u202F234,56 €.',
         'Le règlement doit être entièrement affecté : 1 234,55 € répartis pour un montant de 1 234,56 €.',
-        'Le règlement doit être entièrement affecté : 1 234,55 € répartis pour un montant de 1 234,56 €.',
+        'Le règlement doit être entièrement affecté : 1\u00A0234,55 € répartis pour un montant de 1\u00A0234,56 €.',
         'Le règlement doit être entièrement affecté : 1234,55 € répartis pour un montant de 1234,56 €.',
-        'Le règlement doit être entièrement affecté : 1 234,55 € répartis pour un montant de 1 234,56 €.',
-        'Le règlement doit être entièrement affecté : 1 234,56 € répartis pour un montant de 1 234,55 €.',
+        'Le règlement doit être entièrement affecté : 1\u202F234,55\u00A0€ répartis pour un montant de 1\u202F234,56\u00A0€.',
+        'Le règlement doit être entièrement affecté : 1\u202F234,56 € répartis pour un montant de 1\u202F234,55 €.',
       ]) assert.notEqual(ecartee, attendu);
       assert.deepEqual(await soldes([f1, f2]), [['EMISE', 0, 1200], ['EMISE', 0, 300]]);
     });
@@ -32881,6 +32881,28 @@ if (!TEST_DATABASE_URL) {
       // F1 réglée avec un trop-perçu de 5,00 € (reste dû −5,00 €), F2 réglée à 0,00 €, F3 et F4 inchangées. Lecture écartée : surplus porté
       // sur F2 (F1 à 0,00 €, F2 à −5,00 €).
       assert.deepEqual(await soldes([f1, f2, f3, f4]), [['REGLEE', 125, -5], ['REGLEE', 240, 0], ['EMISE', 0, 60], ['EMISE', 0, 360]]);
+    });
+
+    // Audit des montants de #735 : la règle du surplus compare des centimes (centimesEntiers du reste dû et de la part), et une part
+    // égale au reste dû n'est ni un surplus ni une facture due. Reste dû de 1,15 € (0,96 € HT à 20 %, TVA 0,192 arrondie à 0,19), que
+    // le binaire ne représente pas (1,15 × 100 = 114,999…) : F1 soldée (1,15 €) et F2 réglée en partie (48,85 €) dans un même
+    // règlement, le cas que produit « Répartir le montant » : admis (201). Reste dû représentable : 120,00 € soldés sur F3 et 239,99 €
+    // sur F4 (0,01 € dû) : admis. Puis le surplus se mesure au reste dû, et non au total de la facture : F2, qui doit encore 71,15 € sur
+    // 120,00 €, reçoit 80,00 € (8,85 € de surplus) pendant que F5 reçoit 100,00 € sur 120,00 € : refusé (409), rien d'écrit.
+    // Lectures écartées, chacune distincte : part égale au reste dû comptée en surplus (`resteApresPart(affectation) <= 0`, « la facture
+    // est réglée dès que le montant reçu l'atteint »), qui refuserait les deux premiers règlements ; reste dû pris en euros × 100 sans
+    // arrondi, qui refuserait le premier ; surplus mesuré au total TTC de la facture, qui admettrait le troisième.
+    test('#156 point 1 : une part égale au reste dû n’est pas un surplus, au centime, même quand le reste dû ne se représente pas en binaire (1,15 €) : facture soldée et autre facture réglée en partie, 201 ; 120,00 € soldés et 0,01 € dus, 201 ; surplus mesuré au reste dû (71,15 €) et non au total (120,00 €), 409', async () => {
+      const [f1, f2, f3, f4, f5] = [await factureEmise('égale F1', 0.96), await factureEmise('égale F2', 100), await factureEmise('égale F3', 100), await factureEmise('égale F4', 200), await factureEmise('égale F5', 100)];
+      assert.deepEqual([f1, f2, f3, f4, f5].map((f) => f.totalTtc), [1.15, 120, 120, 240, 120]);
+      assert.notEqual(f1.totalTtc * 100, 115, '1,15 € ne se représente pas en binaire');
+      const premier = await ok(regler(jeton('admin'), [[f1, '1.15'], [f2, '48.85']], '50.00'), 201);
+      assert.deepEqual(premier.affectations.map((a) => [a.facture.id, a.montant]).sort(), [[f1.id, 1.15], [f2.id, 48.85]].sort());
+      const second = await ok(regler(jeton('admin'), [[f3, '120.00'], [f4, '239.99']], '359.99'), 201);
+      assert.deepEqual(second.affectations.map((a) => [a.facture.id, a.montant]).sort(), [[f3.id, 120], [f4.id, 239.99]].sort());
+      assert.deepEqual(await soldes([f1, f2, f3, f4, f5]), [['REGLEE', 1.15, 0], ['EMISE', 48.85, 71.15], ['REGLEE', 120, 0], ['EMISE', 239.99, 0.01], ['EMISE', 0, 120]]);
+      await refuse(() => regler(jeton('admin'), [[f2, '80.00'], [f5, '100.00']], '180.00'), 409, surplusRefuse(f2, f5), 'surplus mesuré au reste dû');
+      assert.deepEqual(await soldes([f2, f5]), [['EMISE', 48.85, 71.15], ['EMISE', 0, 120]]);
     });
   });
 }
