@@ -35,12 +35,39 @@ export const SOCIETE = {
   email: 'societe-matrice@iris.test', siteWeb: '', piedFacture: 'TEST Pied matrice', couleurPrimaire: '#0f766e', fuseauHoraire: 'Europe/Paris',
 };
 
-// Jour civil JJ-MM-AAAA d'un instant dans le fuseau de la société, décalé de `jours`.
-export function jourSociete(jours = 0, fuseau = SOCIETE.fuseauHoraire) {
-  const instant = new Date(Date.now() + jours * 86_400_000);
+// Jour civil JJ-MM-AAAA de la société à l'instant donné (l'instant de l'appel par défaut), décalé de `jours` jours du calendrier.
+// #700 (C4 du contrôle de cohérence du 30-11-2026) : le décalage se compte en jours du calendrier, à partir du jour civil de la
+// société (modèle : api.test.mjs, « Lendemain calendaire »), et non en tranches de 24 heures (`instant + jours × 86 400 000`) : le
+// jour du passage à l'heure d'hiver dure 25 heures, la veille du passage à l'heure d'été 23, si bien que l'ancien calcul rendait
+// « demain » égal à aujourd'hui entre 00:00 et 01:00 le 25-10-2026, « hier » égal à aujourd'hui entre 23:00 et minuit le même jour,
+// et sautait un jour autour du 28-03-2027. Le jour se lit à l'appel : une date qui doit être relative au moment où un cas est joué
+// est calculée dans le corps du cas, et non une fois pour toute la table des cas.
+export function jourSociete(jours = 0, fuseau = SOCIETE.fuseauHoraire, instant = new Date()) {
   const parties = new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
-  const valeur = (type) => parties.find((partie) => partie.type === type).value;
-  return `${valeur('day')}-${valeur('month')}-${valeur('year')}`;
+  const valeur = (type) => Number(parties.find((partie) => partie.type === type).value);
+  const jour = new Date(Date.UTC(valeur('year'), valeur('month') - 1, valeur('day') + jours));
+  const deux = (n) => String(n).padStart(2, '0');
+  return `${deux(jour.getUTCDate())}-${deux(jour.getUTCMonth() + 1)}-${jour.getUTCFullYear()}`;
+}
+
+// Veille, jour et lendemain de la société, lus sur une seule lecture de l'horloge (#700) : un passage de minuit entre deux lectures
+// ne peut pas rendre la veille égale au jour. À appeler au moment où le cas est joué.
+export function joursDuMoment(instant = new Date(), fuseau = SOCIETE.fuseauHoraire) {
+  return { hier: jourSociete(-1, fuseau, instant), aujourdhui: jourSociete(0, fuseau, instant), demain: jourSociete(1, fuseau, instant) };
+}
+
+// Millisecondes qui restent avant le prochain minuit de la société, si elles sont moins que `margeMs` ; 0 sinon (#700, audit des
+// droits de la PR #735). Une lecture sans paramètre daté qui répond selon le jour du serveur, GET /api/interventions/journee
+// (« à faire » le jour même, « restées ouvertes » avant), ne suit pas l'instant du jeu de données : passé minuit après la
+// construction, ses éléments changent de liste. Le fichier qui la compare attend donc minuit avant de construire son jeu s'il en est
+// trop près, et se déroule tout entier dans un même jour (même garde que les parcours du navigateur, horsDuPassageDeMinuit, #366).
+// Le reste du jour vaut 24 h moins l'heure locale : en Europe/Paris, aucun changement d'heure n'a lieu entre 03:00 et minuit.
+export function attenteAvantMinuit(margeMs, instant = new Date(), fuseau = SOCIETE.fuseauHoraire) {
+  const parties = new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(instant);
+  const valeur = (type) => Number(parties.find((partie) => partie.type === type).value);
+  const ecoule = ((valeur('hour') * 60 + valeur('minute')) * 60 + valeur('second')) * 1000 + instant.getUTCMilliseconds();
+  const reste = 86_400_000 - ecoule;
+  return reste < margeMs ? reste : 0;
 }
 
 // --- Tables des familles ---
@@ -320,17 +347,19 @@ export function ciblesDe(definition, chemin) {
 // --- Construction ---
 // `api(compte, methode, chemin, corps, statut)` : appel HTTP par la session d'un compte, qui exige le statut donné
 // (200 par défaut) et rend le corps. `comptes` : clés → { id }. Rend l'objet `ids` de chaque cible, rangé dans
-// FAMILLES[f].cibles[i].ids, et un résumé des objets du jeu de données.
+// FAMILLES[f].cibles[i].ids, et un résumé des objets du jeu de données, avec l'instant qui le date (`instantDuJeu`) : une lecture
+// qui vise un jour du jeu (veille des saisies, plage du planning) le compte depuis cet instant, et non depuis le moment où elle
+// est jouée (#700).
 export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) {
   const ids = {};
   const fixer = (famille, nom, valeurs) => { cibleDe(famille, nom).ids = valeurs; ids[`${famille}/${nom}`] = valeurs; };
   const SA = 'SA';
-  const aujourdhui = jourSociete(0);
-  const hier = jourSociete(-1);
-  const demain = jourSociete(1);
-  // Dates relatives au jour de la société : le jeu de données a le même sens quel que soit le jour d'exécution.
-  const ilYAUnMois = jourSociete(-30);
-  const ilYADeuxMois = jourSociete(-60);
+  // Dates relatives au jour de la société : le jeu de données a le même sens quel que soit le jour d'exécution. Elles datent les
+  // objets du jeu, construits ensemble : lues sur une seule lecture de l'horloge, en jours du calendrier (#700).
+  const instantDuJeu = new Date();
+  const { aujourdhui, hier, demain } = joursDuMoment(instantDuJeu);
+  const ilYAUnMois = jourSociete(-30, SOCIETE.fuseauHoraire, instantDuJeu);
+  const ilYADeuxMois = jourSociete(-60, SOCIETE.fuseauHoraire, instantDuJeu);
 
   // Société et facturation (mêmes prérequis que production-pdf.test.mjs).
   await api(SA, 'PUT', '/api/company', SOCIETE);
@@ -599,7 +628,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   for (const [famille, { cibles }] of Object.entries(FAMILLES)) for (const c of cibles) assert.ok(c.ids?.id, `cible sans identifiant : ${famille} / ${c.nom}`);
 
   await verifierFaits({ prisma, comptes, donnees, ids: (famille, nom) => cibleDe(famille, nom).ids, intervenants: { ficheTech: ficheTech.id, ficheLibre: ficheLibre.id } });
-  return { partage, clientActif, clientDesactive };
+  return { partage, clientActif, clientDesactive, instantDuJeu };
 }
 
 // Les faits qui portent les relations de la table, relus en base : une table qui ne dirait plus le vrai fait échouer

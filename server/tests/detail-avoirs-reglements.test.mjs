@@ -303,13 +303,21 @@ if (!TEST_DATABASE_URL) {
       const v = (type) => Number(parts.find((p) => p.type === type).value);
       return { a: v('year'), m: v('month'), j: v('day') };
     };
-    // Jour civil décalé de `ecart` jours : texte JJ-MM-AAAA et date ISO stockée (minuit UTC).
+    // Jour civil décalé de `ecart` jours : texte JJ-MM-AAAA et date ISO stockée (minuit UTC). #536 (N5 et N8 des audits de #534) : il
+    // ne sert qu'à dater une saisie au moment où elle est faite, ou à relever le jour avant et après un appel ; une date attendue est
+    // celle que la pièce porte en base (avoir, règlement), et non le jour recalculé au moment de l'assertion, qui change si minuit passe
+    // à Paris entre la saisie et la lecture (modèles : production-pdf.test.mjs, #407 ; journal-cloture-chantier.test.mjs).
     const jour = (ecart = 0) => {
       const { a, m, j } = jourParis();
       const d = new Date(Date.UTC(a, m - 1, j + ecart));
       const deux = (n) => String(n).padStart(2, '0');
       return { fr: `${deux(d.getUTCDate())}-${deux(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`, iso: d.toISOString() };
     };
+    // Date seule stockée (minuit UTC, objet Date ou texte ISO) en JJ-MM-AAAA, et la veille d'un jour JJ-MM-AAAA.
+    const dateFr = (date) => (date instanceof Date ? date.toISOString() : String(date)).slice(0, 10).split('-').reverse().join('-');
+    const veilleDe = (jj) => { const [j, m, a] = jj.split('-').map(Number); return dateFr(new Date(Date.UTC(a, m - 1, j - 1))); };
+    // Date d'un règlement, relue en base.
+    const jourEnBase = async (id) => dateFr((await prisma.reglement.findUniqueOrThrow({ where: { id }, select: { dateReglement: true } })).dateReglement);
 
     // --- État de la base (modèle : statut-facture-avoirs.test.mjs) ---
     const sqlEmpreinte = (table) => `SELECT '${table}' AS t, count(*)::int AS n, md5(coalesce(string_agg(x::text, '|' ORDER BY x::text), '')) AS h FROM "${table}" x`;
@@ -350,18 +358,35 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(mentionsDuPdf(lignesEmise), [], `${motif} : aucune mention à l’émission`);
       return { facture, lignesEmise };
     };
-    const avoir = (id, lignes, auth = par('AD')) => ok(appeler('post', `/factures/${id}/avoirs`, { lignes }, auth), 201);
+    // Avoir partiel émis par l'API : le jour de la société relevé avant et après l'appel (un passage de minuit pendant l'appel admet
+    // l'un ou l'autre) ; sa date d'émission relue en base, l'un de ces deux jours, rendue dans `jour` (JJ-MM-AAAA) pour les lignes
+    // attendues du PDF (#536).
+    const joursCreationAvoir = new Map();
+    const avoir = async (id, lignes, auth = par('AD')) => {
+      const avant = jour().iso;
+      const cree = await ok(appeler('post', `/factures/${id}/avoirs`, { lignes }, auth), 201);
+      const apres = jour().iso;
+      const { dateEmission } = await prisma.facture.findUniqueOrThrow({ where: { id: cree.id }, select: { dateEmission: true } });
+      assert.ok([avant, apres].includes(dateEmission.toISOString()), `avoir ${cree.numero} : daté du jour de sa création (${avant} ou ${apres}), lu ${dateEmission.toISOString()}`);
+      joursCreationAvoir.set(cree.id, [avant, apres]);
+      return { ...cree, jour: dateFr(dateEmission) };
+    };
     const MOYENS = { virement: 'VIREMENT', chèque: 'CHEQUE', carte: 'CARTE', prélèvement: 'PRELEVEMENT', espèces: 'ESPECES' };
     // Règlement saisi par l'administration : [[factureId, part]], moyen par son libellé imprimé, date JJ-MM-AAAA.
-    const regler = (affectations, { moyen = 'virement', date = jour().fr, reference = `TEST-DETAIL-${suffixe()}` } = {}) => {
+    // La date envoyée est celle que le règlement porte en base (relue, comparée), rendue dans `jour` (JJ-MM-AAAA) pour les lignes
+    // attendues du PDF (#536).
+    const regler = async (affectations, { moyen = 'virement', date = jour().fr, reference = `TEST-DETAIL-${suffixe()}` } = {}) => {
       const montant = Number((affectations.reduce((s, [, part]) => s + centimesDe(part), 0n))) / 100;
-      return ok(appeler('post', '/reglements', { clientId: client.id, dateReglement: date, montant, moyen: MOYENS[moyen], reference, affectations: affectations.map(([factureId, part]) => ({ factureId, montant: part })) }, par('AD')), 201);
+      const cree = await ok(appeler('post', '/reglements', { clientId: client.id, dateReglement: date, montant, moyen: MOYENS[moyen], reference, affectations: affectations.map(([factureId, part]) => ({ factureId, montant: part })) }, par('AD')), 201);
+      assert.equal(await jourEnBase(cree.id), date, `règlement ${cree.id} : date envoyée, relue en base`);
+      return { ...cree, jour: date };
     };
     const contrepasser = (id) => ok(appeler('post', `/reglements/${id}/contrepasser`, { motif: 'TEST détail saisie à retirer' }, par('AD')));
     const statutEnBase = async (id) => (await prisma.facture.findUniqueOrThrow({ where: { id }, select: { statut: true } })).statut;
     // Lignes attendues du bloc.
     const lPaiement = (date, moyen, centimes) => `Paiement du ${date} (${moyen}) : ${exact.texte(centimes)}`;
-    const lAvoir = (piece, centimes) => `Avoir ${piece.numero} du ${jour().fr} : ${exact.texte(centimes)}`;
+    // `piece` : un avoir rendu par avoir(), avec sa date d'émission relue en base.
+    const lAvoir = (piece, centimes) => `Avoir ${piece.numero} du ${piece.jour} : ${exact.texte(centimes)}`;
     const lReste = (centimes) => `Reste à payer : ${exact.texte(centimes)}`;
     const lTrop = (centimes) => `Trop-perçu : ${exact.texte(centimes)}`;
 
@@ -410,7 +435,7 @@ if (!TEST_DATABASE_URL) {
       for (const a of corps.avoirs) {
         const enBase = await prisma.facture.findUniqueOrThrow({ where: { id: a.id }, select: { dateEmission: true, emisLe: true } });
         assert.deepEqual([a.dateEmission, a.emisLe], [enBase.dateEmission.toISOString(), enBase.emisLe.toISOString()], `${quoi} : dates de l’avoir ${a.numero}`);
-        assert.equal(a.dateEmission, jour().iso, `${quoi} : un avoir est daté du jour de sa création`);
+        assert.ok(joursCreationAvoir.get(a.id)?.includes(a.dateEmission), `${quoi} : un avoir est daté du jour de sa création (relevé avant et après l’appel : ${joursCreationAvoir.get(a.id)}), lu ${a.dateEmission}`);
       }
     };
 
@@ -519,7 +544,8 @@ if (!TEST_DATABASE_URL) {
       await ok(appeler('post', `/clients/${client.id}/sites`, { nom: 'TEST Facturation détail', adresse: '6 rue des Règlements', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
       // Première pièce numérotée de la base, émise trois jours avant le jour de la société : les règlements peuvent alors être
       // datés d'avant les avoirs, qui sont toujours du jour (test de l'ordre).
-      ordre = await emise('facture d’ordre', F_ORDRE, { date: jour(-3).fr });
+      const dateOrdre = jour(-3);
+      ordre = { ...(await emise('facture d’ordre', F_ORDRE, { date: dateOrdre.fr })), dateEnvoyee: dateOrdre.iso };
     });
 
     after(async () => {
@@ -642,11 +668,11 @@ if (!TEST_DATABASE_URL) {
       const corps = await reglementsDe(premiere.facture.id);
       verifierReponse(corps, { parts: [[r.id, 50, 'ENREGISTRE']], avoirs: [[a.id, a.numero, 70]], solde: [50, 70, 0], ttc: 12000n }, 'critère 3');
       const enBase = await prisma.reglement.findUniqueOrThrow({ where: { id: r.id } });
-      assert.deepEqual([corps.parts[0].reglement.createdAt, corps.parts[0].reglement.dateReglement, corps.parts[0].reglement.reference], [enBase.createdAt.toISOString(), jour().iso, reference], 'part : instant de saisie, date et référence (le panneau l’affiche)');
+      assert.deepEqual([corps.parts[0].reglement.createdAt, corps.parts[0].reglement.dateReglement, corps.parts[0].reglement.reference], [enBase.createdAt.toISOString(), enBase.dateReglement.toISOString(), reference], 'part : instant de saisie, date et référence (le panneau l’affiche)');
       const lignes = await lignesPdf(premiere.facture.id);
       // Lectures écartées : « Facture réglée par avoir. » alors qu'un paiement la couvre ; avoirs avant paiements ; moyen
       // « Virement » ou « VIREMENT ».
-      verifierPdf(lignes, { lignesEmise: premiere.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(jour().fr, 'virement', 5000n), lAvoir(a, 7000n)], ttc: 12000n }, 'critère 3');
+      verifierPdf(lignes, { lignesEmise: premiere.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(r.jour, 'virement', 5000n), lAvoir(a, 7000n)], ttc: 12000n }, 'critère 3');
       assert.ok(!lignes.some((l) => l.includes(reference)), 'la référence du règlement n’est pas imprimée');
 
       // Avoir puis paiement, le même jour : l'avoir d'abord (lecture écartée : paiements toujours avant les avoirs).
@@ -656,7 +682,7 @@ if (!TEST_DATABASE_URL) {
       const r2 = await regler([[seconde.facture.id, 50]]);
       assert.equal(await statutEnBase(seconde.facture.id), 'REGLEE');
       verifierReponse(await reglementsDe(seconde.facture.id), { parts: [[r2.id, 50, 'ENREGISTRE']], avoirs: [[a2.id, a2.numero, 70]], solde: [50, 70, 0], ttc: 12000n }, 'critère 3 inverse');
-      verifierPdf(await lignesPdf(seconde.facture.id), { lignesEmise: seconde.lignesEmise, mention: MENTION.reglee, bloc: [lAvoir(a2, 7000n), lPaiement(jour().fr, 'virement', 5000n)], ttc: 12000n }, 'critère 3 inverse');
+      verifierPdf(await lignesPdf(seconde.facture.id), { lignesEmise: seconde.lignesEmise, mention: MENTION.reglee, bloc: [lAvoir(a2, 7000n), lPaiement(r2.jour, 'virement', 5000n)], ttc: 12000n }, 'critère 3 inverse');
     });
 
     test('critère 4 : facture de 120,00 € avec un avoir de 20,00 € seulement : « émise », aucune mention, bloc avec l’avoir et « Reste à payer : 100,00 € »', async () => {
@@ -673,7 +699,7 @@ if (!TEST_DATABASE_URL) {
       const r = await regler([[facture.id, 50]]);
       assert.equal(await statutEnBase(facture.id), 'EMISE');
       verifierReponse(await reglementsDe(facture.id), { parts: [[r.id, 50, 'ENREGISTRE']], avoirs: [], solde: [50, 0, 70], ttc: 12000n }, 'critère 5');
-      verifierPdf(await lignesPdf(facture.id), { lignesEmise, bloc: [lPaiement(jour().fr, 'virement', 5000n), lReste(7000n)], ttc: 12000n }, 'critère 5');
+      verifierPdf(await lignesPdf(facture.id), { lignesEmise, bloc: [lPaiement(r.jour, 'virement', 5000n), lReste(7000n)], ttc: 12000n }, 'critère 5');
 
       // Un règlement de 80,00 € : 50,00 € sur F, 30,00 € sur G. Lecture écartée : le total du règlement imprimé (80,00 €).
       const f = await emise('critère 5, première facture du règlement', F120);
@@ -685,7 +711,7 @@ if (!TEST_DATABASE_URL) {
         const quoi = `règlement partagé, facture ${piece.facture.numero}`;
         verifierReponse(await reglementsDe(piece.facture.id), { parts: [[partage.id, Number(part) / 100, 'ENREGISTRE']], avoirs: [], solde: [Number(part) / 100, 0, Number(reste) / 100], ttc: 12000n }, quoi);
         const lignes = await lignesPdf(piece.facture.id);
-        verifierPdf(lignes, { lignesEmise: piece.lignesEmise, bloc: [lPaiement(jour().fr, 'chèque', part), lReste(reste)], ttc: 12000n }, quoi);
+        verifierPdf(lignes, { lignesEmise: piece.lignesEmise, bloc: [lPaiement(partage.jour, 'chèque', part), lReste(reste)], ttc: 12000n }, quoi);
         const plat = lignes.join('\n');
         for (const absent of ['80,00 €', reference, autre.facture.numero]) assert.ok(!plat.includes(absent), `${quoi} : absent du PDF « ${absent} »`);
       }
@@ -700,7 +726,7 @@ if (!TEST_DATABASE_URL) {
       const a = await avoir(facture.id, A20);
       await contrepasser(r30.id);
       verifierReponse(await reglementsDe(facture.id), { parts: [[r30.id, 30, 'CONTREPASSE'], [r45.id, 45, 'ENREGISTRE']], avoirs: [[a.id, a.numero, 20]], solde: [45, 20, 55], ttc: 12000n }, 'critère 6');
-      verifierPdf(await lignesPdf(facture.id), { lignesEmise, bloc: [lPaiement(jour().fr, 'espèces', 4500n), lAvoir(a, 2000n), lReste(5500n)], ttc: 12000n }, 'critère 6');
+      verifierPdf(await lignesPdf(facture.id), { lignesEmise, bloc: [lPaiement(r45.jour, 'espèces', 4500n), lAvoir(a, 2000n), lReste(5500n)], ttc: 12000n }, 'critère 6');
 
       // Seul paiement contre-passé, sans avoir : plus de bloc (lecture écartée : bloc avec « Reste à payer : 120,00 € »).
       const seul = await emise('critère 6, seul paiement contre-passé', F120);
@@ -715,7 +741,7 @@ if (!TEST_DATABASE_URL) {
       const r120 = await regler([[soldee.facture.id, 120]], { moyen: 'prélèvement' });
       const a120 = await avoir(soldee.facture.id, A120);
       // Avant la contre-passation : trop-perçu de 120,00 €.
-      verifierPdf(await lignesPdf(soldee.facture.id), { lignesEmise: soldee.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(jour().fr, 'prélèvement', 12000n), lAvoir(a120, 12000n), lTrop(12000n)], ttc: 12000n }, 'critère 6, trop-perçu avant la contre-passation');
+      verifierPdf(await lignesPdf(soldee.facture.id), { lignesEmise: soldee.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(r120.jour, 'prélèvement', 12000n), lAvoir(a120, 12000n), lTrop(12000n)], ttc: 12000n }, 'critère 6, trop-perçu avant la contre-passation');
       await contrepasser(r120.id);
       assert.equal(await statutEnBase(soldee.facture.id), 'REGLEE');
       verifierReponse(await reglementsDe(soldee.facture.id), { parts: [[r120.id, 120, 'CONTREPASSE']], avoirs: [[a120.id, a120.numero, 120]], solde: [0, 120, 0], ttc: 12000n }, 'critère 6, réglée par avoir après contre-passation');
@@ -730,12 +756,12 @@ if (!TEST_DATABASE_URL) {
       assert.equal(a.totalTtc, 12.01);
       verifierReponse(await reglementsDe(facture.id), { parts: [[r.id, 150, 'ENREGISTRE']], avoirs: [[a.id, a.numero, 12.01]], solde: [150, 12.01, -13.87], ttc: 14814n }, 'critère 7');
       // Lectures écartées : « Reste à payer : -13,87 € » ; « Reste à payer : 0,00 € » ; trop-perçu 12,01 € ou 1,86 €.
-      verifierPdf(await lignesPdf(facture.id), { lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(jour().fr, 'prélèvement', 15000n), lAvoir(a, 1201n), lTrop(1387n)], ttc: 14814n }, 'critère 7');
+      verifierPdf(await lignesPdf(facture.id), { lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(r.jour, 'prélèvement', 15000n), lAvoir(a, 1201n), lTrop(1387n)], ttc: 14814n }, 'critère 7');
 
       const surplus = await emise('critère 7, surplus du paiement', F120);
       const r2 = await regler([[surplus.facture.id, 125.5]], { moyen: 'chèque' });
       verifierReponse(await reglementsDe(surplus.facture.id), { parts: [[r2.id, 125.5, 'ENREGISTRE']], avoirs: [], solde: [125.5, 0, -5.5], ttc: 12000n }, 'critère 7, surplus');
-      verifierPdf(await lignesPdf(surplus.facture.id), { lignesEmise: surplus.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(jour().fr, 'chèque', 12550n), lTrop(550n)], ttc: 12000n }, 'critère 7, surplus');
+      verifierPdf(await lignesPdf(surplus.facture.id), { lignesEmise: surplus.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(r2.jour, 'chèque', 12550n), lTrop(550n)], ttc: 12000n }, 'critère 7, surplus');
     });
 
     // N8 : un avoir naît émis par l'API ; l'avoir brouillon est écrit en base.
@@ -780,16 +806,19 @@ if (!TEST_DATABASE_URL) {
     // seul). Les cinq moyens, en minuscules (LIBELLES_MOYEN_REGLEMENT).
     test('ordre (C5) : paiements datés d’avant les avoirs mais saisis après eux viennent avant ; à date égale, l’instant de saisie départage paiements et avoirs ; cinq moyens en minuscules ; reste 106,23 €', async () => {
       const { facture, lignesEmise } = ordre;
-      assert.deepEqual([facture.totalTtc, facture.dateEmission], [300, jour(-3).iso]);
+      assert.deepEqual([facture.totalTtc, facture.dateEmission], [300, ordre.dateEnvoyee]);
       // Saisies, dans cet ordre : R1 (J−1, chèque), B1 (avoir, J), R2 (J−2, carte), R3 (J, espèces), B2 (avoir, J), R4 (J,
-      // prélèvement), R5 (J−1, virement).
-      const r1 = await regler([[facture.id, 40]], { moyen: 'chèque', date: jour(-1).fr });
+      // prélèvement), R5 (J−1, virement). #536 (N5 et N8) : aucune date n'est recalculée après coup. J−1 et J−2 sont relevés une fois,
+      // au début ; R3 prend la date d'émission de B1, R4 celle de B2, R5 la veille de B1, relues en base. Passé minuit pendant le test
+      // (B1 ou B2 du lendemain de J), l'ordre attendu ne change pas : R2 < R1 ≤ R5 < B1 = R3 ≤ B2 = R4 par date, puis par instant.
+      const veille = jour(-1).fr; const avantVeille = jour(-2).fr;
+      const r1 = await regler([[facture.id, 40]], { moyen: 'chèque', date: veille });
       const b1 = await avoir(facture.id, B1);
-      const r2 = await regler([[facture.id, 25]], { moyen: 'carte', date: jour(-2).fr });
-      const r3 = await regler([[facture.id, 15]], { moyen: 'espèces' });
+      const r2 = await regler([[facture.id, 25]], { moyen: 'carte', date: avantVeille });
+      const r3 = await regler([[facture.id, 15]], { moyen: 'espèces', date: b1.jour });
       const b2 = await avoir(facture.id, B2, par('DIR'));
-      const r4 = await regler([[facture.id, 10]], { moyen: 'prélèvement' });
-      const r5 = await regler([[facture.id, 7.77]], { moyen: 'virement', date: jour(-1).fr });
+      const r4 = await regler([[facture.id, 10]], { moyen: 'prélèvement', date: b2.jour });
+      const r5 = await regler([[facture.id, 7.77]], { moyen: 'virement', date: veilleDe(b1.jour) });
       assert.deepEqual([b1.totalTtc, b2.totalTtc], [60, 36]);
       const corps = await reglementsDe(facture.id);
       // Parts : date, puis instant de saisie (R2, R1, R5, R3, R4) ; avoirs : B1, B2.
@@ -798,7 +827,10 @@ if (!TEST_DATABASE_URL) {
         avoirs: [[b1.id, b1.numero, 60], [b2.id, b2.numero, 36]], solde: [97.77, 96, 106.23], ttc: 30000n,
       }, 'ordre');
       await verifierDatesAvoir(corps, 'ordre');
-      assert.deepEqual(corps.parts.map((p) => p.reglement.dateReglement), [jour(-2).iso, jour(-1).iso, jour(-1).iso, jour().iso, jour().iso]);
+      // Dates de la réponse : celles des règlements en base, dans l'ordre R2, R1, R5, R3, R4. Sans passage de minuit pendant le test
+      // (B1 et B2 du jour où il a commencé), elles valent J−2, J−1, J−1, J, J.
+      assert.deepEqual(corps.parts.map((p) => dateFr(p.reglement.dateReglement)), [r2, r1, r5, r3, r4].map((r) => r.jour));
+      if (b2.jour === b1.jour && veilleDe(b1.jour) === veille) assert.deepEqual([r2, r1, r5, r3, r4].map((r) => r.jour), [avantVeille, veille, veille, b1.jour, b1.jour]);
       // Chaque instant de saisie de la réponse est celui de la base, et ils croissent dans l'ordre des saisies.
       const instants = new Map((await prisma.reglement.findMany({ where: { id: { in: [r1.id, r2.id, r3.id, r4.id, r5.id] } }, select: { id: true, createdAt: true } })).map((r) => [r.id, r.createdAt.toISOString()]));
       for (const p of corps.parts) assert.equal(p.reglement.createdAt, instants.get(p.reglement.id));
@@ -807,8 +839,8 @@ if (!TEST_DATABASE_URL) {
       verifierPdf(await lignesPdf(facture.id), {
         lignesEmise, ttc: 30000n,
         bloc: [
-          lPaiement(jour(-2).fr, 'carte', 2500n), lPaiement(jour(-1).fr, 'chèque', 4000n), lPaiement(jour(-1).fr, 'virement', 777n),
-          lAvoir(b1, 6000n), lPaiement(jour().fr, 'espèces', 1500n), lAvoir(b2, 3600n), lPaiement(jour().fr, 'prélèvement', 1000n),
+          lPaiement(r2.jour, 'carte', 2500n), lPaiement(r1.jour, 'chèque', 4000n), lPaiement(r5.jour, 'virement', 777n),
+          lAvoir(b1, 6000n), lPaiement(r3.jour, 'espèces', 1500n), lAvoir(b2, 3600n), lPaiement(r4.jour, 'prélèvement', 1000n),
           lReste(10623n),
         ],
       }, 'ordre');
@@ -833,7 +865,7 @@ if (!TEST_DATABASE_URL) {
       for (const absent of [administration.facture.id, administration.facture.numero, '577.77', '77.77']) assert.ok(!brut.includes(absent), `absent de sa réponse : ${absent}`);
       // PDF : lectures écartées : avoirs hors taxes (624,14 €) ; total du règlement (577,77 €, reste 523,87 €) ; avoir de
       // l'administration omis pour elle (721,64 €) ; montant sans séparateur des milliers.
-      const bloc = [lAvoir(aAdmin, 12000n), lPaiement(jour().fr, 'virement', 50000n), lAvoir(aSien, 1500n), lReste(60164n)];
+      const bloc = [lAvoir(aAdmin, 12000n), lPaiement(r.jour, 'virement', 50000n), lAvoir(aSien, 1500n), lReste(60164n)];
       const lignesElle = await lignesPdf(sienne.facture.id, par('AT'));
       verifierPdf(lignesElle, { lignesEmise: sienne.lignesEmise, bloc, ttc: 123664n }, 'PDF lu par elle');
       assert.ok(lignesElle.includes('Total TTC : 1 236,64 €'));
@@ -843,7 +875,7 @@ if (!TEST_DATABASE_URL) {
       await refuse(() => appeler('get', `/factures/${administration.facture.id}/reglements`, null, par('AT')), 404, REFUS.introuvable, 'réponse de la facture de l’administration, par elle');
       await refuse(() => appeler('get', `/factures/${administration.facture.id}/document.pdf`, null, par('AT')), 404, REFUS.introuvable, 'PDF de la facture de l’administration, par elle');
       // La facture de l'administration, lue par l'administration : sa part de 77,77 €, soldée, « Facture réglée. ».
-      verifierPdf(await lignesPdf(administration.facture.id), { lignesEmise: administration.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(jour().fr, 'virement', 7777n)], ttc: 7777n }, 'facture de l’administration');
+      verifierPdf(await lignesPdf(administration.facture.id), { lignesEmise: administration.lignesEmise, mention: MENTION.reglee, bloc: [lPaiement(r.jour, 'virement', 7777n)], ttc: 7777n }, 'facture de l’administration');
     });
 
     test('droits inchangés : un comptable reçoit 403 (réponse et PDF), une requête sans session 401, une facture inconnue 404 ; la lecture de la réponse et du PDF n’écrit rien', async () => {
@@ -866,21 +898,21 @@ if (!TEST_DATABASE_URL) {
     test('envoi par Microsoft 365 : la pièce jointe est le PDF de la route, mention et bloc compris, par l’administration et par l’assistante technique (sa facture) ; un règlement reçu entre deux envois change la pièce jointe du second, et son empreinte au journal', async () => {
       // Par l'administration : facture réglée en partie, avoir de 20,00 €.
       const { facture } = await emise('envoi, administration', F120);
-      await regler([[facture.id, 50]]);
+      const r50 = await regler([[facture.id, 50]]);
       const a = await avoir(facture.id, A20);
       const pdfRoute = await pdfDe(facture.id);
       const recu = await envoyerParMicrosoft365(facture.id, sa(), secours.email, 'envoi par l’administration');
       assert.equal(normaliser(recu), normaliser(pdfRoute), 'pièce jointe identique au PDF de la route, hors CreationDate et /ID');
-      assert.deepEqual(blocDuPdf(await lignesDuPdf(recu)), [lPaiement(jour().fr, 'virement', 5000n), lAvoir(a, 2000n), lReste(5000n)]);
+      assert.deepEqual(blocDuPdf(await lignesDuPdf(recu)), [lPaiement(r50.jour, 'virement', 5000n), lAvoir(a, 2000n), lReste(5000n)]);
       // Un second paiement de 50,00 €, puis un second envoi : la pièce jointe porte la facture réglée (lecture écartée : PDF figé
       // au premier envoi).
-      await regler([[facture.id, 50]], { moyen: 'chèque' });
+      const rCheque = await regler([[facture.id, 50]], { moyen: 'chèque' });
       const second = await envoyerParMicrosoft365(facture.id, sa(), secours.email, 'second envoi');
       assert.notEqual(sha256(second), sha256(recu));
       assert.equal(normaliser(second), normaliser(await pdfDe(facture.id)));
       const lignesSecond = await lignesDuPdf(second);
       assert.deepEqual(mentionsDuPdf(lignesSecond), [MENTION.reglee]);
-      assert.deepEqual(blocDuPdf(lignesSecond), [lPaiement(jour().fr, 'virement', 5000n), lAvoir(a, 2000n), lPaiement(jour().fr, 'chèque', 5000n)]);
+      assert.deepEqual(blocDuPdf(lignesSecond), [lPaiement(r50.jour, 'virement', 5000n), lAvoir(a, 2000n), lPaiement(rCheque.jour, 'chèque', 5000n)]);
 
       // Par l'assistante technique, sa facture soldée par deux avoirs (l'un de l'administration).
       const sienne = await emise('envoi, assistante', F120, { auth: par('AT') });
@@ -896,7 +928,7 @@ if (!TEST_DATABASE_URL) {
     // règlement prend FOR UPDATE sur la facture et attend. Le PDF lu porte l'état d'avant le règlement.
     test('T2 : un règlement saisi pendant un envoi attend la fin de la lecture du PDF, qui porte l’état d’avant ; une fois l’envoi terminé, le règlement est enregistré et le PDF suivant le porte', async () => {
       const { facture } = await emise('T2', F120);
-      await regler([[facture.id, 50]]);
+      const r50 = await regler([[facture.id, 50]]);
       const document = envoiFacture(facture.id, 'ADMIN');
       let reglementFini = false;
       let enCours = null;
@@ -920,10 +952,10 @@ if (!TEST_DATABASE_URL) {
       }, { isolationLevel: 'ReadCommitted', timeout: 15_000 });
       const { pdf } = await document.rendrePdf(lu);
       // État d'avant : un seul paiement, reste 70,00 € (lecture écartée : paiement de 20,00 € lu, reste 50,00 €).
-      assert.deepEqual(blocDuPdf(await lignesDuPdf(pdf)), [lPaiement(jour().fr, 'virement', 5000n), lReste(7000n)]);
+      assert.deepEqual(blocDuPdf(await lignesDuPdf(pdf)), [lPaiement(r50.jour, 'virement', 5000n), lReste(7000n)]);
       const res = await enCours;
       assert.equal(res.status, 201, JSON.stringify(res.body));
-      assert.deepEqual(blocDuPdf(await lignesPdf(facture.id)), [lPaiement(jour().fr, 'virement', 5000n), lPaiement(jour().fr, 'chèque', 2000n), lReste(5000n)]);
+      assert.deepEqual(blocDuPdf(await lignesPdf(facture.id)), [lPaiement(r50.jour, 'virement', 5000n), lPaiement(await jourEnBase(res.body.id), 'chèque', 2000n), lReste(5000n)]);
     });
 
     // T2, par la route d'envoi : un règlement en cours d'écriture (verrou FOR UPDATE de la facture, comme POST /api/reglements) fait
@@ -931,13 +963,14 @@ if (!TEST_DATABASE_URL) {
     // le verrou de preparerEnvoiFacture (la pièce jointe n'aurait que le premier paiement, reste 70,00 €).
     test('T2, par la route d’envoi : un envoi par Microsoft 365 commencé pendant l’écriture d’un règlement attend sa validation, puis joint le PDF qui le porte (reste 50,00 €)', async () => {
       const { facture } = await emise('T2, envoi', F120);
-      await regler([[facture.id, 50]]);
+      const r50 = await regler([[facture.id, 50]]);
       graph.reinitialiser();
       let envoiFini = false;
       let envoi = null;
+      let cheque = null;
       await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${facture.id} FOR UPDATE`;
-        await tx.reglement.create({ data: { clientId: client.id, dateReglement: new Date(jour().iso), montant: 20, moyen: 'CHEQUE', createdById: comptes.AD.id, affectations: { create: [{ factureId: facture.id, montant: 20 }] } } });
+        cheque = await tx.reglement.create({ data: { clientId: client.id, dateReglement: new Date(jour().iso), montant: 20, moyen: 'CHEQUE', createdById: comptes.AD.id, affectations: { create: [{ factureId: facture.id, montant: 20 }] } } });
         envoi = request(app).post(`/api/factures/${facture.id}/envois`).set(sa()).set('X-Jeton-Microsoft', jetonMicrosoft(secours.email))
           .send({ destinataire: 'compta@client-detail.test', canal: 'MICROSOFT_365' }).then((res) => { envoiFini = true; return res; });
         let attente = 0;
@@ -954,7 +987,7 @@ if (!TEST_DATABASE_URL) {
       const envois = graph.requetes('envoi');
       assert.equal(envois.length, 1);
       const recu = Buffer.from(envois[0].json.message.attachments[0].contentBytes, 'base64');
-      assert.deepEqual(blocDuPdf(await lignesDuPdf(recu)), [lPaiement(jour().fr, 'virement', 5000n), lPaiement(jour().fr, 'chèque', 2000n), lReste(5000n)]);
+      assert.deepEqual(blocDuPdf(await lignesDuPdf(recu)), [lPaiement(r50.jour, 'virement', 5000n), lPaiement(await jourEnBase(cheque.id), 'chèque', 2000n), lReste(5000n)]);
       assert.equal(normaliser(recu), normaliser(await pdfDe(facture.id)), 'pièce jointe identique au PDF de la route');
     });
   });

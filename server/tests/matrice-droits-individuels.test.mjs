@@ -67,7 +67,7 @@
 // n'appartient qu'à lui, la migre, la sert à l'application, puis la supprime. Sans TEST_DATABASE_URL, il s'annonce
 // ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import test, { after, before, describe } from 'node:test';
+import test, { after, before, describe, mock } from 'node:test';
 import { join } from 'node:path';
 import {
   CONTEXTE_DEFAUT, DOSSIER_MATRICES, EMAIL_SECOURS, JETON_SECOURS, SEPARATEUR, appeler, baseJetable, chargerApplication,
@@ -114,12 +114,21 @@ const GROUPES = [
 // semaine qui précède la semaine en cours, qui ne contient aucune heure saisie. Le tableau de bord est lu, lui aussi,
 // sur le mois de la veille (note N8 de l'audit des montants de #433, suivie dans #428) : rien ne dépend du jour.
 const isoDe = (jour) => jour.split('-').reverse().join('-');
+// #700 (même famille, point 3 de la consigne de Claude Code du 30-11-2026) : ces jours se comptent depuis l'instant qui date le jeu
+// de données (rendu par construireJeuDeDonnees), et non depuis le moment où la lecture est jouée : passé minuit pendant le fichier,
+// « la veille » ne serait plus le jour des saisies, et la période demandée pourrait ne plus les contenir (un lundi, un premier du
+// mois). Les valeurs sont les mêmes hors passage de minuit : la référence ne change pas.
+let instantDuJeu = null;
+const jourDuJeu = (jours) => {
+  assert.ok(instantDuJeu, 'jeu de données non construit : ses jours ne sont pas connus');
+  return jourSociete(jours, undefined, instantDuJeu);
+};
 const REQUETES = {
-  'GET /api/planning/events': () => ({ start: jourSociete(-3), end: jourSociete(3) }),
-  'GET /api/stats/global': () => ({ period: 'month', ref: isoDe(jourSociete(-1)) }),
-  'GET /api/stats/intervenants': () => ({ period: 'week', ref: isoDe(jourSociete(-1)) }),
-  'GET /api/stats/fournisseurs': () => ({ period: 'month', ref: isoDe(jourSociete(-1)) }),
-  'GET /api/stats/conducteurs/assiduite': () => ({ week: isoDe(jourSociete(-7)) }),
+  'GET /api/planning/events': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
+  'GET /api/stats/global': () => ({ period: 'month', ref: isoDe(jourDuJeu(-1)) }),
+  'GET /api/stats/intervenants': () => ({ period: 'week', ref: isoDe(jourDuJeu(-1)) }),
+  'GET /api/stats/fournisseurs': () => ({ period: 'month', ref: isoDe(jourDuJeu(-1)) }),
+  'GET /api/stats/conducteurs/assiduite': () => ({ week: isoDe(jourDuJeu(-7)) }),
 };
 // Entrée : la plage du planning, comme entrees.txt (matrice-droits-entrees.test.mjs, REQUETES.plage).
 const requeteEntree = (route) => (ROUTES_SESSION[route].requete === 'plage' ? REQUETES['GET /api/planning/events']() : undefined);
@@ -487,8 +496,9 @@ if (!TEST_DATABASE_URL) {
     // entrees.txt.
     const completerJeuDeDonnees = async () => {
       const id = (famille, nom) => cibleDe(famille, nom).ids.id;
-      const aujourdhui = jourSociete(0);
-      const hier = jourSociete(-1);
+      // Jours du jeu de données (#700) : les saisies propres tombent le jour des saisies du jeu, que visent les statistiques.
+      const aujourdhui = jourDuJeu(0);
+      const hier = jourDuJeu(-1);
       const ficheTech = id('fiche-intervenant', 'fiche-tech');
       const ficheLibre = id('fiche-intervenant', 'fiche-libre');
       const clientActif = id('client', 'client-actif');
@@ -598,7 +608,7 @@ if (!TEST_DATABASE_URL) {
         },
       });
       comptes = crees.comptes;
-      await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees });
+      instantDuJeu = (await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees })).instantDuJeu;
 
       // Droits joués : les scopes relus à l'exécution, l'accès financier, la case « droit devis ».
       scopes = (await api(SA, 'GET', '/api/admin/api-scopes')).scopes;
@@ -665,6 +675,19 @@ if (!TEST_DATABASE_URL) {
     after(async () => {
       await appli?.fermer();
       await base.supprimer();
+    });
+
+    // #700 (point 3 de la consigne de Claude Code du 30-11-2026) : les paramètres datés des lectures visent le jour du jeu de données,
+    // même lus le lendemain de sa construction. Horloge simulée (mock.timers, Date seulement), sans requête : la base et l'application
+    // ne la voient pas. Lecture écartée : jours comptés depuis le moment de la lecture (la plage et les périodes glisseraient d'un jour).
+    test('#700 : les paramètres datés des lectures (plage du planning, statistiques, tableau de bord, assiduité) visent le jour du jeu de données, même lus le lendemain de sa construction (horloge simulée)', () => {
+      const lire = () => Object.fromEntries(Object.entries(REQUETES).map(([cle, requete]) => [cle, requete()]));
+      const attendu = lire();
+      assert.deepEqual(attendu['GET /api/planning/events'], { start: jourSociete(-3, undefined, instantDuJeu), end: jourSociete(3, undefined, instantDuJeu) });
+      for (const ecart of [86_400_000, 25 * 3_600_000]) {
+        mock.timers.enable({ apis: ['Date'], now: instantDuJeu.getTime() + ecart });
+        try { assert.deepEqual(lire(), attendu, `lu ${ecart / 3_600_000} h après la construction`); } finally { mock.timers.reset(); }
+      }
     });
 
     // Cadrage §3, ligne D1a-4 : « pour chaque type et chaque droit individuel possible (les 13 scopes d'API_SCOPES, plus

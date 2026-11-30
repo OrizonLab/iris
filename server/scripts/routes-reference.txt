@@ -66,7 +66,7 @@ POST /api/factures/:id/avoirs requireAuth#07b983da0ce5 > requireGestionFactures#
 GET /api/interventions/:id/facture-temps-passe requireAuth#07b983da0ce5 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e75e8b253ce9
 POST /api/interventions/:id/facture-temps-passe requireAuth#07b983da0ce5 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#960cb2d49dfe
 GET /api/reglements requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#c8df78a7855a
-POST /api/reglements requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#027a97df0a2a
+POST /api/reglements requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#2abc74c8a7c5
 POST /api/reglements/:id/contrepasser requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#f9592331ed59
 GET /api/contrats-maintenance requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > <anonymous>#106802cb4df7
 GET /api/contrats-maintenance/generation-visites requireAuth#07b983da0ce5 > requireGestionContrats#2ab5bdaf047c > <anonymous>#373a35ed462c

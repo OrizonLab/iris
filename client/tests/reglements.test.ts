@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { centimesSaisis, libelleMoyen, repartirReglement, saisieDeCentimes, situationReglement } from '../src/lib/reglements.ts';
+import { centimesSaisis, centimesDe, libelleMoyen, messageSurplusRefuse, repartirReglement, saisieDeCentimes, situationReglement, surplusRefuse } from '../src/lib/reglements.ts';
 import { lignesReglementsFacture, type AvoirDeLaFacture, type PartReglement } from '../src/lib/reglementsFacture.ts';
 
 const euros = (montant: number) => `${montant.toFixed(2).replace('.', ',')} €`;
@@ -123,4 +123,70 @@ test('panneau des règlements et avoirs : à date et instant égaux, l’identif
   assert.deepEqual(ordre([part('0-part', J, '2026-11-10T10:00:00.001Z')], [avoirDe('f-avoir', J, '2026-11-10T10:00:00.000Z')]), ['AVOIR:f-avoir', 'PART:0-part']);
   // La date civile prime sur l'instant : une part datée de la veille, saisie le lendemain de l'avoir, vient avant lui.
   assert.deepEqual(ordre([part('f-part', '2026-11-09T00:00:00.000Z', '2026-11-11T08:00:00.000Z')], [avoirDe('0-avoir', J, '2026-11-10T08:00:00.000Z')]), ['PART:f-part', 'AVOIR:0-avoir']);
+});
+
+// Lot « Règlements : surplus annoncé » (#156, point 1 ; cadrage, amendements C3, N4, N5 et C5 du contrôle de cohérence de mode 1,
+// 30-11-2026). L'écran reprend la règle du serveur telle qu'elle est aujourd'hui (POST /api/reglements, reglements/routes.ts : choix
+// par défaut de #155, jamais confirmé, question 2 du 30-11-2026 sans réponse) : un surplus (part au-delà du reste dû, qui devient un
+// trop-perçu, décision de Nelson du 17-10-2026) ne va sur une facture que si les autres factures du règlement sont couvertes. Règle
+// exacte (C3), en centimes : seules les parts non nulles comptent (l'écran n'envoie qu'elles) ; une part est en surplus si elle dépasse
+// le reste dû, sa facture reste due si elle est strictement entre 0 et le reste dû, une part égale au reste dû n'est ni l'un ni
+// l'autre ; l'envoi est refusé s'il existe au moins une part en surplus et au moins une facture due ; les factures nommées sont les
+// premières de chaque sorte dans l'ordre du tableau, celui de l'envoi. Le test ne présume pas la réponse à la question 2 (N5).
+const partSaisie = (numero: string, centimes: number | null, resteDuCentimes: number) => ({ numero, centimes, resteDuCentimes });
+
+test('surplus (#156, point 1) : admis sans autre facture due, ou quand l’autre facture est couverte au centime ; une part nulle ou invalide ne compte pas', () => {
+  // Aucune part, ou des parts vides : rien à refuser.
+  assert.equal(surplusRefuse([]), null);
+  assert.equal(surplusRefuse([partSaisie('F-1', 0, 12000), partSaisie('F-2', 0, 24000)]), null);
+  // Une seule facture, surplus de 30,00 € : admis (trop-perçu, décision du 17-10-2026). Lecture écartée : tout surplus refusé.
+  assert.equal(surplusRefuse([partSaisie('F-1', 15000, 12000)]), null);
+  // Surplus sur F-1, F-2 couverte exactement (part égale au reste dû, ni surplus ni due). Lecture écartée : « due » lu
+  // `part <= reste dû`, qui refuserait.
+  assert.equal(surplusRefuse([partSaisie('F-1', 15000, 12000), partSaisie('F-2', 24000, 24000)]), null);
+  // Surplus sur F-1, rien saisi sur F-2 (part nulle, non envoyée) : admis. Lecture écartée : toute facture du tableau comptée,
+  // F-2 dite due.
+  assert.equal(surplusRefuse([partSaisie('F-1', 15000, 12000), partSaisie('F-2', 0, 24000)]), null);
+  // Part invalide (null) : elle ne compte pas ici, l'écran bloque l'envoi par ailleurs (« montant invalide »).
+  assert.equal(surplusRefuse([partSaisie('F-1', 15000, 12000), partSaisie('F-2', null, 24000)]), null);
+  // Deux factures dues, aucun surplus : admis (règlement partiel). Lecture écartée : une facture due suffit à refuser.
+  assert.equal(surplusRefuse([partSaisie('F-1', 11999, 12000), partSaisie('F-2', 1, 24000)]), null);
+  // Deux surplus, aucune facture due : admis.
+  assert.equal(surplusRefuse([partSaisie('F-1', 12001, 12000), partSaisie('F-2', 30000, 24000)]), null);
+  // Part égale au reste dû sur F-1, F-2 due : ni surplus ni refus. Lecture écartée : surplus lu `part >= reste dû`.
+  assert.equal(surplusRefuse([partSaisie('F-1', 12000, 12000), partSaisie('F-2', 1000, 24000)]), null);
+});
+
+test('surplus (#156, point 1) : refusé dès qu’une part dépasse son reste dû d’un centime pendant qu’une autre facture reste due d’un centime ; nomme la première facture en surplus et la première facture due, dans l’ordre du tableau', () => {
+  // Bornes au centime, reste dû de 120,00 € et 240,00 € : 120,01 € est un surplus, 239,99 € laisse 0,01 € dû.
+  assert.deepEqual(surplusRefuse([partSaisie('F-1', 12001, 12000), partSaisie('F-2', 23999, 24000)]), { surplus: 'F-1', due: 'F-2' });
+  // Même saisie, ordre inverse du tableau : les mêmes factures, à leur place (lecture écartée : surplus et due inversés).
+  assert.deepEqual(surplusRefuse([partSaisie('F-2', 23999, 24000), partSaisie('F-1', 12001, 12000)]), { surplus: 'F-1', due: 'F-2' });
+  // Une part d'un centime laisse sa facture due.
+  assert.deepEqual(surplusRefuse([partSaisie('F-1', 15000, 12000), partSaisie('F-2', 1, 24000)]), { surplus: 'F-1', due: 'F-2' });
+  // Quatre factures, dans l'ordre du tableau : F-4 due, F-3 en surplus, F-2 due, F-1 en surplus, F-5 couverte, F-6 vide. Attendu : la
+  // première en surplus (F-3) et la première due (F-4). Lectures écartées, chacune distincte : dernières (F-1, F-2) ; ordre des
+  // numéros (F-1, F-2) ; la facture couverte (F-5) ou la facture vide (F-6) dite due.
+  const quatre = [
+    partSaisie('F-4', 5000, 9000), partSaisie('F-3', 7000, 6000), partSaisie('F-2', 100, 24000), partSaisie('F-1', 12500, 12000),
+    partSaisie('F-5', 3000, 3000), partSaisie('F-6', 0, 4500),
+  ];
+  assert.deepEqual(surplusRefuse(quatre), { surplus: 'F-3', due: 'F-4' });
+  assert.deepEqual(surplusRefuse([partSaisie('F-5', 3000, 3000), partSaisie('F-6', 0, 4500), ...quatre.slice(1)]), { surplus: 'F-3', due: 'F-2' });
+  // Les parts reçues ne sont pas modifiées.
+  assert.deepEqual(quatre.map((p) => p.centimes), [5000, 7000, 100, 12500, 3000, 0]);
+  // Le reste dû passe en centimes par centimesDe, comme dans l'écran : 0,29 € (0,28999… en binaire) vaut 29 centimes, 0,29 € de part
+  // n'est donc ni surplus ni due. Lecture écartée : comparaison en euros binaires, 29 > 28,999… dirait un surplus.
+  assert.equal(centimesDe(0.29), 29);
+  assert.equal(surplusRefuse([partSaisie('F-1', centimesSaisis('0,29'), centimesDe(0.29)), partSaisie('F-2', 1000, 24000)]), null);
+});
+
+test('surplus (#156, point 1) : message de l’écran identique, au caractère près, à celui du refus du serveur (reglements/routes.ts), numéros à leur place', () => {
+  // Texte du serveur recopié (POST /api/reglements, refus 409), et non importé : `Le surplus ne peut aller sur la facture ${X} tant que
+  // la facture ${Y} de ce règlement reste due.`
+  assert.equal(messageSurplusRefuse({ surplus: 'F-2026-0007', due: 'F-2026-0012' }), 'Le surplus ne peut aller sur la facture F-2026-0007 tant que la facture F-2026-0012 de ce règlement reste due.');
+  // Lecture écartée : numéros inversés.
+  assert.notEqual(messageSurplusRefuse({ surplus: 'F-2026-0007', due: 'F-2026-0012' }), messageSurplusRefuse({ surplus: 'F-2026-0012', due: 'F-2026-0007' }));
+  // Chaîne de bout en bout : la règle nomme, le message cite.
+  assert.equal(messageSurplusRefuse(surplusRefuse([partSaisie('F-A', 23999, 24000), partSaisie('F-B', 12001, 12000)])!), 'Le surplus ne peut aller sur la facture F-B tant que la facture F-A de ce règlement reste due.');
 });

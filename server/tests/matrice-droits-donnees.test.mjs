@@ -32,14 +32,14 @@
 // n'appartient qu'à lui, la migre, la sert à l'application, puis la supprime. Sans TEST_DATABASE_URL, il s'annonce
 // ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import test, { after, before, describe } from 'node:test';
+import test, { after, before, describe, mock } from 'node:test';
 import { join } from 'node:path';
 import {
   CONTEXTE_DEFAUT, DOSSIER_MATRICES, EMAIL_SECOURS, JETON_SECOURS, SEPARATEUR, appeler, baseJetable, chargerApplication, cleRoute,
   comparerAvecReference, empreinteBase, enParallele, routesDeLApplication, tablesChangees, tablesDeLaBase,
 } from './matrice-droits/outils.mjs';
 import { COMPTES_JOUES, COMPTE_SYSTEME_ID, creerComptes } from './matrice-droits/comptes.mjs';
-import { FAMILLES, INEXISTANT, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
+import { FAMILLES, INEXISTANT, attenteAvantMinuit, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
 import { ROUTES_CLES, ROUTES_SESSION } from './matrice-droits/routes.mjs';
 import { CHAMPS_MASQUES_HORS_MONTANTS, MONTANTS_MASQUES, MONTANTS_MIS_A_ZERO, RENTABILITE_ASSISTANTES_TECHNIQUES, TYPES_MONTANTS, VALEURS_DERIVEES } from './matrice-droits/montants-masques.mjs';
 import {
@@ -71,11 +71,23 @@ const isoDe = (jour) => jour.split('-').reverse().join('-');
 //    date de saisie (createdAt, l'instant de la construction du jeu de données), du lundi au vendredi de la semaine
 //    demandée, la semaine en cours par défaut : un jour ouvré, elle les compterait (tranchesHoraires remplies), un
 //    samedi ou un dimanche, non. Une semaine passée n'en contient jamais : la ligne ne dépend plus du jour.
+// #700 (même famille, point 3 de la consigne de Claude Code du 30-11-2026) : ces jours se comptent depuis l'instant qui date le jeu
+// de données (rendu par construireJeuDeDonnees), et non depuis le moment où la lecture est jouée : passé minuit pendant le fichier,
+// « la veille » ne serait plus le jour des saisies, et la période demandée pourrait ne plus les contenir (un lundi, un premier du
+// mois). Les valeurs sont les mêmes hors passage de minuit : la référence ne change pas.
+let instantDuJeu = null;
+// GET /api/interventions/journee n'a pas de paramètre daté : elle répond selon le jour du serveur. Le jeu de données n'est construit
+// qu'à plus de cinq minutes du minuit de la société (attenteAvantMinuit), durée très supérieure à celle du fichier (15 à 45 s).
+const MARGE_AVANT_MINUIT_MS = 300_000;
+const jourDuJeu = (jours) => {
+  assert.ok(instantDuJeu, 'jeu de données non construit : ses jours ne sont pas connus');
+  return jourSociete(jours, undefined, instantDuJeu);
+};
 const REQUETES = {
-  'GET /api/planning/events': () => ({ start: jourSociete(-3), end: jourSociete(3) }),
-  'GET /api/stats/intervenants': () => ({ period: 'week', ref: isoDe(jourSociete(-1)) }),
-  'GET /api/stats/fournisseurs': () => ({ period: 'month', ref: isoDe(jourSociete(-1)) }),
-  'GET /api/stats/conducteurs/assiduite': () => ({ week: isoDe(jourSociete(-7)) }),
+  'GET /api/planning/events': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
+  'GET /api/stats/intervenants': () => ({ period: 'week', ref: isoDe(jourDuJeu(-1)) }),
+  'GET /api/stats/fournisseurs': () => ({ period: 'month', ref: isoDe(jourDuJeu(-1)) }),
+  'GET /api/stats/conducteurs/assiduite': () => ({ week: isoDe(jourDuJeu(-7)) }),
 };
 // Cibles de plus pour une liste filtrée par un paramètre : la liste des clients désactivés (cadrage §3, ligne
 // D1a-3 : « comptes super administrateur, client désactivé »). Un technicien ne la reçoit pas
@@ -346,14 +358,18 @@ if (!TEST_DATABASE_URL) {
         },
       });
       comptes = crees.comptes;
-      await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees });
+      // Trop près de minuit, attendre qu'il soit passé : la journée des interventions serait sinon lue le lendemain du jeu (#700).
+      const attente = attenteAvantMinuit(MARGE_AVANT_MINUIT_MS);
+      if (attente) await new Promise((suite) => setTimeout(suite, attente + 1_000));
+      instantDuJeu = (await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees })).instantDuJeu;
 
       // --- Compléments propres à D1a-3, par l'API (session du super administrateur, sauf mention) ---
       // Chacun donne une valeur à un montant masqué que le jeu de D1a-1 laisse vide ou ne montre à aucun compte qui
       // ne le voit pas ; aucun ne change une relation des cibles de donnees.mjs.
       const id = (famille, nom) => cibleDe(famille, nom).ids.id;
-      const aujourdhui = jourSociete(0);
-      const hier = jourSociete(-1);
+      // Jours du jeu de données (#700) : les saisies propres tombent le jour des saisies du jeu, que visent les statistiques.
+      const aujourdhui = jourDuJeu(0);
+      const hier = jourDuJeu(-1);
       const ficheTech = id('fiche-intervenant', 'fiche-tech');
       // (1) Main d'œuvre du catalogue, rattachée à la fiche du technicien : le rattachement (mainOeuvre) et le prix de
       //     vente à l'heure figé sur une heure SAV (prixVenteHoraireApplique) ont une valeur.
@@ -466,6 +482,19 @@ if (!TEST_DATABASE_URL) {
     after(async () => {
       await appli?.fermer();
       await base.supprimer();
+    });
+
+    // #700 (point 3 de la consigne de Claude Code du 30-11-2026) : les paramètres datés des lectures visent le jour du jeu de données,
+    // même lus le lendemain de sa construction. Horloge simulée (mock.timers, Date seulement), sans requête : la base et l'application
+    // ne la voient pas. Lecture écartée : jours comptés depuis le moment de la lecture (la plage et les périodes glisseraient d'un jour).
+    test('#700 : les paramètres datés des lectures (plage du planning, statistiques, assiduité) visent le jour du jeu de données, même lus le lendemain de sa construction (horloge simulée)', () => {
+      const lire = () => Object.fromEntries(Object.entries(REQUETES).map(([cle, requete]) => [cle, requete()]));
+      const attendu = lire();
+      assert.deepEqual(attendu['GET /api/planning/events'], { start: jourSociete(-3, undefined, instantDuJeu), end: jourSociete(3, undefined, instantDuJeu) });
+      for (const ecart of [86_400_000, 25 * 3_600_000]) {
+        mock.timers.enable({ apis: ['Date'], now: instantDuJeu.getTime() + ecart });
+        try { assert.deepEqual(lire(), attendu, `lu ${ecart / 3_600_000} h après la construction`); } finally { mock.timers.reset(); }
+      }
     });
 
     // Cadrage §3, D1a-3, et §2.5 : chaque lecture est jouée ; chaque route d'un type de montant, d'une valeur, d'un
@@ -794,3 +823,18 @@ if (!TEST_DATABASE_URL) {
     });
   });
 }
+
+// #700 (audit des droits de la PR #735), sans base : attenteAvantMinuit rend le temps qui reste avant le minuit de la société, s'il est
+// moins que la marge, et 0 sinon ; heure d'hiver (UTC+1) et heure d'été (UTC+2) à Paris, au jour du passage à l'heure d'hiver.
+// Lectures écartées : minuit UTC au lieu du minuit de Paris ; reste du jour rendu même au-delà de la marge.
+test('attenteAvantMinuit (#700) : temps restant avant le minuit de la société, seulement s’il est moins que la marge', () => {
+  const cinqMinutes = 300_000;
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T22:58:00.000Z')), 120_000, '23:58 à Paris, en hiver');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T22:59:59.999Z')), 1, '23:59:59,999 à Paris');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T22:55:00.000Z')), 0, 'cinq minutes avant minuit : hors de la marge');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T23:00:00.000Z')), 0, 'minuit passé');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T23:58:00.000Z')), 0, '00:58 à Paris (23:58 UTC)');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2027-06-30T21:57:30.000Z')), 150_000, '23:57:30 à Paris, en été');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-10-25T22:59:00.000Z')), 60_000, '23:59 le 25-10-2026, jour de 25 heures');
+  assert.equal(attenteAvantMinuit(cinqMinutes, new Date('2026-11-30T14:00:00.000Z')), 0, 'en journée');
+});

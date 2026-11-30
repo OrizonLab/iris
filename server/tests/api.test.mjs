@@ -14937,16 +14937,28 @@ if (!TEST_DATABASE_URL) {
 
     test('filtres par date, type et auteur, et export CSV', async () => {
       const nom = `=HYPERLINK("http://exemple.test") ${suffixe}`;
-      const creation = await request(app).post('/api/users').set(adminAuth).send({ email: email('csv'), name: nom, role: 'CONDUCTEUR_TRAVAUX' });
-      assert.equal(creation.status, 201, JSON.stringify(creation.body));
       const fuseau = (await prisma.companySettings.findUnique({ where: { id: 'singleton' } }))?.fuseauHoraire || 'Europe/Paris';
-      const aujourdhui = jourCivilEntreprise(new Date(), fuseau).split('-').reverse().join('-');
-      const demain = jourCivilEntreprise(new Date(Date.now() + 86400000), fuseau).split('-').reverse().join('-');
+      // Lot « Règlements : surplus annoncé, tests de minuit et de montants » (même famille que #700, consigne de Claude Code du
+      // 30-11-2026) : le jour attendu est celui de l'entrée, relue en base, et non le jour recalculé après la création, qui change si
+      // minuit passe entre les deux ; il est l'un des jours de la société relevés avant et après la création. Le lendemain se compte en
+      // jours du calendrier, et non « maintenant + 24 h » (le jour du passage à l'heure d'hiver dure 25 h : de 00:00 à 01:00, ce
+      // « demain » était le jour même).
+      const joursAutour = [jourCivilEntreprise(new Date(), fuseau)];
+      const creation = await request(app).post('/api/users').set(adminAuth).send({ email: email('csv'), name: nom, role: 'CONDUCTEUR_TRAVAUX' });
+      joursAutour.push(jourCivilEntreprise(new Date(), fuseau));
+      assert.equal(creation.status, 201, JSON.stringify(creation.body));
+      const entree = await prisma.journalAdministration.findFirstOrThrow({ where: { cibleId: creation.body.id, type: 'COMPTE' }, orderBy: { createdAt: 'asc' } });
+      const jourIso = jourCivilEntreprise(entree.createdAt, fuseau);
+      assert.ok(joursAutour.includes(jourIso), `entrée du ${jourIso}, jours relevés ${joursAutour.join(' et ')}`);
+      const enJJMMAAAA = (iso) => iso.split('-').reverse().join('-');
+      const aujourdhui = enJJMMAAAA(jourIso);
+      const lendemain = new Date(`${jourIso}T12:00:00.000Z`); lendemain.setUTCDate(lendemain.getUTCDate() + 1);
+      const demain = enJJMMAAAA(lendemain.toISOString().slice(0, 10));
       const parAuteur = await journal(adminAuth, { auteur: admin.id, type: 'COMPTE', du: aujourdhui, au: aujourdhui });
       assert.equal(parAuteur.status, 200, JSON.stringify(parAuteur.body));
       assert.ok(parAuteur.body.entrees.some((e) => e.cibleId === creation.body.id));
       assert.ok(parAuteur.body.entrees.every((e) => e.auteurId === admin.id && e.type === 'COMPTE'));
-      assert.equal((await journal(adminAuth, { du: demain })).body.total, 0, 'aucune entrée demain');
+      assert.equal((await journal(adminAuth, { du: demain })).body.total, 0, 'aucune entrée le lendemain du jour de l’entrée');
       for (const query of [{ du: '31-02-2026' }, { au: '2026-13-01' }, { du: demain, au: aujourdhui }, { type: 'INCONNU' }]) {
         assert.equal((await journal(adminAuth, query)).status, 400, JSON.stringify(query));
       }
@@ -32721,6 +32733,176 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await request(app).get(`/api/factures/${sienne.id}/tracabilite`)).status, 401);
       const cle = await ok(envoyer('post', '/api/admin/api-keys', sa, { nom: `TEST messages traçabilité ${suffixe}`, scopes: (await ok(lire('/api/admin/api-scopes', sa))).scopes }), 201);
       assert.equal((await request(app).get(`/api/factures/${sienne.id}/tracabilite`).set({ Authorization: `Bearer ${cle.apiKey}` })).status, 401);
+    });
+  });
+
+  // Lot « Règlements : surplus annoncé, tests de minuit et de montants » (cadrage du 30-11-2026 ; amendements C2, C3 et N4 du contrôle de
+  // cohérence de mode 1 ; suivis #461, N2, et #156, point 1). Tests seuls : aucune règle de montant ne change.
+  //  - #461, N2 (C2) : le refus « Le règlement doit être entièrement affecté : X répartis pour un montant de Y. »
+  //    (reglements/routes.ts:72) cite deux montants que la matrice des factures normalise en « <montant> » ; ils sont ici comparés au
+  //    caractère près, avant toute normalisation, aux valeurs envoyées, avec deux montants distincts (69,99 € répartis pour 70,00 €,
+  //    pour écarter l'inversion) et un cas à séparateur des milliers ; la base n'est pas écrite. Le refus « déjà soldée (reste dû Z) »
+  //    (l. 103) est déjà comparé au caractère près par statut-facture-avoirs, avoir-non-nul, facture-zero-temps-passe et
+  //    reglee-par-avoirs-migration : pas de nouveau test.
+  //  - #156, point 1 (C3) : la règle du surplus du serveur, que l'écran reprend (client/src/lib/reglements.ts, surplusRefuse) : un
+  //    surplus ne va sur une facture que si les autres factures du règlement sont couvertes (choix par défaut de #155, jamais confirmé,
+  //    question 2 du 30-11-2026 sans réponse : ce bloc ne la présume pas) ; les factures nommées par le refus sont la première en surplus
+  //    et la première due dans l'ordre de l'envoi ; une part égale au reste dû n'est ni l'une ni l'autre.
+  // Routes de session réservées à l'administration (requireAdmin : super administrateur, administrateur, directeur), aucune en /api/v1.
+  describe('Règlements : surplus annoncé, tests de minuit et de montants (#461 N2, #156 point 1) : montants cités par le refus « entièrement affecté » au caractère près, avant normalisation, égaux aux valeurs envoyées, sans écriture ; règle du surplus que l’écran reprend, factures nommées dans l’ordre de l’envoi', () => {
+    const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+    let sa = {};
+    const comptes = {};
+    let client = null;
+    const jeton = (cle) => ({ Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    const envoyer = (methode, chemin, auth, corps) => request(app)[methode](chemin).set(auth).send(corps);
+    const ok = async (reponse, statut = 200) => {
+      const res = await reponse;
+      assert.equal(res.status, statut, `${res.req?.method} ${res.req?.path} : ${res.status} ${JSON.stringify(res.body)}`);
+      return res.body;
+    };
+    // Jour civil de la société, relu à chaque appel (une saisie faite après minuit porte le jour suivant, jamais un jour futur).
+    const aujourdhui = async () => jourCivilEntreprise(new Date(), (await prisma.companySettings.findUnique({ where: { id: 'singleton' } }))?.fuseauHoraire || 'Europe/Paris').split('-').reverse().join('-');
+    const compteFixture = async (code, nature) => (await prisma.compteComptable.upsert({ where: { code }, create: { code, nature, libelle: `TEST ${code}` }, update: { actif: true } })).id;
+    const assurerFacturation = async () => {
+      const regles = await prisma.regleComptable.findMany({ include: { compte: true } });
+      for (const [cle, code, nature] of [['CLIENT', '411461', 'ACTIF'], ['VENTE_PRESTATION', '706461', 'PRODUIT'], ['VENTE_ARTICLE', '707461', 'PRODUIT']]) {
+        const actuelle = regles.find((r) => r.cle === cle);
+        if (!actuelle?.compte?.actif || actuelle.compte.nature !== nature) await regleFixture(cle, await compteFixture(code, nature));
+      }
+      if (!regles.find((r) => r.cle === 'JOURNAL_VENTES')?.journal) await regleFixture('JOURNAL_VENTES', 'VTE');
+      const tva = await prisma.regleTvaComptable.findUnique({ where: { taux: 20 }, include: { compte: true } });
+      if (!tva?.compte?.actif || tva.compte.nature !== 'TVA') await tvaFixture(20, await compteFixture('445461', 'TVA'));
+    };
+    // Facture émise du client : une ligne de `prixHt` € HT à 20 %.
+    const factureEmise = async (motif, prixHt) => {
+      const jour = await aujourdhui();
+      const brouillon = await ok(envoyer('post', '/api/factures', sa, { clientId: client.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST règlements ${motif} ${suffixe}`, dateEmission: jour, dateEcheance: jour, lignes: [{ designation: `TEST règlements ${motif}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: prixHt, tauxTva: 20 }] }), 201);
+      return ok(envoyer('post', `/api/factures/${brouillon.id}/emettre`, sa, {}));
+    };
+    // Corps d'un règlement : parts [[facture, montant]] dans l'ordre de l'envoi, montant reçu ; date du jour de la société, relue à l'envoi.
+    const corps = async (parts, montant) => ({ clientId: client.id, dateReglement: await aujourdhui(), montant, moyen: 'VIREMENT', affectations: parts.map(([facture, part]) => ({ factureId: facture.id, montant: part })) });
+    const regler = async (auth, parts, montant) => envoyer('post', '/api/reglements', auth, await corps(parts, montant));
+    // Soldes relus dans la liste : [statut, montantRegle, resteDu], dans l'ordre des factures données.
+    const soldes = async (factures) => {
+      const liste = await ok(request(app).get('/api/factures').set(sa));
+      return factures.map((f) => { const lue = liste.find((x) => x.id === f.id); return [lue.statut, lue.montantRegle, lue.resteDu]; });
+    };
+    // Ce qu'un règlement écrit : règlements, parts, journal des factures, statut et date de mise à jour des factures du client.
+    const etat = async () => JSON.stringify([
+      await prisma.reglement.count(), await prisma.affectationReglement.count(), await prisma.journalFacture.count(),
+      await prisma.facture.findMany({ where: { clientId: client.id }, orderBy: { id: 'asc' }, select: { id: true, statut: true, updatedAt: true } }),
+    ]);
+    // Un refus : statut et message exacts, comparés au caractère près (aucune normalisation des espaces), rien d'écrit.
+    const refuse = async (appel, statut, message, quoi) => {
+      const avant = await etat();
+      const res = await appel();
+      assert.deepEqual([res.status, res.body], [statut, { error: message }], `${quoi} : ${JSON.stringify(res.body)}`);
+      assert.equal(res.body.error, message, `${quoi} : au caractère près`);
+      assert.equal(await etat(), avant, `${quoi} : rien n’est écrit`);
+    };
+    const surplusRefuse = (surplus, due) => `Le surplus ne peut aller sur la facture ${surplus.numero} tant que la facture ${due.numero} de ce règlement reste due.`;
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200);
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      for (const [cle, role] of [['admin', 'ADMIN'], ['directeur', 'DIRECTEUR']]) {
+        const email = `reglements-surplus.${cle}@iris.test`;
+        comptes[cle] = await prisma.user.upsert({ where: { email }, update: { role, actif: true, permissions: [], estCommercial: false, accesFinance: false, responsableHierarchiqueId: null }, create: { email, name: `TEST Règlements surplus ${cle}`, role } });
+      }
+      await assurerFacturation();
+      client = await ok(envoyer('post', '/api/clients', sa, { raisonSociale: `TEST Client règlements surplus ${suffixe}`, siren: await sirenLibre() }), 201);
+      await ok(envoyer('post', `/api/clients/${client.id}/sites`, sa, { nom: 'TEST Facturation règlements', adresse: '3 rue des Règlements', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
+    });
+
+    // #461, N2 (C2) : X est la somme des parts, Y le montant reçu, chacun au format de formatMontantFacture (factures/metier.ts : virgule,
+    // deux décimales, U+202F des milliers, espace ordinaire avant « € »), recopié ici et non importé. Lectures écartées, chacune distincte
+    // du texte attendu : montants inversés (« 70,00 € répartis pour un montant de 69,99 € ») ; valeurs recopiées telles qu'envoyées
+    // (« 69.99 répartis pour un montant de 70.00 ») ; centimes non divisés (« 6 999,00 € ») ; total arrondi à l'euro (« 70,00 € répartis
+    // pour un montant de 70,00 € ») ; forme de l'écran (fmtEuroCentime : U+00A0 avant « € »).
+    test('#461 N2 : « Le règlement doit être entièrement affecté : 69,99 € répartis pour un montant de 70,00 €. », puis 70,01 € répartis, au caractère près, avant normalisation, pour l’administrateur, le directeur et le super administrateur ; rien n’est écrit, le reste dû est inchangé', async () => {
+      const facture = await factureEmise('entièrement affecté', 100);
+      assert.equal(facture.totalTtc, 120);
+      for (const [quoi, auth] of [['administrateur', jeton('admin')], ['directeur', jeton('directeur')], ['super administrateur', sa]]) {
+        await refuse(() => regler(auth, [[facture, '69.99']], '70.00'), 400, 'Le règlement doit être entièrement affecté : 69,99 € répartis pour un montant de 70,00 €.', `${quoi}, un centime de moins`);
+        await refuse(() => regler(auth, [[facture, 70.01]], 70), 400, 'Le règlement doit être entièrement affecté : 70,01 € répartis pour un montant de 70,00 €.', `${quoi}, un centime de plus`);
+      }
+      for (const ecartee of ['Le règlement doit être entièrement affecté : 70,00 € répartis pour un montant de 69,99 €.', 'Le règlement doit être entièrement affecté : 69.99 répartis pour un montant de 70.00.', 'Le règlement doit être entièrement affecté : 6\u202F999,00 € répartis pour un montant de 70,00 €.', 'Le règlement doit être entièrement affecté : 70,00 € répartis pour un montant de 70,00 €.', 'Le règlement doit être entièrement affecté : 69,99\u00A0€ répartis pour un montant de 70,00\u00A0€.']) {
+        assert.notEqual(ecartee, 'Le règlement doit être entièrement affecté : 69,99 € répartis pour un montant de 70,00 €.');
+      }
+      assert.deepEqual(await soldes([facture]), [['EMISE', 0, 120]]);
+    });
+
+    // #461, N2 (C2), séparateur des milliers : deux parts, 1 000,00 € et 234,55 € (somme 1 234,55 €), pour 1 234,56 € reçus ; les montants
+    // envoyés en texte puis en nombres. Lectures écartées, chacune distincte : la première part (« 1 000,00 € ») ou la dernière (« 234,55 € »)
+    // citée au lieu de leur somme ; séparateur des milliers ordinaire (« 1 234,55 € ») ou U+00A0 ; aucun séparateur (« 1234,55 € ») ; forme
+    // de l'écran (U+00A0 avant « € ») ; inversion.
+    test('#461 N2 : séparateur des milliers : 1 234,55 € répartis (1 000,00 € + 234,55 €) pour un montant de 1 234,56 €, au caractère près (U+202F des milliers, espace ordinaire avant « € »), montants envoyés en texte ou en nombres ; rien n’est écrit', async () => {
+      const f1 = await factureEmise('milliers, première', 1000);
+      const f2 = await factureEmise('milliers, seconde', 250);
+      assert.deepEqual([f1.totalTtc, f2.totalTtc], [1200, 300]);
+      const attendu = 'Le règlement doit être entièrement affecté : 1\u202F234,55 € répartis pour un montant de 1\u202F234,56 €.';
+      await refuse(() => regler(jeton('admin'), [[f1, '1000.00'], [f2, '234.55']], '1234.56'), 400, attendu, 'montants en texte');
+      await refuse(() => regler(jeton('admin'), [[f1, 1000], [f2, 234.55]], 1234.56), 400, attendu, 'montants en nombres');
+      for (const ecartee of [
+        'Le règlement doit être entièrement affecté : 1\u202F000,00 € répartis pour un montant de 1\u202F234,56 €.',
+        'Le règlement doit être entièrement affecté : 234,55 € répartis pour un montant de 1\u202F234,56 €.',
+        'Le règlement doit être entièrement affecté : 1 234,55 € répartis pour un montant de 1 234,56 €.',
+        'Le règlement doit être entièrement affecté : 1\u00A0234,55 € répartis pour un montant de 1\u00A0234,56 €.',
+        'Le règlement doit être entièrement affecté : 1234,55 € répartis pour un montant de 1234,56 €.',
+        'Le règlement doit être entièrement affecté : 1\u202F234,55\u00A0€ répartis pour un montant de 1\u202F234,56\u00A0€.',
+        'Le règlement doit être entièrement affecté : 1\u202F234,56 € répartis pour un montant de 1\u202F234,55 €.',
+      ]) assert.notEqual(ecartee, attendu);
+      assert.deepEqual(await soldes([f1, f2]), [['EMISE', 0, 1200], ['EMISE', 0, 300]]);
+    });
+
+    // #156, point 1 (C3) : la règle que l'écran reprend. Quatre factures émises dans l'ordre F1 à F4 (numéros croissants), de 120,00 €,
+    // 240,00 €, 60,00 € et 360,00 € ; envoi dans l'ordre F4 (100,00 €, due), F3 (70,00 €, surplus de 10,00 €), F2 (0,01 €, due), F1
+    // (125,00 €, surplus de 5,00 €) : refus qui nomme F3 et F4, la première en surplus et la première due dans l'ordre de l'envoi.
+    // Lectures écartées, chacune distincte : dernières de l'envoi, ou ordre des numéros (F1 et F2) ; surplus et due inversés.
+    test('#156 point 1 : surplus refusé tant qu’une autre facture du règlement reste due (409, message exact, rien d’écrit), factures nommées dans l’ordre de l’envoi, pour l’administrateur et le directeur ; surplus admis quand l’autre facture est couverte au centime (201, trop-perçu, deux factures réglées)', async () => {
+      const [f1, f2, f3, f4] = [await factureEmise('surplus F1', 100), await factureEmise('surplus F2', 200), await factureEmise('surplus F3', 50), await factureEmise('surplus F4', 300)];
+      assert.deepEqual([f1, f2, f3, f4].map((f) => f.totalTtc), [120, 240, 60, 360]);
+      assert.ok(f1.numero < f2.numero && f2.numero < f3.numero && f3.numero < f4.numero, 'numéros croissants dans l’ordre d’émission');
+      const parts = [[f4, '100.00'], [f3, '70.00'], [f2, '0.01'], [f1, '125.00']];
+      for (const [quoi, auth] of [['administrateur', jeton('admin')], ['directeur', jeton('directeur')]]) {
+        await refuse(() => regler(auth, parts, '295.01'), 409, surplusRefuse(f3, f4), `${quoi}, quatre factures`);
+      }
+      assert.notEqual(surplusRefuse(f3, f4), surplusRefuse(f1, f2));
+      assert.notEqual(surplusRefuse(f3, f4), surplusRefuse(f4, f3));
+      // Bornes au centime : 120,01 € sur F1 (surplus d'un centime) et 239,99 € sur F2 (un centime dû) : refus.
+      await refuse(() => regler(jeton('admin'), [[f1, '120.01'], [f2, '239.99']], '360.00'), 409, surplusRefuse(f1, f2), 'un centime de part et d’autre');
+      assert.deepEqual(await soldes([f1, f2, f3, f4]), [['EMISE', 0, 120], ['EMISE', 0, 240], ['EMISE', 0, 60], ['EMISE', 0, 360]]);
+      // F2 couverte exactement (240,00 €, ni surplus ni due) : le surplus de 5,00 € sur F1 est admis. Lecture écartée : part égale au reste
+      // dû comptée due (409).
+      const cree = await ok(regler(jeton('admin'), [[f1, '125.00'], [f2, '240.00']], '365.00'), 201);
+      assert.deepEqual(cree.affectations.map((a) => [a.facture.id, a.montant]).sort(), [[f1.id, 125], [f2.id, 240]].sort());
+      // F1 réglée avec un trop-perçu de 5,00 € (reste dû −5,00 €), F2 réglée à 0,00 €, F3 et F4 inchangées. Lecture écartée : surplus porté
+      // sur F2 (F1 à 0,00 €, F2 à −5,00 €).
+      assert.deepEqual(await soldes([f1, f2, f3, f4]), [['REGLEE', 125, -5], ['REGLEE', 240, 0], ['EMISE', 0, 60], ['EMISE', 0, 360]]);
+    });
+
+    // Audit des montants de #735 : la règle du surplus compare des centimes (centimesEntiers du reste dû et de la part), et une part
+    // égale au reste dû n'est ni un surplus ni une facture due. Reste dû de 1,15 € (0,96 € HT à 20 %, TVA 0,192 arrondie à 0,19), que
+    // le binaire ne représente pas (1,15 × 100 = 114,999…) : F1 soldée (1,15 €) et F2 réglée en partie (48,85 €) dans un même
+    // règlement, le cas que produit « Répartir le montant » : admis (201). Reste dû représentable : 120,00 € soldés sur F3 et 239,99 €
+    // sur F4 (0,01 € dû) : admis. Puis le surplus se mesure au reste dû, et non au total de la facture : F2, qui doit encore 71,15 € sur
+    // 120,00 €, reçoit 80,00 € (8,85 € de surplus) pendant que F5 reçoit 100,00 € sur 120,00 € : refusé (409), rien d'écrit.
+    // Lectures écartées, chacune distincte : part égale au reste dû comptée en surplus (`resteApresPart(affectation) <= 0`, « la facture
+    // est réglée dès que le montant reçu l'atteint »), qui refuserait les deux premiers règlements ; reste dû pris en euros × 100 sans
+    // arrondi, qui refuserait le premier ; surplus mesuré au total TTC de la facture, qui admettrait le troisième.
+    test('#156 point 1 : une part égale au reste dû n’est pas un surplus, au centime, même quand le reste dû ne se représente pas en binaire (1,15 €) : facture soldée et autre facture réglée en partie, 201 ; 120,00 € soldés et 0,01 € dus, 201 ; surplus mesuré au reste dû (71,15 €) et non au total (120,00 €), 409', async () => {
+      const [f1, f2, f3, f4, f5] = [await factureEmise('égale F1', 0.96), await factureEmise('égale F2', 100), await factureEmise('égale F3', 100), await factureEmise('égale F4', 200), await factureEmise('égale F5', 100)];
+      assert.deepEqual([f1, f2, f3, f4, f5].map((f) => f.totalTtc), [1.15, 120, 120, 240, 120]);
+      assert.notEqual(f1.totalTtc * 100, 115, '1,15 € ne se représente pas en binaire');
+      const premier = await ok(regler(jeton('admin'), [[f1, '1.15'], [f2, '48.85']], '50.00'), 201);
+      assert.deepEqual(premier.affectations.map((a) => [a.facture.id, a.montant]).sort(), [[f1.id, 1.15], [f2.id, 48.85]].sort());
+      const second = await ok(regler(jeton('admin'), [[f3, '120.00'], [f4, '239.99']], '359.99'), 201);
+      assert.deepEqual(second.affectations.map((a) => [a.facture.id, a.montant]).sort(), [[f3.id, 120], [f4.id, 239.99]].sort());
+      assert.deepEqual(await soldes([f1, f2, f3, f4, f5]), [['REGLEE', 1.15, 0], ['EMISE', 48.85, 71.15], ['REGLEE', 120, 0], ['EMISE', 239.99, 0.01], ['EMISE', 0, 120]]);
+      await refuse(() => regler(jeton('admin'), [[f2, '80.00'], [f5, '100.00']], '180.00'), 409, surplusRefuse(f2, f5), 'surplus mesuré au reste dû');
+      assert.deepEqual(await soldes([f2, f5]), [['EMISE', 48.85, 71.15], ['EMISE', 0, 120]]);
     });
   });
 }
