@@ -1,7 +1,7 @@
 // Règlements clients (décision A3 du 16-10-2026) : calculs d'affichage et de saisie. Le serveur
 // reste seul juge du reste dû : une part peut le dépasser (le surplus devient un trop-perçu, décision
-// de Nelson du 17-10-2026), mais il refuse un total incomplet, et un surplus tant qu'une autre facture
-// du même règlement reste due (surplusRefuse, ci-dessous).
+// de Nelson du 17-10-2026), mais il refuse un total différent du montant reçu, et un surplus tant qu'une
+// autre facture du même règlement reste due (surplusRefuse, ci-dessous).
 
 export const MOYENS_REGLEMENT = [
   { valeur: 'VIREMENT', libelle: 'Virement' },
