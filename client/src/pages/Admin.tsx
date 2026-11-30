@@ -263,8 +263,8 @@ const Admin = () => {
   };
 
   // Un compte SUPERADMIN n'est administrable que par un superadmin — même règle que côté
-  // serveur (refuseSuperAdminTarget) : sans cela, un simple administrateur pourrait
-  // s'emparer des droits de la direction en se promouvant ou en réinitialisant un accès.
+  // serveur (cibleSuperAdminMasquee, refuseSuperAdminTarget pour la création et la promotion) : sans
+  // cela, un simple administrateur pourrait s'emparer des droits de la direction.
   const peutGererCompte = (u: { role: string }) => isSuper || !isSuperAdminRole(u.role);
   // Comptes par identifiant et collaborateurs directs de chacun, calculés une fois par
   // chargement de la liste : la branche d'un compte se parcourt alors en un seul passage.
@@ -393,7 +393,6 @@ const Admin = () => {
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         alert(d.error || "Erreur lors de la mise à jour de l'accès au suivi financier.");
-        return;
       }
       fetchData();
     } catch (e) {
@@ -416,7 +415,6 @@ const Admin = () => {
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         alert(d.error || 'Impossible de modifier les permissions individuelles.');
-        return;
       }
       fetchData();
     } catch { alert('Impossible de joindre le serveur.'); }
@@ -440,7 +438,6 @@ const Admin = () => {
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         alert(d.error || "Erreur lors de la mise à jour de l'activation du compte.");
-        return;
       }
       fetchData();
     } catch (e) {
@@ -467,11 +464,11 @@ const Admin = () => {
       if (res.ok) {
         setNewUserRole('CONDUCTEUR_TRAVAUX');
         form.reset();
-        fetchData();
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         alert(data.error || "Erreur lors de l'ajout du compte.");
       }
+      fetchData();
     } catch (err) {
       alert('Impossible de joindre le serveur.');
     }
@@ -482,12 +479,11 @@ const Admin = () => {
     if (!window.confirm(`Révoquer l'accès de ${userName} ? Ce compte ne pourra plus se connecter.`)) return;
     try {
       const res = await apiFetch(`/users/${userId}`, { method: 'DELETE' });
-      if (res.ok) {
-        fetchData();
-      } else {
-        const data = await res.json();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
         alert(data.error || 'Erreur lors de la révocation.');
       }
+      fetchData();
     } catch (err) {
       alert('Impossible de joindre le serveur.');
     }

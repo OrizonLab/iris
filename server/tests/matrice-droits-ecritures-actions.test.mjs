@@ -42,6 +42,14 @@
 // s'ignore jamais. Sans TEST_DATABASE_URL, il s'annonce ignoré comme les autres fichiers de la matrice : un SKIP n'est
 // pas une réussite.
 //
+// Lot des suivis des comptes (#239, point 5 ; passation, section 4, option la plus restrictive, « À appliquer ») : un compte
+// super administrateur existant n'existe pas pour qui ne l'est pas. AD, AD-COM et DIR reçoivent donc sur compte-superadmin
+// la réponse d'un compte absent, 404 « Utilisateur introuvable. », au lieu du 403 « Seul un super administrateur peut gérer
+// un compte super administrateur. » : 27 lignes de ecritures-actions.txt (suppression, activation, marque « aussi
+// commercial », responsable hiérarchique, type de compte), adoptées par la commande `cp` du message d'échec. Les 9 lignes de
+// la promotion d'un compte visible (corps role=SUPERADMIN sur compte-administrateur, compte-commercial, compte-technicien)
+// gardent leur 403 (état décidé).
+//
 // Comme les autres fichiers de la matrice, ce fichier crée sur le serveur de TEST_DATABASE_URL une base jetable qui
 // n'appartient qu'à lui, la migre, la sert à l'application, puis la supprime (le schéma de l'instantané avec elle).
 import assert from 'node:assert/strict';
@@ -132,7 +140,8 @@ const CORPS = {
   ],
   // Drapeaux d'un compte, lus en booléen strict et obligatoires depuis le lot #587 (cadrage v2, « Tests », matrices,
   // point 2) : leur corps vide répond 400 ; chacun est rejoué posé et retiré, pour garder sur les cibles réelles les
-  // refus que le corps vide éprouvait avant le lot (super administrateur ciblé : 403 ; compte système : 404 ; son propre
+  // refus que le corps vide éprouvait avant le lot (super administrateur ciblé : 403, puis 404 « Utilisateur introuvable. »
+  // depuis le lot des suivis des comptes, #239, point 5, pour AD, AD-COM et DIR ; compte système : 404 ; son propre
   // compte : 400 ; compte qui n'est pas administrateur « aussi commercial » : 400 ; technicien et accès financier : 400)
   // et les écritures (désactivation, marque, accès accordé ; et la même valeur, que seul updatedAt révèle).
   'PATCH /api/users/:id/actif': () => [

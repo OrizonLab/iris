@@ -204,15 +204,18 @@ test('Administration > Utilisateurs : un refus du type de compte ou de la case C
     expect((await lire(promu.id))?.role).toBe('COMPTABLE');
     await vueAdministrateur.unroute(`**/api/users/${promu.id}/role`);
 
-    // Compte devenu super administrateur depuis le chargement de la liste : refus 403, affiché ; la
-    // liste rechargée ne montre plus ce compte, qui n'existe pas pour un administrateur, et son type
-    // reste inchangé.
+    // Compte devenu super administrateur depuis le chargement de la liste : refus affiché ; la liste
+    // rechargée ne montre plus ce compte, qui n'existe pas pour un administrateur, et son type reste
+    // inchangé. Depuis le lot des suivis des comptes (#239, point 5 ; passation, section 4, option la
+    // plus restrictive), le refus est celui d'un compte absent, 404 « Utilisateur introuvable. », et non
+    // plus le 403 « Seul un super administrateur peut gérer un compte super administrateur. », qui
+    // révélait le compte.
     await envoyer('patch', `/users/${promu.id}/role`, { role: 'SUPERADMIN' });
     const alerte = prochaineAlerte(vueAdministrateur);
     const refus = changementDe(vueAdministrateur, promu, 'role');
     await typePromu.selectOption('COMMERCIAL');
-    expect((await refus).status()).toBe(403);
-    expect(await alerte).toBe('Seul un super administrateur peut gérer un compte super administrateur.');
+    expect((await refus).status()).toBe(404);
+    expect(await alerte).toBe('Utilisateur introuvable.');
     await expect(lignePromu).toHaveCount(0);
     expect((await lire(promu.id))?.role).toBe('SUPERADMIN');
   } finally {

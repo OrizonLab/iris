@@ -62,6 +62,8 @@ const MESSAGES = {
   introuvable: 'Utilisateur introuvable.',
   jamaisPublie: "Le planning n'a encore jamais été publié.",
   lienIndisponible: "Ce lien de planning n'est plus disponible. Contactez votre administrateur.",
+  // Refus de la création d'un compte super administrateur par qui ne l'est pas (inchangé par le lot des suivis des comptes,
+  // #239 : la création et la promotion gardent leur 403 ; une cible super administrateur existante répond 404).
   cibleSuperAdmin: 'Seul un super administrateur peut gérer un compte super administrateur.',
   propreCompte: 'Vous ne pouvez pas désactiver votre propre compte.',
   dernierSuperAdmin: 'Ce compte est le dernier super administrateur : il ne peut pas être désactivé.',
@@ -414,8 +416,11 @@ if (!TEST_DATABASE_URL) {
     // compte système ; 400 avant les refus métier (super administrateur ciblé par un administrateur ou un directeur, son
     // propre compte avec {} : « reçoit le message du booléen, et non « Vous ne pouvez pas désactiver votre propre
     // compte. » »). Les mêmes cibles avec un booléen gardent leur refus (témoin de l'ordre). Tue « contrôle après la
-    // lecture du compte ».
-    test('activation d’un compte, ordre des contrôles : 401 et 403 des gardes d’abord ; puis le 400 du drapeau avant le 404 du compte inconnu ou système, le 403 du super administrateur ciblé et le 400 de son propre compte, que true ou false reçoivent ; rien n’est écrit', async () => {
+    // lecture du compte ». Depuis le lot des suivis des comptes (#239, point 5 ; passation, section 4, option la plus
+    // restrictive), le super administrateur ciblé par un administrateur ou un directeur répond 404 « Utilisateur
+    // introuvable. », comme un compte absent, au lieu du 403 « Seul un super administrateur peut gérer un compte super
+    // administrateur. ».
+    test('activation d’un compte, ordre des contrôles : 401 et 403 des gardes d’abord ; puis le 400 du drapeau avant le 404 du compte inconnu ou système, le 404 du super administrateur ciblé (introuvable pour qui ne l’est pas) et le 400 de son propre compte, que true ou false reçoivent ; rien n’est écrit', async () => {
       const compte = await nouvelleCible('COMMERCIAL');
       const chemin = (id) => `/api/users/${id}/actif`;
       for (const corps of [{ actif: 'false' }, {}, { actif: null }, { actif: false }]) {
@@ -442,7 +447,7 @@ if (!TEST_DATABASE_URL) {
           await refuse(() => patch(chemin(comptes.SA2.id), auth).send(corps), 400, REFUS_DRAPEAU('actif'), `${qui} sur un super administrateur, ${JSON.stringify(corps)}`, () => compteEnBase(comptes.SA2.id));
         }
         for (const actif of [true, false]) {
-          await refuse(() => patch(chemin(comptes.SA2.id), auth).send({ actif }), 403, MESSAGES.cibleSuperAdmin, `${qui} sur un super administrateur, actif: ${actif}`, () => compteEnBase(comptes.SA2.id));
+          await refuse(() => patch(chemin(comptes.SA2.id), auth).send({ actif }), 404, MESSAGES.introuvable, `${qui} sur un super administrateur, actif: ${actif}`, () => compteEnBase(comptes.SA2.id));
         }
       }
       // Son propre compte.
@@ -580,8 +585,9 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Cadrage v2, périmètre 4 : gardes avant le 400 ; 400 avant le 404 (inconnu, système) et avant les refus métier
-    // (compte non administrateur « aussi commercial » : 400 ; super administrateur ciblé par un administrateur : 403).
-    test('marque « aussi commercial », ordre des contrôles : gardes d’abord ; le 400 du drapeau avant le 404 du compte inconnu ou système, le 400 du compte qui n’est pas administrateur et le 403 du super administrateur ciblé, que true ou false reçoivent ; rien n’est écrit', async () => {
+    // (compte non administrateur « aussi commercial » : 400 ; super administrateur ciblé par un administrateur : 404
+    // « Utilisateur introuvable. » depuis le lot des suivis des comptes, #239, point 5, au lieu du 403).
+    test('marque « aussi commercial », ordre des contrôles : gardes d’abord ; le 400 du drapeau avant le 404 du compte inconnu ou système, le 400 du compte qui n’est pas administrateur et le 404 du super administrateur ciblé (introuvable pour qui ne l’est pas), que true ou false reçoivent ; rien n’est écrit', async () => {
       const administrateur = await nouvelleCible('ADMIN');
       const commercial = await nouvelleCible('COMMERCIAL');
       const chemin = (id) => `/api/users/${id}/est-commercial`;
@@ -608,7 +614,7 @@ if (!TEST_DATABASE_URL) {
           await refuse(() => patch(chemin(comptes.SA2.id), auth).send(corps), 400, REFUS_DRAPEAU('estCommercial'), `${qui} sur un super administrateur, ${JSON.stringify(corps)}`, () => compteEnBase(comptes.SA2.id));
         }
         for (const estCommercial of [true, false]) {
-          await refuse(() => patch(chemin(comptes.SA2.id), auth).send({ estCommercial }), 403, MESSAGES.cibleSuperAdmin, `${qui} sur un super administrateur, estCommercial: ${estCommercial}`, () => compteEnBase(comptes.SA2.id));
+          await refuse(() => patch(chemin(comptes.SA2.id), auth).send({ estCommercial }), 404, MESSAGES.introuvable, `${qui} sur un super administrateur, estCommercial: ${estCommercial}`, () => compteEnBase(comptes.SA2.id));
         }
       }
     });
