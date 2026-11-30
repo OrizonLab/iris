@@ -675,6 +675,11 @@ if (!TEST_DATABASE_URL) {
       // finances:read) ; ligne au prix d'achat prévu, refusée à toute clé (devis/metier.ts:203-205).
       ajouterDeuxCles('devis:write', 'POST /api/v1/devis', SANS_CIBLE, 'défaut, corps ligne du catalogue', v1('/devis'), corpsDevis(ligneDuCatalogue), { code: 201, montant: { genre: 'devis', attendu: devisAttendu(ligneCreee(MONTANTS.ficheAchat, MONTANTS.ficheDuree)) } });
       ajouterDeuxCles('devis:write', 'POST /api/v1/devis', SANS_CIBLE, 'défaut, corps ligne au prix d’achat prévu', v1('/devis'), corpsDevis(ligneAuPrixAchat), { code: 403 });
+      // Lot « Planning et devis : affaire annulée, client désactivé » (#438 ; T1 du contrôle du cadrage) : création pour le
+      // client désactivé du jeu de données, refusée à la clé comme en session (décision de Nelson du 30-11-2026, « Devis pour
+      // un client desactivé : A refusée » ; 409, message relu dans REFUS plus bas), sans rien écrire ni consommer de numéro
+      // d'affaire (empreinte de toute la base, SequenceAffaire comprise). Cible notée comme dans ecritures-actions.txt.
+      ajouterDeuxCles('devis:write', 'POST /api/v1/devis', 'clientId=client-desactive', 'défaut, corps ligne libre', v1('/devis'), () => ({ clientId: client('client-desactive'), objet: 'TEST Devis écrit par la matrice des clés', lignes: lignesLibres() }), { code: 409 });
       // Modification : ligne existante sans prix d'achat (gardé, 38,62 et 45 minutes, copie d'origine, la fiche valant 41,17
       // et 50 depuis) ; au prix d'achat prévu (refusée) ; devis du jeu de données, corps ligne libre.
       ajouterDeuxCles('devis:write', 'PATCH /api/v1/devis/:id', 'devis-prix-achat', 'défaut, corps ligne existante sans prix d’achat', v1(`/devis/${devis('devis-prix-achat')}`), corpsDevis(ligneExistante()), { code: 200, montant: { genre: 'devis', devis: devis('devis-prix-achat'), attendu: devisAttendu(ligneCreee(MONTANTS.ficheAchatInitial, MONTANTS.ficheDureeInitiale)) } });
@@ -971,6 +976,8 @@ if (!TEST_DATABASE_URL) {
         // écrit aussi ce prix en session ; une clé reste refusée, quel que soit son scope.
         'champs d’ouverture du chantier': [/^POST \/api\/v1\/devis\/:id\/convertir$/, /cible=CHANTIER et /, '403 « Seules l’administration et l’assistante technique choisissent le titulaire, le commercial, les types et la date de début à l’ouverture du chantier ; ils se modifient ensuite depuis sa fiche. » inchangé'],
         'prix d’achat prévu': [/^(POST|PATCH) \/api\/v1\/devis(\/:id)?$/, /au prix d’achat prévu$/, '403 « Le prix d’achat prévu est réservé à l’administration et à l’assistante technique. » inchangé'],
+        // Lot « Planning et devis » (#438, T1) : aucun devis ne naît par clé pour un client désactivé.
+        'client désactivé': [/^POST \/api\/v1\/devis$/, /^défaut, corps ligne libre$/, '409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé ; aucune entrée', 'clientId=client-desactive'],
       };
       for (const [quoi, [route, contexte, debut, cible]] of Object.entries(REFUS)) {
         const vises = cas.filter((c) => route.test(c.route) && contexte.test(c.contexte) && (!cible || c.cible === cible));

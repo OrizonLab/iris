@@ -122,7 +122,7 @@ AC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cli
 AC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-AC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+AC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 AC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -343,7 +343,7 @@ AD | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cli
 AD | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
 AD | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AD | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-AD | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+AD | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 AD | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AD | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 AD | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
@@ -564,7 +564,7 @@ AD-COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre
 AD-COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AD-COM | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-AD-COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+AD-COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
@@ -785,7 +785,7 @@ AT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cli
 AT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-AT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+AT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 AT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 AT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
@@ -1006,7 +1006,7 @@ COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cl
 COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -1227,7 +1227,7 @@ CPT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cl
 CPT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-CPT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+CPT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -1448,7 +1448,7 @@ CPT-FINANCE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-
 CPT-FINANCE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-CPT-FINANCE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+CPT-FINANCE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -2111,7 +2111,7 @@ DC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cli
 DC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-DC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+DC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 DC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 DC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -2332,7 +2332,7 @@ DIR | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cl
 DIR | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 DIR | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-DIR | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+DIR | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
@@ -2995,7 +2995,7 @@ SA | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-cli
 SA | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
 SA | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 SA | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-SA | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+SA | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 SA | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 SA | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 SA | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
