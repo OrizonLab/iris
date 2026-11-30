@@ -9391,7 +9391,7 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
   - La règle reste dans le code, avec sa raison écrite (règle permanente 1) ; paramètre possible : B-35 de `PARAMETRAGE-CIBLE.md`.
 - **Références et tests** (corps de la PR ; tests écrits par le `redacteur-tests`, dans le bloc des règlements d'`api.test.mjs`). `routes-reference.txt` réécrit : empreinte de `POST /api/reglements` seulement. **10 nouveaux tests d'API** : 409 au code et à la liste, rien d'écrit (règlement, parts, journal, reste dû) ; confirmation acceptée (201, trace au journal de chaque facture) ; confirmation périmée (un troisième semblable arrivé entre-temps) : 409 ; confirmation invalide : 400 ; deux envois simultanés sans confirmation : un 201, un 409 ; règlement contre-passé non semblable ; variantes de la référence, du montant, de la date, du client ; garde en base (insertion SQL directe qui viole la règle refusée au COMMIT, la même sans surplus admise ; cas admis inchangés). **Adaptations** : les tests qui rejouaient des règlements identiques (dont celui de #736 C1) passent à des références ou des clients distincts, sans confirmation ; la matrice `regler` de `matrice-droits-factures` reçoit une référence. **E2E** : `reglements-double-saisie.spec.ts` ; `reglements-surplus.spec.ts` commenté à neuf. **Résultats** sur la base du lot, avant recalage sur `main` : suite backend complète 2 061 sur 2 061, deux fois sur la même base ; `matrice-droits-factures` 10 sur 10 ; E2E des deux fichiers 3 sur 3 ; unitaires client 287 sur 287 ; lint et build verts ; après recalage : compilation, `routes.mjs --verifier` identique (239 routes), `environnement` et `messages-erreur-serveur` verts.
 - **Audits** (commentaires de la PR du 30-11-2026).
-  - **Sur `1d6960a`** : `auditeur-droits-securite` **fusionnable** (R 0, C 0, T 0, N 1) : `doublonsConfirmes` plafonné à 50 chaînes non vides avant la transaction ; le 409 ne révèle ses listes qu'aux comptes de `requireAdmin`, qui lisent déjà tous les règlements ; contrôle après le `SELECT … FOR UPDATE` des factures ; migration `CREATE OR REPLACE`, déclencheurs `AFTER INSERT` conservés, sans `SECURITY DEFINER` ; aucune variable ni dépendance ; mutants V1 à V6 tués ; blocs d'`api.test.mjs` 231 sur 231 deux fois ; N1, la liste des semblables n'a pas de limite alors que la confirmation en accepte 50. `auditeur-montants` **fusionnable** (R 0, C 0, T 0, N 4) : la garde en base ne refuse que le cas « une part au reste dû négatif et une au reste dû positif », aucun cas admis par l'API n'est refusé ; critère de ressemblance exact (montant en `numeric`, statut, référence) ; mutants G0 à G8, D1 à D14 et E1 à E3 tous tués ; N1 et N2 (écran et test) à #749, N3 (suffixe de journal visible de l'assistante technique, qui lit déjà les journaux : aucune action), N4 (course entre factures différentes, acceptée).
+  - **Sur `1d6960a`** : `auditeur-droits-securite` **fusionnable** (R 0, C 0, T 0, N 1) : `doublonsConfirmes` plafonné à 50 chaînes non vides avant la transaction ; le 409 ne révèle ses listes qu'aux comptes de `requireAdmin`, qui lisent déjà tous les règlements ; contrôle après le `SELECT … FOR UPDATE` des factures ; migration `CREATE OR REPLACE`, déclencheurs `AFTER INSERT` conservés, sans `SECURITY DEFINER` ; aucune variable ni dépendance ; mutants V1 à V6 tués ; blocs d'`api.test.mjs` 231 sur 231 deux fois ; N1, la liste des semblables n'a pas de limite alors que la confirmation en accepte 50. `auditeur-montants` **fusionnable** (R 0, C 0, T 0, N 4) : la garde en base ne refuse que le cas « une part au reste dû négatif et une au reste dû positif », aucun cas admis par l'API n'est refusé ; critère de ressemblance exact (montant en `numeric`, statut, référence) ; mutants G0 à G6 et G8, D1 à D10 et D12 à D14, E1 à E3 tous tués ; N1 et N2 (écran et test) à #749, N3 (suffixe de journal visible de l'assistante technique, qui lit déjà les journaux : aucune action), N4 (course entre factures différentes, acceptée).
   - **`controleur-coherence`, mode 2, sur `1d6960a`** : **non fusionnable en l'état** (R 0, C 1, T 0, N 6). **C1** : `main` est passé à `3b21762` (fusion de #748) pendant le contrôle, et la PR entrait en conflit dans `server/tests/README.md` (ligne 10 : un ajout de #748, deux de #745) ; **résolu** par le commit de fusion `175a169`, qui garde les trois ajouts. Sur le fond, le lot est cohérent : sonde de bout en bout (refus du surplus avant l'avertissement, moyen hors critère, confirmation acceptée, contre-passation d'un semblable, confirmation périmée en 409), citations de Nelson exactes au caractère près.
   - **Passages de vérification sur `6078c22`** : `controleur-coherence` **fusionnable** (C1 corrigée ; `merge-tree 3b21762 6078c22` sans conflit ; N2 corrigée) ; `auditeur-montants` **fusionnable** (`175a169` égale la fusion automatique hors de la ligne 10 du README ; les trois ajouts gardés ; blocs des règlements 204 sur 204) ; `auditeur-droits-securite` **fusionnable** (`1d6960a..175a169` touche exactement les 17 fichiers de `c8f708c..3b21762` ; aucune dépendance, variable, migration ni configuration touchée). « CI — synthèse » `success` sur `6078c22` (404 E2E sur 404).
 - **Issues.**
@@ -11073,7 +11073,7 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 ## En-tête de la passation au 30-11-2026 (commit `792f7b2`)
 
-*Archivé le 30-11-2026.* La passation tenait en tête le résumé de l'état de `main` écrit par la PR documentaire qui consignait #743 et #744 (#748), à l'état « au commit `792f7b2` » ; la PR documentaire qui consigne #745 le remplace par l'état au commit `4cb7468`. Textes copiés mot pour mot : la ligne « État » du point de reprise (en entier) et les passages retirés des sections 1 à 3 ; chaque passage est précédé de son emplacement. Les statuts de ces textes s'entendent à leur date : [#745](https://github.com/OrizonLab/iris/pull/745), alors « ouverte, en audit, non fusionnée », est fusionnée (voir [Lot du 30-11-2026 (#745)](#lot-du-30-11-2026-745)), et ferme #154 et #156 ; #743 et #744 restent **implémentés**, non validés pour mise en service.
+*Archivé le 30-11-2026.* La passation tenait en tête le résumé de l'état de `main` écrit par la PR documentaire qui consignait #743 et #744 (#748), à l'état « au commit `792f7b2` » ; la PR documentaire qui consigne #745 le remplace par l'état au commit `4cb7468`. Textes copiés mot pour mot : la ligne « État » du point de reprise (en entier) et les passages retirés du point de reprise et des sections 1 à 4 ; chaque passage est précédé de son emplacement. Les statuts de ces textes s'entendent à leur date : [#745](https://github.com/OrizonLab/iris/pull/745), alors « ouverte, en audit, non fusionnée », est fusionnée (voir [Lot du 30-11-2026 (#745)](#lot-du-30-11-2026-745)), et ferme #154 et #156 ; #743 et #744 restent **implémentés**, non validés pour mise en service.
 
 - **Point de reprise, ligne « État » (en entier)** :
 
@@ -11150,6 +11150,22 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 4, bloc « Lot de tests de suivi de #736 (#738) », puce « Dépendance » (en entier)** :
 
 > - **Dépendance** : le test de la C1 rejoue des règlements ressemblants au sens de #154 ; la réponse « avertissement » du 30-11-2026 (18:29:01 UTC, lecture retenue) le laisse juste aujourd'hui, mais il sera à adapter au lot des règlements (commentaire sur #154).
+
+- **Point de reprise, entrée #735 de la liste des derniers lots (statut de #156)** :
+
+> **#156 reste ouverte** (commentaire d'état du 30-11-2026)
+
+- **Section 1, règlements : surplus annoncé à l'écran (#735), issues** :
+
+> #700, #461, #526 et #536 fermées, #156 ouverte ;
+
+- **Section 2, « Suivis des issues ouvertes » (fin)** :
+
+> Le lot des règlements n'est pas livré, et aucun des lots prévus ensuite n'est codé
+
+- **Section 4, bloc #735, puce « Classement de la C1 de #736 » (fin)** :
+
+> le test dépend de la question 1 (#154, réponse « avertissement ») et sera à adapter au lot des règlements.
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
