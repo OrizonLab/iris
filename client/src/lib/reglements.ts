@@ -26,9 +26,9 @@ export function centimesSaisis(saisie: string): number | null {
 
 export const centimesDe = (montant: number) => Math.round(montant * 100);
 
-// Règle du surplus, celle du serveur (POST /api/reglements, reglements/routes.ts) : choix par défaut de #155, jamais
-// confirmé (question 2 posée à Nelson le 30-11-2026, sans réponse) ; l'écran l'annonce avant l'envoi (#156, point 1),
-// sans la trancher. Seules comptent les parts envoyées (non nulles) ; comparaisons en centimes, comme le serveur. Une part
+// Règle du surplus, celle du serveur (POST /api/reglements, reglements/routes.ts) : choix de #155, confirmé par Nelson le
+// 30-11-2026 (« Surplus d’un reglement, A ») et garanti aussi par la base (migration 20261130210000) ; l'écran l'annonce
+// avant l'envoi (#156, point 1). Seules comptent les parts envoyées (non nulles) ; comparaisons en centimes, comme le serveur. Une part
 // au-delà du reste dû est en surplus ; une part comprise entre 0 et le reste dû laisse sa facture due ; une part égale au
 // reste dû n'est ni l'un ni l'autre. Rend les numéros de la première facture en surplus et de la première facture encore
 // due, dans l'ordre des parts (celui de l'envoi), ou null si l'envoi est admis. Une autre règle (réponse de Nelson,

@@ -126,13 +126,13 @@ test('panneau des règlements et avoirs : à date et instant égaux, l’identif
 });
 
 // Lot « Règlements : surplus annoncé » (#156, point 1 ; cadrage, amendements C3, N4, N5 et C5 du contrôle de cohérence de mode 1,
-// 30-11-2026). L'écran reprend la règle du serveur telle qu'elle est aujourd'hui (POST /api/reglements, reglements/routes.ts : choix
-// par défaut de #155, jamais confirmé, question 2 du 30-11-2026 sans réponse) : un surplus (part au-delà du reste dû, qui devient un
-// trop-perçu, décision de Nelson du 17-10-2026) ne va sur une facture que si les autres factures du règlement sont couvertes. Règle
-// exacte (C3), en centimes : seules les parts non nulles comptent (l'écran n'envoie qu'elles) ; une part est en surplus si elle dépasse
-// le reste dû, sa facture reste due si elle est strictement entre 0 et le reste dû, une part égale au reste dû n'est ni l'un ni
-// l'autre ; l'envoi est refusé s'il existe au moins une part en surplus et au moins une facture due ; les factures nommées sont les
-// premières de chaque sorte dans l'ordre du tableau, celui de l'envoi. Le test ne présume pas la réponse à la question 2 (N5).
+// 30-11-2026). L'écran reprend la règle du serveur (POST /api/reglements, reglements/routes.ts : règle de #155, confirmée par Nelson le
+// 30-11-2026, 18:29:01 UTC, « Surplus d’un reglement, A », garantie aussi par la base, migration 20261130210000) : un surplus (part
+// au-delà du reste dû, qui devient un trop-perçu, décision de Nelson du 17-10-2026) ne va sur une facture que si les autres factures du
+// règlement sont couvertes. Règle exacte (C3), en centimes : seules les parts non nulles comptent (l'écran n'envoie qu'elles) ; une
+// part est en surplus si elle dépasse le reste dû, sa facture reste due si elle est strictement entre 0 et le reste dû, une part égale
+// au reste dû n'est ni l'un ni l'autre ; l'envoi est refusé s'il existe au moins une part en surplus et au moins une facture due ; les
+// factures nommées sont les premières de chaque sorte dans l'ordre du tableau, celui de l'envoi.
 const partSaisie = (numero: string, centimes: number | null, resteDuCentimes: number) => ({ numero, centimes, resteDuCentimes });
 
 test('surplus (#156, point 1) : admis sans autre facture due, ou quand l’autre facture est couverte au centime ; une part nulle ou invalide ne compte pas', () => {

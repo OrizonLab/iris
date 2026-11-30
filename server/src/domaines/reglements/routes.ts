@@ -9,7 +9,7 @@ import { decimalToNumber, PLAFOND_MONTANT } from '../../commun/montants';
 import { nombreDecimalNonNegatif, motifCorrectionValide } from '../../commun/validation';
 import { formatMontantFacture, formatDateFacture } from '../factures/metier';
 import {
-  MOYENS_REGLEMENT, LIBELLES_MOYEN_REGLEMENT, MAX_AFFECTATIONS_REGLEMENT, ReglementRefuse, reglementInclude, soldesFactures,
+  MOYENS_REGLEMENT, LIBELLES_MOYEN_REGLEMENT, MAX_AFFECTATIONS_REGLEMENT, ReglementRefuse, ReglementDoublonProbable, reglementInclude, soldesFactures,
   synchroniserStatutReglement, centimesEntiers, referenceReglementValide,
 } from './metier';
 
@@ -58,6 +58,13 @@ export function enregistrerRoutesReglements(app: Express): void {
       if (montant === null || montant > PLAFOND_MONTANT) return res.status(400).json({ error: 'Le montant du règlement doit être un nombre positif, avec au plus deux décimales.' });
       if (!(MOYENS_REGLEMENT as readonly string[]).includes(moyen)) return res.status(400).json({ error: 'Le moyen de paiement doit être virement, chèque, carte, prélèvement ou espèces.' });
       if (reference === undefined) return res.status(400).json({ error: 'La référence compte au plus 200 caractères, sans caractère de contrôle.' });
+      // Confirmation d'une double saisie probable (#154) : la liste des règlements semblables affichés, relue sous le verrou
+      // des factures ; un booléen laisserait passer deux enregistrements confirmés (double clic, deux administrateurs).
+      const confirmes = corps.doublonsConfirmes;
+      if (confirmes !== undefined && (!Array.isArray(confirmes) || confirmes.length > 50 || confirmes.some((id) => typeof id !== 'string' || !id))) {
+        return res.status(400).json({ error: 'Confirmation de double saisie invalide : rouvrez le formulaire.' });
+      }
+      const doublonsConfirmes = new Set((confirmes ?? []) as string[]);
       const brutes = Array.isArray(corps.affectations) ? corps.affectations : [];
       if (!brutes.length || brutes.length > MAX_AFFECTATIONS_REGLEMENT) return res.status(400).json({ error: `Un règlement s’affecte à au moins une facture, et au plus ${MAX_AFFECTATIONS_REGLEMENT}.` });
       const affectations: { factureId: string; montant: number }[] = [];
@@ -94,8 +101,9 @@ export function enregistrerRoutesReglements(app: Express): void {
         // réglée dès que le montant reçu l'atteint ou le dépasse, et le surplus devient un trop-perçu.
         // Une facture soldée par ses avoirs est « réglée » depuis #524 (réponse du 09-11-2026, lecture retenue) : le contrôle de statut ci-dessus la
         // refuse déjà ; le refus « déjà soldée » ne reste atteint que par une facture émise à 0,00 €, ou déjà
-        // soldée par ses avoirs avant la migration 20261110090000. Choix par défaut, à confirmer (#155) : un
-        // surplus ne va sur une facture que si les autres factures du règlement sont couvertes.
+        // soldée par ses avoirs avant la migration 20261110090000. Règle du surplus (#155) : un
+        // surplus ne va sur une facture que si les autres factures du règlement sont couvertes ; règle confirmée par Nelson le
+        // 30-11-2026 (« Surplus d’un reglement, A »), garantie aussi par la base (migration 20261130210000).
         const soldes = await soldesFactures(tx, factures);
         const resteApresPart = (affectation: { factureId: string; montant: number }) => centimesEntiers(soldes.get(affectation.factureId)!.resteDu) - centimesEntiers(affectation.montant);
         for (const affectation of affectations) {
@@ -105,22 +113,39 @@ export function enregistrerRoutesReglements(app: Express): void {
         const avecSurplus = affectations.find(affectation => resteApresPart(affectation) < 0);
         const encoreDue = affectations.find(affectation => resteApresPart(affectation) > 0);
         if (avecSurplus && encoreDue) throw new ReglementRefuse(409, `Le surplus ne peut aller sur la facture ${parId.get(avecSurplus.factureId)!.numero} tant que la facture ${parId.get(encoreDue.factureId)!.numero} de ce règlement reste due.`);
+        // Double saisie probable (#154) : après tous les refus et sous le verrou des factures, juste avant l'écriture, pour que
+        // deux envois simultanés ne passent pas tous les deux. Semblable : même client, même date, même montant total, non
+        // contre-passé, et même référence si la nouvelle en porte une (choix par défaut, à confirmer ; le moyen ne compte
+        // pas). Deux règlements semblables sur des factures différentes, envoyés au même instant, ne sont pas sérialisés
+        // (cas rare, accepté).
+        const semblables = await tx.reglement.findMany({
+          where: { clientId: client.id, dateReglement: new Date(dateReglementIso!), montant, statut: 'ENREGISTRE', ...(reference ? { reference } : {}) },
+          select: { id: true, dateReglement: true, montant: true, moyen: true, reference: true },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        });
+        const memeEnsemble = semblables.length === doublonsConfirmes.size && semblables.every((semblable) => doublonsConfirmes.has(semblable.id));
+        if (semblables.length && !memeEnsemble) throw new ReglementDoublonProbable(semblables);
         const cree = await tx.reglement.create({ data: {
           clientId: client.id, dateReglement: new Date(dateReglementIso!), montant, moyen, reference, createdById: req.user!.id,
           affectations: { create: affectations.map(affectation => ({ factureId: affectation.factureId, montant: affectation.montant })) },
         }, include: reglementInclude });
         const libelle = `Règlement ${cree.id} du ${formatDateFacture(cree.dateReglement)} (${LIBELLES_MOYEN_REGLEMENT[moyen]}${reference ? `, réf. ${reference}` : ''})`;
+        // Une double saisie probable confirmée laisse sa trace au journal de chaque facture (#154).
+        const confirmation = semblables.length ? ` ; double saisie probable confirmée (${semblables.length > 1 ? 'règlements' : 'règlement'} ${semblables.map((semblable) => semblable.id).join(', ')} du ${formatDateFacture(cree.dateReglement)})` : '';
         for (const affectation of affectations) {
           const facture = parId.get(affectation.factureId)!;
           const resteApres = resteApresPart(affectation) / 100;
           const solde = resteApres < 0 ? `trop-perçu ${formatMontantFacture(-resteApres)}` : `reste dû ${formatMontantFacture(resteApres)}`;
-          await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'REGLEMENT_AFFECTE', detail: `${libelle} : ${formatMontantFacture(affectation.montant)} affectés ; ${solde}` } });
+          await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'REGLEMENT_AFFECTE', detail: `${libelle} : ${formatMontantFacture(affectation.montant)} affectés ; ${solde}${confirmation}` } });
           await synchroniserStatutReglement(tx, facture.id, req.user!.id, `règlement ${cree.id}`);
         }
         return cree;
       });
       return res.status(201).json(decimalToNumber(reglement));
     } catch (error) {
+      if (error instanceof ReglementDoublonProbable) {
+        return res.status(409).json({ error: error.message, code: 'DOUBLE_SAISIE_PROBABLE', semblables: decimalToNumber(error.semblables) });
+      }
       if (error instanceof ReglementRefuse) return res.status(error.statut).json({ error: error.message });
       return res.status(500).json({ error: 'Enregistrement du règlement impossible.' });
     }
