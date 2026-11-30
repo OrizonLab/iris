@@ -97,8 +97,8 @@ export function enregistrerRoutesPlanning(app: Express): void {
 
   app.post('/api/planning/events', requireAuth, blockCommercialEtAssimiles, blockTechnicien, requirePlanningActif, async (req, res) => {
     try {
-      const { error, data, intervenantIds } = await validatePlanningEvent(req.body);
-      if (error) return res.status(400).json({ error });
+      const { error, statut, data, intervenantIds } = await validatePlanningEvent(req.body);
+      if (error) return res.status(statut ?? 400).json({ error });
       const event = await prisma.planningEvent.create({
         data: { ...data, intervenants: { connect: intervenantIds!.map((id) => ({ id })) } } as never,
         include: PLANNING_EVENT_INCLUDE,
@@ -143,8 +143,8 @@ export function enregistrerRoutesPlanning(app: Express): void {
         intervenantIds: existing.intervenants.map((i) => i.id),
         ...req.body,
       };
-      const { error, data, intervenantIds } = await validatePlanningEvent(merged);
-      if (error) return res.status(400).json({ error });
+      const { error, statut, data, intervenantIds } = await validatePlanningEvent(merged);
+      if (error) return res.status(statut ?? 400).json({ error });
       const event = await transactionVerifiee(async (tx) => {
         if (existing.interventionId) {
           await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Intervention" WHERE "id" = ${existing.interventionId} FOR UPDATE`);

@@ -60,6 +60,10 @@ function exigerLigneAuPas(payload: ReturnType<typeof devisPayload>, reglages: Re
   });
 }
 
+// Client désactivé (#438) : création, duplication, révision et changement de client refusés, dans les mots du refus de
+// la conversion (« Le client de ce devis est désactivé : … Réactivez d’abord sa fiche. »).
+const REFUS_DEVIS_CLIENT_DESACTIVE = 'Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche.';
+
 // Un devis au temps passé (décisions de Nelson des 24 et 25-10-2026) fige le pas du réglage de la
 // société à sa création, comme le taux d'acompte, et il est refusé (409) tant que ce réglage est vide,
 // sans rien écrire ni consommer de numéro. Depuis le lot « facture au temps passé », il fige aussi le
@@ -73,7 +77,11 @@ const creerDevis: express.RequestHandler = async (req, res) => { try {
   const payload = devisPayload(body);
   lireTauxAcompteSaisi(body);
   lireAcompteExigeSaisi(body);
-  if (!await prisma.client.findUnique({ where: { id: payload.clientId } })) throw new DevisSaisieError('Client introuvable.');
+  const client = await prisma.client.findUnique({ where: { id: payload.clientId }, select: { actif: true } });
+  if (!client) throw new DevisSaisieError('Client introuvable.');
+  // Client désactivé (#438, décision de Nelson du 30-11-2026 : « Devis pour un client desactivé : A refusée ») : aucun
+  // devis ne naît pour lui, comme sa conversion en intervention ou en contrat ; refus avant la numérotation.
+  if (!client.actif) throw new DevisConflitError(REFUS_DEVIS_CLIENT_DESACTIVE);
   const auTempsPasse = payload.auTempsPasse ?? false;
   exigerCoherenceTempsPasse(auTempsPasse, payload.references);
   exigerForfaitHorsTempsPasse(auTempsPasse, payload.references);
@@ -103,7 +111,11 @@ const modifierDevis: express.RequestHandler = async (req, res) => { try {
     if (precedent.signature) throw new DevisConflitError('Ce devis est signé : créez une nouvelle révision brouillon pour le modifier.');
     if (precedent.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être modifié.');
     if (!['BROUILLON', 'ENVOYE'].includes(precedent.statut)) throw new DevisConflitError('Seuls les devis brouillon ou envoyés, non signés, peuvent être modifiés.');
-    if (!await tx.client.findUnique({ where: { id: payload.clientId } })) throw new DevisSaisieError('Client introuvable.');
+    const client = await tx.client.findUnique({ where: { id: payload.clientId }, select: { actif: true } });
+    if (!client) throw new DevisSaisieError('Client introuvable.');
+    // Un devis ne passe pas sur un client désactivé (#438) ; il garde celui qu'il avait, même désactivé depuis (choix par
+    // défaut, à confirmer : comme le changement de client d'un chantier).
+    if (!client.actif && payload.clientId !== precedent.clientId) throw new DevisConflitError(REFUS_DEVIS_CLIENT_DESACTIVE);
     // Sans « auTempsPasse » dans le corps, le devis garde son marqueur. Un devis déjà au temps passé
     // garde son pas et son minimum figés (vide pour un devis antérieur au lot « facture au temps
     // passé ») ; celui qui y passe prend les réglages du moment, refusés si le pas est vide ou n'est
@@ -132,6 +144,9 @@ const creerRevision: express.RequestHandler = async (req, res) => { try {
     if (precedent.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être révisé.');
     const versionPlusRecente = await tx.devis.findFirst({ where: { dossierId: precedent.dossierId, version: { gt: precedent.version } }, select: { id: true } });
     if (versionPlusRecente) throw new DevisConflitError('Seule la dernière version du dossier peut être révisée.');
+    // Une révision est un devis nouveau : elle ne naît pas pour un client désactivé (#438 ; choix par défaut, le plus
+    // restrictif, à confirmer).
+    if (!await tx.client.findFirst({ where: { id: precedent.clientId, actif: true }, select: { id: true } })) throw new DevisConflitError(REFUS_DEVIS_CLIENT_DESACTIVE);
     const version = ((await tx.devis.aggregate({ where: { dossierId: precedent.dossierId }, _max: { version: true } }))._max.version ?? 0) + 1;
     return tx.devis.create({ data: {
       dossierId: precedent.dossierId, numero: precedent.numero, version, clientId: precedent.clientId, objet: precedent.objet,
@@ -630,8 +645,11 @@ export function enregistrerRoutesDevis(app: Express): void {
   // TVA française (commun/tva.ts) : un duplicata est une saisie nouvelle ; une ligne copiée d'un autre taux,
   // saisie avant le lot « TVA française », la refuse de même (409), sans consommer de numéro.
   app.post('/api/devis/:id/duplication', requireAuth, requirePermission('devis:write'), async (req, res) => { try {
-    const apercu = await prisma.devis.findUnique({ where: { id: paramId(req) }, select: { id: true, auTempsPasse: true, lignes: { select: { quantite: true, tempsPasse: true, tauxTva: true } } } });
+    const apercu = await prisma.devis.findUnique({ where: { id: paramId(req) }, select: { id: true, auTempsPasse: true, client: { select: { actif: true } }, lignes: { select: { quantite: true, tempsPasse: true, tauxTva: true } } } });
     if (!apercu) return void res.status(404).json({ error: 'Devis introuvable.' });
+    // Un duplicata est un devis nouveau : pas pour un client désactivé (#438 ; choix par défaut, à confirmer), refusé
+    // avant la numérotation pour ne consommer aucun numéro.
+    if (!apercu.client.actif) throw new DevisConflitError(REFUS_DEVIS_CLIENT_DESACTIVE);
     const { tauxAcompteDefaut, pasTempsPasseMinutes, tempsMinimumMinutes } = await getParametres();
     const reglagesDuJour = () => reglagesTempsPasseDeLaSociete({ pasTempsPasseMinutes, tempsMinimumMinutes });
     // Ligne au temps passé copiée : elle doit suivre le minimum et le pas du jour, que la copie fige.

@@ -482,7 +482,7 @@ AD | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalit
 AD | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
 AD | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-AD | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+AD | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 AD | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -803,7 +803,7 @@ AD-COM | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pén
 AD-COM | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
 AD-COM | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD-COM | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-AD-COM | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+AD-COM | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 AD-COM | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD-COM | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD-COM | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -1072,7 +1072,7 @@ AT | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps 
 AT | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AT | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-AT | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+AT | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 AT | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AT | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AT | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -1700,8 +1700,8 @@ CT | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 CT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis | clientId=client-actif | droit devis, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 CT | POST /api/devis | clientId=client-actif | droit devis:write, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-CT | POST /api/devis | clientId=client-desactive | droit devis, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-CT | POST /api/devis | clientId=client-desactive | droit devis:write, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+CT | POST /api/devis | clientId=client-desactive | droit devis, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+CT | POST /api/devis | clientId=client-desactive | droit devis:write, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 CT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -1790,7 +1790,7 @@ CT | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps 
 CT | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-CT | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+CT | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 CT | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -1988,7 +1988,7 @@ CT-N1 | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, cor
 CT-N1 | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT-N1 | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-CT-N1 | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+CT-N1 | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 CT-N1 | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT-N1 | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT-N1 | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2499,7 +2499,7 @@ DIR | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénali
 DIR | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
 DIR | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 DIR | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-DIR | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+DIR | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 DIR | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 DIR | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 DIR | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2688,8 +2688,8 @@ RESP | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 RESP | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis | clientId=client-actif | droit devis, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 RESP | POST /api/devis | clientId=client-actif | droit devis:write, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-RESP | POST /api/devis | clientId=client-desactive | droit devis, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
-RESP | POST /api/devis | clientId=client-desactive | droit devis:write, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
+RESP | POST /api/devis | clientId=client-desactive | droit devis, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+RESP | POST /api/devis | clientId=client-desactive | droit devis:write, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -2780,7 +2780,7 @@ RESP | POST /api/interventions/:id/envois | visite-contrat | droit devis, corps 
 RESP | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-RESP | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+RESP | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 RESP | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2982,7 +2982,7 @@ RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/heures | visite-contrat | 
 RESP-SANS-BRANCHE | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -3277,7 +3277,7 @@ SA | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalit
 SA | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
 SA | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
-SA | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
+SA | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
 SA | POST /api/planning/events | chantierId=chantier-autre | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/events | chantierId=chantier-com | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/events | chantierId=chantier-com-titulaire | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
