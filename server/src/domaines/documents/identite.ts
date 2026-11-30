@@ -29,9 +29,11 @@ export function champsIdentiteManquants(societe: Partial<SocieteLue> | null | un
 }
 
 export class IdentiteEmetteurIncompleteError extends Error {
-  // `avant` complète le message : « d’émettre » une pièce, « d’imprimer un devis »…
+  // `avant` complète le message : « d’émettre » une pièce, « d’imprimer un devis »… L'identité de la société ne se
+  // modifie que par le super administrateur (PUT /api/company, requireSuperAdmin) : le refus le nomme, pour
+  // l'administration et l'assistante technique qui le reçoivent aussi (#518 N1).
   constructor(readonly manquants: string[], avant = 'd’émettre') {
-    super(`Identité de la société incomplète : renseignez ${manquants.join(', ')} dans l’écran Société avant ${avant}.`);
+    super(`Identité de la société incomplète : ${manquants.join(', ')} à renseigner par le super administrateur (écran Société) avant ${avant}.`);
   }
 }
 

@@ -30,7 +30,7 @@ type Trace = {
   facture: { id: string; origine: Origine; motifHorsAffaire: string | null; client: Client;
     chantier: { id: string; nom: string; numeroDevis: string | null; statut: string } | null;
     intervention: { id: string; reference: string; titre: string; chantierId: string | null } | null;
-    contratMaintenance: { id: string; titre: string } | null };
+    contratMaintenance: { id: string; titre: string; dateDebut: string | null; site: { nom: string } | null } | null };
   devis: { id: string; numero: string; objet: string } | null;
   devisAmbigu: boolean;
   interventionsLiees: { id: string; reference: string; titre: string }[];
@@ -63,6 +63,10 @@ type Facture = {
 
 const nouvelleLigne = (): Ligne => ({ designation: '', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '', tauxTva: '20' });
 const formatDate = (date: string) => formatDateOnly(date);
+// Un contrat, sans numéro, se désigne par son titre, son site (omis en son absence) et sa date de début, comme dans sa
+// liste (choix de #450, repris par le panneau d'origine, #452).
+const designationContrat = (contrat: { titre: string; site?: { nom: string } | null; dateDebut?: string | null }) =>
+  [contrat.titre, contrat.site?.nom, contrat.dateDebut ? `début le ${formatDate(contrat.dateDebut)}` : ''].filter(Boolean).join(' — ');
 const avoirsPartiels = (facture: Facture) => (facture.avoirs || []).filter((avoir) => !avoir.estAvoirAnnulation);
 // Iris n'émet pas d'avoir à 0,00 € (réponse de Nelson du 10-11-2026) : une facture à 0,00 € ne reçoit ni avoir partiel ni annulation.
 const factureANulle = (facture: Facture) => facture.type === 'FACTURE' && Number(facture.totalTtc) === 0;
@@ -112,10 +116,11 @@ export default function Factures() {
   const [apercuTempsPasse, setApercuTempsPasse] = useState<ApercuFactureTempsPasse | null>(null);
   const [relectureTempsPasse, setRelectureTempsPasse] = useState(0);
   // Un autre client ou une autre origine écarte l'intervention choisie, qui n'est plus dans la liste.
-  useEffect(() => { setInterventionChoisie(''); }, [clientSelection, origine]);
   // Affaire ou contrat choisi, pour le repère « déjà facturée » (AT-4) ; écarté de même, et à chaque ouverture.
   const [rattachementChoisi, setRattachementChoisi] = useState('');
-  useEffect(() => { setRattachementChoisi(''); }, [clientSelection, origine, ouvert]);
+  // Vidés dans le gestionnaire même (#521 N5) : un effet les viderait après le rendu, qui aurait déjà demandé le repère
+  // avec l'identifiant d'une autre origine ou d'un autre client.
+  const viderRattachements = () => { setInterventionChoisie(''); setRattachementChoisi(''); };
   const origineChoisie = origine === 'INTERVENTION' ? interventionChoisie : origine === 'HORS_AFFAIRE' ? '' : rattachementChoisi;
   const interventionTempsPasse = origine === 'INTERVENTION' && interventions.some((source) => source.id === interventionChoisie && source.auTempsPasse) ? interventionChoisie : '';
   // Fuseau de la société, lu avec la liste : tant qu'il n'est pas connu, les dates d'émission et
@@ -263,6 +268,7 @@ export default function Factures() {
     requeteClients.current += 1;
     setRechercheClient(valeur);
     setClientSelection('');
+    viderRattachements();
     setResultatsClients(valeur.trim() ? [] : null);
     setRechercheEnCours(Boolean(valeur.trim()));
     setErreurRechercheClient('');
@@ -274,7 +280,7 @@ export default function Factures() {
     setClientSelection('');
     chercherClient('');
     setOrigine('HORS_AFFAIRE');
-    setInterventionChoisie('');
+    viderRattachements();
     setLignes([nouvelleLigne()]);
     setOuvert(true);
   };
@@ -363,7 +369,7 @@ export default function Factures() {
         // en suspens, garde sa saisie.
         setFactureAvoir((ouverte) => (ouverte && ouverte.id !== factureId ? ouverte : null));
         // Rejeu : la première demande avait abouti, l'écran nomme l'avoir déjà émis (#247, N5).
-        setSucces(data.dejaEnregistre ? `Avoir ${data.numero} déjà émis : la première demande avait abouti.` : `Avoir ${data.numero || ''} créé et émis.`.trim());
+        setSucces(data.dejaEnregistre ? `Avoir ${data.numero} déjà émis : la première demande avait abouti.` : data.numero ? `Avoir ${data.numero} créé et émis.` : 'Avoir créé et émis.');
         // La liste affichée ne porte pas encore cet avoir : un formulaire rouvert sur cette facture
         // annoncerait la TVA sans lui. Le prochain envoi attend donc une relecture réussie (#236).
         setRelectureRequise(true);
@@ -506,7 +512,7 @@ export default function Factures() {
   const sourceName = (source: Source) => {
     if (source.reference) return `${source.reference} — ${source.titre ?? ''}`;
     if (source.nom) return source.numeroDevis ? `${source.nom} — ${source.numeroDevis}` : source.nom;
-    if (source.titre) return [source.titre, source.site?.nom, source.dateDebut ? `début le ${formatDate(source.dateDebut)}` : ''].filter(Boolean).join(' — ');
+    if (source.titre) return designationContrat({ titre: source.titre, site: source.site, dateDebut: source.dateDebut });
     return source.id;
   };
 
@@ -592,7 +598,7 @@ export default function Factures() {
             <div className="space-y-1">
               <label htmlFor="recherche-client-facture" className="block text-sm font-medium">Rechercher un client</label>
               <input id="recherche-client-facture" type="search" className="form-input w-full" value={rechercheClient} onChange={(e) => chercherClient(e.target.value)} placeholder="Nom commercial, raison sociale ou SIREN" aria-controls="clientId-facture" />
-              <select id="clientId-facture" required name="clientId" aria-label="Client de la facture" className="form-input w-full" value={clientSelection} onChange={(e) => setClientSelection(e.target.value)} disabled={rechercheEnCours || Boolean(erreurRechercheClient)}>
+              <select id="clientId-facture" required name="clientId" aria-label="Client de la facture" className="form-input w-full" value={clientSelection} onChange={(e) => { setClientSelection(e.target.value); viderRattachements(); }} disabled={rechercheEnCours || Boolean(erreurRechercheClient)}>
                 <option value="">Client…</option>
                 {(resultatsClients ?? clients).map((client) => <option key={client.id} value={client.id}>{client.raisonSociale}</option>)}
               </select>
@@ -607,7 +613,7 @@ export default function Factures() {
             <input key={`echeance-${fuseauHoraire ?? ''}`} required name="dateEcheance" disabled={!fuseauHoraire} defaultValue={fuseauHoraire ? companyDateInputValue(fuseauHoraire) : ''} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={fuseauHoraire ? 'Échéance (JJ-MM-AAAA)' : erreurListe ? 'Actualisez la liste' : 'Chargement…'} aria-label="Date d’échéance" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <select name="origine" className="form-input" value={origine} onChange={(e) => setOrigine(e.target.value as Origine)}>
+            <select name="origine" className="form-input" value={origine} onChange={(e) => { setOrigine(e.target.value as Origine); viderRattachements(); }}>
               <option value="HORS_AFFAIRE">Hors affaire — exception motivée</option>
               <option value="CHANTIER">Chantier / affaire</option>
               <option value="INTERVENTION">Intervention SAV</option>
@@ -723,14 +729,14 @@ export default function Factures() {
               <p><strong>Client :</strong> {trace.facture.client.raisonSociale}</p>
               {trace.facture.origine === 'HORS_AFFAIRE' && <p><strong>Motif :</strong> {trace.facture.motifHorsAffaire || 'Motif non renseigné'}</p>}
               {trace.facture.intervention && <p><strong>Intervention d’origine :</strong> {trace.facture.intervention.reference} — {trace.facture.intervention.titre}</p>}
-              {trace.facture.contratMaintenance && <p><strong>Contrat :</strong> {trace.facture.contratMaintenance.titre}</p>}
+              {trace.facture.contratMaintenance && <p><strong>Contrat :</strong> {designationContrat(trace.facture.contratMaintenance)}</p>}
               {trace.facture.chantier ? <p><strong>Affaire :</strong> {trace.facture.chantier.nom}{trace.facture.chantier.numeroDevis && ` — ${trace.facture.chantier.numeroDevis}`} <Link className="text-emerald-700 underline" to={`/chantiers/${trace.facture.chantier.id}`}>Voir l’affaire</Link></p>
                 : <p>Aucune affaire liée.</p>}
-              {trace.devisAmbigu ? <p role="alert"><strong>Devis :</strong> Plusieurs devis correspondent à cette affaire ; aucun lien de devis fiable ne peut être affiché.</p>
+              {trace.devisAmbigu ? <p role="alert"><strong>Devis :</strong> Plusieurs devis correspondent à cette origine ; aucun lien de devis fiable ne peut être affiché.</p>
                 : <p><strong>Devis :</strong> {trace.devis ? `${trace.devis.numero} — ${trace.devis.objet}` : 'Aucun devis lié.'}</p>}
-              <div><strong>Interventions liées à l’affaire :</strong> {trace.interventionsLiees.length ? (
+              {trace.facture.chantier && <div><strong>Interventions liées à l’affaire :</strong> {trace.interventionsLiees.length ? (
                 <ul className="list-disc pl-5">{trace.interventionsLiees.map((item) => <li key={item.id}>{item.reference} — {item.titre}</li>)}</ul>
-              ) : <span> Aucune intervention liée.</span>}</div>
+              ) : <span> Aucune intervention liée.</span>}</div>}
             </div>
           )}
         </section>

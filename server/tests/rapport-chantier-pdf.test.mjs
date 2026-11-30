@@ -36,7 +36,9 @@ const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 // est celui d'IdentiteEmetteurIncompleteError, commun aux autres PDF.
 const REFUS_ADMINISTRATION = 'Accès réservé aux administrateurs';
 const CHANTIER_INTROUVABLE = 'Chantier introuvable';
-const identiteIncomplete = (champs) => `Identité de la société incomplète : renseignez ${champs} dans l’écran Société avant d’imprimer un rapport de chantier.`;
+// Lot « Factures : messages et traçabilité » (C1) : l'identité relève du super administrateur (état d'avant : « renseignez … dans
+// l’écran Société »).
+const identiteIncomplete = (champs) => `Identité de la société incomplète : ${champs} à renseigner par le super administrateur (écran Société) avant d’imprimer un rapport de chantier.`;
 // Le directeur n'en est plus : il a les droits de l'administration (lot « Directeur aligné sur l'administration », décision
 // de Nelson du 24-10-2026, point 14).
 // L'assistante technique (lot « Assistante technique », PR AT-1, cadrage v2.1) y entre : elle lit toutes les affaires, mais

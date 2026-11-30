@@ -26,7 +26,9 @@
 //  - refus de la saisie d'un règlement sur une facture réglée par ses avoirs : 409 « Seule une facture émise non soldée reçoit
 //    un règlement : la facture <numéro> ne le peut pas. » ; le refus « déjà soldée » n'est plus atteint que par une facture émise
 //    à 0,00 € TTC ;
-//  - annulation d'une facture réglée par ses avoirs : 409 « Seule une facture émise peut être annulée. » ;
+//  - annulation d'une facture réglée par ses avoirs : 409 « Seule une facture émise peut être annulée. » jusqu'au lot « Factures :
+//    messages et traçabilité » (#588 ; C2 de son contrôle de mode 1, choix par défaut, à confirmer), puis le refus de sa cause réelle,
+//    « Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité. » ;
 //  - gardes en base (migration 20261110090000_reglee_par_avoirs) : messages exacts, avoir d'annulation et avoir brouillon qui ne
 //    soldent rien, facture à 0,00 € sans règlement ni avoir émis jamais « réglée », refus au COMMIT d'un avoir écrit directement qui
 //    solde une facture « émise », sauf si la même transaction la passe « réglée » après lui. Un avoir émis à 0,00 € n'existe plus
@@ -63,8 +65,8 @@ const ROLE_AT = 'ASSISTANTE_TECHNIQUE';
 const REFUS = {
   reglementStatut: (numero) => `Seule une facture émise non soldée reçoit un règlement : la facture ${numero} ne le peut pas.`,
   dejaSoldee: (numero) => `La facture ${numero} est déjà soldée (reste dû 0,00 €) : elle ne reçoit plus de règlement.`,
-  nonAnnulable: 'Seule une facture émise peut être annulée.',
-  // Ancien refus d'une facture créditée (lecture écartée par le critère 8).
+  // Refus d'une facture créditée par ses avoirs partiels : depuis le lot « Factures : messages et traçabilité » (C2), aussi celui
+  // d'une facture réglée par ses avoirs, cause réelle du refus.
   avoirsPartiels: 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.',
   plafondTotal: 'Cet avoir dépasse le montant total restant à créditer sur la facture d’origine.',
   administration: 'Accès réservé aux administrateurs',
@@ -520,8 +522,10 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Critère 5 : la saisie d'un règlement sur une facture réglée par ses avoirs est refusée par le contrôle de statut.
-    // Critère 8 : son annulation répond 409 « Seule une facture émise peut être annulée. », sans écriture ni numéro d'avoir.
-    test('critères 5 et 8 : sur une facture réglée par ses avoirs, règlement refusé (409 « Seule une facture émise non soldée reçoit un règlement : la facture … ne le peut pas. ») et annulation refusée (409 « Seule une facture émise peut être annulée. »), par l’administration et par l’assistante technique, sans écriture ni numéro consommé', async () => {
+    // Critère 8 : son annulation est refusée (409), sans écriture ni numéro d'avoir. Depuis le lot « Factures : messages et
+    // traçabilité » (#588, C2 de son contrôle de mode 1 : « réglée : message de la cause réelle, avoirs partiels d'abord »), le
+    // refus est celui des avoirs partiels.
+    test('critères 5 et 8 : sur une facture réglée par ses avoirs, règlement refusé (409 « Seule une facture émise non soldée reçoit un règlement : la facture … ne le peut pas. ») et annulation refusée (409 « Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité. », cause réelle), par l’administration et par l’assistante technique, sans écriture ni numéro consommé', async () => {
       const facture = await factureEmise(par('AD'), 'critères 5 et 8', LIGNES_CENT);
       await avoirCree(facture.id, AVOIR_TOTAL_CENT, par('AD'));
       const sienne = await factureEmise(par('AT'), 'critères 5 et 8 assistante', LIGNES_CENT);
@@ -532,10 +536,11 @@ if (!TEST_DATABASE_URL) {
       // Critère 5 : lecture écartée, le refus « déjà soldée » d'avant le lot.
       await refuse(() => reglement(facture.id, 10), 409, REFUS.reglementStatut(facture.numero), 'règlement sur une facture réglée par ses avoirs');
       await refuse(() => reglement(sienne.id, 10), 409, REFUS.reglementStatut(sienne.numero), 'règlement sur sa facture réglée par ses avoirs');
-      // Critère 8 : lecture écartée, l'ancien refus des avoirs partiels.
-      await refuse(() => appeler('post', `/factures/${facture.id}/annuler`, {}, par('AD')), 409, REFUS.nonAnnulable, 'annulation par l’administration');
-      await refuse(() => appeler('post', `/factures/${facture.id}/annuler`, {}, par('DIR')), 409, REFUS.nonAnnulable, 'annulation par le directeur');
-      await refuse(() => appeler('post', `/factures/${sienne.id}/annuler`, {}, par('AT')), 409, REFUS.nonAnnulable, 'annulation par l’assistante technique');
+      // Critère 8 : lecture écartée, « Seule une facture émise peut être annulée. » (refus du statut d'avant le lot « Factures :
+      // messages et traçabilité », qui ne disait pas pourquoi).
+      await refuse(() => appeler('post', `/factures/${facture.id}/annuler`, {}, par('AD')), 409, REFUS.avoirsPartiels, 'annulation par l’administration');
+      await refuse(() => appeler('post', `/factures/${facture.id}/annuler`, {}, par('DIR')), 409, REFUS.avoirsPartiels, 'annulation par le directeur');
+      await refuse(() => appeler('post', `/factures/${sienne.id}/annuler`, {}, par('AT')), 409, REFUS.avoirsPartiels, 'annulation par l’assistante technique');
       assert.equal(await sequence(), avant, 'aucun numéro d’avoir consommé');
       // Elle ne saisit pas de règlement pour autant (inchangé).
       await refuse(() => appeler('post', '/reglements', { clientId: client.id, dateReglement: jour().fr, montant: 10, moyen: 'VIREMENT', affectations: [{ factureId: sienne.id, montant: 10 }] }, par('AT')), 403, REFUS.administration, 'règlement par l’assistante technique');

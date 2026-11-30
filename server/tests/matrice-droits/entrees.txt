@@ -1256,12 +1256,12 @@ AD | POST /api/devis/:id/signature | devis-converti | défaut | 400
 AD | POST /api/devis/:id/signature | devis-signe | défaut | 400
 AD | POST /api/devis/:id/signature | inexistant | défaut | 400
 AD | POST /api/factures | — | défaut | 400
-AD | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Seule une facture émise peut être annulée. »
-AD | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Seule une facture émise peut être annulée. »
-AD | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-AD | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
-AD | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-AD | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
+AD | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
+AD | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
+AD | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+AD | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
+AD | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+AD | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 AD | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
 AD | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 AD | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
@@ -1992,12 +1992,12 @@ AD-COM | POST /api/devis/:id/signature | devis-converti | défaut | 400
 AD-COM | POST /api/devis/:id/signature | devis-signe | défaut | 400
 AD-COM | POST /api/devis/:id/signature | inexistant | défaut | 400
 AD-COM | POST /api/factures | — | défaut | 400
-AD-COM | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Seule une facture émise peut être annulée. »
-AD-COM | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Seule une facture émise peut être annulée. »
-AD-COM | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-AD-COM | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
-AD-COM | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-AD-COM | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
+AD-COM | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
+AD-COM | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
+AD-COM | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+AD-COM | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
+AD-COM | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+AD-COM | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 AD-COM | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
 AD-COM | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 AD-COM | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
@@ -2934,9 +2934,9 @@ AT | POST /api/devis/:id/signature | devis-signe | défaut | 400
 AT | POST /api/devis/:id/signature | inexistant | défaut | 400
 AT | POST /api/factures | — | défaut | 400
 AT | POST /api/factures/:id/annuler | avoir-emis | défaut | 404 « Facture introuvable. »
-AT | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Seule une facture émise peut être annulée. »
-AT | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-AT | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
+AT | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
+AT | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+AT | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 AT | POST /api/factures/:id/annuler | facture-brouillon | défaut | 404 « Facture introuvable. »
 AT | POST /api/factures/:id/annuler | facture-emise | défaut | 404 « Facture introuvable. »
 AT | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
@@ -8290,12 +8290,12 @@ DIR | POST /api/devis/:id/signature | devis-converti | défaut | 400
 DIR | POST /api/devis/:id/signature | devis-signe | défaut | 400
 DIR | POST /api/devis/:id/signature | inexistant | défaut | 400
 DIR | POST /api/factures | — | défaut | 400
-DIR | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Seule une facture émise peut être annulée. »
-DIR | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Seule une facture émise peut être annulée. »
-DIR | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-DIR | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
-DIR | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-DIR | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
+DIR | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
+DIR | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
+DIR | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+DIR | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
+DIR | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+DIR | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 DIR | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
 DIR | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 DIR | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
@@ -10707,12 +10707,12 @@ SA | POST /api/devis/:id/signature | devis-converti | défaut | 400
 SA | POST /api/devis/:id/signature | devis-signe | défaut | 400
 SA | POST /api/devis/:id/signature | inexistant | défaut | 400
 SA | POST /api/factures | — | défaut | 400
-SA | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Seule une facture émise peut être annulée. »
-SA | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Seule une facture émise peut être annulée. »
-SA | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-SA | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
-SA | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Seule une facture émise peut être annulée. »
-SA | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »
+SA | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
+SA | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
+SA | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+SA | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
+SA | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
+SA | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 SA | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
 SA | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 SA | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400

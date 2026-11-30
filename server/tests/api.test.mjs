@@ -11803,7 +11803,10 @@ if (!TEST_DATABASE_URL) {
       const avant = await prisma.sequenceFacture.findUniqueOrThrow({ where: { annee: 2026 } });
       const refus = await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`);
       assert.equal(refus.status, 409, JSON.stringify(refus.body));
-      assert.match(refus.body.error, /TVA:5\.5/);
+      // Lot « Factures : messages et traçabilité » (#588, #518 N1) : la clé écrite par son libellé, taux à la virgule, et le
+      // renvoi à l'administration (lectures écartées : « TVA:5.5 », la clé brute d'avant le lot ; « TVA 5.5 % », au point).
+      // Les autres règles sont posées par le test précédent : seule la TVA à 5,5 % manque.
+      assert.equal(refus.body.error, 'Paramétrage comptable incomplet (TVA 5,5 %) : l’administration doit le compléter (écran Plan comptable) avant d’émettre.');
       assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: brouillon.body.id } })).numero, null);
       assert.deepEqual(await prisma.sequenceFacture.findUniqueOrThrow({ where: { annee: 2026 } }), avant);
     });
@@ -11818,7 +11821,9 @@ if (!TEST_DATABASE_URL) {
         assert.equal(brouillon.status, 201, JSON.stringify(brouillon.body));
         const refus = await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`);
         assert.equal(refus.status, 409, JSON.stringify(refus.body));
-        assert.match(refus.body.error, /VENTE_ARTICLE/);
+        // Lot « Factures : messages et traçabilité » (#588, #518 N1) : la règle manquante nommée par son libellé de l'écran Plan
+        // comptable (lecture écartée : « VENTE_ARTICLE », clé brute d'avant le lot), avec le renvoi à l'administration.
+        assert.equal(refus.body.error, 'Paramétrage comptable incomplet (Ventes d’articles) : l’administration doit le compléter (écran Plan comptable) avant d’émettre.');
         assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: brouillon.body.id } })).numero, null);
       } finally {
         await regleFixture(regle.cle, regle.compteId ?? regle.journal);
@@ -11913,7 +11918,9 @@ if (!TEST_DATABASE_URL) {
       const numeroAvantRefus = await prisma.sequenceAvoir.findFirst({ orderBy: { annee: 'desc' } });
       const avoirNatureAbsente = await request(app).post(`/api/factures/${premier.body.id}/avoirs`).set('Authorization', `Bearer ${session}`).send({ lignes: [{ designation: 'TEST article absent de la source', nature: 'ARTICLE', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }] });
       assert.equal(avoirNatureAbsente.status, 409, JSON.stringify(avoirNatureAbsente.body));
-      assert.match(avoirNatureAbsente.body.error, /nature ou un taux absent de la facture d’origine.*VENTE_ARTICLE/i);
+      // #588 : la nature absente nommée par le libellé de l'écran Plan comptable (lecture écartée : « VENTE_ARTICLE », clé brute
+      // d'avant le lot « Factures : messages et traçabilité ») ; sans renvoi à l'administration (l'utilisateur corrige sa ligne).
+      assert.equal(avoirNatureAbsente.body.error, 'L’avoir crédite une nature ou un taux absent de la facture d’origine (Ventes d’articles).');
       assert.doesNotMatch(avoirNatureAbsente.body.error, /paramétrage comptable incomplet/i);
       assert.equal(await prisma.facture.count({ where: { factureOrigineId: premier.body.id } }), 0);
       assert.deepEqual(await prisma.sequenceAvoir.findFirst({ orderBy: { annee: 'desc' } }), numeroAvantRefus);
@@ -12808,7 +12815,9 @@ if (!TEST_DATABASE_URL) {
       }
       const refusAnnulation = await request(app).post(`/api/factures/${annulee.id}/annuler`).set('Authorization', `Bearer ${session}`);
       assert.equal(refusAnnulation.status, 409, JSON.stringify(refusAnnulation.body));
-      assert.match(refusAnnulation.body.error, /émise/i);
+      // Lot « Factures : messages et traçabilité » (#588, C2 de son contrôle de mode 1) : le refus propre au statut (état d'avant :
+      // « Seule une facture émise peut être annulée. »).
+      assert.equal(refusAnnulation.body.error, 'Cette facture est déjà annulée.');
       const documentReglee = await request(app).get(`/api/factures/${reglee.id}/document.pdf`).set('Authorization', `Bearer ${session}`);
       const documentAnnulee = await request(app).get(`/api/factures/${annulee.id}/document.pdf`).set('Authorization', `Bearer ${session}`);
       assert.equal(documentReglee.status, 200, documentReglee.text);
@@ -13169,7 +13178,10 @@ if (!TEST_DATABASE_URL) {
         const tva = prerequis.body.controles.find((controle) => controle.cle === 'TVA');
         assert.equal(tva.pret, false);
         assert.equal(tva.bloquant, true);
-        assert.match(tva.detail, /5\.5 %/);
+        // Lot « Factures : messages et traçabilité » (#588) : le taux à la virgule (lecture écartée : « 5.5 % », état d'avant le
+        // lot). D'autres taux déjà facturés sans compte peuvent précéder ou suivre dans la liste (base partagée).
+        assert.match(tva.detail, /^Aucun compte TVA pour (?:\d+(?:,\d+)? %, )*5,5 %(?:, \d+(?:,\d+)? %)* — ce taux a déjà été facturé ; l’émission d’une nouvelle facture à ce taux sera refusée \(l’export historique reste disponible\)\.$/);
+        assert.doesNotMatch(tva.detail, /\d\.\d/);
       } finally {
         const avoir = await prisma.facture.findFirst({ where: { factureOrigineId: emission.body.id }, select: { id: true } });
         if (avoir) {
@@ -15907,7 +15919,7 @@ if (!TEST_DATABASE_URL) {
         await prisma.companySettings.update({ where: { id: 'singleton' }, data: { ville: '  ' } });
         const refus = await emettre(brouillon.id);
         assert.equal(refus.status, 409, JSON.stringify(refus.body));
-        assert.match(refus.body.error, /Identité de la société incomplète : renseignez SIRET, ville dans l’écran Société avant d’émettre\./);
+        assert.match(refus.body.error, /Identité de la société incomplète : SIRET, ville à renseigner par le super administrateur \(écran Société\) avant d’émettre\./);
         const relue = await prisma.facture.findUniqueOrThrow({ where: { id: brouillon.id } });
         assert.equal(relue.statut, 'BROUILLON'); assert.equal(relue.numero, null); assert.equal(relue.identiteEmetteurId, null);
         assert.deepEqual(await prisma.sequenceFacture.findUnique({ where: { annee } }), sequenceAvant);
@@ -16045,7 +16057,7 @@ if (!TEST_DATABASE_URL) {
         const avoirsAvant = await prisma.facture.count({ where: { type: 'AVOIR' } });
         const refusTotal = await request(app).post(`/api/factures/${aAnnuler.id}/annuler`).set(admin());
         assert.equal(refusTotal.status, 409, JSON.stringify(refusTotal.body));
-        assert.match(refusTotal.body.error, /renseignez adresse/);
+        assert.match(refusTotal.body.error, /: adresse à renseigner par le super administrateur \(écran Société\)/);
         assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: aAnnuler.id } })).statut, 'EMISE');
         const refusPartiel = await request(app).post(`/api/factures/${aAnnuler.id}/avoirs`).set(admin()).send({ lignes: [{ designation: 'TEST Refus', quantite: 1, prixUnitaireHt: 1, tauxTva: 20 }] });
         assert.equal(refusPartiel.status, 409, JSON.stringify(refusPartiel.body));
@@ -16558,12 +16570,12 @@ if (!TEST_DATABASE_URL) {
         await definirSociete({ siret: '', ville: '' });
         const pdf = await pdfDevis(devis.id);
         assert.equal(pdf.status, 409);
-        assert.match(JSON.parse(pdf.body.toString()).error, /^Identité de la société incomplète : renseignez SIRET, ville dans l’écran Société avant d’imprimer un devis\.$/);
+        assert.match(JSON.parse(pdf.body.toString()).error, /^Identité de la société incomplète : SIRET, ville à renseigner par le super administrateur \(écran Société\) avant d’imprimer un devis\.$/);
         // Audit n° 18 : un devis introuvable reste introuvable (404), même sans identité complète.
         assert.equal((await pdfDevis(randomUUID())).status, 404);
         const signature = await signer(devis.id);
         assert.equal(signature.status, 409, JSON.stringify(signature.body));
-        assert.match(signature.body.error, /^Identité de la société incomplète : renseignez SIRET, ville dans l’écran Société avant d’enregistrer la signature d’un devis\.$/);
+        assert.match(signature.body.error, /^Identité de la société incomplète : SIRET, ville à renseigner par le super administrateur \(écran Société\) avant d’enregistrer la signature d’un devis\.$/);
         const relu = await prisma.devis.findUniqueOrThrow({ where: { id: devis.id }, include: { signature: true } });
         assert.equal(relu.statut, 'BROUILLON'); assert.equal(relu.signature, null);
       } finally {
@@ -18031,10 +18043,10 @@ if (!TEST_DATABASE_URL) {
         await definirSociete({ siret: '' });
         const signature = await signer(devis.id);
         assert.equal(signature.status, 409, JSON.stringify(signature.body));
-        assert.equal(signature.body.error, 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’enregistrer la signature d’un devis.');
+        assert.equal(signature.body.error, 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’enregistrer la signature d’un devis.');
         const emission = await emettre(brouillon.id);
         assert.equal(emission.status, 409, JSON.stringify(emission.body));
-        assert.equal(emission.body.error, 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’émettre.');
+        assert.equal(emission.body.error, 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’émettre.');
       } finally {
         await definirSociete(SOCIETE);
       }
@@ -18456,7 +18468,7 @@ if (!TEST_DATABASE_URL) {
       const facture = await creerEmise(client.id, 'TEST Facture envoyée sans identité');
       try {
         await definirSociete({ siret: '', ville: '' });
-        const message = 'Identité de la société incomplète : renseignez SIRET, ville dans l’écran Société avant d’envoyer un devis.';
+        const message = 'Identité de la société incomplète : SIRET, ville à renseigner par le super administrateur (écran Société) avant d’envoyer un devis.';
         const lu = await lire(`devis/${nonSigne.id}`);
         assert.equal(lu.status, 409); assert.equal(lu.body.error, message);
         const envoi = await envoyer(`devis/${nonSigne.id}`, 'client@envoi.test');
@@ -24274,10 +24286,11 @@ if (!TEST_DATABASE_URL) {
       for (const refus of [await apercu(intervention.id), await creerFacture(intervention.id, { totalHtAttendu: 55.5 })]) {
         assert.deepEqual([refus.status, refus.body.error], [409, message]);
       }
-      // Tant que le règlement n'est pas contre-passé, l'annulation totale est refusée (réglée, la facture n'est plus
-      // « émise »), sans avoir.
+      // Tant que le règlement n'est pas contre-passé, l'annulation totale est refusée, sans avoir. Depuis le lot « Factures :
+      // messages et traçabilité » (#588, C2 de son contrôle de mode 1), une facture réglée reçoit le refus de sa cause réelle, le
+      // règlement reçu (état d'avant : « Seule une facture émise peut être annulée. »).
       const refusee = await request(app).post(`/api/factures/${creee.body.id}/annuler`).set(admin);
-      assert.deepEqual([refusee.status, refusee.body.error], [409, 'Seule une facture émise peut être annulée.']);
+      assert.deepEqual([refusee.status, refusee.body.error], [409, 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.']);
       assert.equal(await prisma.facture.count({ where: { factureOrigineId: creee.body.id } }), 0);
       assert.equal(await statut(), 'REGLEE');
       // Le règlement saisi par erreur se contre-passe : la facture redevient émise, toujours unique.
@@ -30071,9 +30084,15 @@ if (!TEST_DATABASE_URL) {
       // Témoins de l'ordre : l'administration reçoit le 409 sur les mêmes pièces.
       const admin = jeton('admin');
       assert.deepEqual([(await envoyer('post', `/api/factures/${emiseAdmin.id}/emettre`, admin, {})).body.error], ['Seul un brouillon peut être émis.']);
-      for (const id of [brouillonAdmin.id, avoirAdmin.body.id]) {
-        assert.deepEqual([(await envoyer('post', `/api/factures/${id}/annuler`, admin, {})).body.error], ['Seule une facture émise peut être annulée.'], id);
-        assert.deepEqual([(await envoyer('post', `/api/factures/${id}/avoirs`, admin, { lignes: [ligne('témoin', 1, 1, 20)] })).body.error], ['Seule une facture émise ou réglée peut recevoir un avoir partiel.'], id);
+      // Lot « Factures : messages et traçabilité » (#588, C2 et C3 de son contrôle de mode 1, choix par défaut, à confirmer) : un
+      // refus propre au statut (états d'avant : « Seule une facture émise peut être annulée. » et « Seule une facture émise ou
+      // réglée peut recevoir un avoir partiel. », pour le brouillon comme pour l'avoir).
+      for (const [id, annulation, avoirPartiel] of [
+        [brouillonAdmin.id, 'Un brouillon n’est pas numéroté : il ne s’annule pas.', 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.'],
+        [avoirAdmin.body.id, 'Un avoir ne s’annule pas.', 'Un avoir ne reçoit pas d’avoir partiel : l’avoir se fait sur la facture d’origine.'],
+      ]) {
+        assert.deepEqual([(await envoyer('post', `/api/factures/${id}/annuler`, admin, {})).body.error], [annulation], id);
+        assert.deepEqual([(await envoyer('post', `/api/factures/${id}/avoirs`, admin, { lignes: [ligne('témoin', 1, 1, 20)] })).body.error], [avoirPartiel], id);
       }
       assert.equal(await etatFactures(), avant, 'les refus de l’administration n’écrivent pas non plus');
       for (const chemin of ['document.pdf', 'envois']) assert.equal((await lire(`/api/factures/${brouillonAdmin.id}/${chemin}`, admin)).status, 409, chemin);
@@ -32210,6 +32229,498 @@ if (!TEST_DATABASE_URL) {
       assert.equal(res.status, 201, JSON.stringify(res.body));
       assert.equal(res.body.coutMaterielPrevu, 9999999999.99);
       assert.deepEqual(await chantierEnBase(res.body.id), ['9999999999.99', '101', '101', '0', '0']);
+    });
+  });
+
+  // Lot « Factures : messages et traçabilité » (suivis #588, #518, #452, #521 N5, #258 point 2 ; cadrage du 30-11-2026 et ses
+  // amendements après le contrôle de cohérence de mode 1 ; ordre de Nelson du 30-11-2026, « 4. Traite les issu deja ouvert »).
+  // Micro-arbitrages d'affichage (règle 5, choix par défaut, à confirmer), testés tels qu'écrits :
+  //  - taux écrits à la virgule (`tauxFr` de commun/tva.ts) et clés comptables nommées par les libellés de l'écran Plan comptable
+  //    (« Compte client », « Ventes de prestations », « Ventes d’articles », « Journal des ventes », « TVA 5,5 % ») ; les clés
+  //    stockées (`EcritureFacture.cle`, `TVA:5.5`) ne changent pas (N2) ;
+  //  - refus réservés à l'administration nommés par une formulation valable pour tous les comptes (#518 N1) : mentions légales,
+  //    paramétrage comptable à l'émission, contre-passation d'un règlement ; identité de la société nommée au super
+  //    administrateur (C1) ;
+  //  - un refus propre à chaque statut pour l'annulation (C2 ; ordre : 404 de périmètre, statut, avoirs partiels, règlement reçu)
+  //    et pour l'avoir partiel (C3) ;
+  //  - traçabilité (#452, N5, N8) : contrat désigné par son titre, son site et sa date de début ; devis d'origine lu par
+  //    DevisConversion pour un contrat (cible CONTRAT) ou une intervention sans affaire (cible INTERVENTION), même sans affaire,
+  //    toujours un devis du client de la facture ; l'affaire reste prioritaire ; ni les visites d'un contrat issu d'un devis, ni
+  //    une intervention rattachée à une affaire n'héritent d'un autre devis ; droits de lecture inchangés.
+  // Aucun montant calculé ne change : les montants de ce bloc ne servent qu'à fabriquer les pièces, et chaque refus est relu sans
+  // écriture ni numéro consommé.
+  describe('Factures : messages et traçabilité (#588, #518, #452) : taux à la virgule et clés comptables par leur libellé, refus réservés à l’administration nommés, refus de l’annulation et de l’avoir partiel propres à chaque statut, devis d’origine d’un contrat ou d’une intervention sans affaire, lu par les seuls comptes qui lisent la facture', () => {
+    const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+    const ROLE_AT = 'ASSISTANTE_TECHNIQUE';
+    // Messages exacts du code (consigne de Claude Code du 30-11-2026, « Messages exacts, tels que codés »), apostrophes typographiques.
+    const MSG = {
+      introuvable: 'Facture introuvable.',
+      gestion: 'Accès réservé à l’administration et à l’assistante technique.',
+      // C2 : annulation.
+      annulerAvoir: 'Un avoir ne s’annule pas.',
+      annulerBrouillon: 'Un brouillon n’est pas numéroté : il ne s’annule pas.',
+      annulerAnnulee: 'Cette facture est déjà annulée.',
+      avoirsPartiels: 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.',
+      reglementRecu: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.',
+      // C3 : avoir partiel.
+      avoirSurAvoir: 'Un avoir ne reçoit pas d’avoir partiel : l’avoir se fait sur la facture d’origine.',
+      avoirSurBrouillon: 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.',
+      avoirSurAnnulee: 'Cette facture est annulée par son avoir total : elle ne reçoit plus d’avoir partiel.',
+      // #518 N1 : refus réservés à l'administration, formulation commune à tous les comptes.
+      mentions: 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.',
+      parametrage: (libelles) => `Paramétrage comptable incomplet (${libelles}) : l’administration doit le compléter (écran Plan comptable) avant d’émettre.`,
+      natureAbsente: (libelles) => `L’avoir crédite une nature ou un taux absent de la facture d’origine (${libelles}).`,
+      // C1 : identité de la société, réservée au super administrateur (PUT /api/company, requireSuperAdmin).
+      identite: (champs, avant) => `Identité de la société incomplète : ${champs} à renseigner par le super administrateur (écran Société) avant ${avant}.`,
+      // Prérequis de la facturation : seul le début change (taux à la virgule).
+      tvaPrerequis: (taux) => `Aucun compte TVA pour ${taux} — ce taux a déjà été facturé ; l’émission d’une nouvelle facture à ce taux sera refusée (l’export historique reste disponible).`,
+    };
+    let sa = {};
+    const comptes = {};
+    let client = null;
+    let autreClient = null;
+    let site = null;
+    const jeton = (cle) => ({ Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    // Le corps est calculé avant la requête (cf. les autres blocs) : request(app) ouvre un serveur éphémère.
+    const envoyer = (methode, chemin, auth, corps) => request(app)[methode](chemin).set(auth).send(corps);
+    const lire = (chemin, auth) => request(app).get(chemin).set(auth);
+    const ok = async (reponse, statut = 200) => {
+      const res = await reponse;
+      assert.equal(res.status, statut, `${res.req?.method} ${res.req?.path} : ${res.status} ${JSON.stringify(res.body)}`);
+      return res.body;
+    };
+    const jourIso = async () => jourCivilEntreprise(new Date(), (await prisma.companySettings.findUnique({ where: { id: 'singleton' } }))?.fuseauHoraire || 'Europe/Paris');
+    const aujourdhui = async () => (await jourIso()).split('-').reverse().join('-');
+    const ligne = (designation, quantite, prixUnitaireHt, tauxTva, nature = 'PRESTATION') => ({ designation: `TEST messages ${designation}`, nature, quantite, prixUnitaireHt, tauxTva });
+    // Prérequis comptables de l'émission, posés s'ils manquent (même procédé que les blocs AT-2b et AT-3), TVA à 5,5 % et 10 %
+    // comprises.
+    const compteFixture = async (code, nature) => (await prisma.compteComptable.upsert({ where: { code }, create: { code, nature, libelle: `TEST ${code}` }, update: { actif: true } })).id;
+    const assurerFacturation = async () => {
+      const regles = await prisma.regleComptable.findMany({ include: { compte: true } });
+      for (const [cle, code, nature] of [['CLIENT', '411588', 'ACTIF'], ['VENTE_PRESTATION', '706588', 'PRODUIT'], ['VENTE_ARTICLE', '707588', 'PRODUIT']]) {
+        const actuelle = regles.find((r) => r.cle === cle);
+        if (!actuelle?.compte?.actif || actuelle.compte.nature !== nature) await regleFixture(cle, await compteFixture(code, nature));
+      }
+      if (!regles.find((r) => r.cle === 'JOURNAL_VENTES')?.journal) await regleFixture('JOURNAL_VENTES', 'VTE');
+      for (const taux of [20, 10, 5.5]) {
+        const tva = await prisma.regleTvaComptable.findUnique({ where: { taux }, include: { compte: true } });
+        if (!tva?.compte?.actif || tva.compte.nature !== 'TVA') await tvaFixture(taux, await compteFixture('445588', 'TVA'));
+      }
+    };
+    const creerClient = async (raisonSociale) => {
+      const cree = await ok(envoyer('post', '/api/clients', sa, { raisonSociale, siren: await sirenLibre() }), 201);
+      await ok(envoyer('post', `/api/clients/${cree.id}/sites`, sa, { nom: `TEST Facturation ${raisonSociale}`, adresse: '9 rue des Messages', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
+      return cree;
+    };
+    const brouillon = async (auth, motif, lignes = [ligne('ligne simple', 1, 100, 20)], extra = {}) => {
+      const jour = await aujourdhui();
+      return ok(envoyer('post', '/api/factures', auth, { clientId: client.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST messages ${motif} ${suffixe}`, dateEmission: jour, dateEcheance: jour, lignes, ...extra }), 201);
+    };
+    const emettre = (id, auth) => ok(envoyer('post', `/api/factures/${id}/emettre`, auth, {}));
+    const factureEmise = async (auth, motif, lignes) => emettre((await brouillon(auth, motif, lignes)).id, auth);
+    const avoirPartiel = (id, auth, lignes = [ligne('avoir', 1, 10, 20)]) => ok(envoyer('post', `/api/factures/${id}/avoirs`, auth, { lignes }), 201);
+    const annuler = (id, auth) => envoyer('post', `/api/factures/${id}/annuler`, auth, {});
+    const regler = async (id, montant) => ok(envoyer('post', '/api/reglements', jeton('admin'), { clientId: client.id, dateReglement: await aujourdhui(), montant, moyen: 'VIREMENT', affectations: [{ factureId: id, montant }] }), 201);
+    const statutEnBase = async (id) => (await prisma.facture.findUniqueOrThrow({ where: { id } })).statut;
+    // Instantané des tables que l'émission, l'annulation et l'avoir partiel écrivent : un refus n'y écrit rien. Ce fichier est seul
+    // sur la base partagée (les autres fichiers créent la leur) et ses tests se suivent : l'instantané peut être global.
+    const etatFactures = async () => JSON.stringify([
+      await prisma.facture.findMany({ orderBy: { id: 'asc' }, select: { id: true, statut: true, numero: true, totalTtc: true, updatedAt: true, identiteEmetteurId: true } }),
+      await prisma.factureLigne.count(), await prisma.factureVentilationTva.count(), await prisma.ecritureFacture.count(), await prisma.journalFacture.count(),
+      await prisma.affectationReglement.count(), await prisma.sequenceFacture.findMany({ orderBy: { annee: 'asc' } }), await prisma.sequenceAvoir.findMany({ orderBy: { annee: 'asc' } }),
+      await prisma.identiteEmetteur.count(),
+    ]);
+    // Un refus : statut et message exacts, aucune écriture.
+    const refuse = async (appel, statut, message, quoi) => {
+      const avant = await etatFactures();
+      const res = await appel();
+      assert.deepEqual([res.status, res.body], [statut, { error: message }], quoi);
+      assert.equal(await etatFactures(), avant, `${quoi} : rien n’est écrit`);
+    };
+    // Devis signé du client, prêt à convertir.
+    const devisSigne = async (objet, clientDevis = client) => {
+      const cree = await ok(envoyer('post', '/api/devis', sa, { clientId: clientDevis.id, objet: `TEST messages ${objet} ${suffixe}`, lignes: [{ designation: 'TEST Pose', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] }), 201);
+      await ok(envoyer('post', `/api/devis/${cree.id}/signature`, sa, { signataire: 'TEST Signataire messages', confirme: true }), 201);
+      return cree;
+    };
+    const convertir = (devisId, corps) => ok(envoyer('post', `/api/devis/${devisId}/convertir`, sa, corps), 201);
+    const contratCorps = (titre, dateDebut, siteId) => ({ titre: `TEST messages ${titre} ${suffixe}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut, ...(siteId ? { siteId } : {}) });
+    // Devis écrit en base (dossier propre), pour une conversion qu'aucune route n'écrirait : autre client, ou seconde conversion vers
+    // la même cible (même procédé que les tests #105).
+    const devisEnBase = async (clientDevis, numero) => prisma.devis.create({ data: { dossierId: `TEST-588-${numero}-${suffixe}`, numero: `TEST-D-588-${numero}-${suffixe}`, version: 1, clientId: clientDevis.id, objet: `TEST devis ${numero}`, totalHt: 100, totalTva: 20, totalTtc: 120 } });
+    const conversionEnBase = async (devis, cibleType, cibleId) => prisma.devisConversion.create({ data: { devisId: devis.id, dossierId: devis.dossierId, cibleType, cibleId } });
+    const factureDe = async (auth, origine, rattachement, clientFacture = client) => {
+      const jour = await aujourdhui();
+      return ok(envoyer('post', '/api/factures', auth, { clientId: clientFacture.id, origine, ...rattachement, dateEmission: jour, dateEcheance: jour, lignes: [ligne(`origine ${origine}`, 1, 10, 20)] }), 201);
+    };
+    const trace = async (id, auth = sa) => ok(lire(`/api/factures/${id}/tracabilite`, auth));
+    // Seules les clés de premier niveau d'avant le lot (N5) : la traçabilité ne gagne aucune clé.
+    const CLES_TRACE = ['devis', 'devisAmbigu', 'facture', 'interventionsLiees'];
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200);
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      for (const [cle, role] of [
+        ['admin', 'ADMIN'], ['directeur', 'DIRECTEUR'], ['assistante', ROLE_AT], ['assistanteBis', ROLE_AT], ['conducteur', 'CONDUCTEUR_TRAVAUX'],
+        ['responsable', 'RESPONSABLE'], ['technicien', 'TECHNICIEN'], ['commercial', 'COMMERCIAL'], ['directeurCommercial', 'DIRECTEUR_COMMERCIAL'],
+        ['assistanteCommerciale', 'ASSISTANTE_COMMERCIALE'], ['comptable', 'COMPTABLE'],
+      ]) {
+        const email = `factures-messages.${cle.toLowerCase()}@iris.test`;
+        comptes[cle] = await prisma.user.upsert({ where: { email }, update: { role, actif: true, permissions: [], estCommercial: false, accesFinance: false, responsableHierarchiqueId: null }, create: { email, name: `TEST Factures messages ${cle}`, role } });
+      }
+      await assurerFacturation();
+      client = await creerClient(`TEST Client messages ${suffixe}`);
+      autreClient = await creerClient(`TEST Autre client messages ${suffixe}`);
+      site = await ok(envoyer('post', `/api/clients/${client.id}/sites`, sa, { nom: `TEST Bâtiment B ${suffixe}`, adresse: '2 rue du Site', codePostal: '14100', ville: 'Lisieux' }), 201);
+    });
+
+    // --- #588 et #518 N1 : imputation comptable ---
+
+    // Cadrage, périmètre 1 et 2 ; amendements, « Refus réservés à l'administration » et « Libellés des clés » ; consigne de Claude Code :
+    // ordre d'aujourd'hui, journal des ventes d'abord, puis le compte client, les ventes de prestations, les ventes d'articles, puis les
+    // TVA dans l'ordre des écritures (ventilation par taux croissant). Le brouillon porte ses lignes à 10 % puis à 5,5 % : l'ordre des
+    // lignes donnerait « TVA 10 %, TVA 5,5 % ». La TVA à 20 % garde son compte. Lectures écartées : les clés brutes
+    // (« JOURNAL_VENTES, CLIENT, VENTE_PRESTATION, VENTE_ARTICLE, TVA:5.5, TVA:10 », état d'avant le lot) ; « TVA 5.5 % » ; un
+    // renvoi absent ; une règle présente citée ; un refus différent selon le compte qui émet.
+    test('imputation : émission refusée faute de règles comptables, chaque règle manquante nommée par son libellé de l’écran Plan comptable, taux à la virgule, dans l’ordre des écritures, avec le renvoi à l’administration ; même refus pour l’administration et pour l’assistante technique ; rien d’écrit, aucun numéro consommé', async () => {
+      const lignes = [ligne('à 10 %', 1, 100, 10), ligne('à 5,5 %', 1, 100, 5.5), ligne('à 20 %', 1, 100, 20)];
+      const parAdmin = await brouillon(jeton('admin'), 'paramétrage incomplet, administration', lignes);
+      const parElle = await brouillon(jeton('assistante'), 'paramétrage incomplet, assistante', lignes);
+      const regles = await prisma.regleComptable.findMany({ where: { cle: { in: ['CLIENT', 'VENTE_PRESTATION', 'VENTE_ARTICLE', 'JOURNAL_VENTES'] } } });
+      const tva = await prisma.regleTvaComptable.findMany({ where: { taux: { in: [5.5, 10] } } });
+      try {
+        for (const cle of ['CLIENT', 'VENTE_PRESTATION', 'VENTE_ARTICLE', 'JOURNAL_VENTES']) await retirerRegleFixture(cle);
+        for (const taux of [5.5, 10]) await retirerTvaFixture(taux);
+        const attendu = MSG.parametrage('Journal des ventes, Compte client, Ventes de prestations, Ventes d’articles, TVA 5,5 %, TVA 10 %');
+        await refuse(() => envoyer('post', `/api/factures/${parAdmin.id}/emettre`, jeton('admin'), {}), 409, attendu, 'administration');
+        await refuse(() => envoyer('post', `/api/factures/${parElle.id}/emettre`, jeton('assistante'), {}), 409, attendu, 'assistante technique, sa facture');
+        // Une seule règle manquante : la TVA à 10 % seule, les autres remises.
+        for (const regle of regles) await regleFixture(regle.cle, regle.journal ?? regle.compteId);
+        await tvaFixture(5.5, tva.find((r) => Number(r.taux) === 5.5).compteId);
+        await refuse(() => envoyer('post', `/api/factures/${parElle.id}/emettre`, jeton('assistante'), {}), 409, MSG.parametrage('TVA 10 %'), 'TVA à 10 % seule');
+      } finally {
+        for (const regle of regles) await regleFixture(regle.cle, regle.journal ?? regle.compteId);
+        for (const r of tva) await tvaFixture(Number(r.taux), r.compteId);
+      }
+      for (const [piece, auth] of [[parAdmin, jeton('admin')], [parElle, jeton('assistante')]]) {
+        assert.deepEqual([await statutEnBase(piece.id), (await prisma.facture.findUniqueOrThrow({ where: { id: piece.id } })).numero], ['BROUILLON', null]);
+        // Le paramétrage complété, le même brouillon s'émet : ses écritures gardent leurs clés techniques (N2).
+        const emise = await emettre(piece.id, auth);
+        assert.equal(emise.statut, 'EMISE');
+        const cles = (await prisma.ecritureFacture.findMany({ where: { factureId: piece.id }, orderBy: { ordre: 'asc' } })).map((e) => e.cle);
+        assert.deepEqual(cles, ['CLIENT', 'VENTE_PRESTATION', 'TVA:5.5', 'TVA:10', 'TVA:20'], 'clés stockées inchangées, TVA par taux croissant');
+      }
+    });
+
+    // Taux à deux décimales d'un brouillon d'avant le lot « TVA française » (écrit en base, comme le test « une émission refusée après
+    // la copie de l'identité ») : `tauxFr` garde deux décimales au plus. Lectures écartées : « TVA 7.77 % » (au point), « TVA 7,8 % »
+    // (une décimale), « TVA:7.77 » (clé brute).
+    test('imputation : un taux à deux décimales sans compte est écrit « TVA 7,77 % » dans le refus d’émission', async () => {
+      const piece = await brouillon(jeton('admin'), 'taux à deux décimales');
+      await prisma.$transaction([
+        prisma.factureLigne.updateMany({ where: { factureId: piece.id }, data: { tauxTva: 7.77, totalTtc: 107.77 } }),
+        prisma.factureVentilationTva.updateMany({ where: { factureId: piece.id }, data: { tauxTva: 7.77, totalTva: 7.77, totalTtc: 107.77 } }),
+        prisma.facture.update({ where: { id: piece.id }, data: { totalTva: 7.77, totalTtc: 107.77 } }),
+      ]);
+      try {
+        await refuse(() => envoyer('post', `/api/factures/${piece.id}/emettre`, jeton('admin'), {}), 409, MSG.parametrage('TVA 7,77 %'), 'taux à 7,77 % sans compte');
+      } finally {
+        await purgerPieceJetable(piece.id);
+      }
+    });
+
+    // Avoir qui crédite une nature absente de la facture d'origine : le libellé, sans renvoi à l'administration (amendement :
+    // « l'utilisateur corrige sa ligne »). Lectures écartées : « VENTE_ARTICLE » ; le refus du paramétrage comptable ; un renvoi.
+    test('imputation : avoir partiel d’articles sur une facture de prestations, refusé en nommant « Ventes d’articles », sans renvoi, pour l’administration comme pour l’assistante technique ; rien d’écrit', async () => {
+      const sienne = await factureEmise(jeton('assistante'), 'nature absente, assistante', [ligne('prestation seule', 1, 100, 20)]);
+      const deLAdministration = await factureEmise(jeton('admin'), 'nature absente, administration', [ligne('prestation seule', 1, 100, 20)]);
+      const lignesArticle = [ligne('article absent de l’origine', 1, 10, 20, 'ARTICLE')];
+      await refuse(() => envoyer('post', `/api/factures/${sienne.id}/avoirs`, jeton('assistante'), { lignes: lignesArticle }), 409, MSG.natureAbsente('Ventes d’articles'), 'assistante technique, sa facture');
+      await refuse(() => envoyer('post', `/api/factures/${deLAdministration.id}/avoirs`, jeton('admin'), { lignes: lignesArticle }), 409, MSG.natureAbsente('Ventes d’articles'), 'administration');
+    });
+
+    // Prérequis de la facturation, contrôle « Règles TVA » : les taux déjà facturés sans compte, à la virgule, par ordre croissant.
+    // Les autres taux déjà facturés reçoivent un compte le temps du test (base partagée : des pièces écrites en base par d'autres
+    // tests portent d'autres taux), pour un détail exact. Lectures écartées : « 5.5 % » (état d'avant le lot) ; un tri en texte
+    // (« 10 %, 5,5 % ») ; une autre jonction.
+    test('prérequis : « Aucun compte TVA pour 5,5 %, 10 % — … » pour deux taux déjà facturés dont le compte a été retiré', async () => {
+      await assurerFacturation();
+      await factureEmise(jeton('admin'), 'prérequis TVA', [ligne('à 5,5 %', 1, 100, 5.5), ligne('à 10 %', 1, 100, 10)]);
+      const tva = await prisma.regleTvaComptable.findMany({ where: { taux: { in: [5.5, 10] } } });
+      const historiques = [...new Set((await prisma.factureLigne.findMany({ where: { facture: { statut: { in: ['EMISE', 'REGLEE', 'ANNULEE'] } } }, distinct: ['tauxTva'], select: { tauxTva: true } })).map((l) => Number(l.tauxTva)))];
+      const couverts = new Set((await prisma.regleTvaComptable.findMany({ where: { compte: { actif: true } } })).map((r) => Number(r.taux)));
+      const ajoutes = historiques.filter((taux) => taux !== 0 && taux !== 5.5 && taux !== 10 && !couverts.has(taux));
+      const compteTva = await compteFixture('445588', 'TVA');
+      try {
+        for (const taux of ajoutes) await tvaFixture(taux, compteTva);
+        for (const taux of [5.5, 10]) await retirerTvaFixture(taux);
+        const prerequis = await ok(lire('/api/facturation/prete-a-facturer', sa));
+        const controle = prerequis.controles.find((c) => c.cle === 'TVA');
+        assert.deepEqual([controle.pret, controle.bloquant, controle.detail], [false, true, MSG.tvaPrerequis('5,5 %, 10 %')]);
+      } finally {
+        for (const taux of ajoutes) await retirerTvaFixture(taux);
+        for (const r of tva) await tvaFixture(Number(r.taux), r.compteId);
+      }
+    });
+
+    // --- #518 N1 : refus qui renvoyaient l'assistante technique à des écrans qu'elle n'a pas ---
+
+    // T1 de #518 : refus d'émission par l'assistante technique faute de mentions légales publiées. Les mentions sont un réglage de
+    // toute la société : désactivées le temps du test, puis rétablies. Lectures écartées : « Publiez-en une avant d’émettre une
+    // facture. » (état d'avant le lot, qui lui demandait une action qu'elle ne peut pas faire) ; un 403 ; un numéro consommé.
+    test('mentions légales (T1 de #518) : sans version publiée active, l’assistante technique ne peut émettre son brouillon : 409 qui renvoie à l’administration (écran Mentions & CGV), brouillon intact, aucun numéro consommé, rien d’écrit ; l’administration reçoit le même refus ; les mentions rétablies, elle l’émet', async () => {
+      const sien = await brouillon(jeton('assistante'), 'mentions absentes, assistante');
+      const deLAdministration = await brouillon(jeton('admin'), 'mentions absentes, administration');
+      const actives = await prisma.mentionsLegalesVersion.findMany({ where: { actif: true }, select: { id: true } });
+      assert.ok(actives.length, 'une version publiée est active avant le test');
+      await prisma.mentionsLegalesVersion.updateMany({ where: { actif: true }, data: { actif: false } });
+      try {
+        await refuse(() => envoyer('post', `/api/factures/${sien.id}/emettre`, jeton('assistante'), {}), 409, MSG.mentions, 'assistante technique, son brouillon');
+        await refuse(() => envoyer('post', `/api/factures/${deLAdministration.id}/emettre`, jeton('admin'), {}), 409, MSG.mentions, 'administration (témoin)');
+      } finally {
+        for (const active of actives) await prisma.mentionsLegalesVersion.update({ where: { id: active.id }, data: { actif: true } });
+      }
+      assert.deepEqual([await statutEnBase(sien.id), (await prisma.facture.findUniqueOrThrow({ where: { id: sien.id } })).numero], ['BROUILLON', null]);
+      const emise = await emettre(sien.id, jeton('assistante'));
+      assert.equal(emise.statut, 'EMISE');
+      assert.ok(emise.numero, 'numéro attribué à l’émission');
+    });
+
+    // C1 : l'identité de la société ne se modifie que par le super administrateur ; le refus le nomme, pour l'assistante technique
+    // comme pour l'administration. Lecture écartée : « renseignez SIRET dans l’écran Société » (état d'avant le lot).
+    test('identité de la société (C1) : SIRET absent, l’émission de son brouillon par l’assistante technique est refusée en nommant le super administrateur et l’écran Société ; rien d’écrit ; même refus pour l’administration', async () => {
+      const sien = await brouillon(jeton('assistante'), 'identité incomplète, assistante');
+      const deLAdministration = await brouillon(jeton('admin'), 'identité incomplète, administration');
+      const { siret } = await prisma.companySettings.findUniqueOrThrow({ where: { id: 'singleton' }, select: { siret: true } });
+      await prisma.companySettings.update({ where: { id: 'singleton' }, data: { siret: '' } });
+      try {
+        await refuse(() => envoyer('post', `/api/factures/${sien.id}/emettre`, jeton('assistante'), {}), 409, MSG.identite('SIRET', 'd’émettre'), 'assistante technique, son brouillon');
+        await refuse(() => envoyer('post', `/api/factures/${deLAdministration.id}/emettre`, jeton('admin'), {}), 409, MSG.identite('SIRET', 'd’émettre'), 'administration (témoin)');
+      } finally {
+        await prisma.companySettings.update({ where: { id: 'singleton' }, data: { siret } });
+      }
+      assert.equal(await statutEnBase(sien.id), 'BROUILLON');
+    });
+
+    // --- C2 : annulation, un refus propre à chaque statut ---
+
+    // Chaque pièce est jouée par l'administration et, sur une pièce de son poste, par l'assistante technique (AT-4 : elle annule les
+    // factures de son poste). Ordre (C2, comme #530) : 404 de périmètre, statut, avoirs partiels, règlement reçu. Une facture réglée
+    // reçoit le refus de sa cause réelle : ses avoirs partiels d'abord, puis son règlement. Lectures écartées : « Seule une facture
+    // émise peut être annulée. » pour tout statut (état d'avant le lot, #352 N3) ; le refus du règlement avant celui des avoirs (facture
+    // réglée par un règlement et un avoir, ou émise avec l'un et l'autre) ; « … ou contre-passez d’abord un règlement saisi par
+    // erreur. » (une action réservée à l'administration, #518 N1).
+    test('annulation : brouillon, avoir partiel, avoir total, facture annulée, facture avec avoir partiel, avec règlement partiel, réglée par ses règlements, réglée par ses avoirs, réglée par l’un et l’autre : un refus propre à chacun, avoirs partiels avant règlement reçu, pour l’administration et pour l’assistante technique sur les pièces de son poste ; rien d’écrit ; la facture émise sans avoir ni règlement s’annule', async () => {
+      const LIGNES = [ligne('annulable', 1, 100, 20)]; // 120,00 € TTC.
+      for (const [qui, auth] of [['administration', jeton('admin')], ['assistante technique', jeton('assistante')]]) {
+        const enBrouillon = await brouillon(auth, `annulation, brouillon, ${qui}`, LIGNES);
+        const avecAvoir = await factureEmise(auth, `annulation, avec avoir partiel, ${qui}`, LIGNES);
+        const avoir = await avoirPartiel(avecAvoir.id, auth);
+        const annulee = await factureEmise(auth, `annulation, annulée, ${qui}`, LIGNES);
+        const avoirTotal = (await ok(annuler(annulee.id, auth))).avoir;
+        const avecReglement = await factureEmise(auth, `annulation, règlement partiel, ${qui}`, LIGNES);
+        await regler(avecReglement.id, 20);
+        const regleeParReglements = await factureEmise(auth, `annulation, réglée par règlements, ${qui}`, LIGNES);
+        await regler(regleeParReglements.id, 120);
+        const regleeParAvoirs = await factureEmise(auth, `annulation, réglée par avoirs, ${qui}`, LIGNES);
+        await avoirPartiel(regleeParAvoirs.id, auth, LIGNES);
+        const regleeParLesDeux = await factureEmise(auth, `annulation, réglée par règlement et avoir, ${qui}`, LIGNES);
+        await regler(regleeParLesDeux.id, 60);
+        await avoirPartiel(regleeParLesDeux.id, auth, [ligne('moitié', 1, 50, 20)]);
+        const emiseAvecLesDeux = await factureEmise(auth, `annulation, règlement et avoir partiels, ${qui}`, LIGNES);
+        await regler(emiseAvecLesDeux.id, 20);
+        await avoirPartiel(emiseAvecLesDeux.id, auth);
+        assert.deepEqual(
+          await Promise.all([avecAvoir, avecReglement, regleeParReglements, regleeParAvoirs, regleeParLesDeux, emiseAvecLesDeux].map((f) => statutEnBase(f.id))),
+          ['EMISE', 'EMISE', 'REGLEE', 'REGLEE', 'REGLEE', 'EMISE'], `${qui} : statuts préalables`,
+        );
+        for (const [quoi, piece, message] of [
+          ['brouillon', enBrouillon, MSG.annulerBrouillon],
+          ['avoir partiel', avoir, MSG.annulerAvoir],
+          ['avoir total', avoirTotal, MSG.annulerAvoir],
+          ['facture annulée', annulee, MSG.annulerAnnulee],
+          ['facture avec avoir partiel', avecAvoir, MSG.avoirsPartiels],
+          ['facture avec règlement partiel', avecReglement, MSG.reglementRecu],
+          ['facture réglée par ses règlements', regleeParReglements, MSG.reglementRecu],
+          ['facture réglée par ses avoirs', regleeParAvoirs, MSG.avoirsPartiels],
+          ['facture réglée par un règlement et un avoir', regleeParLesDeux, MSG.avoirsPartiels],
+          ['facture émise avec règlement et avoir partiels', emiseAvecLesDeux, MSG.avoirsPartiels],
+        ]) {
+          await refuse(() => annuler(piece.id, auth), 409, message, `${qui} : ${quoi}`);
+        }
+        // Nominal : une facture émise sans avoir ni règlement s'annule par son avoir total.
+        const annulable = await factureEmise(auth, `annulation admise, ${qui}`, LIGNES);
+        const annulation = await ok(annuler(annulable.id, auth));
+        assert.deepEqual([annulation.avoir.type, annulation.avoir.statut, annulation.avoir.totalTtc, await statutEnBase(annulable.id)], ['AVOIR', 'EMISE', 120, 'ANNULEE']);
+      }
+    });
+
+    // Ordre (C2) : le périmètre d'abord. Sur une pièce de l'administration, l'assistante technique reçoit 404, là où l'administration
+    // reçoit le refus du statut. Les sept autres types de compte : 403 de la garde, avant tout refus de la pièce.
+    test('annulation : sur les pièces de l’administration (brouillon, avoir, annulée, réglée), 404 « Facture introuvable. » à l’assistante technique avant le refus du statut que l’administration reçoit ; 403 de la garde pour les sept autres types de compte ; rien d’écrit', async () => {
+      const LIGNES = [ligne('périmètre', 1, 100, 20)];
+      const ad = jeton('admin');
+      const enBrouillon = await brouillon(ad, 'périmètre, brouillon', LIGNES);
+      const avecAvoir = await factureEmise(ad, 'périmètre, avec avoir', LIGNES);
+      const avoir = await avoirPartiel(avecAvoir.id, ad);
+      const annulee = await factureEmise(ad, 'périmètre, annulée', LIGNES);
+      await ok(annuler(annulee.id, ad));
+      const reglee = await factureEmise(ad, 'périmètre, réglée', LIGNES);
+      await regler(reglee.id, 120);
+      for (const [piece, messageAdministration] of [[enBrouillon, MSG.annulerBrouillon], [avoir, MSG.annulerAvoir], [annulee, MSG.annulerAnnulee], [reglee, MSG.reglementRecu], [avecAvoir, MSG.avoirsPartiels]]) {
+        await refuse(() => annuler(piece.id, jeton('assistante')), 404, MSG.introuvable, `assistante technique : ${piece.id}`);
+        await refuse(() => annuler(piece.id, ad), 409, messageAdministration, `administration (témoin) : ${piece.id}`);
+        await refuse(() => annuler(piece.id, jeton('directeur')), 409, messageAdministration, `directeur : ${piece.id}`);
+        for (const cle of ['conducteur', 'responsable', 'technicien', 'commercial', 'directeurCommercial', 'assistanteCommerciale', 'comptable']) {
+          await refuse(() => annuler(piece.id, jeton(cle)), 403, MSG.gestion, `${cle} : ${piece.id}`);
+        }
+      }
+    });
+
+    // --- C3 : avoir partiel, un refus propre à chaque statut ---
+
+    // Lectures écartées : « Seule une facture émise ou réglée peut recevoir un avoir partiel. » pour un avoir, un brouillon ou une
+    // facture annulée (état d'avant le lot). Témoins : la facture émise et la facture réglée reçoivent l'avoir partiel.
+    test('avoir partiel : sur un avoir partiel, un avoir total, un brouillon et une facture annulée, un refus propre à chacun, pour l’administration et pour l’assistante technique sur les pièces de son poste ; rien d’écrit ; la facture émise et la facture réglée le reçoivent', async () => {
+      const LIGNES = [ligne('créditable', 1, 100, 20)];
+      for (const [qui, auth] of [['administration', jeton('admin')], ['assistante technique', jeton('assistante')]]) {
+        const enBrouillon = await brouillon(auth, `avoir partiel, brouillon, ${qui}`, LIGNES);
+        const avecAvoir = await factureEmise(auth, `avoir partiel, avec avoir, ${qui}`, LIGNES);
+        const avoir = await avoirPartiel(avecAvoir.id, auth);
+        const annulee = await factureEmise(auth, `avoir partiel, annulée, ${qui}`, LIGNES);
+        const avoirTotal = (await ok(annuler(annulee.id, auth))).avoir;
+        for (const [quoi, piece, message] of [
+          ['avoir partiel', avoir, MSG.avoirSurAvoir],
+          ['avoir total', avoirTotal, MSG.avoirSurAvoir],
+          ['brouillon', enBrouillon, MSG.avoirSurBrouillon],
+          ['facture annulée', annulee, MSG.avoirSurAnnulee],
+        ]) {
+          await refuse(() => envoyer('post', `/api/factures/${piece.id}/avoirs`, auth, { lignes: [ligne('refusé', 1, 1, 20)] }), 409, message, `${qui} : ${quoi}`);
+        }
+        const reglee = await factureEmise(auth, `avoir partiel, réglée, ${qui}`, LIGNES);
+        await regler(reglee.id, 120);
+        assert.equal(await statutEnBase(reglee.id), 'REGLEE');
+        for (const piece of [avecAvoir, reglee]) assert.equal((await avoirPartiel(piece.id, auth, [ligne('admis', 1, 1, 20)])).type, 'AVOIR');
+      }
+    });
+
+    // --- #452 : traçabilité d'une facture ---
+
+    // N5 et N8 : un contrat issu d'un devis (conversion CONTRAT), facturé sans affaire. Lectures écartées : « devis: null » (état
+    // d'avant le lot, la conversion n'étant lue qu'avec une affaire) ; un contrat sans site ni date ; une liste d'interventions sans
+    // affaire ; une clé de premier niveau ajoutée.
+    test('traçabilité : facture d’un contrat issu d’un devis : contrat avec son titre, son site et sa date de début, devis d’origine, ni affaire ni interventions liées ; contrat sans site : site nul ; contrat sans devis : aucun devis', async () => {
+      const devis = await devisSigne('devis du contrat');
+      const contrat = await convertir(devis.id, { cible: 'CONTRAT', ...contratCorps('contrat issu d’un devis', '15-03-2026', site.id) });
+      const facture = await factureDe(sa, 'CONTRAT', { contratMaintenanceId: contrat.id });
+      const lu = await trace(facture.id);
+      assert.deepEqual(Object.keys(lu).sort(), CLES_TRACE);
+      assert.deepEqual(lu.facture.contratMaintenance, { id: contrat.id, titre: contrat.titre, siteId: site.id, dateDebut: '2026-03-15T00:00:00.000Z', site: { nom: site.nom } });
+      assert.deepEqual([lu.devis, lu.devisAmbigu, lu.facture.chantier, lu.facture.intervention, lu.interventionsLiees], [{ id: devis.id, numero: devis.numero, objet: devis.objet }, false, null, null, []]);
+      // Contrat issu d'un devis, sans site.
+      const devisSansSite = await devisSigne('devis du contrat sans site');
+      const sansSite = await convertir(devisSansSite.id, { cible: 'CONTRAT', ...contratCorps('contrat sans site', '28-02-2026') });
+      const luSansSite = await trace((await factureDe(sa, 'CONTRAT', { contratMaintenanceId: sansSite.id })).id);
+      assert.deepEqual(luSansSite.facture.contratMaintenance, { id: sansSite.id, titre: sansSite.titre, siteId: null, dateDebut: '2026-02-28T00:00:00.000Z', site: null });
+      assert.deepEqual(luSansSite.devis, { id: devisSansSite.id, numero: devisSansSite.numero, objet: devisSansSite.objet });
+      // Contrat créé sans devis : aucun devis, sans ambiguïté.
+      const direct = await ok(envoyer('post', '/api/contrats-maintenance', sa, { clientId: client.id, ...contratCorps('contrat sans devis', '01-06-2026') }), 201);
+      const luDirect = await trace((await factureDe(sa, 'CONTRAT', { contratMaintenanceId: direct.id })).id);
+      assert.deepEqual([luDirect.devis, luDirect.devisAmbigu, luDirect.interventionsLiees], [null, false, []]);
+    });
+
+    // N5 : une intervention sans affaire issue d'un devis (conversion INTERVENTION). Lecture écartée : « devis: null » (état d'avant).
+    // Les visites d'un contrat issu d'un devis n'en héritent pas (N5, « visites d'un contrat issu d'un devis … non couvertes ») :
+    // lecture écartée, le devis du contrat rendu pour sa visite.
+    test('traçabilité : facture d’une intervention sans affaire issue d’un devis : devis d’origine, ni affaire ni interventions liées ; la visite d’un contrat issu d’un devis n’hérite pas du devis du contrat', async () => {
+      const devis = await devisSigne('devis de l’intervention');
+      const intervention = await convertir(devis.id, { cible: 'INTERVENTION' });
+      assert.equal(intervention.chantierId ?? null, null, 'intervention sans affaire');
+      const lu = await trace((await factureDe(sa, 'INTERVENTION', { interventionId: intervention.id })).id);
+      assert.deepEqual(Object.keys(lu).sort(), CLES_TRACE);
+      assert.equal(lu.facture.intervention.id, intervention.id);
+      assert.deepEqual([lu.devis, lu.devisAmbigu, lu.facture.chantier, lu.interventionsLiees], [{ id: devis.id, numero: devis.numero, objet: devis.objet }, false, null, []]);
+      // Visite d'un contrat issu d'un devis.
+      const devisContrat = await devisSigne('devis du contrat des visites');
+      const contrat = await convertir(devisContrat.id, { cible: 'CONTRAT', ...contratCorps('contrat des visites', '01-09-2026') });
+      const visite = await ok(envoyer('post', `/api/contrats-maintenance/${contrat.id}/generer-intervention`, sa, {}), 201);
+      assert.equal(visite.contratMaintenanceId, contrat.id);
+      const luVisite = await trace((await factureDe(sa, 'INTERVENTION', { interventionId: visite.id })).id);
+      assert.deepEqual([luVisite.devis, luVisite.devisAmbigu, luVisite.facture.chantier, luVisite.interventionsLiees], [null, false, null, []]);
+    });
+
+    // L'affaire reste prioritaire (N5). (a) Intervention d'un devis converti aussi en chantier : rattachée au chantier de son devis,
+    // elle se trace par l'affaire, avec ses interventions liées. (b) Intervention issue d'un devis D1, rattachée ensuite à l'affaire
+    // d'un autre devis D2 (rattachement écrit en base) : le devis de l'affaire, D2, et non D1. Lecture écartée : la conversion
+    // INTERVENTION lue avant l'affaire (D1).
+    test('traçabilité : l’affaire reste prioritaire : intervention rattachée au chantier de son devis, tracée par l’affaire et ses interventions liées ; intervention issue d’un devis rattachée à l’affaire d’un autre devis : le devis de l’affaire', async () => {
+      const devis = await devisSigne('devis converti en chantier puis en intervention');
+      const affaire = await convertir(devis.id, { cible: 'CHANTIER' });
+      const intervention = await convertir(devis.id, { cible: 'INTERVENTION' });
+      assert.equal(intervention.chantierId, affaire.id, 'rattachée au chantier de son devis');
+      const lu = await trace((await factureDe(sa, 'INTERVENTION', { interventionId: intervention.id })).id);
+      assert.deepEqual([lu.facture.chantier?.id, lu.devis, lu.devisAmbigu], [affaire.id, { id: devis.id, numero: devis.numero, objet: devis.objet }, false]);
+      assert.deepEqual(lu.interventionsLiees.map((i) => i.id), [intervention.id]);
+      // (b)
+      const d1 = await devisSigne('devis D1 de l’intervention');
+      const interventionD1 = await convertir(d1.id, { cible: 'INTERVENTION' });
+      const d2 = await devisSigne('devis D2 de l’affaire');
+      const affaireD2 = await convertir(d2.id, { cible: 'CHANTIER' });
+      await prisma.intervention.update({ where: { id: interventionD1.id }, data: { chantierId: affaireD2.id } });
+      const luD2 = await trace((await factureDe(sa, 'INTERVENTION', { interventionId: interventionD1.id })).id);
+      assert.deepEqual([luD2.facture.chantier?.id, luD2.devis, luD2.devisAmbigu], [affaireD2.id, { id: d2.id, numero: d2.numero, objet: d2.objet }, false]);
+      assert.deepEqual(luD2.interventionsLiees.map((i) => i.id), [interventionD1.id]);
+    });
+
+    // Filtre gardé (N5) : seule une conversion d'un devis du client de la facture compte. Conversions écrites en base, qu'aucune route
+    // n'écrirait. Lectures écartées : le devis d'un autre client rendu ; une ambiguïté comptée avec lui. Deux devis du client vers le
+    // même contrat : ambigu, sans devis arbitraire.
+    test('traçabilité : une conversion vers un devis d’un autre client est ignorée, pour un contrat comme pour une intervention sans affaire ; deux devis du client vers le même contrat : ambigu, sans devis', async () => {
+      const contrat = await ok(envoyer('post', '/api/contrats-maintenance', sa, { clientId: client.id, ...contratCorps('contrat à conversion étrangère', '01-07-2026') }), 201);
+      await conversionEnBase(await devisEnBase(autreClient, 'ETRANGER-CONTRAT'), 'CONTRAT', contrat.id);
+      const luContrat = await trace((await factureDe(sa, 'CONTRAT', { contratMaintenanceId: contrat.id })).id);
+      assert.deepEqual([luContrat.devis, luContrat.devisAmbigu], [null, false], 'contrat : devis d’un autre client ignoré');
+      // Avec, en plus, un devis du client : il est rendu, seul, sans ambiguïté.
+      const devisClient = await devisEnBase(client, 'CLIENT-CONTRAT');
+      await conversionEnBase(devisClient, 'CONTRAT', contrat.id);
+      assert.deepEqual([(await trace((await factureDe(sa, 'CONTRAT', { contratMaintenanceId: contrat.id })).id)).devis, false], [{ id: devisClient.id, numero: devisClient.numero, objet: devisClient.objet }, false]);
+      const intervention = await ok(envoyer('post', '/api/interventions', sa, { clientId: client.id, titre: `TEST messages intervention à conversion étrangère ${suffixe}` }), 201);
+      await conversionEnBase(await devisEnBase(autreClient, 'ETRANGER-INTERVENTION'), 'INTERVENTION', intervention.id);
+      const luIntervention = await trace((await factureDe(sa, 'INTERVENTION', { interventionId: intervention.id })).id);
+      assert.deepEqual([luIntervention.devis, luIntervention.devisAmbigu], [null, false], 'intervention : devis d’un autre client ignoré');
+      // Ambiguïté : deux devis du client vers le même contrat.
+      const ambigu = await ok(envoyer('post', '/api/contrats-maintenance', sa, { clientId: client.id, ...contratCorps('contrat ambigu', '01-08-2026') }), 201);
+      for (const rang of ['A', 'B']) await conversionEnBase(await devisEnBase(client, `AMBIGU-${rang}`), 'CONTRAT', ambigu.id);
+      const luAmbigu = await trace((await factureDe(sa, 'CONTRAT', { contratMaintenanceId: ambigu.id })).id);
+      assert.deepEqual([luAmbigu.devis, luAmbigu.devisAmbigu, luAmbigu.interventionsLiees], [null, true, []]);
+    });
+
+    // Droits de lecture inchangés (cadrage, « Droits ») : l'administration, le directeur et l'assistante technique sur les pièces de son
+    // poste (200, même corps) ; 404 « Facture introuvable. » à l'assistante technique sur une pièce de l'administration ; 403 de la garde
+    // pour les sept autres types ; 401 sans session et par une clé d'intégration, même à tous les scopes (route de session seule).
+    test('traçabilité : pièce de l’assistante technique lue par elle, l’autre assistante, l’administration et le directeur (200, même corps, devis d’origine compris) ; pièce de l’administration : 404 pour elle ; 403 pour les sept autres types ; 401 sans session et par une clé d’intégration', async () => {
+      const devis = await devisSigne('devis du contrat de l’assistante');
+      const contrat = await convertir(devis.id, { cible: 'CONTRAT', ...contratCorps('contrat de l’assistante', '15-03-2026', site.id) });
+      const sienne = await factureDe(jeton('assistante'), 'CONTRAT', { contratMaintenanceId: contrat.id });
+      assert.equal(sienne.creeParType, ROLE_AT);
+      const deLAdministration = await factureDe(jeton('admin'), 'CONTRAT', { contratMaintenanceId: contrat.id });
+      const parElle = await trace(sienne.id, jeton('assistante'));
+      assert.deepEqual(parElle.devis, { id: devis.id, numero: devis.numero, objet: devis.objet });
+      assert.deepEqual(parElle.facture.contratMaintenance, { id: contrat.id, titre: contrat.titre, siteId: site.id, dateDebut: '2026-03-15T00:00:00.000Z', site: { nom: site.nom } });
+      for (const cle of ['assistanteBis', 'admin', 'directeur']) assert.deepEqual(await trace(sienne.id, jeton(cle)), parElle, cle);
+      assert.deepEqual(await trace(sienne.id, sa), parElle, 'super administrateur');
+      const refus = await lire(`/api/factures/${deLAdministration.id}/tracabilite`, jeton('assistante'));
+      assert.deepEqual([refus.status, refus.body], [404, { error: MSG.introuvable }], 'pièce de l’administration');
+      for (const cle of ['conducteur', 'responsable', 'technicien', 'commercial', 'directeurCommercial', 'assistanteCommerciale', 'comptable']) {
+        for (const id of [sienne.id, deLAdministration.id]) {
+          const res = await lire(`/api/factures/${id}/tracabilite`, jeton(cle));
+          assert.deepEqual([res.status, res.body], [403, { error: MSG.gestion }], `${cle} ${id}`);
+        }
+      }
+      assert.equal((await request(app).get(`/api/factures/${sienne.id}/tracabilite`)).status, 401);
+      const cle = await ok(envoyer('post', '/api/admin/api-keys', sa, { nom: `TEST messages traçabilité ${suffixe}`, scopes: (await ok(lire('/api/admin/api-scopes', sa))).scopes }), 201);
+      assert.equal((await request(app).get(`/api/factures/${sienne.id}/tracabilite`).set({ Authorization: `Bearer ${cle.apiKey}` })).status, 401);
     });
   });
 }

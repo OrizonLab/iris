@@ -622,7 +622,7 @@ if (!TEST_DATABASE_URL) {
         const refus = await pdfCompteRendu(intervention.id);
         assert.equal(refus.status, 409, refus.body.toString('utf8'));
         assert.match(refus.headers['content-type'], /^application\/json/);
-        assert.match(erreurDe(refus), /^Identité de la société incomplète : renseignez SIRET, ville dans l’écran Société avant d’imprimer un compte rendu\.$/);
+        assert.match(erreurDe(refus), /^Identité de la société incomplète : SIRET, ville à renseigner par le super administrateur \(écran Société\) avant d’imprimer un compte rendu\.$/);
         assert.equal((await pdfCompteRendu(randomUUID())).status, 404);
         assert.equal((await pdfCompteRendu(annulee.intervention.id)).status, 404);
         // Ordre des refus (consigne du code) : l'absence de compte rendu passe avant l'identité.
@@ -630,7 +630,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal(sansCompteRendu.status, 409);
         assert.equal(erreurDe(sansCompteRendu), 'Aucun compte rendu à imprimer.');
         await definirSociete({ siret: '55555555500055', ville: 'Saint-Lô', raisonSociale: '' });
-        assert.match(erreurDe(await pdfCompteRendu(intervention.id)), /^Identité de la société incomplète : renseignez raison sociale dans l’écran Société avant d’imprimer un compte rendu\.$/);
+        assert.match(erreurDe(await pdfCompteRendu(intervention.id)), /^Identité de la société incomplète : raison sociale à renseigner par le super administrateur \(écran Société\) avant d’imprimer un compte rendu\.$/);
       } finally {
         await definirSociete(SOCIETE_A);
       }

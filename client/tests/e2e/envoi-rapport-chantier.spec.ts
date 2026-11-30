@@ -33,8 +33,8 @@ const nomEnvoi = (nom: string) => `Envoyer le rapport de chantier ${nom}`;
 // aux lettres sans accent, aux chiffres, au tiret et au tiret bas, toute autre suite devenant un tiret.
 const nomReduit = (nom: string) => nom.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
 const fichierRapport = (nom: string) => `Rapport-chantier-${nomReduit(nom)}.pdf`;
-const REFUS_OUVERTURE = 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’envoyer un rapport de chantier.';
-const REFUS_PDF = 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’imprimer un rapport de chantier.';
+const REFUS_OUVERTURE = 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’envoyer un rapport de chantier.';
+const REFUS_PDF = 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’imprimer un rapport de chantier.';
 // Montants et heures du chantier témoin, qu'aucun rapport remis au client n'imprime et qu'aucun courriel n'écrit (#412,
 // comme rapport-chantier-pdf.spec.ts). Chacun est cherché comme un nombre entier, borné par (?<!\d) et (?!\d), et non
 // comme une simple sous-chaîne : le texte du PDF imprime trois horodatages Date.now() de 13 chiffres posés par le test

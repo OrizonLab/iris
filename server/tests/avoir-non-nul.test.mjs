@@ -55,13 +55,19 @@ const REFUS = {
   ligneZero: 'Une ligne d’avoir à 0,00 € n’est pas admise : Iris n’émet pas d’avoir à 0,00 €.',
   annulationZero: 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.',
   ligneInvalide: 'Ligne d’avoir partiel invalide.',
-  nonAnnulable: 'Seule une facture émise peut être annulée.',
-  nonCreditable: 'Seule une facture émise ou réglée peut recevoir un avoir partiel.',
+  // Lot « Factures : messages et traçabilité » (#588, C2 et C3 de son contrôle de mode 1 ; choix par défaut, à confirmer) : un
+  // refus propre au statut, à la place de « Seule une facture émise peut être annulée. » et de « Seule une facture émise ou
+  // réglée peut recevoir un avoir partiel. » (états d'avant le lot).
+  brouillonNonAnnulable: 'Un brouillon n’est pas numéroté : il ne s’annule pas.',
+  brouillonNonCreditable: 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.',
+  annuleeNonCreditable: 'Cette facture est annulée par son avoir total : elle ne reçoit plus d’avoir partiel.',
   tauxAbsent: 'Le taux de TVA d’une ligne d’avoir doit être présent sur la facture d’origine.',
   plafondTotal: 'Cet avoir dépasse le montant total restant à créditer sur la facture d’origine.',
   introuvable: 'Facture introuvable.',
   gestion: 'Accès réservé à l’administration et à l’assistante technique.',
-  identite: 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’émettre.',
+  // C1 du contrôle de mode 1 du lot « Factures : messages et traçabilité » : l'identité de la société relève du super
+  // administrateur (état d'avant : « renseignez SIRET dans l’écran Société avant d’émettre »).
+  identite: 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’émettre.',
   dejaSoldee: (numero) => `La facture ${numero} est déjà soldée (reste dû 0,00 €) : elle ne reçoit plus de règlement.`,
 };
 // Messages exacts des gardes en base (apostrophes droites, celles de PostgreSQL).
@@ -504,7 +510,7 @@ if (!TEST_DATABASE_URL) {
       await ok(annuler(annulee.id, par('AD')));
       const creditee = await factureEmise(par('AD'), 'critère 6 créditée', LIGNES_CENT);
       await avoirCree(creditee.id, LIGNES_CENT, par('AD'));
-      for (const [f, refusPiece, quoi] of [[brouillonCent, [409, REFUS.nonCreditable], 'brouillon'], [annulee, [409, REFUS.nonCreditable], 'annulée'], [creditee, [409, REFUS.plafondTotal], 'entièrement créditée']]) {
+      for (const [f, refusPiece, quoi] of [[brouillonCent, [409, REFUS.brouillonNonCreditable], 'brouillon'], [annulee, [409, REFUS.annuleeNonCreditable], 'annulée'], [creditee, [409, REFUS.plafondTotal], 'entièrement créditée']]) {
         await refuse(() => avoir(f.id, [ZERO_MILLIEME()], par('AD')), 400, REFUS.ligneZero, `ligne à 0,00 € sur une facture ${quoi}`);
         await refuse(() => avoir(f.id, [CENTIME()], par('AD')), ...refusPiece, `témoin : ligne de 0,01 € sur une facture ${quoi}`);
       }
@@ -523,12 +529,12 @@ if (!TEST_DATABASE_URL) {
 
     // Critère 6 et T1 : ordre des refus de l'annulation. Le statut passe avant la facture à 0,00 € ; la facture à 0,00 € passe avant
     // l'identité figée (et avant la séquence : aucun numéro).
-    test('critère 6, ordre des refus de l’annulation : facture brouillon à 0,00 € → « Seule une facture émise peut être annulée. » (administration, assistante sur la sienne) ; facture émise à 0,00 € avec l’identité de la société incomplète → refus de la facture à 0,00 €, et non celui de l’identité ; sans écriture ni numéro', async () => {
+    test('critère 6, ordre des refus de l’annulation : facture brouillon à 0,00 € → « Un brouillon n’est pas numéroté : il ne s’annule pas. » (administration, assistante sur la sienne) ; facture émise à 0,00 € avec l’identité de la société incomplète → refus de la facture à 0,00 €, et non celui de l’identité ; sans écriture ni numéro', async () => {
       const brouillonAdmin = await brouillon(par('AD'), 'critère 6 brouillon à 0,00 €', LIGNES_ZERO);
       const brouillonSien = await brouillon(par('AT'), 'critère 6 brouillon à 0,00 € assistante', LIGNES_ZERO);
       // Lecture écartée : le refus de la facture à 0,00 € avant le statut.
-      for (const auteur of ['SA', 'AD', 'DIR']) await refuse(() => annuler(brouillonAdmin.id, par(auteur)), 409, REFUS.nonAnnulable, `brouillon à 0,00 € par ${auteur}`);
-      await refuse(() => annuler(brouillonSien.id, par('AT')), 409, REFUS.nonAnnulable, 'son brouillon à 0,00 €');
+      for (const auteur of ['SA', 'AD', 'DIR']) await refuse(() => annuler(brouillonAdmin.id, par(auteur)), 409, REFUS.brouillonNonAnnulable, `brouillon à 0,00 € par ${auteur}`);
+      await refuse(() => annuler(brouillonSien.id, par('AT')), 409, REFUS.brouillonNonAnnulable, 'son brouillon à 0,00 €');
       const zeroAdmin = await factureEmise(par('AD'), 'critère 6 identité', LIGNES_ZERO);
       const zeroSienne = await factureEmise(par('AT'), 'critère 6 identité assistante', LIGNES_ZERO);
       const positive = await factureEmise(par('AD'), 'critère 6 identité témoin', LIGNES_CENT);

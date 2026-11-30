@@ -483,7 +483,7 @@ if (!TEST_DATABASE_URL) {
         await definirSociete({ siret: '', ville: '  ' });
         for (const contrat of [f.actif, f.suspendu, f.termine, f.annule]) {
           const res = await refusSansEcriture(() => request(app).get(cheminPdf(contrat.id)).set(admin()), 409, `contrat ${contrat.titre}`);
-          assert.equal(res.body.error, 'Identité de la société incomplète : renseignez SIRET, ville dans l’écran Société avant d’imprimer un contrat.');
+          assert.equal(res.body.error, 'Identité de la société incomplète : SIRET, ville à renseigner par le super administrateur (écran Société) avant d’imprimer un contrat.');
         }
       } finally {
         await definirSociete({ siret: IDENTITE.siret, ville: IDENTITE.ville });
