@@ -58,7 +58,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
       });
       res.json(chantiers);
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching planning chantiers' });
+      res.status(500).json({ error: 'Lecture des chantiers du planning impossible.' });
     }
   });
 
@@ -91,7 +91,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
       });
       res.json(events);
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching planning events' });
+      res.status(500).json({ error: 'Lecture des événements du planning impossible.' });
     }
   });
 
@@ -105,7 +105,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
       });
       res.status(201).json(event);
     } catch (error) {
-      res.status(500).json({ error: 'Error creating planning event' });
+      res.status(500).json({ error: 'Création de l’événement impossible.' });
     }
   });
 
@@ -172,7 +172,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
     } catch (error) {
       if ((error as Error).message === 'INTERVENTION_HORS_PERIMETRE') return res.status(404).json({ error: 'Affectation introuvable.' });
       if ((error as Error).message === 'INTERVENTION_NON_PLANIFIABLE') return res.status(409).json({ error: 'Cette intervention ne peut plus être planifiée.' });
-      res.status(500).json({ error: 'Error updating planning event' });
+      res.status(500).json({ error: 'Modification de l’événement impossible.' });
     }
   });
 
@@ -188,7 +188,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
       await prisma.planningEvent.delete({ where: { id: existing.id } });
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: 'Error deleting planning event' });
+      res.status(500).json({ error: 'Suppression de l’événement impossible.' });
     }
   });
 
@@ -197,32 +197,36 @@ export function enregistrerRoutesPlanning(app: Express): void {
     try {
       res.json(await prisma.planningEventType.findMany({ orderBy: { nom: 'asc' } }));
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching planning types' });
+      res.status(500).json({ error: 'Lecture des types d’événement impossible.' });
     }
   });
 
   app.post('/api/planning/types', requireAuth, blockCommercialEtAssimiles, blockTechnicien, requirePlanningActif, async (req, res) => {
     try {
-      const nom = String(req.body.nom || '').trim();
+      const body = req.body ?? {};
+      const nom = String(body.nom || '').trim();
       if (!nom) return res.status(400).json({ error: 'Le libellé du type est requis.' });
-      const couleur = parsePlanningCouleur(req.body.couleur) || '#f59e0b';
+      const couleur = parsePlanningCouleur(body.couleur) || '#f59e0b';
       res.status(201).json(await prisma.planningEventType.create({ data: { nom, couleur } }));
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2002') return res.status(409).json({ error: 'Un type porte déjà ce libellé.' });
-      res.status(500).json({ error: 'Error creating planning type' });
+      res.status(500).json({ error: 'Création du type d’événement impossible.' });
     }
   });
 
   app.put('/api/planning/types/:id', requireAuth, blockCommercialEtAssimiles, blockTechnicien, requirePlanningActif, async (req, res) => {
     try {
+      // Corps absent (Express 5 : req.body indéfini) lu comme un corps vide (#426).
+      const body = req.body ?? {};
       const data: Record<string, unknown> = {};
-      if (typeof req.body.nom === 'string' && req.body.nom.trim()) data.nom = req.body.nom.trim();
-      const couleur = parsePlanningCouleur(req.body.couleur);
+      if (typeof body.nom === 'string' && body.nom.trim()) data.nom = body.nom.trim();
+      const couleur = parsePlanningCouleur(body.couleur);
       if (couleur) data.couleur = couleur;
       res.json(await prisma.planningEventType.update({ where: { id: paramId(req) }, data }));
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2002') return res.status(409).json({ error: 'Un type porte déjà ce libellé.' });
-      res.status(500).json({ error: 'Error updating planning type' });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: "Type d'événement introuvable." });
+      res.status(500).json({ error: 'Modification du type d’événement impossible.' });
     }
   });
 
@@ -237,7 +241,8 @@ export function enregistrerRoutesPlanning(app: Express): void {
       await prisma.planningEventType.delete({ where: { id } });
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: 'Error deleting planning type' });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: "Type d'événement introuvable." });
+      res.status(500).json({ error: 'Suppression du type d’événement impossible.' });
     }
   });
 
@@ -246,7 +251,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
       const share = await prisma.planningPublicShare.findUnique({ where: { id: 'singleton' } });
       res.json(serializeShare(share));
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching planning share' });
+      res.status(500).json({ error: 'Lecture du partage du planning impossible.' });
     }
   });
 
@@ -274,7 +279,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
       });
       res.json(serializeShare(share));
     } catch (error) {
-      res.status(500).json({ error: 'Error publishing planning share' });
+      res.status(500).json({ error: 'Publication du partage du planning impossible.' });
     }
   });
 
@@ -304,7 +309,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
       if (!share) return res.status(404).json({ error: "Le planning n'a encore jamais été publié." });
       res.json(serializeShare(share));
     } catch (error) {
-      res.status(500).json({ error: 'Error updating planning share' });
+      res.status(500).json({ error: 'Modification du partage du planning impossible.' });
     }
   });
 
@@ -354,7 +359,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
 
       res.json({ events, intervenants, fuseauHoraire, aujourdhui, debut: start.toISOString().slice(0, 10), fin: end.toISOString().slice(0, 10) });
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching public planning' });
+      res.status(500).json({ error: 'Lecture du planning partagé impossible.' });
     }
   });
 }

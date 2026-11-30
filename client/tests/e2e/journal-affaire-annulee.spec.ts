@@ -198,7 +198,7 @@ test('un journal illisible n’est jamais présenté comme vide : « Journal d�
 
   // Lecture en erreur (500) : la fiche reste affichée, le journal se dit indisponible, et non vide.
   const chemin = `**/api/chantiers/${vide.id}/journal-saisies`;
-  await page.route(chemin, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Error fetching journal des saisies' }) }));
+  await page.route(chemin, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Lecture du journal des saisies impossible.' }) }));
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { name: nomVide, exact: true })).toBeVisible();
   await expect(journalDe(page).getByText(INDISPONIBLE, { exact: true })).toBeVisible();
@@ -256,7 +256,7 @@ test('relecture après une action : un journal devenu illisible ne garde pas les
 
   // La restauration réussit ; la relecture du journal qui la suit échoue (500).
   const chemin = `**/api/chantiers/${chantier.id}/journal-saisies`;
-  await page.route(chemin, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Error fetching journal des saisies' }) }));
+  await page.route(chemin, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Lecture du journal des saisies impossible.' }) }));
   page.once('dialog', (dialogue) => dialogue.accept(`Restauration E2E ${suffixe}`));
   const restauration = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/restaurer'));
   const relecture = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/chantiers/${chantier.id}/journal-saisies`);

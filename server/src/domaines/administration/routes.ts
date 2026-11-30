@@ -21,7 +21,7 @@ export function enregistrerRoutesClesIntegration(app: Express): void {
       const keys = await prisma.apiAccessKey.findMany({ orderBy: { creeLe: 'desc' } });
       res.json(keys.map(publicApiKey));
     } catch {
-      res.status(500).json({ error: 'Error fetching API keys' });
+      res.status(500).json({ error: 'Lecture des clés d’intégration impossible.' });
     }
   });
 
@@ -90,7 +90,7 @@ export function enregistrerRoutesClesIntegration(app: Express): void {
     try {
       res.json(await getCompanySettings());
     } catch {
-      res.status(500).json({ error: 'Error fetching company settings' });
+      res.status(500).json({ error: 'Lecture des réglages de la société impossible.' });
     }
   });
 }
@@ -101,7 +101,7 @@ export function enregistrerRoutesSociete(app: Express): void {
     try {
       res.json(await getCompanySettings());
     } catch {
-      res.status(500).json({ error: 'Error fetching company settings' });
+      res.status(500).json({ error: 'Lecture des réglages de la société impossible.' });
     }
   });
 
@@ -122,9 +122,11 @@ export function enregistrerRoutesSociete(app: Express): void {
       });
       res.json(company);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error updating company settings';
-      res.status(message.startsWith('Champ société invalide') || message.startsWith('Couleur invalide') || message.startsWith('Fuseau horaire invalide') ? 400 : 500)
-        .json({ error: message });
+      // Seuls les refus de saisie (préfixes connus de companySettingsPayload) rendent leur message ; toute autre erreur répond un
+      // message générique, sans le détail interne de l'exception (#414).
+      const message = error instanceof Error ? error.message : '';
+      if (message.startsWith('Champ société invalide') || message.startsWith('Couleur invalide') || message.startsWith('Fuseau horaire invalide')) return res.status(400).json({ error: message });
+      res.status(500).json({ error: 'Modification des réglages de la société impossible.' });
     }
   });
 }
@@ -146,7 +148,7 @@ export function enregistrerRoutesModules(app: Express): void {
       const { libelleBaremeReduit } = await getReglesRemuneration();
       res.json({ planningActif: isSuper || planningActif, planningActifGlobal: planningActif, libelleBaremeReduit, modeEnvoi });
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching modules' });
+      res.status(500).json({ error: 'Lecture des modules impossible.' });
     }
   });
 
@@ -186,7 +188,7 @@ export function enregistrerRoutesModules(app: Express): void {
       });
       res.json({ planningActif: true, planningActifGlobal: p.planningActif, modeEnvoi: p.modeEnvoi });
     } catch (error) {
-      res.status(500).json({ error: 'Error updating modules' });
+      res.status(500).json({ error: 'Réglage des modules impossible.' });
     }
   });
 }

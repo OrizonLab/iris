@@ -32905,4 +32905,430 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await soldes([f2, f5]), [['EMISE', 48.85, 71.15], ['EMISE', 0, 120]]);
     });
   });
+
+  // Lot 5 « Administration, référentiels, intervenants et paramétrage de la TVA » (suivis #656 N3, #426, #414, #489 ; cadrage du
+  // 30-11-2026, point 2 du périmètre, et ses amendements C1 à C4, R et T1 du contrôle de cohérence de mode 1 ; choix par défaut du
+  // cadrage, à confirmer : messages 500 sur le modèle « <Action> … impossible. »).
+  // - #426 (périmètre 2, C4) : un identifiant inexistant répondait 500 en anglais (« Error updating categorie »…) au lieu de 404 ;
+  //   P2025 est traduit en 404 avec les chaînes existantes : « Catégorie introuvable. », « Fournisseur introuvable. », « Type
+  //   d'événement introuvable. » (apostrophe droite, chaîne de planning/metier.ts reprise telle quelle), « Intervenant introuvable. ».
+  //   « Aucun droit élargi ; statuts : 500 → 404/400 (hors droits, après les gardes) » : les gardes (401, 403, module Planning)
+  //   répondent avant le 404, sans oracle de l'existence.
+  // - R : « corps absent (req.body undefined sous Express 5) en 500 sur PUT /api/categories/:id, PUT /api/fournisseurs/:id, POST et
+  //   PUT /api/planning/types(/:id), PUT /api/intervenants/:id […] : lire req.body ?? {}, test « sans corps JSON » » : un corps absent
+  //   est lu comme le corps vide `{}`, et la réponse est celle de `{}`.
+  // - C3 : POST /api/intervenants exige « un nom et une fonction non vides après trim (chaînes), 400 au message de saisie français »
+  //   (« Nom et fonction de l’intervenant requis. »), après le contrôle du taux horaire (#443), « au lieu d'un 500 Prisma ou d'une
+  //   fiche vide ».
+  // - C2 et T1 : PUT /api/company « renvoie le message brut de l'exception en 500, fuite de détail interne ; remplacer par un message
+  //   français générique en gardant les refus 400 par préfixe » ; T1 : « aucun renvoi de error.message sur un 500 », qui vaut aussi pour
+  //   PUT /api/parametres/remuneration. Le test structurel est dans messages-erreur-serveur.test.mjs.
+  // - #656 N3, volet serveur (C1) : l'écran encode le taux (encodeURIComponent) ; le serveur lit un taux encodé comme le texte saisi,
+  //   refuse « 5,5/ » et « 5,5?x » (400 « Taux de TVA invalide. ») sans rien écrire, et lit « 5,5 » encodé (5%2C5) comme 5,5. Le refus
+  //   des taux hors des quatre taux légaux est retiré du lot (C1) : il n'est pas testé ici. Le parcours de l'écran est dans
+  //   client/tests/e2e/comptabilite-tva-taux-encode.spec.ts.
+  // Chaque refus : statut et corps exacts, et l'empreinte des tables que la route peut écrire (nombre de lignes et condensat de leur
+  // contenu) inchangée. Seul ce fichier écrit dans la base partagée, et ses tests se suivent : l'empreinte des tables entières est sûre.
+  describe('Lot 5, administration, référentiels et intervenants (#426, #414, #656 N3) : identifiant inexistant en 404 au message exact après les gardes, corps absent lu comme un corps vide, nom et fonction d’un intervenant exigés, échec imprévu sans le détail de l’exception, taux de TVA encodé lu tel que saisi', () => {
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const PREFIXE = 'lot5-referentiels.';
+    const email = (cle) => `${PREFIXE}${cle}.${suffixe}@iris.test`;
+    const libelle = (quoi) => `TEST Lot 5 ${quoi} ${suffixe}`;
+    let sa = {};
+    let cleIntegration = '';
+    let planningActifAvant = true;
+    const comptes = {};
+    const TYPES = {
+      AD: ['ADMIN'], 'AD-COM': ['ADMIN', { estCommercial: true }], DIR: ['DIRECTEUR'], RESP: ['RESPONSABLE'], CT: ['CONDUCTEUR_TRAVAUX'], AT: ['ASSISTANTE_TECHNIQUE'],
+      TECH: ['TECHNICIEN'], COM: ['COMMERCIAL'], DC: ['DIRECTEUR_COMMERCIAL'], AC: ['ASSISTANTE_COMMERCIALE'], CPT: ['COMPTABLE'],
+    };
+    const auth = (cle) => (cle === 'SA' ? sa : { Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    // Comptes admis et refusés de chaque famille de routes (matrice-droits/entrees.txt, inchangée sur ces lignes) : référentiels des
+    // achats et types du planning (requireAuth, blockCommercialEtAssimiles, blockTechnicien, et requirePlanningActif pour le planning),
+    // fiches intervenant (requireAdmin).
+    const ADMIS_REFERENTIELS = ['SA', 'AD', 'AD-COM', 'DIR', 'RESP', 'CT', 'AT'];
+    const REFUS_REFERENTIELS = {
+      COM: 'Accès non autorisé pour un compte commercial.', DC: 'Accès non autorisé pour un compte directeur commercial.',
+      AC: 'Accès non autorisé pour un compte assistante commerciale.', CPT: 'Accès non autorisé pour un compte comptable.',
+      TECH: 'Un technicien ne modifie ni le planning ni les référentiels.',
+    };
+    const ADMIS_INTERVENANTS = ['SA', 'AD', 'AD-COM', 'DIR'];
+    const REFUS_INTERVENANTS = Object.fromEntries(['RESP', 'CT', 'AT', 'TECH', 'COM', 'DC', 'AC', 'CPT'].map((cle) => [cle, 'Accès réservé aux administrateurs']));
+    const INTROUVABLE = { categorie: 'Catégorie introuvable.', fournisseur: 'Fournisseur introuvable.', type: "Type d'événement introuvable.", intervenant: 'Intervenant introuvable.' };
+    const NOM_FONCTION_REQUIS = 'Nom et fonction de l’intervenant requis.';
+    const REFUS_TAUX_HORAIRE = 'Le taux horaire chargé doit être un nombre positif ou nul, avec au plus deux décimales (par exemple 42,50).';
+    const PLANNING_DESACTIVE = { code: 'PLANNING_DESACTIVE', error: "Le module Planning est désactivé par l'administration." };
+
+    const TABLES_REFERENTIELS = ['Categorie', 'Fournisseur', 'PlanningEventType', 'PlanningEvent', 'Intervenant', 'IntervenantMainOeuvre', 'JournalAdministration'];
+    const empreinte = async (tables) => Object.fromEntries(await Promise.all(tables.map(async (table) => [table,
+      (await prisma.$queryRawUnsafe(`SELECT count(*)::text || ':' || coalesce(md5(string_agg(row_to_json(t)::text, '|' ORDER BY row_to_json(t)::text)), '') AS e FROM "${table}" t`))[0].e])));
+    const sansEcriture = async (quoi, appel, tables = TABLES_REFERENTIELS) => {
+      const avant = await empreinte(tables);
+      const res = await appel();
+      const apres = await empreinte(tables);
+      assert.deepEqual(tables.filter((table) => avant[table] !== apres[table]), [], `${quoi} : rien ne doit être écrit (${res.status} ${JSON.stringify(res.body)})`);
+      return res;
+    };
+    const appeler = (route, id, enTete, corps) => {
+      const [methode, chemin] = route.split(' ');
+      const requete = request(app)[methode.toLowerCase()](chemin.replace(':id', encodeURIComponent(id ?? ''))).set(enTete);
+      return corps === undefined ? requete : requete.send(corps);
+    };
+    // Statut et corps exacts, puis le message comparé au caractère près (apostrophes comprises).
+    const attendu = (res, statut, corps, quoi) => {
+      assert.deepEqual([res.status, res.body], [statut, corps], quoi);
+      if (corps?.error) assert.equal(res.body.error, corps.error, `${quoi} : au caractère près`);
+    };
+    // Formes d'un corps absent sous Express 5 (seul express.json est monté) : req.body reste indéfini, ou un tableau qui n'est pas un
+    // objet de saisie.
+    const SANS_CORPS = [
+      ['sans corps ni Content-Type', (r) => r],
+      ['Content-Type JSON sans corps', (r) => r.set('Content-Type', 'application/json')],
+      ['texte brut', (r) => r.set('Content-Type', 'text/plain').send(`nom=${libelle('texte brut')}`)],
+      ['formulaire', (r) => r.type('form').send(`nom=${encodeURIComponent(libelle('formulaire'))}&role=TEST`)],
+      ['corps tableau vide', (r) => r.send([])],
+    ];
+    // Routes d'écriture sur un identifiant, chacune avec un corps valide (la route va jusqu'à sa lecture en base) ; message du 404.
+    const ROUTES_INTROUVABLES = () => [
+      { route: 'PUT /api/categories/:id', message: INTROUVABLE.categorie, admis: ADMIS_REFERENTIELS, refus: REFUS_REFERENTIELS, corps: { nom: libelle('catégorie renommée'), description: 'TEST description' } },
+      { route: 'DELETE /api/categories/:id', message: INTROUVABLE.categorie, admis: ADMIS_REFERENTIELS, refus: REFUS_REFERENTIELS },
+      { route: 'PUT /api/fournisseurs/:id', message: INTROUVABLE.fournisseur, admis: ADMIS_REFERENTIELS, refus: REFUS_REFERENTIELS, corps: { nom: libelle('fournisseur renommé'), contact: 'TEST contact' } },
+      { route: 'DELETE /api/fournisseurs/:id', message: INTROUVABLE.fournisseur, admis: ADMIS_REFERENTIELS, refus: REFUS_REFERENTIELS },
+      { route: 'PUT /api/planning/types/:id', message: INTROUVABLE.type, admis: ADMIS_REFERENTIELS, refus: REFUS_REFERENTIELS, corps: { nom: libelle('type renommé'), couleur: '#123456' }, planning: true },
+      { route: 'DELETE /api/planning/types/:id', message: INTROUVABLE.type, admis: ADMIS_REFERENTIELS, refus: REFUS_REFERENTIELS, planning: true },
+      { route: 'PUT /api/intervenants/:id', message: INTROUVABLE.intervenant, admis: ADMIS_INTERVENANTS, refus: REFUS_INTERVENANTS, corps: { nom: libelle('fiche renommée'), role: 'TEST Fonction', tauxHoraireCharge: '42,50' } },
+    ];
+    // Identifiants inexistants : un UUID libre et un texte qui n'a pas la forme d'un UUID (les identifiants sont des textes en base).
+    const identifiantsInexistants = () => [randomUUID(), `TEST-inexistant-${suffixe}`];
+    const reglerPlanning = (planningActif) => prisma.parametres.update({ where: { id: 'singleton' }, data: { planningActif } });
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200, JSON.stringify(secours.body));
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      for (const [cle, [role, extra]] of Object.entries(TYPES)) {
+        comptes[cle] = await prisma.user.create({ data: { email: email(cle), name: `TEST Lot 5 ${cle} ${suffixe}`, role, ...(extra ?? {}) } });
+      }
+      const cle = await request(app).post('/api/admin/api-keys').set(sa).send({ nom: libelle('clé d’intégration'), scopes: ['clients:read'] });
+      assert.equal(cle.status, 201, JSON.stringify(cle.body));
+      cleIntegration = cle.body.apiKey;
+      // Module Planning actif pour les comptes autres que le super administrateur (valeur d'installation), remis à son état en fin de bloc.
+      planningActifAvant = (await prisma.parametres.upsert({ where: { id: 'singleton' }, update: {}, create: { id: 'singleton' } })).planningActif;
+      await reglerPlanning(true);
+    });
+
+    after(async () => {
+      await reglerPlanning(planningActifAvant);
+      await prisma.planningEventType.deleteMany({ where: { nom: { startsWith: 'TEST Lot 5 ' } } });
+      await prisma.intervenant.deleteMany({ where: { nom: { startsWith: 'TEST Lot 5 ' } } });
+      await prisma.categorie.deleteMany({ where: { nom: { startsWith: 'TEST Lot 5 ' } } });
+      await prisma.fournisseur.deleteMany({ where: { nom: { startsWith: 'TEST Lot 5 ' } } });
+      await prisma.user.deleteMany({ where: { email: { startsWith: PREFIXE } } });
+    });
+
+    // #426, C4 : P2025 traduit en 404 avec la chaîne existante, au caractère près. Avant le lot : 500 « Error updating categorie »,
+    // « Error deleting fournisseur », « Error updating planning type », « Error updating intervenant »… (60 lignes de la matrice des
+    // entrées, passées de 500 à 404). Corps valide, corps vide et corps absent répondent le même 404 (R : le corps absent est lu
+    // comme `{}`, puis l'identifiant est cherché). Mutants tués : P2025 laissé au 500 ; 404 d'une route au message d'une autre ;
+    // apostrophe typographique dans « Type d'événement introuvable. » (C4 : la chaîne existante, droite, est reprise telle quelle).
+    test('#426 : un identifiant inexistant répond 404 au message exact (« Catégorie introuvable. », « Fournisseur introuvable. », « Type d’événement introuvable. » à l’apostrophe droite, « Intervenant introuvable. ») sur PUT et DELETE des catégories, des fournisseurs et des types d’événement et sur PUT d’un intervenant, pour chaque compte admis, avec un corps valide, un corps vide ou sans corps ; rien n’est écrit', async () => {
+      assert.ok(INTROUVABLE.type.includes("'") && !INTROUVABLE.type.includes('’'), 'C4 : apostrophe droite, comme planning/metier.ts');
+      for (const { route, message, admis, corps } of ROUTES_INTROUVABLES()) {
+        const corpsJoues = route.startsWith('PUT') ? [['corps valide', (r) => r.send(corps)], ['corps vide', (r) => r.send({})], ['sans corps', (r) => r]] : [['sans corps', (r) => r]];
+        for (const id of identifiantsInexistants()) {
+          for (const cle of admis) {
+            for (const [nomCorps, envoyer] of corpsJoues) {
+              const quoi = `${cle}, ${route}, ${id}, ${nomCorps}`;
+              const res = await sansEcriture(quoi, () => envoyer(appeler(route, id, auth(cle))));
+              attendu(res, 404, { error: message }, quoi);
+            }
+          }
+        }
+      }
+    });
+
+    // Cadrage, « Droits » : « statuts : 500 → 404/400 (hors droits, après les gardes) ». Un compte refusé reçoit le refus de sa garde
+    // sur un identifiant inexistant comme sur une fiche existante : le 404 ne dit rien de l'existence à qui n'a pas le droit. Le module
+    // Planning désactivé répond avant le 404, sauf au super administrateur, qui n'y est pas soumis (requirePlanningActif). Ni la clé
+    // d'intégration (routes de session seulement, cles.txt inchangée) ni l'absence de session n'atteignent le 404.
+    test('#426 : les gardes répondent avant le 404 : sans session 401, par une clé d’intégration 401, comptes refusés 403 au message de leur garde sur un identifiant inexistant comme sur une fiche existante, module Planning désactivé 403 (le super administrateur reçoit le 404) ; rien n’est écrit', async () => {
+      const existants = {
+        categorie: await prisma.categorie.create({ data: { nom: libelle('catégorie des gardes') } }),
+        fournisseur: await prisma.fournisseur.create({ data: { nom: libelle('fournisseur des gardes') } }),
+        type: await prisma.planningEventType.create({ data: { nom: libelle('type des gardes'), couleur: '#abcdef' } }),
+        intervenant: await prisma.intervenant.create({ data: { nom: libelle('fiche des gardes'), role: 'TEST Fonction', tauxHoraireCharge: 40 } }),
+      };
+      const existantDe = (route) => (route.includes('categories') ? existants.categorie : route.includes('fournisseurs') ? existants.fournisseur : route.includes('planning') ? existants.type : existants.intervenant);
+      for (const { route, refus, corps } of ROUTES_INTROUVABLES()) {
+        for (const id of [...identifiantsInexistants(), existantDe(route).id]) {
+          for (const [cle, message] of Object.entries(refus)) {
+            const quoi = `${cle}, ${route}, ${id}`;
+            attendu(await sansEcriture(quoi, () => appeler(route, id, auth(cle), corps)), 403, { error: message }, quoi);
+          }
+          attendu(await sansEcriture(`sans session, ${route}, ${id}`, () => appeler(route, id, {}, corps)), 401, { error: 'Authentification requise' }, `sans session, ${route}`);
+          attendu(await sansEcriture(`clé d’intégration, ${route}, ${id}`, () => appeler(route, id, { Authorization: `Bearer ${cleIntegration}` }, corps)), 401, { error: 'Session expirée ou invalide' }, `clé d’intégration, ${route}`);
+        }
+      }
+      await reglerPlanning(false);
+      try {
+        for (const { route, message, admis, corps, planning } of ROUTES_INTROUVABLES()) {
+          if (!planning) continue;
+          for (const id of identifiantsInexistants()) {
+            for (const cle of admis) {
+              const quoi = `module Planning désactivé, ${cle}, ${route}, ${id}`;
+              const res = await sansEcriture(quoi, () => appeler(route, id, auth(cle), corps));
+              if (cle === 'SA') attendu(res, 404, { error: message }, quoi);
+              else attendu(res, 403, PLANNING_DESACTIVE, quoi);
+            }
+          }
+        }
+      } finally {
+        await reglerPlanning(true);
+      }
+    });
+
+    // R : « lire req.body ?? {} ». Avant le lot, chacune de ces formes répondait 500 (« Error updating categorie »…, lecture de
+    // req.body.nom sur undefined ; 'description' in undefined). La réponse sans corps est celle du corps vide `{}`, comparée à elle :
+    // pour une modification d'une fiche existante, 200 et la fiche inchangée (Prisma n'écrit rien d'une modification vide, updatedAt
+    // compris) ; pour la création d'un type d'événement, le 400 du libellé manquant. Mutants tués : `?? {}` retiré d'une des cinq routes
+    // (500) ; un corps absent lu autrement que `{}` (réponse différente de celle de `{}`). Témoin : un corps valide modifie la fiche.
+    test('#426 (R) : sans corps JSON, PUT d’une catégorie, d’un fournisseur, d’un type d’événement et d’un intervenant existants répond comme avec un corps vide (200, fiche inchangée) et POST d’un type d’événement 400 « Le libellé du type est requis. », sous chaque forme d’un corps absent et pour chaque compte admis ; rien n’est écrit, et un corps valide modifie la fiche', async () => {
+      const fiches = {
+        'PUT /api/categories/:id': [await prisma.categorie.create({ data: { nom: libelle('catégorie sans corps'), description: 'TEST description gardée' } }), ADMIS_REFERENTIELS, (cle) => ({ nom: libelle(`catégorie modifiée par ${cle}`) })],
+        'PUT /api/fournisseurs/:id': [await prisma.fournisseur.create({ data: { nom: libelle('fournisseur sans corps'), contact: 'TEST contact gardé' } }), ADMIS_REFERENTIELS, (cle) => ({ nom: libelle(`fournisseur modifié par ${cle}`) })],
+        'PUT /api/planning/types/:id': [await prisma.planningEventType.create({ data: { nom: libelle('type sans corps'), couleur: '#0a0b0c' } }), ADMIS_REFERENTIELS, (cle) => ({ nom: libelle(`type modifié par ${cle}`) })],
+        'PUT /api/intervenants/:id': [await prisma.intervenant.create({ data: { nom: libelle('fiche sans corps'), role: 'TEST Fonction gardée', tauxHoraireCharge: 37.25 } }), ADMIS_INTERVENANTS, (cle) => ({ nom: libelle(`fiche modifiée par ${cle}`) })],
+      };
+      for (const [route, [fiche, admis]] of Object.entries(fiches)) {
+        for (const cle of admis) {
+          const vide = await sansEcriture(`${cle}, ${route}, corps vide`, () => appeler(route, fiche.id, auth(cle), {}));
+          assert.equal(vide.status, 200, `${cle}, ${route}, corps vide : ${JSON.stringify(vide.body)}`);
+          assert.equal(vide.body.id, fiche.id);
+          assert.equal(vide.body.nom, fiche.nom, `${cle}, ${route} : nom inchangé`);
+          for (const [nomCorps, envoyer] of SANS_CORPS) {
+            const quoi = `${cle}, ${route}, ${nomCorps}`;
+            const res = await sansEcriture(quoi, () => envoyer(appeler(route, fiche.id, auth(cle))));
+            assert.deepEqual([res.status, res.body], [vide.status, vide.body], `${quoi} : même réponse qu’avec un corps vide`);
+          }
+        }
+      }
+      // Fiches relues en base, inchangées (description, contact, couleur, fonction et taux compris).
+      assert.deepEqual(await prisma.categorie.findUniqueOrThrow({ where: { id: fiches['PUT /api/categories/:id'][0].id } }), fiches['PUT /api/categories/:id'][0]);
+      assert.deepEqual(await prisma.fournisseur.findUniqueOrThrow({ where: { id: fiches['PUT /api/fournisseurs/:id'][0].id } }), fiches['PUT /api/fournisseurs/:id'][0]);
+      assert.deepEqual(await prisma.planningEventType.findUniqueOrThrow({ where: { id: fiches['PUT /api/planning/types/:id'][0].id } }), fiches['PUT /api/planning/types/:id'][0]);
+      const ficheIntervenant = await prisma.intervenant.findUniqueOrThrow({ where: { id: fiches['PUT /api/intervenants/:id'][0].id } });
+      assert.deepEqual({ ...ficheIntervenant, tauxHoraireCharge: Number(ficheIntervenant.tauxHoraireCharge) }, { ...fiches['PUT /api/intervenants/:id'][0], tauxHoraireCharge: 37.25 });
+      // POST d'un type d'événement sans corps : le 400 du libellé, comme avec `{}`.
+      for (const cle of ADMIS_REFERENTIELS) {
+        for (const [nomCorps, envoyer] of [['corps vide', (r) => r.send({})], ...SANS_CORPS]) {
+          const quoi = `${cle}, POST /api/planning/types, ${nomCorps}`;
+          attendu(await sansEcriture(quoi, () => envoyer(request(app).post('/api/planning/types').set(auth(cle)))), 400, { error: 'Le libellé du type est requis.' }, quoi);
+        }
+      }
+      // Témoins : un corps valide modifie chaque fiche (la route n'est pas devenue inerte), et crée un type d'événement.
+      for (const [route, [fiche, , corps]] of Object.entries(fiches)) {
+        const res = await appeler(route, fiche.id, auth('AD'), corps('AD'));
+        assert.deepEqual([res.status, res.body.nom], [200, corps('AD').nom], `témoin, ${route} : ${JSON.stringify(res.body)}`);
+      }
+      const creation = await request(app).post('/api/planning/types').set(auth('CT')).send({ nom: libelle('type créé'), couleur: '#102030' });
+      assert.deepEqual([creation.status, creation.body.nom, creation.body.couleur], [201, libelle('type créé'), '#102030'], JSON.stringify(creation.body));
+    });
+
+    // C3 : « exiger un nom et une fonction non vides après trim (chaînes), 400 au message de saisie français, au lieu d'un 500 Prisma
+    // ou d'une fiche vide ». Avant le lot : nom ou fonction absents ou nuls, 500 « Error creating intervenant » (Prisma) ; vides ou
+    // blancs, 200 et une fiche sans nom ni fonction ; nombre, booléen ou tableau, 500 (Prisma refuse le type). Chaque cas avec un taux
+    // valide (42,50) : le refus vient du nom ou de la fonction. Mutants tués : contrôle retiré ; nom seul ou fonction seule contrôlés ;
+    // contrôle sans retrait des espaces (« '   ' » admis) ; valeur convertie en texte (`String(nom)` : 42 ou true admis).
+    test('#426 (C3) : POST /api/intervenants sans nom ou sans fonction, vides, blancs, nuls ou d’un autre type que du texte répond 400 « Nom et fonction de l’intervenant requis. » pour le super administrateur, l’administrateur, l’administrateur commercial et le directeur ; aucune fiche n’est écrite', async () => {
+      assert.ok(NOM_FONCTION_REQUIS.includes('’'), 'apostrophe typographique');
+      const nom = libelle('fiche refusée');
+      const role = 'TEST Électricien';
+      const CAS = [
+        ['nom absent', { role }], ['fonction absente', { nom }], ['nom et fonction absents', {}],
+        ['nom vide', { nom: '', role }], ['fonction vide', { nom, role: '' }],
+        ['nom blanc', { nom: '   ', role }], ['fonction blanche', { nom, role: ' \t\n ' }],
+        ['nom nul', { nom: null, role }], ['fonction nulle', { nom, role: null }],
+        ['nom nombre', { nom: 42, role }], ['fonction nombre', { nom, role: 7 }],
+        ['nom booléen', { nom: true, role }], ['fonction booléenne', { nom, role: false }],
+        ['nom tableau', { nom: [nom], role }], ['fonction objet', { nom, role: { libelle: role } }],
+      ];
+      for (const cle of ADMIS_INTERVENANTS) {
+        for (const [quoi, corps] of CAS) {
+          const res = await sansEcriture(`${cle}, ${quoi}`, () => request(app).post('/api/intervenants').set(auth(cle)).send({ ...corps, tauxHoraireCharge: '42,50' }));
+          attendu(res, 400, { error: NOM_FONCTION_REQUIS }, `${cle}, ${quoi}`);
+        }
+      }
+      assert.equal(await prisma.intervenant.count({ where: { OR: [{ nom }, { nom: '' }, { role: '' }] } }), 0, 'aucune fiche refusée ni vide');
+    });
+
+    // C3 : « Le contrôle du taux horaire passe avant, comme aujourd'hui » (#443) : sans corps, sans taux ou avec un taux mal formé, le
+    // refus est celui du taux, même sans nom ni fonction. Mutant tué : contrôle du nom placé avant celui du taux. Gardes avant tout
+    // contrôle du corps (401, 403). Nominal : la fiche est créée et relue en base, pour chaque compte admis, nom et fonction enregistrés
+    // sans leurs espaces de bord (confirmation de Claude Code du 30-11-2026, comme à la modification d'une fiche) ; mutant tué :
+    // valeurs envoyées enregistrées telles quelles.
+    test('#426 (C3) : POST /api/intervenants contrôle le taux horaire avant le nom et la fonction (corps absent, taux absent ou mal formé : 400 du taux), les gardes répondent avant (401, 403) ; un nom et une fonction valides créent la fiche pour chaque compte admis, enregistrés sans leurs espaces de bord', async () => {
+      for (const cle of ADMIS_INTERVENANTS) {
+        for (const [quoi, envoyer] of [
+          ['sans corps', (r) => r],
+          ['Content-Type JSON sans corps', (r) => r.set('Content-Type', 'application/json')],
+          ['corps vide', (r) => r.send({})],
+          ['taux absent, nom et fonction vides', (r) => r.send({ nom: '', role: '' })],
+          ['taux mal formé, sans nom', (r) => r.send({ role: 'TEST Électricien', tauxHoraireCharge: '42,505' })],
+          ['taux négatif, fonction blanche', (r) => r.send({ nom: libelle('fiche au taux négatif'), role: '  ', tauxHoraireCharge: -1 })],
+        ]) attendu(await sansEcriture(`${cle}, ${quoi}`, () => envoyer(request(app).post('/api/intervenants').set(auth(cle)))), 400, { error: REFUS_TAUX_HORAIRE }, `${cle}, ${quoi}`);
+      }
+      for (const [quoi, enTete, statut, message] of [
+        ['sans session', {}, 401, 'Authentification requise'],
+        ['clé d’intégration', { Authorization: `Bearer ${cleIntegration}` }, 401, 'Session expirée ou invalide'],
+        ...Object.entries(REFUS_INTERVENANTS).map(([cle, refus]) => [cle, auth(cle), 403, refus]),
+      ]) {
+        for (const corps of [undefined, { nom: '', role: '', tauxHoraireCharge: '42,50' }, { nom: libelle(`fiche de ${quoi}`), role: 'TEST Électricien', tauxHoraireCharge: '42,50' }]) {
+          const requete = request(app).post('/api/intervenants').set(enTete);
+          attendu(await sansEcriture(`${quoi}, ${JSON.stringify(corps)}`, () => (corps === undefined ? requete : requete.send(corps))), statut, { error: message }, `${quoi}, ${JSON.stringify(corps)}`);
+        }
+      }
+      for (const cle of ADMIS_INTERVENANTS) {
+        const nom = libelle(`fiche créée par ${cle}`);
+        const res = await request(app).post('/api/intervenants').set(auth(cle)).send({ nom: `  ${nom} \t`, role: '\n TEST Électricien  ', tauxHoraireCharge: '42,50' });
+        assert.equal(res.status, 200, `${cle} : ${JSON.stringify(res.body)}`);
+        assert.deepEqual([res.body.nom, res.body.role], [nom, 'TEST Électricien'], cle);
+        const enBase = await prisma.intervenant.findUniqueOrThrow({ where: { id: res.body.id } });
+        assert.deepEqual([enBase.nom, enBase.role, Number(enBase.tauxHoraireCharge), enBase.userId], [nom, 'TEST Électricien', 42.5, null], `${cle} : fiche relue en base`);
+      }
+    });
+
+    // C2 : PUT /api/company « renvoie le message brut de l'exception en 500, fuite de détail interne » (administration/routes.ts:125) ;
+    // « remplacer par un message français générique en gardant les refus 400 par préfixe ». L'échec est provoqué par un déclencheur
+    // posé le temps de l'appel sur la ligne des réglages, qui ne refuse que la valeur du test (même procédé que « un changement dont
+    // l'entrée de journal échoue est annulé », plus haut) ; son message commence par un préfixe des refus de saisie et porte un texte
+    // reconnaissable. Lectures écartées, chacune distincte : message brut de l'exception renvoyé (code d'avant le lot : 500 et le texte
+    // de Prisma, qui cite le déclencheur) ; refus trié sur le message entier (`includes`) au lieu de son début (400 et le texte de
+    // Prisma) ; tout échec rendu en 500 générique (les trois refus de saisie perdraient leur 400 et leur message).
+    test('C2 : PUT /api/company répond à un échec imprévu 500 « Modification des réglages de la société impossible. », sans le détail de l’exception, et n’écrit rien ; les refus de saisie restent en 400 avec leur message (« Champ société invalide : ville », « Couleur invalide : couleurPrimaire », « Fuseau horaire invalide. ») ; le même envoi sans l’échec aboutit et se journalise', async () => {
+      const TABLES = ['CompanySettings', 'JournalAdministration'];
+      const avant = await prisma.companySettings.findUniqueOrThrow({ where: { id: 'singleton' } });
+      const pied = libelle('pied de facture');
+      const detail = `TEST détail interne du lot 5 ${suffixe}`;
+      for (const [corps, message] of [
+        [{ ville: 42 }, 'Champ société invalide : ville'],
+        [{ piedFacture: 'x'.repeat(2001) }, 'Champ société invalide : piedFacture'],
+        [{ couleurPrimaire: 'bleu' }, 'Couleur invalide : couleurPrimaire'],
+        [{ fuseauHoraire: 'Mars/Olympus' }, 'Fuseau horaire invalide.'],
+      ]) attendu(await sansEcriture(`refus de saisie ${JSON.stringify(corps).slice(0, 60)}`, () => request(app).put('/api/company').set(sa).send(corps), TABLES), 400, { error: message }, JSON.stringify(corps).slice(0, 60));
+      await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION lot5_test_refus_societe() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'Champ société invalide : ${detail}'; END; $$ LANGUAGE plpgsql`);
+      await prisma.$executeRawUnsafe(`CREATE TRIGGER lot5_test_refus_societe BEFORE INSERT OR UPDATE ON "CompanySettings" FOR EACH ROW WHEN (NEW."piedFacture" = '${pied}') EXECUTE FUNCTION lot5_test_refus_societe()`);
+      const erreurs = mock.method(console, 'error', () => {});
+      try {
+        const res = await sansEcriture('échec imprévu', () => request(app).put('/api/company').set(sa).send({ piedFacture: pied }), TABLES);
+        attendu(res, 500, { error: 'Modification des réglages de la société impossible.' }, 'échec imprévu');
+        const texte = JSON.stringify(res.body);
+        for (const fuite of [detail, 'lot5_test_refus_societe', 'invocation', 'prisma', 'Champ société invalide']) assert.ok(!texte.includes(fuite), `« ${fuite} » ne doit pas sortir dans la réponse : ${texte}`);
+      } finally {
+        erreurs.mock.restore();
+        await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS lot5_test_refus_societe ON "CompanySettings"');
+        await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS lot5_test_refus_societe()');
+      }
+      assert.deepEqual(await prisma.companySettings.findUniqueOrThrow({ where: { id: 'singleton' } }), avant, 'réglages inchangés');
+      // Garde avant le corps : l'administrateur, qui n'est pas super administrateur, est refusé (403), rien n'est écrit.
+      attendu(await sansEcriture('administrateur', () => request(app).put('/api/company').set(auth('AD')).send({ piedFacture: pied }), TABLES), 403, { error: 'Accès réservé au super administrateur' }, 'administrateur');
+      // Témoin : le déclencheur retiré, le même envoi aboutit et s'inscrit au journal des réglages ; puis le pied d'origine est rendu.
+      const journalAvant = await prisma.journalAdministration.count({ where: { domaine: 'REGLAGES', type: 'SOCIETE' } });
+      try {
+        const temoin = await request(app).put('/api/company').set(sa).send({ piedFacture: pied });
+        assert.deepEqual([temoin.status, temoin.body.piedFacture], [200, pied], JSON.stringify(temoin.body));
+        assert.equal(await prisma.journalAdministration.count({ where: { domaine: 'REGLAGES', type: 'SOCIETE' } }), journalAvant + 1, 'témoin journalisé');
+      } finally {
+        const retour = await request(app).put('/api/company').set(sa).send({ piedFacture: avant.piedFacture ?? '' });
+        assert.equal(retour.status, 200, JSON.stringify(retour.body));
+      }
+      assert.equal((await prisma.companySettings.findUniqueOrThrow({ where: { id: 'singleton' } })).piedFacture, avant.piedFacture, 'pied de facture rendu');
+    });
+
+    // T1 : « aucun renvoi de error.message sur un 500 ». Avant le lot, PUT /api/parametres/remuneration triait, comme PUT /api/company,
+    // les refus de saisie sur des mots du message de l'exception (« Barème », « montant », « libellé ») et renvoyait ce message brut :
+    // en 500 pour une erreur de la base (texte de Prisma, chemin du serveur et lignes de son code), et même en 400 si ce texte
+    // contenait l'un de ces mots. Depuis le lot, seuls les refus de saisie typés (SaisieRemunerationInvalide, levée par validerBareme et
+    // montantPositif, mêmes messages) et le libellé contrôlé avant répondent 400 avec leur message ; toute autre erreur répond 500
+    // « Modification des réglages de rémunération impossible. ». Échec provoqué par un déclencheur posé le temps de l'appel sur la ligne
+    // des règles de rémunération, pour les deux seules valeurs du test : un message neutre, puis un message qui porte les trois mots
+    // du tri d'avant le lot. Lectures écartées, chacune distincte : message brut renvoyé en 500 (code d'avant le lot, premier appel) ;
+    // tri sur les mots du message (400 et le texte de Prisma, second appel) ; tout échec rendu en 500 générique (les refus de saisie
+    // perdraient leur 400 et leur message).
+    test('T1 : PUT /api/parametres/remuneration répond à un échec imprévu 500 « Modification des réglages de rémunération impossible. », sans le détail de l’exception, même quand ce détail contient « Barème », « montant » ou « libellé », et n’écrit rien ; les refus de saisie restent en 400 avec leur message ; le même envoi sans l’échec aboutit', async () => {
+      const TABLES = ['ParametresRemuneration', 'JournalAdministration'];
+      const regles = await request(app).get('/api/parametres/remuneration').set(sa);
+      assert.equal(regles.status, 200, JSON.stringify(regles.body));
+      const corps = regles.body;
+      // Refus de saisie, au message exact, rien d'écrit ; l'administrateur, qui n'est pas super administrateur, est refusé avant (403).
+      for (const [quoi, envoye, message] of [
+        ['libellé vide', { ...corps, libelleBaremeReduit: '' }, 'Le libellé du barème réduit est obligatoire (80 caractères au plus).'],
+        ['barème qui n’est pas un tableau', { ...corps, baremeStandard: 'rien' }, 'Barème standard : un tableau de tranches est attendu.'],
+        ['taux d’une tranche hors de [0, 100]', { ...corps, baremeReduit: [{ plafond: null, taux: 150 }] }, 'Barème réduit, tranche 1 : le taux doit être compris entre 0 et 100, deux décimales au plus.'],
+        ['plafonds non croissants', { ...corps, baremeStandard: [{ plafond: 30000, taux: 10 }, { plafond: 20000, taux: 20 }] }, 'Barème standard : les plafonds doivent être strictement croissants.'],
+        ['deux tranches sans plafond', { ...corps, baremeReduit: [{ plafond: null, taux: 10 }, { plafond: null, taux: 20 }] }, 'Barème réduit : une seule tranche peut être sans plafond, et ce doit être la dernière.'],
+        ['montant à trois décimales', { ...corps, objectifCaMensuel: '12,345' }, 'Objectif de CA mensuel : montant invalide.'],
+        ['montant non numérique', { ...corps, primeObjectifMarge: 'abc' }, "Prime d'objectif de marge : montant invalide."],
+      ]) attendu(await sansEcriture(quoi, () => request(app).put('/api/parametres/remuneration').set(sa).send(envoye), TABLES), 400, { error: message }, quoi);
+      attendu(await sansEcriture('administrateur', () => request(app).put('/api/parametres/remuneration').set(auth('AD')).send(corps), TABLES), 403, { error: 'Accès réservé au super administrateur' }, 'administrateur');
+      const libelleNeutre = `TEST Lot 5 neutre ${suffixe}`.slice(0, 80);
+      const libelleMots = `TEST Lot 5 mots ${suffixe}`.slice(0, 80);
+      const detail = `TEST détail interne du lot 5 ${suffixe}`;
+      const detailMots = `Barème standard, tranche 1 : montant invalide, libellé ${detail}`;
+      await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION lot5_test_refus_remuneration() RETURNS trigger AS $$ BEGIN
+        IF NEW."libelleBaremeReduit" = '${libelleNeutre}' THEN RAISE EXCEPTION '${detail}'; END IF;
+        RAISE EXCEPTION '${detailMots}';
+      END; $$ LANGUAGE plpgsql`);
+      await prisma.$executeRawUnsafe(`CREATE TRIGGER lot5_test_refus_remuneration BEFORE INSERT OR UPDATE ON "ParametresRemuneration" FOR EACH ROW WHEN (NEW."libelleBaremeReduit" IN ('${libelleNeutre}', '${libelleMots}')) EXECUTE FUNCTION lot5_test_refus_remuneration()`);
+      const erreurs = mock.method(console, 'error', () => {});
+      try {
+        for (const [quoi, libelleBareme] of [['échec imprévu, message neutre', libelleNeutre], ['échec imprévu, message qui contient « Barème », « montant » et « libellé »', libelleMots]]) {
+          const res = await sansEcriture(quoi, () => request(app).put('/api/parametres/remuneration').set(sa).send({ ...corps, libelleBaremeReduit: libelleBareme }), TABLES);
+          attendu(res, 500, { error: 'Modification des réglages de rémunération impossible.' }, quoi);
+          const texte = JSON.stringify(res.body);
+          for (const fuite of [detail, 'lot5_test_refus_remuneration', 'invocation', 'prisma', 'ParametresRemuneration', 'tranche 1']) assert.ok(!texte.includes(fuite), `${quoi} : « ${fuite} » ne doit pas sortir dans la réponse : ${texte.slice(0, 600)}`);
+        }
+      } finally {
+        erreurs.mock.restore();
+        await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS lot5_test_refus_remuneration ON "ParametresRemuneration"');
+        await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS lot5_test_refus_remuneration()');
+      }
+      try {
+        const temoin = await request(app).put('/api/parametres/remuneration').set(sa).send({ ...corps, libelleBaremeReduit: libelleMots });
+        assert.deepEqual([temoin.status, temoin.body.libelleBaremeReduit], [200, libelleMots], JSON.stringify(temoin.body));
+      } finally {
+        const retour = await request(app).put('/api/parametres/remuneration').set(sa).send(corps);
+        assert.equal(retour.status, 200, JSON.stringify(retour.body));
+      }
+    });
+
+    // #656 N3, volet serveur (C1 : « Reste : encodeURIComponent du taux au PUT […] ; E2E « 5,5/ » refusé (400 « Taux de TVA invalide. »),
+    // rien d'écrit »). L'écran envoie le taux saisi encodé : « 5,5/ » devient 5%2C5%2F et « 5,5?x » 5%2C5%3Fx, qu'Express décode en un
+    // paramètre refusé, sans règle ni journal ; non encodés, « /tva/5,5/ » et « /tva/5,5?x » étaient lus comme 5,5 et créaient la
+    // règle. Un taux à la virgule encodé (6%2C4) reste lu comme 6,4 : l'encodage ne casse pas la saisie française. Le refus des taux
+    // hors des quatre taux légaux est retiré du lot (C1) : 6,4 % est admis comme avant.
+    test('#656 N3 : PUT /api/comptabilite/tva/:taux refuse un taux encodé qui porte un caractère de plus (« 5,5/ », « 5,5?x », « 5,5 % », « 5.5.5 ») en 400 « Taux de TVA invalide. », sans règle ni journal, pour chaque compte de l’administration ; « 6,4 » encodé est lu comme 6,4 %', async () => {
+      const TABLES = ['RegleTvaComptable', 'JournalRegleComptable', 'TransitionRegleComptable'];
+      const compte = await prisma.compteComptable.upsert({ where: { code: '445656' }, create: { code: '445656', nature: 'TVA', libelle: 'TEST TVA du lot 5' }, update: { actif: true, nature: 'TVA' } });
+      const corps = { compteId: compte.id, motif: 'TEST création du lot 5' };
+      for (const cle of ADMIS_INTERVENANTS) {
+        for (const saisi of ['5,5/', '5,5?x', '5,5 %', '5.5.5', '5,5#', '5,5/../20']) {
+          const quoi = `${cle}, « ${saisi} »`;
+          const res = await sansEcriture(quoi, () => request(app).put(`/api/comptabilite/tva/${encodeURIComponent(saisi)}`).set(auth(cle)).send(corps), TABLES);
+          attendu(res, 400, { error: 'Taux de TVA invalide.' }, quoi);
+        }
+      }
+      assert.equal(await prisma.regleTvaComptable.count({ where: { compteId: compte.id } }), 0, 'aucune règle au compte du test');
+      await retirerTvaFixture(6.4);
+      try {
+        // Par le super administrateur : le journal des règles, en ajout seul, retient son auteur, et les comptes du bloc sont supprimés à sa fin.
+        const res = await request(app).put(`/api/comptabilite/tva/${encodeURIComponent('6,4')}`).set(sa).send(corps);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.deepEqual([Number(res.body.taux), res.body.compteId], [6.4, compte.id]);
+        const regle = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 6.4 } });
+        assert.deepEqual([Number(regle.taux), regle.compteId], [6.4, compte.id]);
+      } finally {
+        await retirerTvaFixture(6.4);
+      }
+    });
+  });
 }

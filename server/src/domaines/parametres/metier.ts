@@ -38,9 +38,13 @@ export async function getParametres(): Promise<Parametres> {
 // ce qui est refusé, c'est un barème incohérent, qui produirait des montants faux en
 // silence : taux hors de [0, 100], plafonds non croissants, ou plusieurs tranches non
 // plafonnées — seule la dernière peut l'être, sinon les suivantes ne servent à rien.
+// Refus d'une saisie des règles de rémunération : son message est rendu en 400 ; toute autre erreur répond un message
+// générique, sans le détail interne de l'exception (#414).
+export class SaisieRemunerationInvalide extends Error {}
+
 export function validerBareme(valeur: unknown, champ: string): TrancheBareme[] {
-  if (!Array.isArray(valeur)) throw new Error(`${champ} : un tableau de tranches est attendu.`);
-  if (valeur.length > 20) throw new Error(`${champ} : 20 tranches au maximum.`);
+  if (!Array.isArray(valeur)) throw new SaisieRemunerationInvalide(`${champ} : un tableau de tranches est attendu.`);
+  if (valeur.length > 20) throw new SaisieRemunerationInvalide(`${champ} : 20 tranches au maximum.`);
   // Taux et plafond lus par la règle commune des saisies (#394) : virgule ou point décimal, deux décimales au plus,
   // notation scientifique refusée. Un taux vide ou absent est refusé (choix par défaut, à confirmer, le plus
   // restrictif) : `Number` le lisait 0 %, et l'écran, en convertissant une saisie à la virgule, envoyait null,
@@ -49,12 +53,12 @@ export function validerBareme(valeur: unknown, champ: string): TrancheBareme[] {
   const tranches: TrancheBareme[] = valeur.map((t: any, i: number) => {
     const taux = nombreDecimalNonNegatif(t?.taux, 3, true);
     if (taux === null || taux > 100) {
-      throw new Error(`${champ}, tranche ${i + 1} : le taux doit être compris entre 0 et 100, deux décimales au plus.`);
+      throw new SaisieRemunerationInvalide(`${champ}, tranche ${i + 1} : le taux doit être compris entre 0 et 100, deux décimales au plus.`);
     }
     const brut = t?.plafond;
     const plafond = brut === null || brut === undefined || brut === '' ? Infinity : nombreDecimalNonNegatif(brut, 10);
     if (plafond === null) {
-      throw new Error(`${champ}, tranche ${i + 1} : le plafond doit être un montant positif, deux décimales au plus, ou vide pour la dernière tranche.`);
+      throw new SaisieRemunerationInvalide(`${champ}, tranche ${i + 1} : le plafond doit être un montant positif, deux décimales au plus, ou vide pour la dernière tranche.`);
     }
     return { plafond, taux };
   });
@@ -62,11 +66,11 @@ export function validerBareme(valeur: unknown, champ: string): TrancheBareme[] {
   // toutes deux Infinity, donc « non croissantes » — un message exact mais incompréhensible
   // pour qui vient simplement de laisser deux plafonds vides.
   if (tranches.filter((t) => t.plafond === Infinity).length > 1) {
-    throw new Error(`${champ} : une seule tranche peut être sans plafond, et ce doit être la dernière.`);
+    throw new SaisieRemunerationInvalide(`${champ} : une seule tranche peut être sans plafond, et ce doit être la dernière.`);
   }
   for (let i = 1; i < tranches.length; i++) {
     if (tranches[i].plafond <= tranches[i - 1].plafond) {
-      throw new Error(`${champ} : les plafonds doivent être strictement croissants.`);
+      throw new SaisieRemunerationInvalide(`${champ} : les plafonds doivent être strictement croissants.`);
     }
   }
   return tranches;
@@ -78,7 +82,7 @@ export function validerBareme(valeur: unknown, champ: string): TrancheBareme[] {
 export function montantPositif(valeur: unknown, champ: string): number {
   if (valeur === undefined || valeur === null || (typeof valeur === 'string' && valeur.trim() === '')) return 0;
   const n = nombreDecimalNonNegatif(valeur, 10, true);
-  if (n === null) throw new Error(`${champ} : montant invalide.`);
+  if (n === null) throw new SaisieRemunerationInvalide(`${champ} : montant invalide.`);
   return n;
 }
 

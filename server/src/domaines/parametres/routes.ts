@@ -5,7 +5,7 @@ import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { decimalToNumber } from '../../commun/montants';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { changementsJournal, journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
-import { getParametres, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme } from './metier';
+import { getParametres, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
 
@@ -22,7 +22,7 @@ export function enregistrerRoutesParametres(app: Express): void {
     try {
       res.json(await getParametres());
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching parametres' });
+      res.status(500).json({ error: 'Lecture des paramètres impossible.' });
     }
   });
 
@@ -78,7 +78,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
       const regles = await getReglesRemuneration();
       res.json({ ...regles, baremeStandard: serialiseBareme(regles.baremeStandard), baremeReduit: serialiseBareme(regles.baremeReduit) });
     } catch {
-      res.status(500).json({ error: 'Error fetching remuneration settings' });
+      res.status(500).json({ error: 'Lecture des réglages de rémunération impossible.' });
     }
   });
 
@@ -114,8 +114,10 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
       const regles = await getReglesRemuneration();
       res.json({ ...regles, baremeStandard: serialiseBareme(regles.baremeStandard), baremeReduit: serialiseBareme(regles.baremeReduit) });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Enregistrement impossible.';
-      res.status(message.includes('Barème') || message.includes('montant') || message.includes('libellé') ? 400 : 500).json({ error: message });
+      // Seuls les refus de saisie typés rendent leur message (400) ; le tri par mots du message laissait sortir en 400 ou en
+      // 500 le texte brut d'une erreur de la base (#414).
+      if (error instanceof SaisieRemunerationInvalide) return res.status(400).json({ error: error.message });
+      res.status(500).json({ error: 'Modification des réglages de rémunération impossible.' });
     }
   });
 
@@ -243,7 +245,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
     } catch (error) {
       if ((error as { code?: string })?.code === 'REGLAGE_DIRECTEUR') return res.status(403).json({ error: REFUS_REGLAGE_DIRECTEUR });
       if ((error as { code?: string })?.code === 'BORNES_ENGAGEMENT') return res.status(400).json({ error: REFUS_BORNES_ENGAGEMENT });
-      res.status(500).json({ error: 'Error updating parametres' });
+      res.status(500).json({ error: 'Modification des paramètres impossible.' });
     }
   });
 }

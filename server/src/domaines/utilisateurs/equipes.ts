@@ -34,7 +34,7 @@ export function enregistrerRoutesEquipes(app: Express): void {
       });
       res.json(commerciaux);
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching commerciaux' });
+      res.status(500).json({ error: 'Lecture des commerciaux impossible.' });
     }
   });
 
@@ -51,7 +51,7 @@ export function enregistrerRoutesEquipes(app: Express): void {
       });
       res.json(conducteurs);
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching conducteurs' });
+      res.status(500).json({ error: 'Lecture des conducteurs impossible.' });
     }
   });
 
@@ -65,7 +65,7 @@ export function enregistrerRoutesEquipes(app: Express): void {
       // Le taux horaire chargé de chacun n’est envoyé qu’à l’administration (et à une clé d’intégration).
       res.json(intervenants.map(saisieSelonDroits(req)));
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching intervenants' });
+      res.status(500).json({ error: 'Lecture des intervenants impossible.' });
     }
   });
 
@@ -75,15 +75,19 @@ export function enregistrerRoutesEquipes(app: Express): void {
       // est refusée, jamais ramenée à 0 ni lue en partie (#443, même règle que les montants du chantier, #387).
       const tauxHoraireCharge = tauxHoraireSaisi(req.body?.tauxHoraireCharge);
       if (tauxHoraireCharge === null) return res.status(400).json({ error: REFUS_TAUX_HORAIRE });
+      // Nom et fonction exigés, en texte non vide (#426) : sans eux, Prisma répondait 500, ou une fiche vide s'écrivait.
+      const nom = typeof req.body?.nom === 'string' ? req.body.nom.trim() : '';
+      const role = typeof req.body?.role === 'string' ? req.body.role.trim() : '';
+      if (!nom || !role) return res.status(400).json({ error: 'Nom et fonction de l’intervenant requis.' });
       res.json(await prisma.intervenant.create({
         data: {
-          nom: req.body.nom,
-          role: req.body.role,
+          nom,
+          role,
           tauxHoraireCharge,
         }
       }));
     } catch (error) {
-      res.status(500).json({ error: 'Error creating intervenant' });
+      res.status(500).json({ error: 'Création de l’intervenant impossible.' });
     }
   });
 
@@ -91,19 +95,22 @@ export function enregistrerRoutesEquipes(app: Express): void {
   // qu'aux pointages FUTURS : les pointages passés conservent le taux figé au moment de la saisie.
   app.put('/api/intervenants/:id', requireAuth, requireAdmin, async (req, res) => {
     try {
+      // Corps absent (Express 5 : req.body indéfini) lu comme un corps vide (#426).
+      const body = req.body ?? {};
       const data: Record<string, unknown> = {};
-      if (typeof req.body.nom === 'string' && req.body.nom.trim()) data.nom = req.body.nom.trim();
-      if (typeof req.body.role === 'string' && req.body.role.trim()) data.role = req.body.role.trim();
+      if (typeof body.nom === 'string' && body.nom.trim()) data.nom = body.nom.trim();
+      if (typeof body.role === 'string' && body.role.trim()) data.role = body.role.trim();
       // Taux absent : inchangé ; vide, null ou hors forme : refusé, jamais ramené à 0 (#443).
-      if (req.body.tauxHoraireCharge !== undefined) {
-        const tauxHoraireCharge = tauxHoraireSaisi(req.body.tauxHoraireCharge);
+      if (body.tauxHoraireCharge !== undefined) {
+        const tauxHoraireCharge = tauxHoraireSaisi(body.tauxHoraireCharge);
         if (tauxHoraireCharge === null) return res.status(400).json({ error: REFUS_TAUX_HORAIRE });
         data.tauxHoraireCharge = tauxHoraireCharge;
       }
       const intervenant = await prisma.intervenant.update({ where: { id: paramId(req) }, data });
       res.json(decimalToNumber(intervenant));
     } catch (error) {
-      res.status(500).json({ error: 'Error updating intervenant' });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Intervenant introuvable.' });
+      res.status(500).json({ error: 'Modification de l’intervenant impossible.' });
     }
   });
 
@@ -227,7 +234,7 @@ export function enregistrerRoutesEquipes(app: Express): void {
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2003') return res.status(409).json({ error: 'Suppression impossible : cet intervenant vient d’être rattaché à des données métier.' });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Intervenant introuvable.' });
-      res.status(500).json({ error: 'Error deleting intervenant' });
+      res.status(500).json({ error: 'Suppression de l’intervenant impossible.' });
     }
   });
 }
@@ -275,7 +282,7 @@ export function enregistrerRoutesPrimeMensuelle(app: Express): void {
       });
       res.json(prime);
     } catch (error) {
-      res.status(500).json({ error: 'Error updating prime mensuelle' });
+      res.status(500).json({ error: 'Modification de la prime mensuelle impossible.' });
     }
   });
 }

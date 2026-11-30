@@ -25,7 +25,7 @@ const listerCategoriesCatalogue: express.RequestHandler = async (_req, res) => {
   try {
     res.json(await prisma.catalogueCategorie.findMany({ orderBy: { nom: 'asc' } }));
   } catch {
-    res.status(500).json({ error: 'Error fetching catalogue categories' });
+    res.status(500).json({ error: 'Lecture des catégories du catalogue impossible.' });
   }
 };
 
@@ -54,7 +54,7 @@ const listerCatalogue: express.RequestHandler = async (req, res) => {
       orderBy: { nom: 'asc' },
     }))));
   } catch {
-    res.status(500).json({ error: 'Error fetching catalogue' });
+    res.status(500).json({ error: 'Lecture du catalogue impossible.' });
   }
 };
 

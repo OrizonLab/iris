@@ -83,7 +83,7 @@ const listerChantiers: express.RequestHandler = async (req, res) => {
     const prixAchatVisible = voitCoutPrevuParPrixAchat(req);
     res.json(chantiers.map((c: any, i) => serializeChantier(avecDroitDeCloture(user, c), params, visibles[i], contexte, montantsVisibles, coutMainOeuvreVisible, prixAchatVisible)));
   } catch (error) {
-    res.status(500).json({ error: 'Error fetching chantiers' });
+    res.status(500).json({ error: 'Lecture des chantiers impossible.' });
   }
 };
 
@@ -200,7 +200,7 @@ export function enregistrerRoutesChantiers(app: Express): void {
       }
       res.json(detail);
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching chantier' });
+      res.status(500).json({ error: 'Lecture du chantier impossible.' });
     }
   });
 
@@ -223,7 +223,7 @@ export function enregistrerRoutesChantiers(app: Express): void {
       const masquer = saisieSelonDroits(req);
       res.json(entrees.map((entree: any) => ({ ...entree, avant: masquer(entree.avant), apres: masquer(entree.apres) })));
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching journal des saisies' });
+      res.status(500).json({ error: 'Lecture du journal des saisies impossible.' });
     }
   });
 
@@ -424,7 +424,7 @@ export function enregistrerRoutesChantiers(app: Express): void {
     } catch (error) {
       if (error instanceof ChangementClientRefuse) return res.status(409).json({ error: error.message });
       if (error instanceof RefusChantier) return res.status(error.statut).json({ error: error.message });
-      res.status(500).json({ error: 'Error updating chantier' });
+      res.status(500).json({ error: 'Modification du chantier impossible.' });
     }
   });
 
@@ -518,7 +518,7 @@ export function enregistrerRoutesChantiers(app: Express): void {
       res.json(await chantierSelonRentabilite(req, updated));
     } catch (error) {
       if (error instanceof RefusChantier) return res.status(error.statut).json({ error: error.message });
-      res.status(500).json({ error: 'Error updating chantier status' });
+      res.status(500).json({ error: 'Changement de statut du chantier impossible.' });
     }
   });
 
@@ -569,7 +569,7 @@ export function enregistrerRoutesChantiers(app: Express): void {
       res.json(await chantierSelonRentabilite(req, updated));
     } catch (error) {
       if (error instanceof RefusChantier) return res.status(error.statut).json({ error: error.message });
-      res.status(500).json({ error: 'Error updating commercial' });
+      res.status(500).json({ error: 'Changement de commercial impossible.' });
     }
   });
 }
