@@ -9053,13 +9053,55 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Commentaires d'état** (posés à la fusion, 30-11-2026, 12:16 UTC) : [#521](https://github.com/OrizonLab/iris/issues/521) (entièrement traitée, fermée à la main) ; [#258](https://github.com/OrizonLab/iris/issues/258) et [#352](https://github.com/OrizonLab/iris/issues/352) (restent ouvertes : [ci-dessus](#lot-du-30-11-2026-732)).
 - **Notes versées par cette PR documentaire** : N6 de l'`auditeur-montants` et N2 de l'`auditeur-droits-securite` (documentation : passation l. 225, 970 et 1568, et `docs/FACTURATION-ELECTRONIQUE-CIBLE.md` l. 341, avant cette PR), N4 du contrôle de cohérence, mode 2 ; notes de l'audit de #731 : N4 (la liste « Statuts des lots fusionnés du 15 au 30-11-2026 » s'arrêtait à #711 : les PR documentaires #714, #717, #720, #722, #725 et #731 y sont ajoutées) et N5 (le lot 4 du tri est dit fait par #732). Détail des textes remplacés : [ci-dessous](#autres-textes-remplacés-de-la-passation-30-11-2026-après-732).
 
+## Lot du 30-11-2026 (#735)
+
+*Rédigé le 30-11-2026, `main` à `a2b9a72` (après la fusion de #735).*
+
+- **PR fusionnée** : [#735](https://github.com/OrizonLab/iris/pull/735), « fix(reglements): surplus annoncé à l'écran, tests insensibles au passage de minuit (#700, #156, #526, #461, #536) », lot de suivis « Règlements : surplus annoncé, tests de minuit et de montants ». Ouverte le 30-11-2026 (13:40:45 UTC) et fusionnée le même jour (15:33:37 UTC, date de la fusion sur GitHub) par commit de fusion `a2b9a72` (tête `777e730`), sans conflit avec `main` (`251edcd`, fusion de #734).
+- **Ordre de travail.** Réponse de Nelson du 30-11-2026, « 4. Traite les issu deja ouvert » ([ci-dessus](#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)), puis lot 3 du [tri des issues du 30-11-2026](#ordre-des-lots-de-suivis-tri-des-issues-du-30-11-2026), dans le périmètre du pilote (règlements, lot pilote 1). **Le lot ne couvre que la partie indépendante des questions 1 et 2 posées à Nelson le 30-11-2026 à 10:07:58 UTC** ([ci-dessous](#questions-posées-à-nelson-le-30-11-2026-100758-utc-issues-ouvertes)) : #154 (double saisie, question 1) et #156 point 2 (garde en base, question 2) restent hors du lot, **sans réponse**.
+- **Statut.** **Implémenté**, non validé pour mise en service. **Aucune règle de montant ne change** : l'écran rejoint la règle que le serveur applique déjà ; **ni le serveur ni la base ne changent**. **Aucun droit changé.** Aucune migration, aucun paramètre, aucune variable d'environnement (règle permanente 3). La fusion ne vaut ni validation comptable ni validation pour mise en service.
+- **Périmètre livré** (corps de la PR).
+  - **#156 point 1, écran Règlements** : le formulaire connaît la règle du surplus, en centimes et sur les seules parts envoyées (une part au-delà du reste dû est en surplus ; une part comprise entre 0 et le reste dû laisse sa facture due ; une part égale au reste dû n'est ni l'un ni l'autre). S'il existe à la fois un surplus et une facture due, l'écran affiche le message même du serveur, « Le surplus ne peut aller sur la facture X tant que la facture Y de ce règlement reste due. », avec les deux premières factures citées dans l'ordre de l'envoi, et désactive l'envoi ; l'annonce « elle sera réglée » ne s'affiche plus dans ce cas. La règle tient dans une seule fonction (`surplusRefuse`, `client/src/lib/reglements.ts`). #156 classait ce point « hors règle 2, puisque le serveur fait foi » ; le cadrage l'a traité comme un défaut d'affichage.
+  - **#700, test instable au passage de minuit** : `jourSociete` compte en jours du calendrier, et non en tranches de 24 heures (fausses au passage à l'heure d'hiver) ; les cas datés de la matrice des factures (l. 637, 638, 717 ; corps des règlements, factures et temps passé) calculent leur date au moment où ils sont joués ; « date avant l'émission » (l. 718) est fixée à la veille de l'émission de `facture-emise`, relue en base (**écart au cadrage, déclaré dans la PR** : la calculer au moment du cas serait faux après minuit) ; les paramètres datés des lectures des matrices des données, des droits individuels et des entrées sont rapportés au jour du jeu de données ; journal d'administration (`api.test.mjs`) : jour relu en base ; matrice des données : garde de minuit (`attenteAvantMinuit`, même garde que `horsDuPassageDeMinuit` des E2E ; C1 de l'audit des droits). Les autres matrices ont été revues (factures, montants, journaux, écritures, clés, droits individuels, entrées) : aucun cas n'y attend une date future. Aucune référence de matrice ne change.
+  - **#526** : T1, test du verrou `FOR UPDATE` de la garde différée ; ligne du README ; N7 (en-tête de `statut-facture-avoirs.test.mjs`) ; commentaires « depuis #524 (réponse du 09-11-2026, lecture retenue) » ; N3 déjà faite par #530. **N1 écartée** (le refus « déjà soldée » est réservé à l'administration et comparé au caractère près par quatre fichiers ; une cible de matrice n'ajouterait aucun droit à vérifier) ; **N6 écartée** (sans objet depuis #530 : aucun avoir à 0,00 € ne s'émet).
+  - **#461 N2** : les montants du refus « Le règlement doit être entièrement affecté : X répartis pour un montant de Y. » sont comparés au caractère près (69,99 € pour 70,00 €, séparateur des milliers) ; le message « déjà soldée (reste dû Z) » l'était déjà, dans quatre fichiers.
+  - **#536 N5 et N8** : `detail-avoirs-reglements.test.mjs` compare les dates relues en base, ou le jour relevé avant et après l'appel, au lieu de les recalculer. **N2 écartée** (fixture facultative, couverture exacte déjà dans le fichier de #534).
+  - **Commentaires périmés corrigés** : en-tête de `lib/reglements.ts` ; renvois de lignes dans `matrice-droits-factures.test.mjs` et `matrice-droits/montants-ecritures.mjs`. `server/scripts/routes-reference.txt` est réécrit : l'empreinte de `POST /api/reglements` change par son commentaire.
+- **Issues.** Fermées le 30-11-2026 par la fusion : #700 (15:33:39 UTC), #526 (15:33:42), #461 (15:33:44) et #536 (15:33:46). **#156 reste ouverte**, avec un commentaire d'état (15:33:53 UTC) : point 1 fait ; point 2 en attente de la réponse de Nelson à la question 2 (avec A, la règle est confirmée et garantie en base ; avec B, l'écran et le serveur changent ensemble) ; le lot ne vaut pas réponse à cette question. #154 n'est pas touchée.
+- **Choix par défaut** (règle 5 de la méthode ; passation, section 4, bloc « Règlements : surplus annoncé, tests de minuit et de montants (#735) ») : le formulaire bloque l'envoi d'un surplus non admis, avec le message du serveur (micro-arbitrage d'affichage ; il aligne l'écran sur le choix par défaut de #155, jamais confirmé, et **ne vaut pas réponse A à la question 2**) ; ligne 718 de la matrice fixée à la veille de l'émission relue en base ; garde de minuit de la matrice des données ; remarques N1 et N6 de #526 et N2 de #536 écartées, avec leur raison ; classement de la C1 de #736 (ci-dessous).
+- **Hors périmètre** : #154 (question 1) ; #156 point 2 (question 2, garde en base) ; #371 ; tout changement de règle de montant.
+- **Tests** (`redacteur-tests`, corps de la PR).
+  - **Unitaires client** (`reglements.test.ts`) : règle du surplus aux bornes du centime, ordre des factures nommées, message identique à celui du serveur.
+  - **E2E** (`reglements-surplus.spec.ts`) : surplus et facture due (message, bouton désactivé, aucun envoi) ; le même corps envoyé à l'API répond 409 au message identique, sans écriture ; seconde facture couverte (« elle sera réglée », envoi 201, soldes exacts en base).
+  - **API** : montants cités (#461 N2) ; refus du surplus avec ses bornes et l'ordre des factures. **#700** : tests à horloge simulée (minuit, heure d'hiver, heure d'été) et test de `jourSociete` sans base (fins de mois et d'année, 29-02-2028). **#526** : T1, qui échoue sous le mutant S2 (verrou retiré de la migration).
+  - **Corrections des audits** (`777e730`) : reste dû à 1,15 € réparti sans refus (201), reste dû partiel face à un surplus (refus annoncé, 409), à l'écran et à l'API (C1 des montants) ; garde de minuit de la matrice des données (C1 des droits).
+  - **Résultats** (corps de la PR) : backend complet 2 030 sur 2 030 deux fois, puis 2 033 sur 2 033 après les compléments, 0 sauté ; E2E (règlements, facturation, en-têtes mobiles) 46 sur 46 deux fois ; unitaires client 287 sur 287 ; build et lint verts ; `routes.mjs --verifier` identique ; `environnement.test.mjs` 7 sur 7.
+  - **Mutants** (corps de la PR) : client 10 sur 10 tués ; serveur 10 sur 10 tués ; écran 3 tués ; #700 : 3 tués, plus celui des paramètres datés, tué dans les trois matrices ; S2 de #526 tué.
+- **Règles permanentes** : aucune variable d'environnement ajoutée, modifiée ou retirée ; aucune migration ni aucun paramètre.
+- **Audits** (commentaires de la PR ; cadrage hors dépôt).
+  - **`controleur-coherence`, mode 1** (avant le code) : amendements C1 à C5 et N1 à N9 repris dans le cadrage (message du #461 N2 au caractère près, règle de l'écran identique à celle du serveur, non-présomption de la question 2, #526 N1 et N6 écartées, tests de #156 point 1 unitaires et E2E).
+  - **Sur `3606e14`** (commentaire du 30-11-2026, 14:31:46 UTC) : `auditeur-droits-securite` **non fusionnable** (R 0, C 1, T 0, N 3) : C1, la matrice des données devait attendre le passage de minuit (43 lignes de `donnees.txt` faussées dans la simulation d'un jeu daté de la veille), correctif éprouvé avec un test sans base ; vérifié : aucune référence `*.txt` ne change, quatre contrôles datés retirés du serveur un par un font échouer la matrice, `npm audit --omit=dev` : 0 vulnérabilité, les autres matrices tiennent au passage de minuit. `auditeur-montants` **non fusionnable** (R 0, C 1, T 0, N 4) : C1 (test manquant qui touche un montant), trois lectures plausibles de la comparaison entre une part et le reste dû survivaient (P3, P6, S10), le code étant juste ; patch de tests (E2E et API) éprouvé : P3, P6, S1, S7 et S10 tués ; vérifié : la règle de l'écran est identique à celle du serveur, aucune règle de montant ne change, la question 2 n'est pas présumée. CI de `3606e14` : « CI — synthèse » `success`.
+  - **Passages de vérification sur `777e730`** (commentaire du 30-11-2026, 15:24:30 UTC) : `auditeur-montants` **fusionnable** (C1 corrigée, patch repris à l'identique ; P3, P6, S1, S7 et S10 tués, ainsi que M1, M2 et M5 rejoués ; API 194 sur 194 deux fois, E2E 2 sur 2 deux fois) ; `auditeur-droits-securite` **fusionnable** (C1 corrigée, patch repris octet pour octet ; matrice des données 13 sur 13 deux fois ; le diff ne contient que des tests et le README). CI de `777e730` : « CI — synthèse » `success`.
+  - **`controleur-coherence`, mode 2** (commentaire du 30-11-2026, 15:33:34 UTC) : **fusionnable** (R 0, C 0, T 0, N 4) ; écran et serveur : même règle et même message comparés par programme, équivalence sur 177 323 tirages aléatoires dont 62 262 refus (même réponse, même texte, mêmes factures), « Répartir » ne produit jamais le refus ; question 2 non présumée (serveur et base inchangés, aucune règle dite « confirmée », corps explicite, #156 ouverte, règle dans `surplusRefuse`) ; vocabulaire et formats cohérents (« reste dû », « trop-perçu », « surplus », `fmtEuroCentime`) ; les « Closes » de #700, #461, #526 et #536 justifiés. Conditions de fusion réunies sur `777e730` : CI verte, trois verdicts « fusionnable », fusion sans conflit avec `main` = `251edcd`.
+
+### Suivis et notes versées (30-11-2026, #735)
+
+- [#736](https://github.com/OrizonLab/iris/issues/736) (`suivi-audit`, ouverte, 30-11-2026, 15:24:09 UTC) : « Suivi d'audit #735 : total d'un règlement aux centimes non représentables, matrice des droits individuels au passage de minuit ». Remarques non bloquantes ou antérieures au lot des audits internes de #735 ; **les deux premières sont à traiter en priorité, au prochain lot qui touche les règlements ou les matrices**.
+  - **C1, antérieure au lot, hors du diff (montants, test manquant qui touche un montant)** : contrôle du total d'un règlement aux centimes non représentables. Constat (vérification de l'`auditeur-montants` sur `777e730`) : le contrôle « Le règlement doit être entièrement affecté » (`server/src/domaines/reglements/routes.ts`, l. 71-72) compare des centimes arrondis (`centimesEntiers`, avec `Math.round`) ; sans l'arrondi, 1,10 × 100 + 0,05 × 100 = 115,00000000000001 alors que 1,15 × 100 = 114,99999999999999, et un règlement correct de 1,15 € réparti en 1,10 € et 0,05 € serait refusé en 400. Le code est juste aujourd'hui, mais aucun test ne fige ce cas. Test proposé : un règlement de 1,15 € réparti en 1,10 € et 0,05 € sur deux factures, 201 attendu, affectations et soldes exacts en base ; le test doit tuer le mutant « `centimesEntiers` sans `Math.round` » sur le contrôle du total.
+  - **Classement de la C1** (citation de l'issue) : « Classement : un test manquant qui touche un montant est une remarque C selon `CLAUDE.md` ; relevé lors de la vérification de #735 sur une règle antérieure au lot et hors de son diff, il est versé ici (précédent : #443) et à traiter au prochain lot qui touche les règlements, avant tout autre suivi de cette issue. » La formule « C antérieure au lot, hors du diff » est celle du titre de la remarque dans l'issue, corrigée à la suite de N3 du contrôle de cohérence ; elle est consignée en section 4 de la passation comme **choix par défaut, à confirmer**.
+  - **T2 (droits, antérieur au lot)** : `matrice-droits-individuels` au passage de minuit. `GET /api/interventions/journee` répond selon le jour du serveur et elle est comparée par la matrice des droits individuels (absente de `LECTURES_NON_COMPAREES`) ; si minuit passe pendant cette phase, la matrice verrait un faux écart ou un faux gain. Correctif proposé : la même garde que la matrice des données (`attenteAvantMinuit`, #735), un import et trois lignes dans le `before` ; patch `note-N4-individuels-minuit.patch` (sha256 `ebbf5f42…`), qui s'applique sur `777e730` ; la matrice passe à 9/9.
+  - **Notes** : N2 du contrôle de cohérence (l'en-tête de `client/src/lib/reglements.ts`, l. 2-4, dit que le serveur « refuse un total incomplet » ; il refuse tout total différent du montant reçu, en moins comme en trop ; formulation proposée : « mais il refuse un total différent du montant reçu, et un surplus tant qu'une autre facture du même règlement reste due ») ; N1 des montants (« déjà soldée (reste dû Z) » n'est comparé qu'avec Z = 0,00 € ; un Z non nul suppose une facture soldée avant la migration `20261110090000`, règle 4) ; N2 des montants (les boucles `assert.notEqual(ecartee, attendu)` des tests #461 N2 comparent des constantes entre elles ; la preuve vient de l'égalité exacte avec la réponse) ; N3 des montants (l'écran juge sur le reste dû lu à l'ouverture du formulaire ; si un autre règlement ou un avoir le change entre-temps, il peut bloquer un envoi que le serveur admettrait ; « Actualiser » relit les factures, le serveur reste juge) ; N4 des montants (l'E2E n'a qu'une facture de chaque sorte : un tri des parts par la page avant `surplusRefuse` ne serait pas vu) ; N1 des droits (fenêtre de quelques millisecondes entre le calcul d'un corps daté et le contrôle du serveur, qui ne se supprime pas sans horloge injectée dans le serveur) ; N2 des droits (la référence des droits individuels ne dépend pas de la période des statistiques, mutant Pi-stats survivant, comme avant #735).
+  - **Faites dans la PR** (pour mémoire) : N3 des droits (dire dans la PR que les autres matrices ont été revues : corps de la PR) ; N1 du contrôle (commentaire d'état de #156, posé à la fusion).
+- **Commentaire d'état** (posé à la fusion, 30-11-2026, 15:33:53 UTC) : [#156](https://github.com/OrizonLab/iris/issues/156) (traitée en partie ; reste ouverte : [ci-dessus](#lot-du-30-11-2026-735)).
+- **Notes versées par cette PR documentaire** : N4 du contrôle de cohérence, mode 2 (« à reporter dans la PR documentaire », sans autre précision dans le commentaire : lue comme la « suite documentaire » du cadrage, soit la note de la section 3 de la passation sur la question 2, le statut de #156 point 1 en section 1 et les choix par défaut de la section 4) ; `docs/PARAMETRAGE-CIBLE.md` (ligne « Règlements ») : la règle du surplus existe aussi côté écran (`surplusRefuse`), si bien qu'un paramètre futur devra la changer des deux côtés. Détail des textes remplacés : [ci-dessous](#en-tête-de-la-passation-au-30-11-2026-commit-0c4d72b).
+
 ## Ordre des lots de suivis (tri des issues du 30-11-2026)
 
 *Rédigé le 30-11-2026, `main` à `bb8bfc9`.* Après la réponse de Nelson du 30-11-2026 (« 4. Traite les issu deja ouvert », [ci-dessus](#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)), Claude Code a fait trier par un sous-agent, en lecture seule, les issues ouvertes (136, corps et commentaires lus, chaque point restant vérifié dans le code sur `25ba7dc`) et en a tiré des lots, un par domaine. **Ce tri est un rapport de travail de Claude Code : l'ordre n'est pas une décision de Nelson et ne lui a pas été soumis ; il suit la règle 2 de la méthode et le périmètre du pilote.** Le rapport n'est pas dans le dépôt ; ce que la passation en retient figure ci-dessous (lots proposés, dans l'ordre).
 
 - **Lot 1, devis, saisies entières et calculs prévisionnels** (#659, #372, #693 N3, #378) : **fait par [#726](#lot-du-30-11-2026-726)**.
 - **Lot 2, comptes et droits** (#239, #256, #286, #426 pour les comptes, #505, #595 pour les comptes) : **fait par [#727](#lot-du-30-11-2026-727)**.
-- **Lot 3, règlements** (défaut de comportement de la règle 2, test instable, tests manquants de montants) : #700 en premier (recalculer « demain » à chaque cas, puis chercher le même motif dans les autres matrices) ; #156 point 1 (le formulaire bloque l'envoi d'un surplus quand une autre facture reste due, et le dit) ; #526 (test T1, ligne du README, commentaires « depuis #524 », N7) ; #461 N2 ; #536 N5 et N8. Auditeurs : montants, plus droits et sécurité pour la matrice.
+- **Lot 3, règlements** (défaut de comportement de la règle 2, test instable, tests manquants de montants) : #700 en premier (recalculer « demain » à chaque cas, puis chercher le même motif dans les autres matrices) ; #156 point 1 (le formulaire bloque l'envoi d'un surplus quand une autre facture reste due, et le dit) ; #526 (test T1, ligne du README, commentaires « depuis #524 », N7) ; #461 N2 ; #536 N5 et N8. Auditeurs : montants, plus droits et sécurité pour la matrice. **Fait pour sa partie indépendante des questions 1 et 2 par [#735](#lot-du-30-11-2026-735)** (#700, #156 point 1, #526, #461 N2, #536 N5 et N8) ; **restent** #154 (question 1) et #156 point 2 (question 2), en attente des réponses de Nelson.
 - **Lot 4, factures, messages et traçabilité** : #588 (`tauxFr` déplacé dans `commun/tva.ts`, libellés français à la place des clés, refus d'annulation propre à chaque statut ; couvre aussi #352 N3) ; #518 (N1 et son complément sur les avoirs, tests T1 et T2) ; #452 (devis d'origine lu par `DevisConversion`, « Interventions liées » seulement s'il y a une affaire, tests T1 et T2) ; #521 N5 ; #258 point 2. Avant le lot 6, qui touche aussi `Factures.tsx`. **Fait par [#732](#lot-du-30-11-2026-732)** (#352 N3 aussi ; #258 point 2 ; #258 point 1 reste au lot 6).
 - **Lot 5, administration, référentiels, intervenants et paramétrage de la TVA** : #656 N3 (taux encodé dans l'URL, refus des taux hors de la liste légale de `commun/tva.ts`) ; #426 pour les familles référentiels, types du planning et intervenants (`P2025` traduit en 404, corps validé en 400, messages en français) ; #414 sur les fichiers touchés ; #489 ; facultatif : #509, volet fournisseurs et catégories (journal à cadrer : lot entier, à soumettre à Nelson).
 - **Lot 6, écrans, échec réseau, réponses non JSON et téléchargements** : correctif commun de `client/src/api.ts` et de ses appelants (#399, #258 point 1, #239 points 1 et 2, #696 N3) ; #307 (URL d'un fichier téléchargé révoquée après un délai, E2E lisant le fichier) ; facultatif : #303. Après les lots 2 et 4 (`Admin.tsx`, `Factures.tsx`) ; pas de délai global dans `apiFetch`, pour préserver la conduite « issue inconnue » de l'avoir partiel (#251, #663).
@@ -10349,6 +10391,114 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 2, « Suivis des issues ouvertes » (fin)** :
 
 > Aucun de ces lots prévus n'est cadré ni codé ; K-1b attend QK-01.
+
+## En-tête de la passation au 30-11-2026 (commit `0c4d72b`)
+
+*Archivé le 30-11-2026.* La passation tenait en tête le résumé ci-dessous de l'état de `main`, écrit par la PR documentaire #734 à l'état « au commit `0c4d72b` » ; la PR documentaire qui consigne #735 le remplace par l'état au commit `a2b9a72`. Textes copiés mot pour mot : fragments de la ligne « État » du point de reprise, de l'entrée #732 du point de reprise (déplacée sans changement de texte : elle décrit un lot **implémenté**, dont le bloc de la section 4 reste en vigueur), de l'entrée #700 de la liste des suivis ouverts (issue fermée par #735), et des renvois de la passation à #461, #526 et #536 (fermées par #735), avec les passages remplacés des sections 1 à 4. Dans `docs/PARAMETRAGE-CIBLE.md`, la ligne « Règlements » n'est que complétée : son texte d'origine y reste.
+
+- **Point de reprise, ligne « État » (début)** :
+
+> - **État** : `main` au commit `0c4d72b` (30-11-2026, fusion de #732) ; dernier commit de code : `0c4d72b`. **Dernière PR de code fusionnée : #732**, troisième lot de suivis mené sur l'ordre de travail de Nelson du 30-11-2026 (« 4. Traite les issu deja ouvert » ; lecture retenue, à corriger par Nelson si besoin ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)), après #726 (`3336aee`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-726)) et #727 (`bb8bfc9`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-727)), tous deux **implémentés**, non validés pour mise en service (#726 ne change aucun calcul ; #727 ne change que la forme d'un refus) : **#732** (`0c4d72b`, tête `55955f6`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-732)), lot 4 du tri des issues, « Factures : messages et traçabilité » : les refus écrivent les taux à la virgule et les clés comptables par les libellés de l'écran Plan comptable, l'annulation et l'avoir partiel ont chacun un refus par statut, les refus réservés nomment l'écran et le compte, le panneau « Origine de la facture » désigne le contrat et lit le devis d'origine ; **implémenté**, non validé pour mise en service ; **aucun montant calculé ne change** (messages seulement pour les taux) : aucune validation comptable nouvelle n'est requise, et la fusion n'en vaut pas ; aucun droit changé ; ferme #588, #518, #452 et #521 ; #258 (point 2 fait, point 1 au lot 6) et #352 (N3 fait, le reste en questions) restent ouvertes.
+
+- **Point de reprise, ligne « État » (liste des PR depuis `25ba7dc`)** :
+
+> #731 (documentaire, `c1cada8`, passation après #726 et #727) et #732.
+
+- **Point de reprise, ligne « État » (questions et suivis ouverts)** :
+
+> (`suivi-audit`, #732). L'état précédent de ce point de reprise (écrit « au commit `bb8bfc9` ») est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-bb8bfc9) ; ceux d'avant aussi ([`25ba7dc`]
+
+- **Point de reprise, « PR ouvertes » (vérification)** :
+
+> (vérifié par l'API de GitHub le 30-11-2026, après la fusion de #732) ; aucun lot de code
+
+- **Point de reprise, entrée #732 (une ligne)** :
+
+>   - **#732** (lot « Factures : messages et traçabilité », lot 4 du tri, `0c4d72b`, tête `55955f6`, 30-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-732)) : suivis de [#588](https://github.com/OrizonLab/iris/issues/588), [#518](https://github.com/OrizonLab/iris/issues/518), [#452](https://github.com/OrizonLab/iris/issues/452), [#521](https://github.com/OrizonLab/iris/issues/521) (N5), [#258](https://github.com/OrizonLab/iris/issues/258) (point 2) et [#352](https://github.com/OrizonLab/iris/issues/352) (N3), sur l'ordre de travail « 4. Traite les issu deja ouvert » ; ferme #588, #518, #452 et #521 (#521 fermée à la main : le « Closes #521 », ajouté au corps après l'ouverture de la PR, n'a pas été appliqué par GitHub) ; **implémenté**, non validé pour mise en service ; **aucun montant calculé ne change** (messages seulement pour les taux), aucune validation comptable nouvelle requise, la fusion n'en vaut pas ; aucun droit changé, aucune migration, aucun paramètre, aucune variable d'environnement. Les refus de l'imputation, de l'avoir sur une nature absente de l'origine et des prérequis de la facturation écrivent « 5,5 % » (`tauxFr`) et les libellés de l'écran Plan comptable ; l'annulation et l'avoir partiel ont un refus par statut ; les refus réservés disent l'écran et le compte (super administrateur pour l'identité, administration pour le reste) ; le panneau « Origine de la facture » désigne le contrat par « <titre> — <site> — début le <JJ-MM-AAAA> » et lit le devis d'origine d'un contrat ou d'une intervention sans affaire ; les sélections du brouillon se vident au changement d'origine et de client ; « Avoir créé et émis. » sans double espace ; section 4, bloc « Factures : messages et traçabilité (#732) » ; suites : [#733](https://github.com/OrizonLab/iris/issues/733) (`suivi-audit`), #258 (point 1, lot 6), #352 (questions).
+
+- **Point de reprise, entrée des lots #727 et #726 (début et fin)** :
+
+>   - **#727** (lot « Comptes et droits », `bb8bfc9`, lot 2 du tri) et **#726** (lot « Devis et catalogue », `3336aee`, lot 1), du 30-11-2026 : **implémentés**, non validés pour mise en service (aucun calcul ne change dans #726 ; #727 ne change que la forme d'un refus, sans droit élargi) ; leurs entrées sont archivées ([historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-bb8bfc9)), leurs blocs de la section 4 (« Comptes et droits (#727) », « Devis et catalogue, saisies entières (#726) ») restent en vigueur ; suites : [#728](https://github.com/OrizonLab/iris/issues/728), [#730](https://github.com/OrizonLab/iris/issues/730), [#729](https://github.com/OrizonLab/iris/issues/729) (question pour Nelson).
+
+- **Statuts des lots fusionnés, fragment #732 (suite)** :
+
+> sa fusion n'en vaut pas ; #550 est validé comptablement depuis le 16-11-2026
+
+- **Statuts des lots fusionnés, PR documentaires (#734)** :
+
+> #725, #731) ne changent
+
+- **Suivis ouverts (ligne « Lot de montants précédent »), entrée #700 (fermée par #735)** :
+
+> [#700](https://github.com/OrizonLab/iris/issues/700) (`suivi-audit`, née de la CI de #699 : dans `matrice-droits-factures.test.mjs`, « demain » est calculé une seule fois, et le cas « corps date future » échoue si le fichier passe le minuit de la société ; défaut antérieur à #699 et hors de son diff ; le même motif est à chercher dans les autres matrices ; N2 et N3 de l'audit des droits de #699 : commentaires sur [#442](https://github.com/OrizonLab/iris/issues/442) et [#505](https://github.com/OrizonLab/iris/issues/505)) ;
+
+- **Prochaine action, lots de suivis faits** :
+
+> **Lots de suivis faits le 30-11-2026** : #726 (lot 1 du tri des issues, devis et catalogue), #727 (lot 2, comptes et droits) et #732 (lot 4, factures, messages et traçabilité) ; dernière PR de code fusionnée : #732, aucune PR ouverte hors la PR documentaire de ce point de reprise.
+
+- **Prochaine action, suite du tri** :
+
+> lot 3 règlements (en partie en attente des réponses de Nelson aux questions 1 et 2 posées le 30-11-2026 à 10:07:58 UTC, #154 et #156 ; #700 d'abord, puis #156 point 1, #526, #461, #536), puis lot 5 administration, référentiels, intervenants et paramétrage de la TVA (#656 N3, #426 pour les autres familles, #414, #489), lot 6 écrans et échec réseau (#399, #258 point 1, #239 points 1 et 2, #696 N3, #307) ; le lot 4 (#588, #518, #452, #521 ; #258 point 2 ; #352 N3) est **fait par #732** (les lots 1, 2 et 4 sont faits) ;
+
+- **Prochaine action, suivis nés (#700 retiré, #736 ajouté)** :
+
+> [#696](https://github.com/OrizonLab/iris/issues/696) (suite du lot AG-a), [#700](https://github.com/OrizonLab/iris/issues/700) (née de #699), [#728](https://github.com/OrizonLab/iris/issues/728) (née de #726), [#730](https://github.com/OrizonLab/iris/issues/730) (née de #727), [#733](https://github.com/OrizonLab/iris/issues/733) (née de #732),
+
+- **Prochaine action, PR ouvertes** :
+
+> (aucune au 30-11-2026 après la fusion de #732, hors la PR documentaire de ce point de reprise)
+
+- **Paragraphe « État de `main` » (début)** :
+
+> > **État de `main` au commit `0c4d72b` (30-11-2026), après la PR [#732](https://github.com/OrizonLab/iris/pull/732) (lot « Factures : messages et traçabilité ») ; dernier commit de code : `0c4d72b`.**
+
+- **Paragraphe « État de `main` » (statut)** :
+
+> **Statut** : #726, #727 et #732 sont **implémentés**
+
+- **Paragraphe « État de `main` » (statut, suite)** :
+
+> ni aucun droit : leur fusion ne vaut pas validation comptable, et #732 n'appelle aucune validation comptable nouvelle ;
+
+- **Paragraphe « État de `main` » (états précédents)** :
+
+> L'état précédent (écrit au commit `bb8bfc9`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-bb8bfc9) ; ceux d'avant aussi ([`25ba7dc`]
+
+- **Liste « PR ouvertes » (début)** :
+
+> (vérifié par l'API de GitHub le 30-11-2026, après la fusion de #732). Les PR #732 (lot « Factures : messages et traçabilité », `0c4d72b`), #731
+
+- **Renvoi à l'historique (période couverte)** :
+
+> les décisions et les lots du 18-10 au 29-11-2026.
+
+- **Défauts connus, #154 et #156 (règle 2)** :
+
+> #154 et #156 (règlements : avertir d'une double saisie probable ; règle du surplus connue du formulaire),
+
+- **Suivi des audits de D1a, #461** :
+
+> #461 (D1a-5d-1), #463 (PR documentaire #462)
+
+- **Défauts connus, #461 (suivi de #460)** :
+
+> #461 (D1a-5d-1, suivi de #460 : T1 de l'audit des montants, pièces figées par référence, mentions légales et identité de l'émetteur ; N2 de l'audit des montants, montants cités par les deux messages de règlement ; N7 de l'audit des droits, couverture des comptes admis du test 4) ;
+
+- **Lot du 10-11-2026 (suite), #526** :
+
+> [#526](https://github.com/Noxia-Groupe/iris/issues/526) : N3 et N5 traitées ; preuves,
+
+- **Lot du 10-11-2026 (suite), #536** :
+
+> [#536](https://github.com/Noxia-Groupe/iris/issues/536) (notes non bloquantes), complément
+
+- **Section 1, angle mort des pièces figées, reste N2 de #461** :
+
+> reste N2 de #461, suivie dans l'issue ;
+
+- **Section 2, « Suivis des issues ouvertes » (lots faits et prévus)** :
+
+> **Faits** : lot 1, devis et catalogue ([#726](https://github.com/OrizonLab/iris/pull/726)), lot 2, comptes et droits ([#727](https://github.com/OrizonLab/iris/pull/727)), et lot 4, factures, messages et traçabilité ([#732](https://github.com/OrizonLab/iris/pull/732)), **implémentés**, non validés pour mise en service. **Prévus** : lot 3 règlements (en partie en attente des réponses de Nelson aux questions 1 et 2 du 30-11-2026, #154 et #156, section 3), lot 5 administration,
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
