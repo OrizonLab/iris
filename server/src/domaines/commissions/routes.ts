@@ -116,7 +116,7 @@ export function enregistrerRoutesCommissions(app: Express): void {
         commerciaux: list,
       });
     } catch (error) {
-      res.status(500).json({ error: 'Error computing commerciaux stats' });
+      res.status(500).json({ error: 'Calcul des statistiques des commerciaux impossible.' });
     }
   });
 }

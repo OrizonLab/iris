@@ -22,20 +22,23 @@ export function enregistrerRoutesReferentiels(app: Express): void {
       res.json(await prisma.categorie.create({ data: { nom, description: req.body.description || null } }));
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2002') return res.status(409).json({ error: 'Une catégorie porte déjà ce nom.' });
-      res.status(500).json({ error: 'Error creating categorie' });
+      res.status(500).json({ error: 'Création de la catégorie impossible.' });
     }
   });
 
   // Modifier une catégorie (nom, description).
   app.put('/api/categories/:id', requireAuth, blockCommercialEtAssimiles, blockTechnicien, async (req, res) => {
     try {
+      // Corps absent (Express 5 : req.body indéfini) lu comme un corps vide (#426).
+      const body = req.body ?? {};
       const data: Record<string, unknown> = {};
-      if (typeof req.body.nom === 'string' && req.body.nom.trim()) data.nom = req.body.nom.trim();
-      if ('description' in req.body) data.description = req.body.description || null;
+      if (typeof body.nom === 'string' && body.nom.trim()) data.nom = body.nom.trim();
+      if ('description' in body) data.description = body.description || null;
       res.json(await prisma.categorie.update({ where: { id: paramId(req) }, data }));
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2002') return res.status(409).json({ error: 'Une catégorie porte déjà ce nom.' });
-      res.status(500).json({ error: 'Error updating categorie' });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Catégorie introuvable.' });
+      res.status(500).json({ error: 'Modification de la catégorie impossible.' });
     }
   });
 
@@ -51,7 +54,8 @@ export function enregistrerRoutesReferentiels(app: Express): void {
       await prisma.categorie.delete({ where: { id } });
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: 'Error deleting categorie' });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Catégorie introuvable.' });
+      res.status(500).json({ error: 'Suppression de la catégorie impossible.' });
     }
   });
 
@@ -63,20 +67,22 @@ export function enregistrerRoutesReferentiels(app: Express): void {
       res.json(await prisma.fournisseur.create({ data: { nom, contact: req.body.contact || null } }));
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2002') return res.status(409).json({ error: 'Un fournisseur porte déjà ce nom.' });
-      res.status(500).json({ error: 'Error creating fournisseur' });
+      res.status(500).json({ error: 'Création du fournisseur impossible.' });
     }
   });
 
   // Modifier un fournisseur (nom, contact).
   app.put('/api/fournisseurs/:id', requireAuth, blockCommercialEtAssimiles, blockTechnicien, async (req, res) => {
     try {
+      const body = req.body ?? {};
       const data: Record<string, unknown> = {};
-      if (typeof req.body.nom === 'string' && req.body.nom.trim()) data.nom = req.body.nom.trim();
-      if ('contact' in req.body) data.contact = req.body.contact || null;
+      if (typeof body.nom === 'string' && body.nom.trim()) data.nom = body.nom.trim();
+      if ('contact' in body) data.contact = body.contact || null;
       res.json(await prisma.fournisseur.update({ where: { id: paramId(req) }, data }));
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2002') return res.status(409).json({ error: 'Un fournisseur porte déjà ce nom.' });
-      res.status(500).json({ error: 'Error updating fournisseur' });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Fournisseur introuvable.' });
+      res.status(500).json({ error: 'Modification du fournisseur impossible.' });
     }
   });
 
@@ -94,7 +100,8 @@ export function enregistrerRoutesReferentiels(app: Express): void {
       res.json({ success: true });
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2003') return res.status(409).json({ error: 'Suppression impossible : ce fournisseur vient d’être rattaché à une écriture.' });
-      res.status(500).json({ error: 'Error deleting fournisseur' });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Fournisseur introuvable.' });
+      res.status(500).json({ error: 'Suppression du fournisseur impossible.' });
     }
   });
 }

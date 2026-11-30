@@ -5,7 +5,7 @@ import type { AuthRequest } from '../../http/auth';
 import type { ApiRequest } from '../../http/cles-api';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { changementsJournal, journaliserAdministration } from '../../commun/journal-administration';
-import { cataloguePayload, catalogueExtraPayload, champsCommunsCatalogue, drapeauCatalogue } from './metier';
+import { SaisieCatalogueInvalide, cataloguePayload, catalogueExtraPayload, champsCommunsCatalogue, drapeauCatalogue } from './metier';
 
 // --- Main d'œuvre au catalogue (décisions de Nelson du 24-10-2026) ---
 // « Dans le catalogue » : une prestation du catalogue par main d'œuvre, avec quatre prix et la
@@ -75,7 +75,7 @@ function estMainOeuvreDemande(body: Record<string, unknown>): boolean | undefine
 function prixMainOeuvre(valeur: unknown, champ: ChampPrix): number {
   // Dix chiffres avant la virgule, deux après au plus, comme la colonne : PostgreSQL n'arrondit rien.
   const prix = nombreDecimalNonNegatif(valeur, 10, true);
-  if (prix === null) throw new Error(`${LIBELLES_PRIX[champ]} : montant obligatoire, positif ou nul, au centime (deux décimales au plus).`);
+  if (prix === null) throw new SaisieCatalogueInvalide(`${LIBELLES_PRIX[champ]} : montant obligatoire, positif ou nul, au centime (deux décimales au plus).`);
   return prix;
 }
 
@@ -84,7 +84,7 @@ function prixMainOeuvre(valeur: unknown, champ: ChampPrix): number {
 function prixDemiJourneeMainOeuvre(valeur: unknown, champ: ChampPrix): number | null {
   if (!renseigne(valeur)) return null;
   const prix = nombreDecimalNonNegatif(valeur, 10, true);
-  if (prix === null) throw new Error(`${LIBELLES_PRIX[champ]} : montant facultatif, positif ou nul, au centime (deux décimales au plus) ; laissez-le vide pour ne pas vendre cette main d’œuvre à la demi-journée.`);
+  if (prix === null) throw new SaisieCatalogueInvalide(`${LIBELLES_PRIX[champ]} : montant facultatif, positif ou nul, au centime (deux décimales au plus) ; laissez-le vide pour ne pas vendre cette main d’œuvre à la demi-journée.`);
   return prix;
 }
 
@@ -92,7 +92,7 @@ function heuresParJourMainOeuvre(valeur: unknown): number {
   const heures = nombreDecimalNonNegatif(valeur, 2, false);
   // Au plus deux décimales : en centièmes, le compte est exact. Un quart d'heure vaut 25 centièmes.
   if (heures === null || heures > 24 || Math.round(heures * 100) % 25 !== 0) {
-    throw new Error('Heures par jour : nombre obligatoire, strictement positif, 24 au plus, au quart d’heure près (par exemple 7, 7,5 ou 7,75).');
+    throw new SaisieCatalogueInvalide('Heures par jour : nombre obligatoire, strictement positif, 24 au plus, au quart d’heure près (par exemple 7, 7,5 ou 7,75).');
   }
   return heures;
 }
@@ -111,16 +111,16 @@ export function payloadMainOeuvre(body: Record<string, unknown>) {
     prixDemiJourneeSousContratHt: prixDemiJourneeMainOeuvre(body.prixDemiJourneeSousContratHt, 'prixDemiJourneeSousContratHt'),
   };
   const heuresParJour = heuresParJourMainOeuvre(body.heuresParJour);
-  if (renseigne(body.unite) && String(body.unite).trim() !== UNITE_MAIN_OEUVRE) throw new Error('L’unité d’une main d’œuvre est l’heure.');
-  if (renseigne(body.prixAchatHt)) throw new Error('Une main d’œuvre ne porte pas de prix d’achat : son coût est le taux horaire chargé de l’intervenant.');
-  if (renseigne(body.dureeIndicativeMin)) throw new Error('Une main d’œuvre n’a pas de durée indicative : elle se vend à l’heure, au forfait jour ou à la demi-journée.');
+  if (renseigne(body.unite) && String(body.unite).trim() !== UNITE_MAIN_OEUVRE) throw new SaisieCatalogueInvalide('L’unité d’une main d’œuvre est l’heure.');
+  if (renseigne(body.prixAchatHt)) throw new SaisieCatalogueInvalide('Une main d’œuvre ne porte pas de prix d’achat : son coût est le taux horaire chargé de l’intervenant.');
+  if (renseigne(body.dureeIndicativeMin)) throw new SaisieCatalogueInvalide('Une main d’œuvre n’a pas de durée indicative : elle se vend à l’heure, au forfait jour ou à la demi-journée.');
   return { ...commun, ...prix, heuresParJour, estMainOeuvre: true, unite: UNITE_MAIN_OEUVRE, prixAchatHt: null, dureeIndicativeMin: null };
 }
 
 // Données d'une prestation ordinaire : règles inchangées, et aucun champ propre à la main d'œuvre.
 function payloadPrestationOrdinaire(body: Record<string, unknown>) {
   const data = { ...cataloguePayload(body), ...catalogueExtraPayload('prestations', body) };
-  if (champsPropresRenseignes(body)) throw new Error(REFUS_CHAMPS_ORDINAIRE);
+  if (champsPropresRenseignes(body)) throw new SaisieCatalogueInvalide(REFUS_CHAMPS_ORDINAIRE);
   return data;
 }
 
@@ -217,7 +217,7 @@ export async function modifierPrestation(req: express.Request, id: string): Prom
       await journaliserMainOeuvre(tx, req, avant, apres);
       return apres;
     }
-    if (!dataOrdinaire) throw new Error(REFUS_CHAMPS_ORDINAIRE);
+    if (!dataOrdinaire) throw new SaisieCatalogueInvalide(REFUS_CHAMPS_ORDINAIRE);
     if (!avant.estMainOeuvre) {
       return tx.cataloguePrestation.update({ where: { id }, data: { ...dataOrdinaire, ...actif }, include: { categorie: true } });
     }

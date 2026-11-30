@@ -4,6 +4,11 @@ import { voitPrixAchatDevis } from '../../droits/visibilite';
 import { estTauxTvaFrancais, REFUS_TAUX_TVA } from '../../commun/tva';
 import { booleenStrict, nombreDecimalNonNegatif } from '../../commun/validation';
 
+// Refus d'une saisie du catalogue : seul son message est rendu en 400 (catalogueApiError). Toute autre erreur, dont une erreur
+// Prisma sans `code` (validation, requête inconnue), répond un message générique en 500, sans le détail interne de l'exception
+// (audit des droits de #739 ; même règle que SaisieRemunerationInvalide, #414).
+export class SaisieCatalogueInvalide extends Error {}
+
 // --- Catalogue natif Iris ---
 // Trois familles partagent la même forme (référence, nom, prix, TVA, catégorie) et sont
 // donc servies par les mêmes routes, la famille étant un paramètre d'URL.
@@ -34,7 +39,7 @@ export function catalogueFamily(value: string): CatalogueFamily | null {
 function catalogueNombre(value: unknown, champ: string, defaut = 0, chiffres = 10, decimales = 2): number {
   if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) return defaut;
   const n = nombreDecimalNonNegatif(value, chiffres, true, decimales);
-  if (n === null) throw new Error(`${champ} invalide.`);
+  if (n === null) throw new SaisieCatalogueInvalide(`${champ} invalide.`);
   return n;
 }
 
@@ -52,7 +57,7 @@ function cataloguePrixAchat(value: unknown): number | null {
 function tauxTvaCatalogue(value: unknown): number {
   if (value === undefined || value === null) return 20;
   const taux = nombreDecimalNonNegatif(value, 3, true, 2);
-  if (taux === null || !estTauxTvaFrancais(taux)) throw new Error(REFUS_TAUX_TVA);
+  if (taux === null || !estTauxTvaFrancais(taux)) throw new SaisieCatalogueInvalide(REFUS_TAUX_TVA);
   return taux;
 }
 
@@ -63,8 +68,8 @@ function tauxTvaCatalogue(value: unknown): number {
 const REFUS_DUREE_INDICATIVE = 'Durée indicative : nombre entier de minutes, positif ou nul.';
 function catalogueEntier(value: unknown): number {
   let n: number;
-  try { n = catalogueNombre(value, 'Durée indicative', 0, 9, 2); } catch { throw new Error(REFUS_DUREE_INDICATIVE); }
-  if (!Number.isInteger(n)) throw new Error(REFUS_DUREE_INDICATIVE);
+  try { n = catalogueNombre(value, 'Durée indicative', 0, 9, 2); } catch { throw new SaisieCatalogueInvalide(REFUS_DUREE_INDICATIVE); }
+  if (!Number.isInteger(n)) throw new SaisieCatalogueInvalide(REFUS_DUREE_INDICATIVE);
   return n;
 }
 
@@ -74,7 +79,7 @@ export function champsCommunsCatalogue(body: Record<string, unknown>) {
   const reference = String(body.reference || '').trim();
   const nom = String(body.nom || '').trim();
   if (!reference || !nom || reference.length > 80 || nom.length > 200) {
-    throw new Error('Référence et nom sont obligatoires.');
+    throw new SaisieCatalogueInvalide('Référence et nom sont obligatoires.');
   }
   return {
     reference,
@@ -95,12 +100,12 @@ export function cataloguePayload(body: Record<string, unknown>) {
 }
 
 // Drapeau facultatif d'une fiche, lu en booléen strict (#587, volet catalogue ; #324) : clé absente,
-// undefined ; true ou false, tels quels ; toute autre valeur, null compris, refusée en 400 (Error sans
-// code, traduite par catalogueApiError) avant toute lecture en base. Le refus de null est un choix par
+// undefined ; true ou false, tels quels ; toute autre valeur, null compris, refusée en 400
+// (SaisieCatalogueInvalide, traduite par catalogueApiError) avant toute lecture en base. Le refus de null est un choix par
 // défaut, à confirmer (règle 5 : l'option la plus restrictive, et la même lecture que booleenStrict partout).
 export function drapeauCatalogue(body: Record<string, unknown>, cle: string): boolean | undefined {
   const lecture = booleenStrict(body, cle, { obligatoire: false });
-  if (!lecture.ok) throw new Error(lecture.erreur);
+  if (!lecture.ok) throw new SaisieCatalogueInvalide(lecture.erreur);
   return lecture.valeur;
 }
 

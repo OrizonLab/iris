@@ -127,7 +127,7 @@ export function enregistrerRoutesAuthentification(app: Express): void {
       if (!user) return res.status(404).json({ error: 'Compte introuvable.' });
       res.json({ ...user, permissions: permissionsEffectives(user) });
     } catch {
-      res.status(500).json({ error: 'Error fetching current user' });
+      res.status(500).json({ error: 'Lecture du compte connecté impossible.' });
     }
   });
 
@@ -144,7 +144,7 @@ export function enregistrerRoutesAuthentification(app: Express): void {
       });
       res.json(user);
     } catch (error) {
-      res.status(500).json({ error: 'Error updating theme' });
+      res.status(500).json({ error: 'Modification du thème impossible.' });
     }
   });
 }

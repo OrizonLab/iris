@@ -21,7 +21,7 @@ export const requirePlanningActif: express.RequestHandler = async (req, res, nex
     }
     next();
   } catch (error) {
-    res.status(500).json({ error: 'Error checking planning module' });
+    res.status(500).json({ error: 'Vérification du module Planning impossible.' });
   }
 };
 

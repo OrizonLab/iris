@@ -106,7 +106,7 @@ const listerAchats: express.RequestHandler = async (req, res) => {
     // Un technicien ne voit aucun coût d'achat (cf. voitMontantsChantier).
     res.json(voitMontantsChantier(req) ? achats : achats.map(sansMontantsSaisie));
   } catch (error) {
-    res.status(500).json({ error: 'Error fetching achats' });
+    res.status(500).json({ error: 'Lecture des achats impossible.' });
   }
 };
 
@@ -125,7 +125,7 @@ const listerHeures: express.RequestHandler = async (req, res) => {
     // Taux appliqué et taux de l'intervenant réservés à l'administration (cf. saisieSelonDroits).
     res.json(heures.map(saisieSelonDroits(req)));
   } catch (error) {
-    res.status(500).json({ error: 'Error fetching heures' });
+    res.status(500).json({ error: 'Lecture des heures impossible.' });
   }
 };
 
@@ -207,7 +207,7 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
       if (!resultat) return res.status(409).json({ error: 'Un achat archivé ne peut plus être corrigé.' });
       res.json(resultat);
     } catch (error) {
-      res.status(500).json({ error: 'Error updating achat' });
+      res.status(500).json({ error: 'Modification de l’achat impossible.' });
     }
   });
 
@@ -235,7 +235,7 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
       if (!archiveCree) return res.status(409).json({ error: 'Cet achat est déjà archivé.' });
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: 'Error deleting achat' });
+      res.status(500).json({ error: 'Suppression de l’achat impossible.' });
     }
   });
 
@@ -261,7 +261,7 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
       if (!restaure) return res.status(409).json({ error: 'Cet achat est déjà actif.' });
       res.json(restaure);
     } catch (error) {
-      res.status(500).json({ error: 'Error restoring achat' });
+      res.status(500).json({ error: 'Restauration de l’achat impossible.' });
     }
   });
 
@@ -349,7 +349,7 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
       if (!resultat) return res.status(409).json({ error: 'Un pointage archivé ne peut plus être corrigé.' });
       res.json(saisieSelonDroits(req)(resultat));
     } catch (error) {
-      res.status(500).json({ error: 'Error updating pointage' });
+      res.status(500).json({ error: 'Modification du pointage impossible.' });
     }
   });
 
@@ -377,7 +377,7 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
       if (!archiveCree) return res.status(409).json({ error: 'Ce pointage est déjà archivé.' });
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: 'Error deleting pointage' });
+      res.status(500).json({ error: 'Suppression du pointage impossible.' });
     }
   });
 
@@ -403,7 +403,7 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
       if (!restaure) return res.status(409).json({ error: 'Ce pointage est déjà actif.' });
       res.json(saisieSelonDroits(req)(restaure));
     } catch (error) {
-      res.status(500).json({ error: 'Error restoring pointage' });
+      res.status(500).json({ error: 'Restauration du pointage impossible.' });
     }
   });
 
@@ -440,7 +440,7 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
       res.json(await chantierSelonRentabilite(req, decimalToNumber(chantier)));
     } catch (error) {
       if (error instanceof RefusChantier) return res.status(error.statut).json({ error: error.message });
-      res.status(500).json({ error: 'Error updating encaissement' });
+      res.status(500).json({ error: 'Modification de l’encaissement impossible.' });
     }
   });
 }

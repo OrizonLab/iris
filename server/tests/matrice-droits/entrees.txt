@@ -741,7 +741,7 @@ AD | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 AD | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 AD | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
 AD | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
-AD | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+AD | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AD | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD | DELETE /api/chantiers/:id | chantier-ad | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD | DELETE /api/chantiers/:id | chantier-annule | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -761,7 +761,7 @@ AD | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement intr
 AD | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
-AD | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+AD | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AD | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 AD | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
 AD | DELETE /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -771,7 +771,7 @@ AD | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable
 AD | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 AD | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 AD | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-AD | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+AD | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AD | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 AD | GET /api/achats | — | défaut | 200
@@ -1390,7 +1390,7 @@ AD | POST /api/users | — | défaut | 400
 AD | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 AD | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 AD | PUT /api/categories/:id | categorie | défaut | 200
-AD | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+AD | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AD | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 404 « Contact introuvable. »
 AD | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 404 « Contact introuvable. »
 AD | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 404 « Contact introuvable. »
@@ -1415,10 +1415,10 @@ AD | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 AD | PUT /api/devis/:id/statut | devis-signe | défaut | 400
 AD | PUT /api/devis/:id/statut | inexistant | défaut | 404 « Devis introuvable. »
 AD | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-AD | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+AD | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AD | PUT /api/intervenants/:id | fiche-libre | défaut | 200
 AD | PUT /api/intervenants/:id | fiche-tech | défaut | 200
-AD | PUT /api/intervenants/:id | inexistant | défaut | 500 « Error updating intervenant »
+AD | PUT /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 AD | PUT /api/intervenants/:id/compte | fiche-libre | défaut | 400 validation-avant-droit
 AD | PUT /api/intervenants/:id/compte | fiche-tech | défaut | 400 validation-avant-droit
 AD | PUT /api/intervenants/:id/compte | inexistant | défaut | 400 validation-avant-droit
@@ -1460,7 +1460,7 @@ AD | PUT /api/me/theme | — | défaut | 200 écrit
 AD | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 AD | PUT /api/parametres | — | défaut | 200
 AD | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-AD | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+AD | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AD | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | PUT /api/planning/types/:id | type-planning | défaut | 200
 AD | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -1477,7 +1477,7 @@ AD-COM | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 AD-COM | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 AD-COM | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
 AD-COM | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
-AD-COM | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+AD-COM | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AD-COM | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD-COM | DELETE /api/chantiers/:id | chantier-ad | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD-COM | DELETE /api/chantiers/:id | chantier-annule | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -1497,7 +1497,7 @@ AD-COM | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement 
 AD-COM | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD-COM | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
-AD-COM | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+AD-COM | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AD-COM | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 AD-COM | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
 AD-COM | DELETE /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -1507,7 +1507,7 @@ AD-COM | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuv
 AD-COM | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 AD-COM | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 AD-COM | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-AD-COM | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+AD-COM | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AD-COM | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 AD-COM | GET /api/achats | — | défaut | 200
@@ -2126,7 +2126,7 @@ AD-COM | POST /api/users | — | défaut | 400
 AD-COM | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 AD-COM | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 AD-COM | PUT /api/categories/:id | categorie | défaut | 200
-AD-COM | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+AD-COM | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AD-COM | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 404 « Contact introuvable. »
 AD-COM | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 404 « Contact introuvable. »
 AD-COM | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 404 « Contact introuvable. »
@@ -2151,10 +2151,10 @@ AD-COM | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 AD-COM | PUT /api/devis/:id/statut | devis-signe | défaut | 400
 AD-COM | PUT /api/devis/:id/statut | inexistant | défaut | 404 « Devis introuvable. »
 AD-COM | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-AD-COM | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+AD-COM | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AD-COM | PUT /api/intervenants/:id | fiche-libre | défaut | 200
 AD-COM | PUT /api/intervenants/:id | fiche-tech | défaut | 200
-AD-COM | PUT /api/intervenants/:id | inexistant | défaut | 500 « Error updating intervenant »
+AD-COM | PUT /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 AD-COM | PUT /api/intervenants/:id/compte | fiche-libre | défaut | 400 validation-avant-droit
 AD-COM | PUT /api/intervenants/:id/compte | fiche-tech | défaut | 400 validation-avant-droit
 AD-COM | PUT /api/intervenants/:id/compte | inexistant | défaut | 400 validation-avant-droit
@@ -2196,7 +2196,7 @@ AD-COM | PUT /api/me/theme | — | défaut | 200 écrit
 AD-COM | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PUT /api/parametres | — | défaut | 200
 AD-COM | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-AD-COM | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+AD-COM | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AD-COM | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | PUT /api/planning/types/:id | type-planning | défaut | 200
 AD-COM | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -2418,7 +2418,7 @@ AT | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « 
 AT | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
-AT | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+AT | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AT | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/chantiers/:id | chantier-ad | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/chantiers/:id | chantier-annule | défaut | 403 « Accès réservé aux administrateurs »
@@ -2438,7 +2438,7 @@ AT | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement intr
 AT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
-AT | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+AT | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AT | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -2448,7 +2448,7 @@ AT | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise :
 AT | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 AT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-AT | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+AT | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AT | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/achats | — | défaut | 200
@@ -3067,7 +3067,7 @@ AT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateu
 AT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/categories/:id | categorie | défaut | 200
-AT | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+AT | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AT | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 404 « Contact introuvable. »
 AT | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 404 « Contact introuvable. »
 AT | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 404 « Contact introuvable. »
@@ -3092,7 +3092,7 @@ AT | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 AT | PUT /api/devis/:id/statut | devis-signe | défaut | 400
 AT | PUT /api/devis/:id/statut | inexistant | défaut | 404 « Devis introuvable. »
 AT | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-AT | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+AT | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AT | PUT /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -3137,7 +3137,7 @@ AT | PUT /api/me/theme | — | défaut | 200 écrit
 AT | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 AT | PUT /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-AT | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+AT | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AT | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | PUT /api/planning/types/:id | type-planning | défaut | 200
 AT | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -5362,7 +5362,7 @@ CT | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « 
 CT | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
-CT | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+CT | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 CT | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/chantiers/:id | chantier-ad | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/chantiers/:id | chantier-annule | défaut | 403 « Accès réservé aux administrateurs »
@@ -5382,7 +5382,7 @@ CT | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à
 CT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
-CT | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+CT | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 CT | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -5392,7 +5392,7 @@ CT | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise :
 CT | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 CT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-CT | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+CT | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 CT | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/achats | — | défaut | 200
@@ -6011,7 +6011,7 @@ CT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateu
 CT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/categories/:id | categorie | défaut | 200
-CT | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+CT | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 CT | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6036,7 +6036,7 @@ CT | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission re
 CT | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
 CT | PUT /api/devis/:id/statut | inexistant | défaut | 403 « Permission requise : devis:write »
 CT | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-CT | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+CT | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 CT | PUT /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -6081,7 +6081,7 @@ CT | PUT /api/me/theme | — | défaut | 200 écrit
 CT | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 CT | PUT /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-CT | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+CT | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 CT | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | PUT /api/planning/types/:id | type-planning | défaut | 200
 CT | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -6098,7 +6098,7 @@ CT-N1 | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 
 CT-N1 | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
-CT-N1 | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+CT-N1 | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 CT-N1 | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/chantiers/:id | chantier-ad | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/chantiers/:id | chantier-annule | défaut | 403 « Accès réservé aux administrateurs »
@@ -6118,7 +6118,7 @@ CT-N1 | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé
 CT-N1 | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
-CT-N1 | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+CT-N1 | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 CT-N1 | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -6128,7 +6128,7 @@ CT-N1 | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requis
 CT-N1 | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 CT-N1 | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-CT-N1 | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+CT-N1 | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 CT-N1 | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/achats | — | défaut | 200
@@ -6747,7 +6747,7 @@ CT-N1 | POST /api/users | — | défaut | 403 « Accès réservé aux administra
 CT-N1 | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/categories/:id | categorie | défaut | 200
-CT-N1 | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+CT-N1 | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 CT-N1 | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6772,7 +6772,7 @@ CT-N1 | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission
 CT-N1 | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
 CT-N1 | PUT /api/devis/:id/statut | inexistant | défaut | 403 « Permission requise : devis:write »
 CT-N1 | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-CT-N1 | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+CT-N1 | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 CT-N1 | PUT /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -6817,7 +6817,7 @@ CT-N1 | PUT /api/me/theme | — | défaut | 200 écrit
 CT-N1 | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PUT /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-CT-N1 | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+CT-N1 | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 CT-N1 | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | PUT /api/planning/types/:id | type-planning | défaut | 200
 CT-N1 | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -7775,7 +7775,7 @@ DIR | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 DIR | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 DIR | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
 DIR | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
-DIR | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+DIR | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 DIR | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 DIR | DELETE /api/chantiers/:id | chantier-ad | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 DIR | DELETE /api/chantiers/:id | chantier-annule | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -7795,7 +7795,7 @@ DIR | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement int
 DIR | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DIR | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 DIR | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
-DIR | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+DIR | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 DIR | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 DIR | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
 DIR | DELETE /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -7805,7 +7805,7 @@ DIR | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvabl
 DIR | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 DIR | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 DIR | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-DIR | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+DIR | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 DIR | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 DIR | GET /api/achats | — | défaut | 200
@@ -8424,7 +8424,7 @@ DIR | POST /api/users | — | défaut | 400
 DIR | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 DIR | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 DIR | PUT /api/categories/:id | categorie | défaut | 200
-DIR | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+DIR | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 DIR | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 404 « Contact introuvable. »
 DIR | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 404 « Contact introuvable. »
 DIR | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 404 « Contact introuvable. »
@@ -8449,10 +8449,10 @@ DIR | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 DIR | PUT /api/devis/:id/statut | devis-signe | défaut | 400
 DIR | PUT /api/devis/:id/statut | inexistant | défaut | 404 « Devis introuvable. »
 DIR | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-DIR | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+DIR | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 DIR | PUT /api/intervenants/:id | fiche-libre | défaut | 200
 DIR | PUT /api/intervenants/:id | fiche-tech | défaut | 200
-DIR | PUT /api/intervenants/:id | inexistant | défaut | 500 « Error updating intervenant »
+DIR | PUT /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 DIR | PUT /api/intervenants/:id/compte | fiche-libre | défaut | 400 validation-avant-droit
 DIR | PUT /api/intervenants/:id/compte | fiche-tech | défaut | 400 validation-avant-droit
 DIR | PUT /api/intervenants/:id/compte | inexistant | défaut | 400 validation-avant-droit
@@ -8494,7 +8494,7 @@ DIR | PUT /api/me/theme | — | défaut | 200 écrit
 DIR | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | PUT /api/parametres | — | défaut | 200
 DIR | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-DIR | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+DIR | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 DIR | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | PUT /api/planning/types/:id | type-planning | défaut | 200
 DIR | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -8720,7 +8720,7 @@ RESP | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 RESP | DELETE /api/achats/:id | achat-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
 RESP | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
-RESP | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+RESP | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 RESP | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/chantiers/:id | chantier-ad | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/chantiers/:id | chantier-annule | défaut | 403 « Accès réservé aux administrateurs »
@@ -8740,7 +8740,7 @@ RESP | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé 
 RESP | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
-RESP | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+RESP | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 RESP | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
 RESP | DELETE /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
 RESP | DELETE /api/heures/:id | heure-chantier-ct | défaut | 404 « Chantier introuvable »
@@ -8750,7 +8750,7 @@ RESP | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvab
 RESP | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 RESP | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-RESP | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+RESP | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 RESP | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/achats | — | défaut | 200
@@ -9369,7 +9369,7 @@ RESP | POST /api/users | — | défaut | 403 « Accès réservé aux administrat
 RESP | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/categories/:id | categorie | défaut | 200
-RESP | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+RESP | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 RESP | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -9394,7 +9394,7 @@ RESP | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission 
 RESP | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
 RESP | PUT /api/devis/:id/statut | inexistant | défaut | 403 « Permission requise : devis:write »
 RESP | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-RESP | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+RESP | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 RESP | PUT /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -9439,7 +9439,7 @@ RESP | PUT /api/me/theme | — | défaut | 200 écrit
 RESP | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | PUT /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-RESP | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+RESP | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 RESP | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | PUT /api/planning/types/:id | type-planning | défaut | 200
 RESP | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -9456,7 +9456,7 @@ RESP-SANS-BRANCHE | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | d�
 RESP-SANS-BRANCHE | DELETE /api/achats/:id | achat-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
-RESP-SANS-BRANCHE | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+RESP-SANS-BRANCHE | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/chantiers/:id | chantier-ad | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/chantiers/:id | chantier-annule | défaut | 403 « Accès réservé aux administrateurs »
@@ -9476,7 +9476,7 @@ RESP-SANS-BRANCHE | DELETE /api/clients/:id | inexistant | défaut | 403 « Acc�
 RESP-SANS-BRANCHE | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
-RESP-SANS-BRANCHE | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+RESP-SANS-BRANCHE | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | DELETE /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | DELETE /api/heures/:id | heure-chantier-ct | défaut | 404 « Chantier introuvable »
@@ -9486,7 +9486,7 @@ RESP-SANS-BRANCHE | DELETE /api/heures/:id | inexistant | défaut | 404 « Point
 RESP-SANS-BRANCHE | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
-RESP-SANS-BRANCHE | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
+RESP-SANS-BRANCHE | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/achats | — | défaut | 200
@@ -10105,7 +10105,7 @@ RESP-SANS-BRANCHE | POST /api/users | — | défaut | 403 « Accès réservé au
 RESP-SANS-BRANCHE | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/categories/:id | categorie | défaut | 200
-RESP-SANS-BRANCHE | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+RESP-SANS-BRANCHE | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 RESP-SANS-BRANCHE | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -10130,7 +10130,7 @@ RESP-SANS-BRANCHE | PUT /api/devis/:id/statut | devis-converti | défaut | 403 �
 RESP-SANS-BRANCHE | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | PUT /api/devis/:id/statut | inexistant | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-RESP-SANS-BRANCHE | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+RESP-SANS-BRANCHE | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 RESP-SANS-BRANCHE | PUT /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -10175,7 +10175,7 @@ RESP-SANS-BRANCHE | PUT /api/me/theme | — | défaut | 200 écrit
 RESP-SANS-BRANCHE | PUT /api/modules | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PUT /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/parametres/remuneration | — | défaut | 403 « Accès réservé au super administrateur »
-RESP-SANS-BRANCHE | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
+RESP-SANS-BRANCHE | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 RESP-SANS-BRANCHE | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | PUT /api/planning/types/:id | type-planning | défaut | 200
 RESP-SANS-BRANCHE | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -10192,7 +10192,7 @@ SA | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 SA | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 SA | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
 SA | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
-SA | DELETE /api/categories/:id | inexistant | défaut | 500 « Error deleting categorie »
+SA | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 SA | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 SA | DELETE /api/chantiers/:id | chantier-ad | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 SA | DELETE /api/chantiers/:id | chantier-annule | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -10212,7 +10212,7 @@ SA | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement intr
 SA | DELETE /api/company/logo | — | défaut | 200 écrit
 SA | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 SA | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
-SA | DELETE /api/fournisseurs/:id | inexistant | défaut | 500 « Error deleting fournisseur »
+SA | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 SA | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 SA | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
 SA | DELETE /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -10222,8 +10222,8 @@ SA | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable
 SA | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 SA | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 SA | DELETE /api/planning/events/:id | inexistant | planningActif=non | 404 « Affectation introuvable. »
-SA | DELETE /api/planning/types/:id | inexistant | défaut | 500 « Error deleting planning type »
-SA | DELETE /api/planning/types/:id | inexistant | planningActif=non | 500 « Error deleting planning type »
+SA | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
+SA | DELETE /api/planning/types/:id | inexistant | planningActif=non | 404 « Type d'événement introuvable. »
 SA | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 SA | GET /api/achats | — | défaut | 200
 SA | GET /api/admin/api-keys | — | défaut | 200
@@ -10841,7 +10841,7 @@ SA | POST /api/users | — | défaut | 400
 SA | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 SA | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 SA | PUT /api/categories/:id | categorie | défaut | 200
-SA | PUT /api/categories/:id | inexistant | défaut | 500 « Error updating categorie »
+SA | PUT /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 SA | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut | 404 « Contact introuvable. »
 SA | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut | 404 « Contact introuvable. »
 SA | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 404 « Contact introuvable. »
@@ -10866,10 +10866,10 @@ SA | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 SA | PUT /api/devis/:id/statut | devis-signe | défaut | 400
 SA | PUT /api/devis/:id/statut | inexistant | défaut | 404 « Devis introuvable. »
 SA | PUT /api/fournisseurs/:id | fournisseur | défaut | 200
-SA | PUT /api/fournisseurs/:id | inexistant | défaut | 500 « Error updating fournisseur »
+SA | PUT /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 SA | PUT /api/intervenants/:id | fiche-libre | défaut | 200
 SA | PUT /api/intervenants/:id | fiche-tech | défaut | 200
-SA | PUT /api/intervenants/:id | inexistant | défaut | 500 « Error updating intervenant »
+SA | PUT /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
 SA | PUT /api/intervenants/:id/compte | fiche-libre | défaut | 400 validation-avant-droit
 SA | PUT /api/intervenants/:id/compte | fiche-tech | défaut | 400 validation-avant-droit
 SA | PUT /api/intervenants/:id/compte | inexistant | défaut | 400 validation-avant-droit
@@ -10911,8 +10911,8 @@ SA | PUT /api/me/theme | — | défaut | 200 écrit
 SA | PUT /api/modules | — | défaut | 200
 SA | PUT /api/parametres | — | défaut | 200
 SA | PUT /api/parametres/remuneration | — | défaut | 400
-SA | PUT /api/planning/types/:id | inexistant | défaut | 500 « Error updating planning type »
-SA | PUT /api/planning/types/:id | inexistant | planningActif=non | 500 « Error updating planning type »
+SA | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
+SA | PUT /api/planning/types/:id | inexistant | planningActif=non | 404 « Type d'événement introuvable. »
 SA | PUT /api/planning/types/:id | type-planning | défaut | 200
 SA | PUT /api/planning/types/:id | type-planning | planningActif=non | 200
 SA | PUT /api/users/:id/permissions | compte-administrateur | défaut | 400

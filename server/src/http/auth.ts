@@ -79,6 +79,6 @@ export const requireAuth: express.RequestHandler = async (req, res, next) => {
     (req as AuthRequest).user = { id: user.id, name: user.name, role: user.role, accesFinance: user.accesFinance, permissions: user.permissions, equipeIds };
     next();
   } catch {
-    res.status(500).json({ error: 'Error resolving authenticated user' });
+    res.status(500).json({ error: 'Vérification de la session impossible.' });
   }
 };

@@ -19,7 +19,7 @@ async function chantiersPilotes(page: Page, retenir = false) {
     etat.recues += 1;
     if (!etat.enErreur) return route.continue();
     if (etat.retenir) await verrou;
-    await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Error fetching chantiers' }) });
+    await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Lecture des chantiers impossible.' }) });
     etat.rendues += 1;
   });
   return etat;
@@ -170,4 +170,23 @@ test('Administration : la liste de l’onglet ouvert pendant un enregistrement s
   await expect.poll(() => perimeeServie).toBe(true);
   await laisserRendre(admin);
   await expect(admin.getByText(intervenant)).toBeVisible();
+});
+
+// #202 : l'onglet Intervenants sans aucune fiche. La ligne « Aucun intervenant. » couvre toutes les
+// colonnes du tableau, dont les six en-têtes sont ceux de l'administration. La liste est servie vide
+// par le navigateur : la base partagée des parcours contient toujours des fiches.
+// #489 (lot 5) : test proposé par l'audit de #487, repris du commentaire du 05-11-2026 de l'issue.
+test('Administration › Intervenants : sans fiche, la ligne « Aucun intervenant. » couvre toutes les colonnes', async ({ page, allerSurPageAdmin }) => {
+  await page.route('**/api/intervenants', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    : route.continue()));
+  const admin = await allerSurPageAdmin('/admin');
+  await admin.getByRole('button', { name: 'Intervenants', exact: true }).click();
+  const tableau = admin.locator('table').filter({ has: admin.getByRole('columnheader', { name: 'Compte technicien' }) });
+  const entetes = tableau.getByRole('columnheader');
+  await expect(entetes).toHaveText(['Nom', 'Rôle / Fonction', 'Compte technicien', 'Main d’œuvre (prix de vente)', 'Coût Horaire (€/h)', 'Actions']);
+  const vide = tableau.getByRole('cell', { name: 'Aucun intervenant.', exact: true });
+  await expect(vide).toBeVisible();
+  await expect(vide).toHaveAttribute('colspan', String(await entetes.count()));
+  await expect(tableau.locator('tbody tr')).toHaveCount(1);
 });

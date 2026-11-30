@@ -122,7 +122,7 @@ export function enregistrerRoutesStatistiques(app: Express): void {
 
       res.json(result);
     } catch (error) {
-      res.status(500).json({ error: 'Error computing global stats' });
+      res.status(500).json({ error: 'Calcul des statistiques globales impossible.' });
     }
   });
 
@@ -243,7 +243,7 @@ export function enregistrerRoutesStatistiques(app: Express): void {
 
       res.json(list);
     } catch (error) {
-      res.status(500).json({ error: 'Error computing conducteurs stats' });
+      res.status(500).json({ error: 'Calcul des statistiques des conducteurs impossible.' });
     }
   });
 
@@ -326,7 +326,7 @@ export function enregistrerRoutesStatistiques(app: Express): void {
         conducteurs,
       });
     } catch (error) {
-      res.status(500).json({ error: 'Error computing assiduite stats' });
+      res.status(500).json({ error: 'Calcul de l’assiduité impossible.' });
     }
   });
 
@@ -367,7 +367,7 @@ export function enregistrerRoutesStatistiques(app: Express): void {
         ],
       });
     } catch (error) {
-      res.status(500).json({ error: 'Error computing chantiers repartition' });
+      res.status(500).json({ error: 'Calcul de la répartition des chantiers impossible.' });
     }
   });
 
@@ -409,7 +409,7 @@ export function enregistrerRoutesStatistiques(app: Express): void {
         intervenants: list,
       });
     } catch (error) {
-      res.status(500).json({ error: 'Error computing intervenants stats' });
+      res.status(500).json({ error: 'Calcul des statistiques des intervenants impossible.' });
     }
   });
 
@@ -448,7 +448,7 @@ export function enregistrerRoutesStatistiques(app: Express): void {
         fournisseurs: list,
       });
     } catch (error) {
-      res.status(500).json({ error: 'Error computing fournisseurs stats' });
+      res.status(500).json({ error: 'Calcul des statistiques des fournisseurs impossible.' });
     }
   });
 
@@ -498,7 +498,7 @@ export function enregistrerRoutesStatistiques(app: Express): void {
         types,
       });
     } catch (error) {
-      res.status(500).json({ error: 'Error computing types chantiers stats' });
+      res.status(500).json({ error: 'Calcul des statistiques par type de chantier impossible.' });
     }
   });
 }

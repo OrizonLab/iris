@@ -145,11 +145,14 @@ test('aperçu de la facture au temps passé : la quantité d’une ligne au mill
   }
 });
 
-// Comptabilité, message d'enregistrement d'une règle TVA : il dit le taux que le serveur a enregistré. Un taux tapé « 5,5/ »
-// est accepté par le serveur (paramètre de route « 5,5 », la barre finale étant ignorée) et crée la règle à 5,5 % : le message
-// est « TVA 5,5 % enregistrée. ». Lecture écartée : le texte tapé relu par Number après la virgule ramenée au point
-// (« TVA NaN % enregistrée. »). Le taux 5,5 % est laissé sans règle à la fin, comme comptabilite.spec.ts le suppose.
-test('Comptabilité : le message d’enregistrement d’une règle TVA dit le taux enregistré par le serveur, même tapé « 5,5/ »', async ({ page, request, session, allerSurPageAdmin }) => {
+// Comptabilité, message d'enregistrement d'une règle TVA : il dit le taux que le serveur a enregistré. Depuis #739 (#656 N3), l'écran
+// encode le taux dans le chemin : « 5,5/ », qui créait auparavant la règle à 5,5 % (barre finale ignorée par le serveur), est
+// refusé en 400 « Taux de TVA invalide. » (comptabilite-tva-taux-encode.spec.ts). Taux tapé « 05,50 », que le serveur lit 5,5 : la
+// règle se crée à 5,5 % et le message est « TVA 5,5 % enregistrée. ». Lecture écartée : le texte tapé repris tel quel (« TVA 05,50 %
+// enregistrée. »). Le texte tapé relu par Number après la virgule ramenée au point donne ici le même taux que le serveur : depuis
+// l'encodage, le serveur lit exactement le texte tapé. Le taux 5,5 % est laissé sans règle à la fin, comme comptabilite.spec.ts le
+// suppose.
+test('Comptabilité : le message d’enregistrement d’une règle TVA dit le taux enregistré par le serveur, tapé « 05,50 » ; « 5,5/ » est refusé depuis #739', async ({ page, request, session, allerSurPageAdmin }) => {
   const headers = { Authorization: `Bearer ${session.token}` };
   type Plan = { reglesTva: { taux: number; compteId: string; updatedAt: string }[] };
   const plan = async () => (await (await request.get(`${api}/comptabilite`, { headers })).json()) as Plan;
@@ -166,7 +169,7 @@ test('Comptabilité : le message d’enregistrement d’une règle TVA dit le ta
   const compteId = (await creation.json() as { id: string }).id;
   try {
     await allerSurPageAdmin('/comptabilite');
-    await page.getByRole('textbox', { name: 'Taux de TVA (%)' }).fill('5,5/');
+    await page.getByRole('textbox', { name: 'Taux de TVA (%)' }).fill('05,50');
     await page.getByRole('combobox', { name: 'Compte TVA à associer' }).selectOption(compteId);
     await page.getByRole('textbox', { name: /Motif de création TVA/ }).fill('TEST message du taux enregistré');
     const enregistrement = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/api/comptabilite/tva/'));
