@@ -7,6 +7,7 @@ import {
 import { MOTIF_PRIX_DEVIS } from '../src/lib/catalogueDevis.ts';
 import { valeurSaisie } from '../src/lib/mainOeuvre.ts';
 import { MOTIF_QUART_HEURE_INTERVENTION, TITRE_QUART_HEURE_INTERVENTION } from '../src/lib/saisiesDecimales.ts';
+import { MOTIF_MINUTES_ENTIERES, MOTIF_MINUTES_TEMPS_MINIMUM, TITRE_MINUTES_ENTIERES, TITRE_MINUTES_TEMPS_MINIMUM } from '../src/lib/saisiesDecimales.ts';
 
 // Lot U, fin de #394 (cadrage v2 du 22-11-2026, « Inventaire complet » et « Critères, champ par champ » ; montants, règle 2) :
 // les champs décimaux encore en `type="number"` (Achats, Heures et leurs journaux, taux d'acompte par défaut, seuil de marge
@@ -228,4 +229,69 @@ test('titre des heures d’une intervention : en français, exemple « 1,25 » e
   assert.equal(compiler(MOTIF_QUART_HEURE_INTERVENTION).test('1,25'), true, 'exemple « 1,25 » admis');
   assert.equal(compiler(MOTIF_QUART_HEURE_INTERVENTION).test('0'), true, '« 0 » admis');
   assert.notEqual(TITRE_QUART_HEURE_INTERVENTION, TITRE_QUART_HEURE_CHANTIER);
+});
+
+// Lot « Devis et catalogue : saisies entières et calculs prévisionnels » (#659 ; cadrage du 30-11-2026, point 1, et amendements N2
+// et N9 du contrôle de cohérence de mode 1 ; règle 2, montants : la durée indicative est recopiée en minutes prévues des lignes de
+// devis, donc dans les heures vendues ; le temps minimum fixe la facture au temps passé). En `type="number"`, « 1,5 » devenait 15
+// dans un navigateur réglé en anglais : un entier valide, recopié sans refus (15 minutes de durée, ou un minimum de 15 minutes,
+// multiple de 15 admis par le serveur). Les deux champs passent en texte à chiffres seuls (choix par défaut du cadrage, à
+// confirmer : sans signe ni séparateur ; la borne reste au serveur).
+//  - Durée indicative (catalogue, `catalogueEntier`, server/src/domaines/catalogue/metier.ts) : catalogueNombre(v, 'Durée
+//    indicative', 0, 9, 2), puis un entier ; zéro admis. Le serveur admet en plus « 12,0 » et « 12.00 » (12), que le motif, à
+//    chiffres seuls, refuse : le motif est plus étroit, jamais plus large (il n'admet aucune saisie que le serveur refuse).
+//  - Temps minimum facturé (`lireReglageTempsMinimum`, server/src/domaines/devis/tempsPasse.ts) : chiffres seuls après les blancs
+//    retirés, multiple de 15 de 15 à 480 ; vide, une heure. Le motif n'exige que des chiffres (N2) : il laisse arriver au serveur
+//    « 20 » ou « 500 », que le serveur refuse avec son message, et ne bloque aucune saisie que le serveur admet (sans blancs).
+const dureeAdmiseParLeServeur = (saisie: string) => formeServeur(saisie, 9, 2) && milliemes(saisie) % 1000n === 0n;
+const minimumAdmisParLeServeur = (saisie: string) => /^\d+$/.test(saisie) && Number(saisie) >= 15 && Number(saisie) <= 480 && Number(saisie) % 15 === 0;
+const chiffresSeuls = (saisie: string) => /^\d{1,9}$/.test(saisie);
+
+test('motifs de la durée indicative et du temps minimum facturé : compilés avec le drapeau v, comme le navigateur ; chiffres seuls, de 1 à 9 chiffres ; jamais plus larges que le serveur pour la durée, jamais plus étroits pour le minimum', () => {
+  const duree = compiler(MOTIF_MINUTES_ENTIERES);
+  const minimum = compiler(MOTIF_MINUTES_TEMPS_MINIMUM);
+  const saisies = [...saisiesExhaustives(), ...HORS_FORME];
+  const ecartsChiffres = saisies.filter((s) => duree.test(s) !== chiffresSeuls(s) || minimum.test(s) !== chiffresSeuls(s));
+  assert.deepEqual(ecartsChiffres.slice(0, 10), [], `motifs différents des chiffres seuls (${ecartsChiffres.length} écarts)`);
+  const dureesTropLarges = saisies.filter((s) => duree.test(s) && !dureeAdmiseParLeServeur(s));
+  assert.deepEqual(dureesTropLarges.slice(0, 10), [], `durée : saisies admises par le motif et refusées par le serveur (${dureesTropLarges.length})`);
+  const minimumsBloques = saisies.filter((s) => minimumAdmisParLeServeur(s) && !minimum.test(s));
+  assert.deepEqual(minimumsBloques.slice(0, 10), [], `temps minimum : saisies admises par le serveur et bloquées par le motif (${minimumsBloques.length})`);
+});
+
+// Témoins (cadrage, point 1 et « Tests » : « 1,5 » refusé, « 15 » admis). Chaque témoin écarte une lecture : « 1,5 », « 1.5 »,
+// « 3,0 » admis (champ décimal, ou lu 15 et 30 par un champ number en anglais) ; « 0 » refusé pour la durée (motif de la quantité
+// au forfait, « [1-9]\d{0,8} », repris : zéro est admis par le serveur, N2) ; dix chiffres admis (au-delà de la colonne) ; un signe,
+// une notation scientifique, des blancs ou une unité admis ; « 20 » refusé pour le minimum (borne du serveur recopiée dans le
+// motif : son message, plus explicite, ne s'afficherait plus, N2).
+test('témoins : durée « 0 », « 15 », « 30 », « 90 », « 0045 » et « 999999999 » admises, « 1,5 », « 1.5 », « 12,0 », « -1 », « 1e3 » et dix chiffres refusés ; minimum « 15 », « 30 », « 480 » admis, « 20 » laissé au serveur, « 1,5 », « 3,0 », « 1.5 », « -15 » refusés', () => {
+  const duree = compiler(MOTIF_MINUTES_ENTIERES);
+  const minimum = compiler(MOTIF_MINUTES_TEMPS_MINIMUM);
+  const dureesAdmises = ['0', '15', '30', '90', '0045', '999999999'];
+  const dureesRefusees = ['1,5', '1.5', '12,0', '12.00', '0,5', '-1', '+1', '1e3', '1234567890', ' 15', '15 ', '15 min', '1 000', '١٥'];
+  assert.deepEqual(dureesAdmises.map((s) => duree.test(s)), dureesAdmises.map(() => true), 'durées admises');
+  assert.deepEqual(dureesRefusees.map((s) => duree.test(s)), dureesRefusees.map(() => false), 'durées refusées');
+  const minimumsAdmis = ['15', '30', '60', '480', '0045', '20', '500'];
+  const minimumsRefuses = ['1,5', '3,0', '1.5', '0,25', '-15', '+15', '1e2', ' 30', '30 ', '1 h', '1234567890'];
+  assert.deepEqual(minimumsAdmis.map((s) => minimum.test(s)), minimumsAdmis.map(() => true), 'minimums admis par le motif');
+  assert.deepEqual(minimumsRefuses.map((s) => minimum.test(s)), minimumsRefuses.map(() => false), 'minimums refusés par le motif');
+  // « 20 » et « 500 » passent le motif et sont refusés par le serveur (message affiché par l'écran) ; « 15 » et « 30 » sont admis
+  // par les deux.
+  assert.deepEqual(['20', '500', '15', '30'].map(minimumAdmisParLeServeur), [false, false, true, true]);
+});
+
+// Valeurs pré-remplies : le minimum relu du serveur (`defaultValue`) se renvoie sans retouche ; toute valeur que le serveur
+// enregistre (multiples de 15, de 15 à 480) est admise par le motif. Une durée relue (0, 45, 999 999 999) aussi.
+test('valeurs relues : chaque temps minimum enregistrable (15 à 480 par 15) et les durées 0, 45 et 999 999 999 sont admis par leur motif', () => {
+  const minimum = compiler(MOTIF_MINUTES_TEMPS_MINIMUM);
+  for (let minutes = 15; minutes <= 480; minutes += 15) assert.equal(minimum.test(String(minutes)), true, String(minutes));
+  for (const minutes of [0, 45, 999999999]) assert.equal(compiler(MOTIF_MINUTES_ENTIERES).test(String(minutes)), true, String(minutes));
+});
+
+// Titres (message du navigateur au refus ; cadrage, point 1, et N9) : en français, exacts. Lecture écartée : le titre de la quantité
+// au forfait repris (« Un nombre entier supérieur ou égal à 1 »), qui interdirait zéro pour la durée.
+test('titres de la durée indicative et du temps minimum facturé : en français, exacts', () => {
+  assert.equal(TITRE_MINUTES_ENTIERES, 'Nombre entier de minutes, positif ou nul');
+  assert.equal(TITRE_MINUTES_TEMPS_MINIMUM, 'Multiple de 15 minutes, de 15 à 480, ou vide pour 60');
+  assert.notEqual(TITRE_MINUTES_ENTIERES, TITRE_ENTIER_POSITIF);
 });

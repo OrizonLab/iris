@@ -1409,3 +1409,112 @@ describe('Lot AB : coût d’une ligne de main-d’œuvre arrondi au centime, mo
     assert.equal(totalHeuresInterventionAuCentime([]).toString(), '0');
   });
 });
+
+// Lot « Devis et catalogue : saisies entières et calculs prévisionnels » (suivis #693 N3, #378 et #372 N1 ; cadrage du
+// 30-11-2026 et ses amendements N4, N5 et N6 du contrôle de cohérence de mode 1 ; règle 2 de la méthode, montants, classés C).
+// Fonctions pures du serveur compilé, appelées directement, sans base :
+//  - budgetsConversionDevis (devis/metier) : une ligne lue sans sa colonne de prix d'achat (`undefined`) est une erreur de
+//    programmation, refusée par une Error simple (500 « Opération devis impossible. », trace serveur ; N5), et non comptée pour
+//    zéro (#693 N3) ; `null` reste « sans prix d'achat », compté pour zéro (réponse « Zéro » de Nelson du 30-10-2026, puis
+//    « Zéro aussi ») ; le coût d'achat prévu au-delà de PLAFOND_MONTANT (colonne Chantier.coutMaterielPrevu, Decimal(12, 2))
+//    est refusé par une DevisSaisieError (400) au message du cadrage (N6), au lieu d'un 500 de la base (#372 N1) ;
+//  - heuresPrevuesLignes (devis/metier) : une ligne de main-d'œuvre lue sans la colonne minutesPrevuesUnite (`undefined`) est
+//    refusée par une Error simple (N4, N5 ; #378), au lieu de revenir en silence à l'ancienne règle d'une heure par unité ;
+//    `null` reste la ligne d'avant les minutes prévues, comptée une heure par unité.
+// Lignes écrites comme Prisma les relit (Decimal), la forme que reçoit la conversion (devis/routes.ts, devis lu avec ses lignes).
+describe('Budgets et heures prévues de la conversion d’un devis : colonne non lue refusée, « sans prix d’achat » compté pour zéro, coût d’achat prévu borné au plafond du chantier (#693 N3, #378, #372 N1)', async () => {
+  const { budgetsConversionDevis, heuresPrevuesLignes, DevisSaisieError } = await import('../dist/src/domaines/devis/metier.js');
+  const { PLAFOND_MONTANT } = await import('../dist/src/commun/montants.js');
+  const { Prisma } = await import('@prisma/client');
+  const D = (texte) => new Prisma.Decimal(texte);
+  const REFUS_PLAFOND = 'Coût d’achat prévu du devis hors des limites acceptées : le chantier ne peut pas le porter.';
+  // Erreur de programmation : une Error simple (ni DevisSaisieError, ni une autre classe du domaine), que devisErreur traduit en
+  // 500 avec une trace serveur. Lecture écartée : un refus métier (DevisSaisieError, 400), qui ferait croire à une saisie fautive.
+  const erreurSimple = (motif) => (erreur) => {
+    assert.equal(Object.getPrototypeOf(erreur), Error.prototype, `Error simple attendue, reçu ${erreur?.constructor?.name}`);
+    assert.equal(erreur instanceof DevisSaisieError, false);
+    assert.match(erreur.message, motif);
+    return true;
+  };
+  const refusPlafond = (erreur) => {
+    assert.ok(erreur instanceof DevisSaisieError, `DevisSaisieError attendue, reçu ${erreur?.constructor?.name} : ${erreur?.message}`);
+    assert.equal(erreur.message, REFUS_PLAFOND);
+    return true;
+  };
+  // Budgets relus en centimes entiers, depuis l'écriture décimale du nombre rendu (plus de deux décimales refusé).
+  const centimes = (valeur) => {
+    const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(valeur));
+    assert.ok(m, `« ${valeur} » : montant au centime`);
+    return BigInt(m[1]) * 100n + BigInt((m[2] ?? '').padEnd(2, '0') || '0');
+  };
+  const lus = (b) => [centimes(b.budgetMaterielVendu), centimes(b.budgetMainOeuvreVendu), centimes(b.coutMaterielPrevu)];
+  const fourniture = (quantite, totalHt, prixAchat) => ({ nature: 'FOURNITURE', quantite: D(quantite), totalHt: D(totalHt), prixAchatUnitaireHt: prixAchat === null ? null : D(prixAchat) });
+  const mainOeuvre = (quantite, totalHt, prixAchat) => ({ nature: 'MAIN_OEUVRE', quantite: D(quantite), totalHt: D(totalHt), prixAchatUnitaireHt: prixAchat === null ? null : D(prixAchat) });
+  const devis = (totalHt, lignes) => ({ totalHt: D(totalHt), lignes });
+  // Ligne lue sans la colonne : propriété absente, ou présente et `undefined` (un `select` qui ne la nomme pas, ou une copie).
+  const sansColonne = (ligne, cle) => { const { [cle]: _retiree, ...reste } = ligne; return reste; };
+
+  test('budgetsConversionDevis : une ligne sans prix d’achat (null) compte pour zéro, une ligne lue sans sa colonne (undefined) est refusée par une erreur simple, en tête, au milieu ou en dernier, fourniture ou main-d’œuvre', () => {
+    // Nominal (« Zéro ») : 3 × 30,40 € = 91,20 € ; la visserie (null) et la pose (null) comptent pour zéro. Lectures écartées :
+    // null refusé comme undefined (erreur) ; null lu comme un nombre (String(null) illisible : erreur) ; coût nul ou absent.
+    const nominal = devis('460', [fourniture('3', '150', '30.40'), fourniture('2', '10', null), mainOeuvre('2', '300', null)]);
+    assert.deepEqual(lus(budgetsConversionDevis(nominal)), [16000n, 30000n, 9120n]);
+    // Aucune ligne à prix d'achat (« Zéro aussi ») : coût prévu 0, et non null.
+    assert.deepEqual(lus(budgetsConversionDevis(devis('460', [fourniture('2', '160', null), mainOeuvre('2', '300', null)]))), [16000n, 30000n, 0n]);
+    // Lu sans la colonne : refusé, où que soit la ligne, quelle que soit sa nature. Chaque cas garde des lignes valides autour :
+    // une vérification de la seule première ligne, des seules fournitures, ou de « toutes les lignes sans colonne » (`every`)
+    // laisserait passer l'un d'eux et compterait la ligne pour zéro (lecture écartée, code d'avant le lot : 91,20 €).
+    const valides = [fourniture('3', '150', '30.40'), fourniture('2', '10', null), mainOeuvre('2', '300', null)];
+    const cas = [
+      ['fourniture en tête, propriété absente', [sansColonne(fourniture('1', '0', '5'), 'prixAchatUnitaireHt'), ...valides]],
+      ['fourniture au milieu, propriété undefined', [valides[0], { ...fourniture('1', '0', '5'), prixAchatUnitaireHt: undefined }, ...valides.slice(1)]],
+      ['main-d’œuvre en dernier, propriété absente', [...valides, sansColonne(mainOeuvre('1', '0', '5'), 'prixAchatUnitaireHt')]],
+      ['main-d’œuvre seule, propriété undefined', [{ ...mainOeuvre('1', '0', '5'), prixAchatUnitaireHt: undefined }]],
+    ];
+    for (const [quoi, lignes] of cas) {
+      assert.throws(() => budgetsConversionDevis(devis('460', lignes)), erreurSimple(/sans son prix d’achat prévu/), quoi);
+    }
+  });
+
+  test('budgetsConversionDevis : coût d’achat prévu de 9 999 999 999,99 € admis au centime près, 10 000 000 000,00 € refusé par un refus métier (400), lignes arrondies au centime avant la somme', () => {
+    assert.equal(PLAFOND_MONTANT, 9_999_999_999.99, 'plafond de la colonne Chantier.coutMaterielPrevu, Decimal(12, 2)');
+    // Borne admise : 9 999 999 999,97 € + 2 × (0,5 × 0,01 €). Chaque demi-ligne vaut 0,005 €, arrondi au centime supérieur :
+    // 0,01 € ; coût 9 999 999 999,99 €, matériel vendu 110,00 €, main-d'œuvre vendue 90,00 €. Lectures écartées : plafond
+    // atteint refusé (« ≥ » au lieu de « > ») ; arrondi unique de la somme exacte (9 999 999 999,98 €) ; troncature de chaque
+    // ligne (9 999 999 999,97 €) ; plafond de la colonne des heures (99 999 999,99) appliqué au coût (refus).
+    const admis = devis('200', [fourniture('1', '100', '9999999999.97'), fourniture('0.5', '5', '0.01'), fourniture('0.5', '5', '0.01'), mainOeuvre('2', '90', null)]);
+    assert.deepEqual(lus(budgetsConversionDevis(admis)), [11000n, 9000n, 999999999999n]);
+    // Une ligne seule au plafond : admise (lecture écartée : « ≥ »).
+    assert.deepEqual(lus(budgetsConversionDevis(devis('100', [fourniture('1', '100', '9999999999.99')]))), [10000n, 0n, 999999999999n]);
+    // 0,01 € de plus, de deux façons, chaque ligne restant sous le plafond (lecture écartée : un plafond par ligne, qui laisserait
+    // la base refuser le chantier par un 500) :
+    //  - 9 999 999 999,99 € + 0,01 € ;
+    //  - 9 999 999 999,98 € + 2 × (0,5 × 0,01 €), lignes arrondies à 0,01 € chacune : 10 000 000 000,00 €. Lectures écartées :
+    //    l'arrondi unique de la somme exacte (9 999 999 999,985 €, arrondi à 9 999 999 999,99 €, admis) ; le plafond comparé à la
+    //    somme exacte avant l'arrondi des lignes (admis, puis refusé par la base, 500).
+    const refuses = [
+      ['9 999 999 999,99 € + 0,01 €', devis('101', [fourniture('1', '100', '9999999999.99'), fourniture('1', '1', '0.01')])],
+      ['9 999 999 999,98 € + 2 × 0,005 € arrondis à 0,01 €', devis('110', [fourniture('1', '100', '9999999999.98'), fourniture('0.5', '5', '0.01'), fourniture('0.5', '5', '0.01')])],
+      ['main-d’œuvre sous-traitée au-delà (prix d’achat de la main-d’œuvre compté, « Ajouté au coût prévu »)', devis('200', [mainOeuvre('2', '100', '5000000000'), fourniture('1', '100', '0.01')])],
+      ['très au-delà (999 999 999 × 9 999 999 999,99 €)', devis('100', [fourniture('999999999', '100', '9999999999.99')])],
+    ];
+    for (const [quoi, refuse] of refuses) assert.throws(() => budgetsConversionDevis(refuse), refusPlafond, quoi);
+    // La main-d'œuvre sous-traitée seule au plafond : admise (même borne pour les deux natures ; lecture écartée : un plafond
+    // propre aux fournitures, ou la main-d'œuvre ignorée, coût 0).
+    assert.deepEqual(lus(budgetsConversionDevis(devis('200', [mainOeuvre('1', '200', '9999999999.99')]))), [0n, 20000n, 999999999999n]);
+  });
+
+  test('heuresPrevuesLignes : une ligne de main-d’œuvre sans minutes prévues (null) compte une heure par unité ; lue sans la colonne (undefined), elle est refusée par une erreur simple', () => {
+    const mo = (quantite, minutes) => ({ nature: 'MAIN_OEUVRE', quantite: D(quantite), minutesPrevuesUnite: minutes === null ? null : D(minutes) });
+    // null : 2,5 unités à 60 minutes = 2,5 h. Lectures écartées : null lu 0 (0 h) ; null refusé comme undefined (erreur).
+    assert.equal(heuresPrevuesLignes([mo('2.5', null)]).toString(), '2.5');
+    // 15 minutes par unité, 3 unités : 0,75 h, et une ligne null de 1 unité : 1,75 h au total.
+    assert.equal(heuresPrevuesLignes([mo('3', '15'), mo('1', null)]).toString(), '1.75');
+    // Lue sans la colonne : refusée, en dernière position derrière une ligne valide (lecture écartée : la seule première ligne
+    // vérifiée), propriété absente ou présente et undefined. Lecture écartée, code d'avant le lot : 60 minutes par unité, soit
+    // 0,75 h + 2 h = 2,75 h, sans erreur.
+    for (const [quoi, derniere] of [['propriété absente', sansColonne(mo('2', '30'), 'minutesPrevuesUnite')], ['propriété undefined', { ...mo('2', '30'), minutesPrevuesUnite: undefined }]]) {
+      assert.throws(() => heuresPrevuesLignes([mo('3', '15'), derniere]), erreurSimple(/sans ses minutes prévues/), quoi);
+    }
+  });
+});
