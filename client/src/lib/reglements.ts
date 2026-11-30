@@ -31,8 +31,8 @@ export const centimesDe = (montant: number) => Math.round(montant * 100);
 // avant l'envoi (#156, point 1). Seules comptent les parts envoyées (non nulles) ; comparaisons en centimes, comme le serveur. Une part
 // au-delà du reste dû est en surplus ; une part comprise entre 0 et le reste dû laisse sa facture due ; une part égale au
 // reste dû n'est ni l'un ni l'autre. Rend les numéros de la première facture en surplus et de la première facture encore
-// due, dans l'ordre des parts (celui de l'envoi), ou null si l'envoi est admis. Une autre règle (réponse de Nelson,
-// paramètre) ne changerait que cette fonction, avec le serveur.
+// due, dans l'ordre des parts (celui de l'envoi), ou null si l'envoi est admis. Une autre règle (paramètre) ne changerait
+// que cette fonction, avec le serveur et sa garde en base.
 export function surplusRefuse(parts: { numero: string; centimes: number | null; resteDuCentimes: number }[]): { surplus: string; due: string } | null {
   const envoyees = parts.filter((part) => (part.centimes ?? 0) > 0);
   const surplus = envoyees.find((part) => (part.centimes ?? 0) > part.resteDuCentimes);
