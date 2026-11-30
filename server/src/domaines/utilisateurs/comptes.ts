@@ -10,6 +10,7 @@ import { DROITS_INTERDITS_TECHNICIEN, permissionsEffectives } from '../../droits
 import { type AuthRequest, brancheHierarchique, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { paramId } from '../../http/requete';
+import { erreurReduite } from '../../http/erreurReduite';
 import { API_SCOPES } from '../../http/cles-api';
 import { journaliserAdministration, changementsJournal } from '../../commun/journal-administration';
 import { booleenStrict } from '../../commun/validation';
@@ -41,11 +42,17 @@ export function refuseTypeAdminParDirecteur(req: express.Request, nouveauRole: s
 // Le garde ci-dessus porte d'abord sur le compte lu avant la transaction, pour une réponse rapide.
 // Chaque route d'écriture le refait sur le compte relu sous son verrou (#215) : une promotion
 // validée entre-temps ne laisse pas un simple administrateur écrire sur un super administrateur.
+// Un compte super administrateur n'existe pas pour un demandeur qui ne l'est pas : `GET /api/users` le lui masque, et
+// chaque route d'écriture sur un compte existant lui répond comme pour un compte absent, 404 « Utilisateur introuvable. »
+// (#239, point 5 ; option la plus restrictive retenue par la passation, section 4). `refuseSuperAdminTarget` garde son 403
+// pour la création et la promotion d'un compte au rang de super administrateur (état décidé), et pour les fiches
+// intervenant (equipes.ts), visibles du demandeur.
+const cibleSuperAdminMasquee = (req: express.Request, roleCible: string | null | undefined): boolean =>
+  isSuperAdminRole(roleCible) && !isSuperAdminRole((req as AuthRequest).user?.role);
+const COMPTE_INTROUVABLE = 'Utilisateur introuvable.';
 function refuserCibleSuperAdminSousVerrou(req: express.Request, roleVerrouille: string | null | undefined): void {
-  const refus = refuseSuperAdminTarget(req, roleVerrouille);
-  if (refus) throw Object.assign(new Error(refus), { code: 'CIBLE_SUPERADMIN' });
+  if (cibleSuperAdminMasquee(req, roleVerrouille)) throw Object.assign(new Error(COMPTE_INTROUVABLE), { code: 'P2025' });
 }
-const estRefusCibleSuperAdmin = (error: unknown): error is Error => (error as { code?: string })?.code === 'CIBLE_SUPERADMIN';
 
 // Libellé figé d'un compte dans le journal des paramètres et des droits : il reste lisible après
 // la suppression ou le renommage du compte.
@@ -139,7 +146,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       // Le rôle SUPERADMIN n'existe pas du point de vue d'un ADMIN : les comptes qui le
       // portent sont retirés de la liste qui lui est renvoyée. Il ne peut donc ni les voir,
       // ni découvrir l'existence de ce niveau de droits, ni tenter de se l'attribuer (les
-      // routes d'écriture le refusent déjà, cf. refuseSuperAdminTarget).
+      // routes d'écriture lui répondent « Utilisateur introuvable. », cf. cibleSuperAdminMasquee).
       const isSuper = isSuperAdminRole((req as AuthRequest).user?.role);
       const users = await prisma.user.findMany({
         where: { role: { notIn: isSuper ? [ROLE_SYSTEME] : [ROLE_SUPERADMIN, ROLE_SYSTEME] } },
@@ -162,12 +169,14 @@ export function enregistrerRoutesComptes(app: Express): void {
           : null,
       })));
     } catch (error) {
-      res.status(500).json({ error: 'Error fetching users' });
+      res.status(500).json({ error: 'Impossible de lire les comptes.' });
     }
   });
 
   app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
     try {
+      // Sans corps JSON (ou corps qui n'est pas un objet), la lecture des champs levait une erreur 500 (#426).
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'Adresse email invalide.' });
       // Cases facultatives, lues en booléen strict (#587) en tête du gestionnaire, pour tout demandeur et tout type de
       // compte, même quand la valeur sera ignorée plus bas (choix par défaut, à confirmer) : clé absente = false.
       const estCommercialLu = booleenStrict(req.body, 'estCommercial', { obligatoire: false });
@@ -216,7 +225,8 @@ export function enregistrerRoutesComptes(app: Express): void {
       });
       res.status(201).json({ ...user, hasPassword: false });
     } catch (error) {
-      res.status(500).json({ error: 'Error creating user' });
+      console.error('Création d’un compte impossible :', erreurReduite(error));
+      res.status(500).json({ error: 'Impossible de créer le compte.' });
     }
   });
 
@@ -232,13 +242,12 @@ export function enregistrerRoutesComptes(app: Express): void {
       if (!target) {
         return res.status(404).json({ error: 'Utilisateur introuvable.' });
       }
-      const refus = refuseSuperAdminTarget(req, target.role);
-      if (refus) {
-        return res.status(403).json({ error: refus });
+      if (cibleSuperAdminMasquee(req, target.role)) {
+        return res.status(404).json({ error: COMPTE_INTROUVABLE });
       }
       // Les clés étrangères RESTRICT restent le verrou contre une course ; ce contrôle rend le refus
       // lisible à l’administrateur lorsqu’un compte porte une preuve de traçabilité métier.
-      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements] = await Promise.all([
+      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis] = await Promise.all([
         prisma.achatReel.count({ where: { createdById: id } }),
         prisma.achatReel.count({ where: { updatedById: id } }),
         prisma.achatReel.count({ where: { archivedById: id } }),
@@ -253,8 +262,13 @@ export function enregistrerRoutesComptes(app: Express): void {
         prisma.coutInterventionHeure.count({ where: { archivedById: id } }),
         prisma.coutInterventionAchat.count({ where: { archivedById: id } }),
         prisma.reglement.count({ where: { OR: [{ createdById: id }, { contrepasseParId: id }] } }),
+        // Comptes rendus d'intervention et signatures enregistrées (#256) : clés RESTRICT vers le compte, que la base
+        // refusait de supprimer avec un message générique.
+        prisma.interventionRapport.count({ where: { auteurId: id } }),
+        prisma.interventionSignature.count({ where: { enregistreParId: id } }),
+        prisma.devisSignature.count({ where: { enregistreParId: id } }),
       ]);
-      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements > 0) {
+      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis > 0) {
         return res.status(409).json({ error: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.' });
       }
       await transactionVerifiee(async (tx) => {
@@ -290,12 +304,16 @@ export function enregistrerRoutesComptes(app: Express): void {
         if (!supprime) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         refuserCibleSuperAdminSousVerrou(req, supprime.role);
         if (await estDernierSuperAdminActif(tx, supprime)) throw erreurDernierSuperAdmin();
-        const chantiersResponsable = await tx.chantier.updateMany({ where: { responsableId: id }, data: { responsableId: null } });
-        const chantiersCommercial = await tx.chantier.updateMany({ where: { commercialId: id }, data: { commercialId: null } });
+        // Chantiers nommés au journal (#286) : lus après le verrou du compte, ils sont ceux que les mises à jour retirent
+        // (une affectation concurrente attend ce verrou par la clé étrangère).
+        const retiresResponsable = await tx.chantier.findMany({ where: { responsableId: id }, select: { id: true, nom: true }, orderBy: { id: 'asc' } });
+        const retiresCommercial = await tx.chantier.findMany({ where: { commercialId: id }, select: { id: true, nom: true }, orderBy: { id: 'asc' } });
+        await tx.chantier.updateMany({ where: { responsableId: id }, data: { responsableId: null } });
+        await tx.chantier.updateMany({ where: { commercialId: id }, data: { commercialId: null } });
         await tx.user.delete({ where: { id } });
         const effets = [
-          chantiersResponsable.count ? `retiré de ${chantiersResponsable.count} chantier(s) comme responsable` : '',
-          chantiersCommercial.count ? `retiré de ${chantiersCommercial.count} chantier(s) comme commercial` : '',
+          ...retiresResponsable.map((chantier) => `retiré du chantier « ${chantier.nom} » (${chantier.id}) comme responsable`),
+          ...retiresCommercial.map((chantier) => `retiré du chantier « ${chantier.nom} » (${chantier.id}) comme commercial`),
           ...fichesDeliees.map((fiche) => `fiche intervenant « ${fiche.nom} » (${fiche.id}) déliée`),
         ].filter(Boolean);
         const responsable = supprime.responsableHierarchique;
@@ -318,18 +336,18 @@ export function enregistrerRoutesComptes(app: Express): void {
       }, ISOLATION_RETRAIT);
       res.json({ success: true });
     } catch (error) {
-      if (estRefusCibleSuperAdmin(error)) return res.status(403).json({ error: error.message });
       if ((error as { code?: string })?.code === 'DERNIER_SUPERADMIN') return res.status(409).json({ error: 'Impossible de révoquer le dernier compte super administrateur.' });
       if ((error as { code?: string })?.code === 'FICHE_RELIEE') return res.status(409).json({ error: 'Ce compte vient d’être relié à une fiche intervenant : réessayez.' });
       if ((error as { code?: string })?.code === 'P2003') return res.status(409).json({ error: 'Suppression impossible : ce compte vient d’être rattaché à des données métier.' });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
-      res.status(500).json({ error: 'Error deleting user' });
+      console.error('Révocation d’un compte impossible :', erreurReduite(error));
+      res.status(500).json({ error: 'Impossible de révoquer le compte.' });
     }
   });
 
   app.patch('/api/users/:id/role', requireAuth, requireAdmin, async (req, res) => {
     try {
-      const { role } = req.body;
+      const role = req.body?.role;
       if (!ALLOWED_ROLES.includes(role)) {
         return res.status(400).json({ error: 'Rôle invalide' });
       }
@@ -339,7 +357,10 @@ export function enregistrerRoutesComptes(app: Express): void {
       }
       // Refus dans les DEUX sens : un ADMIN ne peut ni rétrograder un superadmin, ni
       // promouvoir qui que ce soit (lui compris) au rang de superadmin.
-      const refus = refuseSuperAdminTarget(req, target.role) || refuseSuperAdminTarget(req, role) || refuseTypeAdminParDirecteur(req, role);
+      if (cibleSuperAdminMasquee(req, target.role)) {
+        return res.status(404).json({ error: COMPTE_INTROUVABLE });
+      }
+      const refus = refuseSuperAdminTarget(req, role) || refuseTypeAdminParDirecteur(req, role);
       if (refus) {
         return res.status(403).json({ error: refus });
       }
@@ -370,7 +391,6 @@ export function enregistrerRoutesComptes(app: Express): void {
       }, ISOLATION_RETRAIT);
       res.json(user);
     } catch (error) {
-      if (estRefusCibleSuperAdmin(error)) return res.status(403).json({ error: error.message });
       if ((error as { code?: string })?.code === 'DERNIER_SUPERADMIN') return res.status(409).json({ error: 'Impossible de retirer le rôle du dernier compte super administrateur.' });
       if ((error as { code?: string })?.code === 'FICHE_RELIEE') return res.status(409).json({ error: 'Ce compte vient d’être relié à une fiche intervenant : réessayez.' });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
@@ -410,8 +430,7 @@ export function enregistrerRoutesComptes(app: Express): void {
           select: { id: true, name: true, email: true, role: true, responsableHierarchique: { select: { id: true, name: true, role: true } } },
         });
         if (!target) return { statut: 404, erreur: 'Utilisateur introuvable.' };
-        const refus = refuseSuperAdminTarget(req, target.role);
-        if (refus) return { statut: 403, erreur: refus };
+        if (cibleSuperAdminMasquee(req, target.role)) return { statut: 404, erreur: COMPTE_INTROUVABLE };
         let responsable: { name: string; role: string; actif: boolean } | null = null;
         if (responsableId) {
           if (responsableId === target.id) return { statut: 400, erreur: 'Un compte ne peut pas être son propre responsable hiérarchique.' };
@@ -464,9 +483,8 @@ export function enregistrerRoutesComptes(app: Express): void {
       if (!peutEtreAussiCommercial(target.role)) {
         return res.status(400).json({ error: 'Seul un compte Administrateur peut être marqué "aussi commercial".' });
       }
-      const refus = refuseSuperAdminTarget(req, target.role);
-      if (refus) {
-        return res.status(403).json({ error: refus });
+      if (cibleSuperAdminMasquee(req, target.role)) {
+        return res.status(404).json({ error: COMPTE_INTROUVABLE });
       }
       const user = await transactionVerifiee(async (tx) => {
         const avant = await lireCompteVerrouille(tx, target.id);
@@ -485,7 +503,6 @@ export function enregistrerRoutesComptes(app: Express): void {
       }, ISOLATION_RETRAIT);
       res.json(user);
     } catch (error) {
-      if (estRefusCibleSuperAdmin(error)) return res.status(403).json({ error: error.message });
       if ((error as { code?: string })?.code === 'TYPE_CHANGE') return res.status(400).json({ error: (error as Error).message });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
       res.status(500).json({ error: 'Impossible de modifier la case Commercial.' });
@@ -575,9 +592,8 @@ export function enregistrerRoutesComptes(app: Express): void {
       if (!target) {
         return res.status(404).json({ error: 'Utilisateur introuvable.' });
       }
-      const refus = refuseSuperAdminTarget(req, target.role);
-      if (refus) {
-        return res.status(403).json({ error: refus });
+      if (cibleSuperAdminMasquee(req, target.role)) {
+        return res.status(404).json({ error: COMPTE_INTROUVABLE });
       }
       // On ne se désactive pas soi-même (on se verrouillerait dehors), et on ne désactive pas
       // le dernier superadmin actif : plus personne ne piloterait les modules ni les comptes.
@@ -600,7 +616,6 @@ export function enregistrerRoutesComptes(app: Express): void {
       }, ISOLATION_RETRAIT);
       res.json(user);
     } catch (error) {
-      if (estRefusCibleSuperAdmin(error)) return res.status(403).json({ error: error.message });
       if ((error as { code?: string })?.code === 'DERNIER_SUPERADMIN') return res.status(400).json({ error: "Ce compte est le dernier super administrateur : il ne peut pas être désactivé." });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
       res.status(500).json({ error: "Impossible de modifier l'activation du compte." });
