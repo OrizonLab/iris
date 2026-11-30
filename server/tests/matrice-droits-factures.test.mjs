@@ -161,13 +161,14 @@ const MONTANTS = {
   // Règlements de facture-emise : 120 TTC, réglée de 50 par le jeu de données, reste 70.
   //  - 69,99 : reste dû 0,01, la facture reste émise ; un arrondi à l'euro (70) la ferait passer réglée ;
   //  - 70,00 : reste dû nul, réglée ;
-  //  - 70,01 : surplus admis (décision de Nelson du 17-10-2026, reglements/routes.ts:93), réglée, trop-perçu 0,01 ; un
+  //  - 70,01 : surplus admis (décision de Nelson du 17-10-2026, reglements/routes.ts:100), réglée, trop-perçu 0,01 ; un
   //    refus du surplus laisserait la facture émise, sans règlement.
   reglementPartiel: 69.99, reglementSolde: 70, reglementSurplus: 70.01,
   // Deux factures : 70,00 sur facture-emise (soldée) et 239,99 sur facture-emise-non-reglee (240 TTC, reste 0,01). Une
   // part appliquée à la mauvaise facture, ou le total appliqué à chacune, changerait les deux restes et statuts.
   reglementDeuxFactures: [70, 239.99],
-  // Surplus sur la première tant que la seconde reste due (409, choix par défaut de #155, reglements/routes.ts:97-98 et :107).
+  // Surplus sur la première tant que la seconde reste due (409, règle de #155 confirmée par Nelson le 30-11-2026, « Surplus d’un
+  // reglement, A », reglements/routes.ts:104-106 et :115 ; garantie aussi par la base, migration 20261130210000).
   reglementSurplusEtDue: [70.01, 239.99],
   // Facture d'un client désactivé (40 HT, 48 TTC) : 47,99, reste 0,01, émise ; un arrondi à l'euro la solderait.
   reglementClientDesactive: 47.99,
@@ -519,8 +520,11 @@ if (!TEST_DATABASE_URL) {
         suivis.set(creee.id, nom);
         return creee.id;
       };
+      // Chaque cible porte sa référence (lot « Règlements : double saisie signalée », #154, amendement N3) : sans elle, le règlement
+      // de 60,00 € qui solde facture-reglee serait semblable à celui de 60,00 € que le jeu de données affecte à facture-at-emise
+      // (même client, même jour, sans référence) et recevrait l'avertissement (409) au lieu d'être écrit.
       const regler = async (nom, factureId, montant, clientId = d.clientActif) => {
-        const r = await api(SA, 'POST', '/api/reglements', { clientId, dateReglement: d.aujourdhui, montant, moyen: 'VIREMENT', affectations: [{ factureId, montant }] }, 201);
+        const r = await api(SA, 'POST', '/api/reglements', { clientId, dateReglement: d.aujourdhui, montant, moyen: 'VIREMENT', reference: `TEST ${nom} de la matrice des factures`, affectations: [{ factureId, montant }] }, 201);
         suivis.set(r.id, nom);
         return r.id;
       };
@@ -869,7 +873,7 @@ if (!TEST_DATABASE_URL) {
       // Règlements et contre-passations (cas de SA, que reprennent AD et AD-COM) : montant égal à la somme des parts ;
       // chaque reste dû attendu recalculé en centimes exacts (TTC relu en base, moins ce que réglaient déjà le règlement du
       // jeu de données et celui de facture-reglee, plus ou moins la part du cas) ; chaque statut attendu en découle
-      // (réglée si le reste est nul ou négatif et qu'un règlement reste affecté, reglements/metier.ts:51-60). Lectures
+      // (réglée si le reste est nul ou négatif et qu'un règlement reste affecté, reglements/metier.ts:63-72). Lectures
       // écartées : part arrondie à l'euro ; part non retirée à la contre-passation.
       const centimesDe = (euros) => (euros < 0 ? -enUnites(-euros, 2) : enUnites(euros, 2));
       const ttcDe = (nom) => centimesDe((t.cibles[nom] ?? t.jeu[nom])[1]);

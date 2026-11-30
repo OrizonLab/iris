@@ -14596,11 +14596,13 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await avoir(a, 50)).status, 201);
       assert.deepEqual(await etat(a), ['REGLEE', 60, 60, 0]);
       assert.ok((await journalDe(a.id)).some((entree) => entree.action === 'REGLEMENT' && /EMISE → REGLEE \(avoir partiel /.test(entree.detail) && entree.acteurId), 'la transition par l’avoir est journalisée');
-      // B : l'avoir d'abord, le règlement ensuite : même état final.
+      // B : l'avoir d'abord, le règlement ensuite : même état final. Depuis le lot « Règlements : double saisie signalée » (#154,
+      // amendement N3), le règlement de B porte sa référence : sans elle, il serait semblable à celui de A (même client, même date,
+      // même montant de 60,00 €) et recevrait l'avertissement (409), qui n'est pas l'objet de ce test.
       const b = await emettrePourReglement(client, 'ordre B', 100);
       assert.equal((await avoir(b, 50)).status, 201);
       assert.deepEqual(await etat(b), ['EMISE', 0, 60, 60]);
-      assert.equal((await enregistrerReglement({ clientId: client, montant: 60, affectations: [{ factureId: b.id, montant: 60 }] })).status, 201);
+      assert.equal((await enregistrerReglement({ clientId: client, montant: 60, reference: 'TEST ordre B', affectations: [{ factureId: b.id, montant: 60 }] })).status, 201);
       assert.deepEqual(await etat(b), ['REGLEE', 60, 60, 0]);
       // C : soldée, créditée en totalité, puis règlement contre-passé. Depuis le lot « Statut d'une facture couverte par des
       // avoirs » (réponse de Nelson du 09-11-2026, lecture retenue ; critère 7), ses avoirs seuls la soldent : elle reste
@@ -14704,8 +14706,10 @@ if (!TEST_DATABASE_URL) {
       const autre = await emettrePourReglement(client, 'statut différé solde', 100);
       await assert.rejects(() => prisma.reglement.create({ data: { clientId: client, dateReglement: new Date('2026-09-12T00:00:00.000Z'), montant: 120, moyen: 'VIREMENT', createdById: regle.body.createdById, affectations: { create: [{ factureId: autre.id, montant: 120 }] } } }), /incohérent avec ses règlements/);
       assert.equal(await prisma.reglement.count({ where: { clientId: client } }), 1);
-      // Par l'API, la même affectation passe : le statut est synchronisé avant le COMMIT.
-      assert.equal((await enregistrerReglement({ clientId: client, montant: 120, affectations: [{ factureId: autre.id, montant: 120 }] })).status, 201);
+      // Par l'API, la même affectation passe : le statut est synchronisé avant le COMMIT. Référence propre (lot « Règlements : double
+      // saisie signalée », #154, amendement N3) : sans elle, ce règlement serait semblable au premier (même client, même date, même
+      // montant de 120,00 €) et recevrait l'avertissement (409).
+      assert.equal((await enregistrerReglement({ clientId: client, montant: 120, reference: 'TEST statut différé, seconde facture', affectations: [{ factureId: autre.id, montant: 120 }] })).status, 201);
       assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: autre.id } })).statut, 'REGLEE');
     });
 
@@ -14763,7 +14767,9 @@ if (!TEST_DATABASE_URL) {
       else assert.deepEqual([etat.statut, etat.avoirs.length, await totalAffecte(annulable.id)], ['EMISE', 0, 50]);
 
       const contestee = await emettrePourReglement(client, 'course contre-passation', 100);
-      const saisie = await enregistrerReglement({ clientId: client, montant: 120, affectations: [{ factureId: contestee.id, montant: 120 }] });
+      // Référence propre (lot « Règlements : double saisie signalée », #154, amendement N3) : sans elle, cette saisie serait semblable au
+      // règlement du reste dû ci-dessus (même client, même date, même montant de 120,00 €) et recevrait l'avertissement (409).
+      const saisie = await enregistrerReglement({ clientId: client, montant: 120, reference: 'TEST course contre-passation', affectations: [{ factureId: contestee.id, montant: 120 }] });
       assert.equal(saisie.status, 201, JSON.stringify(saisie.body));
       const contrepassations = await sousVerrouFacture(contestee.id, () => [contrepasser(saisie.body.id), contrepasser(saisie.body.id)]);
       assert.deepEqual(contrepassations.map((reponse) => reponse.status).sort(), [200, 409]);
@@ -14771,13 +14777,15 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: contestee.id } })).statut, 'EMISE');
 
       // Deux règlements qui citent les mêmes factures dans l'ordre inverse : verrous pris par
-      // identifiant croissant, ils s'attendent et réussissent tous les deux.
+      // identifiant croissant, ils s'attendent et réussissent tous les deux. Chacun porte sa référence (lot « Règlements : double
+      // saisie signalée », #154, amendement N3) : sans elles, le second serait semblable au premier (même client, même date, même
+      // montant de 20,00 €) et recevrait l'avertissement (409) une fois le verrou relâché.
       const a = await emettrePourReglement(client, 'ordre a', 100);
       const b = await emettrePourReglement(client, 'ordre b', 100);
       const premiere = [a, b].sort((x, y) => (x.id < y.id ? -1 : 1))[0];
       const croises = await sousVerrouFacture(premiere.id, () => [
-        enregistrerReglement({ clientId: client, montant: 20, affectations: [{ factureId: a.id, montant: 10 }, { factureId: b.id, montant: 10 }] }),
-        enregistrerReglement({ clientId: client, montant: 20, affectations: [{ factureId: b.id, montant: 10 }, { factureId: a.id, montant: 10 }] }),
+        enregistrerReglement({ clientId: client, montant: 20, reference: 'TEST croisé a puis b', affectations: [{ factureId: a.id, montant: 10 }, { factureId: b.id, montant: 10 }] }),
+        enregistrerReglement({ clientId: client, montant: 20, reference: 'TEST croisé b puis a', affectations: [{ factureId: b.id, montant: 10 }, { factureId: a.id, montant: 10 }] }),
       ]);
       assert.deepEqual(croises.map((reponse) => reponse.status), [201, 201], JSON.stringify(croises.map((reponse) => reponse.body)));
       assert.deepEqual([await totalAffecte(a.id), await totalAffecte(b.id)], [20, 20]);
@@ -27710,7 +27718,9 @@ if (!TEST_DATABASE_URL) {
           assert.equal(emise.status, 200, JSON.stringify(emise.body));
           assert.equal(emise.body.statut, 'EMISE');
           assert.ok(emise.body.numero, 'numérotée à l’émission');
-          const reglement = await envoyer('post', '/api/reglements', jeton('directeur'), { clientId: client.id, dateReglement: jour, montant: 120, moyen: 'VIREMENT', affectations: [{ factureId: creee.body.id, montant: 120 }] });
+          // Une référence par tour (lot « Règlements : double saisie signalée », #154, amendement N3) : sans elle, le règlement du second
+          // tour serait semblable au premier (même client, même date, même montant de 120,00 €) et recevrait l'avertissement (409).
+          const reglement = await envoyer('post', '/api/reglements', jeton('directeur'), { clientId: client.id, dateReglement: jour, montant: 120, moyen: 'VIREMENT', reference: `TEST Directeur règlement, rentabilité ${rentabiliteDirecteurs ? 'cochée' : 'décochée'}`, affectations: [{ factureId: creee.body.id, montant: 120 }] });
           assert.equal(reglement.status, 201, JSON.stringify(reglement.body));
           const facture = await prisma.facture.findUniqueOrThrow({ where: { id: creee.body.id }, include: { journal: { orderBy: { createdAt: 'asc' } } } });
           assert.deepEqual([facture.statut, facture.totalHt.toString(), facture.totalTva.toString(), facture.totalTtc.toString()], ['REGLEE', '100', '20', '120']);
@@ -32796,7 +32806,11 @@ if (!TEST_DATABASE_URL) {
     const factureEmise = async (auth, motif, lignes) => emettre((await brouillon(auth, motif, lignes)).id, auth);
     const avoirPartiel = (id, auth, lignes = [ligne('avoir', 1, 10, 20)]) => ok(envoyer('post', `/api/factures/${id}/avoirs`, auth, { lignes }), 201);
     const annuler = (id, auth) => envoyer('post', `/api/factures/${id}/annuler`, auth, {});
-    const regler = async (id, montant) => ok(envoyer('post', '/api/reglements', jeton('admin'), { clientId: client.id, dateReglement: await aujourdhui(), montant, moyen: 'VIREMENT', affectations: [{ factureId: id, montant }] }), 201);
+    // Une référence par règlement (lot « Règlements : double saisie signalée », #154, amendement N3) : ces tests règlent plusieurs
+    // factures du même client, le même jour, des mêmes montants (20,00 €, 120,00 €) ; sans elle, le second serait semblable au premier
+    // et recevrait l'avertissement (409), qui n'est pas l'objet de ce bloc.
+    let numeroReglement = 0;
+    const regler = async (id, montant) => ok(envoyer('post', '/api/reglements', jeton('admin'), { clientId: client.id, dateReglement: await aujourdhui(), montant, moyen: 'VIREMENT', reference: `TEST messages règlement ${suffixe} n° ${++numeroReglement}`, affectations: [{ factureId: id, montant }] }), 201);
     const statutEnBase = async (id) => (await prisma.facture.findUniqueOrThrow({ where: { id } })).statut;
     // Instantané des tables que l'émission, l'annulation et l'avoir partiel écrivent : un refus n'y écrit rien. Ce fichier est seul
     // sur la base partagée (les autres fichiers créent la leur) et ses tests se suivent : l'instantané peut être global.
@@ -33203,16 +33217,17 @@ if (!TEST_DATABASE_URL) {
   // Lot « Règlements : surplus annoncé, tests de minuit et de montants » (cadrage du 30-11-2026 ; amendements C2, C3 et N4 du contrôle de
   // cohérence de mode 1 ; suivis #461, N2, et #156, point 1). Tests seuls : aucune règle de montant ne change.
   //  - #461, N2 (C2) : le refus « Le règlement doit être entièrement affecté : X répartis pour un montant de Y. »
-  //    (reglements/routes.ts:72) cite deux montants que la matrice des factures normalise en « <montant> » ; ils sont ici comparés au
+  //    (reglements/routes.ts:79) cite deux montants que la matrice des factures normalise en « <montant> » ; ils sont ici comparés au
   //    caractère près, avant toute normalisation, aux valeurs envoyées, avec deux montants distincts (69,99 € répartis pour 70,00 €,
   //    pour écarter l'inversion) et un cas à séparateur des milliers ; la base n'est pas écrite. Le refus « déjà soldée (reste dû Z) »
-  //    (l. 103) est déjà comparé au caractère près par statut-facture-avoirs, avoir-non-nul, facture-zero-temps-passe et
+  //    (l. 111) est déjà comparé au caractère près par statut-facture-avoirs, avoir-non-nul, facture-zero-temps-passe et
   //    reglee-par-avoirs-migration : pas de nouveau test.
   //  - #156, point 1 (C3) : la règle du surplus du serveur, que l'écran reprend (client/src/lib/reglements.ts, surplusRefuse) : un
-  //    surplus ne va sur une facture que si les autres factures du règlement sont couvertes (choix par défaut de #155, jamais confirmé,
-  //    question 2 du 30-11-2026 sans réponse : ce bloc ne la présume pas) ; les factures nommées par le refus sont la première en surplus
-  //    et la première due dans l'ordre de l'envoi ; une part égale au reste dû n'est ni l'une ni l'autre.
-  //  - Depuis le lot « Tests de suivi #736 » (C1, cadrage du 30-11-2026) : le contrôle du total (reglements/routes.ts:71-72) sur des
+  //    surplus ne va sur une facture que si les autres factures du règlement sont couvertes (règle de #155, confirmée par Nelson le
+  //    30-11-2026, 18:29:01 UTC, « Surplus d’un reglement, A », et garantie aussi par la base depuis la migration 20261130210000 :
+  //    bloc « Règlements : double saisie signalée et règle du surplus garantie en base ») ; les factures nommées par le refus sont la
+  //    première en surplus et la première due dans l'ordre de l'envoi ; une part égale au reste dû n'est ni l'une ni l'autre.
+  //  - Depuis le lot « Tests de suivi #736 » (C1, cadrage du 30-11-2026) : le contrôle du total (reglements/routes.ts:78-79) sur des
   //    centimes que le binaire ne représente pas, règlements admis (dernier test du bloc).
   // Routes de session réservées à l'administration (requireAdmin : super administrateur, administrateur, directeur), aucune en /api/v1.
   describe('Règlements : surplus annoncé, tests de minuit et de montants (#461 N2, #156 point 1) : montants cités par le refus « entièrement affecté » au caractère près, avant normalisation, égaux aux valeurs envoyées, sans écriture ; règle du surplus que l’écran reprend, factures nommées dans l’ordre de l’envoi', () => {
@@ -33240,15 +33255,15 @@ if (!TEST_DATABASE_URL) {
       const tva = await prisma.regleTvaComptable.findUnique({ where: { taux: 20 }, include: { compte: true } });
       if (!tva?.compte?.actif || tva.compte.nature !== 'TVA') await tvaFixture(20, await compteFixture('445461', 'TVA'));
     };
-    // Facture émise du client : une ligne de `prixHt` € HT à 20 %.
-    const factureEmise = async (motif, prixHt) => {
+    // Facture émise du client (celui du bloc, ou `pour`) : une ligne de `prixHt` € HT à 20 %.
+    const factureEmise = async (motif, prixHt, pour = client) => {
       const jour = await aujourdhui();
-      const brouillon = await ok(envoyer('post', '/api/factures', sa, { clientId: client.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST règlements ${motif} ${suffixe}`, dateEmission: jour, dateEcheance: jour, lignes: [{ designation: `TEST règlements ${motif}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: prixHt, tauxTva: 20 }] }), 201);
+      const brouillon = await ok(envoyer('post', '/api/factures', sa, { clientId: pour.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST règlements ${motif} ${suffixe}`, dateEmission: jour, dateEcheance: jour, lignes: [{ designation: `TEST règlements ${motif}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: prixHt, tauxTva: 20 }] }), 201);
       return ok(envoyer('post', `/api/factures/${brouillon.id}/emettre`, sa, {}));
     };
     // Corps d'un règlement : parts [[facture, montant]] dans l'ordre de l'envoi, montant reçu ; date du jour de la société, relue à l'envoi.
-    const corps = async (parts, montant) => ({ clientId: client.id, dateReglement: await aujourdhui(), montant, moyen: 'VIREMENT', affectations: parts.map(([facture, part]) => ({ factureId: facture.id, montant: part })) });
-    const regler = async (auth, parts, montant) => envoyer('post', '/api/reglements', auth, await corps(parts, montant));
+    const corps = async (parts, montant, pour = client) => ({ clientId: pour.id, dateReglement: await aujourdhui(), montant, moyen: 'VIREMENT', affectations: parts.map(([facture, part]) => ({ factureId: facture.id, montant: part })) });
+    const regler = async (auth, parts, montant, pour = client) => envoyer('post', '/api/reglements', auth, await corps(parts, montant, pour));
     // Soldes relus dans la liste : [statut, montantRegle, resteDu], dans l'ordre des factures données.
     const soldes = async (factures) => {
       const liste = await ok(request(app).get('/api/factures').set(sa));
@@ -33375,8 +33390,8 @@ if (!TEST_DATABASE_URL) {
     // et N2 du contrôle de cohérence de mode 1 ; troisième cas demandé par Claude Code le 30-11-2026). Complément de « Centimes exacts »
     // (bloc « Contrats de maintenance cyclique », test « règlements : chaque refus laisse la base intacte » : 0,30 € réparti en 0,10 € et
     // 0,20 €), dont les centimes tombent juste en binaire (0,1 × 100 = 10, 0,2 × 100 = 20, 0,3 × 100 = 30), si bien qu'une somme des parts
-    // sans arrondi l'admet aussi. Le contrôle « Le règlement doit être entièrement affecté » (reglements/routes.ts:71-72) compare des
-    // centimes arrondis (centimesEntiers, reglements/metier.ts:76, Math.round). Trois règlements sans surplus sur les deux mêmes factures du
+    // sans arrondi l'admet aussi. Le contrôle « Le règlement doit être entièrement affecté » (reglements/routes.ts:78-79) compare des
+    // centimes arrondis (centimesEntiers, reglements/metier.ts:88, Math.round). Trois règlements sans surplus sur les deux mêmes factures du
     // client, F1 (12,00 €) et F2 (120,00 €), aux centimes que le binaire ne représente pas :
     //  - 1,15 € réparti en 1,10 € (F1) et 0,05 € (F2) : 1,10 × 100 + 0,05 × 100 = 115,00000000000001, et 1,15 × 100 = 114,99999999999999 ;
     //  - 0,29 € réparti en 0,01 € (F1) et 0,28 € (F2) : 0,01 × 100 + 0,28 × 100 = 29,000000000000004, et 0,29 × 100 = 28,999999999999996 ;
@@ -33397,6 +33412,10 @@ if (!TEST_DATABASE_URL) {
     // (70,00 € sur F1, qui ne doit plus que 10,89 €) : surplus refusé en 409.
     // Routes réservées à l'administration (requireAdmin) : joué par l'administrateur, le directeur et le super administrateur, chacun sur
     // ses deux factures ; le premier et le troisième règlement envoyés en texte, le second en nombres.
+    // Depuis le lot « Règlements : double saisie signalée » (#154, amendement N3 du contrôle de cohérence de mode 1) : chaque compte règle
+    // les factures de son propre client. Rejoués pour le même client, le même jour et sans référence, les règlements du directeur et du
+    // super administrateur seraient semblables à ceux de l'administrateur (1,15 €, 0,29 €, 70,01 €) et recevraient l'avertissement (409).
+    // Ni référence ni confirmation : le journal attendu reste celui d'un règlement sans référence ni double saisie confirmée.
     test('#736 C1 : règlements aux centimes que le binaire ne représente pas, sans surplus, sur deux factures du même client : 1,15 € réparti en 1,10 € et 0,05 €, 0,29 € réparti en 0,01 € et 0,28 €, puis 70,01 € réparti en 70,00 € et 0,01 €, admis (201) pour l’administrateur, le directeur et le super administrateur ; parts, montant, reste dû et journal exacts en base (complément de « Centimes exacts »)', async () => {
       // Témoins : sans arrondi, les centimes ne tombent pas juste ; sans quoi ce test ne prouverait rien.
       assert.notEqual(1.1 * 100 + 0.05 * 100, 1.15 * 100, '1,10 + 0,05 : 115,00000000000001 et 114,99999999999999');
@@ -33449,28 +33468,30 @@ if (!TEST_DATABASE_URL) {
       const idSecours = (await prisma.user.findUniqueOrThrow({ where: { email: process.env.BREAK_GLASS_EMAIL }, select: { id: true } })).id;
 
       for (const [quoi, auth, auteurId] of [['administrateur', jeton('admin'), comptes.admin.id], ['directeur', jeton('directeur'), comptes.directeur.id], ['super administrateur', sa, idSecours]]) {
-        const f1 = await factureEmise(`#736 C1 ${quoi} F1`, 10);
-        const f2 = await factureEmise(`#736 C1 ${quoi} F2`, 100);
+        const clientDuCompte = await ok(envoyer('post', '/api/clients', sa, { raisonSociale: `TEST Client règlements #736 C1 ${quoi} ${suffixe}`, siren: await sirenLibre() }), 201);
+        await ok(envoyer('post', `/api/clients/${clientDuCompte.id}/sites`, sa, { nom: 'TEST Facturation règlements', adresse: '3 rue des Règlements', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
+        const f1 = await factureEmise(`#736 C1 ${quoi} F1`, 10, clientDuCompte);
+        const f2 = await factureEmise(`#736 C1 ${quoi} F2`, 100, clientDuCompte);
         assert.deepEqual([f1.totalTtc, f2.totalTtc], [12, 120], quoi);
 
         // 1,15 € = 1,10 € (F1) + 0,05 € (F2), en texte.
-        const premier = await ok(regler(auth, [[f1, '1.10'], [f2, '0.05']], '1.15'), 201);
+        const premier = await ok(regler(auth, [[f1, '1.10'], [f2, '0.05']], '1.15', clientDuCompte), 201);
         assert.deepEqual([premier.montant, premier.statut, premier.affectations.map((a) => [a.facture.id, a.montant]).sort()], [1.15, 'ENREGISTRE', [[f1.id, 1.1], [f2.id, 0.05]].sort()], `${quoi}, 1,15 € : réponse`);
-        assert.deepEqual(await reglementEnBase(premier.id), [{ clientId: client.id, montant: '1.15', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '1.10'], [f2.id, '0.05']].sort()], `${quoi}, 1,15 € : en base`);
+        assert.deepEqual(await reglementEnBase(premier.id), [{ clientId: clientDuCompte.id, montant: '1.15', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '1.10'], [f2.id, '0.05']].sort()], `${quoi}, 1,15 € : en base`);
         assert.deepEqual(await soldes([f1, f2]), [['EMISE', 1.1, 10.9], ['EMISE', 0.05, 119.95]], `${quoi}, 1,15 € : soldes de la liste`);
         assert.deepEqual(await restesEnBase([f1, f2]), ['10.90', '119.95'], `${quoi}, 1,15 € : reste dû en base`);
 
         // 0,29 € = 0,01 € (F1) + 0,28 € (F2), en nombres.
-        const second = await ok(regler(auth, [[f1, 0.01], [f2, 0.28]], 0.29), 201);
+        const second = await ok(regler(auth, [[f1, 0.01], [f2, 0.28]], 0.29, clientDuCompte), 201);
         assert.deepEqual([second.montant, second.statut, second.affectations.map((a) => [a.facture.id, a.montant]).sort()], [0.29, 'ENREGISTRE', [[f1.id, 0.01], [f2.id, 0.28]].sort()], `${quoi}, 0,29 € : réponse`);
-        assert.deepEqual(await reglementEnBase(second.id), [{ clientId: client.id, montant: '0.29', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '0.01'], [f2.id, '0.28']].sort()], `${quoi}, 0,29 € : en base`);
+        assert.deepEqual(await reglementEnBase(second.id), [{ clientId: clientDuCompte.id, montant: '0.29', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '0.01'], [f2.id, '0.28']].sort()], `${quoi}, 0,29 € : en base`);
         assert.deepEqual(await soldes([f1, f2]), [['EMISE', 1.11, 10.89], ['EMISE', 0.33, 119.67]], `${quoi}, 0,29 € : soldes de la liste`);
         assert.deepEqual(await restesEnBase([f1, f2]), ['10.89', '119.67'], `${quoi}, 0,29 € : reste dû en base`);
 
         // 70,01 € = 0,01 € (F1) + 70,00 € (F2), en texte.
-        const troisieme = await ok(regler(auth, [[f1, '0.01'], [f2, '70.00']], '70.01'), 201);
+        const troisieme = await ok(regler(auth, [[f1, '0.01'], [f2, '70.00']], '70.01', clientDuCompte), 201);
         assert.deepEqual([troisieme.montant, troisieme.statut, troisieme.affectations.map((a) => [a.facture.id, a.montant]).sort()], [70.01, 'ENREGISTRE', [[f1.id, 0.01], [f2.id, 70]].sort()], `${quoi}, 70,01 € : réponse`);
-        assert.deepEqual(await reglementEnBase(troisieme.id), [{ clientId: client.id, montant: '70.01', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '0.01'], [f2.id, '70.00']].sort()], `${quoi}, 70,01 € : en base`);
+        assert.deepEqual(await reglementEnBase(troisieme.id), [{ clientId: clientDuCompte.id, montant: '70.01', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '0.01'], [f2.id, '70.00']].sort()], `${quoi}, 70,01 € : en base`);
         assert.deepEqual(await soldes([f1, f2]), [['EMISE', 1.12, 10.88], ['EMISE', 70.33, 49.67]], `${quoi}, 70,01 € : soldes de la liste`);
         assert.deepEqual(await restesEnBase([f1, f2]), ['10.88', '49.67'], `${quoi}, 70,01 € : reste dû en base`);
 
@@ -33484,6 +33505,506 @@ if (!TEST_DATABASE_URL) {
           ['REGLEMENT_AFFECTE', auteurId, ligne(troisieme, '70,00 €', '49,67 €')],
         ].sort(), `${quoi} : journal de F2`);
       }
+    });
+  });
+
+  // Lot « Règlements : double saisie signalée, règle du surplus garantie en base » (#154, #156 point 2 ; cadrage du 30-11-2026 et ses
+  // amendements R1, R2, C1 à C3, N1 et N3 du contrôle de cohérence de mode 1). Décision de Nelson du 30-11-2026, 18:29:01 UTC :
+  // « Double saisie de reglement, avertissement » ; « Surplus d’un reglement, A ».
+  //  - #154, C1 (choix par défaut, à confirmer) : est semblable un règlement du même client, à la même date (dateReglement), au même
+  //    montant total (décimal exact), au statut ENREGISTRE, et à la même référence (après trim, casse comprise) si la nouvelle en porte
+  //    une ; sinon la référence ne joue pas ; le moyen n'entre pas dans le critère.
+  //  - R1 : contrôle après tous les refus, sous le verrou des factures, juste avant l'écriture ; sans confirmation, 409 au code
+  //    DOUBLE_SAISIE_PROBABLE avec la liste minimale des semblables (identifiant, date, montant, moyen, référence), dans l'ordre de
+  //    création ; rien n'est écrit.
+  //  - R2 : la confirmation est la liste des identifiants affichés (doublonsConfirmes : tableau d'au plus 50 chaînes non vides, sinon
+  //    400), relue sous le verrou ; un autre ensemble que celui des semblables du moment répond de nouveau 409.
+  //  - N1 : une saisie confirmée laisse au détail REGLEMENT_AFFECTE du journal de chaque facture le suffixe « ; double saisie probable
+  //    confirmée (règlement <id> du JJ-MM-AAAA) », ou « règlements <id1>, <id2> » ; sans semblable, rien ne change, journal compris.
+  //  - #156, point 2 (C2) : la base refuse au COMMIT un règlement qui laisse à la fois une facture au reste dû négatif et une autre au
+  //    reste dû positif (verifier_total_affectations_reglement, migration 20261130210000) ; les cas admis par l'API le restent, et le
+  //    refus de l'API, qui précède toute écriture, reste le premier.
+  // Routes de session réservées à l'administration (requireAdmin : super administrateur, administrateur, directeur), aucune en /api/v1.
+  // Chaque refus : statut et corps exacts, et ce qu'un règlement écrit (règlements, parts, journal des factures, statut et date de mise à
+  // jour des factures du client) inchangé. Seul ce fichier écrit dans la base partagée, et ses tests se suivent : les comptes globaux sont
+  // sûrs.
+  describe('Règlements : double saisie signalée et règle du surplus garantie en base (#154, #156 point 2) : règlement semblable (même client, même date, même montant, même référence si la nouvelle en porte une, non contre-passé) signalé en 409 DOUBLE_SAISIE_PROBABLE sans écriture, confirmé par la liste de ses identifiants et tracé au journal des factures ; surplus qui laisse une autre facture due refusé par la base au COMMIT', () => {
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    let sa = {};
+    const comptes = {};
+    let cleIntegration = '';
+    const jeton = (cle) => ({ Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    // Le corps est calculé avant la requête (cf. les autres blocs) : request(app) ouvre un serveur éphémère.
+    const envoyer = (methode, chemin, auth, corps) => request(app)[methode](chemin).set(auth).send(corps);
+    const ok = async (reponse, statut = 200) => {
+      const res = await reponse;
+      assert.equal(res.status, statut, `${res.req?.method} ${res.req?.path} : ${res.status} ${JSON.stringify(res.body)}`);
+      return res.body;
+    };
+    // Jour civil de la société (AAAA-MM-JJ), relu à chaque appel ; sa veille en jours du calendrier.
+    const jourIso = async () => jourCivilEntreprise(new Date(), (await prisma.companySettings.findUnique({ where: { id: 'singleton' } }))?.fuseauHoraire || 'Europe/Paris');
+    const jjmmaaaa = (iso) => iso.slice(0, 10).split('-').reverse().join('-');
+    const veille = (iso) => new Date(new Date(`${iso}T00:00:00.000Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+    const compteFixture = async (code, nature) => (await prisma.compteComptable.upsert({ where: { code }, create: { code, nature, libelle: `TEST ${code}` }, update: { actif: true } })).id;
+    const assurerFacturation = async () => {
+      const regles = await prisma.regleComptable.findMany({ include: { compte: true } });
+      for (const [cle, code, nature] of [['CLIENT', '411154', 'ACTIF'], ['VENTE_PRESTATION', '706154', 'PRODUIT'], ['VENTE_ARTICLE', '707154', 'PRODUIT']]) {
+        const actuelle = regles.find((r) => r.cle === cle);
+        if (!actuelle?.compte?.actif || actuelle.compte.nature !== nature) await regleFixture(cle, await compteFixture(code, nature));
+      }
+      if (!regles.find((r) => r.cle === 'JOURNAL_VENTES')?.journal) await regleFixture('JOURNAL_VENTES', 'VTE');
+      const tva = await prisma.regleTvaComptable.findUnique({ where: { taux: 20 }, include: { compte: true } });
+      if (!tva?.compte?.actif || tva.compte.nature !== 'TVA') await tvaFixture(20, await compteFixture('445154', 'TVA'));
+    };
+    const creerClient = async (quoi) => {
+      const cree = await ok(envoyer('post', '/api/clients', sa, { raisonSociale: `TEST Client double saisie ${quoi} ${suffixe}`, siren: await sirenLibre() }), 201);
+      await ok(envoyer('post', `/api/clients/${cree.id}/sites`, sa, { nom: 'TEST Facturation double saisie', adresse: '5 rue des Règlements', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
+      return cree;
+    };
+    // Facture émise du client, datée du jour : une ligne de `prixHt` € HT à 20 %.
+    const factureEmise = async (client, motif, prixHt) => {
+      const jour = jjmmaaaa(await jourIso());
+      const brouillon = await ok(envoyer('post', '/api/factures', sa, { clientId: client.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST double saisie ${motif} ${suffixe}`, dateEmission: jour, dateEcheance: jour, lignes: [{ designation: `TEST double saisie ${motif}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: prixHt, tauxTva: 20 }] }), 201);
+      return ok(envoyer('post', `/api/factures/${brouillon.id}/emettre`, sa, {}));
+    };
+    // Corps d'un règlement : parts [[facture, montant]] dans l'ordre de l'envoi ; date du jour de la société, relue ; virement par défaut.
+    const corps = async (client, montant, parts, extra = {}) => ({ clientId: client.id, dateReglement: jjmmaaaa(await jourIso()), montant, moyen: 'VIREMENT', affectations: parts.map(([facture, part]) => ({ factureId: facture.id, montant: part })), ...extra });
+    const regler = async (auth, client, montant, parts, extra) => {
+      const donnees = await corps(client, montant, parts, extra);
+      return envoyer('post', '/api/reglements', auth, donnees);
+    };
+    const contrepasser = (id) => ok(envoyer('post', `/api/reglements/${id}/contrepasser`, sa, { motif: 'TEST saisie en double contre-passée' }));
+    // Ce qu'un règlement écrit : règlements, parts, journal des factures, statut et date de mise à jour des factures du client.
+    const etat = async (client) => JSON.stringify([
+      await prisma.reglement.count(), await prisma.affectationReglement.count(), await prisma.journalFacture.count(),
+      await prisma.facture.findMany({ where: { clientId: client.id }, orderBy: { id: 'asc' }, select: { id: true, statut: true, updatedAt: true } }),
+    ]);
+    const MESSAGE_DOUBLE_SAISIE = 'Un règlement semblable est déjà enregistré pour ce client (même date, même montant, même référence si elle est renseignée) : vérifiez qu’il ne s’agit pas d’une double saisie, puis confirmez pour l’enregistrer quand même.';
+    const MESSAGE_CONFIRMATION_INVALIDE = 'Confirmation de double saisie invalide : rouvrez le formulaire.';
+    // Forme attendue d'un semblable : exactement ces cinq champs, rien d'autre (ni client, ni auteur, ni parts).
+    const semblable = (r) => ({ id: r.id, dateReglement: r.dateReglement, montant: r.montant, moyen: r.moyen, reference: r.reference });
+    // Un avertissement : 409, corps exact (message, code, semblables dans l'ordre attendu), rien d'écrit.
+    const avertit = async (client, appel, attendus, quoi) => {
+      const avant = await etat(client);
+      const res = await appel();
+      assert.deepEqual([res.status, res.body], [409, { error: MESSAGE_DOUBLE_SAISIE, code: 'DOUBLE_SAISIE_PROBABLE', semblables: attendus.map(semblable) }], `${quoi} : ${JSON.stringify(res.body)}`);
+      assert.equal(await etat(client), avant, `${quoi} : rien n’est écrit`);
+    };
+    // Un refus : statut et corps exacts, rien d'écrit.
+    const refuse = async (client, appel, statut, message, quoi) => {
+      const avant = await etat(client);
+      const res = await appel();
+      assert.deepEqual([res.status, res.body], [statut, { error: message }], `${quoi} : ${JSON.stringify(res.body)}`);
+      assert.equal(await etat(client), avant, `${quoi} : rien n’est écrit`);
+    };
+    // Détails REGLEMENT_AFFECTE d'une facture, dans l'ordre des règlements : [auteur, détail].
+    const journalAffecte = async (facture) => (await prisma.journalFacture.findMany({ where: { factureId: facture.id, action: 'REGLEMENT_AFFECTE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { acteurId: true, detail: true } }))
+      .map((entree) => [entree.acteurId, entree.detail]);
+    const restesEnBase = async (factures) => {
+      const restes = [];
+      for (const facture of factures) restes.push((await prisma.$queryRaw`SELECT reste_du_facture(${facture.id})::text AS "reste"`)[0].reste);
+      return restes;
+    };
+    const statutsEnBase = async (factures) => {
+      const statuts = [];
+      for (const facture of factures) statuts.push((await prisma.facture.findUniqueOrThrow({ where: { id: facture.id }, select: { statut: true } })).statut);
+      return statuts;
+    };
+    // Règlement écrit directement en base (une facture, sans journal) : pour une date ou un instant de création que l'API ne permet pas
+    // de choisir (les factures de ce fichier sont toutes datées du jour : la numérotation est chronologique). Rendu sous la forme d'une
+    // réponse de l'API (date en ISO, montant en nombre).
+    const reglementDirect = async (client, facture, montant, { date, id = randomUUID(), createdAt, reference = null }) => {
+      const cree = await prisma.reglement.create({ data: { id, clientId: client.id, dateReglement: new Date(`${date}T00:00:00.000Z`), montant, moyen: 'VIREMENT', reference, createdById: comptes.admin.id, ...(createdAt ? { createdAt } : {}), affectations: { create: [{ factureId: facture.id, montant }] } } });
+      return { id: cree.id, dateReglement: cree.dateReglement.toISOString(), montant: Number(cree.montant), moyen: cree.moyen, reference: cree.reference };
+    };
+    // Tient le verrou de ligne de la facture le temps que `n` requêtes concurrentes l'attendent, puis le relâche (même procédé que le bloc
+    // « Contrats de maintenance cyclique ») : l'ordre d'arrivée n'influence plus le résultat, seule la règle le fait.
+    const sousVerrouFacture = async (factureId, lancer, n = 2) => {
+      let liberer, pret;
+      const attente = new Promise((resolve) => { liberer = resolve; });
+      const verrouPris = new Promise((resolve) => { pret = resolve; });
+      const verrou = prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Facture" WHERE "id" = ${factureId} FOR UPDATE`;
+        pret();
+        await attente;
+      }, { timeout: 15000 });
+      await verrouPris;
+      let requetes;
+      try {
+        requetes = lancer().map((requete) => requete.then((resultat) => resultat));
+        let bloquees = 0;
+        for (let tour = 0; tour < 200 && bloquees < n; tour++) {
+          [{ bloquees }] = await prisma.$queryRaw`SELECT count(*)::int AS bloquees FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"Facture"%FOR UPDATE%'`;
+          if (bloquees < n) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(bloquees, n, 'chaque requête doit attendre le verrou de la facture');
+      } finally {
+        liberer();
+        await verrou;
+      }
+      return Promise.all(requetes);
+    };
+    const ADMIS = () => [['administrateur', jeton('admin'), comptes.admin.id], ['directeur', jeton('directeur'), comptes.directeur.id], ['super administrateur', sa, comptes.sa.id]];
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200, JSON.stringify(secours.body));
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      comptes.sa = await prisma.user.findUniqueOrThrow({ where: { email: process.env.BREAK_GLASS_EMAIL }, select: { id: true } });
+      for (const [cle, role] of [['admin', 'ADMIN'], ['directeur', 'DIRECTEUR'], ['comptable', 'COMPTABLE'], ['assistante', 'ASSISTANTE_TECHNIQUE'], ['technicien', 'TECHNICIEN'], ['directeurCommercial', 'DIRECTEUR_COMMERCIAL']]) {
+        const email = `reglements-double-saisie.${cle}@iris.test`;
+        comptes[cle] = await prisma.user.upsert({ where: { email }, update: { role, actif: true, permissions: [], estCommercial: false, accesFinance: false, responsableHierarchiqueId: null }, create: { email, name: `TEST Règlements double saisie ${cle}`, role } });
+      }
+      const cle = await request(app).post('/api/admin/api-keys').set(sa).send({ nom: `TEST Règlements double saisie ${suffixe}`, scopes: ['clients:read'] });
+      assert.equal(cle.status, 201, JSON.stringify(cle.body));
+      cleIntegration = cle.body.apiKey;
+      await assurerFacturation();
+    });
+
+    // #154, C1 et C3 : le premier règlement, sans semblable, s'écrit (201) et son journal ne porte aucune trace de double saisie. Le
+    // second, même client, même date, même montant (234,56 €), sans référence : 409, rien d'écrit, pour chaque compte de l'administration.
+    // Lectures écartées, chacune admettrait (201) au moins un des envois : « même moyen » (chèque, carte, prélèvement, espèces) ; « mêmes
+    // factures » ou « mêmes parts » (234,56 € sur F2, ou 200,00 € sur F1 et 34,56 € sur F2, au lieu de 234,56 € sur F1) ; montant comparé à
+    // la chaîne envoyée (« 234,56 », 234.56 en nombre, au lieu de « 234.56 ») ; référence vide lue comme une référence. Forme de la liste
+    // écartée : tout autre champ que les cinq attendus (client, auteur, parts, statut).
+    test('#154 : règlement semblable (même client, même date, même montant, sans référence) : 409 DOUBLE_SAISIE_PROBABLE au message exact, liste des semblables réduite à l’identifiant, la date, le montant, le moyen et la référence, rien d’écrit (règlements, parts, journal, statut des factures), pour l’administrateur, le directeur et le super administrateur ; quels que soient le moyen, les factures visées et la forme du montant', async () => {
+      const client = await creerClient('liste');
+      const f1 = await factureEmise(client, 'liste F1', 1000);
+      const f2 = await factureEmise(client, 'liste F2', 1000);
+      assert.deepEqual([f1.totalTtc, f2.totalTtc], [1200, 1200]);
+      const jour = await jourIso();
+      const r1 = await ok(regler(jeton('admin'), client, '234.56', [[f1, '234.56']]), 201);
+      assert.deepEqual([r1.montant, r1.moyen, r1.reference, r1.statut, r1.dateReglement], [234.56, 'VIREMENT', null, 'ENREGISTRE', `${jour}T00:00:00.000Z`]);
+      assert.deepEqual(await journalAffecte(f1), [[comptes.admin.id, `Règlement ${r1.id} du ${jjmmaaaa(jour)} (virement) : 234,56 € affectés ; reste dû 965,44 €`]], 'sans semblable : journal sans trace de double saisie');
+      for (const [quoi, auth] of ADMIS()) {
+        for (const moyen of ['VIREMENT', 'CHEQUE', 'CARTE', 'PRELEVEMENT', 'ESPECES']) {
+          await avertit(client, () => regler(auth, client, '234.56', [[f2, '234.56']], { moyen }), [r1], `${quoi}, ${moyen}, autre facture`);
+        }
+        await avertit(client, () => regler(auth, client, 234.56, [[f1, 200], [f2, 34.56]]), [r1], `${quoi}, montant en nombre, réparti sur F1 et F2`);
+        await avertit(client, () => regler(auth, client, '234,56', [[f1, '234,56']], { moyen: 'CHEQUE', reference: '' }), [r1], `${quoi}, montant à la virgule, référence vide`);
+      }
+      assert.deepEqual(await restesEnBase([f1, f2]), ['965.44', '1200.00']);
+      assert.deepEqual(await statutsEnBase([f1, f2]), ['EMISE', 'EMISE']);
+      assert.equal(await prisma.reglement.count({ where: { clientId: client.id } }), 1);
+    });
+
+    // #154, C1 : montant total comparé en décimal exact et au centime près ; même client et même date seulement ; un règlement contre-passé
+    // n'est pas semblable (C3). Le total compte, et non ses parts : 1,15 € réparti en 1,10 € et 0,05 €, puis en 0,05 € et 1,10 €, en texte
+    // puis en nombres. La somme flottante des parts (1,10 + 0,05 = 1,1500000000000001) n'est pas une lecture que ce cas départage : Prisma
+    // ramène un nombre à 15 chiffres significatifs avant de le comparer (1,1500000000000001 y vaut 1,15), et le montant reçu n'a jamais plus
+    // de deux décimales ; ce mutant est équivalent. Lectures écartées, chacune changerait au moins une réponse :
+    //  - montant arrondi à l'euro, ou une tolérance d'un centime : 1,14 € et 1,16 € semblables à 1,15 € (409 au lieu de 201) ;
+    //  - client ignoré : 1,15 € d'un autre client semblable (409 au lieu de 201) ;
+    //  - statut ignoré : le règlement contre-passé de 200,00 € semblable (409 au lieu de 201), et cité dans la liste ;
+    //  - jour de la saisie (createdAt) au lieu de la date du règlement : le règlement daté de la veille, saisi aujourd'hui, semblable
+    //    (409 au lieu de 201) ;
+    //  - liste dans un autre ordre que la création : par identifiant, dans l'ordre d'écriture ou du plus récent au plus ancien, la liste
+    //    serait [B, A] et non [A, B] (A créé avant B ; identifiant de B inférieur à celui de A ; B écrit avant A).
+    test('#154 : montant comparé en décimal exact et au centime près (1,15 € réparti en 1,10 € et 0,05 € semblable à 1,15 € en nombres ; 1,14 € et 1,16 € non), même client et même date seulement (autre client, règlement daté de la veille : 201), règlement contre-passé ni semblable ni cité ; semblables listés dans l’ordre de leur création', async () => {
+      const client = await creerClient('critères');
+      const autre = await creerClient('critères, autre client');
+      const [f1, f2, f3] = [await factureEmise(client, 'critères F1', 1000), await factureEmise(client, 'critères F2', 1000), await factureEmise(client, 'critères F3', 1000)];
+      const g1 = await factureEmise(autre, 'critères G1', 1000);
+      const jour = await jourIso();
+      // Même total : 1,15 € = 1,10 € (F1) + 0,05 € (F2), en texte ; puis 1,15 € en nombres, parts interverties : semblable.
+      const r115 = await ok(regler(jeton('admin'), client, '1.15', [[f1, '1.10'], [f2, '0.05']]), 201);
+      await avertit(client, () => regler(jeton('admin'), client, 1.15, [[f2, 1.1], [f1, 0.05]]), [r115], '1,15 € en nombres, parts interverties');
+      // Au centime près : 1,14 € et 1,16 € ne sont pas semblables à 1,15 €.
+      const r114 = await ok(regler(jeton('directeur'), client, '1.14', [[f1, '1.14']]), 201);
+      const r116 = await ok(regler(sa, client, '1.16', [[f2, '1.16']]), 201);
+      // Autre client, même date, même montant : pas semblable.
+      const g = await ok(regler(jeton('admin'), autre, '1.15', [[g1, '1.15']]), 201);
+      // Contre-passé : pas semblable, et absent de la liste quand un autre semblable existe.
+      const r200 = await ok(regler(jeton('admin'), client, '200.00', [[f1, '200.00']]), 201);
+      await contrepasser(r200.id);
+      const r200bis = await ok(regler(jeton('directeur'), client, '200.00', [[f2, '200.00']]), 201);
+      await avertit(client, () => regler(sa, client, '200.00', [[f3, '200.00']]), [r200bis], 'contre-passé absent de la liste');
+      // Date du règlement, et non jour de la saisie : 300,00 € daté de la veille (écrit en base aujourd'hui), puis 300,00 € du jour par l'API.
+      const hier = await reglementDirect(client, f3, '300.00', { date: veille(jour) });
+      assert.equal(hier.dateReglement, `${veille(jour)}T00:00:00.000Z`);
+      const r300 = await ok(regler(jeton('admin'), client, '300.00', [[f1, '300.00']]), 201);
+      // Aucun de ces règlements admis ne porte de trace de double saisie.
+      const sansTrace = (await prisma.journalFacture.findMany({ where: { factureId: { in: [f1.id, f2.id, f3.id, g1.id] }, action: 'REGLEMENT_AFFECTE' }, select: { detail: true } })).filter((e) => e.detail.includes('double saisie'));
+      assert.deepEqual(sansTrace, [], 'aucune double saisie confirmée');
+      assert.deepEqual([r114.montant, r116.montant, g.montant, r200bis.montant, r300.montant], [1.14, 1.16, 1.15, 200, 300]);
+      // Ordre de création : B (identifiant en 00000000-…, créé à 09:00 UTC) écrit avant A (identifiant en ffffffff-…, créé à 08:00 UTC),
+      // 400,00 € chacun sur F3, datés du jour.
+      const reste = randomUUID().slice(8);
+      const b = await reglementDirect(client, f3, '400.00', { date: jour, id: `00000000${reste}`, createdAt: new Date(`${jour}T09:00:00.000Z`) });
+      const a = await reglementDirect(client, f3, '400.00', { date: jour, id: `ffffffff${reste}`, createdAt: new Date(`${jour}T08:00:00.000Z`) });
+      assert.ok(b.id < a.id, 'témoin : identifiant de B inférieur à celui de A');
+      await avertit(client, () => regler(jeton('admin'), client, '400.00', [[f1, '400.00']]), [a, b], 'ordre de création');
+      // Confirmés dans l'autre ordre : admis ; le journal les cite dans l'ordre de création.
+      const confirme = await ok(regler(jeton('admin'), client, '400.00', [[f1, '400.00']], { doublonsConfirmes: [b.id, a.id] }), 201);
+      assert.deepEqual(await journalAffecte(f1), [
+        [comptes.admin.id, `Règlement ${r115.id} du ${jjmmaaaa(jour)} (virement) : 1,10 € affectés ; reste dû 1\u202F198,90 €`],
+        [comptes.directeur.id, `Règlement ${r114.id} du ${jjmmaaaa(jour)} (virement) : 1,14 € affectés ; reste dû 1\u202F197,76 €`],
+        [comptes.admin.id, `Règlement ${r200.id} du ${jjmmaaaa(jour)} (virement) : 200,00 € affectés ; reste dû 997,76 €`],
+        [comptes.admin.id, `Règlement ${r300.id} du ${jjmmaaaa(jour)} (virement) : 300,00 € affectés ; reste dû 897,76 €`],
+        [comptes.admin.id, `Règlement ${confirme.id} du ${jjmmaaaa(jour)} (virement) : 400,00 € affectés ; reste dû 497,76 € ; double saisie probable confirmée (règlements ${a.id}, ${b.id} du ${jjmmaaaa(jour)})`],
+      ]);
+    });
+
+    // #154, R2 et N1 : la confirmation porte les identifiants des semblables affichés. Joué par chaque compte de l'administration, sur son
+    // propre client : 150,00 € par virement sur F1 (sans semblable) ; 150,00 € par chèque, 100,00 € sur F1 et 50,00 € sur F2 : 409, puis
+    // confirmé par [r1] : 201 ; 150,00 € en espèces sur F2 : 409 [r1, r2], confirmé par [r2, r1] (autre ordre) : 201 ; 99,99 € sur F2 avec
+    // une confirmation sans semblable : 201, sans trace. Lectures écartées : trace tirée de la confirmation envoyée et non des semblables
+    // relus (le dernier règlement porterait « règlement r1 ») ; identifiants cités dans l'ordre de la confirmation (« r2, r1 ») ; trace sur
+    // la seule première facture du règlement (F2 sans suffixe) ; singulier au lieu du pluriel ; date de la trace autre que JJ-MM-AAAA.
+    test('#154 : confirmation de la double saisie par les identifiants des semblables affichés : 201, et le détail REGLEMENT_AFFECTE de chaque facture du règlement se termine par « ; double saisie probable confirmée (règlement <id> du JJ-MM-AAAA) », ou « règlements <id1>, <id2> » dans l’ordre de création ; sans semblable, ni la confirmation ni le journal ne changent rien ; pour l’administrateur, le directeur et le super administrateur', async () => {
+      for (const [quoi, auth, auteur] of ADMIS()) {
+        const client = await creerClient(`confirmation ${quoi}`);
+        const f1 = await factureEmise(client, `confirmation ${quoi} F1`, 1000);
+        const f2 = await factureEmise(client, `confirmation ${quoi} F2`, 1000);
+        const jour = jjmmaaaa(await jourIso());
+        const r1 = await ok(regler(auth, client, '150.00', [[f1, '150.00']]), 201);
+        const seconde = await corps(client, '150.00', [[f1, '100.00'], [f2, '50.00']], { moyen: 'CHEQUE' });
+        await avertit(client, () => envoyer('post', '/api/reglements', auth, seconde), [r1], `${quoi}, seconde saisie`);
+        const r2 = await ok(envoyer('post', '/api/reglements', auth, { ...seconde, doublonsConfirmes: [r1.id] }), 201);
+        assert.deepEqual([r2.montant, r2.moyen, r2.reference, r2.statut, r2.affectations.map((p) => [p.facture.id, p.montant]).sort()], [150, 'CHEQUE', null, 'ENREGISTRE', [[f1.id, 100], [f2.id, 50]].sort()], `${quoi} : seconde saisie confirmée`);
+        const troisieme = await corps(client, '150.00', [[f2, '150.00']], { moyen: 'ESPECES' });
+        await avertit(client, () => envoyer('post', '/api/reglements', auth, troisieme), [r1, r2], `${quoi}, troisième saisie`);
+        const r3 = await ok(envoyer('post', '/api/reglements', auth, { ...troisieme, doublonsConfirmes: [r2.id, r1.id] }), 201);
+        const r4 = await ok(regler(auth, client, '99.99', [[f2, '99.99']], { doublonsConfirmes: [r1.id] }), 201);
+        assert.deepEqual(await journalAffecte(f1), [
+          [auteur, `Règlement ${r1.id} du ${jour} (virement) : 150,00 € affectés ; reste dû 1\u202F050,00 €`],
+          [auteur, `Règlement ${r2.id} du ${jour} (chèque) : 100,00 € affectés ; reste dû 950,00 € ; double saisie probable confirmée (règlement ${r1.id} du ${jour})`],
+        ], `${quoi} : journal de F1`);
+        assert.deepEqual(await journalAffecte(f2), [
+          [auteur, `Règlement ${r2.id} du ${jour} (chèque) : 50,00 € affectés ; reste dû 1\u202F150,00 € ; double saisie probable confirmée (règlement ${r1.id} du ${jour})`],
+          [auteur, `Règlement ${r3.id} du ${jour} (espèces) : 150,00 € affectés ; reste dû 1\u202F000,00 € ; double saisie probable confirmée (règlements ${r1.id}, ${r2.id} du ${jour})`],
+          [auteur, `Règlement ${r4.id} du ${jour} (virement) : 99,99 € affectés ; reste dû 900,01 €`],
+        ], `${quoi} : journal de F2`);
+        assert.deepEqual(await restesEnBase([f1, f2]), ['950.00', '900.01'], `${quoi} : restes dus`);
+        assert.deepEqual((await prisma.reglement.findMany({ where: { clientId: client.id }, select: { id: true, createdById: true, statut: true } })).map((r) => [r.id, r.createdById, r.statut]).sort(), [r1, r2, r3, r4].map((r) => [r.id, auteur, 'ENREGISTRE']).sort(), `${quoi} : quatre règlements, à son nom`);
+      }
+    });
+
+    // #154, R2 : la confirmation est relue sous le verrou ; tout autre ensemble que celui des semblables du moment répond de nouveau 409,
+    // avec la liste à jour, sans rien écrire. Lectures écartées, chacune admettrait (201) un des envois : un booléen ou une liste non vide
+    // suffit (liste vide, identifiant inconnu, identifiant d'un autre règlement) ; inclusion des semblables dans la confirmation au lieu de
+    // l'égalité ([r1, inconnu]) ; inclusion de la confirmation dans les semblables ([r1] quand r2 s'est ajouté) ; semblable contre-passé
+    // gardé ([r1, r2] après la contre-passation de r2).
+    test('#154 : confirmation périmée (liste vide, identifiant inconnu ou d’un autre règlement, semblable en trop, semblable ajouté entre-temps par un autre compte, semblable contre-passé entre-temps) : de nouveau 409 avec la liste à jour, rien d’écrit ; la confirmation à jour est admise', async () => {
+      const client = await creerClient('confirmation périmée');
+      const [f1, f2] = [await factureEmise(client, 'périmée F1', 1000), await factureEmise(client, 'périmée F2', 1000)];
+      const r1 = await ok(regler(jeton('admin'), client, '80.00', [[f1, '80.00']]), 201);
+      const autreMontant = await ok(regler(jeton('admin'), client, '81.00', [[f1, '81.00']]), 201);
+      const envoi = (doublonsConfirmes) => regler(jeton('admin'), client, '80.00', [[f2, '80.00']], { doublonsConfirmes });
+      for (const [quoi, liste] of [['liste vide', []], ['identifiant inconnu', ['inconnu']], ['autre règlement du client', [autreMontant.id]], ['semblable et identifiant inconnu', [r1.id, 'inconnu']]]) {
+        await avertit(client, () => envoi(liste), [r1], quoi);
+      }
+      // Un autre compte (le directeur) confirme entre-temps : la confirmation [r1] est périmée.
+      const r2 = await ok(regler(jeton('directeur'), client, '80.00', [[f1, '80.00']], { doublonsConfirmes: [r1.id] }), 201);
+      await avertit(client, () => envoi([r1.id]), [r1, r2], 'semblable ajouté entre-temps');
+      // r2 contre-passé entre-temps : la confirmation [r1, r2] est périmée.
+      await contrepasser(r2.id);
+      await avertit(client, () => envoi([r1.id, r2.id]), [r1], 'semblable contre-passé entre-temps');
+      const r3 = await ok(envoi([r1.id]), 201);
+      const jour = jjmmaaaa(await jourIso());
+      assert.deepEqual((await journalAffecte(f2)).map(([, detail]) => detail), [`Règlement ${r3.id} du ${jour} (virement) : 80,00 € affectés ; reste dû 1\u202F120,00 € ; double saisie probable confirmée (règlement ${r1.id} du ${jour})`]);
+    });
+
+    // #154, R1 et R2 : le contrôle se fait sous le verrou des factures, juste avant l'écriture. Deux envois simultanés du même règlement,
+    // sans confirmation : le second relit les semblables une fois le verrou obtenu, et reçoit l'avertissement qui cite le premier. Deux
+    // envois simultanés confirmés sur le même semblable (double clic, deux administrateurs) : un seul passe ; l'autre voit un semblable de
+    // plus. Lectures écartées : contrôle avant le verrou (deux 201) ; confirmation booléenne (deux 201 confirmés).
+    test('#154 : deux envois simultanés du même règlement sans confirmation : un 201 et un 409 DOUBLE_SAISIE_PROBABLE qui cite le premier ; deux envois simultanés confirmés sur le même semblable : un seul passe, l’autre reçoit 409 avec les deux semblables ; aucun autre règlement écrit', async () => {
+      const client = await creerClient('envois simultanés');
+      const f = await factureEmise(client, 'simultanés F', 1000);
+      const donnees = await corps(client, '40.00', [[f, '40.00']]);
+      const doubles = await sousVerrouFacture(f.id, () => [envoyer('post', '/api/reglements', jeton('admin'), donnees), envoyer('post', '/api/reglements', jeton('directeur'), donnees)]);
+      assert.deepEqual(doubles.map((r) => r.status).sort(), [201, 409], JSON.stringify(doubles.map((r) => r.body)));
+      const premier = doubles.find((r) => r.status === 201).body;
+      assert.deepEqual(doubles.find((r) => r.status === 409).body, { error: MESSAGE_DOUBLE_SAISIE, code: 'DOUBLE_SAISIE_PROBABLE', semblables: [semblable(premier)] });
+      assert.deepEqual((await prisma.reglement.findMany({ where: { clientId: client.id }, select: { id: true } })).map((r) => r.id), [premier.id]);
+      const confirmes = { ...donnees, doublonsConfirmes: [premier.id] };
+      const confirmesDoubles = await sousVerrouFacture(f.id, () => [envoyer('post', '/api/reglements', jeton('admin'), confirmes), envoyer('post', '/api/reglements', sa, confirmes)]);
+      assert.deepEqual(confirmesDoubles.map((r) => r.status).sort(), [201, 409], JSON.stringify(confirmesDoubles.map((r) => r.body)));
+      const second = confirmesDoubles.find((r) => r.status === 201).body;
+      assert.deepEqual(confirmesDoubles.find((r) => r.status === 409).body, { error: MESSAGE_DOUBLE_SAISIE, code: 'DOUBLE_SAISIE_PROBABLE', semblables: [semblable(premier), semblable(second)] });
+      assert.deepEqual((await prisma.reglement.findMany({ where: { clientId: client.id }, select: { id: true } })).map((r) => r.id).sort(), [premier.id, second.id].sort());
+      assert.deepEqual(await restesEnBase([f]), ['1120.00']);
+    });
+
+    // #154, C1 : la référence ne joue que si la nouvelle saisie en porte une ; elle se compare après trim, casse comprise. Lectures
+    // écartées : référence toujours comparée (nouvelle sans référence face à un règlement qui en porte une : 201 au lieu de 409) ;
+    // référence jamais comparée (référence différente, ou nouvelle avec référence face à un règlement sans : 409 au lieu de 201) ; casse
+    // ignorée (« vir-2026-001 » semblable à « VIR-2026-001 ») ; espaces de bord gardés (« VIR-2026-001 » entouré d'espaces non semblable) ;
+    // référence vide ou blanche lue comme une référence (non semblable à un règlement avec référence).
+    test('#154 : référence : une saisie sans référence (absente, vide ou blanche) est semblable à un règlement qui en porte une ; une saisie avec référence ne l’est qu’à la même référence, espaces de bord retirés, casse comprise : ni à un règlement sans référence, ni à une autre référence, ni à la même en minuscules', async () => {
+      const client = await creerClient('références');
+      const [f1, f2] = [await factureEmise(client, 'références F1', 1000), await factureEmise(client, 'références F2', 1000)];
+      // 60,00 € : un règlement avec la référence « VIR-2026-001 ».
+      const avecRef = await ok(regler(jeton('admin'), client, '60.00', [[f1, '60.00']], { reference: 'VIR-2026-001' }), 201);
+      assert.equal(avecRef.reference, 'VIR-2026-001');
+      for (const [quoi, reference] of [['sans référence', undefined], ['référence vide', ''], ['référence blanche', '   '], ['même référence', 'VIR-2026-001'], ['même référence entourée d’espaces', '  VIR-2026-001  ']]) {
+        await avertit(client, () => regler(jeton('admin'), client, '60.00', [[f2, '60.00']], reference === undefined ? {} : { reference }), [avecRef], quoi);
+      }
+      const autreRef = await ok(regler(jeton('admin'), client, '60.00', [[f2, '60.00']], { reference: 'VIR-2026-002' }), 201);
+      const minuscules = await ok(regler(jeton('admin'), client, '60.00', [[f2, '60.00']], { reference: 'vir-2026-001' }), 201);
+      // 70,00 € : un règlement sans référence ; une saisie avec référence ne lui est pas semblable.
+      await ok(regler(jeton('admin'), client, '70.00', [[f1, '70.00']]), 201);
+      const avecRefFaceSans = await ok(regler(jeton('admin'), client, '70.00', [[f2, '70.00']], { reference: 'VIR-2026-001' }), 201);
+      // 90,00 € : B sans référence, puis A avec la référence « CHQ 1 » (admis : une saisie avec référence n'est semblable qu'à la même
+      // référence) ; une saisie sans référence les cite tous deux, dans l'ordre de création ; avec « CHQ 1 », seulement A.
+      const b = await ok(regler(jeton('admin'), client, '90.00', [[f1, '90.00']]), 201);
+      const a = await ok(regler(jeton('admin'), client, '90.00', [[f1, '90.00']], { moyen: 'CHEQUE', reference: 'CHQ 1' }), 201);
+      await avertit(client, () => regler(jeton('admin'), client, '90.00', [[f2, '90.00']]), [b, a], '90,00 € sans référence');
+      await avertit(client, () => regler(jeton('admin'), client, '90.00', [[f2, '90.00']], { reference: 'CHQ 1' }), [a], '90,00 € avec « CHQ 1 »');
+      // Aucun des règlements admis ne porte de trace de double saisie.
+      const traces = (await prisma.journalFacture.findMany({ where: { factureId: { in: [f1.id, f2.id] }, action: 'REGLEMENT_AFFECTE' }, select: { detail: true } })).filter((e) => e.detail.includes('double saisie'));
+      assert.deepEqual(traces, []);
+      assert.deepEqual([autreRef.reference, minuscules.reference, avecRefFaceSans.reference], ['VIR-2026-002', 'vir-2026-001', 'VIR-2026-001']);
+    });
+
+    // #154, R2 : doublonsConfirmes est facultatif ; sinon un tableau d'au plus 50 chaînes non vides : tout autre valeur répond 400 au message
+    // exact, sans rien écrire, même quand un semblable existe. Bornes : 50 chaînes passent le contrôle (409 face à un semblable, 201 sans),
+    // 51 non. Lectures écartées : null lu comme absent ; chaîne vide admise ; limite à 50 exclue ou à 51 admise.
+    test('#154 : doublonsConfirmes mal formé (chaîne, nombre, booléen, objet, null, élément non chaîne ou vide, 51 éléments) : 400 « Confirmation de double saisie invalide : rouvrez le formulaire. », rien d’écrit ; 50 identifiants passent le contrôle (409 face à un semblable, 201 sans semblable)', async () => {
+      const client = await creerClient('confirmation mal formée');
+      const [f1, f2] = [await factureEmise(client, 'mal formée F1', 1000), await factureEmise(client, 'mal formée F2', 1000)];
+      const r1 = await ok(regler(jeton('admin'), client, '25.00', [[f1, '25.00']]), 201);
+      const cinquante = Array.from({ length: 50 }, (_, i) => `inconnu-${i}`);
+      for (const [quoi, valeur] of [['chaîne', r1.id], ['nombre', 1], ['booléen', true], ['objet', { [r1.id]: true }], ['null', null], ['élément nombre', [1]], ['élément null', [null]], ['élément vide', ['']], ['élément tableau', [[r1.id]]], ['élément objet', [{ id: r1.id }]], ['semblable et élément vide', [r1.id, '']], ['51 éléments', [r1.id, ...cinquante]]]) {
+        for (const [qui, auth] of ADMIS()) {
+          await refuse(client, () => regler(auth, client, '25.00', [[f2, '25.00']], { doublonsConfirmes: valeur }), 400, MESSAGE_CONFIRMATION_INVALIDE, `${quoi}, ${qui}`);
+        }
+      }
+      await avertit(client, () => regler(jeton('admin'), client, '25.00', [[f2, '25.00']], { doublonsConfirmes: cinquante }), [r1], '50 identifiants face à un semblable');
+      const sansSemblable = await ok(regler(jeton('admin'), client, '26.00', [[f2, '26.00']], { doublonsConfirmes: cinquante }), 201);
+      assert.equal(sansSemblable.montant, 26);
+    });
+
+    // Droits (invariant inchangé : routes de l'administration) : les autres comptes et une clé d'intégration sont refusés avant tout
+    // contrôle, sans liste des semblables (aucun oracle de l'existence d'un règlement) ni écriture, même avec une confirmation valide.
+    // Témoin : le même corps répond 409 à l'administrateur.
+    test('#154 : hors de l’administration, ni avertissement ni écriture : comptable, assistante technique, technicien et directeur commercial reçoivent 403 « Accès réservé aux administrateurs », une clé d’intégration 401, sans liste des semblables, avec ou sans confirmation', async () => {
+      const client = await creerClient('droits');
+      const [f1, f2] = [await factureEmise(client, 'droits F1', 1000), await factureEmise(client, 'droits F2', 1000)];
+      const r1 = await ok(regler(jeton('admin'), client, '33.00', [[f1, '33.00']]), 201);
+      await avertit(client, () => regler(jeton('admin'), client, '33.00', [[f2, '33.00']]), [r1], 'témoin : administrateur');
+      for (const cle of ['comptable', 'assistante', 'technicien', 'directeurCommercial']) {
+        for (const extra of [{}, { doublonsConfirmes: [r1.id] }]) {
+          await refuse(client, () => regler(jeton(cle), client, '33.00', [[f2, '33.00']], extra), 403, 'Accès réservé aux administrateurs', `${cle} ${JSON.stringify(extra)}`);
+        }
+      }
+      for (const extra of [{}, { doublonsConfirmes: [r1.id] }]) {
+        await refuse(client, () => regler({ Authorization: `Bearer ${cleIntegration}` }, client, '33.00', [[f2, '33.00']], extra), 401, 'Session expirée ou invalide', `clé d’intégration ${JSON.stringify(extra)}`);
+      }
+    });
+
+    // #156, point 2 (C2) : par l'API, les cas admis le restent sous la garde en base ; le refus de l'API reste le premier. Lectures écartées
+    // de la garde, chacune refuserait un cas admis : facture soldée exactement comptée due (`reste_du_facture(...) >= 0` ; F2 soldée à 1,15 €,
+    // reste dû 0,00 €) ; facture au reste nul comptée en surplus (`<= 0` ; F3 soldée, F4 encore due) ; surplus mesuré au total de la facture
+    // et non à son reste dû (F6, réglée de 100,00 € avant, ne doit plus que 20,00 €). Refus de l'API : son message (« Le surplus ne peut aller
+    // sur la facture … tant que la facture … de ce règlement reste due. »), et non celui de la base, et rien d'écrit.
+    test('#156 point 2 : par l’API, avec la garde en base : surplus sur une seule facture, surplus avec l’autre facture soldée au centime (reste dû de 1,15 €), facture soldée et autre facture encore due sans surplus, surplus mesuré au reste dû : 201 ; surplus pendant qu’une autre facture reste due : 409 au message de l’API, rien d’écrit', async () => {
+      const client = await creerClient('garde par l’API');
+      const f1 = await factureEmise(client, 'garde API F1', 100);
+      const f2 = await factureEmise(client, 'garde API F2', 0.96);
+      const f3 = await factureEmise(client, 'garde API F3', 100);
+      const f4 = await factureEmise(client, 'garde API F4', 100);
+      const f5 = await factureEmise(client, 'garde API F5', 100);
+      const f6 = await factureEmise(client, 'garde API F6', 100);
+      const f7 = await factureEmise(client, 'garde API F7', 100);
+      const f8 = await factureEmise(client, 'garde API F8', 100);
+      assert.deepEqual([f1, f2, f3, f4, f5, f6, f7, f8].map((f) => f.totalTtc), [120, 1.15, 120, 120, 120, 120, 120, 120]);
+      // Surplus seul : 130,00 € sur F1.
+      await ok(regler(jeton('admin'), client, '130.00', [[f1, '130.00']], { reference: 'TEST garde surplus seul' }), 201);
+      // F2 soldée au centime (1,15 €) et surplus de 10,00 € sur F5 : 131,15 €.
+      await ok(regler(jeton('admin'), client, '131.15', [[f2, '1.15'], [f5, '130.00']]), 201);
+      // F3 soldée (120,00 €), F4 encore due (30,00 €), sans surplus : 150,00 €.
+      await ok(regler(jeton('directeur'), client, '150.00', [[f3, '120.00'], [f4, '30.00']]), 201);
+      // F6 réglée de 100,00 € (reste dû 20,00 €), puis 20,00 € sur F6 et 130,00 € sur F7 (surplus de 10,00 €) : 150,00 €, autre référence.
+      await ok(regler(sa, client, '100.00', [[f6, '100.00']]), 201);
+      await ok(regler(sa, client, '150.00', [[f6, '20.00'], [f7, '130.00']], { reference: 'TEST garde surplus au reste dû' }), 201);
+      assert.deepEqual(await restesEnBase([f1, f2, f3, f4, f5, f6, f7]), ['-10.00', '0.00', '0.00', '90.00', '-10.00', '0.00', '-10.00']);
+      assert.deepEqual(await statutsEnBase([f1, f2, f3, f4, f5, f6, f7]), ['REGLEE', 'REGLEE', 'REGLEE', 'EMISE', 'REGLEE', 'REGLEE', 'REGLEE']);
+      // Surplus sur F8 pendant que F4 reste due : le refus de l'API, avant toute écriture.
+      await refuse(client, () => regler(jeton('admin'), client, '170.00', [[f8, '130.00'], [f4, '40.00']]), 409, `Le surplus ne peut aller sur la facture ${f8.numero} tant que la facture ${f4.numero} de ce règlement reste due.`, 'refus de l’API');
+      assert.deepEqual(await restesEnBase([f4, f8]), ['90.00', '120.00']);
+    });
+
+    // #156, point 2 (C2) : écriture SQL directe, dans une transaction réelle (client pg, sans SET CONSTRAINTS ALL IMMEDIATE) : chaque
+    // instruction passe, la garde différée refuse au COMMIT. La facture en surplus est passée « réglée » dans la même transaction, comme le
+    // ferait l'API, pour que la seule règle violée soit celle du surplus. Lectures écartées : garde absente (l'ancienne fonction de la
+    // migration 20261016120000 admet les deux écritures refusées) ; garde vérifiée avant le COMMIT (une instruction refusée) ; tolérance d'un
+    // centime ou arrondi à l'euro (120,01 € et 119,99 € admis) ; garde qui refuse tout surplus réparti (130,00 € et 120,00 € refusés) ; facture
+    // soldée exactement comptée due (1,15 € et 130,00 € refusés) ; facture au reste nul comptée en surplus (120,00 € et 30,00 € refusés) ;
+    // surplus mesuré au total TTC et non au reste dû (20,00 € sur une facture qui ne doit plus que 20,00 €, comptée due) ; centimes non
+    // représentables en binaire (#736 C1 : 1,10 € et 0,05 €, sans surplus) refusés.
+    test('#156 point 2 : écriture SQL directe : un règlement qui laisse une facture en trop-perçu et une autre encore due est refusé au COMMIT, au message exact « Règlement <id> : un surplus ne va sur une facture que si les autres factures du règlement sont entièrement couvertes. », sans rien écrire (y compris à un centime près) ; la même écriture sans surplus, ou l’autre facture couverte au centime, est admise au COMMIT', async () => {
+      const pg = (await import('pg')).default;
+      const client = await creerClient('garde en base');
+      const jour = await jourIso();
+      // Rend l'erreur du COMMIT, ou null s'il réussit ; une instruction refusée avant le COMMIT fait échouer le test.
+      const transactionDirecte = async (instructions) => {
+        const connexion = new pg.Client({ connectionString: TEST_DATABASE_URL });
+        await connexion.connect();
+        try {
+          await connexion.query('BEGIN');
+          for (const [sql, valeurs] of instructions) await connexion.query(sql, valeurs);
+          try {
+            await connexion.query('COMMIT');
+            return null;
+          } catch (erreur) {
+            return erreur;
+          }
+        } finally {
+          await connexion.end();
+        }
+      };
+      // Règlement de `montant`, parts [[facture, part]], factures passées « réglées » dans la même transaction.
+      const ecriture = (id, montant, parts, reglees) => [
+        ['INSERT INTO "Reglement" ("id", "clientId", "dateReglement", "montant", "moyen", "createdById") VALUES ($1, $2, $3::date, $4::numeric, \'VIREMENT\', $5)', [id, client.id, jour, montant, comptes.admin.id]],
+        ...parts.map(([facture, part]) => ['INSERT INTO "AffectationReglement" ("id", "reglementId", "factureId", "montant") VALUES ($1, $2, $3, $4::numeric)', [randomUUID(), id, facture.id, part]]),
+        ...reglees.map((facture) => ['UPDATE "Facture" SET "statut" = \'REGLEE\' WHERE "id" = $1', [facture.id]]),
+      ];
+      const message = (id) => `Règlement ${id} : un surplus ne va sur une facture que si les autres factures du règlement sont entièrement couvertes.`;
+      const refuseeAuCommit = async (montant, parts, reglees, quoi) => {
+        const id = randomUUID();
+        const avant = await etat(client);
+        const restesAvant = await restesEnBase(parts.map(([facture]) => facture));
+        const erreur = await transactionDirecte(ecriture(id, montant, parts, reglees));
+        assert.ok(erreur, `${quoi} : le COMMIT doit être refusé`);
+        assert.equal(erreur.message, message(id), `${quoi} : message exact`);
+        assert.equal(await etat(client), avant, `${quoi} : rien n’est écrit`);
+        assert.equal(await prisma.reglement.count({ where: { id } }), 0, `${quoi} : aucun règlement`);
+        assert.deepEqual(await restesEnBase(parts.map(([facture]) => facture)), restesAvant, `${quoi} : restes dus inchangés`);
+      };
+      const admiseAuCommit = async (montant, parts, reglees, restes, quoi) => {
+        const id = randomUUID();
+        const erreur = await transactionDirecte(ecriture(id, montant, parts, reglees));
+        assert.equal(erreur, null, `${quoi} : ${erreur?.message}`);
+        const lu = await prisma.reglement.findUniqueOrThrow({ where: { id }, include: { affectations: true } });
+        assert.deepEqual([lu.montant.toFixed(2), lu.statut, lu.affectations.map((p) => [p.factureId, p.montant.toFixed(2)]).sort()], [montant, 'ENREGISTRE', parts.map(([facture, part]) => [facture.id, part]).sort()], `${quoi} : écrit`);
+        assert.deepEqual(await restesEnBase(parts.map(([facture]) => facture)), restes, `${quoi} : restes dus`);
+      };
+      const [a, b] = [await factureEmise(client, 'garde SQL A', 100), await factureEmise(client, 'garde SQL B', 100)];
+      // Refusées : 130,00 € sur A (surplus de 10,00 €) et 20,00 € sur B (100,00 € dus) ; puis à un centime près, 120,01 € et 119,99 €.
+      await refuseeAuCommit('150.00', [[a, '130.00'], [b, '20.00']], [a], 'surplus de 10,00 €, 100,00 € dus');
+      await refuseeAuCommit('240.00', [[a, '120.01'], [b, '119.99']], [a], 'surplus d’un centime, un centime dû');
+      assert.deepEqual(await statutsEnBase([a, b]), ['EMISE', 'EMISE']);
+      // La même écriture sans surplus : 120,00 € sur A (soldée) et 30,00 € sur B (90,00 € dus) : admise.
+      await admiseAuCommit('150.00', [[a, '120.00'], [b, '30.00']], [a], ['0.00', '90.00'], 'sans surplus, A soldée, B due');
+      // Surplus avec l'autre facture couverte exactement : 130,00 € sur C et 120,00 € sur D : admise.
+      const [c, d] = [await factureEmise(client, 'garde SQL C', 100), await factureEmise(client, 'garde SQL D', 100)];
+      await admiseAuCommit('250.00', [[c, '130.00'], [d, '120.00']], [c, d], ['-10.00', '0.00'], 'surplus, autre facture couverte');
+      // Surplus avec l'autre facture soldée au centime, reste dû de 1,15 € : 1,15 € sur E et 130,00 € sur F : admise.
+      const [e, f] = [await factureEmise(client, 'garde SQL E', 0.96), await factureEmise(client, 'garde SQL F', 100)];
+      assert.equal(e.totalTtc, 1.15);
+      await admiseAuCommit('131.15', [[e, '1.15'], [f, '130.00']], [e, f], ['0.00', '-10.00'], 'surplus, autre facture soldée au centime');
+      // Surplus mesuré au reste dû : G réglée de 100,00 € par l'API (reste dû 20,00 €), puis 20,00 € sur G et 130,00 € sur H : admise.
+      const [g, h] = [await factureEmise(client, 'garde SQL G', 100), await factureEmise(client, 'garde SQL H', 100)];
+      await ok(regler(jeton('admin'), client, '100.00', [[g, '100.00']], { reference: 'TEST garde SQL G' }), 201);
+      await admiseAuCommit('150.00', [[g, '20.00'], [h, '130.00']], [g, h], ['0.00', '-10.00'], 'surplus, autre facture couverte de son reste dû');
+      // Surplus seul : 130,00 € sur I : admise. Centimes de #736 C1, sans surplus : 1,10 € sur J (12,00 €) et 0,05 € sur K : admise.
+      const i = await factureEmise(client, 'garde SQL I', 100);
+      await admiseAuCommit('130.00', [[i, '130.00']], [i], ['-10.00'], 'surplus seul');
+      const [j, k] = [await factureEmise(client, 'garde SQL J', 10), await factureEmise(client, 'garde SQL K', 100)];
+      await admiseAuCommit('1.15', [[j, '1.10'], [k, '0.05']], [], ['10.90', '119.95'], 'centimes de #736 C1, sans surplus');
+      assert.deepEqual(await statutsEnBase([a, b, c, d, e, f, g, h, i, j, k]), ['REGLEE', 'EMISE', 'REGLEE', 'REGLEE', 'REGLEE', 'REGLEE', 'REGLEE', 'REGLEE', 'REGLEE', 'EMISE', 'EMISE']);
     });
   });
 

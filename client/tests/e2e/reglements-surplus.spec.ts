@@ -3,10 +3,10 @@ import { test, expect, dateDuJour, horsDuPassageDeMinuit } from './fixtures';
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Lot « Règlements : surplus annoncé » (#156, point 1 ; cadrage, amendements C3, N4, N5 et C5 du contrôle de cohérence de mode 1,
-// 30-11-2026). L'écran Règlements reprend la règle du serveur telle qu'elle est aujourd'hui (choix par défaut de #155, jamais
-// confirmé, question 2 du 30-11-2026 sans réponse : ce parcours ne la présume pas) : un surplus ne va sur une facture que si les
-// autres factures du règlement sont couvertes. Avant le lot, l'écran annonçait « Trop-perçu … : elle sera réglée, avec un reste dû
-// négatif. » et laissait envoyer un règlement que le serveur refusait (409).
+// 30-11-2026). L'écran Règlements reprend la règle du serveur (règle de #155, confirmée par Nelson le 30-11-2026, 18:29:01 UTC :
+// « Surplus d’un reglement, A », et garantie aussi par la base depuis la migration 20261130210000) : un surplus ne va sur une
+// facture que si les autres factures du règlement sont couvertes. Avant le lot, l'écran annonçait « Trop-perçu … : elle sera
+// réglée, avec un reste dû négatif. » et laissait envoyer un règlement que le serveur refusait (409).
 //
 // Parcours dans Chromium, par l'administration, libellés français, dates JJ-MM-AAAA, montants au format français :
 //  1. un client a deux factures émises : F1 (1 × 100,00 € HT à 20 %, 120,00 € TTC, échéance du jour) puis F2 (1 × 1 000,00 € HT,

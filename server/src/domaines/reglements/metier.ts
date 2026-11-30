@@ -11,6 +11,18 @@ export class ReglementRefuse extends Error {
   statut: number;
   constructor(statut: number, message: string) { super(message); this.statut = statut; }
 }
+
+// Double saisie probable (#154, décision de Nelson du 30-11-2026 : « Double saisie de reglement, avertissement ») : un
+// avertissement que l'administrateur confirme, et non un refus. Règle de garde contre une erreur de saisie, décidée par
+// Nelson : elle reste dans le code (règle permanente 1 ; paramètre possible, PARAMETRAGE-CIBLE B-35).
+export type ReglementSemblable = { id: string; dateReglement: Date; montant: unknown; moyen: string; reference: string | null };
+export class ReglementDoublonProbable extends ReglementRefuse {
+  semblables: ReglementSemblable[];
+  constructor(semblables: ReglementSemblable[]) {
+    super(409, 'Un règlement semblable est déjà enregistré pour ce client (même date, même montant, même référence si elle est renseignée) : vérifiez qu’il ne s’agit pas d’une double saisie, puis confirmez pour l’enregistrer quand même.');
+    this.semblables = semblables;
+  }
+}
 export const reglementInclude = {
   client: { select: { id: true, raisonSociale: true } },
   affectations: { select: { id: true, montant: true, facture: { select: { id: true, numero: true, dateEmission: true, totalTtc: true } } }, orderBy: { facture: { numero: 'asc' as const } } },

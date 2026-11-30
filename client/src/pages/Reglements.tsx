@@ -50,6 +50,10 @@ export default function Reglements() {
   const [reference, setReference] = useState('');
   const [parts, setParts] = useState<Record<string, string>>({});
   const [envoi, setEnvoi] = useState(false);
+  // Double saisie probable (#154) : les règlements semblables signalés par le serveur, que l'administrateur confirme
+  // (« Enregistrer quand même ») ; toute modification du client, de la date, du montant ou de la référence les écarte.
+  const [doublons, setDoublons] = useState<{ id: string; dateReglement: string; montant: number; moyen: string; reference: string | null }[] | null>(null);
+  useEffect(() => { setDoublons(null); }, [clientId, dateReglement, montant, reference]);
 
   const [aContrepasser, setAContrepasser] = useState<string | null>(null);
   const [motif, setMotif] = useState('');
@@ -141,7 +145,7 @@ export default function Reglements() {
     setParts(Object.fromEntries(Object.entries(reparti).map(([id, centimes]) => [id, centimes ? saisieDeCentimes(centimes) : ''])));
   };
 
-  const enregistrer = async (event: React.FormEvent<HTMLFormElement>) => {
+  const enregistrer = async (event: React.FormEvent<HTMLFormElement>, confirmes?: string[]) => {
     event.preventDefault();
     if (!envoyable || montantCentimes === null) return;
     setErreur('');
@@ -149,14 +153,19 @@ export default function Reglements() {
     setEnvoi(true);
     try {
       const affectations = partsCentimes.filter((part) => (part.centimes ?? 0) > 0).map((part) => ({ factureId: part.facture.id, montant: ((part.centimes ?? 0) / 100).toFixed(2) }));
-      const reponse = await apiFetch('/reglements', { method: 'POST', body: JSON.stringify({ clientId, dateReglement, montant: (montantCentimes / 100).toFixed(2), moyen, reference, affectations }) });
+      const reponse = await apiFetch('/reglements', { method: 'POST', body: JSON.stringify({ clientId, dateReglement, montant: (montantCentimes / 100).toFixed(2), moyen, reference, affectations, ...(confirmes ? { doublonsConfirmes: confirmes } : {}) }) });
       const donnees = await reponse.json();
+      if (reponse.status === 409 && donnees?.code === 'DOUBLE_SAISIE_PROBABLE' && Array.isArray(donnees.semblables)) {
+        setDoublons(donnees.semblables);
+        return;
+      }
       if (!reponse.ok) {
         // Le reste dû a pu changer entre-temps (autre saisie, avoir) : relire les factures.
         if (reponse.status === 409) await charger(1);
         return setErreur(donnees?.error || 'Enregistrement du règlement impossible.');
       }
       setOuvert(false);
+      setDoublons(null);
       setSucces(`Règlement de ${fmtEuroCentime(donnees.montant)} enregistré pour ${donnees.client.raisonSociale}.`);
       setPage(1);
       await charger(1);
@@ -274,6 +283,15 @@ export default function Reglements() {
             </section>
           )}
           {montant && montantCentimes === null && <p className="text-sm text-amber-700">Le montant reçu doit être un nombre positif, avec au plus deux décimales.</p>}
+          {doublons && (
+            <section data-testid="double-saisie" role="status" aria-label="Double saisie probable" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-2">
+              <p>Un règlement semblable est déjà enregistré pour ce client (même date, même montant{reference.trim() ? ', même référence' : ''}). Vérifiez qu’il ne s’agit pas d’une double saisie.</p>
+              <ul className="list-disc pl-5">
+                {doublons.map((semblable) => <li key={semblable.id}>{formatDateOnly(semblable.dateReglement)} : {fmtEuroCentime(semblable.montant)}, {libelleMoyen(semblable.moyen)}{semblable.reference ? `, réf. ${semblable.reference}` : ''}</li>)}
+              </ul>
+              <button type="button" className="btn btn-secondary" disabled={!envoyable} onClick={(e) => void enregistrer(e as unknown as React.FormEvent<HTMLFormElement>, doublons.map((semblable) => semblable.id))}>Enregistrer quand même</button>
+            </section>
+          )}
           <button className="btn btn-primary" type="submit" disabled={!envoyable}><HandCoins size={16} /> Enregistrer le règlement</button>
         </form>
       )}
