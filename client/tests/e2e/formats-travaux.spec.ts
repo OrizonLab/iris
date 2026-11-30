@@ -118,7 +118,13 @@ test('#499 : écrans Travaux, budgets et achat à l’euro près, coût d’une 
     await page.goto(`/chantiers/${chantier.id}`, { waitUntil: 'networkidle' });
     const estimation = page.locator('[data-estimation]');
     await expect(estimation.locator('li', { hasText: 'Main-d’œuvre attendue' })).toHaveText(new RegExp(`^${echapper('Main-d’œuvre attendue : ')}1\u202F852\u0020€ — heures vendues à 98,77\u00A0€/h, ${echapper('coût moyen réellement appliqué sur ce chantier.')}$`));
-    await expect(estimation.locator('li', { hasText: 'Matériel attendu' })).toHaveText(new RegExp(`^Matériel attendu : 1\u202F235\u0020€ — coût d’achat prévu au devis \\(1\u202F000,50\u00A0€ HT\\), une fourniture sans prix d’achat prévu comptant pour zéro\\.$`));
+    // Libellé « Coût d’achat attendu » depuis #372 N6 bis (cadrage du 30-11-2026, amendement N8, puis point 1 du rapport du
+    // rédacteur des tests retenu par Claude Code ; choix par défaut, à confirmer) : le réel de 1 234,50 € dépasse le coût prévu au
+    // devis de 1 000,50 € ; « Coût d’achat prévu : 1 235 € » contredirait l'hypothèse de la même ligne. Lectures écartées :
+    // « Matériel attendu » et « Coût d’achat prévu » comme libellé du poste.
+    await expect(estimation.locator('li', { hasText: /^Coût d’achat attendu :/ })).toHaveText(new RegExp(`^Coût d’achat attendu : 1\u202F235\u0020€ — coût d’achat prévu au devis \\(1\u202F000,50\u00A0€ HT\\), une fourniture sans prix d’achat prévu comptant pour zéro\\.$`));
+    await expect(estimation.locator('li', { hasText: /^Matériel attendu/ })).toHaveCount(0);
+    await expect(estimation.locator('li', { hasText: /^Coût d’achat prévu/ })).toHaveCount(0);
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => undefined);
     // Chantier clôturé à la fin : il ne s'ajoute pas aux chantiers en cours des autres parcours.

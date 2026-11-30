@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiFetch } from '../api';
 import { dureeTempsPasse } from '../lib/tempsPasse';
+import { MOTIF_MINUTES_TEMPS_MINIMUM, TITRE_MINUTES_TEMPS_MINIMUM } from '../lib/saisiesDecimales';
 
 // Réglages du temps passé (lot « devis au temps passé », décisions de Nelson des 24 et 25-10-2026, puis
 // lot « facture au temps passé », décisions de la nuit du 26 au 27-10-2026, points 8 et 9) :
@@ -54,10 +55,10 @@ export function ReglageTempsPasse({ pasTempsPasseMinutes, tempsMinimumMinutes, o
     </p>
     {erreur && <p role="alert" className="text-red-600 mb-2">{erreur}</p>}
     {succes && <p role="status" className="text-emerald-700 mb-2">{succes}</p>}
-    {/* Le minimum n'est pas borné côté navigateur : le serveur refuse hors des multiples de 15 minutes de 15 minutes à 8 heures, avec un message clair. */}
+    {/* Le minimum se saisit en chiffres seuls (en `type="number"`, « 1,5 » devenait 15 dans un navigateur réglé en anglais, #659) ; sa borne reste au serveur, qui refuse hors des multiples de 15 minutes de 15 minutes à 8 heures, avec un message clair. */}
     <form key={`${pasTempsPasseMinutes}-${tempsMinimumMinutes}`} onSubmit={enregistrer} className="flex flex-col gap-2 sm:flex-row sm:items-end">
       <label className="text-sm font-semibold text-gray-700">Temps minimum facturé (minutes)
-        <input name="tempsMinimumMinutes" type="number" inputMode="numeric" defaultValue={tempsMinimumMinutes} className="form-input mt-1 w-40" placeholder="Vide : 60" />
+        <input name="tempsMinimumMinutes" type="text" inputMode="numeric" pattern={MOTIF_MINUTES_TEMPS_MINIMUM} title={TITRE_MINUTES_TEMPS_MINIMUM} defaultValue={tempsMinimumMinutes} className="form-input mt-1 w-40" placeholder="Vide : 60" />
       </label>
       <label className="text-sm font-semibold text-gray-700">Pas du temps passé (minutes)
         <select name="pasTempsPasseMinutes" defaultValue={pasTempsPasseMinutes ?? ''} className="form-input mt-1 w-48">

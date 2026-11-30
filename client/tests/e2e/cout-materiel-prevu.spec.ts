@@ -39,11 +39,23 @@ test('fiche chantier : la marge estimée part du coût d’achat prévu au devis
   const estimation = page.locator('[data-estimation]');
   // #499, cadrage version 2, point 4 : le coût d'achat prévu au centime en devise, « 91,20 € HT » (U+00A0 d'Intl avant
   // « € »). Lectures écartées : « 91,2 € HT » d'avant #499 (sans zéro, espace ordinaire), la forme des documents (U+0020),
-  // l'euro près (« 91 € HT »). Le matériel attendu reste à l'euro près, comme les autres postes de la fiche.
-  const HYPOTHESE_MATERIEL = /^Matériel attendu : 91\u0020€ — coût d’achat prévu au devis \(91,20\u00A0€ HT\), une fourniture sans prix d’achat prévu comptant pour zéro\.$/;
-  await expect(estimation.locator('li', { hasText: 'Matériel attendu' })).toHaveText(HYPOTHESE_MATERIEL);
+  // l'euro près (« 91 € HT »). Le poste attendu reste à l'euro près, comme les autres postes de la fiche.
+  // #372 N6 bis (lot « Devis et catalogue : saisies entières et calculs prévisionnels », cadrage du 30-11-2026, amendement N8 du
+  // contrôle de cohérence, puis point 1 du rapport du rédacteur des tests retenu par Claude Code ; micro-arbitrage d'affichage,
+  // choix par défaut, à confirmer) : le libellé « Matériel attendu » devient « Coût d’achat attendu » (le montant compte aussi la
+  // main-d'œuvre sous-traitée ; il est attendu, jamais estimé sous le réel, et non le seul coût prévu au devis, que l'hypothèse
+  // cite). Lectures écartées : l'ancien libellé ; « Coût d’achat prévu : », qui donnerait au même poste deux montants dans une
+  // même ligne.
+  const HYPOTHESE_MATERIEL = /^Coût d’achat attendu : 91\u0020€ — coût d’achat prévu au devis \(91,20\u00A0€ HT\), une fourniture sans prix d’achat prévu comptant pour zéro\.$/;
+  const posteMateriel = (portee: typeof estimation) => portee.locator('li', { hasText: /^Coût d’achat attendu :/ });
+  const libellesEcartes = async (portee: typeof estimation) => {
+    await expect(portee.locator('li', { hasText: /^Matériel attendu/ })).toHaveCount(0);
+    await expect(portee.locator('li', { hasText: /^Coût d’achat prévu/ })).toHaveCount(0);
+  };
+  await expect(posteMateriel(estimation)).toHaveText(HYPOTHESE_MATERIEL);
+  await libellesEcartes(estimation);
 
-  // Conducteur titulaire : la même hypothèse, avec son montant, et le matériel attendu.
+  // Conducteur titulaire : la même hypothèse, avec son montant, et le coût d'achat attendu.
   const contexte = await browser.newContext();
   const vueConducteur = await contexte.newPage();
   await vueConducteur.addInitScript(([token, user]) => {
@@ -52,7 +64,8 @@ test('fiche chantier : la marge estimée part du coût d’achat prévu au devis
   }, [jetonPour(conducteur.id), JSON.stringify({ ...conducteur, permissions: ['chantiers:read', 'clients:read'] })]);
   await vueConducteur.goto(`/chantiers/${chantier.id}`, { waitUntil: 'networkidle' });
   const vue = vueConducteur.locator('[data-estimation]');
-  await expect(vue.locator('li', { hasText: 'Matériel attendu' })).toHaveText(HYPOTHESE_MATERIEL);
-  await expect(vue.locator('li', { hasText: 'Matériel attendu' }).locator('strong')).toHaveText(/^91\s€$/); // arrondi à l'euro, comme les autres postes de la fiche
+  await expect(posteMateriel(vue)).toHaveText(HYPOTHESE_MATERIEL);
+  await expect(posteMateriel(vue).locator('strong')).toHaveText(/^91\s€$/); // arrondi à l'euro, comme les autres postes de la fiche
+  await libellesEcartes(vue);
   await contexte.close();
 });

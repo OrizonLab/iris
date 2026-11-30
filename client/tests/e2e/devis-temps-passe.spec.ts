@@ -60,7 +60,9 @@ test('le temps minimum facturé et le pas du temps passé se règlent dans l’a
     await page.getByRole('button', { name: 'Marges & Commissions' }).click();
     const section = page.getByRole('region', { name: 'Devis au temps passé' });
     const champPas = section.getByRole('combobox', { name: 'Pas du temps passé (minutes)' });
-    const champMinimum = section.getByRole('spinbutton', { name: 'Temps minimum facturé (minutes)' });
+    // #659 (lot « Devis et catalogue : saisies entières et calculs prévisionnels », cadrage du 30-11-2026, point 1) : le temps
+    // minimum est un champ texte à chiffres seuls (`inputMode="numeric"`), et non plus `type="number"`.
+    const champMinimum = section.getByRole('textbox', { name: 'Temps minimum facturé (minutes)' });
     const enregistrer = section.getByRole('button', { name: 'Enregistrer les réglages' });
     await expect(champPas).toHaveValue('');
     await expect(champMinimum).toHaveValue('60');
@@ -339,8 +341,9 @@ test('rendu à 375 px : formulaire du devis au temps passé, mention, réglages 
     await page.getByRole('button', { name: 'Marges & Commissions' }).click();
     const reglages = page.getByRole('region', { name: 'Devis au temps passé' });
     await expect(reglages.getByRole('combobox', { name: 'Pas du temps passé (minutes)' })).toHaveValue('30');
-    await expect(reglages.getByRole('spinbutton', { name: 'Temps minimum facturé (minutes)' })).toHaveValue('60');
-    for (const champ of [reglages.getByRole('spinbutton', { name: 'Temps minimum facturé (minutes)' }), reglages.getByRole('combobox', { name: 'Pas du temps passé (minutes)' }), reglages.getByRole('button', { name: 'Enregistrer les réglages' })]) {
+    // Champ texte à chiffres seuls depuis #659 (cadrage du 30-11-2026, point 1).
+    await expect(reglages.getByRole('textbox', { name: 'Temps minimum facturé (minutes)' })).toHaveValue('60');
+    for (const champ of [reglages.getByRole('textbox', { name: 'Temps minimum facturé (minutes)' }), reglages.getByRole('combobox', { name: 'Pas du temps passé (minutes)' }), reglages.getByRole('button', { name: 'Enregistrer les réglages' })]) {
       await champ.scrollIntoViewIfNeeded();
       const boiteChamp = await champ.boundingBox();
       expect(boiteChamp!.x).toBeGreaterThanOrEqual(0);

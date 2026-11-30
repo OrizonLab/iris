@@ -39,6 +39,17 @@ export const TITRE_STOCK = 'Quantité positive ou nulle, trois décimales au plu
 export const MOTIF_ENTIER_POSITIF = String.raw`[1-9]\d{0,8}`;
 export const TITRE_ENTIER_POSITIF = 'Un nombre entier supérieur ou égal à 1';
 
+// Nombre entier de minutes, positif ou nul (durée indicative d'une prestation du catalogue, colonne entière) : en
+// `type="number"`, « 1,5 » y devenait 15 dans un navigateur réglé en anglais, un entier valide recopié dans les heures
+// vendues (#659). Zéro est admis, comme au serveur.
+export const MOTIF_MINUTES_ENTIERES = String.raw`\d{1,9}`;
+export const TITRE_MINUTES_ENTIERES = 'Nombre entier de minutes, positif ou nul';
+
+// Temps minimum facturé, en minutes : chiffres seuls (même raison, #659) ; le serveur borne aux multiples de 15 de 15 à 480
+// et dit son refus, que le motif laisse arriver (il n'exige que des chiffres). Vide : une heure.
+export const MOTIF_MINUTES_TEMPS_MINIMUM = String.raw`\d{1,9}`;
+export const TITRE_MINUTES_TEMPS_MINIMUM = 'Multiple de 15 minutes, de 15 à 480, ou vide pour 60';
+
 // Valeur affichée d'un champ décimal contrôlé : un nombre reçu du serveur s'écrit à la virgule ; une saisie en cours
 // (texte) reste telle que l'utilisateur l'écrit.
 export const affichageSaisie = (valeur: number | string | null | undefined) => (typeof valeur === 'number' ? valeurSaisie(valeur) : valeur ?? '');

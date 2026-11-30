@@ -58,10 +58,13 @@ function tauxTvaCatalogue(value: unknown): number {
 
 // Durée indicative en minutes, colonne entière : un entier positif ou nul de 9 chiffres au plus. « 12,5 », lu
 // décimal, serait tronqué à 12 par la colonne sans le dire ; il est refusé, comme « 12.5 », que la lecture par
-// `Number` d'avant #394 laissait déjà tronquer. Une valeur vide vaut 0, comme avant.
-function catalogueEntier(value: unknown, champ: string): number {
-  const n = catalogueNombre(value, champ, 0, 9, 2);
-  if (!Number.isInteger(n)) throw new Error(`${champ} invalide.`);
+// `Number` d'avant #394 laissait déjà tronquer. Une valeur vide vaut 0, comme avant. Tous les refus disent ce qui est
+// attendu, « nombre entier de minutes » (#659) : l'écran saisit désormais ce champ en texte à chiffres seuls.
+const REFUS_DUREE_INDICATIVE = 'Durée indicative : nombre entier de minutes, positif ou nul.';
+function catalogueEntier(value: unknown): number {
+  let n: number;
+  try { n = catalogueNombre(value, 'Durée indicative', 0, 9, 2); } catch { throw new Error(REFUS_DUREE_INDICATIVE); }
+  if (!Number.isInteger(n)) throw new Error(REFUS_DUREE_INDICATIVE);
   return n;
 }
 
@@ -107,7 +110,7 @@ export function catalogueExtraPayload(family: CatalogueFamily, body: Record<stri
   if (family === 'prestations') {
     return {
       unite: String(body.unite || 'unité'),
-      dureeIndicativeMin: body.dureeIndicativeMin == null ? null : catalogueEntier(body.dureeIndicativeMin, 'Durée indicative'),
+      dureeIndicativeMin: body.dureeIndicativeMin == null ? null : catalogueEntier(body.dureeIndicativeMin),
       prixAchatHt: cataloguePrixAchat(body.prixAchatHt),
     };
   }

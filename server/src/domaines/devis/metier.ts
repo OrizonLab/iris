@@ -79,11 +79,18 @@ export function totauxDevis(lignes: { tauxTva: number; totalHt: number }[]) {
 // pour zéro, réponse « Zéro » du 30-10-2026, et une ligne de main-d'œuvre qui en porte un s'y ajoute, réponse « Ajouté au coût
 // prévu », même jour).
 type LigneBudgetDevis = { nature: string; totalHt: unknown; quantite: unknown; prixAchatUnitaireHt: unknown };
+// Une ligne lue sans sa colonne de prix d'achat (`undefined`) est une erreur de programmation, et non une ligne sans prix
+// d'achat (`null`, qui compte pour zéro) : elle est refusée (500, trace serveur) au lieu de compter pour zéro (#693, N3).
+// Le coût prévu, somme de lignes bornées, peut dépasser la colonne `Chantier.coutMaterielPrevu` (Decimal(12, 2), soit
+// PLAFOND_MONTANT) : refus métier au lieu d'une erreur 500 de la base (#372, N1). Les budgets vendus sont bornés par le total
+// du devis, lui-même borné à la saisie.
 export function budgetsConversionDevis(devis: { totalHt: unknown; lignes: LigneBudgetDevis[] }) {
+  if (devis.lignes.some(l => l.prixAchatUnitaireHt === undefined)) throw new Error('Ligne de devis lue sans son prix d’achat prévu.');
   const budgetMaterielVendu = sommeMontants(devis.lignes.filter(l => l.nature === 'FOURNITURE').map(l => l.totalHt));
   const budgetMainOeuvreVendu = differenceExacte(devis.totalHt, budgetMaterielVendu);
-  const coutMaterielPrevu = sommeMontants(devis.lignes.map(l => (l.prixAchatUnitaireHt === null || l.prixAchatUnitaireHt === undefined
+  const coutMaterielPrevu = sommeMontants(devis.lignes.map(l => (l.prixAchatUnitaireHt === null
     ? 0 : arrondiCommercialLigneHt(String(l.quantite), String(l.prixAchatUnitaireHt)))));
+  if (coutMaterielPrevu > PLAFOND_MONTANT) throw new DevisSaisieError('Coût d’achat prévu du devis hors des limites acceptées : le chantier ne peut pas le porter.');
   return { budgetMaterielVendu, budgetMainOeuvreVendu, coutMaterielPrevu };
 }
 export function devisPayload(body: Record<string, unknown>) {
@@ -164,8 +171,12 @@ export const NATURE_DEVIS_PAR_FAMILLE: Record<CatalogueFamily, 'MAIN_OEUVRE' | '
 // fois par 60 : diviser chaque ligne arrondirait chaque quotient à 20 chiffres significatifs, et un total qui
 // tombe au demi-centième d'heure passerait juste en dessous (0,1 × 5, 20 et 20 minutes : 0,075 h, 0,08 h).
 export const PLAFOND_HEURES_PREVUES = new Prisma.Decimal('99999999.99'); // Chantier.heuresVendues, Decimal(10, 2)
-export function heuresPrevuesLignes(lignes: { nature: string; quantite: Prisma.Decimal.Value; minutesPrevuesUnite?: Prisma.Decimal.Value | null }[]): Prisma.Decimal {
+// `minutesPrevuesUnite` est obligatoire (#378) : une ligne de main-d'œuvre lue sans la colonne (`undefined`) reviendrait sans
+// erreur à l'ancienne règle d'une heure par unité ; elle est refusée (500, trace serveur). `null` reste la ligne d'avant les
+// minutes prévues, comptée une heure par unité.
+export function heuresPrevuesLignes(lignes: { nature: string; quantite: Prisma.Decimal.Value; minutesPrevuesUnite: Prisma.Decimal.Value | null }[]): Prisma.Decimal {
   const minutes = lignes.filter((ligne) => ligne.nature === 'MAIN_OEUVRE').reduce((somme, ligne) => {
+    if (ligne.minutesPrevuesUnite === undefined) throw new Error('Ligne de main-d’œuvre lue sans ses minutes prévues.');
     const quantite = new Prisma.Decimal(ligne.quantite);
     return somme.plus(quantite.times(ligne.minutesPrevuesUnite === null || ligne.minutesPrevuesUnite === undefined ? 60 : ligne.minutesPrevuesUnite));
   }, new Prisma.Decimal(0));
@@ -179,7 +190,7 @@ export function devisPourLecteur<T>(req: express.Request, valeur: T): T {
   const lire = (devis: unknown): unknown => {
     if (!devis || typeof devis !== 'object' || !Array.isArray((devis as { lignes?: unknown }).lignes)) return devis;
     const lignes = (devis as { lignes: Record<string, unknown>[] }).lignes;
-    const heuresPrevues = heuresPrevuesLignes(lignes as { nature: string; quantite: number; minutesPrevuesUnite?: number | null }[]).toNumber();
+    const heuresPrevues = heuresPrevuesLignes(lignes as { nature: string; quantite: number; minutesPrevuesUnite: number | null }[]).toNumber();
     return { ...(devis as object), heuresPrevues, ...(voitPrixAchat ? {} : { lignes: lignes.map(({ prixAchatUnitaireHt: _masque, ...ligne }) => ligne) }) };
   };
   return (Array.isArray(valeur) ? valeur.map(lire) : lire(valeur)) as T;
