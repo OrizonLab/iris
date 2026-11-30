@@ -133,8 +133,8 @@ DELETE /api/chantiers/:id requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab >
 PATCH /api/chantiers/:id/statut requireAuth#07b983da0ce5 > blockCommercialSeulement#2fab96740f32 > refuserAssistanteTechniqueStatut#ba5a861bf52f > <anonymous>#15bd0a2ef261
 PATCH /api/chantiers/:id/commercial requireAuth#07b983da0ce5 > blockCommercial#761028700e7a > <anonymous>#6584b46898e4
 GET /api/users requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#e3d05b933906
-POST /api/users requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#e52de71fde85
-DELETE /api/users/:id requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#9fad591d088c
+POST /api/users requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
+DELETE /api/users/:id requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#8604e9d32830
 PATCH /api/users/:id/role requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#ea19cd6e7e82
 PATCH /api/users/:id/responsable-hierarchique requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#a1f80b9b7b40
 PATCH /api/users/:id/est-commercial requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#b74a57517ccb

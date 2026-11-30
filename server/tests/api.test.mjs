@@ -2146,9 +2146,13 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await rattacher('autre.conducteur', null, entete('directeur'))).status, 200);
       assert.equal((await prisma.user.findUnique({ where: { id: comptes['autre.conducteur'].id } })).responsableHierarchiqueId, null);
       assert.equal((await rattacher('autre.conducteur', superId, entete('directeur'))).status, 400);
-      assert.equal((await request(app).patch(`/api/users/${superId}/responsable-hierarchique`).set(entete('directeur')).send({ responsableHierarchiqueId: comptes.admin.id })).status, 403);
+      // Le rattachement d'un super administrateur lui répond comme pour un compte absent depuis le lot des suivis des comptes
+      // (#239, point 5 ; passation, section 4, option la plus restrictive) : 404 « Utilisateur introuvable. », et non plus 403.
+      for (const qui of ['directeur', 'admin']) {
+        const rattachementSuper = await request(app).patch(`/api/users/${superId}/responsable-hierarchique`).set(entete(qui)).send({ responsableHierarchiqueId: comptes.admin.id });
+        assert.deepEqual([rattachementSuper.status, rattachementSuper.body], [404, { error: 'Utilisateur introuvable.' }], qui);
+      }
       assert.equal((await rattacher('autre.conducteur', superId, entete('admin'))).status, 400);
-      assert.equal((await request(app).patch(`/api/users/${superId}/responsable-hierarchique`).set(entete('admin')).send({ responsableHierarchiqueId: comptes.admin.id })).status, 403);
       // La liste des comptes montre le rattachement ; la base refuse l'auto-rattachement écrit hors API.
       const utilisateurs = await request(app).get('/api/users').set(auth);
       assert.deepEqual(utilisateurs.body.find((u) => u.id === comptes.secteur.id).responsableHierarchique, { id: comptes.regional.id, name: 'TEST Chaîne regional' });
@@ -4759,9 +4763,11 @@ if (!TEST_DATABASE_URL) {
 
     test('deux retraits croisés simultanés laissent toujours un super administrateur actif', () => isoler(async () => {
       // Le second refus vient de la transaction (409, 400) ou, s'il arrive après la validation du
-      // premier retrait, de l'authentification ou du garde des comptes super administrateurs.
+      // premier retrait, de l'authentification ou du garde des comptes super administrateurs (404
+      // « Utilisateur introuvable. » depuis le lot des suivis des comptes, #239, point 5 : le compte
+      // rétrogradé ne voit plus l'autre super administrateur ; 403 avant ce lot).
       for (const [nom, methode, chemin, corps, refus] of [
-        ['rétrogradations', 'patch', (id) => `/api/users/${id}/role`, { role: 'ADMIN' }, [403, 409]],
+        ['rétrogradations', 'patch', (id) => `/api/users/${id}/role`, { role: 'ADMIN' }, [404, 409]],
         ['désactivations', 'patch', (id) => `/api/users/${id}/actif`, { actif: false }, [400, 401]],
         ['suppressions', 'delete', (id) => `/api/users/${id}`, undefined, [401, 409]],
       ]) {
@@ -4788,11 +4794,13 @@ if (!TEST_DATABASE_URL) {
     // refait sur le compte relu sous son verrou. #218 : le rattachement attend les retraits en cours.
     describe('Garde des comptes super administrateurs relu sous verrou', () => {
       const CIBLES = ['garde.verrou.cible@iris.test', 'garde.verrou.responsable@iris.test', 'garde.verrou.ancien@iris.test'];
-      const preparerComptes = async () => {
+      // Demandeur : un simple administrateur par défaut ; le lot des suivis des comptes (#239, point 5) joue aussi
+      // l'administrateur « aussi commercial » et le directeur (T1 de son cadrage : AD, AD-COM et DIR).
+      const preparerComptes = async ({ role = 'ADMIN', estCommercial = false } = {}) => {
         await preparer();
         await prisma.user.updateMany({ where: { email: { in: CIBLES } }, data: { responsableHierarchiqueId: null } });
         await prisma.user.deleteMany({ where: { email: { in: CIBLES } } });
-        const admin = await prisma.user.upsert({ where: { email: EMAILS[2] }, update: { role: 'ADMIN', actif: true }, create: { email: EMAILS[2], name: 'TEST Dernier super admin', role: 'ADMIN' } });
+        const admin = await prisma.user.upsert({ where: { email: EMAILS[2] }, update: { role, estCommercial, actif: true }, create: { email: EMAILS[2], name: 'TEST Dernier super admin', role, estCommercial } });
         const cible = await prisma.user.create({ data: { email: CIBLES[0], name: 'TEST Garde verrou cible', role: 'ADMIN' } });
         const responsable = await prisma.user.create({ data: { email: CIBLES[1], name: 'TEST Garde verrou responsable', role: 'CONDUCTEUR_TRAVAUX' } });
         const ancien = await prisma.user.create({ data: { email: CIBLES[2], name: 'TEST Garde verrou ancien responsable', role: 'CONDUCTEUR_TRAVAUX' } });
@@ -4829,17 +4837,30 @@ if (!TEST_DATABASE_URL) {
 
       // Un super administrateur promeut la cible pendant qu'un simple administrateur la modifie : la
       // requête passe le contrôle préalable, attend le verrou du compte, puis voit la promotion.
-      for (const [nom, methode, chemin, corps, verifier] of [
+      // Lot des suivis des comptes (#239, point 5 ; passation, section 4, option la plus restrictive, « À appliquer ») : la
+      // cible devenue super administrateur sous le verrou n'existe plus pour le demandeur, qui reçoit la réponse d'un compte
+      // absent, au corps près (T1 du cadrage : statut et corps identiques à ceux d'un identifiant inexistant), au lieu de
+      // l'ancien 403 « Seul un super administrateur peut gérer un compte super administrateur. », qui lui révélait le
+      // compte. Joué par l'administrateur, l'administrateur « aussi commercial » et le directeur. Mutants tués : le 403
+      // rétabli sous le verrou ; l'erreur du garde sous verrou non reconnue par le catch de la route (500).
+      for (const [qui, demandeur] of [
+        ['un simple administrateur', { role: 'ADMIN', estCommercial: false }],
+        ['un administrateur « aussi commercial »', { role: 'ADMIN', estCommercial: true }],
+        ['un directeur', { role: 'DIRECTEUR', estCommercial: false }],
+      ]) for (const [nom, methode, chemin, corps, verifier] of [
         ['suppression', 'delete', (f) => `/api/users/${f.cible.id}`, undefined, async (f) => assert.equal(await prisma.user.count({ where: { id: f.cible.id } }), 1)],
         ['changement de type', 'patch', (f) => `/api/users/${f.cible.id}/role`, { role: 'COMPTABLE' }, async (f) => assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: f.cible.id } })).role, 'SUPERADMIN')],
         ['« aussi commercial »', 'patch', (f) => `/api/users/${f.cible.id}/est-commercial`, { estCommercial: true }, async (f) => assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: f.cible.id } })).estCommercial, false)],
         ['désactivation', 'patch', (f) => `/api/users/${f.cible.id}/actif`, { actif: false }, async (f) => assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: f.cible.id } })).actif, true)],
         ['rattachement', 'patch', (f) => `/api/users/${f.cible.id}/responsable-hierarchique`, (f) => ({ responsableHierarchiqueId: f.responsable.id }), async (f) => assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: f.cible.id } })).responsableHierarchiqueId, null)],
-      ]) test(`${nom} par un simple administrateur pendant la promotion de la cible : refusé sous verrou`, async () => {
-        const f = await preparerComptes();
+      ]) test(`${nom} par ${qui} pendant la promotion de la cible : refusé sous verrou, 404 « Utilisateur introuvable. » comme un compte absent`, async () => {
+        const f = await preparerComptes(demandeur);
         const entrees = await entreesJournal(f.cible.id);
         const refus = await pendantChangement(f.cible.id, { role: 'SUPERADMIN' }, () => envoyer(methode, chemin(f), jeton(f.admin), typeof corps === 'function' ? corps(f) : corps));
-        assert.deepEqual([refus.status, refus.body.error], [403, 'Seul un super administrateur peut gérer un compte super administrateur.']);
+        assert.deepEqual([refus.status, refus.body], [404, { error: 'Utilisateur introuvable.' }], JSON.stringify(refus.body));
+        // Témoin : la même requête sur un identifiant inexistant reçoit exactement la même réponse.
+        const absent = await envoyer(methode, chemin({ ...f, cible: { id: randomUUID() } }), jeton(f.admin), typeof corps === 'function' ? corps(f) : corps);
+        assert.deepEqual([refus.status, refus.body], [absent.status, absent.body], 'même statut et même corps qu’un compte absent');
         await verifier(f);
         assert.equal(await entreesJournal(f.cible.id), entrees, 'aucune entrée de journal');
       });
@@ -26894,14 +26915,18 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(liste.body.map((u) => u.id).sort(), (await lire('/api/users', jeton('admin'))).body.map((u) => u.id).sort());
 
       // Refus du super administrateur : chaque geste, joué par le directeur puis par l'administrateur, même code et même
-      // message, sans rien écrire (comptes et journal).
+      // message, sans rien écrire (comptes et journal). Depuis le lot des suivis des comptes (#239, point 5 ; passation,
+      // section 4, option la plus restrictive), un compte super administrateur existant n'existe pas pour eux : son type,
+      // sa désactivation et sa révocation répondent 404 « Utilisateur introuvable. », comme un compte absent ; la création
+      // et la promotion d'un compte visible gardent leur 403 (état décidé).
       const cible = comptes.conducteur;
+      const INTROUVABLE = 'Utilisateur introuvable.';
       const gestes = [
         ['création d’un super administrateur', (auth) => envoyer('post', '/api/users', auth, { email: `directeur-admin.super.${suffixe}@iris.test`, name: 'TEST Super refusé', role: 'SUPERADMIN' }), 403, REFUS_CIBLE_SUPERADMIN],
         ['promotion en super administrateur', (auth) => envoyer('patch', `/api/users/${cible.id}/role`, auth, { role: 'SUPERADMIN' }), 403, REFUS_CIBLE_SUPERADMIN],
-        ['type d’un super administrateur', (auth) => envoyer('patch', `/api/users/${saId}/role`, auth, { role: 'ADMIN' }), 403, REFUS_CIBLE_SUPERADMIN],
-        ['désactivation d’un super administrateur', (auth) => envoyer('patch', `/api/users/${saId}/actif`, auth, { actif: false }), 403, REFUS_CIBLE_SUPERADMIN],
-        ['révocation d’un super administrateur', (auth) => request(app).delete(`/api/users/${saId}`).set(auth), 403, REFUS_CIBLE_SUPERADMIN],
+        ['type d’un super administrateur', (auth) => envoyer('patch', `/api/users/${saId}/role`, auth, { role: 'ADMIN' }), 404, INTROUVABLE],
+        ['désactivation d’un super administrateur', (auth) => envoyer('patch', `/api/users/${saId}/actif`, auth, { actif: false }), 404, INTROUVABLE],
+        ['révocation d’un super administrateur', (auth) => request(app).delete(`/api/users/${saId}`).set(auth), 404, INTROUVABLE],
         ['accès financier', (auth) => envoyer('patch', `/api/users/${cible.id}/acces-finance`, auth, { accesFinance: true }), 403, REFUS_SUPERADMIN],
         ['droits individuels', (auth) => envoyer('put', `/api/users/${cible.id}/permissions`, auth, { permissions: ['devis:read'] }), 403, REFUS_SUPERADMIN],
       ];
@@ -31451,6 +31476,482 @@ if (!TEST_DATABASE_URL) {
       const sansSession = await request(app).get(`/api/chantiers/${affaires.A.chantier.id}/journal-saisies`);
       assert.deepEqual([sansSession.status, sansSession.body], [401, { error: 'Authentification requise' }]);
       assert.equal(await empreinte(), avant, 'un refus n’écrit rien');
+    });
+  });
+
+  // Lot « Comptes et droits : refus, décompte des données tracées, journal » (suivis #239, #256, #286, #426, #505 ; cadrage du
+  // 30-11-2026 sur main 4a70a20, et ses amendements après le contrôle de cohérence, mode 1 : C1, C2, N1 à N4, T1 et T2 ; ordre
+  // de travail : réponse de Nelson du 30-11-2026, « 4. Traite les issu deja ouvert »). Règle 2 de la méthode (droits et
+  // périmètres, journaux d'audit) : requêtes HTTP réelles, chaque écriture relue en base, chaque refus prouvé sans écriture
+  // (empreinte des tables qu'une route des comptes peut écrire, journal d'administration compris). Les comptes du bloc portent
+  // le préfixe « comptes-suivis. » ; leurs traces figées (comptes rendus, signatures) sont purgées avant eux, gardes suspendus
+  // le temps d'une transaction, au début (exécution interrompue) et à la fin.
+  describe('Comptes et droits (#239, #256, #286, #426, #505) : un compte super administrateur est introuvable pour qui ne l’est pas, comptes rendus et signatures comptent parmi les données tracées, le journal nomme les chantiers retirés, un corps absent répond 400, un échec imprévu répond en français et s’inscrit au journal du serveur', () => {
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const PREFIXE = 'comptes-suivis.';
+    const email = (cle) => `${PREFIXE}${cle}.${suffixe}@iris.test`;
+    const INTROUVABLE = { error: 'Utilisateur introuvable.' };
+    const TRACEES = { error: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.' };
+    const REFUS_CIBLE_SUPERADMIN = { error: 'Seul un super administrateur peut gérer un compte super administrateur.' };
+    const REFUS_SUPERADMIN = { error: 'Accès réservé au super administrateur' };
+    // Demandeurs qui ne sont pas super administrateurs et passent requireAdmin (T1 : « pour AD, AD-COM et DIR »).
+    const DEMANDEURS_MASQUES = ['AD', 'AD-COM', 'DIR'];
+    const comptes = {};
+    let sa = {};
+    let client = null;
+    let rang = 0;
+    const auth = (cle) => (cle === 'SA' ? sa : { Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    const creerCompte = async (cle, role, extra = {}) => {
+      comptes[cle] = await prisma.user.create({ data: { email: email(cle), name: `TEST Comptes suivis ${cle} ${suffixe}`, role, ...extra } });
+      return comptes[cle];
+    };
+    const nouveauCompte = (prefixeCle, role, extra = {}) => creerCompte(`${prefixeCle}-${(rang += 1)}`, role, extra);
+    const nouvelleIntervention = () => prisma.intervention.create({ data: { reference: `TEST-COMPTES-SUIVIS-${suffixe}-${(rang += 1)}`, clientId: client.id, titre: 'TEST Intervention des comptes suivis', statut: 'EN_COURS' } });
+    const appeler = (route, id, enTete, corps) => {
+      const [methode, chemin] = route.split(' ');
+      const requete = request(app)[methode.toLowerCase()](chemin.replace(':id', id)).set(enTete);
+      return corps === undefined ? requete : requete.send(corps);
+    };
+
+    // Tables qu'une route d'écriture d'un compte peut écrire : le compte, le journal d'administration, les chantiers dont il est
+    // retiré, sa fiche intervenant déliée ; et, pour la suppression, les traces qui la retiennent. Empreinte : nombre de lignes et
+    // condensat de leur contenu (updatedAt compris).
+    const TABLES_COMPTES = ['User', 'JournalAdministration', 'Chantier', 'Intervenant'];
+    const TABLES_TRACES = ['InterventionRapport', 'InterventionSignature', 'DevisSignature'];
+    const empreinte = async (tables) => Object.fromEntries(await Promise.all(tables.map(async (table) => [table,
+      (await prisma.$queryRawUnsafe(`SELECT count(*)::text || ':' || coalesce(md5(string_agg(row_to_json(t)::text, '|' ORDER BY row_to_json(t)::text)), '') AS e FROM "${table}" t`))[0].e])));
+    const sansEcriture = async (quoi, appel, tables = TABLES_COMPTES) => {
+      const avant = await empreinte(tables);
+      const res = await appel();
+      const apres = await empreinte(tables);
+      assert.deepEqual(tables.filter((table) => avant[table] !== apres[table]), [], `${quoi} : rien ne doit être écrit (${res.status} ${JSON.stringify(res.body)})`);
+      return res;
+    };
+
+    // Routes d'écriture d'un compte existant qui répondent 404 « Utilisateur introuvable. » pour une cible super administrateur
+    // (amendement C1), chacune avec des corps valides : la route va jusqu'à son garde, sans être arrêtée avant par un corps mal
+    // formé (400). Pour le type : un type ordinaire, le type Administrateur (refusé au directeur sur un compte visible) et le
+    // type super administrateur (refusé à tous sur un compte visible).
+    const ROUTES_MASQUEES = () => [
+      ['DELETE /api/users/:id', [undefined]],
+      ['PATCH /api/users/:id/role', [{ role: 'DIRECTEUR' }, { role: 'ADMIN' }, { role: 'SUPERADMIN' }]],
+      ['PATCH /api/users/:id/responsable-hierarchique', [{ responsableHierarchiqueId: comptes.RESP.id }, { responsableHierarchiqueId: null }]],
+      ['PATCH /api/users/:id/est-commercial', [{ estCommercial: true }, { estCommercial: false }]],
+      ['PATCH /api/users/:id/actif', [{ actif: false }, { actif: true }]],
+    ];
+
+    // Clés étrangères RESTRICT ('r') ou NO ACTION ('a') vers "User", lues dans le catalogue de PostgreSQL : chacune empêche de
+    // supprimer un compte qu'une ligne référence. `retenuPar` compte, pour un compte, les lignes de chacune.
+    const clesRetenant = async (db = prisma) => (await db.$queryRaw`
+      SELECT cl.relname AS "table", a.attname AS "colonne"
+      FROM pg_constraint c
+      JOIN pg_class cl ON cl.oid = c.conrelid
+      JOIN pg_namespace n ON n.oid = cl.relnamespace
+      JOIN LATERAL unnest(c.conkey) AS k(attnum) ON true
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+      WHERE c.contype = 'f' AND c.confrelid = '"User"'::regclass AND n.nspname = current_schema() AND c.confdeltype IN ('r', 'a')`)
+      .map(({ table, colonne }) => `${table}.${colonne}`).sort();
+    const retenuPar = async (userId) => {
+      const lignes = {};
+      for (const cle of await clesRetenant()) {
+        const [table, colonne] = cle.split('.');
+        const [{ n }] = await prisma.$queryRawUnsafe(`SELECT count(*)::int AS n FROM "${table}" WHERE "${colonne}" = $1`, userId);
+        if (n) lignes[cle] = n;
+      }
+      return lignes;
+    };
+
+    // Traces figées des comptes du bloc (#223, lot pilote 2) : purgées gardes suspendus, dans une seule transaction (un arrêt en
+    // cours de route ne peut pas les laisser désactivés), comme le nettoyage de la base jetable.
+    const GARDES_TRACES = [['InterventionSignature', 'intervention_signature_figee'], ['InterventionRapport', 'intervention_rapport_ajout_seul'], ['DevisSignature', 'devis_signature_figee']];
+    const purgerTraces = (ids) => prisma.$transaction([
+      ...GARDES_TRACES.map(([table, garde]) => prisma.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER "${garde}"`)),
+      prisma.interventionSignature.deleteMany({ where: { OR: [{ enregistreParId: { in: ids } }, { rapport: { auteurId: { in: ids } } }] } }),
+      prisma.interventionRapport.deleteMany({ where: { auteurId: { in: ids } } }),
+      prisma.devisSignature.deleteMany({ where: { enregistreParId: { in: ids } } }),
+      ...GARDES_TRACES.map(([table, garde]) => prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER "${garde}"`)),
+    ]);
+    const purger = async () => {
+      const ids = (await prisma.user.findMany({ where: { email: { startsWith: PREFIXE } }, select: { id: true } })).map((u) => u.id);
+      if (!ids.length) return;
+      await purgerTraces(ids);
+      await prisma.user.updateMany({ where: { id: { in: ids } }, data: { responsableHierarchiqueId: null } });
+      await prisma.user.deleteMany({ where: { id: { in: ids } } });
+    };
+
+    before(async () => {
+      await purger();
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200, JSON.stringify(secours.body));
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      await creerCompte('AD', 'ADMIN');
+      await creerCompte('AD-COM', 'ADMIN', { estCommercial: true });
+      await creerCompte('DIR', 'DIRECTEUR');
+      await creerCompte('RESP', 'RESPONSABLE');
+      await creerCompte('TECH', 'TECHNICIEN');
+      client = await prisma.client.create({ data: { raisonSociale: `TEST Client des comptes suivis ${suffixe}` } });
+    });
+
+    after(purger);
+
+    // #239, point 5 (passation, section 4 : « Option la plus restrictive : lui répondre « Utilisateur introuvable. », comme la
+    // liste. À appliquer ») ; amendement C1 (routes du 404) et T1 (« statut et corps identiques entre une cible super
+    // administrateur et un identifiant inexistant, pour chaque route, pour AD, AD-COM et DIR »). Cibles : un super administrateur
+    // actif, un désactivé (la réactivation est refusée de même), et un auteur d'un compte rendu (sa suppression répondrait 409
+    // si le garde suivait le décompte des données tracées : le 409 le révélerait). Le corps est comparé au texte près.
+    // Mutants tués : le 403 rétabli sur une route ; le garde de la suppression placé après le décompte ; un message voisin
+    // (« Utilisateur introuvable », « Compte introuvable. »).
+    test('T1 (#239, point 5) : sur la suppression, le type, le responsable hiérarchique, la case « aussi commercial » et l’activation, un compte super administrateur répond à l’administrateur, à l’administrateur « aussi commercial » et au directeur exactement comme un identifiant inexistant (404 « Utilisateur introuvable. »), sans rien écrire ni journaliser', async () => {
+      const cibles = {
+        'super administrateur actif': await nouveauCompte('cible-sa', 'SUPERADMIN'),
+        'super administrateur désactivé': await nouveauCompte('cible-sa-desactive', 'SUPERADMIN', { actif: false }),
+        'super administrateur auteur d’un compte rendu': await nouveauCompte('cible-sa-trace', 'SUPERADMIN', { estCommercial: true }),
+      };
+      await prisma.interventionRapport.create({ data: { interventionId: (await nouvelleIntervention()).id, auteurId: cibles['super administrateur auteur d’un compte rendu'].id, contenu: 'TEST Compte rendu d’un super administrateur.' } });
+      const etatCibles = async () => JSON.stringify(await prisma.user.findMany({ where: { id: { in: Object.values(cibles).map((c) => c.id) } }, orderBy: { id: 'asc' } }));
+      const avant = await etatCibles();
+      for (const demandeur of DEMANDEURS_MASQUES) {
+        for (const [route, corpsValides] of ROUTES_MASQUEES()) {
+          for (const corps of corpsValides) {
+            const quoi = `${demandeur}, ${route}, corps ${JSON.stringify(corps ?? null)}`;
+            const absent = await appeler(route, randomUUID(), auth(demandeur), corps);
+            assert.deepEqual([absent.status, absent.body], [404, INTROUVABLE], `${quoi}, identifiant inexistant`);
+            for (const [nom, cible] of Object.entries(cibles)) {
+              const journalAvant = await prisma.journalAdministration.count({ where: { cibleId: cible.id } });
+              const res = await sansEcriture(`${quoi}, ${nom}`, () => appeler(route, cible.id, auth(demandeur), corps));
+              assert.deepEqual([res.status, res.body, res.text], [absent.status, absent.body, absent.text], `${quoi}, ${nom} : même statut et même corps qu’un identifiant inexistant`);
+              assert.equal(await prisma.journalAdministration.count({ where: { cibleId: cible.id } }), journalAvant, `${quoi}, ${nom} : aucune entrée de journal`);
+            }
+          }
+        }
+      }
+      assert.equal(await etatCibles(), avant, 'cibles relues identiques (type, activation, marque, responsable, updatedAt)');
+    });
+
+    // T1 : « SA admis » ; et témoin du compte visible : le 404 tient au demandeur et à la cible réunis. Mutants tués : un garde
+    // qui ne regarde que la cible (le super administrateur serait refusé) ; un garde étendu aux comptes visibles.
+    test('T1, témoins : le super administrateur modifie, désactive, réactive et supprime un compte super administrateur par ces routes (200, relu en base et journalisé), et sa suppression d’un auteur de compte rendu atteint le décompte (409) ; l’administrateur, l’administrateur « aussi commercial » et le directeur agissent sur un compte visible', async () => {
+      const cible = await nouveauCompte('sa-admis', 'SUPERADMIN');
+      for (const [route, corps, action, verifier] of [
+        ['PATCH /api/users/:id/role', { role: 'DIRECTEUR' }, 'TYPE_COMPTE', (u) => u.role === 'DIRECTEUR'],
+        ['PATCH /api/users/:id/role', { role: 'SUPERADMIN' }, 'TYPE_COMPTE', (u) => u.role === 'SUPERADMIN'],
+        ['PATCH /api/users/:id/responsable-hierarchique', { responsableHierarchiqueId: comptes.RESP.id }, 'RATTACHEMENT', (u) => u.responsableHierarchiqueId === comptes.RESP.id],
+        ['PATCH /api/users/:id/responsable-hierarchique', { responsableHierarchiqueId: null }, 'RATTACHEMENT', (u) => u.responsableHierarchiqueId === null],
+        ['PATCH /api/users/:id/est-commercial', { estCommercial: true }, 'AUSSI_COMMERCIAL', (u) => u.estCommercial === true],
+        ['PATCH /api/users/:id/est-commercial', { estCommercial: false }, 'AUSSI_COMMERCIAL', (u) => u.estCommercial === false],
+        ['PATCH /api/users/:id/actif', { actif: false }, 'DESACTIVATION', (u) => u.actif === false],
+        ['PATCH /api/users/:id/actif', { actif: true }, 'ACTIVATION', (u) => u.actif === true],
+      ]) {
+        const quoi = `super administrateur, ${route}, corps ${JSON.stringify(corps)}`;
+        const avant = await prisma.journalAdministration.count({ where: { cibleId: cible.id, action } });
+        const res = await appeler(route, cible.id, sa, corps);
+        assert.equal(res.status, 200, `${quoi} : ${JSON.stringify(res.body)}`);
+        assert.ok(verifier(await prisma.user.findUniqueOrThrow({ where: { id: cible.id } })), `${quoi} : relu en base`);
+        assert.equal(await prisma.journalAdministration.count({ where: { cibleId: cible.id, action } }), avant + 1, `${quoi} : journalisé`);
+      }
+      const jetable = await nouveauCompte('sa-supprime', 'SUPERADMIN');
+      const suppression = await appeler('DELETE /api/users/:id', jetable.id, sa);
+      assert.deepEqual([suppression.status, suppression.body], [200, { success: true }]);
+      assert.equal(await prisma.user.count({ where: { id: jetable.id } }), 0);
+      assert.equal(await prisma.journalAdministration.count({ where: { cibleId: jetable.id, action: 'SUPPRESSION' } }), 1);
+      const auteur = await nouveauCompte('sa-auteur', 'SUPERADMIN');
+      await prisma.interventionRapport.create({ data: { interventionId: (await nouvelleIntervention()).id, auteurId: auteur.id, contenu: 'TEST Compte rendu d’un super administrateur supprimé.' } });
+      const refus = await sansEcriture('super administrateur, suppression d’un super administrateur auteur d’un compte rendu', () => appeler('DELETE /api/users/:id', auteur.id, sa), [...TABLES_COMPTES, ...TABLES_TRACES]);
+      assert.deepEqual([refus.status, refus.body], [409, TRACEES]);
+
+      for (const demandeur of DEMANDEURS_MASQUES) {
+        const visible = await nouveauCompte(`visible-${demandeur.toLowerCase()}`, 'ADMIN');
+        for (const [route, corps, verifier] of [
+          ['PATCH /api/users/:id/est-commercial', { estCommercial: true }, (u) => u.estCommercial === true],
+          ['PATCH /api/users/:id/actif', { actif: false }, (u) => u.actif === false],
+          ['PATCH /api/users/:id/actif', { actif: true }, (u) => u.actif === true],
+          ['PATCH /api/users/:id/responsable-hierarchique', { responsableHierarchiqueId: comptes.RESP.id }, (u) => u.responsableHierarchiqueId === comptes.RESP.id],
+          ['PATCH /api/users/:id/role', { role: 'COMPTABLE' }, (u) => u.role === 'COMPTABLE' && u.estCommercial === false],
+        ]) {
+          const res = await appeler(route, visible.id, auth(demandeur), corps);
+          assert.equal(res.status, 200, `${demandeur}, ${route}, compte visible : ${JSON.stringify(res.body)}`);
+          assert.ok(verifier(await prisma.user.findUniqueOrThrow({ where: { id: visible.id } })), `${demandeur}, ${route}, compte visible : relu en base`);
+        }
+        const revocation = await appeler('DELETE /api/users/:id', visible.id, auth(demandeur));
+        assert.deepEqual([revocation.status, revocation.body], [200, { success: true }], `${demandeur}, suppression d’un compte visible`);
+        assert.equal(await prisma.user.count({ where: { id: visible.id } }), 0);
+      }
+    });
+
+    // Amendement C1 : « Restent en 403 (état décidé, historique l. 1667, ou sans oracle) : promotion d'un compte visible,
+    // création d'un compte super administrateur, PUT …/permissions et PATCH …/acces-finance (requireSuperAdmin) » ; cadrage,
+    // périmètre 1 : « la création d'un compte de type super administrateur par un non-super administrateur garde son refus
+    // actuel […], à vérifier ». Les routes des comptes ne sont pas ouvertes aux clés d'intégration (401 avant toute lecture).
+    test('T1, refus inchangés : la création d’un compte super administrateur et la promotion d’un compte visible gardent leur 403 ; l’accès financier et les droits individuels d’un super administrateur répondent comme ceux d’un identifiant inexistant (403 du garde) ; une clé d’intégration reçoit le même 401 sur un super administrateur et sur un identifiant inexistant ; rien n’est écrit', async () => {
+      const cibleSa = await nouveauCompte('cible-sa-403', 'SUPERADMIN');
+      const visible = await nouveauCompte('visible-403', 'COMMERCIAL');
+      for (const demandeur of DEMANDEURS_MASQUES) {
+        const adresse = email(`refus-creation-${demandeur.toLowerCase()}`);
+        const creation = await sansEcriture(`${demandeur}, création d’un super administrateur`, () => request(app).post('/api/users').set(auth(demandeur)).send({ email: adresse, name: 'TEST Super refusé', role: 'SUPERADMIN' }));
+        assert.deepEqual([creation.status, creation.body], [403, REFUS_CIBLE_SUPERADMIN], `${demandeur}, création`);
+        assert.equal(await prisma.user.count({ where: { email: adresse } }), 0);
+        const promotion = await sansEcriture(`${demandeur}, promotion d’un compte visible`, () => appeler('PATCH /api/users/:id/role', visible.id, auth(demandeur), { role: 'SUPERADMIN' }));
+        assert.deepEqual([promotion.status, promotion.body], [403, REFUS_CIBLE_SUPERADMIN], `${demandeur}, promotion`);
+        for (const [route, corps] of [['PATCH /api/users/:id/acces-finance', { accesFinance: true }], ['PUT /api/users/:id/permissions', { permissions: ['clients:read'] }]]) {
+          const absent = await appeler(route, randomUUID(), auth(demandeur), corps);
+          const res = await sansEcriture(`${demandeur}, ${route}, super administrateur`, () => appeler(route, cibleSa.id, auth(demandeur), corps));
+          assert.deepEqual([res.status, res.body], [403, REFUS_SUPERADMIN], `${demandeur}, ${route}`);
+          assert.deepEqual([res.status, res.body, res.text], [absent.status, absent.body, absent.text], `${demandeur}, ${route} : même réponse qu’un identifiant inexistant`);
+        }
+      }
+      const cle = await request(app).post('/api/admin/api-keys').set(sa).send({ nom: `TEST Clé des comptes suivis ${suffixe}`, scopes: ['clients:read', 'chantiers:read'] });
+      assert.equal(cle.status, 201, JSON.stringify(cle.body));
+      const parCle = { Authorization: `Bearer ${cle.body.apiKey}` };
+      try {
+        for (const [route, corpsValides] of ROUTES_MASQUEES()) {
+          const absent = await appeler(route, randomUUID(), parCle, corpsValides[0]);
+          const res = await sansEcriture(`clé d’intégration, ${route}`, () => appeler(route, cibleSa.id, parCle, corpsValides[0]));
+          assert.deepEqual([res.status, res.body], [401, { error: 'Session expirée ou invalide' }], `clé d’intégration, ${route}`);
+          assert.deepEqual([res.status, res.body, res.text], [absent.status, absent.body, absent.text], `clé d’intégration, ${route} : même réponse qu’un identifiant inexistant`);
+        }
+      } finally {
+        await request(app).post(`/api/admin/api-keys/${cle.body.key.id}/revoke`).set(sa);
+      }
+    });
+
+    // #256 (cadrage, périmètre 3 ; amendement C2 : « un test pour chacune prise seule (409 au message explicite, rien de
+    // supprimé, aucun journal) »). La trace est écrite en base, et non par sa route : le compte rendu de l'API écrirait aussi le
+    // journal de l'intervention (JournalSaisieChantier, déjà compté), et le compte ne serait plus retenu par cette seule
+    // relation. Chaque test vérifie, par les clés lues dans le catalogue, que la trace est la seule ligne qui retient le compte.
+    // Sans le décompte de la relation (mutant), la suppression échoue sur la clé étrangère : 409 « Suppression impossible : ce
+    // compte vient d’être rattaché à des données métier. », que l'attendu exact écarte. Témoin : la trace retirée (gardes
+    // suspendus, comme le nettoyage de la base jetable), le compte se supprime et sa suppression est journalisée.
+    for (const [relation, cle, poserTrace] of [
+      ['un compte rendu d’intervention dont il est l’auteur', 'InterventionRapport.auteurId', async (auteur) => {
+        await prisma.interventionRapport.create({ data: { interventionId: (await nouvelleIntervention()).id, auteurId: auteur.id, contenu: 'TEST Compte rendu qui retient son auteur.' } });
+      }],
+      ['la signature d’un compte rendu qu’il a enregistrée', 'InterventionSignature.enregistreParId', async (auteur) => {
+        const secours = await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' }, select: { id: true } });
+        const rapport = await prisma.interventionRapport.create({ data: { interventionId: (await nouvelleIntervention()).id, auteurId: secours.id, contenu: 'TEST Compte rendu signé devant le compte supprimé.' } });
+        await prisma.interventionSignature.create({ data: { rapportId: rapport.id, signataire: 'TEST Client signataire', trace: TRACE_SIGNATURE_TEST, enregistreParId: auteur.id, empreinte: 'b'.repeat(64) } });
+      }],
+      ['la signature d’un devis qu’il a enregistrée', 'DevisSignature.enregistreParId', async (auteur) => {
+        const devis = await prisma.devis.create({ data: { dossierId: `TEST-COMPTES-SUIVIS-${suffixe}-${(rang += 1)}`, numero: `TEST-D-COMPTES-SUIVIS-${rang}`, version: 1, clientId: client.id, objet: 'TEST Devis signé devant le compte supprimé', statut: 'ACCEPTE', totalHt: 100, totalTva: 20, totalTtc: 120 } });
+        await prisma.devisSignature.create({ data: { devisId: devis.id, enregistreParId: auteur.id, signataire: 'TEST Client signataire', empreinte: 'c'.repeat(64), identiteEmetteurId: await identiteEmetteurFixture(), clientRaisonSociale: client.raisonSociale, clientAdresse: null, fuseauHoraire: 'Europe/Paris' } });
+      }],
+    ]) test(`#256 : un compte que retient seulement ${relation} (${cle}) ne se supprime pas : 409 « auteur de données tracées » pour le super administrateur, l’administrateur et le directeur, rien de supprimé ni journalisé ; la trace retirée, il se supprime`, async () => {
+      const auteur = await nouveauCompte('auteur-trace', 'CONDUCTEUR_TRAVAUX');
+      await poserTrace(auteur);
+      assert.deepEqual(await retenuPar(auteur.id), { [cle]: 1 }, 'la trace est la seule ligne qui retient le compte');
+      for (const demandeur of ['SA', 'AD', 'DIR']) {
+        const res = await sansEcriture(`${demandeur}, suppression`, () => appeler('DELETE /api/users/:id', auteur.id, auth(demandeur)), [...TABLES_COMPTES, ...TABLES_TRACES]);
+        assert.deepEqual([res.status, res.body], [409, TRACEES], demandeur);
+      }
+      assert.equal(await prisma.user.count({ where: { id: auteur.id } }), 1, 'le compte existe toujours');
+      assert.equal(await prisma.journalAdministration.count({ where: { cibleId: auteur.id } }), 0, 'aucune entrée de journal');
+      await purgerTraces([auteur.id]);
+      assert.deepEqual(await retenuPar(auteur.id), {});
+      const suppression = await appeler('DELETE /api/users/:id', auteur.id, auth('AD'));
+      assert.deepEqual([suppression.status, suppression.body], [200, { success: true }], 'témoin : la trace retirée, le compte se supprime');
+      assert.equal(await prisma.user.count({ where: { id: auteur.id } }), 0);
+      assert.equal(await prisma.journalAdministration.count({ where: { cibleId: auteur.id, action: 'SUPPRESSION' } }), 1);
+    });
+
+    // T2 (amendement C2 : « test structurel des clés RESTRICT vers "User" lues dans pg_constraint » ; consigne : « liste attendue
+    // écrite dans le test, échec si une nouvelle apparaît »). Le décompte est lu dans le gestionnaire compilé de
+    // DELETE /api/users/:id (dist, le code exécuté par ces tests) : chaque appel prisma.<modèle>.count({ where: … }) avant la
+    // transaction, chaque champ comparé à l'identifiant, et la somme du refus, qui doit reprendre chaque compte. Témoin du relevé :
+    // une table créée dans une transaction annulée, avec une clé RESTRICT, une clé NO ACTION et une clé SET NULL vers "User" :
+    // les deux premières sont relevées, la troisième non. Mutants tués : un compte retiré du décompte (ou de la somme) ; une clé
+    // RESTRICT ou NO ACTION ajoutée par une migration sans être comptée ; la lecture des seules clés RESTRICT.
+    test('T2 (#256) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 18 attendues, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+      const ATTENDUES = [
+        'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
+        'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
+        'DevisSignature.enregistreParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
+        'JournalCompteComptable.auteurId', 'JournalRegleComptable.auteurId', 'JournalSaisieChantier.auteurId',
+        'PointageHeure.archivedById', 'PointageHeure.createdById', 'PointageHeure.updatedById',
+        'Reglement.contrepasseParId', 'Reglement.createdById',
+      ];
+      assert.deepEqual(await clesRetenant(), ATTENDUES, 'clés RESTRICT ou NO ACTION vers "User" : une clé nouvelle doit être comptée par le décompte des données tracées (comptes.ts, DELETE /api/users/:id), puis ajoutée à cette liste');
+      const source = readFileSync(new URL('../dist/src/domaines/utilisateurs/comptes.js', import.meta.url), 'utf8');
+      const debut = source.indexOf("app.delete('/api/users/:id'");
+      assert.ok(debut > 0, 'gestionnaire de DELETE /api/users/:id introuvable dans le code compilé');
+      const decompte = source.slice(debut, source.indexOf('transactionVerifiee', debut));
+      const appels = [...decompte.matchAll(/prisma\.(\w+)\.count\(\{\s*where:\s*(\{[\s\S]*?\})\s*\}\)/g)];
+      const comptees = new Set(appels.flatMap(([, modele, where]) => [...where.matchAll(/(\w+):\s*id\b/g)].map(([, champ]) => `${modele[0].toUpperCase()}${modele.slice(1)}.${champ}`)));
+      assert.deepEqual(ATTENDUES.filter((cleAttendue) => !comptees.has(cleAttendue)), [], 'clés non comptées par le décompte des données tracées');
+      const noms = decompte.match(/const \[([^\]]+)\] = await Promise\.all\(\[/)?.[1].split(',').map((nom) => nom.trim());
+      const somme = decompte.match(/if \(([^()]*?) > 0\)/)?.[1].split('+').map((nom) => nom.trim());
+      assert.ok(noms && somme, 'décompte ou somme du refus introuvable dans le code compilé');
+      assert.equal(noms.length, appels.length, 'un compte par appel du décompte');
+      assert.deepEqual([...somme].sort(), [...noms].sort(), 'la somme du refus reprend chaque compte du décompte');
+
+      const ANNULATION = new Error('annulation du témoin');
+      let vues = null;
+      await assert.rejects(prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('CREATE TABLE "TemoinCleCompte" ("restreint" TEXT REFERENCES "User"("id") ON DELETE RESTRICT, "sansAction" TEXT REFERENCES "User"("id"), "remisANul" TEXT REFERENCES "User"("id") ON DELETE SET NULL)');
+        vues = await clesRetenant(tx);
+        throw ANNULATION;
+      }), (erreur) => erreur === ANNULATION);
+      assert.deepEqual(vues.filter((vue) => vue.startsWith('TemoinCleCompte.')), ['TemoinCleCompte.restreint', 'TemoinCleCompte.sansAction'], 'témoin : clés RESTRICT et NO ACTION relevées, SET NULL écartée');
+      assert.equal((await prisma.$queryRaw`SELECT to_regclass('"TemoinCleCompte"')::text AS t`)[0].t, null, 'table témoin annulée');
+    });
+
+    // #286 (cadrage, périmètre 4 ; amendement N2 : « tous les chantiers nommés, au format « retiré du chantier « nom » (id)
+    // comme responsable/commercial » »). Identifiants posés par le test, dans un ordre qui n'est ni celui des noms ni celui des
+    // créations : seul l'ordre des identifiants (orderBy id du code) donne l'attendu, écrit en clair. Lectures écartées : le
+    // décompte d'avant le lot (« retiré de 3 chantier(s) comme responsable ») ; les noms sans identifiant ; les commerciaux
+    // omis ; un chantier dont le compte est titulaire et commercial nommé une seule fois ; l'ordre des noms ou des créations ;
+    // la fiche intervenant déliée placée avant les chantiers.
+    test('#286 : la suppression d’un compte nomme au journal chaque chantier dont il est retiré, par son nom et son identifiant, comme responsable puis comme commercial, dans l’ordre des identifiants, puis sa fiche intervenant déliée ; les chantiers perdent leur titulaire et leur commercial, un chantier témoin reste intact', async () => {
+      const racine = randomUUID().slice(0, 24);
+      const chantier = (rangId, nom, data) => prisma.chantier.create({ data: { id: `${racine}${String(rangId).padStart(12, '0')}`, nom: `TEST Comptes suivis ${nom} ${suffixe}`, client: 'TEST Comptes suivis', dateDebut: new Date('2026-09-01T00:00:00.000Z'), budgetGlobalVendu: 0, ...data } });
+      const compte = await nouveauCompte('retire', 'ADMIN', { estCommercial: true });
+      // Créés dans l'ordre Alpha, Bêta, Gamma, Delta ; identifiants : Bêta 1, Delta 2, Alpha 3, Gamma 4.
+      const alpha = await chantier(3, 'Alpha', { responsableId: compte.id });
+      const beta = await chantier(1, 'Bêta', { responsableId: compte.id });
+      const gamma = await chantier(4, 'Gamma', { commercialId: compte.id });
+      const delta = await chantier(2, 'Delta', { responsableId: compte.id, commercialId: compte.id });
+      const temoin = await chantier(5, 'Témoin', { responsableId: comptes.RESP.id, commercialId: comptes['AD-COM'].id });
+      const res = await appeler('DELETE /api/users/:id', compte.id, auth('AD'));
+      assert.deepEqual([res.status, res.body], [200, { success: true }]);
+      const attendu = `retiré du chantier « ${beta.nom} » (${beta.id}) comme responsable ; `
+        + `retiré du chantier « ${delta.nom} » (${delta.id}) comme responsable ; `
+        + `retiré du chantier « ${alpha.nom} » (${alpha.id}) comme responsable ; `
+        + `retiré du chantier « ${delta.nom} » (${delta.id}) comme commercial ; `
+        + `retiré du chantier « ${gamma.nom} » (${gamma.id}) comme commercial`;
+      const entrees = await prisma.journalAdministration.findMany({ where: { cibleId: compte.id } });
+      assert.deepEqual(entrees.map((e) => [e.domaine, e.type, e.action, e.auteurId, e.concerneSuperAdmin, e.detail]), [['DROITS', 'COMPTE', 'SUPPRESSION', comptes.AD.id, false, attendu]]);
+      // Lue par la route du journal, telle que l'administrateur la voit.
+      const lue = await request(app).get('/api/journal-administration').query({ cible: compte.id }).set(auth('AD'));
+      assert.equal(lue.status, 200, JSON.stringify(lue.body));
+      assert.deepEqual(lue.body.entrees.map((e) => [e.action, e.detail]), [['SUPPRESSION', attendu]]);
+      const relus = Object.fromEntries((await prisma.chantier.findMany({ where: { id: { in: [alpha.id, beta.id, gamma.id, delta.id, temoin.id] } }, select: { id: true, responsableId: true, commercialId: true } })).map((c) => [c.id, [c.responsableId, c.commercialId]]));
+      assert.deepEqual(relus, { [alpha.id]: [null, null], [beta.id]: [null, null], [gamma.id]: [null, null], [delta.id]: [null, null], [temoin.id]: [comptes.RESP.id, comptes['AD-COM'].id] });
+
+      // Technicien titulaire d'un chantier et relié à une fiche intervenant : les chantiers d'abord, puis la fiche.
+      const technicien = await nouveauCompte('retire-technicien', 'TECHNICIEN');
+      const epsilon = await chantier(6, 'Epsilon', { responsableId: technicien.id });
+      const fiche = await prisma.intervenant.create({ data: { nom: `TEST Fiche des comptes suivis ${suffixe}`, role: 'Technicien', tauxHoraireCharge: 30, userId: technicien.id } });
+      const suppression = await appeler('DELETE /api/users/:id', technicien.id, auth('DIR'));
+      assert.deepEqual([suppression.status, suppression.body], [200, { success: true }]);
+      const [entree] = await prisma.journalAdministration.findMany({ where: { cibleId: technicien.id, action: 'SUPPRESSION' } });
+      assert.equal(entree?.detail, `retiré du chantier « ${epsilon.nom} » (${epsilon.id}) comme responsable ; fiche intervenant « ${fiche.nom} » (${fiche.id}) déliée`);
+      assert.equal((await prisma.intervenant.findUniqueOrThrow({ where: { id: fiche.id } })).userId, null);
+    });
+
+    // #426, volet comptes (cadrage, périmètre 5 ; amendement N1). Avant le lot, POST /api/users et PATCH …/role sans corps
+    // lisaient req.body.x sur undefined (500). Express 5 laisse req.body à undefined sans corps JSON (pas de Content-Type, JSON
+    // vide, texte brut, formulaire : seul express.json est monté) ; un corps tableau n'est pas un objet. Le 400 vient avant
+    // toute lecture en base : même réponse pour un compte visible, un super administrateur et un identifiant inexistant (aucun
+    // oracle). Les gardes passent avant (401, 403). Témoin : la même route avec un corps valide aboutit.
+    test('#426 : POST /api/users sans corps ou avec un corps qui n’est pas un objet répond 400 « Adresse email invalide. », PATCH /api/users/:id/role sans corps 400 « Rôle invalide », pour le super administrateur, l’administrateur et le directeur, quelle que soit la cible ; rien n’est écrit ; les gardes passent avant', async () => {
+      const cibleSa = await nouveauCompte('cible-sa-426', 'SUPERADMIN');
+      const visible = await nouveauCompte('visible-426', 'COMMERCIAL');
+      const SANS_CORPS = [
+        ['sans corps ni Content-Type', (r) => r],
+        ['Content-Type JSON sans corps', (r) => r.set('Content-Type', 'application/json')],
+        ['texte brut', (r) => r.set('Content-Type', 'text/plain').send(`email=${email('texte')}&role=COMMERCIAL`)],
+        ['formulaire', (r) => r.type('form').send(`email=${email('formulaire')}&name=TEST&role=COMMERCIAL`)],
+        ['corps tableau vide', (r) => r.send([])],
+        ['corps tableau d’un compte valide', (r) => r.send([{ email: email('tableau'), name: 'TEST Tableau', role: 'COMMERCIAL' }])],
+      ];
+      for (const demandeur of ['SA', 'AD', 'DIR']) {
+        for (const [nom, envoyer] of SANS_CORPS) {
+          const creation = await sansEcriture(`${demandeur}, POST /api/users, ${nom}`, () => envoyer(request(app).post('/api/users').set(auth(demandeur))));
+          assert.deepEqual([creation.status, creation.body], [400, { error: 'Adresse email invalide.' }], `${demandeur}, POST /api/users, ${nom}`);
+          for (const [cible, id] of [['compte visible', visible.id], ['super administrateur', cibleSa.id], ['identifiant inexistant', randomUUID()]]) {
+            const type = await sansEcriture(`${demandeur}, PATCH …/role, ${cible}, ${nom}`, () => envoyer(request(app).patch(`/api/users/${id}/role`).set(auth(demandeur))));
+            assert.deepEqual([type.status, type.body], [400, { error: 'Rôle invalide' }], `${demandeur}, PATCH …/role, ${cible}, ${nom}`);
+          }
+        }
+      }
+      assert.equal(await prisma.user.count({ where: { email: { in: [email('texte'), email('formulaire'), email('tableau')] } } }), 0, 'aucun compte créé');
+      // Gardes avant le corps.
+      for (const [quoi, enTete, statut, corps] of [['sans session', {}, 401, { error: 'Authentification requise' }], ['technicien', auth('TECH'), 403, { error: 'Accès réservé aux administrateurs' }]]) {
+        const creation = await sansEcriture(`${quoi}, POST /api/users sans corps`, () => request(app).post('/api/users').set(enTete));
+        assert.deepEqual([creation.status, creation.body], [statut, corps], `${quoi}, POST /api/users sans corps`);
+        const type = await sansEcriture(`${quoi}, PATCH …/role sans corps`, () => request(app).patch(`/api/users/${visible.id}/role`).set(enTete));
+        assert.deepEqual([type.status, type.body], [statut, corps], `${quoi}, PATCH …/role sans corps`);
+      }
+      // Témoins : corps valides.
+      const cree = await request(app).post('/api/users').set(auth('AD')).send({ email: email('cree-426'), name: 'TEST Créé 426', role: 'COMMERCIAL' });
+      assert.equal(cree.status, 201, JSON.stringify(cree.body));
+      const type = await request(app).patch(`/api/users/${visible.id}/role`).set(auth('AD')).send({ role: 'COMPTABLE' });
+      assert.equal(type.status, 200, JSON.stringify(type.body));
+    });
+
+    // #239, point 4, et #505 (cadrage, périmètres 2 et 6 ; amendements N3 et N4 : « « Impossible de créer le compte. »,
+    // « Impossible de révoquer le compte. » » ; « journaliser par erreurReduite (ou code et pile), dans les catch de DELETE et de
+    // POST »). L'échec est provoqué par une contrainte CHECK posée NOT VALID le temps de l'appel, qui ne refuse qu'une ligne du
+    // test (même procédé que journal_test_refus_insertion, plus haut) : la création échoue à l'insertion du compte ; la
+    // révocation, à l'insertion de son entrée de journal, ce qui annule toute sa transaction (chantiers compris). Rend la
+    // réponse et les arguments de chaque appel à console.error pendant l'appel.
+    const echecProvoque = async ({ table, nom, condition, appel }) => {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ADD CONSTRAINT "${nom}" CHECK (${condition}) NOT VALID`);
+      const erreurs = mock.method(console, 'error', () => {});
+      try {
+        const res = await sansEcriture(`échec provoqué par ${nom}`, appel);
+        return { res, journal: erreurs.mock.calls.map((c) => c.arguments) };
+      } finally {
+        erreurs.mock.restore();
+        await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" DROP CONSTRAINT IF EXISTS "${nom}"`);
+      }
+    };
+    const echecCreation = (nouveau) => echecProvoque({
+      table: 'User', nom: 'comptes_suivis_test_refus_creation', condition: `"email" <> '${nouveau.email}'`,
+      appel: () => request(app).post('/api/users').set(auth('AD')).send(nouveau),
+    });
+    const echecRevocation = (cible) => echecProvoque({
+      table: 'JournalAdministration', nom: 'comptes_suivis_test_refus_revocation', condition: `"cibleId" IS DISTINCT FROM '${cible.id}' OR "action" <> 'SUPPRESSION'`,
+      appel: () => appeler('DELETE /api/users/:id', cible.id, auth('AD')),
+    });
+    const lignesDuJournalServeur = (journal, prefixe) => journal.filter((args) => args[0] === prefixe);
+    const chantierDe = (cible) => prisma.chantier.create({ data: { nom: `TEST Comptes suivis échec de révocation ${suffixe}`, client: 'TEST Comptes suivis', dateDebut: new Date('2026-09-01T00:00:00.000Z'), budgetGlobalVendu: 0, responsableId: cible.id } });
+
+    // Ce que reçoit console.error est lu, propriétés cachées comprises : l'erreur réduite (erreurReduite) ou un code et une pile
+    // (amendement N4) passent ; l'erreur entière de Prisma, qui porte clientVersion (et meta pour une erreur connue), non.
+    // Mutants tués : les anciens messages anglais (« Error creating user », « Error deleting user ») ; le console.error retiré ;
+    // l'erreur entière journalisée.
+    test('#239 et #505 : un échec imprévu de la création ou de la révocation d’un compte répond 500 en français (« Impossible de créer le compte. », « Impossible de révoquer le compte. ») et s’inscrit une fois au journal du serveur, sans les détails de Prisma ; rien n’est écrit, et la révocation rejouée sans l’échec aboutit', async () => {
+      const { inspect } = await import('node:util');
+      const nouveau = { email: email('echec-creation'), name: `TEST Échec de création ${suffixe}`, role: 'COMMERCIAL' };
+      const creation = await echecCreation(nouveau);
+      assert.deepEqual([creation.res.status, creation.res.body], [500, { error: 'Impossible de créer le compte.' }]);
+      const cible = await nouveauCompte('echec-revocation', 'CONDUCTEUR_TRAVAUX');
+      const chantier = await chantierDe(cible);
+      const revocation = await echecRevocation(cible);
+      assert.deepEqual([revocation.res.status, revocation.res.body], [500, { error: 'Impossible de révoquer le compte.' }]);
+      for (const [journal, prefixe] of [[creation.journal, 'Création d’un compte impossible :'], [revocation.journal, 'Révocation d’un compte impossible :']]) {
+        const lignes = lignesDuJournalServeur(journal, prefixe);
+        assert.equal(lignes.length, 1, `une ligne « ${prefixe} » au journal du serveur : ${JSON.stringify(journal.map((args) => String(args[0])))}`);
+        const detail = lignes[0].slice(1).map((arg) => (typeof arg === 'string' ? arg : inspect(arg, { showHidden: true, depth: 10, breakLength: Infinity }))).join(' ');
+        assert.ok(detail.trim().length > 0, `${prefixe} : un détail de l’échec accompagne la ligne`);
+        assert.ok(!/clientVersion|\bmeta\b/.test(detail), `${prefixe} : sans les détails de Prisma (meta, clientVersion) :\n${detail.slice(0, 800)}`);
+      }
+      assert.equal(await prisma.user.count({ where: { email: nouveau.email } }), 0, 'aucun compte créé');
+      assert.equal(await prisma.user.count({ where: { id: cible.id } }), 1, 'le compte existe toujours');
+      assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).responsableId, cible.id, 'le chantier garde son titulaire');
+      const temoin = await appeler('DELETE /api/users/:id', cible.id, auth('AD'));
+      assert.deepEqual([temoin.status, temoin.body], [200, { success: true }], 'témoin : la contrainte retirée, la même révocation aboutit');
+    });
+
+    // #505, périmètre 6 du cadrage : « console.error dans le catch de la suppression (sans donnée personnelle au-delà de
+    // l'identifiant) » ; amendement N4 : étendu au catch de la création. Tout ce que reçoit console.error est lu, propriétés
+    // cachées comprises (message, pile). Un échec de la base cite la ligne refusée (« Failing row contains (…) ») : l'adresse et
+    // le nom du compte ne doivent pas en sortir. PostgreSQL y tronque une valeur longue (« …@iris.... ») : les adresses du test
+    // sont courtes, et la partie locale de l'adresse est cherchée aussi.
+    test('#505 : le journal du serveur d’un échec de la création ou de la révocation d’un compte ne contient ni l’adresse ni le nom du compte', async () => {
+      const { inspect } = await import('node:util');
+      const nouveau = { email: email('ej'), name: `TEST Échec journalisé ${suffixe}`, role: 'COMMERCIAL' };
+      const creation = await echecCreation(nouveau);
+      assert.equal(creation.res.status, 500, JSON.stringify(creation.res.body));
+      const cible = await nouveauCompte('er', 'CONDUCTEUR_TRAVAUX');
+      await chantierDe(cible);
+      const revocation = await echecRevocation(cible);
+      assert.equal(revocation.res.status, 500, JSON.stringify(revocation.res.body));
+      for (const [journal, prefixe, compte] of [[creation.journal, 'Création d’un compte impossible :', nouveau], [revocation.journal, 'Révocation d’un compte impossible :', cible]]) {
+        const lignes = lignesDuJournalServeur(journal, prefixe);
+        assert.equal(lignes.length, 1, `une ligne « ${prefixe} » au journal du serveur`);
+        const texte = lignes[0].map((arg) => (typeof arg === 'string' ? arg : inspect(arg, { showHidden: true, depth: 10, breakLength: Infinity }))).join(' ');
+        for (const donnee of [compte.email, compte.email.split('@')[0], compte.name]) assert.ok(!texte.includes(donnee), `${prefixe} « ${donnee} » ne doit pas figurer au journal du serveur :\n${texte.slice(0, 1500)}`);
+      }
     });
   });
 }

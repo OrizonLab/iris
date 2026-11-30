@@ -232,7 +232,7 @@ AD | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | dé
 AD | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
 AD | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Vous ne pouvez pas supprimer votre propre compte. » inchangé
 AD | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User)
-AD | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD | DELETE /api/users/:id | compte-superadmin | défaut | 404 « Utilisateur introuvable. » inchangé
 AD | DELETE /api/users/:id | compte-systeme | défaut | 404 « Utilisateur introuvable. » inchangé
 AD | DELETE /api/users/:id | compte-technicien | défaut | 409 « Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès. » inchangé
 AD | PATCH /api/chantiers/:id/statut | chantier-ac | défaut, corps statut=TERMINE | 200 écrit (Chantier,JournalSaisieChantier)
@@ -288,8 +288,8 @@ AD | PATCH /api/users/:id/actif | compte-administrateur | défaut, corps actif=n
 AD | PATCH /api/users/:id/actif | compte-administrateur | défaut, corps actif=oui | 200 écrit (User)
 AD | PATCH /api/users/:id/actif | compte-commercial | défaut, corps actif=non | 200 écrit (JournalAdministration,User)
 AD | PATCH /api/users/:id/actif | compte-commercial | défaut, corps actif=oui | 200 écrit (User)
-AD | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=non | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=oui | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=non | 404 « Utilisateur introuvable. » inchangé
+AD | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=oui | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/actif | compte-systeme | défaut, corps actif=non | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/actif | compte-systeme | défaut, corps actif=oui | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/actif | compte-technicien | défaut, corps actif=non | 200 écrit (JournalAdministration,User)
@@ -298,8 +298,8 @@ AD | PATCH /api/users/:id/est-commercial | compte-administrateur | défaut, corp
 AD | PATCH /api/users/:id/est-commercial | compte-administrateur | défaut, corps estCommercial=oui | 200 écrit (JournalAdministration,User)
 AD | PATCH /api/users/:id/est-commercial | compte-commercial | défaut, corps estCommercial=non | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
 AD | PATCH /api/users/:id/est-commercial | compte-commercial | défaut, corps estCommercial=oui | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
-AD | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=non | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=oui | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=non | 404 « Utilisateur introuvable. » inchangé
+AD | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=oui | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/est-commercial | compte-systeme | défaut, corps estCommercial=non | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/est-commercial | compte-systeme | défaut, corps estCommercial=oui | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/est-commercial | compte-technicien | défaut, corps estCommercial=non | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
@@ -308,8 +308,8 @@ AD | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | dé
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut, corps responsable=SA | 400 « Responsable hiérarchique introuvable ou désactivé. » inchangé
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut, corps responsable=RESP | 200 écrit (JournalAdministration,User)
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut, corps responsable=SA | 400 « Responsable hiérarchique introuvable ou désactivé. » inchangé
-AD | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=RESP | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=SA | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=RESP | 404 « Utilisateur introuvable. » inchangé
+AD | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=SA | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-systeme | défaut, corps responsable=RESP | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-systeme | défaut, corps responsable=SA | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-technicien | défaut, corps responsable=RESP | 200 écrit (User)
@@ -318,8 +318,8 @@ AD | PATCH /api/users/:id/role | compte-administrateur | défaut, corps role=DIR
 AD | PATCH /api/users/:id/role | compte-administrateur | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
 AD | PATCH /api/users/:id/role | compte-commercial | défaut, corps role=DIRECTEUR | 200 écrit (JournalAdministration,User)
 AD | PATCH /api/users/:id/role | compte-commercial | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=DIRECTEUR | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=DIRECTEUR | 404 « Utilisateur introuvable. » inchangé
+AD | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=SUPERADMIN | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/role | compte-systeme | défaut, corps role=DIRECTEUR | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/role | compte-systeme | défaut, corps role=SUPERADMIN | 404 « Utilisateur introuvable. » inchangé
 AD | PATCH /api/users/:id/role | compte-technicien | défaut, corps role=DIRECTEUR | 200 écrit (Intervenant,JournalAdministration,User)
@@ -453,7 +453,7 @@ AD-COM | DELETE /api/planning/events/:id | projection-intervention-chantier-ct |
 AD-COM | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
 AD-COM | DELETE /api/users/:id | compte-administrateur | défaut | 200 écrit (Chantier,JournalAdministration,User)
 AD-COM | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User)
-AD-COM | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD-COM | DELETE /api/users/:id | compte-superadmin | défaut | 404 « Utilisateur introuvable. » inchangé
 AD-COM | DELETE /api/users/:id | compte-systeme | défaut | 404 « Utilisateur introuvable. » inchangé
 AD-COM | DELETE /api/users/:id | compte-technicien | défaut | 409 « Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès. » inchangé
 AD-COM | PATCH /api/chantiers/:id/statut | chantier-ac | défaut, corps statut=TERMINE | 200 écrit (Chantier,JournalSaisieChantier)
@@ -509,8 +509,8 @@ AD-COM | PATCH /api/users/:id/actif | compte-administrateur | défaut, corps act
 AD-COM | PATCH /api/users/:id/actif | compte-administrateur | défaut, corps actif=oui | 200 écrit (User)
 AD-COM | PATCH /api/users/:id/actif | compte-commercial | défaut, corps actif=non | 200 écrit (JournalAdministration,User)
 AD-COM | PATCH /api/users/:id/actif | compte-commercial | défaut, corps actif=oui | 200 écrit (User)
-AD-COM | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=non | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD-COM | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=oui | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD-COM | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=non | 404 « Utilisateur introuvable. » inchangé
+AD-COM | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=oui | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/actif | compte-systeme | défaut, corps actif=non | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/actif | compte-systeme | défaut, corps actif=oui | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/actif | compte-technicien | défaut, corps actif=non | 200 écrit (JournalAdministration,User)
@@ -519,8 +519,8 @@ AD-COM | PATCH /api/users/:id/est-commercial | compte-administrateur | défaut, 
 AD-COM | PATCH /api/users/:id/est-commercial | compte-administrateur | défaut, corps estCommercial=oui | 200 écrit (JournalAdministration,User)
 AD-COM | PATCH /api/users/:id/est-commercial | compte-commercial | défaut, corps estCommercial=non | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
 AD-COM | PATCH /api/users/:id/est-commercial | compte-commercial | défaut, corps estCommercial=oui | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
-AD-COM | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=non | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD-COM | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=oui | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD-COM | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=non | 404 « Utilisateur introuvable. » inchangé
+AD-COM | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=oui | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/est-commercial | compte-systeme | défaut, corps estCommercial=non | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/est-commercial | compte-systeme | défaut, corps estCommercial=oui | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/est-commercial | compte-technicien | défaut, corps estCommercial=non | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
@@ -529,8 +529,8 @@ AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur |
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut, corps responsable=SA | 400 « Responsable hiérarchique introuvable ou désactivé. » inchangé
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut, corps responsable=RESP | 200 écrit (JournalAdministration,User)
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut, corps responsable=SA | 400 « Responsable hiérarchique introuvable ou désactivé. » inchangé
-AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=RESP | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=SA | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=RESP | 404 « Utilisateur introuvable. » inchangé
+AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=SA | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-systeme | défaut, corps responsable=RESP | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-systeme | défaut, corps responsable=SA | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-technicien | défaut, corps responsable=RESP | 200 écrit (User)
@@ -539,8 +539,8 @@ AD-COM | PATCH /api/users/:id/role | compte-administrateur | défaut, corps role
 AD-COM | PATCH /api/users/:id/role | compte-administrateur | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
 AD-COM | PATCH /api/users/:id/role | compte-commercial | défaut, corps role=DIRECTEUR | 200 écrit (JournalAdministration,User)
 AD-COM | PATCH /api/users/:id/role | compte-commercial | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD-COM | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=DIRECTEUR | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-AD-COM | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD-COM | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=DIRECTEUR | 404 « Utilisateur introuvable. » inchangé
+AD-COM | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=SUPERADMIN | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/role | compte-systeme | défaut, corps role=DIRECTEUR | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/role | compte-systeme | défaut, corps role=SUPERADMIN | 404 « Utilisateur introuvable. » inchangé
 AD-COM | PATCH /api/users/:id/role | compte-technicien | défaut, corps role=DIRECTEUR | 200 écrit (Intervenant,JournalAdministration,User)
@@ -2221,7 +2221,7 @@ DIR | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | d�
 DIR | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
 DIR | DELETE /api/users/:id | compte-administrateur | défaut | 200 écrit (Chantier,JournalAdministration,User)
 DIR | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User)
-DIR | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+DIR | DELETE /api/users/:id | compte-superadmin | défaut | 404 « Utilisateur introuvable. » inchangé
 DIR | DELETE /api/users/:id | compte-systeme | défaut | 404 « Utilisateur introuvable. » inchangé
 DIR | DELETE /api/users/:id | compte-technicien | défaut | 409 « Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès. » inchangé
 DIR | PATCH /api/chantiers/:id/statut | chantier-ac | défaut, corps statut=TERMINE | 200 écrit (Chantier,JournalSaisieChantier)
@@ -2277,8 +2277,8 @@ DIR | PATCH /api/users/:id/actif | compte-administrateur | défaut, corps actif=
 DIR | PATCH /api/users/:id/actif | compte-administrateur | défaut, corps actif=oui | 200 écrit (User)
 DIR | PATCH /api/users/:id/actif | compte-commercial | défaut, corps actif=non | 200 écrit (JournalAdministration,User)
 DIR | PATCH /api/users/:id/actif | compte-commercial | défaut, corps actif=oui | 200 écrit (User)
-DIR | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=non | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-DIR | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=oui | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+DIR | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=non | 404 « Utilisateur introuvable. » inchangé
+DIR | PATCH /api/users/:id/actif | compte-superadmin | défaut, corps actif=oui | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/actif | compte-systeme | défaut, corps actif=non | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/actif | compte-systeme | défaut, corps actif=oui | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/actif | compte-technicien | défaut, corps actif=non | 200 écrit (JournalAdministration,User)
@@ -2287,8 +2287,8 @@ DIR | PATCH /api/users/:id/est-commercial | compte-administrateur | défaut, cor
 DIR | PATCH /api/users/:id/est-commercial | compte-administrateur | défaut, corps estCommercial=oui | 200 écrit (JournalAdministration,User)
 DIR | PATCH /api/users/:id/est-commercial | compte-commercial | défaut, corps estCommercial=non | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
 DIR | PATCH /api/users/:id/est-commercial | compte-commercial | défaut, corps estCommercial=oui | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
-DIR | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=non | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-DIR | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=oui | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+DIR | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=non | 404 « Utilisateur introuvable. » inchangé
+DIR | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut, corps estCommercial=oui | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/est-commercial | compte-systeme | défaut, corps estCommercial=non | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/est-commercial | compte-systeme | défaut, corps estCommercial=oui | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/est-commercial | compte-technicien | défaut, corps estCommercial=non | 400 « Seul un compte Administrateur peut être marqué "aussi commercial". » inchangé
@@ -2297,8 +2297,8 @@ DIR | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | d�
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut, corps responsable=SA | 400 « Responsable hiérarchique introuvable ou désactivé. » inchangé
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut, corps responsable=RESP | 200 écrit (JournalAdministration,User)
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut, corps responsable=SA | 400 « Responsable hiérarchique introuvable ou désactivé. » inchangé
-DIR | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=RESP | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-DIR | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=SA | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+DIR | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=RESP | 404 « Utilisateur introuvable. » inchangé
+DIR | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut, corps responsable=SA | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-systeme | défaut, corps responsable=RESP | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-systeme | défaut, corps responsable=SA | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-technicien | défaut, corps responsable=RESP | 200 écrit (User)
@@ -2307,8 +2307,8 @@ DIR | PATCH /api/users/:id/role | compte-administrateur | défaut, corps role=DI
 DIR | PATCH /api/users/:id/role | compte-administrateur | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
 DIR | PATCH /api/users/:id/role | compte-commercial | défaut, corps role=DIRECTEUR | 200 écrit (JournalAdministration,User)
 DIR | PATCH /api/users/:id/role | compte-commercial | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-DIR | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=DIRECTEUR | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
-DIR | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+DIR | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=DIRECTEUR | 404 « Utilisateur introuvable. » inchangé
+DIR | PATCH /api/users/:id/role | compte-superadmin | défaut, corps role=SUPERADMIN | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/role | compte-systeme | défaut, corps role=DIRECTEUR | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/role | compte-systeme | défaut, corps role=SUPERADMIN | 404 « Utilisateur introuvable. » inchangé
 DIR | PATCH /api/users/:id/role | compte-technicien | défaut, corps role=DIRECTEUR | 200 écrit (Intervenant,JournalAdministration,User)

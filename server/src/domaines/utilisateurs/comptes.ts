@@ -10,7 +10,6 @@ import { DROITS_INTERDITS_TECHNICIEN, permissionsEffectives } from '../../droits
 import { type AuthRequest, brancheHierarchique, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { paramId } from '../../http/requete';
-import { erreurReduite } from '../../http/erreurReduite';
 import { API_SCOPES } from '../../http/cles-api';
 import { journaliserAdministration, changementsJournal } from '../../commun/journal-administration';
 import { booleenStrict } from '../../commun/validation';
@@ -50,6 +49,16 @@ export function refuseTypeAdminParDirecteur(req: express.Request, nouveauRole: s
 const cibleSuperAdminMasquee = (req: express.Request, roleCible: string | null | undefined): boolean =>
   isSuperAdminRole(roleCible) && !isSuperAdminRole((req as AuthRequest).user?.role);
 const COMPTE_INTROUVABLE = 'Utilisateur introuvable.';
+// Journal du serveur d'un échec des comptes, sans donnée personnelle (#505). Le message d'une erreur de la base cite la ligne
+// refusée (« Failing row contains (…) » : adresse et nom du compte, nom de l'auteur d'une entrée du journal), et
+// erreurReduite le garde : seuls le type de l'erreur, son code et les appels de sa pile sont journalisés.
+function echecSansDonnees(error: unknown): string {
+  const erreur = error as { name?: unknown; code?: unknown; stack?: unknown } | null;
+  const type = typeof erreur?.name === 'string' ? erreur.name : 'Erreur';
+  const code = typeof erreur?.code === 'string' ? ` ${erreur.code}` : '';
+  const appels = typeof erreur?.stack === 'string' ? erreur.stack.split('\n').filter((ligne) => /^\s+at /.test(ligne)).join('\n') : '';
+  return appels ? `${type}${code}\n${appels}` : `${type}${code}`;
+}
 function refuserCibleSuperAdminSousVerrou(req: express.Request, roleVerrouille: string | null | undefined): void {
   if (cibleSuperAdminMasquee(req, roleVerrouille)) throw Object.assign(new Error(COMPTE_INTROUVABLE), { code: 'P2025' });
 }
@@ -225,7 +234,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       });
       res.status(201).json({ ...user, hasPassword: false });
     } catch (error) {
-      console.error('Création d’un compte impossible :', erreurReduite(error));
+      console.error('Création d’un compte impossible :', echecSansDonnees(error));
       res.status(500).json({ error: 'Impossible de créer le compte.' });
     }
   });
@@ -340,7 +349,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       if ((error as { code?: string })?.code === 'FICHE_RELIEE') return res.status(409).json({ error: 'Ce compte vient d’être relié à une fiche intervenant : réessayez.' });
       if ((error as { code?: string })?.code === 'P2003') return res.status(409).json({ error: 'Suppression impossible : ce compte vient d’être rattaché à des données métier.' });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
-      console.error('Révocation d’un compte impossible :', erreurReduite(error));
+      console.error('Révocation d’un compte impossible :', echecSansDonnees(error));
       res.status(500).json({ error: 'Impossible de révoquer le compte.' });
     }
   });
