@@ -9245,6 +9245,47 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Suites prévues** (texte de Claude Code du 18:30:17 UTC) : finir le lot 5 (PR [#739](https://github.com/OrizonLab/iris/pull/739), un seul test restant à corriger), consigner ces réponses dans une PR documentaire, cadrer trois lots par domaine : règlements (#154, #156), planning et devis (#441, #438), comptes (#729). La passation les range en **prévu**, après le lot 5. Le test de #738 (C1 de #736) sera à adapter au lot des règlements ([suivis de #738](#suivis-et-notes-versées-30-11-2026-738)).
 - **Statut.** Ces réponses ne changent en elles-mêmes aucun code, aucun montant ni aucune variable d'environnement ; elles ne valent ni validation comptable ni validation pour mise en service.
 
+## Lot du 30-11-2026 (#739)
+
+*Rédigé le 30-11-2026, `main` à `d6a20cf` (après la fusion de #739).*
+
+- **PR fusionnée** : [#739](https://github.com/OrizonLab/iris/pull/739), « fix(administration): identifiants inexistants en 404, messages d'erreur en français, taux de TVA encodé (#426, #414, #656, #489) », lot 5 du tri des issues ouvertes du 30-11-2026 : « Administration, référentiels, intervenants et paramétrage de la TVA ». Ouverte le 30-11-2026 (16:54:48 UTC) et fusionnée le même jour (19:44:22 UTC, date de la fusion sur GitHub) par commit de fusion `d6a20cf` (tête `845eca9`), sans conflit avec `main` (`663d4e3`, fusion de #740, documentaire). Commits de la branche : `d98c52a` (le lot), `0817c78` (fusion de `main` après #738, un seul conflit, résolu dans le README des tests en gardant les deux ajouts), `bb8f8bd` (corrections d'audit) et `845eca9` (test E2E de la C1).
+- **Ordre de travail.** Réponse de Nelson du 30-11-2026, « 4. Traite les issu deja ouvert » ([ci-dessus](#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)), puis lot 5 du [tri des issues du 30-11-2026](#ordre-des-lots-de-suivis-tri-des-issues-du-30-11-2026) (ordre de Claude Code, non soumis à Nelson), après le lot de tests de #738.
+- **Statut.** **Implémenté**, non validé pour mise en service. **Aucun montant calculé ne change, aucun droit n'est élargi** : les 500 deviennent 404 ou 400 après les gardes, et les gardes répondent avant le 404, sans révéler l'existence d'une fiche. Aucune migration, aucune variable d'environnement (règle permanente 3). La fusion ne vaut ni validation comptable ni validation pour mise en service.
+- **Périmètre livré** (corps de la PR).
+  - **#426, familles référentiels, types d'événement et intervenants** : un identifiant inexistant répond 404 au lieu d'un 500 en anglais ; le code `P2025` est traduit par les messages déjà employés ailleurs (« Catégorie introuvable. », « Fournisseur introuvable. », « Type d'événement introuvable. » (chaîne existante, apostrophe droite), « Intervenant introuvable. ») ; routes : `PUT` et `DELETE` des catégories, des fournisseurs et des types d'événement, `PUT /api/intervenants/:id`. Un corps absent (Express 5) est lu comme un corps vide : réponse identique à `{}`, et 400 « Le libellé du type est requis. » pour `POST /api/planning/types`. `POST /api/intervenants` exige un nom et une fonction en texte non vide, après le contrôle du taux horaire (400 « Nom et fonction de l’intervenant requis. »), enregistrés sans leurs espaces de bord ; auparavant, Prisma répondait 500 ou une fiche vide s'écrivait.
+  - **#414, messages 500 en anglais** : les 63 messages restants passent en français, sur le modèle « <Action> … impossible. ». Extension aux 28 messages situés hors des fichiers du lot (saisies, statistiques, chantiers, catalogue, authentification, `http/auth.ts`, commissions), y compris pour Travaux et les commissions, hors du périmètre du pilote : **lecture retenue**, voir ci-dessous. **Fuites de détail interne corrigées** : `PUT /api/company` et `PUT /api/parametres/remuneration` renvoyaient sur un 500 le message brut de l'exception (texte Prisma, chemin du serveur) ; la rémunération triait même ses refus par mots du message. Désormais seuls les refus de saisie rendent leur message en 400 (préfixes pour la société, classe `SaisieRemunerationInvalide` pour la rémunération) ; toute autre erreur répond un message générique en 500.
+  - **#656 N3, Plan comptable** : l'écran encode le taux dans l'adresse (`encodeURIComponent`) ; « 5,5/ » ou « 5,5?x » est refusé (400 « Taux de TVA invalide. ») sans rien écrire, au lieu de créer une règle à 5,5 %.
+  - **#489** : test de la ligne « Aucun intervenant. » et de son `colSpan`.
+  - **Corrections des audits** (`bb8f8bd`, après la fusion de `main` en `0817c78`) : catalogue (N1 de l'audit des droits, antérieur au lot) : `catalogueApiError` renvoyait en 400 le message brut d'une erreur Prisma, en session comme par clé `catalogue:write` ; les 16 refus lèvent désormais `SaisieCatalogueInvalide`, et une erreur imprévue répond 500 « Opération catalogue impossible. » ; test structurel renforcé (T1 des droits) : aucune réponse, de tout statut, ne lit le texte d'une exception hors d'un `instanceof` typé ou d'un code métier, avec une liste fermée de gestionnaires connus (`PUT /api/company`, `clientApiError`, `equipementApiError`) ; refus « 20 tranches au maximum » éprouvé (T1 des montants) ; commentaire de `validerBareme` remis en place (N3 des droits).
+- **Hors périmètre** (corps de la PR).
+  - **Refus serveur d'une règle de TVA hors de 0, 5,5, 10 et 20 %** : retiré du lot par le contrôle de cohérence de mode 1, parce qu'il touche l'émission des factures (comptabilité hors du lot « TVA française » de #364, réponse « Rien » du 29-10-2026). La question est posée à Nelson (A refuser, B laisser, C laisser et signaler) et reste sans réponse ([ci-dessus](#réponses-de-nelson-du-30-11-2026-182901-utc-issues-ouvertes)) ; #656 reste ouverte.
+  - #426, familles clients : contacts, sites, parc, `PATCH /api/chantiers/:id` sans corps ; #656 N5 à N8 ; #509.
+- **Choix par défaut** (corps de la PR) : messages des 500 sur le modèle « <Action> … impossible. » ; `PUT` sans corps : même réponse qu'avec `{}`. Les autres choix, relevés à la consignation (nom et fonction de l'intervenant, erreur imprévue du catalogue en 500, refus typés ou par préfixe de la rémunération et de la société, test E2E « 05,50 », refus de la TVA hors des quatre taux retiré du lot), sont dans la passation, section 4, bloc « Administration, référentiels, intervenants et paramétrage de la TVA (#739) ».
+- **Lecture retenue sur l'extension de #414 (N9 du contrôle de cohérence, à confirmer ; ce n'est pas une décision de Nelson).** Le complément de #414 du 23-11-2026 (texte de Claude Code, et non parole de Nelson) disait : « Proposition : élargir cette issue à tous ces messages. » La réponse de Nelson du 30-11-2026 à 06:44:34 UTC, « 4. Traite les issu deja ouvert » ([ci-dessus](#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)), est appliquée à #414 telle qu'élargie par cette proposition : c'est ce qui place Travaux et les commissions, hors de l'option 1 du pilote, dans le lot. Nelson n'a pas décidé cette extension en tant que telle.
+- **Issues.**
+  - **Fermées par la fusion** : #414 (19:44:24 UTC, « Closes #414 ») et #489 (19:44:26 UTC, « Closes #489 »).
+  - **Traitées en partie, commentaires d'état du 30-11-2026** (19:44:37 à 19:44:40 UTC) : #426 (fait : référentiels, types d'événement, intervenants ; restent contacts, sites, parc et `PATCH /api/chantiers/:id` sans corps, désormais 500 « Modification du chantier impossible. » ; note N10 sur `clientApiError` et `equipementApiError`) ; #656 (fait : N3, partie encodage ; restent le refus d'une règle hors des quatre taux, en question, N5 à N8, et le défaut voisin de « 5,50 ») ; #659 (le message 500 de `http/auth.ts` est traduit : « Vérification de la session impossible. » ; plus aucun message « Error … » ne reste dans `server/src`, ce que garde `messages-erreur-serveur.test.mjs` ; le reste de l'issue est inchangé) ; #540 (N9, partie N5 de #444, messages 500 en anglais, faite).
+  - **Complément sur #509** (17:23:37 UTC, N2 de l'audit des droits) : la création et la modification d'une fiche intervenant (`POST` et `PUT /api/intervenants` : nom, fonction, taux horaire chargé) ne sont journalisées pour personne ; la mention « comme les intervenants » de #509 est donc inexacte pour ces deux routes ; leur journal relève du même cadrage que celui des créneaux et des types du planning (question à soumettre à Nelson, lot entier).
+  - **Suivi ouvert** : [#741](https://github.com/OrizonLab/iris/issues/741) (`suivi-audit`, ouverte le 30-11-2026 à 19:44:56 UTC).
+- **Références et tests** (corps de la PR ; tests écrits par le `redacteur-tests`). `server/tests/matrice-droits/entrees.txt` : 60 lignes de 500 passent en 404, sur la seule cible `inexistant` ; `cles*.txt` inchangées ; `routes-reference.txt` réécrit (empreintes des gestionnaires seulement). Tests : bloc du lot 5 d'`api.test.mjs` (9 tests depuis `bb8f8bd`) ; test structurel `messages-erreur-serveur.test.mjs` (analyseur TypeScript) ; E2E `comptabilite-tva-taux-encode.spec.ts` (chemin encodé, 400, rien d'écrit ; « 6,4 » s'enregistre puis se retire) ; #489 dans `administration-chargement.spec.ts`. Résultats sur la tête `845eca9` : « CI — synthèse » `success`, parcours E2E 400 sur 400 ; backend complet en local 2 051 sur 2 051 sur `bb8f8bd`, 0 sauté ; suite E2E complète en local 400 sur 400 ; fichiers touchés rejoués deux fois sur une même base ; unitaires client 287 sur 287 ; build et lint verts ; `routes.mjs --verifier` identique ; `environnement.test.mjs` 7 sur 7. Preuves contre `main` : les tests 1, 2, 3, 4, 6 et 7 échouent sur `main` ; une vingtaine de mutants sont tués.
+- **Audits** (commentaires de la PR du 30-11-2026).
+  - **Sur `d98c52a`** (17:23:36 UTC) : `auditeur-montants` (volets Plan comptable et rémunération) **fusionnable** (R 0, C 0, T 1, N 1) : aucune règle ne peut plus se créer à un autre taux que celui saisi, « 6,4 » et « 5,5 » restent lus juste ; les sept refus de la rémunération gardent leur statut et leur message, les barèmes et montants enregistrés sont inchangés ; T1, le refus « 20 tranches au maximum » n'était éprouvé nulle part (patch versé dans le lot) ; N1, le mutant « encodage retiré du `DELETE` » est équivalent. `auditeur-droits-securite` **fusionnable** (R 0, C 0, T 1, N 4) : statuts après les gardes, aucune existence de fiche révélée, planning désactivé refusé avant le 404 ; fuites de `PUT /api/company` et de la rémunération corrigées ; 60 lignes de `entrees.txt` sur `inexistant` seulement ; `npm audit` : 0 vulnérabilité ; T1, le test structurel laissait passer quatre formes de fuite (patch versé dans le lot) ; N1, la fuite préexistante du catalogue (corrigée dans le lot : `SaisieCatalogueInvalide`) ; N2, journal de la création et de la modification d'un intervenant (ajouté à #509) ; N3, commentaire de `validerBareme` déplacé par erreur (corrigé) ; N4, passation (reprise par la PR documentaire). La CI de `d98c52a` a été annulée par le push suivant.
+  - **Passage de vérification sur `bb8f8bd`** (corrections d'audit et fusion de `main`, #738) : `auditeur-droits-securite` : la fusion n'apporte que #738, corrections reprises sans retouche (mutants V1 à V3 tués) ; `auditeur-montants` : T1 repris, la correction du catalogue ne change ni le statut ni le message d'aucun refus de prix, de taux de TVA, de durée ou de drapeau (23 `throw`, dont 16 refus typés et 7 `RefusCatalogue` inchangés), aucune fiche admise n'est refusée. **C1 relevée par les deux auditeurs** : la CI de `bb8f8bd` était rouge, parce que le test E2E `formats-marges-quantites.spec.ts:152` figeait l'ancien comportement (« 5,5/ », non encodé, créait une règle à 5,5 %) ; le premier audit ne l'avait pas vu, faute d'avoir joué ce fichier.
+  - **Passage de vérification sur `845eca9`** : C1 **corrigée** par la réécriture de l'audit des montants, qui garde le but du test (le message d'enregistrement dit le taux lu par le serveur) : « 05,50 » est lu 5,5, message « TVA 5,5 % enregistrée. » ; le refus de « 5,5/ » reste prouvé par `comptabilite-tva-taux-encode.spec.ts`. `auditeur-droits-securite` **fusionnable** (note : le titre du test cite le refus de « 5,5/ », que l'autre spécification prouve) ; `auditeur-montants` **fusionnable** (fichier identique octet pour octet au patch, 13 sur 13 deux fois). Suite E2E complète : 400 sur 400, en local puis en CI ; « CI — synthèse » `success` sur `845eca9`.
+  - **`controleur-coherence`, mode 2** (19:44:19 UTC, sur `845eca9`) : **fusionnable** (R 0, C 0, T 0, N 11). Parcours des référentiels, des messages visibles à l'écran et du Plan comptable (taux encodé, « 5,5/ » refusé, « 05,50 » enregistré à 5,5 %) ; la chaîne devis, facture, règlement est inchangée ; « type d'événement » partout ; plus aucun message anglais ; gardes inchangées ; l'extension de #414 est déclarée en lecture retenue ; aucun droit élargi ; les « Closes #414, #489 » sont justifiés ; le reste de #426 est exact ; la fuite du catalogue est corrigée dans le lot. Conditions de fusion réunies sur `845eca9` : CI verte, trois verdicts « fusionnable », fusion sans conflit avec `main` = `663d4e3`.
+
+### Suivis et notes versées (30-11-2026, #739)
+
+- **Issue [#741](https://github.com/OrizonLab/iris/issues/741)** (`suivi-audit`, « Suivi d'audit #739 : nom des affectations du planning, formes de refus des référentiels, README des tests ») : notes non bloquantes (règle 3), aucune erreur de comportement ni de sûreté.
+  - **N1 et N2 (cohérence)** : les quatre messages 500 traduits par #739 dans `server/src/domaines/planning/routes.ts` (lecture, création, modification, suppression) parlent d'« événement », alors que les autres messages des mêmes gestionnaires (« Affectation introuvable. ») et l'écran parlent d'« affectation » ; « Type d'événement introuvable. » garde l'apostrophe droite (chaîne existante), alors que les messages voisins prennent l'apostrophe typographique. Patch éprouvé `N-affectations-planning.patch` (sha256 `59d4aa881386bd59eb25f70411fcd77c4dad6d96b51798cae60ff0490267c63e`), qui remplace les quatre messages et met à jour quatre empreintes de `routes-reference.txt` ; aucun test ne fige ces messages.
+  - **N3 (cohérence)** : trois formes de refus sur l'écran Référentiels (« Le nom de la catégorie est obligatoire. », « Le nom du fournisseur est obligatoire. », « Nom et fonction de l’intervenant requis. ») ; proposition : « Le nom et la fonction de l’intervenant sont obligatoires. », avec mise à jour du test C3 d'`api.test.mjs`.
+  - **N4 (cohérence)** : 26 messages 500 en français antérieurs à #739 ne suivent pas le modèle « <Action> … impossible. » (11 « Impossible de … » dans les comptes, 15 « Erreur lors de … » dans les interventions et les comptes rendus) ; harmonisation facultative.
+  - **N7 (cohérence)** : la ligne 10 de `server/tests/README.md` (bloc du lot 5 d'`api.test.mjs`) n'a pas été mise à jour pour deux tests : la fuite du catalogue (un octet nul répond 500 « Opération catalogue impossible. », en session comme par une clé `catalogue:write`, les refus de saisie gardant leur 400) et le refus « 20 tranches au maximum » du barème.
+  - **Montants N1** : le mutant « encodage retiré du `DELETE` » de la TVA est équivalent (le taux vient du serveur, sous forme de nombre) ; l'encodage est gardé pour l'uniformité ; aucune action.
+- **Notes versées ailleurs** (commentaires d'état du 30-11-2026) : « 5,50 » face à une règle existante (N5 du contrôle), sur [#656](https://github.com/OrizonLab/iris/issues/656) ; tri par mots de `clientApiError` et `equipementApiError` (N10), sur [#426](https://github.com/OrizonLab/iris/issues/426) ; journal de la création et de la modification d'un intervenant (N2 de l'audit des droits), sur [#509](https://github.com/OrizonLab/iris/issues/509) ; N8 du contrôle (#540), dans le commentaire d'état de [#540](https://github.com/OrizonLab/iris/issues/540).
+- **Versées par la PR documentaire qui consigne #739** : N9 du contrôle (origine de l'extension de #414, lecture retenue, ci-dessus et passation, section 4) et la note sur le modèle des messages (passation, section 4, bloc « Administration, référentiels, intervenants et paramétrage de la TVA (#739) »). Le corps de la PR corrige N6 sans commit. **N11 du contrôle** : les commentaires publiés sur la PR ne la détaillent pas (le verdict compte N 11) ; elle n'est pas reprise ici.
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
@@ -10718,6 +10759,94 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 3, surplus (#156) dans la liste des règles de règlement** :
 
 > un surplus ne va sur une facture que si les autres factures du même règlement sont entièrement couvertes ; **depuis #735
+
+## En-tête de la passation au 30-11-2026 (commit `459fda8`)
+
+*Archivé le 30-11-2026.* La passation tenait en tête le résumé de l'état de `main` écrit par la PR documentaire qui consignait #738 et les réponses de Nelson du 30-11-2026 au soir, à l'état « au commit `459fda8` » ; la PR documentaire qui consigne #739 le remplace par l'état au commit `d6a20cf`. Textes copiés mot pour mot : la ligne « État » du point de reprise (en entier) et les passages retirés des sections 1 à 4 ; chaque passage est précédé de son emplacement. Les statuts de ces textes s'entendent à leur date : #739, alors « ouverte, en vérification, non fusionnée », est fusionnée (voir [Lot du 30-11-2026 (#739)](#lot-du-30-11-2026-739)) ; #738 reste **implémenté**, non validé pour mise en service, et son bloc de la section 4 reste en vigueur.
+
+- **Point de reprise, ligne « État » (en entier)** :
+
+> - **État** : `main` au commit `459fda8` (30-11-2026, fusion de #738) ; dernier commit de code : `459fda8`. **Dernière PR de code fusionnée : #738** (`459fda8`, tête `3aa1247`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-738)), lot de tests de suivi de #736 : **implémenté**, non validé pour mise en service, **sans comportement changé** (des tests et un commentaire ; aucun montant, aucun droit, aucune migration, aucune variable d'environnement) ; ferme #736 (sa C1, un règlement de 1,15 € réparti en 1,10 € et 0,05 €, et sa T2, la garde de minuit de la matrice des droits individuels, sont faites) ; son placement avant le lot 5 est un **choix de Claude Code**, et non une décision de Nelson. Elle suit #735 (`a2b9a72`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-735)), #732 (`0c4d72b`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-732)), #727 (`bb8bfc9`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-727)) et #726 (`3336aee`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-726)), tous **implémentés**, non validés pour mise en service (#726 ne change aucun calcul ; #727 ne change que la forme d'un refus ; #732 ne change que des messages, aucun montant calculé ; #735 aligne l'écran des règlements sur la règle du serveur, sans changer aucune règle de montant), menés sur l'ordre de travail de Nelson du 30-11-2026 (« 4. Traite les issu deja ouvert » ; lecture retenue, à corriger par Nelson si besoin ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)). Depuis le commit `a2b9a72` : #737 (documentaire, `02f46fd`, passation après #735) et #738. **PR de code ouverte : [#739](https://github.com/OrizonLab/iris/pull/739)** (lot 5 : administration, référentiels, intervenants et paramétrage de la TVA), **en vérification, non fusionnée** : son contenu n'est pas l'état de `main`. **Réponses de Nelson du 30-11-2026 (18:29:01 UTC)** aux questions du même jour (10:07:58 UTC) ; message cité mot pour mot : [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-30-11-2026-182901-utc-issues-ouvertes) ; **lectures retenues par Claude Code, à corriger par Nelson si besoin** : #154, « avertissement » (option A : un avertissement que l'administrateur confirme ou non, le second règlement n'est pas refusé) ; #156, « A » (la règle du surplus est confirmée, elle n'est plus un choix par défaut ; garde en base à ajouter) ; #441, « A » (nouvelle affectation refusée sur une affaire annulée) ; #438, « A » (création d'un devis refusée pour un client désactivé) ; #729, « A » (suppression d'un commercial refusée, compte désactivé à la place) ; **rien n'est codé** : trois lots par domaine, **prévus** après le lot 5 (section 2, « Suivis des issues ouvertes ») ; **restent sans réponse** : #167 et la question de TVA de #656 (section 3). **QK-01** : Nelson a écrit « Qk-01 : non le mieux cela tombe a 1000€ pile, dans ce cas la derniere facture sera moindre avec un mot sut la regularisation de fin d’annee. » ; cette réponse porte sur le total de l'année, alors que QK-01 visait les mentions de la facture d'une échéance et l'exigibilité de la TVA ; **rien n'est présumé** : la question de précision de Claude Code (18:30:17 UTC : dernière facture de l'année réduite, ou avoir) est **sans réponse** ; K-1b reste **prévu**, en attente, et rien n'est codé (section 3, bloc « Lot (k) »). **Le lot (k) est partiel** : K-1a-1 à K-1a-4 sont **implémentés** (#709, #712, #715, #718), non validés pour mise en service, et les montants de K-1a-4 ne sont pas validés comptablement ; K-1b (facture d'une échéance) est **prévu** ; la facturation électronique reste **prévue** ; réponses de Nelson du 30-11-2026 (06:44:34 UTC) : puce « Réponses de Nelson du 30-11-2026, 06:44:34 UTC » ci-dessous. **Suivis ouverts nés de ces lots** : [#728](https://github.com/OrizonLab/iris/issues/728) (`suivi-audit`, #726), [#730](https://github.com/OrizonLab/iris/issues/730) (`suivi-audit`, #727) et [#733](https://github.com/OrizonLab/iris/issues/733) (`suivi-audit`, #732) ; #736 est fermée par #738 ; notes de #738 : [historique](HISTORIQUE-DECISIONS.md#suivis-et-notes-versées-30-11-2026-738). L'état précédent de ce point de reprise (écrit « au commit `a2b9a72` ») est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-a2b9a72) ; ceux d'avant aussi ([`0c4d72b`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-0c4d72b), [`bb8bfc9`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-bb8bfc9), [`25ba7dc`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-25ba7dc), [`56f2421`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-29-11-2026-commit-56f2421), [`d1965b3`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-29-11-2026-commit-d1965b3) et précédents, que ces en-têtes énumèrent). Le dépôt est `OrizonLab/iris` (de nouveau public depuis le 18-11-2026, [historique](HISTORIQUE-DECISIONS.md#ci-bloquée-du-17-au-18-11-2026) ; il avait été privé) ; l'ancienne adresse `Noxia-Groupe/iris` redirige. **Ouvrir toute nouvelle session de Claude Code avec `OrizonLab/iris` comme dépôt source** : la session cloud ouverte avant le transfert, rattachée à l'ancienne adresse, ne reçoit plus les événements GitHub (CI, revues) ([historique](HISTORIQUE-DECISIONS.md#lot-du-13-au-14-11-2026)).
+
+- **Point de reprise, ligne « PR ouvertes » (début)** :
+
+> - **PR ouvertes** : [#739](https://github.com/OrizonLab/iris/pull/739) (lot 5 : administration, référentiels, intervenants et paramétrage de la TVA ; code ; ouverte, en vérification, non fusionnée) et la PR documentaire de ce point de reprise (vérifié par l'API de GitHub le 30-11-2026, après la fusion de #738) ;
+
+- **Prochaine action (dernière PR, #739 ouverte)** :
+
+> dernière PR de code fusionnée : #738 ; **#739 (lot 5) est ouverte, en vérification** ; #736 est fermée
+
+- **Prochaine action (suite : lot 5)** :
+
+> lot 5 administration, référentiels, intervenants et paramétrage de la TVA (#656 N3, #426 pour les autres familles, #414, #489), puis lot 6 écrans et échec réseau
+
+- **Prochaine action (lots prévus après le lot 5)** :
+
+> lots **prévus** après le lot 5, section 2, « Suivis des issues ouvertes »
+
+- **Prochaine action (vérifier les PR ouvertes)** :
+
+> (#739 ouverte au 30-11-2026 après la fusion de #738, plus la PR documentaire de ce point de reprise)
+
+- **Prochaine action (#659)** :
+
+> (suite du lot U ; deux champs faits par #726)
+
+- **Prochaine action (#733)** :
+
+> [#733](https://github.com/OrizonLab/iris/issues/733) (née de #732),
+
+- **Prochaine action (#540)** :
+
+> (correctif prioritaire R1 fait par #542 ; restent T1 et N1 à N12, N14 et N15, commentaire 6878102246)
+
+- **Suivis ouverts (#659, message de auth.ts)** :
+
+> motifs dispersés ; message anglais restant dans `auth.ts` ;
+
+- **Suivis ouverts (#656)** :
+
+> restent N3 et N5 à N8)
+
+- **Suivis ouverts (#426)** :
+
+> les autres familles de #426, les tests instables
+
+- **Question prioritaire 11** :
+
+> rien n'est codé, lots **prévus**) pour la double saisie
+
+- **Bloc « État de main » (début)** :
+
+> > **État de `main` au commit `459fda8` (30-11-2026), après la PR [#738](https://github.com/OrizonLab/iris/pull/738) (lot de tests de suivi de #736) ; dernier commit de code : `459fda8`.** Depuis le commit `a2b9a72` :
+
+- **Bloc « État de main » (statut)** :
+
+> **Statut** : #726, #727, #732, #735 et #738 sont **implémentés** (#738 ne change aucun comportement), non validés pour mise en service ;
+
+- **Bloc « État de main » (état précédent)** :
+
+> L'état précédent (écrit au commit `a2b9a72`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-a2b9a72) ; ceux d'avant aussi ([`0c4d72b`]
+
+- **Liste des PR ouvertes (ligne #739)** :
+
+> > - [#739](https://github.com/OrizonLab/iris/pull/739) (lot 5 : administration, référentiels, intervenants et paramétrage de la TVA ; code ; ouverte, en vérification, non fusionnée), hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 30-11-2026, après la fusion de #738). Les PR #738 (
+
+- **Section 2, « Suivis des issues ouvertes » (lot 5 et suites)** :
+
+> **Lot 5** (administration, référentiels, intervenants et paramétrage de la TVA) : [#739](https://github.com/OrizonLab/iris/pull/739) **ouverte, en vérification, non fusionnée**. **Prévus, après le lot 5 : trois lots par domaine**, selon
+
+- **Section 2, « Suivis des issues ouvertes » (cadrage)** :
+
+> **rien n'est codé ni cadré**, ordre de Claude Code non soumis à Nelson
+
+- **Section 3, « Suites prévues » du bloc des questions de 10:07:58 UTC** :
+
+> trois lots par domaine après le lot 5 ([#739](https://github.com/OrizonLab/iris/pull/739)) :
+
+- **Défauts connus, #426 (début)** :
+
+> **corrigé pour le devis par #571, non corrigé pour les autres familles**
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
