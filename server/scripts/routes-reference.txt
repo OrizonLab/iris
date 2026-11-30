@@ -134,9 +134,9 @@ PATCH /api/chantiers/:id/statut requireAuth#07b983da0ce5 > blockCommercialSeulem
 PATCH /api/chantiers/:id/commercial requireAuth#07b983da0ce5 > blockCommercial#761028700e7a > <anonymous>#6584b46898e4
 GET /api/users requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#e3d05b933906
 POST /api/users requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
-DELETE /api/users/:id requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#8604e9d32830
+DELETE /api/users/:id requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#72c38a43bba7
 PATCH /api/users/:id/role requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#ea19cd6e7e82
-PATCH /api/users/:id/responsable-hierarchique requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#a1f80b9b7b40
+PATCH /api/users/:id/responsable-hierarchique requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#87d521b99b81
 PATCH /api/users/:id/est-commercial requireAuth#07b983da0ce5 > requireAdmin#72440b3191ab > <anonymous>#b74a57517ccb
 PUT /api/users/:id/permissions requireAuth#07b983da0ce5 > requireSuperAdmin#f8122bc14e34 > <anonymous>#aa7a7f3e5c06
 PATCH /api/users/:id/acces-finance requireAuth#07b983da0ce5 > requireSuperAdmin#f8122bc14e34 > <anonymous>#dad51a8aa964

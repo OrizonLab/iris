@@ -263,8 +263,8 @@ const Admin = () => {
   };
 
   // Un compte SUPERADMIN n'est administrable que par un superadmin — même règle que côté
-  // serveur (refuseSuperAdminTarget) : sans cela, un simple administrateur pourrait
-  // s'emparer des droits de la direction en se promouvant ou en réinitialisant un accès.
+  // serveur (cibleSuperAdminMasquee, refuseSuperAdminTarget pour la création et la promotion) : sans
+  // cela, un simple administrateur pourrait s'emparer des droits de la direction.
   const peutGererCompte = (u: { role: string }) => isSuper || !isSuperAdminRole(u.role);
   // Comptes par identifiant et collaborateurs directs de chacun, calculés une fois par
   // chargement de la liste : la branche d'un compte se parcourt alors en un seul passage.

@@ -4865,6 +4865,33 @@ if (!TEST_DATABASE_URL) {
         assert.equal(await entreesJournal(f.cible.id), entrees, 'aucune entrée de journal');
       });
 
+      // Audit des droits et de la sécurité de #727 (T1) : sous le verrou, le garde de la cible super administrateur passe avant
+      // le refus du dernier super administrateur actif. Cible promue pendant la requête alors qu'aucun autre super administrateur
+      // n'est actif (les autres, dont le compte de secours, suspendus le temps du test, comme dans « isoler ») : le refus du
+      // dernier super administrateur (409 ou 400) révélerait le compte ; la réponse reste celle d'un compte absent. Mutants
+      // tués : le garde sous verrou placé après ce refus, dans la suppression, la désactivation et le changement de type.
+      for (const [nom, methode, chemin, corps] of [
+        ['suppression', 'delete', (id) => `/api/users/${id}`, undefined],
+        ['désactivation', 'patch', (id) => `/api/users/${id}/actif`, { actif: false }],
+        ['changement de type', 'patch', (id) => `/api/users/${id}/role`, { role: 'COMPTABLE' }],
+      ]) test(`${nom} par un simple administrateur pendant la promotion de la cible, seule super administratrice active : 404 comme un compte absent, et non le refus du dernier super administrateur`, async () => {
+        const f = await preparerComptes();
+        const suspendus = (await prisma.user.findMany({ where: { role: 'SUPERADMIN', actif: true }, select: { id: true } })).map((compte) => compte.id);
+        await prisma.user.updateMany({ where: { id: { in: suspendus } }, data: { actif: false } });
+        try {
+          const entrees = await entreesJournal(f.cible.id);
+          const refus = await pendantChangement(f.cible.id, { role: 'SUPERADMIN' }, () => envoyer(methode, chemin(f.cible.id), jeton(f.admin), corps));
+          const absent = await envoyer(methode, chemin(randomUUID()), jeton(f.admin), corps);
+          assert.deepEqual([refus.status, refus.body], [404, { error: 'Utilisateur introuvable.' }], JSON.stringify(refus.body));
+          assert.deepEqual([refus.status, refus.body, refus.text], [absent.status, absent.body, absent.text], 'même réponse qu’un compte absent');
+          const relue = await prisma.user.findUniqueOrThrow({ where: { id: f.cible.id } });
+          assert.deepEqual([relue.role, relue.actif], ['SUPERADMIN', true], 'la cible reste super administratrice et active');
+          assert.equal(await entreesJournal(f.cible.id), entrees, 'aucune entrée de journal');
+        } finally {
+          await prisma.user.updateMany({ where: { id: { in: suspendus } }, data: { actif: true } });
+        }
+      });
+
       // Même relecture pour le type : une cible qui quitte l'administration pendant la requête ne
       // reçoit pas un « aussi commercial » orphelin.
       test('« aussi commercial » pendant que la cible quitte l’administration : refusé sous verrou', async () => {
@@ -31839,6 +31866,46 @@ if (!TEST_DATABASE_URL) {
       const [entree] = await prisma.journalAdministration.findMany({ where: { cibleId: technicien.id, action: 'SUPPRESSION' } });
       assert.equal(entree?.detail, `retiré du chantier « ${epsilon.nom} » (${epsilon.id}) comme responsable ; fiche intervenant « ${fiche.nom} » (${fiche.id}) déliée`);
       assert.equal((await prisma.intervenant.findUniqueOrThrow({ where: { id: fiche.id } })).userId, null);
+    });
+
+    // #286, lecture sous verrou (audit des droits et de la sécurité de #727, R1) : une réattribution concurrente d'un chantier du
+    // compte supprimé, validée pendant que la suppression attend la ligne de ce chantier, le soustrait à la suppression ; le
+    // journal ne nomme que les chantiers que la suppression retire. Mutant tué : la lecture des chantiers sans verrou
+    // (findMany suivi de updateMany, tête a594641), qui nommait aussi le chantier réattribué ailleurs.
+    test('#286 : un chantier réattribué ailleurs pendant la suppression du compte n’est pas nommé au journal de la suppression ; celui qu’elle retire l’est', async () => {
+      const compte = await nouveauCompte('retire-course', 'CONDUCTEUR_TRAVAUX');
+      const repreneur = await nouveauCompte('repreneur-course', 'CONDUCTEUR_TRAVAUX');
+      const creer = (nom) => prisma.chantier.create({ data: { nom: `TEST Comptes suivis ${nom} ${suffixe}`, client: 'TEST Comptes suivis', dateDebut: new Date('2026-09-01T00:00:00.000Z'), budgetGlobalVendu: 0, responsableId: compte.id } });
+      const reattribue = await creer('réattribué pendant la suppression');
+      const retire = await creer('retiré par la suppression');
+      let liberer, pret;
+      const attente = new Promise((resolve) => { liberer = resolve; });
+      const tenu = new Promise((resolve) => { pret = resolve; });
+      const reattribution = prisma.$transaction(async (tx) => {
+        await tx.chantier.update({ where: { id: reattribue.id }, data: { responsableId: repreneur.id } });
+        pret();
+        await attente;
+      }, { timeout: 15000 });
+      await tenu;
+      let suppression;
+      try {
+        suppression = appeler('DELETE /api/users/:id', compte.id, auth('AD')).then((reponse) => reponse);
+        let bloquee = false;
+        for (let essai = 0; essai < 200 && !bloquee; essai += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          bloquee = (await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"Chantier"%'`)[0].n > 0;
+        }
+        assert.ok(bloquee, 'la suppression attend la ligne du chantier en cours de réattribution');
+      } finally {
+        liberer();
+        await reattribution;
+      }
+      const res = await suppression;
+      assert.deepEqual([res.status, res.body], [200, { success: true }]);
+      const entrees = await prisma.journalAdministration.findMany({ where: { cibleId: compte.id, action: 'SUPPRESSION' } });
+      assert.deepEqual(entrees.map((e) => e.detail), [`retiré du chantier « ${retire.nom} » (${retire.id}) comme responsable`]);
+      const relus = Object.fromEntries((await prisma.chantier.findMany({ where: { id: { in: [reattribue.id, retire.id] } }, select: { id: true, responsableId: true } })).map((c) => [c.id, c.responsableId]));
+      assert.deepEqual(relus, { [reattribue.id]: repreneur.id, [retire.id]: null });
     });
 
     // #426, volet comptes (cadrage, périmètre 5 ; amendement N1). Avant le lot, POST /api/users et PATCH …/role sans corps

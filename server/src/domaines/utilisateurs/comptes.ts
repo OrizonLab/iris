@@ -313,10 +313,12 @@ export function enregistrerRoutesComptes(app: Express): void {
         if (!supprime) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         refuserCibleSuperAdminSousVerrou(req, supprime.role);
         if (await estDernierSuperAdminActif(tx, supprime)) throw erreurDernierSuperAdmin();
-        // Chantiers nommés au journal (#286) : lus après le verrou du compte, ils sont ceux que les mises à jour retirent
-        // (une affectation concurrente attend ce verrou par la clé étrangère).
-        const retiresResponsable = await tx.chantier.findMany({ where: { responsableId: id }, select: { id: true, nom: true }, orderBy: { id: 'asc' } });
-        const retiresCommercial = await tx.chantier.findMany({ where: { commercialId: id }, select: { id: true, nom: true }, orderBy: { id: 'asc' } });
+        // Chantiers nommés au journal (#286), verrouillés avant d'être retirés : ce sont exactement ceux que les mises à jour
+        // retirent. Une affectation concurrente au compte attend son verrou par la clé étrangère ; une réattribution
+        // concurrente qui le retire d'un chantier est attendue par ce FOR UPDATE, et le chantier, relu, n'est alors plus
+        // retenu (une simple lecture le nommerait sans que la suppression le retire).
+        const retiresResponsable = await tx.$queryRaw<Array<{ id: string; nom: string }>>(Prisma.sql`SELECT "id", "nom" FROM "Chantier" WHERE "responsableId" = ${id} ORDER BY "id" FOR UPDATE`);
+        const retiresCommercial = await tx.$queryRaw<Array<{ id: string; nom: string }>>(Prisma.sql`SELECT "id", "nom" FROM "Chantier" WHERE "commercialId" = ${id} ORDER BY "id" FOR UPDATE`);
         await tx.chantier.updateMany({ where: { responsableId: id }, data: { responsableId: null } });
         await tx.chantier.updateMany({ where: { commercialId: id }, data: { commercialId: null } });
         await tx.user.delete({ where: { id } });
@@ -430,8 +432,12 @@ export function enregistrerRoutesComptes(app: Express): void {
         // promotion attend ce verrou de ligne) : les types lus pour le garde et pour le journal sont
         // ceux du moment de l'écriture (#215). Plus aucun verrou n'est demandé ensuite.
         await verrouillerRetraitsComptes(tx);
-        const actuel = await tx.user.findFirst({ where: compteGere(paramId(req)), select: { responsableHierarchiqueId: true } });
+        const actuel = await tx.user.findFirst({ where: compteGere(paramId(req)), select: { responsableHierarchiqueId: true, role: true } });
         if (!actuel) return { statut: 404, erreur: 'Utilisateur introuvable.' };
+        // Un compte super administrateur répond comme un compte absent, et au même moment : avant tout verrou de ligne, pour que
+        // la durée de traitement ne le distingue pas d'un identifiant inexistant (audit de #727). Le garde est refait plus bas,
+        // sur le compte relu sous son verrou (#215).
+        if (cibleSuperAdminMasquee(req, actuel.role)) return { statut: 404, erreur: COMPTE_INTROUVABLE };
         const verrouilles = [...new Set([paramId(req), responsableId, actuel.responsableHierarchiqueId].filter((v): v is string => !!v))].sort();
         await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "User" WHERE "id" IN (${Prisma.join(verrouilles)}) ORDER BY "id" FOR UPDATE`);
         const target = await tx.user.findFirst({
