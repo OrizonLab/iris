@@ -10342,6 +10342,14 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 > requête inutile du repère quand on change d'origine après un choix : [#521](https://github.com/Noxia-Groupe/iris/issues/521) ;
 
+- **Section 2, « Suivis des issues ouvertes » (lots faits et prévus)** :
+
+> **Faits** : lot 1, devis et catalogue ([#726](https://github.com/OrizonLab/iris/pull/726)), et lot 2, comptes et droits ([#727](https://github.com/OrizonLab/iris/pull/727)), **implémentés**, non validés pour mise en service. **Prévus** : lot 3 règlements (en partie en attente des réponses de Nelson aux questions 1 et 2 du 30-11-2026, #154 et #156, section 3), lot 4 factures (messages et traçabilité), lot 5
+
+- **Section 2, « Suivis des issues ouvertes » (fin)** :
+
+> Aucun de ces lots prévus n'est cadré ni codé ; K-1b attend QK-01.
+
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
 *Archivé le 25-11-2026.* Passage de la section 1 de la passation (puce « Matrice de non-régression des droits, lot D1a »), déplacé sans changement de texte par la PR documentaire qui consigne #680, #682 et #681, pour alléger la passation (N6 de l'audit de #654) : il détaille des lots **implémentés** (tests seuls). Dans la passation, la puce garde l'état, la règle « un lot qui change ensuite volontairement un droit ou un écran met la référence concernée à jour dans sa propre PR », la décision du 04-11-2026 sur D2, les suivis et les renvois aux choix par défaut de la section 4. Renvois à l'historique pointant dans ce fichier (les liens `HISTORIQUE-DECISIONS.md#…` de l'original sont écrits `#…` ; ceux vers la passation, `ROADMAP-PASSATION.md#…`). Le texte commence juste après « sans rien corriger » et s'arrête avant « **Un lot qui change ensuite volontairement un droit ou un écran** ».
