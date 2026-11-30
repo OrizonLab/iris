@@ -32748,6 +32748,8 @@ if (!TEST_DATABASE_URL) {
   //    surplus ne va sur une facture que si les autres factures du règlement sont couvertes (choix par défaut de #155, jamais confirmé,
   //    question 2 du 30-11-2026 sans réponse : ce bloc ne la présume pas) ; les factures nommées par le refus sont la première en surplus
   //    et la première due dans l'ordre de l'envoi ; une part égale au reste dû n'est ni l'une ni l'autre.
+  //  - Depuis le lot « Tests de suivi #736 » (C1, cadrage du 30-11-2026) : le contrôle du total (reglements/routes.ts:71-72) sur des
+  //    centimes que le binaire ne représente pas, règlements admis (dernier test du bloc).
   // Routes de session réservées à l'administration (requireAdmin : super administrateur, administrateur, directeur), aucune en /api/v1.
   describe('Règlements : surplus annoncé, tests de minuit et de montants (#461 N2, #156 point 1) : montants cités par le refus « entièrement affecté » au caractère près, avant normalisation, égaux aux valeurs envoyées, sans écriture ; règle du surplus que l’écran reprend, factures nommées dans l’ordre de l’envoi', () => {
     const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
@@ -32903,6 +32905,121 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await soldes([f1, f2, f3, f4, f5]), [['REGLEE', 1.15, 0], ['EMISE', 48.85, 71.15], ['REGLEE', 120, 0], ['EMISE', 239.99, 0.01], ['EMISE', 0, 120]]);
       await refuse(() => regler(jeton('admin'), [[f2, '80.00'], [f5, '100.00']], '180.00'), 409, surplusRefuse(f2, f5), 'surplus mesuré au reste dû');
       assert.deepEqual(await soldes([f2, f5]), [['EMISE', 48.85, 71.15], ['EMISE', 0, 120]]);
+    });
+
+    // #736, C1 (vérification de l'audit des montants de #735 sur 777e730 ; cadrage du lot « Tests de suivi #736 », point 1, amendements N1
+    // et N2 du contrôle de cohérence de mode 1 ; troisième cas demandé par Claude Code le 30-11-2026). Complément de « Centimes exacts »
+    // (bloc « Contrats de maintenance cyclique », test « règlements : chaque refus laisse la base intacte » : 0,30 € réparti en 0,10 € et
+    // 0,20 €), dont les centimes tombent juste en binaire (0,1 × 100 = 10, 0,2 × 100 = 20, 0,3 × 100 = 30), si bien qu'une somme des parts
+    // sans arrondi l'admet aussi. Le contrôle « Le règlement doit être entièrement affecté » (reglements/routes.ts:71-72) compare des
+    // centimes arrondis (centimesEntiers, reglements/metier.ts:76, Math.round). Trois règlements sans surplus sur les deux mêmes factures du
+    // client, F1 (12,00 €) et F2 (120,00 €), aux centimes que le binaire ne représente pas :
+    //  - 1,15 € réparti en 1,10 € (F1) et 0,05 € (F2) : 1,10 × 100 + 0,05 × 100 = 115,00000000000001, et 1,15 × 100 = 114,99999999999999 ;
+    //  - 0,29 € réparti en 0,01 € (F1) et 0,28 € (F2) : 0,01 × 100 + 0,28 × 100 = 29,000000000000004, et 0,29 × 100 = 28,999999999999996 ;
+    //  - 70,01 € réparti en 70,00 € (F2) et 0,01 € (F1) : 0,01 × 100 + 70,00 × 100 = 7 001, et 70,01 × 100 = 7 001,000000000001, au-dessus
+    //    de l'entier quand 1,15 et 0,29 tombent juste en dessous.
+    // Lectures écartées, chacune refuserait au moins un des règlements en 400 (« entièrement affecté ») au lieu de 201 :
+    //  - par 1,15 € et, seul, par 0,29 € : centimes sans arrondi des deux côtés (115,00000000000001 ≠ 114,99999999999999 ;
+    //    29,000000000000004 ≠ 28,999999999999996) ; arrondi retiré des seules parts (115,00000000000001 ≠ 115 ; 29,000000000000004 ≠ 29) ;
+    //    arrondi retiré du seul montant (115 ≠ 114,99999999999999 ; 29 ≠ 28,999999999999996) ; somme comparée en euros
+    //    (1,1500000000000001 ≠ 1,15 ; 0,29000000000000004 ≠ 0,29) ; arrondi par défaut des deux côtés, Math.floor ou Math.trunc (110 + 5 = 115
+    //    ≠ 114 ; 1 + 28 = 29 ≠ 28) ; arrondi par excès des deux côtés, Math.ceil (111 + 5 = 116 ≠ 115 ; 1 + 29 = 30 ≠ 29 ; déjà refusée par
+    //    le premier test #461 N2, sur 70,01 €) ;
+    //  - par 70,01 € seulement : arrondi par excès du seul montant, parts arrondies (7 001 ≠ 7 002), que 1,15 € et 0,29 € admettent
+    //    (114,99999999999999 et 28,999999999999996 montent à l'entier juste, 115 et 29). 70,01 € écarte aussi les centimes sans arrondi des
+    //    deux côtés, l'arrondi retiré du seul montant et l'arrondi par excès des deux côtés, mais non les trois autres lectures.
+    // Soldes, en base et dans la liste, après chaque règlement : parts des deux premiers interverties entre F1 et F2 (F1 à 11,67 €, F2 à
+    // 118,89 € au lieu de 10,89 € et 119,67 €), ou un règlement non compté, donneraient d'autres restes dus ; parts du troisième interverties
+    // (70,00 € sur F1, qui ne doit plus que 10,89 €) : surplus refusé en 409.
+    // Routes réservées à l'administration (requireAdmin) : joué par l'administrateur, le directeur et le super administrateur, chacun sur
+    // ses deux factures ; le premier et le troisième règlement envoyés en texte, le second en nombres.
+    test('#736 C1 : règlements aux centimes que le binaire ne représente pas, sans surplus, sur deux factures du même client : 1,15 € réparti en 1,10 € et 0,05 €, 0,29 € réparti en 0,01 € et 0,28 €, puis 70,01 € réparti en 70,00 € et 0,01 €, admis (201) pour l’administrateur, le directeur et le super administrateur ; parts, montant, reste dû et journal exacts en base (complément de « Centimes exacts »)', async () => {
+      // Témoins : sans arrondi, les centimes ne tombent pas juste ; sans quoi ce test ne prouverait rien.
+      assert.notEqual(1.1 * 100 + 0.05 * 100, 1.15 * 100, '1,10 + 0,05 : 115,00000000000001 et 114,99999999999999');
+      assert.notEqual(0.01 * 100 + 0.28 * 100, 0.29 * 100, '0,01 + 0,28 : 29,000000000000004 et 28,999999999999996');
+      assert.notEqual(0.01 * 100 + 70 * 100, 70.01 * 100, '0,01 + 70,00 : 7 001 et 7 001,000000000001');
+      const retenue = (euros) => Math.round(Number(euros) * 100);
+      const brut = (euros) => Number(euros) * 100;
+      const parDefaut = (euros) => Math.floor(Number(euros) * 100);
+      const parExces = (euros) => Math.ceil(Number(euros) * 100);
+      // Lecture : [centimes d'une part, centimes du montant reçu].
+      const LECTURES = {
+        'sans arrondi des deux côtés': [brut, brut],
+        'arrondi retiré des seules parts': [brut, retenue],
+        'arrondi retiré du seul montant': [retenue, brut],
+        'somme comparée en euros': [(euros) => Number(euros), (euros) => Number(euros)],
+        'arrondi par défaut des deux côtés (Math.floor, Math.trunc)': [parDefaut, parDefaut],
+        'arrondi par excès des deux côtés (Math.ceil)': [parExces, parExces],
+        'arrondi par excès du seul montant (Math.ceil)': [retenue, parExces],
+      };
+      // Cas : montant reçu, parts, lectures que le cas admet ; il écarte toutes les autres.
+      const CAS = [
+        ['1.15', ['1.10', '0.05'], ['arrondi par excès du seul montant (Math.ceil)']],
+        ['0.29', ['0.01', '0.28'], ['arrondi par excès du seul montant (Math.ceil)']],
+        ['70.01', ['0.01', '70.00'], ['arrondi retiré des seules parts', 'somme comparée en euros', 'arrondi par défaut des deux côtés (Math.floor, Math.trunc)']],
+      ];
+      for (const [montant, parts, admises] of CAS) {
+        assert.equal(parts.reduce((somme, part) => somme + retenue(part), 0), retenue(montant), `${montant} : centimes arrondis, lecture retenue`);
+        for (const [lecture, [centimesPart, centimesMontant]] of Object.entries(LECTURES)) {
+          const ecartee = parts.reduce((somme, part) => somme + centimesPart(part), 0) !== centimesMontant(montant);
+          assert.equal(ecartee, !admises.includes(lecture), `${montant} : ${lecture}, ${admises.includes(lecture) ? 'admise par ce cas' : 'écartée par ce cas'}`);
+        }
+      }
+      for (const lecture of Object.keys(LECTURES)) assert.ok(CAS.some(([, , admises]) => !admises.includes(lecture)), `${lecture} : écartée par au moins un cas`);
+
+      // Lu en base : règlement (client, montant en texte, statut, auteur) et ses parts, triées ; reste dû par la fonction SQL reste_du_facture.
+      const reglementEnBase = async (id) => {
+        const [lu] = await prisma.$queryRaw`SELECT "clientId", "montant"::text AS "montant", "statut"::text AS "statut", "createdById" FROM "Reglement" WHERE "id" = ${id}`;
+        const parts = await prisma.$queryRaw`SELECT "factureId", "montant"::text AS "montant" FROM "AffectationReglement" WHERE "reglementId" = ${id}`;
+        return [lu, parts.map((part) => [part.factureId, part.montant]).sort()];
+      };
+      const restesEnBase = async (factures) => {
+        const restes = [];
+        for (const facture of factures) restes.push((await prisma.$queryRaw`SELECT reste_du_facture(${facture.id})::text AS "reste"`)[0].reste);
+        return restes;
+      };
+      const journalReglements = async (facture) => (await prisma.journalFacture.findMany({ where: { factureId: facture.id, action: { in: ['REGLEMENT_AFFECTE', 'REGLEMENT'] } }, select: { action: true, acteurId: true, detail: true } }))
+        .map((entree) => [entree.action, entree.acteurId, entree.detail]).sort();
+      // « Règlement <id> du <JJ-MM-AAAA> (virement) : <part> affectés ; reste dû <reste> » (reglements/routes.ts, REGLEMENT_AFFECTE).
+      const ligne = (reglement, part, reste) => `Règlement ${reglement.id} du ${reglement.dateReglement.slice(0, 10).split('-').reverse().join('-')} (virement) : ${part} affectés ; reste dû ${reste}`;
+      const idSecours = (await prisma.user.findUniqueOrThrow({ where: { email: process.env.BREAK_GLASS_EMAIL }, select: { id: true } })).id;
+
+      for (const [quoi, auth, auteurId] of [['administrateur', jeton('admin'), comptes.admin.id], ['directeur', jeton('directeur'), comptes.directeur.id], ['super administrateur', sa, idSecours]]) {
+        const f1 = await factureEmise(`#736 C1 ${quoi} F1`, 10);
+        const f2 = await factureEmise(`#736 C1 ${quoi} F2`, 100);
+        assert.deepEqual([f1.totalTtc, f2.totalTtc], [12, 120], quoi);
+
+        // 1,15 € = 1,10 € (F1) + 0,05 € (F2), en texte.
+        const premier = await ok(regler(auth, [[f1, '1.10'], [f2, '0.05']], '1.15'), 201);
+        assert.deepEqual([premier.montant, premier.statut, premier.affectations.map((a) => [a.facture.id, a.montant]).sort()], [1.15, 'ENREGISTRE', [[f1.id, 1.1], [f2.id, 0.05]].sort()], `${quoi}, 1,15 € : réponse`);
+        assert.deepEqual(await reglementEnBase(premier.id), [{ clientId: client.id, montant: '1.15', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '1.10'], [f2.id, '0.05']].sort()], `${quoi}, 1,15 € : en base`);
+        assert.deepEqual(await soldes([f1, f2]), [['EMISE', 1.1, 10.9], ['EMISE', 0.05, 119.95]], `${quoi}, 1,15 € : soldes de la liste`);
+        assert.deepEqual(await restesEnBase([f1, f2]), ['10.90', '119.95'], `${quoi}, 1,15 € : reste dû en base`);
+
+        // 0,29 € = 0,01 € (F1) + 0,28 € (F2), en nombres.
+        const second = await ok(regler(auth, [[f1, 0.01], [f2, 0.28]], 0.29), 201);
+        assert.deepEqual([second.montant, second.statut, second.affectations.map((a) => [a.facture.id, a.montant]).sort()], [0.29, 'ENREGISTRE', [[f1.id, 0.01], [f2.id, 0.28]].sort()], `${quoi}, 0,29 € : réponse`);
+        assert.deepEqual(await reglementEnBase(second.id), [{ clientId: client.id, montant: '0.29', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '0.01'], [f2.id, '0.28']].sort()], `${quoi}, 0,29 € : en base`);
+        assert.deepEqual(await soldes([f1, f2]), [['EMISE', 1.11, 10.89], ['EMISE', 0.33, 119.67]], `${quoi}, 0,29 € : soldes de la liste`);
+        assert.deepEqual(await restesEnBase([f1, f2]), ['10.89', '119.67'], `${quoi}, 0,29 € : reste dû en base`);
+
+        // 70,01 € = 0,01 € (F1) + 70,00 € (F2), en texte.
+        const troisieme = await ok(regler(auth, [[f1, '0.01'], [f2, '70.00']], '70.01'), 201);
+        assert.deepEqual([troisieme.montant, troisieme.statut, troisieme.affectations.map((a) => [a.facture.id, a.montant]).sort()], [70.01, 'ENREGISTRE', [[f1.id, 0.01], [f2.id, 70]].sort()], `${quoi}, 70,01 € : réponse`);
+        assert.deepEqual(await reglementEnBase(troisieme.id), [{ clientId: client.id, montant: '70.01', statut: 'ENREGISTRE', createdById: auteurId }, [[f1.id, '0.01'], [f2.id, '70.00']].sort()], `${quoi}, 70,01 € : en base`);
+        assert.deepEqual(await soldes([f1, f2]), [['EMISE', 1.12, 10.88], ['EMISE', 70.33, 49.67]], `${quoi}, 70,01 € : soldes de la liste`);
+        assert.deepEqual(await restesEnBase([f1, f2]), ['10.88', '49.67'], `${quoi}, 70,01 € : reste dû en base`);
+
+        // Journal des factures : une ligne par part, au nom du compte, reste dû exact ; aucune facture passée « réglée ».
+        assert.deepEqual(await journalReglements(f1), [
+          ['REGLEMENT_AFFECTE', auteurId, ligne(premier, '1,10 €', '10,90 €')], ['REGLEMENT_AFFECTE', auteurId, ligne(second, '0,01 €', '10,89 €')],
+          ['REGLEMENT_AFFECTE', auteurId, ligne(troisieme, '0,01 €', '10,88 €')],
+        ].sort(), `${quoi} : journal de F1`);
+        assert.deepEqual(await journalReglements(f2), [
+          ['REGLEMENT_AFFECTE', auteurId, ligne(premier, '0,05 €', '119,95 €')], ['REGLEMENT_AFFECTE', auteurId, ligne(second, '0,28 €', '119,67 €')],
+          ['REGLEMENT_AFFECTE', auteurId, ligne(troisieme, '70,00 €', '49,67 €')],
+        ].sort(), `${quoi} : journal de F2`);
+      }
     });
   });
 }

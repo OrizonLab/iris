@@ -74,7 +74,7 @@ import {
   comparerAvecReference, empreinteBase, enParallele, formaterReponse, lireReference, normaliserTexte, tablesChangees, tablesDeLaBase, trier,
 } from './matrice-droits/outils.mjs';
 import { COMPTES_JOUES, COMPTE_SYSTEME_ID, TYPES_DE_COMPTE, creerComptes } from './matrice-droits/comptes.mjs';
-import { FAMILLES, INEXISTANT, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
+import { FAMILLES, INEXISTANT, attenteAvantMinuit, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
 import { ROUTES_SESSION } from './matrice-droits/routes.mjs';
 import { MONTANTS_MASQUES, MONTANTS_MIS_A_ZERO, TYPES_MONTANTS } from './matrice-droits/montants-masques.mjs';
 import {
@@ -119,6 +119,11 @@ const isoDe = (jour) => jour.split('-').reverse().join('-');
 // « la veille » ne serait plus le jour des saisies, et la période demandée pourrait ne plus les contenir (un lundi, un premier du
 // mois). Les valeurs sont les mêmes hors passage de minuit : la référence ne change pas.
 let instantDuJeu = null;
+// #736 (T2) : GET /api/interventions/journee n'a pas de paramètre daté : elle répond selon le jour du serveur. Le jeu de données
+// n'est construit qu'à plus de cinq minutes du minuit de la société (attenteAvantMinuit ; même marge que MARGE_AVANT_MINUIT_MS de
+// matrice-droits-donnees.test.mjs, D1a-3), durée très supérieure à celle du fichier (environ 63 s en CI, série de 777e730 ; 33 à 40 s
+// en local).
+const MARGE_AVANT_MINUIT_MS = 300_000;
 const jourDuJeu = (jours) => {
   assert.ok(instantDuJeu, 'jeu de données non construit : ses jours ne sont pas connus');
   return jourSociete(jours, undefined, instantDuJeu);
@@ -608,6 +613,11 @@ if (!TEST_DATABASE_URL) {
         },
       });
       comptes = crees.comptes;
+      // Même garde que D1a-3 (#700, #736 T2) : GET /api/interventions/journee répond selon le jour du serveur ; lue sans droit puis avec
+      // chaque droit, à quelques secondes d'écart, elle donnerait un faux gain si minuit passait entre les deux. Le fichier se déroule
+      // dans un jour.
+      const attente = attenteAvantMinuit(MARGE_AVANT_MINUIT_MS);
+      if (attente) await new Promise((suite) => setTimeout(suite, attente + 1_000));
       instantDuJeu = (await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees })).instantDuJeu;
 
       // Droits joués : les scopes relus à l'exécution, l'accès financier, la case « droit devis ».
