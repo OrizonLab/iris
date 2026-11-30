@@ -5,7 +5,7 @@ import CatalogueMainOeuvre from '../components/CatalogueMainOeuvre';
 import type { MainOeuvre } from '../lib/mainOeuvre';
 import { fmtMontantDocument, fmtPourcentage } from '../lib/formats';
 import { MOTIF_PRIX_DEVIS, MOTIF_TVA_DEVIS, TITRE_PRIX_DEVIS, TITRE_TVA_DEVIS } from '../lib/catalogueDevis';
-import { MOTIF_STOCK, TITRE_STOCK } from '../lib/saisiesDecimales';
+import { MOTIF_MINUTES_ENTIERES, MOTIF_STOCK, TITRE_MINUTES_ENTIERES, TITRE_STOCK } from '../lib/saisiesDecimales';
 
 /**
  * Catalogue natif Iris : prestations, articles et équipements.
@@ -128,13 +128,13 @@ const Catalogue = () => {
 
   // Un champ décimal (`motif` donné) est en texte, `inputMode="decimal"`, et non `type="number"`, qu'un navigateur
   // réglé dans une autre langue lit autrement (« 18,75 » y devenait 1875, #394) ; le serveur lit la virgule.
-  const champ = (cle: keyof typeof ficheVide, libelle: string, type = 'text', requis = false, motif?: { pattern: string; title: string }) => (
+  const champ = (cle: keyof typeof ficheVide, libelle: string, type = 'text', requis = false, motif?: { pattern: string; title: string; inputMode?: 'decimal' | 'numeric' }) => (
     <div className="form-group">
       <label className="form-label" htmlFor={`catalogue-${cle}`}>{libelle}</label>
       <input
         id={`catalogue-${cle}`}
         type={motif ? 'text' : type}
-        inputMode={motif ? 'decimal' : undefined}
+        inputMode={motif ? motif.inputMode ?? 'decimal' : undefined}
         pattern={motif?.pattern}
         title={motif?.title}
         required={requis}
@@ -204,7 +204,7 @@ const Catalogue = () => {
             {champ('tauxTva', 'TVA (%)', 'text', true, { pattern: MOTIF_TVA_DEVIS, title: TITRE_TVA_DEVIS })}
             {famille === 'equipements' && champ('fabricant', 'Fabricant')}
             {famille !== 'equipements' && champ('unite', 'Unité')}
-            {famille === 'prestations' && champ('dureeIndicativeMin', 'Durée indicative (min)', 'number')}
+            {famille === 'prestations' && champ('dureeIndicativeMin', 'Durée indicative (min)', 'text', false, { pattern: MOTIF_MINUTES_ENTIERES, title: TITRE_MINUTES_ENTIERES, inputMode: 'numeric' })}
             {/* Facultatif dans les trois familles : repris comme prix d'achat prévu d'une ligne de devis. */}
             {champ('prixAchatHt', "Prix d'achat HT (€, facultatif)", 'text', false, MOTIF_SAISIE_PRIX)}
             {famille === 'articles' && champ('stockActuel', 'Stock actuel', 'text', false, { pattern: MOTIF_STOCK, title: TITRE_STOCK })}

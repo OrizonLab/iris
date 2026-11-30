@@ -25167,9 +25167,14 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([depasse.sourceMateriel, depasse.coutMaterielAttendu], ['DEVIS', 250], 'un poste n’est jamais estimé sous le réel');
       // Le conducteur, titulaire du chantier, reçoit sa rentabilité : il lit le coût prévu, sans lire les prix d'achat
       // prévus du devis (réponse de Nelson du 30-10-2026, « Ouvrir la lecture »).
+      // #372 N6 (lot « Devis et catalogue : saisies entières et calculs prévisionnels », cadrage du 30-11-2026, point 5) :
+      // l'assertion sur la marge estimée du conducteur ne dépend plus d'une condition ; la condition (rentabilité du conducteur,
+      // réglage par défaut) est vérifiée d'abord, et une marge estimée absente fait échouer le test au lieu de le laisser vide.
+      assert.equal((await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).rentabiliteConducteur, true, 'réglage par défaut : le conducteur titulaire reçoit la rentabilité');
       const conducteur = await lireChantier(chantier.id, jeton('conducteur'));
       assert.equal(conducteur.coutMaterielPrevu, 194.53);
-      if (conducteur.metrics?.estimation) assert.equal(conducteur.metrics.estimation.sourceMateriel, 'DEVIS');
+      assert.ok(conducteur.metrics?.estimation, 'le conducteur titulaire reçoit la marge estimée');
+      assert.deepEqual([conducteur.metrics.estimation.sourceMateriel, conducteur.metrics.estimation.coutMaterielAttendu], ['DEVIS', 250], 'coût prévu au devis, jamais estimé sous le réel');
       const liste = await request(app).get('/api/chantiers').set(jeton('conducteur'));
       assert.equal(liste.status, 200, JSON.stringify(liste.body));
       assert.equal(liste.body.find((c) => c.id === chantier.id).coutMaterielPrevu, 194.53, 'liste : lu par le conducteur titulaire');
@@ -31451,6 +31456,192 @@ if (!TEST_DATABASE_URL) {
       const sansSession = await request(app).get(`/api/chantiers/${affaires.A.chantier.id}/journal-saisies`);
       assert.deepEqual([sansSession.status, sansSession.body], [401, { error: 'Authentification requise' }]);
       assert.equal(await empreinte(), avant, 'un refus n’écrit rien');
+    });
+  });
+
+  // Lot « Devis et catalogue : saisies entières et calculs prévisionnels » (suivis #659, #372, #693, #378 ; cadrage du 30-11-2026,
+  // point 2, et ses amendements C2 et N6 du contrôle de cohérence de mode 1 ; règle 2 de la méthode, montants, classés C).
+  // #372 N1 : un devis dont les prix d'achat prévus totalisent plus que ce que porte la colonne Chantier.coutMaterielPrevu
+  // (Decimal(12, 2), soit PLAFOND_MONTANT, 9 999 999 999,99 €) se signe ; sa conversion en chantier répondait 500 sans rien
+  // créer. Elle est refusée par un message métier (400 « Coût d’achat prévu du devis hors des limites acceptées : le chantier ne
+  // peut pas le porter. »), sans rien écrire ; la borne elle-même est admise et enregistrée exactement. Choix par défaut du
+  // cadrage, à confirmer : la borne est PLAFOND_MONTANT, celle des montants des pièces. Le coût d'achat prévu reste la somme des
+  // lignes à leur prix d'achat prévu × quantité, chacune arrondie au centime (point 15 de la nuit du 26 au 27-10-2026 ; réponses
+  // « Zéro » et « Ajouté au coût prévu » du 30-10-2026), règle inchangée que les valeurs ci-dessous font jouer à la borne.
+  // Chaque refus : statut et corps exacts ; ni chantier, ni DevisConversion, ni entrée au journal (JournalSaisieChantier, où
+  // s'inscrit le rattachement de l'intervention déjà issue du devis) ; devis, lignes, signature et interventions relus identiques
+  // (`updatedAt` compris). L'empreinte porte sur tout ce qui touche au client du bloc : les fichiers de tests tournent en parallèle
+  // sur la même base, une empreinte globale compterait leurs écritures.
+  describe('Conversion d’un devis en chantier : coût d’achat prévu de 9 999 999 999,99 € admis et enregistré exactement, 0,01 € de plus refusé (400, message métier) sans chantier, sans conversion ni journal, pour chaque compte qui convertit et par clé d’intégration (#372 N1)', () => {
+    const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+    const REFUS = 'Coût d’achat prévu du devis hors des limites acceptées : le chantier ne peut pas le porter.';
+    let sa = {};
+    const comptes = {};
+    const cles = {};
+    let client = null;
+    const jeton = (cle) => ({ Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    const envoyer = (methode, chemin, auth, corps) => request(app)[methode](chemin).set(auth).send(corps);
+    const fourniture = (designation, quantite, prixUnitaireHt, prixAchatUnitaireHt) => ({ designation, nature: 'FOURNITURE', quantite, prixUnitaireHt, tauxTva: 20, ...(prixAchatUnitaireHt === undefined ? {} : { prixAchatUnitaireHt }) });
+    // Pose sans prix d'achat : 2 × 45,00 € = 90,00 € de main-d'œuvre vendue, 2 h vendues (une heure par unité, sans minutes prévues).
+    const pose = { designation: 'TEST Pose plafond', nature: 'MAIN_OEUVRE', quantite: '2', prixUnitaireHt: '45', tauxTva: 20 };
+    // Deux demi-cosses à 0,01 € d'achat : 0,5 × 0,01 € = 0,005 €, arrondi au centime supérieur, 0,01 € chacune ; 5,00 € vendus chacune.
+    const demiCosses = [fourniture('TEST Cosse plafond A', '0.5', '10', '0.01'), fourniture('TEST Cosse plafond B', '0.5', '10', '0.01')];
+    const devisSigne = async (objet, lignes) => {
+      const cree = await envoyer('post', '/api/devis', sa, { clientId: client.id, objet: `TEST Plafond coût prévu ${objet} ${suffixe}`, lignes });
+      assert.equal(cree.status, 201, JSON.stringify(cree.body));
+      const signature = await envoyer('post', `/api/devis/${cree.body.id}/signature`, sa, { signataire: 'TEST Signataire plafond', confirme: true });
+      assert.equal(signature.status, 201, JSON.stringify(signature.body));
+      return cree.body;
+    };
+    const convertir = (devisId, auth, porte = '/api', cible = 'CHANTIER') => envoyer('post', `${porte}/devis/${devisId}/convertir`, auth, { cible });
+    const interventionDuDevis = async (devisId) => {
+      const res = await convertir(devisId, sa, '/api', 'INTERVENTION');
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      return res.body;
+    };
+    // Ce que la conversion écrirait, sur le client du bloc : devis (lignes et signature), chantiers, interventions, conversions et
+    // journal des chantiers et des interventions, sérialisés tels que la base les garde.
+    const empreinte = async () => {
+      const devis = await prisma.devis.findMany({ where: { clientId: client.id }, include: { lignes: { orderBy: { ordre: 'asc' } }, signature: true }, orderBy: [{ numero: 'asc' }, { version: 'asc' }] });
+      const chantiers = await prisma.chantier.findMany({ where: { OR: [{ clientId: client.id }, { numeroDevis: { in: devis.map((d) => d.numero) } }] }, orderBy: { id: 'asc' } });
+      const interventions = await prisma.intervention.findMany({ where: { clientId: client.id }, orderBy: { id: 'asc' } });
+      const conversions = await prisma.devisConversion.findMany({ where: { devisId: { in: devis.map((d) => d.id) } }, orderBy: { id: 'asc' } });
+      const journal = await prisma.journalSaisieChantier.findMany({ where: { OR: [{ chantierId: { in: chantiers.map((c) => c.id) } }, { interventionId: { in: interventions.map((i) => i.id) } }, { cibleId: { in: [...chantiers, ...interventions].map((x) => x.id) } }] }, orderBy: { id: 'asc' } });
+      return JSON.stringify({ devis, chantiers, interventions, conversions, journal });
+    };
+    // Un refus : statut (et corps, pour le refus du plafond) exacts, aucune écriture.
+    const refuse = async (devis, auth, quoi, { porte = '/api', statut = 400, corps = { error: REFUS } } = {}) => {
+      const avant = await empreinte();
+      const res = await convertir(devis.id, auth, porte);
+      assert.equal(res.status, statut, `${quoi} : ${res.status} ${JSON.stringify(res.body)}`);
+      if (corps) assert.deepEqual(res.body, corps, quoi);
+      assert.equal(await empreinte(), avant, `${quoi} : rien n’est écrit`);
+      assert.equal(await prisma.chantier.count({ where: { numeroDevis: devis.numero } }), 0, `${quoi} : aucun chantier`);
+      assert.equal(await prisma.devisConversion.count({ where: { devisId: devis.id, cibleType: 'CHANTIER' } }), 0, `${quoi} : aucune conversion en chantier`);
+      return res;
+    };
+    const chantierEnBase = async (id) => {
+      const c = await prisma.chantier.findUniqueOrThrow({ where: { id } });
+      return [c.coutMaterielPrevu?.toString() ?? null, c.budgetGlobalVendu.toString(), c.budgetMaterielVendu.toString(), c.budgetMainOeuvreVendu.toString(), c.heuresVendues.toString()];
+    };
+    const journalDe = (interventionId) => prisma.journalSaisieChantier.findMany({ where: { interventionId }, orderBy: { createdAt: 'asc' }, select: { action: true } });
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200);
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      // Les sept types de compte qui portent devis:write par défaut (droits/permissions.ts), puis trois qui ne le portent pas.
+      for (const [cle, role] of [
+        ['admin', 'ADMIN'], ['directeur', 'DIRECTEUR'], ['commercial', 'COMMERCIAL'], ['assistanteCommerciale', 'ASSISTANTE_COMMERCIALE'], ['comptable', 'COMPTABLE'],
+        ['directeurCommercial', 'DIRECTEUR_COMMERCIAL'], ['assistanteTechnique', 'ASSISTANTE_TECHNIQUE'],
+        ['conducteur', 'CONDUCTEUR_TRAVAUX'], ['technicien', 'TECHNICIEN'], ['responsable', 'RESPONSABLE'],
+      ]) {
+        const email = `plafond-cout-prevu.${cle.toLowerCase()}@iris.test`;
+        comptes[cle] = await prisma.user.upsert({ where: { email }, update: { role, actif: true, permissions: [] }, create: { email, name: `TEST Plafond coût prévu ${cle}`, role } });
+      }
+      const cree = await envoyer('post', '/api/clients', sa, { raisonSociale: `TEST Client plafond coût prévu ${suffixe}`, siren: await sirenLibre() });
+      assert.equal(cree.status, 201, JSON.stringify(cree.body));
+      client = cree.body;
+      const site = await envoyer('post', `/api/clients/${client.id}/sites`, sa, { nom: 'TEST Facturation plafond', adresse: '9 rue du Plafond', codePostal: '14000', ville: 'Caen', estSiteFacturation: true });
+      assert.equal(site.status, 201, JSON.stringify(site.body));
+      for (const [code, scopes] of [['ecriture', ['devis:write']], ['lecture', ['devis:read']]]) {
+        const cle = await envoyer('post', '/api/admin/api-keys', sa, { nom: `TEST Plafond coût prévu ${code} ${suffixe}`, scopes });
+        assert.equal(cle.status, 201, JSON.stringify(cle.body));
+        cles[code] = { Authorization: `Bearer ${cle.body.apiKey}` };
+      }
+    });
+
+    // Borne admise (cadrage, C2) : 9 999 999 999,97 € + 2 × (0,5 × 0,01 €), chaque demi-ligne arrondie à 0,01 € : coût d'achat
+    // prévu 9 999 999 999,99 €, enregistré tel quel. Lectures écartées : la borne refusée (« ≥ » au lieu de « > », ou le plafond
+    // de la colonne des heures vendues, 99 999 999,99, appliqué au coût) ; l'arrondi unique de la somme exacte (9 999 999 999,98 €) ;
+    // la troncature de chaque ligne (9 999 999 999,97 €). Matériel vendu 110,00 € (100 + 5 + 5), main-d'œuvre vendue 90,00 €,
+    // 2 h vendues, 200,00 € vendus. Le devis a déjà créé son intervention : le chantier la rattache et l'inscrit au journal, ce que
+    // le refus du test suivant ne fait pas.
+    test('borne admise : 9 999 999 999,97 € + 2 × (0,5 × 0,01 €), lignes arrondies au centime, font 9 999 999 999,99 € ; converti par le super administrateur, chantier enregistré à 9 999 999 999,99 € exactement, budgets et heures exacts, intervention du devis rattachée et journalisée', async () => {
+      const devis = await devisSigne('borne admise', [fourniture('TEST Centrale plafond', '1', '100', '9999999999.97'), ...demiCosses, pose]);
+      const intervention = await interventionDuDevis(devis.id);
+      const journalAvant = await journalDe(intervention.id);
+      const res = await convertir(devis.id, sa);
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      assert.deepEqual([res.body.coutMaterielPrevu, res.body.budgetGlobalVendu, res.body.budgetMaterielVendu, res.body.budgetMainOeuvreVendu, res.body.heuresVendues], [9999999999.99, 200, 110, 90, 2], 'réponse lue par le super administrateur');
+      assert.deepEqual(await chantierEnBase(res.body.id), ['9999999999.99', '200', '110', '90', '2'], 'chantier relu en base, décimaux exacts');
+      const conversions = await prisma.devisConversion.findMany({ where: { devisId: devis.id }, orderBy: { rang: 'asc' }, select: { cibleType: true, cibleId: true, rang: true } });
+      assert.deepEqual(conversions, [{ cibleType: 'INTERVENTION', cibleId: intervention.id, rang: 1 }, { cibleType: 'CHANTIER', cibleId: res.body.id, rang: 2 }]);
+      assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: intervention.id } })).chantierId, res.body.id, 'intervention du devis rattachée au chantier');
+      assert.deepEqual(await journalDe(intervention.id), [...journalAvant, { action: 'RATTACHEMENT_CHANTIER' }], 'rattachement inscrit au journal');
+    });
+
+    // Refus à 0,01 € de plus (cadrage, C2 et N6), au centime arrondi de chaque ligne : 9 999 999 999,98 € + 2 × (0,5 × 0,01 €) font
+    // 10 000 000 000,00 €, chaque ligne restant sous la borne. Lectures écartées : l'arrondi unique de la somme exacte
+    // (9 999 999 999,985 €, arrondi à 9 999 999 999,99 € : 201) ; le plafond comparé à la somme exacte avant l'arrondi des lignes,
+    // ou ligne par ligne (admis, puis refusé par la base : 500, code d'avant le lot) ; un 409 ou un autre message.
+    test('refus à 0,01 € de plus : 9 999 999 999,98 € + 2 × (0,5 × 0,01 €), lignes arrondies au centime, font 10 000 000 000,00 € ; 400 au message métier, ni chantier, ni conversion, ni rattachement de l’intervention du devis, ni entrée au journal', async () => {
+      const devis = await devisSigne('refus arrondi', [fourniture('TEST Centrale plafond', '1', '100', '9999999999.98'), ...demiCosses, pose]);
+      const intervention = await interventionDuDevis(devis.id);
+      const journalAvant = await journalDe(intervention.id);
+      await refuse(devis, sa, 'super administrateur');
+      assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: intervention.id } })).chantierId, null, 'intervention non rattachée');
+      assert.deepEqual(await journalDe(intervention.id), journalAvant, 'aucune entrée au journal');
+      assert.equal(journalAvant.some((e) => e.action === 'RATTACHEMENT_CHANTIER'), false);
+      assert.deepEqual(await prisma.devisConversion.findMany({ where: { devisId: devis.id }, select: { cibleType: true, rang: true } }), [{ cibleType: 'INTERVENTION', rang: 1 }], 'seule la conversion en intervention demeure');
+      assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: devis.id } })).statut, 'ACCEPTE', 'devis toujours accepté, convertible une fois corrigé par révision');
+    });
+
+    // Droits (cadrage : « Aucun droit changé ») : chaque type de compte qui convertit (devis:write) reçoit le même refus sur le
+    // même devis, qu'aucun essai n'a modifié, et la clé devis:write sur /api/v1 aussi. Devis : 9 999 999 999,99 € + 0,01 €, chaque
+    // ligne sous la borne (lecture écartée : un plafond par ligne). Un compte sans devis:write, une clé sans ce scope et une requête
+    // sans session sont refusés avant tout calcul (403, 403, 401), sans rien écrire non plus.
+    test('refus pour chaque compte qui convertit et par clé devis:write : 9 999 999 999,99 € + 0,01 €, même 400 au même message, rien n’est écrit ; sans le droit devis, 403 ou 401, rien n’est écrit', async () => {
+      const devis = await devisSigne('refus par compte', [fourniture('TEST Centrale plafond', '1', '100', '9999999999.99'), fourniture('TEST Embout plafond', '1', '1', '0.01')]);
+      await refuse(devis, sa, 'super administrateur');
+      for (const cle of ['admin', 'directeur', 'commercial', 'assistanteCommerciale', 'comptable', 'directeurCommercial', 'assistanteTechnique']) await refuse(devis, jeton(cle), cle);
+      await refuse(devis, cles.ecriture, 'clé devis:write', { porte: '/api/v1' });
+      for (const cle of ['conducteur', 'technicien', 'responsable']) await refuse(devis, jeton(cle), `${cle} (sans devis:write)`, { statut: 403, corps: null });
+      await refuse(devis, cles.lecture, 'clé devis:read', { porte: '/api/v1', statut: 403, corps: null });
+      await refuse(devis, {}, 'sans session', { statut: 401, corps: null });
+      await refuse(devis, cles.ecriture, 'clé devis:write sur la porte des sessions', { statut: 401, corps: null });
+    });
+
+    // Clé d'intégration (route mixte, devis:write) : la borne est admise et enregistrée exactement ; la réponse masque le coût
+    // prévu à une clé sans finances:read (règle inchangée, voitPrixAchatDevis). Lecture écartée : « ≥ » (refus de la borne).
+    test('borne admise par clé d’intégration devis:write : une ligne à 9 999 999 999,99 € d’achat, chantier enregistré à 9 999 999 999,99 €, coût prévu masqué dans la réponse', async () => {
+      const devis = await devisSigne('borne par clé', [fourniture('TEST Centrale plafond', '1', '100', '9999999999.99')]);
+      const res = await convertir(devis.id, cles.ecriture, '/api/v1');
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      assert.equal(res.body.coutMaterielPrevu, null, 'masqué à une clé sans finances:read');
+      assert.deepEqual(await chantierEnBase(res.body.id), ['9999999999.99', '100', '100', '0', '0']);
+      assert.deepEqual(await prisma.devisConversion.findMany({ where: { devisId: devis.id }, select: { cibleType: true, cibleId: true, rang: true } }), [{ cibleType: 'CHANTIER', cibleId: res.body.id, rang: 1 }]);
+    });
+
+    // Copie figée (révision) : une révision reprend les lignes du devis signé à l'identique, prix d'achat prévus compris ; signée
+    // sans correction, sa conversion est refusée de même. La révision suivante, corrigée de 0,01 € sur la grande ligne, se convertit
+    // à la borne. Lectures écartées : une révision qui perdrait les prix d'achat (coût 0 €, converti) ; un refus définitif du dossier.
+    test('copie figée : la révision d’un devis refusé reprend ses prix d’achat prévus et reste refusée ; la révision corrigée de 0,01 € se convertit à 9 999 999 999,99 €', async () => {
+      const lignes = [fourniture('TEST Centrale plafond', '1', '100', '9999999999.99'), fourniture('TEST Embout plafond', '1', '1', '0.01')];
+      const v1 = await devisSigne('révision', lignes);
+      await refuse(v1, sa, 'version 1');
+      const reviser = async (devis) => {
+        const res = await envoyer('post', `/api/devis/${devis.id}/revisions`, sa, {});
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        return res.body;
+      };
+      const signer = async (devis) => assert.equal((await envoyer('post', `/api/devis/${devis.id}/signature`, sa, { signataire: 'TEST Signataire plafond', confirme: true })).status, 201);
+      const prixAchatEnBase = async (devis) => (await prisma.devisLigne.findMany({ where: { devisId: devis.id }, orderBy: { ordre: 'asc' } })).map((l) => l.prixAchatUnitaireHt?.toString() ?? null);
+      const v2 = await reviser(v1);
+      assert.deepEqual(await prixAchatEnBase(v2), ['9999999999.99', '0.01'], 'révision : prix d’achat prévus repris à l’identique');
+      await signer(v2);
+      await refuse(v2, sa, 'version 2, révision sans correction');
+      const v3 = await reviser(v2);
+      const corrigee = await envoyer('patch', `/api/devis/${v3.id}`, sa, { clientId: client.id, objet: v3.objet, lignes: [
+        { ...lignes[0], prixAchatUnitaireHt: '9999999999.98', ligneId: v3.lignes[0].id }, { ...lignes[1], ligneId: v3.lignes[1].id },
+      ] });
+      assert.equal(corrigee.status, 200, JSON.stringify(corrigee.body));
+      assert.deepEqual(await prixAchatEnBase(v3), ['9999999999.98', '0.01']);
+      await signer(v3);
+      const res = await convertir(v3.id, sa);
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      assert.equal(res.body.coutMaterielPrevu, 9999999999.99);
+      assert.deepEqual(await chantierEnBase(res.body.id), ['9999999999.99', '101', '101', '0', '0']);
     });
   });
 }

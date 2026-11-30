@@ -54,7 +54,10 @@ const MESSAGES = {
   // Tout taux de TVA refusé, mal formé, vide ou non français, reçoit le message des taux admis (choix par défaut
   // de Claude Code, à confirmer ; message déjà testé par #324, N1, pour « 5.555 » et « 1000 »).
   tva: 'Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %.',
-  duree: 'Durée indicative invalide.',
+  // Lot « Devis et catalogue : saisies entières et calculs prévisionnels » (#659 ; cadrage du 30-11-2026, point 1, et N1 du
+  // contrôle de cohérence de mode 1) : tout refus de la durée indicative dit ce qui est attendu, au lieu de « Durée indicative
+  // invalide. », l'écran saisissant désormais ce champ en texte à chiffres seuls.
+  duree: 'Durée indicative : nombre entier de minutes, positif ou nul.',
   cleMainOeuvre: 'Une clé d’intégration ne crée, ne modifie, ne désactive ni ne réactive une main d’œuvre, et ne fait pas passer une prestation en main d’œuvre ou l’inverse : réservé à l’administration, en session.',
   montant: (champ) => `${champ} : montant invalide.`,
   taux: (bareme, rang) => `${bareme}, tranche ${rang} : le taux doit être compris entre 0 et 100, deux décimales au plus.`,
@@ -407,9 +410,15 @@ if (!TEST_DATABASE_URL) {
     // non lue) ; « 1e3 » lu 1000 ; « -1 » admis ; dix chiffres admis (dépassement de la colonne, 500) ; vide refusé ou null
     // lu 0. Preuve d'échec jouée sur des copies extraites : sur 74f6caf, « 12,5 » répond 201 et s'enregistre 12 ; sur
     // fcc6708, « 12.5 » répond 201 et s'enregistre 12.
-    test('durée indicative d’une prestation : un entier de minutes, « 15 » à 15, « 12,0 » et « 12.00 » à 12, vide à 0, null ou absente sans durée ; « 12,5 », « 12.5 », 12.5, « 0,5 », « 1e3 », « -1 » et dix chiffres refusés (400 « Durée indicative invalide. ») sans écriture, à la création comme à la modification, en session et par clé', async () => {
+    // Lot « Devis et catalogue : saisies entières et calculs prévisionnels » (#659 ; cadrage du 30-11-2026, point 1, et N1 du
+    // contrôle de cohérence de mode 1) : le message unique « Durée indicative : nombre entier de minutes, positif ou nul. »
+    // sort de tous les refus, ceux de la forme (catalogueNombre : « abc », « -1 », « 1e3 », dix chiffres, trois décimales
+    // « 12,555 » et « 12.555 ») comme ceux d'une durée lue décimale (« 12,5 », « 12.5 », « 0,5 », « 12,05 »). Lectures
+    // écartées : l'ancien message « Durée indicative invalide. » gardé pour l'une des deux familles de refus (celui de la lecture
+    // commune, laissé sans `catch`, ou celui du contrôle de l'entier).
+    test('durée indicative d’une prestation : un entier de minutes, « 15 » à 15, « 12,0 » et « 12.00 » à 12, vide à 0, null ou absente sans durée ; « 12,5 », « 12.5 », 12.5, « 0,5 », « 12,555 », « 1e3 », « -1 », « abc » et dix chiffres refusés (400 « Durée indicative : nombre entier de minutes, positif ou nul. ») sans écriture, à la création comme à la modification, en session et par clé', async () => {
       const ADMISES = [['15', 15], ['12,0', 12], ['12.00', 12], [15, 15], ['999999999', 999999999], ['', 0], ['  ', 0], [null, null], [undefined, null]];
-      const REFUSEES = ['12,5', '12.5', 12.5, '0,5', '12,05', '1e3', '-1', -1, '1234567890', 'abc', true];
+      const REFUSEES = ['12,5', '12.5', 12.5, '0,5', '12,05', '12,555', '12.555', '1e3', '-1', -1, '1234567890', 'abc', true];
       const corps = (ref, duree) => ({ reference: ref, nom: 'TEST Prestation durée 394', prixVenteHt: '10', tauxTva: '20', ...(duree === undefined ? {} : { dureeIndicativeMin: duree }) });
       for (const { qui, auth, porte } of ECRIVAINS()) {
         // Refus d'abord : sur une copie de 74f6caf, « 12,5 » y échoue en 201 (durée 12) ; sur fcc6708, « 12.5 » (durée 12).
