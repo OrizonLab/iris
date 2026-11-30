@@ -64,7 +64,7 @@ export const PLANNING_EVENT_INCLUDE = {
 // Retourne { error } ou { data, intervenantIds } prêts pour Prisma. Les champs des autres
 // catégories sont systématiquement remis à null : changer une affectation de catégorie ne
 // laisse jamais traîner un chantier ou un type d'événement orphelin.
-export async function validatePlanningEvent(body: Record<string, unknown>): Promise<{ error?: string; data?: Record<string, unknown>; intervenantIds?: string[] }> {
+export async function validatePlanningEvent(body: Record<string, unknown>): Promise<{ error?: string; statut?: number; data?: Record<string, unknown>; intervenantIds?: string[] }> {
   const categorie = String(body.categorie || '');
   if (!PLANNING_CATEGORIES.includes(categorie)) return { error: 'Catégorie invalide.' };
 
@@ -98,6 +98,11 @@ export async function validatePlanningEvent(body: Record<string, unknown>): Prom
   if (categorie === 'CHANTIER') {
     const chantier = await prisma.chantier.findUnique({ where: { id: String(body.chantierId || '') } });
     if (!chantier) return { error: 'Chantier introuvable.' };
+    // Affaire annulée (#441, décision de Nelson du 30-11-2026 : « Planning sur une affaire annulée : A, refusé les
+    // nouvelles ») : aucune affectation ne s'y pose ni ne s'y garde par une modification (choix par défaut, le plus
+    // restrictif, à confirmer : le déplacement d'une affectation déjà posée est refusé lui aussi ; elle se supprime ou
+    // passe sur une autre affaire). Les affectations déjà posées restent, signalées « Affaire annulée » à l'écran.
+    if (chantier.statut === 'ANNULE') return { error: 'Une affaire annulée ne peut plus être planifiée.', statut: 409 };
     data.chantierId = chantier.id;
   } else if (categorie === 'HORS_CHANTIER') {
     const titre = String(body.titre || '').trim();

@@ -409,6 +409,8 @@ const Planning = () => {
                               >
                                 {badge && <span className="block font-bold opacity-90" style={{ fontSize: '10px' }}>{badge}</span>}
                                 <span className="block truncate">{libelleEvent(ev)}</span>
+                                {/* Affaire annulée (#441) : l'affectation déjà posée reste, signalée comme sur la fiche de l'affaire (#483). */}
+                                {ev.categorie === 'CHANTIER' && ev.chantier?.statut === 'ANNULE' && <span className="inline-block rounded-full bg-gray-100 px-1.5 text-gray-600" style={{ fontSize: '10px' }}>Affaire annulée</span>}
                                 {/* Intervention terminée « à suivre » : la marque se voit aussi au planning (point 29). */}
                                 {ev.intervention?.aSuivre && <span className="inline-block rounded-full bg-violet-100 px-1.5 text-violet-800" style={{ fontSize: '10px' }}>À suivre</span>}
                                 {ev.intervenants.length > 1 && (

@@ -183,7 +183,7 @@ export const EventModal = ({
               <select required name="chantierId" className="form-input" defaultValue={event?.chantierId || ''}>
                 <option value="" disabled>Sélectionner un chantier...</option>
                 {chantiersEnCours.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nom} — {c.client}{c.statut === 'TERMINE' ? ' (Terminé)' : ''}</option>
+                  <option key={c.id} value={c.id}>{c.nom} — {c.client}{c.statut === 'TERMINE' ? ' (Terminé)' : c.statut === 'ANNULE' ? ' (Affaire annulée)' : ''}</option>
                 ))}
               </select>
             </div>
