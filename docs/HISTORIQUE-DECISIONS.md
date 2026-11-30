@@ -9008,6 +9008,51 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Question pour Nelson** : [#729](https://github.com/OrizonLab/iris/issues/729) (primes mensuelles d'un commercial effacées en cascade ; options A, B et C dans l'issue ; posée ensuite à Nelson le 30-11-2026 à 10:07:58 UTC, question 6, avec deux options, sans réponse : [ci-dessous](#questions-posées-à-nelson-le-30-11-2026-100758-utc-issues-ouvertes) ; passation, section 3).
 - **Notes versées par cette PR documentaire** : N1 du contrôle de cohérence, mode 2 : lignes 280, 289, 296, 297 et 653 de la passation (avant cette PR) et choix par défaut en section 4, bloc « Comptes et droits (#727) » ; lignes 730, 736 et 73 (déjà mises à jour par #727), vérifiées et complétées du renvoi à #727.
 
+## Lot du 30-11-2026 (#732)
+
+*Rédigé le 30-11-2026, `main` à `0c4d72b` (après la fusion de #732).*
+
+- **PR fusionnée** : [#732](https://github.com/OrizonLab/iris/pull/732), « fix(factures): messages par statut, libellés comptables, traçabilité du devis d'origine (#588, #518, #452) », lot de suivis « Factures : messages et traçabilité ». Fusionnée le 30-11-2026 (12:15:40 UTC, date de la fusion sur GitHub) par commit de fusion `0c4d72b` (tête `55955f6`), sans conflit avec `main` (`c1cada8`, fusion de #731).
+- **Ordre de travail.** Réponse de Nelson du 30-11-2026, « 4. Traite les issu deja ouvert » ([ci-dessus](#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k) ; message consigné par #725), puis lot 4 du [tri des issues du 30-11-2026](#ordre-des-lots-de-suivis-tri-des-issues-du-30-11-2026) : messages et traçabilité des factures, dans le périmètre du pilote (facturation des interventions et des contrats). Le lot ne pose aucune question à Nelson.
+- **Statut.** **Implémenté**, non validé pour mise en service. **Aucun montant calculé ne change** : seuls les messages qui citent un taux changent, et rien n'est figé dans une pièce émise ; aucune validation comptable nouvelle n'est requise, et la fusion n'en vaut pas (corps de la PR). **Aucun droit changé.** Aucune migration, aucune variable d'environnement.
+- **Périmètre livré** (corps de la PR).
+  - **Taux et clés comptables dans les refus (#588)** : `tauxFr` passe dans `server/src/commun/tva.ts` et les taux s'écrivent à la virgule (« 5,5 % ») ; les clés s'affichent par les libellés de l'écran Plan comptable (« Journal des ventes », « Compte client », « Ventes de prestations », « Ventes d’articles », « TVA 5,5 % ») dans l'imputation à l'émission, l'avoir sur une nature absente de l'origine et les prérequis de la facturation ; les clés stockées (`EcritureFacture.cle`, `TVA:5.5`) ne changent pas.
+  - **Refus qui renvoient à une action réservée (#518 N1 et complément)** : formulation commune à tous les comptes. Identité de la société : « <champs> à renseigner par le super administrateur (écran Société) avant … » (seul le super administrateur la modifie, `PUT /api/company` ; message commun aux factures, avoirs, devis, contrats, comptes rendus et rapports de chantier) ; mentions légales : « … l’administration doit en publier une (écran Mentions & CGV) … » ; plan comptable : « … l’administration doit le compléter (écran Plan comptable) avant d’émettre. » ; règlement reçu : « … Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. ».
+  - **Annulation, un refus propre à chaque statut (#588, #352 N3)** : avoir, « Un avoir ne s’annule pas. » ; brouillon, « Un brouillon n’est pas numéroté : il ne s’annule pas. » ; annulée, « Cette facture est déjà annulée. » ; facture réglée, refus de sa cause réelle (les avoirs partiels d'abord, puis le règlement reçu), dans l'ordre de #530.
+  - **Avoir partiel, un refus propre à chaque statut (#588)** : sur un avoir, sur un brouillon, sur une facture annulée par son avoir total.
+  - **Traçabilité (#452)** : le panneau « Origine de la facture » désigne le contrat par « <titre> — <site> — début le <JJ-MM-AAAA> » (choix de #450) ; le devis d'origine d'un contrat ou d'une intervention sans affaire, issus d'un devis, est lu par `DevisConversion` (toujours un devis du client de la facture) ; « Interventions liées à l’affaire » ne s'affiche qu'avec une affaire ; le texte d'ambiguïté devient « … à cette origine … ».
+  - **Sélecteur du brouillon (#521 N5)** : les sélections se vident dans le gestionnaire même, au changement d'origine et de client ; le repère « déjà facturée » n'est plus demandé avec l'identifiant d'une autre origine.
+  - **#258 point 2** : « Avoir créé et émis. » sans double espace.
+- **Issues.** Fermées le 30-11-2026 : #588 (12:15:42 UTC), #518 (12:15:44), #452 (12:15:46) et #521 (12:15:48). **#521 a été fermée à la main** : le « Closes #521 » avait été ajouté au corps de la PR après son ouverture et GitHub ne l'a pas appliqué (commentaire d'état du 30-11-2026, 12:16:05 UTC : N5 fait par #732, N3 par #524). **Restent ouvertes**, avec un commentaire d'état (12:16 UTC) : [#258](https://github.com/OrizonLab/iris/issues/258) (fait : point 2 ; reste : point 1, échec réseau, lot 6 du tri, et le test du message sans numéro, dans #733) et [#352](https://github.com/OrizonLab/iris/issues/352) (fait : N3 de l'audit n° 3, le refus propre à chaque statut de l'annulation ; reste : les autres points, qui attendent des questions, abandon d'un brouillon notamment ; rien n'est tranché à leur sujet).
+- **Choix par défaut** (règle 5 de la méthode ; passation, section 4, bloc « Factures : messages et traçabilité (#732) ») : libellés des clés repris de l'écran Plan comptable ; un refus propre à chaque statut pour l'annulation et l'avoir partiel, une facture réglée recevant le refus de sa cause réelle ; refus réservés formulés pour tous les comptes, ce qui s'écarte du précédent de #517 (un message par type de compte), l'identité nommant le super administrateur et le reste l'administration ; « issu d'un devis » = la cible d'une conversion `CONTRAT` ou `INTERVENTION`, l'affaire restant prioritaire ; désignation du contrat (choix déjà consigné par #450) ; « TVA 5,5 % » dans les refus de l'imputation et « TVA à 5,5 % » dans le plafond de #592, les deux écritures coexistant.
+- **Hors périmètre** : PDF des factures (nombres au point ; le refus du PDF, « … uniquement pour une facture émise », reste juste au sens « numérotée ») ; autres points de #352 (questions), #569, #314, #693, #664, #254 N2 ; #258 point 1 (lot 6) ; `.replace('.', ',')` des devis ; visites d'un contrat issu d'un devis et suites d'une intervention issue d'un devis, qui n'héritent pas du devis.
+- **Droits et données** (corps de la PR) : la traçabilité garde ses lecteurs, l'administration et l'assistante technique sur les pièces de son poste (404 sinon) ; les autres types de compte reçoivent 403, une requête sans session 401. `facture.contratMaintenance` gagne `dateDebut` et `site.nom`, que `GET /api/contrats-maintenance` rend déjà aux mêmes comptes ; le devis d'origine est déjà lisible par eux (`devis:read`) ; aucune nouvelle clé de premier niveau, `donnees.txt` inchangé. `server/scripts/routes-reference.txt` est réécrit : seules les empreintes des gestionnaires modifiés changent.
+- **Tests** (`redacteur-tests`, corps de la PR).
+  - **API** : nouveau bloc de 14 tests dans `api.test.mjs` (messages exacts, T1 de #518, identité, refus par statut pour l'administration et l'assistante technique, y compris une facture réglée par ses avoirs, par ses règlements ou par les deux, ordre des refus, traçabilité : contrat issu d'un devis avec et sans site, intervention sans affaire, visite non héritière, priorité de l'affaire, devis d'un autre client ignoré, ambiguïté, droits 200, 404, 403 et 401) ; T2 de #518 dans `envoi-microsoft-365.test.mjs` (facture envoyée par Microsoft 365 par l'assistante technique).
+  - **Tests existants repris** : messages changés, dans 14 fichiers serveur et 9 E2E ; matrices `entrees.txt` et `factures.txt` régénérées, messages seulement (27 et 32 lignes).
+  - **E2E nouveaux** : `facture-origine-devis.spec.ts`, `facture-selecteur-origine.spec.ts`, `facture-designation-homonymes.spec.ts` (patch de #452, T1 et T2), `facture-reference-intervention.spec.ts` (commentaire précisé, #452 N7).
+  - **Résultats** (corps de la PR) : backend complet sur PostgreSQL jetable 2 024 sur 2 024, deux fois sur la même base, 0 sauté ; E2E (18 fichiers du lot) 81 sur 81, deux fois ; unitaires client 284 sur 284 ; build et lint du client verts ; `routes.mjs --verifier` identique ; `environnement.test.mjs` 7 sur 7.
+  - **Preuve contre `main`** : 13 des 14 tests d'API échouent sur `main`, chacun sur l'attendu du lot ; les 3 tests du panneau échouent avec l'ancien écran ; 13 mutants sur 13 tués.
+- **Règles permanentes** : aucune variable d'environnement ajoutée, modifiée ou retirée ; aucune migration ni aucun paramètre ; `Factures.tsx` reste à 746 lignes (sous 800).
+- **Audits** (commentaires de la PR).
+  - **`controleur-coherence`, mode 1** (avant le code) : lot dans le périmètre ; amendements C1 (identité de la société réservée au super administrateur), C2 (annulation par statut), C3 (avoir partiel par statut), N1 à N13 repris dans le cadrage, le code et les tests (dont N10, l'écart déclaré au précédent de #517, et N11, le lot 3 pas en parallèle).
+  - **Sur `55955f6`** (commentaire du 30-11-2026, 12:03:32 UTC) : `auditeur-montants` **fusionnable** (R 0, C 0, T 0, N 6) : aucun montant, aucune écriture, aucune numérotation ni pièce émise ne change ; les matrices sont identiques une fois les messages neutralisés ; les cas admis de l'annulation et de l'avoir partiel sont les mêmes ; mutants 29, plus un rejoué, tous tués sauf quatre équivalents ; `api.test.mjs` complet 970 sur 970, deux fois ; 16 fichiers liés 238 sur 238, deux fois. `auditeur-droits-securite` **fusionnable** (R 0, C 0, T 0, N 2) : gardes inchangées (404 de périmètre d'abord, 403 aux sept autres types de compte, 401) ; comptes nommés cohérents avec `requireSuperAdmin` et `requireAdmin` ; seuls les messages des matrices changent ; `npm audit --omit=dev` : 0 vulnérabilité ; mutants 13, dont 12 tués.
+  - **`controleur-coherence`, mode 2** (commentaire du 30-11-2026, 12:15:37 UTC) : premier passage R 0, C 1, T 1, N 4 ; C1, de procédure (#521 entièrement traitée sans être fermée), corrigée dans le corps de la PR (« Closes #521 »), sans push ; passage de vérification sur la même SHA : **fusionnable**. Vérifié : parcours de bout en bout pour l'administration et l'assistante technique, bon compte nommé dans chaque refus, libellés identiques à `Comptabilite.tsx` et au menu, désignation du contrat par une seule fonction, taux par `tauxFr` seul, documents figés intacts ; bloc du lot 14 sur 14 et six fichiers 121 sur 121, deux fois.
+  - **CI** : « CI — synthèse » `success` sur `55955f6`, aucun travail sauté ; fusion sans conflit avec `main` (`c1cada8`).
+
+### Suivis et notes versées (30-11-2026, #732)
+
+- [#733](https://github.com/OrizonLab/iris/issues/733) (`suivi-audit`, ouverte, 30-11-2026, 12:03:58 UTC pour le corps ; complément du contrôle de cohérence à 12:15:01 UTC) : remarques non bloquantes des audits internes de #732, sur `55955f6`.
+  - **T1** (N1 de l'`auditeur-droits-securite`) : traçabilité d'une intervention rattachée au chantier d'un autre client. Le mutant T7, qui retire `&& !facture.intervention?.chantierId` de la branche INTERVENTION de `GET /api/factures/:id/tracabilite`, survit aux 14 tests du bloc ; le code rend « aucun devis » (choix prudent), sans fuite (le devis reste du client de la facture, et les mêmes comptes le lisent déjà). Test proposé : facture d'une intervention dont `chantierId` désigne le chantier d'un autre client, avec une conversion `INTERVENTION` d'un devis du client de la facture ; attendu : `devis` null, `devisAmbigu` false, `interventionsLiees` vide.
+  - **T2** (N1 de l'`auditeur-montants`) : garde « réglée sans avoir ni règlement » de l'annulation. Sans elle, un état que les gardes en base interdisent ferait avancer la séquence d'avoir ; état théorique (règle 4), garde bien placée. Test proposé : sous `session_replication_role = replica`, une facture émise mise en `REGLEE` sans règlement ni avoir, puis `POST /api/factures/:id/annuler` ; attendu : 409 « Seule une facture émise peut être annulée. », séquence d'avoir inchangée, aucun avoir créé.
+  - **T3** (T1 du contrôle, test manquant hors montants) : #258 point 2 n'a pas de test du message « Avoir créé et émis. » quand la réponse ne porte pas de numéro (`client/src/pages/Factures.tsx`) ; test proposé : E2E ou unitaire qui simule une réponse 201 sans `numero` et vérifie le texte exact, avec un seul espace.
+  - **N1** (préexistant) : sur l'écran Prêt à facturer, le contrôle « Identité de la société » dit « À renseigner avant d’émettre : … » et renvoie vers `/societe` ; un administrateur qui n'est pas super administrateur y arrive en lecture seule, alors que le refus d'émission nomme désormais le super administrateur ; proposition : « À renseigner par le super administrateur avant d’émettre : … ».
+  - **N2** (préexistant) : pour le super administrateur, « écran Société » désigne deux endroits, l'entrée « Société » du menu (`/societe`, l'identité) et l'onglet « Société » de l'Administration (`Admin.tsx`, le seul fuseau horaire) ; proposition : renommer l'onglet « Fuseau horaire », ou écrire « (menu Société) » dans le refus.
+  - **N3** (facultatif) : `server/tests/assistante-technique-avoirs.test.mjs`, l. 1077, dit encore « (décision 4, lecture retenue) » ; N3 de #521 proposait « lecture retenue de la réponse 4 » ; le sens est préservé.
+  - **Faites dans la PR** (pour mémoire) : N5 de l'`auditeur-montants` (corps de la PR : le « commentaire croisé » n'existait que côté serveur) et C1 du contrôle (« Closes #521 »).
+- **Commentaires d'état** (posés à la fusion, 30-11-2026, 12:16 UTC) : [#521](https://github.com/OrizonLab/iris/issues/521) (entièrement traitée, fermée à la main) ; [#258](https://github.com/OrizonLab/iris/issues/258) et [#352](https://github.com/OrizonLab/iris/issues/352) (restent ouvertes : [ci-dessus](#lot-du-30-11-2026-732)).
+- **Notes versées par cette PR documentaire** : N6 de l'`auditeur-montants` et N2 de l'`auditeur-droits-securite` (documentation : passation l. 225, 970 et 1568, et `docs/FACTURATION-ELECTRONIQUE-CIBLE.md` l. 341, avant cette PR), N4 du contrôle de cohérence, mode 2 ; notes de l'audit de #731 : N4 (la liste « Statuts des lots fusionnés du 15 au 30-11-2026 » s'arrêtait à #711 : les PR documentaires #714, #717, #720, #722, #725 et #731 y sont ajoutées) et N5 (le lot 4 du tri est dit fait par #732). Détail des textes remplacés : [ci-dessous](#autres-textes-remplacés-de-la-passation-30-11-2026-après-732).
+
 ## Ordre des lots de suivis (tri des issues du 30-11-2026)
 
 *Rédigé le 30-11-2026, `main` à `bb8bfc9`.* Après la réponse de Nelson du 30-11-2026 (« 4. Traite les issu deja ouvert », [ci-dessus](#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)), Claude Code a fait trier par un sous-agent, en lecture seule, les issues ouvertes (136, corps et commentaires lus, chaque point restant vérifié dans le code sur `25ba7dc`) et en a tiré des lots, un par domaine. **Ce tri est un rapport de travail de Claude Code : l'ordre n'est pas une décision de Nelson et ne lui a pas été soumis ; il suit la règle 2 de la méthode et le périmètre du pilote.** Le rapport n'est pas dans le dépôt ; ce que la passation en retient figure ci-dessous (lots proposés, dans l'ordre).
@@ -9015,7 +9060,7 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Lot 1, devis, saisies entières et calculs prévisionnels** (#659, #372, #693 N3, #378) : **fait par [#726](#lot-du-30-11-2026-726)**.
 - **Lot 2, comptes et droits** (#239, #256, #286, #426 pour les comptes, #505, #595 pour les comptes) : **fait par [#727](#lot-du-30-11-2026-727)**.
 - **Lot 3, règlements** (défaut de comportement de la règle 2, test instable, tests manquants de montants) : #700 en premier (recalculer « demain » à chaque cas, puis chercher le même motif dans les autres matrices) ; #156 point 1 (le formulaire bloque l'envoi d'un surplus quand une autre facture reste due, et le dit) ; #526 (test T1, ligne du README, commentaires « depuis #524 », N7) ; #461 N2 ; #536 N5 et N8. Auditeurs : montants, plus droits et sécurité pour la matrice.
-- **Lot 4, factures, messages et traçabilité** : #588 (`tauxFr` déplacé dans `commun/tva.ts`, libellés français à la place des clés, refus d'annulation propre à chaque statut ; couvre aussi #352 N3) ; #518 (N1 et son complément sur les avoirs, tests T1 et T2) ; #452 (devis d'origine lu par `DevisConversion`, « Interventions liées » seulement s'il y a une affaire, tests T1 et T2) ; #521 N5 ; #258 point 2. Avant le lot 6, qui touche aussi `Factures.tsx`.
+- **Lot 4, factures, messages et traçabilité** : #588 (`tauxFr` déplacé dans `commun/tva.ts`, libellés français à la place des clés, refus d'annulation propre à chaque statut ; couvre aussi #352 N3) ; #518 (N1 et son complément sur les avoirs, tests T1 et T2) ; #452 (devis d'origine lu par `DevisConversion`, « Interventions liées » seulement s'il y a une affaire, tests T1 et T2) ; #521 N5 ; #258 point 2. Avant le lot 6, qui touche aussi `Factures.tsx`. **Fait par [#732](#lot-du-30-11-2026-732)** (#352 N3 aussi ; #258 point 2 ; #258 point 1 reste au lot 6).
 - **Lot 5, administration, référentiels, intervenants et paramétrage de la TVA** : #656 N3 (taux encodé dans l'URL, refus des taux hors de la liste légale de `commun/tva.ts`) ; #426 pour les familles référentiels, types du planning et intervenants (`P2025` traduit en 404, corps validé en 400, messages en français) ; #414 sur les fichiers touchés ; #489 ; facultatif : #509, volet fournisseurs et catégories (journal à cadrer : lot entier, à soumettre à Nelson).
 - **Lot 6, écrans, échec réseau, réponses non JSON et téléchargements** : correctif commun de `client/src/api.ts` et de ses appelants (#399, #258 point 1, #239 points 1 et 2, #696 N3) ; #307 (URL d'un fichier téléchargé révoquée après un délai, E2E lisant le fichier) ; facultatif : #303. Après les lots 2 et 4 (`Admin.tsx`, `Factures.tsx`) ; pas de délai global dans `apiFetch`, pour préserver la conduite « issue inconnue » de l'avoir partiel (#251, #663).
 - **Ensuite, dans cet ordre** : (1) documents PDF et envois (#386, #308, #313, #396, #402, #400, #389, #391) ; (2) tests instables (#505 test 1 d'abord, #447, #535, #284, #287, #291, #494, le complément de #584, #305 point 3) ; (3) clients (#164, #426 pour les contacts, les sites et le parc, #584, #558) ; (4) journaux des écritures (#513 et #509, planning ; défaut de la règle 2, à cadrer) ; (5) SAV (#260, #342, #273 N4, #269, #340, #320, #322) ; (6) chantiers et lot (k), **hors pilote** (#473, #482, #135, #665 ; #719 N4 et N2, #713, #716, #710, si Nelson compte le lot (k) parmi les « issues déjà ouvertes », ce que la passation ne tranche pas).
@@ -10167,6 +10212,135 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 > le matériel attendu est le plus élevé
 
+
+## En-tête de la passation au 30-11-2026 (commit `bb8bfc9`)
+
+*Archivé le 30-11-2026.* La passation tenait en tête le résumé ci-dessous de l'état de `main`, écrit par la PR documentaire #731 à l'état « au commit `bb8bfc9` » ; la PR documentaire qui consigne #732 le remplace par l'état au commit `0c4d72b`. Textes copiés mot pour mot : fragments de la ligne « État » du point de reprise, de la liste « PR ouvertes », des entrées #727 et #726 du point de reprise (déplacées sans changement de texte : elles décrivent des lots **implémentés**, dont les blocs de la section 4 restent en vigueur), du paragraphe « État de `main` » (jusqu'à « Choix par défaut en vigueur, à confirmer : section 4. ») et de la liste des PR du même paragraphe. Les liens de l'original vers l'historique sont conservés tels quels.
+
+- **Point de reprise, ligne « État » (début)** :
+
+> - **État** : `main` au commit `bb8bfc9` (30-11-2026, fusion de #727) ; dernier commit de code : `bb8bfc9`. **Dernières PR de code fusionnées : #726 et #727**, deux lots de suivis menés sur l'ordre de travail de Nelson du 30-11-2026 (« 4. Traite les issu deja ouvert » ; lecture retenue, à corriger par Nelson si besoin ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-30-11-2026-064434-utc-lot-k)) : **#726** (`3336aee`, tête `845c07f`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-726)) : saisies entières de la durée indicative du catalogue et du temps minimum facturé, plafond du coût d'achat prévu à la conversion d'un devis en chantier, refus d'une colonne non lue, libellé « Coût d’achat attendu » ; **implémenté**, non validé pour mise en service ; **aucun calcul ne change, la fusion ne vaut pas validation comptable** ; **#727** (`bb8bfc9`, tête `1e386d8`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-727)) : refus en 404 qui ne révèle plus un compte super administrateur, données tracées d'un compte, journal de sa suppression ; **implémenté**, non validé pour mise en service ; aucun montant, aucun droit élargi. Depuis le commit `25ba7dc` : #725 (documentaire, `4a70a20`, réponses de Nelson du 30-11-2026), #726 et #727.
+
+- **Point de reprise, ligne « État » (suivis ouverts)** :
+
+> [#730](https://github.com/OrizonLab/iris/issues/730) (`suivi-audit`, #727). L'état précédent de ce point de reprise (écrit « au commit `25ba7dc` ») est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-25ba7dc) ; ceux d'avant aussi (
+
+- **Point de reprise, « PR ouvertes » (vérification)** :
+
+> - **PR ouvertes** : aucune, hors la PR documentaire de ce point de reprise (vérifié par l'API de GitHub le 30-11-2026, après la fusion de #727)
+
+- **Point de reprise, entrées #727 et #726 (deux lignes)** :
+
+>   - **#727** (lot « Comptes et droits », `bb8bfc9`, tête `1e386d8`, 30-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-727)) : suivis de [#239](https://github.com/OrizonLab/iris/issues/239) (points 2 à 5), [#256](https://github.com/OrizonLab/iris/issues/256), [#286](https://github.com/OrizonLab/iris/issues/286), [#426](https://github.com/OrizonLab/iris/issues/426) (volet comptes), [#505](https://github.com/OrizonLab/iris/issues/505) et [#595](https://github.com/OrizonLab/iris/issues/595) (volet comptes), sur l'ordre de travail « 4. Traite les issu deja ouvert » ; ferme #256 et #286 ; **implémenté**, non validé pour mise en service ; aucun montant, aucun droit élargi, aucune migration, aucun paramètre, aucune variable d'environnement. Un demandeur qui n'est pas super administrateur reçoit 404 « Utilisateur introuvable. » (et non plus le 403 qui révélait le compte) sur cinq routes d'écriture d'un compte super administrateur ; la suppression compte les comptes rendus d'intervention et les signatures parmi les données tracées (409) ; le journal d'administration nomme chaque chantier retiré ; `POST /api/users` et `PATCH …/role` sans corps répondent 400 ; l'échec d'une création ou d'une révocation s'écrit au journal du serveur sous forme réduite ; l'écran relit la liste après un refus ; section 4, bloc « Comptes et droits (#727) » ; suites : [#730](https://github.com/OrizonLab/iris/issues/730) (`suivi-audit`), [#729](https://github.com/OrizonLab/iris/issues/729) (question pour Nelson), #239, #426, #505 et #595 (états commentés).
+>   - **#726** (lot « Devis et catalogue », `3336aee`, tête `845c07f`, 30-11-2026, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-726)) : suivis de [#659](https://github.com/OrizonLab/iris/issues/659) (deux champs), [#372](https://github.com/OrizonLab/iris/issues/372), [#693](https://github.com/OrizonLab/iris/issues/693) (N3) et [#378](https://github.com/OrizonLab/iris/issues/378) ; ferme #372 et #378 ; **implémenté**, non validé pour mise en service ; **aucun calcul ne change**, la fusion ne vaut pas validation comptable ; aucun droit, aucune migration, aucune variable d'environnement. La durée indicative d'une prestation et le temps minimum facturé se saisissent en texte à chiffres seuls (« 1,5 » n'y est plus lu 15 par un navigateur réglé en anglais) ; un coût d'achat prévu au-delà de `PLAFOND_MONTANT` est refusé à la conversion d'un devis en chantier (400, rien d'écrit, au lieu d'un 500) ; une colonne non lue (`undefined`) n'est plus comptée pour zéro ni pour une heure ; « Matériel attendu » devient « Coût d’achat attendu » sur la fiche chantier ; section 4, bloc « Devis et catalogue, saisies entières (#726) » ; suites : [#728](https://github.com/OrizonLab/iris/issues/728) (`suivi-audit`), #659 et #693 (états commentés).
+
+- **Paragraphe « État de `main` » (début)** :
+
+> > **État de `main` au commit `bb8bfc9` (30-11-2026), après la PR [#727](https://github.com/OrizonLab/iris/pull/727) (lot « Comptes et droits ») ; dernier commit de code : `bb8bfc9`.** Depuis le commit `25ba7dc` : **#725** (documentaire, `4a70a20`, réponses de Nelson du 30-11-2026) ; **#726, lot « Devis et catalogue : saisies entières et calculs prévisionnels »** (`3336aee`, tête `845c07f`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-726)) ; **#727, lot « Comptes et droits : refus, décompte des données tracées, journal »** (`bb8bfc9`, tête `1e386d8`, [historique](HISTORIQUE-DECISIONS.md#lot-du-30-11-2026-727)). Avant, depuis le commit `56f2421` : #720 (documentaire, `8d770ac`) et #722 (documentaire, `25ba7dc`) ; aucune PR de code. **Statut** : #726 et #727 sont **implémentés**, non validés pour mise en service ; #726 ne change aucun calcul (il refuse des saisies mal lues et un dépassement de colonne) et #727 ne change que la forme d'un refus (403 devenu 404 pour une cible super administrateur), sans droit élargi ni montant : leur fusion ne vaut pas validation comptable ; #718 reste implémenté, non validé comptablement ni pour mise en service ; le lot (k) est **partiel** (K-1a-1 à K-1a-4 **implémentés**, K-1b **prévu**, en attente de QK-01) ; la facturation électronique reste **prévue**. L'état précédent (écrit au commit `25ba7dc`) est archivé : [historique](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-30-11-2026-commit-25ba7dc) ; ceux d'avant aussi ([`56f2421`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-29-11-2026-commit-56f2421), [`d1965b3`](HISTORIQUE-DECISIONS.md#en-tête-de-la-passation-au-29-11-2026-commit-d1965b3) et les en-têtes qu'ils renvoient). Choix par défaut en vigueur, à confirmer : section 4.
+
+- **Liste « PR ouvertes » (début)** :
+
+> > - Aucune, hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 30-11-2026, après la fusion de #727). Les PR #727 (lot « Comptes et droits », `bb8bfc9`), #726
+
+### Autres textes remplacés de la passation (30-11-2026, après #732)
+
+*Archivé le 30-11-2026.* Fragments remplacés par la PR documentaire qui consigne #732 (statuts de #588, #518, #452, #521 et #258, état de la traçabilité, messages du serveur, ordre des refus de l'annulation, liste des statuts des lots fusionnés, suite du tri des issues), copiés mot pour mot. Dans `docs/FACTURATION-ELECTRONIQUE-CIBLE.md`, la ligne de #588 (l. 341) n'est que complétée par une « Suite » : son texte d'origine y reste.
+
+- **Statuts des lots fusionnés, fragment #726/#727 (suite)** :
+
+> **leur fusion ne vaut pas validation comptable** (aucun calcul ne change) ; #550 est validé comptablement depuis le 16-11-2026
+
+- **Statuts des lots fusionnés, PR documentaires** :
+
+> #705, #706, #707, #708, #711) ne changent
+
+- **Suivis ouverts, avant #729 (ajout de #733)** :
+
+> détail : [historique](HISTORIQUE-DECISIONS.md#suivis-et-notes-versées-30-11-2026-727)) ; [#729](
+
+- **Prochaine action, lots de suivis faits** :
+
+> **Lots de suivis faits le 30-11-2026** : #726 (lot 1 du tri des issues, devis et catalogue) et #727 (lot 2, comptes et droits).
+
+- **Prochaine action, lot 4 dans la suite du tri** :
+
+> lot 3 règlements (en partie en attente des réponses de Nelson aux questions 1 et 2 posées le 30-11-2026 à 10:07:58 UTC, #154 et #156 ; #700 d'abord, puis #156 point 1, #526, #461, #536), lot 4 factures, messages et traçabilité (#588, #518, #452, #521), lot 5
+
+- **Prochaine action, fin du lot 6 (suite)** :
+
+> lot 5 administration, référentiels, intervenants et paramétrage de la TVA (#656 N3, #426 pour les autres familles, #414, #489), lot 6 écrans et échec réseau (#399, #258, #239 points 1 et 2, #696 N3, #307)
+
+- **Prochaine action, suivis nés (#730)** :
+
+> (née de #727), [#451](
+
+- **Prochaine action, PR ouvertes** :
+
+> (aucune au 30-11-2026 après la fusion de #727, hors la PR documentaire de ce point de reprise)
+
+- **Section 1, « Restent hors du module » (#588)** :
+
+> les messages du serveur (#588), et des textes déjà en français
+
+- **Section 1, désignation des origines : reste suivi dans #452** :
+
+> reste, suivi dans #452 : le panneau « Origine de la facture » désigne encore un contrat par son seul titre, et affiche « Aucun devis lié » pour un contrat issu d'un devis.
+
+- **Section 1 (lot 655), « Restent hors lot » (#588)** :
+
+> messages du serveur (#588), `ChantierIndicateurs.tsx`
+
+- **Section 4 (#573/#592), taux : reste le formateur** :
+
+> Reste le formateur de taux commun et les autres messages au point : [#588](https://github.com/Noxia-Groupe/iris/issues/588).
+
+- **Section 4 (#445/#450), reste suivi dans #452** :
+
+> - reste, suivi dans #452, non appliqué : le panneau « Origine de la facture » désigne encore un contrat par son seul titre, et affiche « Aucun devis lié » pour un contrat issu d'un devis (le PDF du contrat donne son devis d'origine).
+
+- **Section 4, N14 « trois sens de facture émise » (fragment)** :
+
+> « facture émise » ne désigne pas la même chose selon le message de refus : « Seule une facture émise peut être annulée. » (au sens du seul statut `EMISE` : une facture réglée reçoit ce refus), « Le document est disponible uniquement pour une facture émise. » (émise, réglée ou annulée, pour un brouillon) et « Seule une facture émise ou réglée peut recevoir un avoir partiel. » ;
+
+- **Section 4, #530, ordre des refus** :
+
+> l'ordre des refus, après le 404 de périmètre, le statut, les avoirs partiels et le règlement reçu, avant l'identité figée et la séquence.
+
+- **Défauts connus, #258 (écrans)** :
+
+> #254 et #258 (formulaire d'avoir partiel : autre formulaire fermé pendant l'envoi, requête sans délai d'expiration, messages bruts du navigateur)
+
+- **Défauts connus, #452** :
+
+> #452 (écran Factures, panneau « Origine de la facture », deux tests à renforcer, et la note N7 du contrôle de #450 sur le vocabulaire du numéro de devis) ;
+
+- **Défauts connus, #518 (lot AT-3)** :
+
+> trois refus d'émission qui la renvoient à des écrans qu'elle n'a pas, N1, le même défaut existant sur ses devis depuis AT-2a)
+
+- **Défauts connus, #521** :
+
+> et commentaires de `assistante-technique-avoirs.test.mjs` à reformuler, N3, du contrôle de cohérence de mode 2)
+
+- **Défauts connus, #518 (complément 6751957230)** :
+
+> (commentaire 6751957230 : refus d'identité et de paramétrage comptable, et 409 « règlement reçu », étendus aux avoirs)
+
+- **Assistante technique, #518 (puces)** :
+
+> mentions légales, identité de la société, paramétrage comptable) : [#518](https://github.com/Noxia-Groupe/iris/issues/518) ;
+
+- **Assistante technique, #518 (règlement reçu)** :
+
+> qui lui sont fermés : [#518](https://github.com/Noxia-Groupe/iris/issues/518), complétée (commentaire 6751957230) ;
+
+- **Assistante technique, #254 et #258** :
+
+> #254 et #258, non traités ; #247 est fermée par #663
+
+- **Assistante technique, #521** :
+
+> requête inutile du repère quand on change d'origine après un choix : [#521](https://github.com/Noxia-Groupe/iris/issues/521) ;
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
