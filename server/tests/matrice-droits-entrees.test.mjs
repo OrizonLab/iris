@@ -21,7 +21,7 @@
 // n'appartient qu'à lui, la migre, la sert à l'application, puis la supprime. Sans TEST_DATABASE_URL, il
 // s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import test, { after, before, describe } from 'node:test';
+import test, { after, before, describe, mock } from 'node:test';
 import { join } from 'node:path';
 import {
   CONTEXTE_DEFAUT, DOSSIER_MATRICES, JETON_SECOURS, EMAIL_SECOURS, SANS_CIBLE, appeler, baseJetable, chargerApplication, cleRoute,
@@ -39,9 +39,19 @@ const REFERENCE = join(DOSSIER_MATRICES, 'entrees.txt');
 const CONTEXTE_PLANNING_DESACTIVE = 'planningActif=non';
 const ROUTE_PUBLIQUE = 'GET /api/planning/public/:token';
 
-// Paramètres de requête fixes des lectures qui les exigent (nommés, comme les valeurs fixes des chemins).
+// Paramètres de requête fixes des lectures qui les exigent (nommés, comme les valeurs fixes des chemins). La plage du planning
+// encadre le jour du jeu de données.
+// #700 (même famille, point 3 de la consigne de Claude Code du 30-11-2026) : ces jours se comptent depuis l'instant qui date le jeu
+// de données (rendu par construireJeuDeDonnees), et non depuis le moment où la lecture est jouée : passé minuit pendant le fichier,
+// « la veille » ne serait plus le jour des saisies, et la période demandée pourrait ne plus les contenir (un lundi, un premier du
+// mois). Les valeurs sont les mêmes hors passage de minuit : la référence ne change pas.
+let instantDuJeu = null;
+const jourDuJeu = (jours) => {
+  assert.ok(instantDuJeu, 'jeu de données non construit : ses jours ne sont pas connus');
+  return jourSociete(jours, undefined, instantDuJeu);
+};
 const REQUETES = {
-  plage: () => ({ start: jourSociete(-3), end: jourSociete(3) }),
+  plage: () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
 };
 
 if (!TEST_DATABASE_URL) {
@@ -133,6 +143,7 @@ if (!TEST_DATABASE_URL) {
       };
       const jeu = await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees });
       partage = jeu.partage;
+      instantDuJeu = jeu.instantDuJeu;
       routesApplication = routesDeLApplication(appli.app);
       // Empreinte prise APRÈS la construction : getParametres crée ses lignes à la première lecture (N9).
       tables = await tablesDeLaBase(appli.prisma);
@@ -143,6 +154,19 @@ if (!TEST_DATABASE_URL) {
     after(async () => {
       await appli?.fermer();
       await base.supprimer();
+    });
+
+    // #700 (point 3 de la consigne de Claude Code du 30-11-2026) : les paramètres datés des lectures visent le jour du jeu de données,
+    // même lus le lendemain de sa construction. Horloge simulée (mock.timers, Date seulement), sans requête : la base et l'application
+    // ne la voient pas. Lecture écartée : jours comptés depuis le moment de la lecture (la plage et les périodes glisseraient d'un jour).
+    test('#700 : les paramètres datés des lectures (plage du planning) visent le jour du jeu de données, même lus le lendemain de sa construction (horloge simulée)', () => {
+      const lire = () => Object.fromEntries(Object.entries(REQUETES).map(([cle, requete]) => [cle, requete()]));
+      const attendu = lire();
+      assert.deepEqual(attendu['plage'], { start: jourSociete(-3, undefined, instantDuJeu), end: jourSociete(3, undefined, instantDuJeu) });
+      for (const ecart of [86_400_000, 25 * 3_600_000]) {
+        mock.timers.enable({ apis: ['Date'], now: instantDuJeu.getTime() + ecart });
+        try { assert.deepEqual(lire(), attendu, `lu ${ecart / 3_600_000} h après la construction`); } finally { mock.timers.reset(); }
+      }
     });
 
     // Cadrage §2.1 : « un test vérifie que chaque route de app.router.stack (application importée) a au moins une

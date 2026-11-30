@@ -1,5 +1,7 @@
 // Règlements clients (décision A3 du 16-10-2026) : calculs d'affichage et de saisie. Le serveur
-// reste seul juge du reste dû : il refuse toute part qui le dépasse et tout total incomplet.
+// reste seul juge du reste dû : une part peut le dépasser (le surplus devient un trop-perçu, décision
+// de Nelson du 17-10-2026), mais il refuse un total incomplet, et un surplus tant qu'une autre facture
+// du même règlement reste due (surplusRefuse, ci-dessous).
 
 export const MOYENS_REGLEMENT = [
   { valeur: 'VIREMENT', libelle: 'Virement' },
@@ -23,6 +25,24 @@ export function centimesSaisis(saisie: string): number | null {
 }
 
 export const centimesDe = (montant: number) => Math.round(montant * 100);
+
+// Règle du surplus, celle du serveur (POST /api/reglements, reglements/routes.ts) : choix par défaut de #155, jamais
+// confirmé (question 2 posée à Nelson le 30-11-2026, sans réponse) ; l'écran l'annonce avant l'envoi (#156, point 1),
+// sans la trancher. Seules comptent les parts envoyées (non nulles) ; comparaisons en centimes, comme le serveur. Une part
+// au-delà du reste dû est en surplus ; une part comprise entre 0 et le reste dû laisse sa facture due ; une part égale au
+// reste dû n'est ni l'un ni l'autre. Rend les numéros de la première facture en surplus et de la première facture encore
+// due, dans l'ordre des parts (celui de l'envoi), ou null si l'envoi est admis. Une autre règle (réponse de Nelson,
+// paramètre) ne changerait que cette fonction, avec le serveur.
+export function surplusRefuse(parts: { numero: string; centimes: number | null; resteDuCentimes: number }[]): { surplus: string; due: string } | null {
+  const envoyees = parts.filter((part) => (part.centimes ?? 0) > 0);
+  const surplus = envoyees.find((part) => (part.centimes ?? 0) > part.resteDuCentimes);
+  const due = envoyees.find((part) => (part.centimes ?? 0) < part.resteDuCentimes);
+  return surplus && due ? { surplus: surplus.numero, due: due.numero } : null;
+}
+
+// Même texte que le refus du serveur (reglements/routes.ts), au caractère près.
+export const messageSurplusRefuse = ({ surplus, due }: { surplus: string; due: string }) =>
+  `Le surplus ne peut aller sur la facture ${surplus} tant que la facture ${due} de ce règlement reste due.`;
 export const saisieDeCentimes = (centimes: number) => (centimes / 100).toFixed(2).replace('.', ',');
 
 // Répartit un montant sur les factures dans l'ordre reçu (échéance la plus ancienne d'abord),

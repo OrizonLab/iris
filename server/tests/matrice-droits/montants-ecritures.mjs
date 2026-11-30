@@ -16,9 +16,10 @@
 //    comparés à l'instantané, et les changements de statut nommés (cadrage §4.3) ;
 //  - montantsChanges : tables dont un montant a changé depuis l'instantané, hors des pièces et règlements que le cas
 //    relit à part (un refus doit laisser chaque montant inchangé, cadrage §3) ;
-//  - normaliserMontants : un montant cité par l'un des trois messages connus (cadrage §3 : factures/routesTempsPasse.ts:56,
-//    reglements/routes.ts:72 et :101) remplacé par « <montant> », et non par normaliserTexte d'outils.mjs, partagé par
-//    D1a-1 à D1a-3 ; un montant cité par un autre message reste, et la garde « aucun montant » le refuse ;
+//  - normaliserMontants : un montant cité par l'un des trois messages connus (cadrage §3 : factures/routesTempsPasse.ts:58,
+//    reglements/routes.ts:72 et :103, lignes de 0c4d72b) remplacé par « <montant> », et non par normaliserTexte
+//    d'outils.mjs, partagé par D1a-1 à D1a-3 ; un montant cité par un autre message reste, et la garde « aucun montant » le
+//    refuse ;
 //  - pourLaGarde : les messages de refus fixes qui portent un chiffre sans être un montant (liste fermée
 //    MESSAGES_SANS_MONTANT), masqués à leur texte exact avant la garde « aucun montant » d'outils.mjs, qui refuse tout
 //    chiffre d'un message de refus (option propre à 5d, cadrage §3 : « ou option propre si une forme nouvelle le
@@ -174,11 +175,13 @@ export async function montantsChanges(connexion, { factures = [], reglements = [
 // espaces insécables ramenées à des espaces. Un montant de l'application s'écrit « 1 234,56 € » (formatMontantFacture,
 // factures/metier.ts : séparateur des milliers, virgule, deux décimales, espace, euro).
 export const MESSAGES_A_MONTANT = [
-  // factures/routesTempsPasse.ts:56
+  // factures/routesTempsPasse.ts:58 (ligne de 0c4d72b)
   /« La facture au temps passé a changé depuis l’aperçu \(total HT /,
-  // reglements/routes.ts:72
+  // reglements/routes.ts:72 ; le montant cité est comparé au caractère près, avant normalisation, par api.test.mjs (bloc « Règlements :
+  // surplus annoncé, tests de minuit et de montants », #461, N2)
   /« Le règlement doit être entièrement affecté : /,
-  // reglements/routes.ts:101
+  // reglements/routes.ts:103 (ligne de 0c4d72b) ; le montant cité est comparé au caractère près, avant normalisation, par
+  // statut-facture-avoirs, avoir-non-nul, facture-zero-temps-passe et reglee-par-avoirs-migration (#461, N2)
   /« La facture \S+ est déjà soldée \(reste dû /,
 ];
 const MONTANT_FRANCAIS = /\p{Nd}+(?:[ \u00a0\u202f]\p{Nd}{3})*,\p{Nd}{2}[ \u00a0\u202f]?€/gu;
@@ -190,7 +193,7 @@ export function normaliserMontants(texte) {
 // --- Messages de refus fixes qui portent un chiffre sans être un montant ---
 // Liste fermée, au texte exact de l'application (une variante, ou un autre chiffre, reste refusé par la garde) :
 //  - commun/tva.ts:9 (REFUS_TAUX_TVA) : les taux de TVA acceptés sur une facture ;
-//  - reglements/routes.ts:132 : la longueur d'un motif de contre-passation.
+//  - reglements/routes.ts:134 (ligne de 0c4d72b) : la longueur d'un motif de contre-passation.
 export const MESSAGES_SANS_MONTANT = [
   'Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %.',
   'Un motif de 3 à 500 caractères, sans caractère de contrôle, est obligatoire.',

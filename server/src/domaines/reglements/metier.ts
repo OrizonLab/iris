@@ -49,7 +49,7 @@ export async function avecSoldes<T extends { id: string; type: string; statut: s
 }
 
 // « Réglée » se déduit : reste dû nul ou négatif ET un montant positif enregistré sur elle, règlements non
-// contre-passés et avoirs partiels émis (règles de montants du 17-10-2026 ; depuis le 09-11-2026, une facture couverte en totalité par
+// contre-passés et avoirs partiels émis (règles de montants du 17-10-2026 ; depuis #524 (réponse du 09-11-2026, lecture retenue), une facture couverte en totalité par
 // ses avoirs partiels est réglée, lecture retenue de la réponse de Nelson, à corriger par lui si besoin ; elle
 // remplace « une facture soldée par ses seuls avoirs reste émise »). La seconde condition ne joue que pour une
 // facture à 0,00 €, qui reste « émise ». Recalculé après chaque événement qui change le reste dû (règlement,

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { HandCoins, RefreshCw, Undo2 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { companyDateInputValue, formatCompanyDateTime, formatDateOnly } from '../lib/dateFormatting';
-import { MOYENS_REGLEMENT, centimesDe, centimesSaisis, libelleMoyen, repartirReglement, saisieDeCentimes } from '../lib/reglements';
+import { MOYENS_REGLEMENT, centimesDe, centimesSaisis, libelleMoyen, messageSurplusRefuse, repartirReglement, saisieDeCentimes, surplusRefuse } from '../lib/reglements';
 import { fmtEuroCentime } from '../lib/formats';
 
 type ClientResume = { id: string; raisonSociale: string; actif?: boolean };
@@ -128,9 +128,11 @@ export default function Reglements() {
   const partInvalide = partsCentimes.find((part) => part.centimes === null);
   const affecte = partsCentimes.reduce((somme, part) => somme + (part.centimes ?? 0), 0);
   const resteAAffecter = (montantCentimes ?? 0) - affecte;
-  // Une part au-delà du reste dû est acceptée : le surplus devient un trop-perçu, annoncé avant l'envoi.
+  // Une part au-delà du reste dû est acceptée : le surplus devient un trop-perçu, annoncé avant l'envoi, sauf si une autre
+  // facture du règlement reste due ; le serveur refuserait alors l'envoi, et l'écran le dit avant (#156, point 1).
   const tropPercus = partsCentimes.filter((part) => (part.centimes ?? 0) > centimesDe(part.facture.resteDu));
-  const envoyable = !!clientId && !!montantCentimes && !partInvalide && resteAAffecter === 0 && !envoi;
+  const refusSurplus = surplusRefuse(partsCentimes.map((part) => ({ numero: part.facture.numero, centimes: part.centimes, resteDuCentimes: centimesDe(part.facture.resteDu) })));
+  const envoyable = !!clientId && !!montantCentimes && !partInvalide && resteAAffecter === 0 && !refusSurplus && !envoi;
 
   const repartir = () => {
     if (!montantCentimes) return setErreur('Saisissez d’abord le montant reçu.');
@@ -266,7 +268,7 @@ export default function Reglements() {
                 {resteAAffecter < 0 && ` — affecté en trop : ${fmtEuroCentime(-resteAAffecter / 100)}`}
                 {partInvalide && ` — montant invalide pour la facture ${partInvalide.facture.numero}`}
               </p>
-              {tropPercus.map((part) => (
+              {refusSurplus ? <p data-testid="surplus-refuse" className="text-sm text-amber-700">{messageSurplusRefuse(refusSurplus)}</p> : tropPercus.map((part) => (
                 <p key={part.facture.id} className="text-sm text-amber-700">Trop-perçu de {fmtEuroCentime(((part.centimes ?? 0) - centimesDe(part.facture.resteDu)) / 100)} sur la facture {part.facture.numero} : elle sera réglée, avec un reste dû négatif.</p>
               ))}
             </section>

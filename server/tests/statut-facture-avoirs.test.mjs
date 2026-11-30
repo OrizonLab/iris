@@ -25,7 +25,9 @@
 //    « avoir partiel de 0,00 € par l’API ») ;
 //  - refus de la saisie d'un règlement sur une facture réglée par ses avoirs : 409 « Seule une facture émise non soldée reçoit
 //    un règlement : la facture <numéro> ne le peut pas. » ; le refus « déjà soldée » n'est plus atteint que par une facture émise
-//    à 0,00 € TTC ;
+//    à 0,00 € TTC, ou par une facture déjà soldée par ses avoirs avant la migration 20261110090000, restée « émise » (aucune donnée
+//    réelle aujourd'hui, règle 4 de la méthode ; cas éprouvé par reglee-par-avoirs-migration.test.mjs, N7 de l'audit des montants
+//    de #524, suivi #526) ;
 //  - annulation d'une facture réglée par ses avoirs : 409 « Seule une facture émise peut être annulée. » jusqu'au lot « Factures :
 //    messages et traçabilité » (#588 ; C2 de son contrôle de mode 1, choix par défaut, à confirmer), puis le refus de sa cause réelle,
 //    « Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité. » ;
@@ -758,6 +760,44 @@ if (!TEST_DATABASE_URL) {
       const erreur = await refuseEnBase(() => transaction((tx) => tx.facture.update({ where: { id: creditee.id }, data: { statut: 'ANNULEE' } })), GARDE.sansAvoirAnnulation, 'annulée avec un avoir partiel');
       assert.ok(!String(erreur.message).includes(GARDE.annuleeAvecReglement), 'pas le refus des règlements');
       assert.equal((await enBase(creditee.id)).statut, 'EMISE');
+    });
+
+    // T1 de #526 (test proposé par l'audit des droits de #524, mutant S2 : 36 tests sur 36 passaient sans le verrou), versé tel quel.
+    // Verrou de la garde différée : verifier_statut_reglement_facture verrouille la facture avant de relire ses règlements et ses
+    // avoirs (migration 20261017090000, repris tel quel par 20261110090000). Deux contre-passations écrites directement en base, dont
+    // chacune, seule, laisse la facture soldée par l'autre règlement et son avoir, se sérialisent au COMMIT : la seconde relit la
+    // première et est refusée. Sans ce verrou, les deux passent, et la facture reste « réglée » avec un reste dû de 100,00 €.
+    // Montants : facture 120,00 € ; règlements de 100,00 € (reste dû 20,00 €) puis de 100,00 € (trop-perçu 80,00 €) ; avoir de
+    // 20,00 € TTC (16,67 € HT, 3,33 € de TVA). Chaque règlement seul la solde avec l'avoir : 120,00 − 20,00 − 100,00 = 0,00 €.
+    test('verrou de la garde différée : deux contre-passations écrites en base, dont chacune seule laisse la facture soldée, attendent le verrou de la facture au COMMIT ; une seule passe, l’autre est refusée au message exact, la facture reste « réglée » et cohérente', async () => {
+      const facture = await factureEmise(par('AD'), 'verrou de la garde différée', LIGNES_CENT);
+      const r1 = await regler(facture.id, 100);
+      const r2 = await regler(facture.id, 100);
+      await avoirCree(facture.id, AVOIR_VINGT, par('AD'));
+      assert.deepEqual(await soldes(facture.id), ['REGLEE', 20, 200, -100]);
+      const connexion = async () => { const c = new pg.Client({ connectionString: cible.toString() }); await c.connect(); return c; };
+      const [verrou, a, b] = [await connexion(), await connexion(), await connexion()];
+      const contrepasserEnBase = (c, id) => c.query(`UPDATE "Reglement" SET "statut" = 'CONTREPASSE', "motifContrepassation" = 'TEST verrou concurrent', "contrepasseLe" = now(), "contrepasseParId" = $1 WHERE "id" = $2`, [comptes.AD.id, id]);
+      try {
+        await verrou.query('BEGIN');
+        await verrou.query('SELECT 1 FROM "Facture" WHERE "id" = $1 FOR UPDATE', [facture.id]);
+        await a.query('BEGIN');
+        await contrepasserEnBase(a, r1.id);
+        await b.query('BEGIN');
+        await contrepasserEnBase(b, r2.id);
+        const issues = [a.query('COMMIT'), b.query('COMMIT')].map((validation) => validation.then(() => 'validée', (erreur) => erreur.message));
+        const avantLeVerrou = await Promise.race([...issues, new Promise((suite) => setTimeout(() => suite('en attente'), 500))]);
+        assert.equal(avantLeVerrou, 'en attente', 'les deux validations attendent le verrou de la facture');
+        await verrou.query('COMMIT');
+        const resultats = await Promise.all(issues);
+        assert.equal(resultats.filter((r) => r === 'validée').length, 1, JSON.stringify(resultats));
+        assert.deepEqual(resultats.filter((r) => r !== 'validée'), [GARDE.differee(facture.id, 'REGLEE')]);
+      } finally {
+        for (const c of [a, b, verrou]) { await c.query('ROLLBACK').catch(() => {}); await c.end().catch(() => {}); }
+      }
+      // Lecture écartée (sans verrou) : deux contre-passations validées, « réglée » avec un reste dû de 100,00 €.
+      assert.deepEqual(await soldes(facture.id), ['REGLEE', 20, 100, 0]);
+      assert.equal(await prisma.reglement.count({ where: { id: { in: [r1.id, r2.id] }, statut: 'CONTREPASSE' } }), 1);
     });
   });
 }

@@ -36,7 +36,7 @@
 // l'application, puis la supprime.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import test, { after, before, describe } from 'node:test';
+import test, { after, before, describe, mock } from 'node:test';
 import { join } from 'node:path';
 import {
   DOSSIER_MATRICES, EMAIL_SECOURS, JETON_SECOURS, SANS_CIBLE, SEPARATEUR, appeler, baseJetable, chargerApplication,
@@ -44,7 +44,7 @@ import {
   tablesDeLaBase,
 } from './matrice-droits/outils.mjs';
 import { COMPTES_JOUES, creerComptes } from './matrice-droits/comptes.mjs';
-import { FAMILLES, SOCIETE, cibleDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
+import { FAMILLES, SOCIETE, cibleDe, construireJeuDeDonnees, jourSociete, joursDuMoment } from './matrice-droits/donnees.mjs';
 import { creerRemiseEnEtat, exigerRoleReplication } from './matrice-droits/remise-en-etat.mjs';
 import { entreesNouvelles, lireVisibilite, nommerEntree, ouvrirConnexionLecture } from './matrice-droits/journaux.mjs';
 import {
@@ -167,7 +167,7 @@ const MONTANTS = {
   // Deux factures : 70,00 sur facture-emise (soldée) et 239,99 sur facture-emise-non-reglee (240 TTC, reste 0,01). Une
   // part appliquée à la mauvaise facture, ou le total appliqué à chacune, changerait les deux restes et statuts.
   reglementDeuxFactures: [70, 239.99],
-  // Surplus sur la première tant que la seconde reste due (409, choix par défaut, reglements/routes.ts:95-96 et :105).
+  // Surplus sur la première tant que la seconde reste due (409, choix par défaut de #155, reglements/routes.ts:97-98 et :107).
   reglementSurplusEtDue: [70.01, 239.99],
   // Facture d'un client désactivé (40 HT, 48 TTC) : 47,99, reste 0,01, émise ; un arrondi à l'euro la solderait.
   reglementClientDesactive: 47.99,
@@ -479,10 +479,17 @@ if (!TEST_DATABASE_URL) {
       comptes = crees.comptes;
       for (const [cle, compte] of Object.entries(comptes)) { jetons[cle] = compte.jeton; noms.set(compte.id, cle); }
       await construireJeuDeDonnees({ prisma: appli.prisma, api, comptes, donnees: crees.donnees });
+      // Jours de la construction des cibles propres ci-dessous, lus ensemble (#700). Les cas, eux, calculent leurs dates au moment
+      // où ils sont joués (construireCas).
       Object.assign(d, {
-        hier: jourSociete(-1), aujourdhui: jourSociete(0), demain: jourSociete(1),
+        ...joursDuMoment(),
         clientActif: id('client', 'client-actif'), ficheTech: id('fiche-intervenant', 'fiche-tech'),
       });
+      // #700 : « date avant l'émission » est la veille de l'émission de facture-emise, relue en base (date seule, à minuit UTC), et non la
+      // veille du jour où le cas est joué : passé minuit après la construction du jeu de données, cette veille-là serait le jour même de
+      // l'émission, et le règlement serait admis (201 au lieu de 409).
+      const emissionFactureEmise = (await appli.prisma.facture.findUniqueOrThrow({ where: { id: id('facture', 'facture-emise') }, select: { dateEmission: true } })).dateEmission;
+      d.veilleEmissionFactureEmise = jourSociete(-1, 'UTC', emissionFactureEmise);
       for (const nom of ['facture-brouillon', 'facture-emise', 'avoir-emis', 'facture-at-brouillon', 'facture-at-emise', 'avoir-facture-at']) suivis.set(id('facture', nom), nom);
       suivis.set(id('reglement', 'reglement'), 'reglement');
       const avoirEmis = await appli.prisma.facture.findUniqueOrThrow({ where: { id: id('facture', 'avoir-emis') }, select: { factureOrigineId: true } });
@@ -623,9 +630,17 @@ if (!TEST_DATABASE_URL) {
     function construireCas() {
       const corpsVide = () => ({});
       const piece = (route, nom) => route.split(' ')[1].replace(':id', idDe(nom));
+      // #700 (C4 du contrôle de cohérence du 30-11-2026) : chaque corps daté lit le jour de la société au moment où le cas est joué
+      // (joursDuMoment, une seule lecture de l'horloge par corps), et non à la construction de cette table : un cas « date future »
+      // joué après minuit enverrait sinon le jour même, et serait admis. « date avant l'émission » est la veille de l'émission de
+      // facture-emise, relue en base (before). Preuve : test « #700 », horloge simulée.
       for (const compte of ADMINISTRATION) {
-        // POST /api/factures : les quatre origines, avec les trois lignes à deux taux ; refus.
-        const corpsFacture = (extra = {}) => () => ({ clientId: d.clientActif, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST facture de la matrice des factures', dateEmission: d.aujourdhui, dateEcheance: d.aujourdhui, lignes: MONTANTS.lignes, ...extra });
+        // POST /api/factures : les quatre origines, avec les trois lignes à deux taux ; refus. `extra` : champs du corps, ou fonction des
+        // jours du moment qui les rend.
+        const corpsFacture = (extra = {}) => () => {
+          const jours = joursDuMoment();
+          return { clientId: d.clientActif, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST facture de la matrice des factures', dateEmission: jours.aujourdhui, dateEcheance: jours.aujourdhui, lignes: MONTANTS.lignes, ...(typeof extra === 'function' ? extra(jours) : extra) };
+        };
         const origine = (champ, valeur, nomOrigine) => ({ origine: nomOrigine, motifHorsAffaire: undefined, [champ]: valeur });
         const facture = (cible, contexte, corps, options) => ajouter(compte, 'POST /api/factures', cible, contexte, '/api/factures', corps, options);
         const deuxTaux = 'défaut, corps trois lignes à deux taux';
@@ -634,8 +649,8 @@ if (!TEST_DATABASE_URL) {
         facture('chantierId=chantier-ct', deuxTaux, corpsFacture(origine('chantierId', id('chantier', 'chantier-ct'), 'CHANTIER')), { code: 201, montant: creation });
         facture('interventionId=intervention-terminee-motif', deuxTaux, corpsFacture(origine('interventionId', id('intervention', 'intervention-terminee-motif'), 'INTERVENTION')), { code: 201, montant: creation });
         facture('contratMaintenanceId=contrat-actif', deuxTaux, corpsFacture(origine('contratMaintenanceId', id('contrat', 'contrat-actif'), 'CONTRAT')), { code: 201, montant: creation });
-        facture('clientId=client-actif', 'défaut, corps date d’émission future', corpsFacture({ dateEmission: d.demain, dateEcheance: d.demain }), { code: 400 });
-        facture('clientId=client-actif', 'défaut, corps échéance avant l’émission', corpsFacture({ dateEcheance: d.hier }), { code: 400 });
+        facture('clientId=client-actif', 'défaut, corps date d’émission future', corpsFacture((jours) => ({ dateEmission: jours.demain, dateEcheance: jours.demain })), { code: 400 });
+        facture('clientId=client-actif', 'défaut, corps échéance avant l’émission', corpsFacture((jours) => ({ dateEcheance: jours.hier })), { code: 400 });
         facture('clientId=client-actif', 'défaut, corps taux non français', corpsFacture({ lignes: [{ ...LIGNE_A, tauxTva: 7 }] }), { code: 400 });
         facture('clientId=client-actif', 'défaut, corps origine hors affaire avec un chantier', corpsFacture({ chantierId: id('chantier', 'chantier-ct') }), { code: 400 });
         facture('clientId=client-desactive', deuxTaux, corpsFacture({ clientId: id('client', 'client-desactive') }), { code: 404 });
@@ -684,7 +699,10 @@ if (!TEST_DATABASE_URL) {
         // Facture au temps passé : total de l'aperçu lu avant l'instantané ; autre total (200,52, l'arrondi au pair) ;
         // chaque cible de la famille intervention.
         const tempsPasse = 'POST /api/interventions/:id/facture-temps-passe';
-        const corpsTempsPasse = (total) => () => ({ dateEmission: d.aujourdhui, dateEcheance: d.aujourdhui, totalHtAttendu: total });
+        const corpsTempsPasse = (total) => () => {
+          const { aujourdhui } = joursDuMoment();
+          return { dateEmission: aujourdhui, dateEcheance: aujourdhui, totalHtAttendu: total };
+        };
         const cheminTempsPasse = (interventionId) => `/api/interventions/${interventionId}/facture-temps-passe`;
         ajouter(compte, tempsPasse, 'intervention-temps-passe', 'défaut, corps dates et total de l’aperçu', cheminTempsPasse(d.interventionTempsPasse), corpsTempsPasse(d.apercu.totalHt), {
           code: 201, montant: { genre: 'creation', attendu: MONTANTS.factureTempsPasse, heures: { saisies: MONTANTS.tempsPasse.heures, facturees: MONTANTS.factureTempsPasse.lignes[0].quantite } },
@@ -696,8 +714,9 @@ if (!TEST_DATABASE_URL) {
 
         // Règlements (cible portée par le corps : factureId).
         const reglements = 'POST /api/reglements';
-        const corpsReglement = (parts, { clientId = d.clientActif, date = d.aujourdhui, montant = somme(parts.map(([, m]) => m)) } = {}) => () => ({
-          clientId, dateReglement: date, montant, moyen: 'VIREMENT', affectations: parts.map(([nom, m]) => ({ factureId: idDe(nom), montant: m })),
+        // `date` : fonction des jours du moment où le cas est joué (#700), le jour même par défaut.
+        const corpsReglement = (parts, { clientId = d.clientActif, date = (jours) => jours.aujourdhui, montant = somme(parts.map(([, m]) => m)) } = {}) => () => ({
+          clientId, dateReglement: date(joursDuMoment()), montant, moyen: 'VIREMENT', affectations: parts.map(([nom, m]) => ({ factureId: idDe(nom), montant: m })),
         });
         const reglement = (cible, contexte, parts, options, attendu) => ajouter(compte, reglements, cible, contexte, '/api/reglements', corpsReglement(parts, options), attendu);
         const cree = (parts, restes, statuts) => ({ genre: 'reglement', montant: somme(parts.map(([, m]) => m)), parts, restes, statuts });
@@ -714,8 +733,8 @@ if (!TEST_DATABASE_URL) {
         reglement('factureId=facture-client-desactive', 'défaut, corps client désactivé, reste dû moins un centime', desactive, { clientId: d.clientDesactive },
           { code: 201, montant: cree(desactive, [['facture-client-desactive', 0.01]], [['facture-client-desactive', 'EMISE']]) });
         reglement('factureId=facture-emise', 'défaut, corps non affecté en entier', [['facture-emise', MONTANTS.reglementPartiel]], { montant: MONTANTS.reglementSolde }, { code: 400 });
-        reglement('factureId=facture-emise', 'défaut, corps date future', [['facture-emise', MONTANTS.reglementSolde]], { date: d.demain }, { code: 400 });
-        reglement('factureId=facture-emise', 'défaut, corps date avant l’émission', [['facture-emise', MONTANTS.reglementSolde]], { date: d.hier }, { code: 409 });
+        reglement('factureId=facture-emise', 'défaut, corps date future', [['facture-emise', MONTANTS.reglementSolde]], { date: (jours) => jours.demain }, { code: 400 });
+        reglement('factureId=facture-emise', 'défaut, corps date avant l’émission', [['facture-emise', MONTANTS.reglementSolde]], { date: () => d.veilleEmissionFactureEmise }, { code: 409 });
         // Refus selon la pièce : un règlement de 10, dont seule l'absence d'écriture est attendue (montants relus inchangés).
         for (const nom of ['facture-brouillon', 'facture-reglee', 'avoir-emis', 'facture-annulee', 'facture-autre-client', 'facture-soldee-par-avoir']) {
           reglement(`factureId=${nom}`, 'défaut, corps règlement de la facture', [[nom, 10]], {}, { code: 409 });
@@ -918,6 +937,69 @@ if (!TEST_DATABASE_URL) {
       assert.equal(etatsMontants({ a: 1, b: null, l: [{ m: 2 }, {}] }, ['a', 'b', 'c', 'l[].m', 'x.y']), 'a présent, b null, c absent, l[].m absent/présent, x.y non porté');
     });
 
+    // #700 (CI de #699 rouge : « date future » joué après minuit, 201 au lieu de 400 pour AD, AD-COM et DIR) et C4 du contrôle de
+    // cohérence du 30-11-2026 : chaque corps daté calcule sa date au moment où le cas est joué. L'horloge du processus est simulée
+    // (mock.timers, Date seulement) le temps de calculer les corps, sans requête : la base et l'application ne voient pas cette horloge.
+    // Instants (heure de Paris) : 23:59:59,999 le 30-11-2026, puis une milliseconde plus tard (passage de minuit) ; 00:30 et 23:30 le
+    // 25-10-2026, jour du passage à l'heure d'hiver (25 heures) ; 23:30 le 27-03-2027 et 00:30 le 29-03-2027, autour du passage à
+    // l'heure d'été (jour de 23 heures). Lectures écartées : date calculée à la construction de la table des cas (le corps ne change
+    // pas au passage de minuit) ; décalage de 24 heures (ancien jourSociete : « demain » vaut le 25-10-2026 à 00:30 ce jour-là, « hier »
+    // vaut le 25-10-2026 à 23:30, « demain » le 29-03-2027 le 27 à 23:30, « hier » le 27-03-2027 le 29 à 00:30) ; « date avant
+    // l'émission » relative au moment du cas (elle suivrait l'horloge, au lieu de rester la veille de l'émission de facture-emise).
+    testPrepare('#700 : chaque corps daté des factures, de la facture au temps passé et des règlements calcule le jour de la société au moment où le cas est joué, en jours du calendrier (horloge simulée : passage de minuit, heure d’hiver, heure d’été) ; « date avant l’émission » reste la veille de l’émission de facture-emise relue en base', async () => {
+      // Corps d'un cas, pour chaque compte qui le joue (chaque compte de l'administration a le sien ; les comptes refusés et l'assistante
+      // technique rejouent celui de SA) : tous calculent les mêmes dates.
+      const corpsDe = (route, cible, contexte) => {
+        const trouves = cas.filter((c) => c.route === route && c.cible === cible && c.contexte === contexte);
+        assert.ok(trouves.filter((c) => c.compte === SA).length === 1 && trouves.length > ADMINISTRATION.length, `${route} ${cible} (${contexte}) : cas de SA, de l’administration et des autres comptes`);
+        return (champs) => {
+          const lus = [...new Set(trouves.map((c) => JSON.stringify(champs.map((champ) => c.corps()[champ]))))];
+          assert.equal(lus.length, 1, `${route} (${contexte}) : mêmes dates pour tous les comptes (${lus.join(' ; ')})`);
+          return JSON.parse(lus[0]);
+        };
+      };
+      const emissionFuture = corpsDe('POST /api/factures', 'clientId=client-actif', 'défaut, corps date d’émission future');
+      const echeanceAvant = corpsDe('POST /api/factures', 'clientId=client-actif', 'défaut, corps échéance avant l’émission');
+      const creation = corpsDe('POST /api/factures', 'clientId=client-actif', 'défaut, corps trois lignes à deux taux');
+      const tempsPasse = corpsDe('POST /api/interventions/:id/facture-temps-passe', 'intervention-temps-passe', 'défaut, corps dates et total de l’aperçu');
+      const reglementFutur = corpsDe('POST /api/reglements', 'factureId=facture-emise', 'défaut, corps date future');
+      const reglementAvant = corpsDe('POST /api/reglements', 'factureId=facture-emise', 'défaut, corps date avant l’émission');
+      const reglementDuJour = corpsDe('POST /api/reglements', 'factureId=facture-emise', 'défaut, corps reste dû');
+      // Veille de l'émission de facture-emise, relue en base ici, indépendamment du before.
+      const { rows: [emise] } = await lecture.query(`SELECT to_char("dateEmission" - interval '1 day', 'DD-MM-YYYY') AS veille FROM public."Facture" WHERE id = $1`, [idDe('facture-emise')]);
+      const piece = ['dateEmission', 'dateEcheance'];
+      const dates = () => ({
+        emissionFuture: emissionFuture(piece), echeanceAvant: echeanceAvant(piece), creation: creation(piece), tempsPasse: tempsPasse(piece),
+        reglements: [...reglementFutur(['dateReglement']), ...reglementDuJour(['dateReglement']), ...reglementAvant(['dateReglement'])],
+      });
+      const attendu = (hier, aujourdhui, demain) => ({
+        emissionFuture: [demain, demain], echeanceAvant: [aujourdhui, hier], creation: [aujourdhui, aujourdhui], tempsPasse: [aujourdhui, aujourdhui],
+        reglements: [demain, aujourdhui, emise.veille],
+      });
+      const sous = (instantUtc, lire) => {
+        mock.timers.enable({ apis: ['Date'], now: Date.parse(instantUtc) });
+        try { return lire(); } finally { mock.timers.reset(); }
+      };
+      // Passage de minuit : les mêmes corps, une milliseconde plus tard, portent le jour suivant.
+      const [avantMinuit, apresMinuit] = sous('2026-11-30T22:59:59.999Z', () => {
+        const avant = dates();
+        mock.timers.tick(1);
+        return [avant, dates()];
+      });
+      assert.deepEqual(avantMinuit, attendu('29-11-2026', '30-11-2026', '01-12-2026'), '23:59:59,999 le 30-11-2026');
+      assert.deepEqual(apresMinuit, attendu('30-11-2026', '01-12-2026', '02-12-2026'), 'minuit passé, le 01-12-2026');
+      for (const [quoi, instant, jours] of [
+        ['heure d’hiver, 00:30 le 25-10-2026', '2026-10-24T22:30:00.000Z', ['24-10-2026', '25-10-2026', '26-10-2026']],
+        ['heure d’hiver, 23:30 le 25-10-2026', '2026-10-25T22:30:00.000Z', ['24-10-2026', '25-10-2026', '26-10-2026']],
+        ['heure d’été, 23:30 le 27-03-2027', '2027-03-27T22:30:00.000Z', ['26-03-2027', '27-03-2027', '28-03-2027']],
+        ['heure d’été, 00:30 le 29-03-2027', '2027-03-28T22:30:00.000Z', ['28-03-2027', '29-03-2027', '30-03-2027']],
+      ]) assert.deepEqual(sous(instant, dates), attendu(...jours), quoi);
+      // Hors horloge simulée : le jour réel de la société (relevé avant et après la lecture), et la veille de l'émission inchangée.
+      const avant = joursDuMoment(); const lues = dates(); const apres = joursDuMoment();
+      assert.ok([avant, apres].some((j) => JSON.stringify(lues) === JSON.stringify(attendu(j.hier, j.aujourdhui, j.demain))), JSON.stringify(lues));
+      assert.equal(d.veilleEmissionFactureEmise, emise.veille);
+    });
+
     // Cadrage §4.1 et §4.2 : chaque route des factures a ses cas pour SA, AD et AD-COM, avec les mêmes cibles et corps ;
     // chaque compte refusé à l'entrée (entrees.txt) rejoue chaque cas de SA ; chaque écriture de montant admise a sa
     // relecture (cadrage §3, classement C).
@@ -1014,3 +1096,36 @@ if (!TEST_DATABASE_URL) {
     });
   });
 }
+
+// #700 (C4 et N1 du contrôle de cohérence du 30-11-2026), sans base : jourSociete (matrice-droits/donnees.mjs), partagé par toutes les
+// matrices, compte en jours du calendrier à partir du jour civil de la société, et lit l'horloge à chaque appel. Horloge simulée
+// (mock.timers, Date seulement). Chaque attendu écarte l'ancien calcul (`instant + jours × 86 400 000`, puis jour civil à Paris), qui
+// donne, aux mêmes instants : « demain » = 25-10-2026 à 00:30 le 25-10-2026 (jour de 25 heures), « hier » = 25-10-2026 à 23:30 le même
+// jour, « demain » = 29-03-2027 à 23:30 le 27-03-2027, « hier » = 27-03-2027 à 00:30 le 29-03-2027, et 04-10-2026 trente jours avant
+// le 02-11-2026 à 23:30.
+test('jourSociete (#700) : jours du calendrier au fuseau de la société, lus à chaque appel : passage de minuit, passage à l’heure d’hiver et à l’heure d’été, fin de mois et d’année, trente jours en arrière par-dessus le changement d’heure', () => {
+  const sous = (instantUtc, lire) => {
+    mock.timers.enable({ apis: ['Date'], now: Date.parse(instantUtc) });
+    try { return lire(); } finally { mock.timers.reset(); }
+  };
+  const trois = () => [jourSociete(-1), jourSociete(0), jourSociete(1)];
+  // Passage de minuit à Paris (23:00 UTC en hiver) : le même appel, une milliseconde plus tard, rend le jour suivant.
+  assert.deepEqual(sous('2026-11-30T22:59:59.999Z', () => { const avant = trois(); mock.timers.tick(1); return [avant, trois()]; }),
+    [['29-11-2026', '30-11-2026', '01-12-2026'], ['30-11-2026', '01-12-2026', '02-12-2026']]);
+  // Heure d'hiver : le 25-10-2026 dure 25 heures.
+  assert.deepEqual(sous('2026-10-24T22:30:00.000Z', trois), ['24-10-2026', '25-10-2026', '26-10-2026'], '00:30 le 25-10-2026');
+  assert.deepEqual(sous('2026-10-25T22:30:00.000Z', trois), ['24-10-2026', '25-10-2026', '26-10-2026'], '23:30 le 25-10-2026');
+  // Heure d'été : le 28-03-2027 dure 23 heures.
+  assert.deepEqual(sous('2027-03-27T22:30:00.000Z', trois), ['26-03-2027', '27-03-2027', '28-03-2027'], '23:30 le 27-03-2027');
+  assert.deepEqual(sous('2027-03-28T22:30:00.000Z', trois), ['28-03-2027', '29-03-2027', '30-03-2027'], '00:30 le 29-03-2027');
+  // Fin de mois, fin d'année, année bissextile.
+  assert.deepEqual(sous('2026-12-31T22:30:00.000Z', trois), ['30-12-2026', '31-12-2026', '01-01-2027'], '23:30 le 31-12-2026');
+  assert.deepEqual(sous('2028-02-28T22:30:00.000Z', trois), ['27-02-2028', '28-02-2028', '29-02-2028'], '23:30 le 28-02-2028');
+  // Trente et soixante jours en arrière, vingt en avant, depuis 23:30 le 02-11-2026, par-dessus le passage à l'heure d'hiver.
+  assert.deepEqual(sous('2026-11-02T22:30:00.000Z', () => [jourSociete(-30), jourSociete(-60), jourSociete(20)]), ['03-10-2026', '03-09-2026', '22-11-2026']);
+  // Instant et fuseau donnés : le jour civil de cet instant dans ce fuseau (une date seule stockée à minuit UTC, lue en UTC).
+  assert.equal(jourSociete(-1, 'UTC', new Date('2026-11-30T00:00:00.000Z')), '29-11-2026');
+  assert.equal(jourSociete(0, 'Pacific/Kiritimati', new Date('2026-11-30T12:00:00.000Z')), '01-12-2026');
+  // Veille, jour et lendemain d'une seule lecture de l'horloge.
+  assert.deepEqual(sous('2026-10-25T22:30:00.000Z', () => joursDuMoment()), { hier: '24-10-2026', aujourdhui: '25-10-2026', demain: '26-10-2026' });
+});
