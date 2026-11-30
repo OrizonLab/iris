@@ -222,10 +222,10 @@ POST /api/catalogue/categories requireAuth#a7a161b93d66 > requireAdmin#72440b319
 POST /api/v1/catalogue/categories <anonymous>{scope="catalogue:write"}#4aeb6d464b38 > creerCategorieCatalogue#7d1affdf7db3
 GET /api/catalogue/:family requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > listerCatalogue#00b32816e095
 GET /api/v1/catalogue/:family <anonymous>{scope="catalogue:read"}#4aeb6d464b38 > listerCatalogue#00b32816e095
-POST /api/catalogue/:family requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > creerFicheCatalogue#fbb237874466
-POST /api/v1/catalogue/:family <anonymous>{scope="catalogue:write"}#4aeb6d464b38 > creerFicheCatalogue#fbb237874466
-PUT /api/catalogue/:family/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > modifierFicheCatalogue#35c3ed7baca6
-PUT /api/v1/catalogue/:family/:id <anonymous>{scope="catalogue:write"}#4aeb6d464b38 > modifierFicheCatalogue#35c3ed7baca6
+POST /api/catalogue/:family requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > creerFicheCatalogue#4760f1a39379
+POST /api/v1/catalogue/:family <anonymous>{scope="catalogue:write"}#4aeb6d464b38 > creerFicheCatalogue#4760f1a39379
+PUT /api/catalogue/:family/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > modifierFicheCatalogue#07244038950a
+PUT /api/v1/catalogue/:family/:id <anonymous>{scope="catalogue:write"}#4aeb6d464b38 > modifierFicheCatalogue#07244038950a
 DELETE /api/catalogue/:family/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > desactiverFicheCatalogue#775098fdc77c
 DELETE /api/v1/catalogue/:family/:id <anonymous>{scope="catalogue:write"}#4aeb6d464b38 > desactiverFicheCatalogue#775098fdc77c
 GET /api/devis/catalogue requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#eb08907e9f54

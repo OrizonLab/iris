@@ -175,6 +175,114 @@ function analyser(texte, nomFichier = 'extrait.ts') {
   return { litterauxAnglais, reponses500 };
 }
 
+
+// Audit des droits de #739 (T) : le relevé des 500 ne lit ni un statut rangé dans une variable, ni `.end(…)`, ni une autre clé
+// du corps qui porte l'exception entière (`detail: error`), ni un refus 4xx qui renvoie le message d'une exception non typée
+// (catalogueApiError : toute Error sans `code` en 400, dont une erreur Prisma qui cite le chemin du serveur et son code).
+// Règle complémentaire, quel que soit le statut : une réponse (`res….json`, `.send`, `.end`) qui lit le texte d'une exception
+// (`E.message`, `String(E)`, gabarit qui cite E, E lui-même, ou une variable locale tirée de l'un d'eux) n'est admise que sous un
+// `if` qui type l'exception (`E instanceof Classe`, Classe autre que `Error`) ou qui lit un code métier (`.code === '…'` hors
+// codes Prisma `P…`). E : variable d'une clause `catch`, ou paramètre déclaré `unknown` d'un assistant de traduction des erreurs.
+const sansConversions = (noeud) => { let n = noeud; while (n && (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) || ts.isTypeAssertionExpression(n))) n = n.expression; return n; };
+
+function variablesDException(noeud) {
+  const noms = new Set();
+  for (let n = noeud.parent; n; n = n.parent) {
+    if (ts.isCatchClause(n) && n.variableDeclaration && ts.isIdentifier(n.variableDeclaration.name)) noms.add(n.variableDeclaration.name.text);
+    if (ts.isFunctionLike(n) && n.parameters) for (const p of n.parameters) if (ts.isIdentifier(p.name) && p.type && p.type.kind === ts.SyntaxKind.UnknownKeyword) noms.add(p.name.text);
+  }
+  return noms;
+}
+
+function fonctionEnglobante(noeud) {
+  for (let n = noeud.parent; n; n = n.parent) if (ts.isFunctionLike(n)) return n;
+  return null;
+}
+
+// Nom lisible de la fonction qui répond : nom déclaré, ou « MÉTHODE chemin » de la route qui la reçoit.
+function nomDuGestionnaire(fonction) {
+  if (!fonction) return '(module)';
+  const nom = nomDeFonction(fonction);
+  if (nom) return nom;
+  const appel = fonction.parent;
+  if (appel && ts.isCallExpression(appel) && ts.isPropertyAccessExpression(appel.expression) && appel.arguments.length && texteLitteral(appel.arguments[0]) !== null) {
+    return `${appel.expression.name.text.toUpperCase()} ${texteLitteral(appel.arguments[0])}`;
+  }
+  return '(anonyme)';
+}
+
+// L'expression lit-elle le texte d'une exception ? `locales` : variables locales déjà reconnues comme tirées d'une exception.
+function litUneException(expression, exceptions, locales) {
+  let trouve = false;
+  const visiter = (n) => {
+    if (trouve || !n) return;
+    const e = sansConversions(n);
+    if (e !== n) return visiter(e);
+    if (ts.isPropertyAccessExpression(n) && n.name.text === 'message') {
+      const objet = sansConversions(n.expression);
+      if (ts.isIdentifier(objet) && exceptions.has(objet.text)) { trouve = true; return; }
+    }
+    if (ts.isIdentifier(n) && (exceptions.has(n.text) || locales.has(n.text))) {
+      // Un nom de propriété (`{ error: … }`, `x.error`) n'est pas une lecture de la variable.
+      const parent = n.parent;
+      if (!(parent && ((ts.isPropertyAccessExpression(parent) && parent.name === n) || (ts.isPropertyAssignment(parent) && parent.name === n)))) { trouve = true; return; }
+    }
+    ts.forEachChild(n, visiter);
+  };
+  visiter(expression);
+  return trouve;
+}
+
+function exceptionTypeeAuDessus(appel, exceptions, fonction) {
+  for (let n = appel; n && n !== fonction; n = n.parent) {
+    const parent = n.parent;
+    if (parent && ts.isIfStatement(parent) && parent.thenStatement === n) {
+      const condition = parent.expression.getText();
+      for (const e of exceptions) if (new RegExp(`\\b${e}\\s+instanceof\\s+(?!Error\\b)[A-Za-z_]\\w*`).test(condition)) return true;
+      if (/\.code\s*===\s*'(?!P\d)[^']+'/.test(condition)) return true;
+    }
+  }
+  return false;
+}
+
+function reponsesQuiLisentUneException(texte, nomFichier = 'extrait.ts') {
+  const source = ts.createSourceFile(nomFichier, texte, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const trouvees = [];
+  const visiter = (noeud) => {
+    if (ts.isCallExpression(noeud) && ts.isPropertyAccessExpression(noeud.expression) && ['json', 'send', 'end'].includes(noeud.expression.name.text) && /^res\b/.test(noeud.expression.expression.getText())) {
+      const exceptions = variablesDException(noeud);
+      if (exceptions.size) {
+        const fonction = fonctionEnglobante(noeud);
+        // Variables locales de la fonction tirées d'une exception (const message = error instanceof Error ? error.message : '…').
+        const locales = new Set();
+        if (fonction && fonction.body) {
+          const chercher = (m) => { if (m !== fonction && ts.isFunctionLike(m)) return; if (ts.isVariableDeclaration(m) && ts.isIdentifier(m.name) && m.initializer && litUneException(m.initializer, exceptions, locales)) locales.add(m.name.text); ts.forEachChild(m, chercher); };
+          chercher(fonction.body);
+        }
+        if (noeud.arguments.some((a) => litUneException(a, exceptions, locales)) && !exceptionTypeeAuDessus(noeud, exceptions, fonction)) {
+          trouvees.push({ ligne: ligneDe(source, noeud), gestionnaire: nomDuGestionnaire(fonction), extrait: noeud.getText().replace(/\s+/g, ' ').slice(0, 160) });
+        }
+      }
+    }
+    ts.forEachChild(noeud, visiter);
+  };
+  visiter(source);
+  return trouvees;
+}
+
+// Gestionnaires connus, antérieurs au lot 5 et hors de son périmètre (corps de #739, « Hors périmètre ») : chacun reste listé
+// jusqu'à sa correction dans la PR de suivi, et aucun autre ne s'y ajoute sans raison écrite.
+// - PUT /api/company : refus de saisie triés par préfixe (cadrage C2, « en gardant les refus 400 par préfixe ») ; un message
+//   Prisma commence par « \nInvalid », et le test HTTP du lot 5 le prouve par un déclencheur.
+// - clientApiError, equipementApiError : tri sur le message d'une erreur non typée (à typer, suivi d'audit).
+// catalogueApiError en est sorti avec N1 de l'audit des droits de #739 : les refus du catalogue sont typés (SaisieCatalogueInvalide)
+// et une erreur non typée répond 500 « Opération catalogue impossible. » (preuve HTTP au bloc du lot 5 d'api.test.mjs).
+const REPONSES_CONNUES = new Set([
+  'src/domaines/administration/routes.ts#PUT /api/company',
+  'src/domaines/clients/routes.ts#clientApiError',
+  'src/domaines/clients/equipements.ts#equipementApiError',
+]);
+
 const analyses = FICHIERS.map((chemin) => ({ fichier: relative(racineServeur, chemin), ...analyser(readFileSync(chemin, 'utf8'), chemin) }));
 
 describe('Messages des erreurs serveur (lot 5, #414 ; cadrage, C2 et T1) : en français, sans le détail interne d’une exception sur un 500', () => {
@@ -292,5 +400,43 @@ describe('Messages des erreurs serveur (lot 5, #414 ; cadrage, C2 et T1) : en fr
   test('chaque réponse 500 envoie un message fixé par le code, en français, et jamais le texte d’une exception (T1, C2)', () => {
     const fautives = analyses.flatMap((a) => a.reponses500.filter((r) => !r.ok).map((r) => `${a.fichier}:${r.ligne} — ${r.raison}\n    ${r.extrait}`));
     assert.deepEqual(fautives, [], `réponses 500 dont le message n’est pas fixé par le code ou est en anglais :\n${fautives.join('\n')}`);
+  });
+  // Audit des droits de #739 (T) : réponses de tout statut qui renvoient le texte d'une exception non typée.
+  test('témoin : une réponse de tout statut qui lit le texte d’une exception non typée est trouvée ; un refus typé ne l’est pas', () => {
+    const trouve = (extrait, quoi) => assert.equal(reponsesQuiLisentUneException(extrait).length, 1, quoi);
+    const admis = (extrait, quoi) => assert.deepEqual(reponsesQuiLisentUneException(extrait), [], quoi);
+    trouve("app.put('/x', async (req, res) => { try { f(); } catch (error) { const STATUT = 500; res.status(STATUT).json({ error: (error as Error).message }); } });", 'statut rangé dans une variable');
+    trouve("app.put('/x', async (req, res) => { try { f(); } catch (error) { res.status(500).json({ error: 'Lecture impossible.', detail: error }); } });", 'exception entière dans une autre clé');
+    trouve("app.put('/x', async (req, res) => { try { f(); } catch (error) { res.status(400).json({ error: (error as Error).message }); } });", '400 au message d’une exception non typée');
+    trouve("app.put('/x', async (req, res) => { try { f(); } catch (error) { res.status(500).end(String(error)); } });", 'end du texte de l’exception');
+    trouve("app.put('/x', async (req, res) => { try { f(); } catch (e) { res.status(400).send(`Refus : ${e}`); } });", 'gabarit qui cite l’exception');
+    trouve(`function catalogueApiError(res, error: unknown) {
+        if (error instanceof Error && !(error as { code?: string }).code) return res.status(400).json({ error: error.message });
+        return res.status(500).json({ error: 'Opération catalogue impossible.' });
+      }`, 'catalogueApiError (toute Error sans code)');
+    trouve(`function equipementApiError(res, error: unknown) {
+        const message = error instanceof Error ? error.message : 'Opération sur le parc impossible.';
+        if (message.includes('invalide')) return res.status(400).json({ error: message });
+        return res.status(500).json({ error: 'Opération sur le parc impossible.' });
+      }`, 'variable locale tirée de l’exception, tri par mots');
+    admis("app.put('/x', async (req, res) => { try { f(); } catch (error) { if (error instanceof SaisieRemunerationInvalide) return res.status(400).json({ error: error.message }); res.status(500).json({ error: 'Modification impossible.' }); } });", 'refus typé');
+    admis("app.put('/x', async (req, res) => { try { f(); } catch (error) { if ((error as { code?: string })?.code === 'TYPE_CHANGE') return res.status(400).json({ error: (error as Error).message }); } });", 'code métier');
+    admis("app.put('/x', async (req, res) => { try { f(); } catch (error) { if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Introuvable.' }); } });", 'message fixe');
+    admis("app.put('/x', async (req, res) => { const refus = lireRefus(req); if (refus) return res.status(refus.statut).json({ error: refus.message }); });", 'refus métier hors exception');
+  });
+
+  test('aucune réponse, quel que soit son statut, ne renvoie le texte d’une exception non typée, hors des gestionnaires connus et listés', () => {
+    const vus = new Set();
+    const fautives = [];
+    for (const chemin of FICHIERS) {
+      const fichier = relative(racineServeur, chemin).split('\\').join('/');
+      for (const r of reponsesQuiLisentUneException(readFileSync(chemin, 'utf8'), chemin)) {
+        const cle = `${fichier}#${r.gestionnaire}`;
+        if (REPONSES_CONNUES.has(cle)) vus.add(cle); else fautives.push(`${fichier}:${r.ligne} (${r.gestionnaire}) ${r.extrait}`);
+      }
+    }
+    assert.deepEqual(fautives, [], `réponses qui renvoient le texte d’une exception non typée :\n${fautives.join('\n')}`);
+    // Un gestionnaire connu corrigé sort de la liste : la liste ne garde aucune entrée morte.
+    assert.deepEqual([...REPONSES_CONNUES].filter((cle) => !vus.has(cle)), [], 'entrées de REPONSES_CONNUES à retirer (gestionnaire corrigé ou renommé)');
   });
 });

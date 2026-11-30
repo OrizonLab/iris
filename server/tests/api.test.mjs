@@ -33383,6 +33383,10 @@ if (!TEST_DATABASE_URL) {
         ['taux d’une tranche hors de [0, 100]', { ...corps, baremeReduit: [{ plafond: null, taux: 150 }] }, 'Barème réduit, tranche 1 : le taux doit être compris entre 0 et 100, deux décimales au plus.'],
         ['plafonds non croissants', { ...corps, baremeStandard: [{ plafond: 30000, taux: 10 }, { plafond: 20000, taux: 20 }] }, 'Barème standard : les plafonds doivent être strictement croissants.'],
         ['deux tranches sans plafond', { ...corps, baremeReduit: [{ plafond: null, taux: 10 }, { plafond: null, taux: 20 }] }, 'Barème réduit : une seule tranche peut être sans plafond, et ce doit être la dernière.'],
+        // Audit des montants de #739 : le refus « 20 tranches au maximum » (validerBareme) n'était éprouvé nulle part. 21 tranches aux
+        // plafonds croissants, la dernière sans plafond : seule la limite du nombre de tranches refuse (400, message exact, rien d'écrit).
+        // Lecture écartée : refus resté une erreur ordinaire, qui répondrait 500 « Modification des réglages de rémunération impossible. ».
+        ['plus de 20 tranches', { ...corps, baremeStandard: Array.from({ length: 21 }, (_, i) => ({ plafond: i === 20 ? null : (i + 1) * 1000, taux: 10 })) }, 'Barème standard : 20 tranches au maximum.'],
         ['montant à trois décimales', { ...corps, objectifCaMensuel: '12,345' }, 'Objectif de CA mensuel : montant invalide.'],
         ['montant non numérique', { ...corps, primeObjectifMarge: 'abc' }, "Prime d'objectif de marge : montant invalide."],
       ]) attendu(await sansEcriture(quoi, () => request(app).put('/api/parametres/remuneration').set(sa).send(envoye), TABLES), 400, { error: message }, quoi);
@@ -33415,6 +33419,51 @@ if (!TEST_DATABASE_URL) {
       } finally {
         const retour = await request(app).put('/api/parametres/remuneration').set(sa).send(corps);
         assert.equal(retour.status, 200, JSON.stringify(retour.body));
+      }
+    });
+
+    // N1 de l'audit des droits de #739 (même règle que T1) : catalogueApiError rendait en 400 le message de toute erreur sans `code`,
+    // dont une erreur Prisma qui n'est pas un refus de saisie. Un octet nul dans le nom, que PostgreSQL refuse dans un texte, sortait
+    // ainsi en 400 avec le texte de Prisma (chemin du serveur, lignes du code compilé, message de la base), en session comme par une
+    // clé catalogue:write. Depuis le correctif, seuls les refus de saisie typés (SaisieCatalogueInvalide) répondent 400 avec leur
+    // message ; une autre erreur répond 500 « Opération catalogue impossible. ». Joué sur un article (création générique) et sur une
+    // prestation (creerPrestation, main-oeuvre.ts), par chaque compte de l'administration et par une clé catalogue:write.
+    // Lectures écartées, chacune distincte : message de l'exception rendu en 400 (code d'avant le correctif) ; tout échec en 500 (les
+    // refus de saisie perdraient leur 400 et leur message). Témoin : le même envoi sans l'octet nul crée la fiche.
+    test('N1 (audit des droits de #739) : une erreur imprévue du catalogue (octet nul dans le nom) répond 500 « Opération catalogue impossible. », sans le chemin du serveur, le code compilé ni le texte de la base, en session d’administration et par une clé catalogue:write, et n’écrit rien ; les refus de saisie gardent leur 400 au message exact ; le même envoi sans l’octet nul crée la fiche', async () => {
+      const TABLES = ['CatalogueArticle', 'CataloguePrestation', 'IntervenantMainOeuvre', 'JournalAdministration'];
+      const cle = await request(app).post('/api/admin/api-keys').set(sa).send({ nom: libelle('clé catalogue:write'), scopes: ['catalogue:write'] });
+      assert.equal(cle.status, 201, JSON.stringify(cle.body));
+      const appelants = [
+        ...ADMIS_INTERVENANTS.map((compte) => [compte, '/api/catalogue', auth(compte)]),
+        ['clé catalogue:write', '/api/v1/catalogue', { Authorization: `Bearer ${cle.body.apiKey}` }],
+      ];
+      let rang = 0;
+      const reference = () => `TEST-LOT5-CAT-${suffixe}-${(rang += 1)}`;
+      for (const [quoi, base, enTete] of appelants) {
+        for (const famille of ['articles', 'prestations']) {
+          const echec = `${quoi}, ${famille}, octet nul dans le nom`;
+          const res = await sansEcriture(echec, () => request(app).post(`${base}/${famille}`).set(enTete).send({ reference: reference(), nom: `TEST Lot 5 fiche\u0000 ${suffixe}`, prixVenteHt: '12,50', tauxTva: 20 }), TABLES);
+          attendu(res, 500, { error: 'Opération catalogue impossible.' }, echec);
+          const texte = JSON.stringify(res.body);
+          for (const fuite of ['Invalid', 'invocation', 'prisma', 'dist/', '/home/', '.js:', '0x00', 'UTF8', 'encoding']) assert.ok(!texte.includes(fuite), `${echec} : « ${fuite} » ne doit pas sortir dans la réponse : ${texte.slice(0, 600)}`);
+        }
+        for (const [famille, cas, corps, message] of [
+          ['articles', 'référence et nom vides', { reference: '', nom: '' }, 'Référence et nom sont obligatoires.'],
+          ['articles', 'prix de vente non numérique', { reference: reference(), nom: libelle('article refusé'), prixVenteHt: 'abc' }, 'Prix de vente invalide.'],
+          ['articles', 'taux de TVA hors des taux français', { reference: reference(), nom: libelle('article refusé'), prixVenteHt: '12,50', tauxTva: 7 }, 'Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %.'],
+          ['articles', 'article marqué main d’œuvre', { reference: reference(), nom: libelle('article refusé'), prixVenteHt: '12,50', estMainOeuvre: true }, 'Seule une prestation peut être une main d’œuvre.'],
+          ['prestations', 'durée indicative non entière', { reference: reference(), nom: libelle('prestation refusée'), prixVenteHt: '12,50', dureeIndicativeMin: '1,5' }, 'Durée indicative : nombre entier de minutes, positif ou nul.'],
+        ]) {
+          const refus = `${quoi}, ${famille}, ${cas}`;
+          attendu(await sansEcriture(refus, () => request(app).post(`${base}/${famille}`).set(enTete).send(corps), TABLES), 400, { error: message }, refus);
+        }
+      }
+      // Témoin : sans l'octet nul, le même envoi crée la fiche (l'échec venait bien de lui).
+      for (const famille of ['articles', 'prestations']) {
+        const ref = reference();
+        const temoin = await request(app).post(`/api/catalogue/${famille}`).set(auth('AD')).send({ reference: ref, nom: `TEST Lot 5 fiche ${suffixe}`, prixVenteHt: '12,50', tauxTva: 20 });
+        assert.deepEqual([temoin.status, temoin.body.reference, temoin.body.nom], [201, ref, `TEST Lot 5 fiche ${suffixe}`], `témoin, ${famille} : ${JSON.stringify(temoin.body)}`);
       }
     });
 

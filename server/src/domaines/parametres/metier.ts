@@ -34,14 +34,14 @@ export async function getParametres(): Promise<Parametres> {
   return decimalToNumber(p) as Parametres;
 }
 
-// Valide un barème envoyé par le client. Un barème vide est accepté (aucune commission) ;
-// ce qui est refusé, c'est un barème incohérent, qui produirait des montants faux en
-// silence : taux hors de [0, 100], plafonds non croissants, ou plusieurs tranches non
-// plafonnées — seule la dernière peut l'être, sinon les suivantes ne servent à rien.
 // Refus d'une saisie des règles de rémunération : son message est rendu en 400 ; toute autre erreur répond un message
 // générique, sans le détail interne de l'exception (#414).
 export class SaisieRemunerationInvalide extends Error {}
 
+// Valide un barème envoyé par le client. Un barème vide est accepté (aucune commission) ;
+// ce qui est refusé, c'est un barème incohérent, qui produirait des montants faux en
+// silence : taux hors de [0, 100], plafonds non croissants, ou plusieurs tranches non
+// plafonnées — seule la dernière peut l'être, sinon les suivantes ne servent à rien.
 export function validerBareme(valeur: unknown, champ: string): TrancheBareme[] {
   if (!Array.isArray(valeur)) throw new SaisieRemunerationInvalide(`${champ} : un tableau de tranches est attendu.`);
   if (valeur.length > 20) throw new SaisieRemunerationInvalide(`${champ} : 20 tranches au maximum.`);
