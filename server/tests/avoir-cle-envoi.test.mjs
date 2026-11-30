@@ -56,12 +56,15 @@ const REFUS = {
   cleServie: 'Cette clé d’envoi a déjà servi pour une autre demande d’avoir : rouvrez le formulaire.',
   ancienP2002: 'Avoir total déjà créé ou numéro déjà attribué, veuillez relire la facture.',
   introuvable: 'Facture introuvable.',
-  nonCreditable: 'Seule une facture émise ou réglée peut recevoir un avoir partiel.',
+  // Refus d'un avoir partiel sur un brouillon depuis le lot « Factures : messages et traçabilité » (#588, C3 de son contrôle de
+  // mode 1, choix par défaut, à confirmer) ; état d'avant : « Seule une facture émise ou réglée peut recevoir un avoir partiel. ».
+  brouillonNonCreditable: 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.',
   plafondTotal: 'Cet avoir dépasse le montant total restant à créditer sur la facture d’origine.',
   tauxAbsent: 'Le taux de TVA d’une ligne d’avoir doit être présent sur la facture d’origine.',
   ligneInvalide: 'Ligne d’avoir partiel invalide.',
   gestion: 'Accès réservé à l’administration et à l’assistante technique.',
-  identite: 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’émettre.',
+  // C1 du contrôle de mode 1 du lot « Factures : messages et traçabilité » : l'identité relève du super administrateur.
+  identite: 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’émettre.',
 };
 // Message exact du déclencheur facture_cle_envoi_figee (check_violation, 23514).
 const FIGEE = 'La clé d’envoi d’une pièce ne se modifie pas.';
@@ -418,11 +421,11 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await avoirsDe(autreFacture.id), []);
       // Le rejeu passe avant le statut et les taux (cadrage v2, § 2 ; T1 de l'audit des montants de #663, mutants S31 et S32) : la
       // clé d'une autre facture envoyée sur une facture brouillon, ou déjà servie avec une ligne à un taux absent de la facture
-      // d'origine (5,5 %), reçoit le 409 de la clé. Lectures écartées : statut contrôlé avant la clé (409 « Seule une facture émise ou
-      // réglée… ») ; taux contrôlés avant la clé (400 du taux). Témoins : une clé neuve reçoit ces deux refus.
+      // d'origine (5,5 %), reçoit le 409 de la clé. Lectures écartées : statut contrôlé avant la clé (409 du brouillon, « Un brouillon n’est pas
+      // numéroté… ») ; taux contrôlés avant la clé (400 du taux). Témoins : une clé neuve reçoit ces deux refus.
       const enBrouillon = await brouillon(par('AD'), 'clé servie sur un brouillon', LIGNES_DEUX_TAUX);
       await refuse(() => avoir(enBrouillon.id, { lignes: DEUX_LIGNES(), cleEnvoi: cle }, par('AD')), 409, REFUS.cleServie, 'clé d’une autre facture sur une facture brouillon');
-      await refuse(() => avoir(enBrouillon.id, { lignes: DEUX_LIGNES(), cleEnvoi: randomUUID() }, par('AD')), 409, REFUS.nonCreditable, 'témoin : clé neuve sur la facture brouillon');
+      await refuse(() => avoir(enBrouillon.id, { lignes: DEUX_LIGNES(), cleEnvoi: randomUUID() }, par('AD')), 409, REFUS.brouillonNonCreditable, 'témoin : clé neuve sur la facture brouillon');
       const tauxAbsent = [{ ...a, tauxTva: 5.5 }, b];
       await refuse(() => avoir(facture.id, { lignes: tauxAbsent, cleEnvoi: cle }, par('AD')), 409, REFUS.cleServie, 'clé déjà servie, ligne à un taux absent de la facture d’origine');
       await refuse(() => avoir(facture.id, { lignes: tauxAbsent, cleEnvoi: randomUUID() }, par('AD')), 400, REFUS.tauxAbsent, 'témoin : clé neuve, ligne à un taux absent de la facture d’origine');
@@ -468,7 +471,7 @@ if (!TEST_DATABASE_URL) {
       await refuse(() => avoir(enBrouillon.id, { lignes: DIX(), cleEnvoi: 42 }, par('AD')), 400, REFUS.cleInvalide, 'facture brouillon');
       // Témoins : la même demande avec une clé valide reçoit le refus du périmètre ou du statut.
       await refuse(() => avoir(facture.id, { lignes: DIX(), cleEnvoi: randomUUID() }, par('AT')), 404, REFUS.introuvable, 'témoin : assistante sur une facture de l’administration');
-      await refuse(() => avoir(enBrouillon.id, { lignes: DIX(), cleEnvoi: randomUUID() }, par('AD')), 409, REFUS.nonCreditable, 'témoin : facture brouillon');
+      await refuse(() => avoir(enBrouillon.id, { lignes: DIX(), cleEnvoi: randomUUID() }, par('AD')), 409, REFUS.brouillonNonCreditable, 'témoin : facture brouillon');
       assert.deepEqual([await avoirsDe(facture.id), await avoirsDe(sienne.id)], [[], []]);
     });
 

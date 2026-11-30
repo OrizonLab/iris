@@ -12,7 +12,7 @@ import {
   centimesTtcLigne, sommeExacte, differenceExacte, totauxPiece,
 } from '../../commun/montants';
 import { cleEnvoiValide, nombreDecimalNonNegatif } from '../../commun/validation';
-import { estTauxTvaFrancais, REFUS_TAUX_TVA } from '../../commun/tva';
+import { estTauxTvaFrancais, REFUS_TAUX_TVA, tauxFr } from '../../commun/tva';
 import { csvComptable } from '../../commun/csv';
 import { getCompanySettings } from '../administration/metier';
 import { CLES_COMPTABLES, verrouillerParametrageComptable, ImputationIncompletError, ecrituresPourPiece } from '../comptabilite/metier';
@@ -33,9 +33,14 @@ import { envoiFacture } from './envois';
 import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
 
-// Taux de TVA d'un message, au format français (#572) : « 5,5 », « 20 ». Deux décimales au plus suffisent : le taux
-// d'une ligne d'avoir en a au plus deux (lignesAvoirPartiel), comme la colonne (Decimal(5, 2)).
-const tauxFr = (taux: number) => Number(taux).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+// Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
+const REFUS_AVOIR_PARTIEL = {
+  NOT_FOUND: 'Facture introuvable.',
+  AVOIR: 'Un avoir ne reçoit pas d’avoir partiel : l’avoir se fait sur la facture d’origine.',
+  BROUILLON: 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.',
+  ANNULEE: 'Cette facture est annulée par son avoir total : elle ne reçoit plus d’avoir partiel.',
+  NOT_CREDITABLE: 'Seule une facture émise ou réglée peut recevoir un avoir partiel.',
+} as const;
 
 export function enregistrerRoutesFactures(app: Express): void {
   // Date de la dernière facture numérotée, que l'écran compare aux brouillons : ouverte à l'assistante technique
@@ -182,17 +187,28 @@ export function enregistrerRoutesFactures(app: Express): void {
         client: { select: { id: true, raisonSociale: true } },
         chantier: { select: { id: true, nom: true, numeroDevis: true, statut: true } },
         intervention: { select: { id: true, reference: true, titre: true, chantierId: true, contratMaintenanceId: true } },
-        contratMaintenance: { select: { id: true, titre: true, siteId: true } },
+        // Titre, site et date de début : la désignation d'un contrat, qui n'a pas de numéro (#452 ; choix de #450). Mêmes
+        // comptes que GET /api/contrats-maintenance, qui les rend déjà.
+        contratMaintenance: { select: { id: true, titre: true, siteId: true, dateDebut: true, site: { select: { nom: true } } } },
       } });
       if (!facture) return res.status(404).json({ error: 'Facture introuvable.' });
       const chantierId = facture.origine === 'CHANTIER' ? facture.chantierId
         : facture.origine === 'INTERVENTION' ? facture.intervention?.chantierId : null;
       // La facture détermine l'affaire ; valider le client avant de suivre ses relations.
       const affaire = chantierId ? await prisma.chantier.findFirst({ where: { id: chantierId, clientId: facture.clientId }, select: { id: true, nom: true, numeroDevis: true, statut: true } }) : null;
-      const [conversions, interventionsLiees] = affaire ? await Promise.all([
-        prisma.devisConversion.findMany({ where: { cibleType: 'CHANTIER', cibleId: affaire.id, devis: { clientId: facture.clientId } }, orderBy: { id: 'asc' }, take: 2, include: { devis: { select: { id: true, numero: true, objet: true } } } }),
-        prisma.intervention.findMany({ where: { chantierId: affaire.id, clientId: facture.clientId }, select: { id: true, reference: true, titre: true, clientId: true, chantierId: true, statut: true }, orderBy: [{ reference: 'asc' }, { id: 'asc' }] }),
-      ]) : [[], []];
+      // Devis d'origine (#452 ; choix par défaut, à confirmer) : celui de l'affaire quand elle existe ; sinon celui dont
+      // le contrat de maintenance ou l'intervention facturés sont issus (conversion CONTRAT ou INTERVENTION). Les visites
+      // d'un contrat issu d'un devis et les suites d'une intervention issue d'un devis n'en héritent pas. Toujours un
+      // devis du client de la facture.
+      const cibleSansAffaire = affaire ? null
+        : facture.origine === 'CONTRAT' && facture.contratMaintenanceId ? { cibleType: 'CONTRAT', cibleId: facture.contratMaintenanceId }
+        : facture.origine === 'INTERVENTION' && facture.interventionId && !facture.intervention?.chantierId ? { cibleType: 'INTERVENTION', cibleId: facture.interventionId }
+        : null;
+      const cibleDevis = affaire ? { cibleType: 'CHANTIER', cibleId: affaire.id } : cibleSansAffaire;
+      const [conversions, interventionsLiees] = await Promise.all([
+        cibleDevis ? prisma.devisConversion.findMany({ where: { ...cibleDevis, devis: { clientId: facture.clientId } }, orderBy: { id: 'asc' }, take: 2, include: { devis: { select: { id: true, numero: true, objet: true } } } }) : [],
+        affaire ? prisma.intervention.findMany({ where: { chantierId: affaire.id, clientId: facture.clientId }, select: { id: true, reference: true, titre: true, clientId: true, chantierId: true, statut: true }, orderBy: [{ reference: 'asc' }, { id: 'asc' }] }) : [],
+      ]);
       res.json(decimalToNumber({ facture: { ...facture, chantier: affaire }, devis: conversions.length === 1 ? conversions[0].devis : null, devisAmbigu: conversions.length > 1, interventionsLiees }));
     } catch { res.status(500).json({ error: 'Lecture de la traçabilité impossible.' }); }
   });
@@ -299,7 +315,7 @@ export function enregistrerRoutesFactures(app: Express): void {
       const controles = [
         { cle: 'PLAN_COMPTABLE', bloquant: true, pret: comptes > 0, libelle: 'Plan comptable', detail: comptes > 0 ? `${comptes} compte(s) actif(s).` : 'Importez ou créez au moins un compte.', route: '/comptabilite' },
         { cle: 'REGLES_COMPTABLES', bloquant: true, pret: reglesOk, libelle: 'Règles comptables', detail: reglesOk ? 'Les règles client, ventes et journal sont renseignées.' : 'Renseignez les comptes client, ventes et le journal.', route: '/comptabilite' },
-        { cle: 'TVA', bloquant: tauxManquants.length > 0, pret: tvaOk, libelle: 'Règles TVA', detail: tauxManquants.length ? `Aucun compte TVA pour ${tauxManquants.map(taux => `${taux} %`).join(', ')} — ce taux a déjà été facturé ; l’émission d’une nouvelle facture à ce taux sera refusée (l’export historique reste disponible).` : !tauxCouverts.size ? 'Aucun compte TVA associé. Une entreprise qui ne facture qu’à 0 % (autoliquidation BTP) n’en a pas besoin ; sinon, associez un compte avant la première facture à un taux non nul.' : `${tauxCouverts.size} taux configuré(s) ; tous les taux déjà facturés sont couverts.`, route: '/comptabilite' },
+        { cle: 'TVA', bloquant: tauxManquants.length > 0, pret: tvaOk, libelle: 'Règles TVA', detail: tauxManquants.length ? `Aucun compte TVA pour ${tauxManquants.map(taux => `${tauxFr(taux)} %`).join(', ')} — ce taux a déjà été facturé ; l’émission d’une nouvelle facture à ce taux sera refusée (l’export historique reste disponible).` : !tauxCouverts.size ? 'Aucun compte TVA associé. Une entreprise qui ne facture qu’à 0 % (autoliquidation BTP) n’en a pas besoin ; sinon, associez un compte avant la première facture à un taux non nul.' : `${tauxCouverts.size} taux configuré(s) ; tous les taux déjà facturés sont couverts.`, route: '/comptabilite' },
         { cle: 'IDENTITE_EMETTEUR', bloquant: true, pret: identiteManquante.length === 0, libelle: 'Identité de la société', detail: identiteManquante.length ? `À renseigner avant d’émettre : ${identiteManquante.join(', ')}. Elle est copiée sur chaque pièce à son émission.` : 'Raison sociale, SIRET, adresse, code postal et ville sont renseignés ; ils sont copiés sur chaque pièce à son émission.', route: '/societe' },
         { cle: 'MENTIONS_LEGALES', bloquant: true, pret: Boolean(mentions), libelle: 'Mentions légales et CGV', detail: mentions ? 'Une version publiée est active.' : 'Publiez une version légale validée.', route: '/mentions-legales' },
         { cle: 'PREFIXE_FACTURE', bloquant: false, pret: Boolean(prefixe), libelle: 'Préfixe de facture', detail: prefixe ? `Préfixe actuel : ${prefixe}.` : 'Aucun préfixe défini : les numéros utiliseront « F » par défaut.', route: null },
@@ -412,7 +428,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       if ('erreur' in resultat) {
         if (resultat.erreur === 'NOT_FOUND') return res.status(404).json({ error: 'Facture introuvable.' });
         if (resultat.erreur === 'CHRONOLOGY') return res.status(409).json({ error: `La numérotation est chronologique : la dernière facture émise porte la date du ${dateFrancaise(resultat.limite)}. Ce brouillon ne peut plus être numéroté.` });
-        if (resultat.erreur === 'LEGAL_MENTIONS_MISSING') return res.status(409).json({ error: 'Aucune version publiée des mentions légales et CGV n’est active. Publiez-en une avant d’émettre une facture.' });
+        if (resultat.erreur === 'LEGAL_MENTIONS_MISSING') return res.status(409).json({ error: 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.' });
         return res.status(409).json({ error: 'Seul un brouillon peut être émis.' });
       }
       res.json(decimalToNumber(resultat.facture));
@@ -444,12 +460,20 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
         const facture = await tx.facture.findFirst({ where: pieceVisible(paramId(req), req.user?.role), include: { lignes: { orderBy: { ordre: 'asc' } }, ventilationTva: true, avoirs: { select: { id: true } } } });
         if (!facture) return { erreur: 'NOT_FOUND' as const };
-        if (facture.statut !== 'EMISE' || facture.type !== 'FACTURE') return { erreur: 'NOT_EMITTED' as const };
+        // Un refus propre à chaque statut (#588, #352 N3 ; choix par défaut, à confirmer). Une facture « réglée » l'est
+        // par ses avoirs partiels ou par ses règlements : elle reçoit le refus de sa cause réelle, ci-dessous, dans
+        // l'ordre de #530 (statut, avoirs partiels, règlement reçu).
+        if (facture.type !== 'FACTURE') return { erreur: 'AVOIR' as const };
+        if (facture.statut === 'BROUILLON') return { erreur: 'BROUILLON' as const };
+        if (facture.statut === 'ANNULEE') return { erreur: 'DEJA_ANNULEE' as const };
+        if (!['EMISE', 'REGLEE'].includes(facture.statut)) return { erreur: 'NOT_EMITTED' as const };
         if (facture.avoirs.length) return { erreur: 'PARTIAL_CREDITS_EXIST' as const };
         // Un règlement affecté est un encaissement réel : l'annulation totale le laisserait sans
         // facture. Le garde SQL `facture_statut_reglements` porte la même règle.
         const reglee = await tx.affectationReglement.count({ where: { factureId: facture.id, reglement: { statut: 'ENREGISTRE' } } });
         if (reglee) return { erreur: 'PAYMENTS_EXIST' as const };
+        // Réglée sans avoir partiel ni règlement : inatteignable (la règle de « réglée » exige l'un ou l'autre).
+        if (facture.statut !== 'EMISE') return { erreur: 'NOT_EMITTED' as const };
         // Pas d'avoir à 0,00 € (réponse de Nelson du 10-11-2026, « Refuser l'annulation (Recommandé) ») : une facture à
         // 0,00 € reste émise, sans rien à payer. Égalité exacte en décimal sur le TTC (une facture émise n'a jamais de TTC
         // négatif : l'équilibre de ses écritures le refuse).
@@ -485,7 +509,12 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       if ('erreur' in resultat) {
         if (resultat.erreur === 'NOT_FOUND') return res.status(404).json({ error: 'Facture introuvable.' });
         if (resultat.erreur === 'PARTIAL_CREDITS_EXIST') return res.status(409).json({ error: 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.' });
-        if (resultat.erreur === 'PAYMENTS_EXIST') return res.status(409).json({ error: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur.' });
+        // La contre-passation d'un règlement relève de l'administration (/api/reglements) : le refus le dit, pour
+        // l'assistante technique qui annule aussi les factures de son poste (#518 N1).
+        if (resultat.erreur === 'PAYMENTS_EXIST') return res.status(409).json({ error: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.' });
+        if (resultat.erreur === 'AVOIR') return res.status(409).json({ error: 'Un avoir ne s’annule pas.' });
+        if (resultat.erreur === 'BROUILLON') return res.status(409).json({ error: 'Un brouillon n’est pas numéroté : il ne s’annule pas.' });
+        if (resultat.erreur === 'DEJA_ANNULEE') return res.status(409).json({ error: 'Cette facture est déjà annulée.' });
         if (resultat.erreur === 'ZERO_TOTAL') return res.status(409).json({ error: 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.' });
         return res.status(409).json({ error: 'Seule une facture émise peut être annulée.' });
       }
@@ -543,7 +572,11 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
           const existant = await tx.facture.findUnique({ where: { cleEnvoi }, include: factureInclude });
           if (existant) return { existant };
         }
-        if (facture.type !== 'FACTURE' || !['EMISE', 'REGLEE'].includes(facture.statut)) return { erreur: 'NOT_CREDITABLE' as const };
+        // Un refus propre à chaque statut (#588 ; choix par défaut, à confirmer).
+        if (facture.type !== 'FACTURE') return { erreur: 'AVOIR' as const };
+        if (facture.statut === 'BROUILLON') return { erreur: 'BROUILLON' as const };
+        if (facture.statut === 'ANNULEE') return { erreur: 'ANNULEE' as const };
+        if (!['EMISE', 'REGLEE'].includes(facture.statut)) return { erreur: 'NOT_CREDITABLE' as const };
         const tauxSource = new Set(tauxUtilises(facture.lignes));
         for (const taux of tauxUtilises(lignes)) if (!tauxSource.has(taux)) throw new FactureInvalideError('Le taux de TVA d’une ligne d’avoir doit être présent sur la facture d’origine.');
         const avoirsPrecedents = facture.avoirs;
@@ -607,7 +640,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         await synchroniserStatutReglement(tx, facture.id, req.user!.id, `avoir partiel ${numero}`);
         return { avoir: avoirScelle };
       });
-      if ('erreur' in resultat) return res.status(resultat.erreur === 'NOT_FOUND' ? 404 : 409).json({ error: resultat.erreur === 'NOT_FOUND' ? 'Facture introuvable.' : 'Seule une facture émise ou réglée peut recevoir un avoir partiel.' });
+      if ('erreur' in resultat && resultat.erreur) return res.status(resultat.erreur === 'NOT_FOUND' ? 404 : 409).json({ error: REFUS_AVOIR_PARTIEL[resultat.erreur] });
       if ('existant' in resultat) return repondreExistant(resultat.existant!);
       return res.status(201).json(decimalToNumber(resultat.avoir));
     } catch (error) {

@@ -68,14 +68,27 @@ const REFUS = {
   // Taux au format français depuis #572 (cadrage v2 du lot, périmètre 2) : « 5,5 % », et non « 5.5 % » (état d'avant le lot).
   plafondTaux55: 'Cet avoir dépasse le plafond restant pour la TVA à 5,5 % de la facture d’origine.',
   plafondTaux20: 'Cet avoir dépasse le plafond restant pour la TVA à 20 % de la facture d’origine.',
-  nonCreditable: 'Seule une facture émise ou réglée peut recevoir un avoir partiel.',
-  nonAnnulable: 'Seule une facture émise peut être annulée.',
+  // Lot « Factures : messages et traçabilité » (#588, #352 N3 ; C2 et C3 du contrôle de cohérence de mode 1 du 30-11-2026, choix
+  // par défaut, à confirmer) : un refus propre au statut de la pièce, pour l'avoir partiel comme pour l'annulation, à la place
+  // de « Seule une facture émise ou réglée peut recevoir un avoir partiel. » et « Seule une facture émise peut être annulée. »
+  // (états d'avant le lot, qui ne disaient pas pourquoi).
+  avoirNonCreditable: 'Un avoir ne reçoit pas d’avoir partiel : l’avoir se fait sur la facture d’origine.',
+  brouillonNonCreditable: 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.',
+  annuleeNonCreditable: 'Cette facture est annulée par son avoir total : elle ne reçoit plus d’avoir partiel.',
+  avoirNonAnnulable: 'Un avoir ne s’annule pas.',
+  brouillonNonAnnulable: 'Un brouillon n’est pas numéroté : il ne s’annule pas.',
+  dejaAnnulee: 'Cette facture est déjà annulée.',
   avoirsPartiels: 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.',
-  reglementRecu: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur.',
-  natureAbsente: 'L’avoir crédite une nature ou un taux absent de la facture d’origine (VENTE_ARTICLE).',
-  // Refus de l'identité de la société (documents/identite.ts), commun à l'émission et aux avoirs ; il la renvoie à un écran
-  // qu'elle n'a pas (#518, N7 du contrôle de mode 1).
-  identite: 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’émettre.',
+  // #518 N1 (amendement du contrôle de mode 1 du lot « Factures : messages et traçabilité ») : la contre-passation d'un règlement
+  // relève de l'administration ; le refus le dit, pour elle qui annule aussi (état d'avant : « … ou contre-passez d’abord un
+  // règlement saisi par erreur. »).
+  reglementRecu: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.',
+  // #588 : la clé comptable écrite par son libellé de l'écran Plan comptable (état d'avant : « (VENTE_ARTICLE) »).
+  natureAbsente: 'L’avoir crédite une nature ou un taux absent de la facture d’origine (Ventes d’articles).',
+  // Refus de l'identité de la société (documents/identite.ts), commun à l'émission et aux avoirs. Il la renvoyait à un écran
+  // qu'elle n'a pas (#518, N7 du contrôle de mode 1 d'AT-4) ; depuis le lot « Factures : messages et traçabilité » (C1 de son
+  // contrôle de mode 1), il nomme le super administrateur, seul à modifier l'identité (PUT /api/company, requireSuperAdmin).
+  identite: 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’émettre.',
   origineInvalide: 'Origine invalide.',
   origineIntrouvable: 'Origine introuvable.',
   // Choix par défaut 7 d'AT-3, modifié par AT-4 (cadrage v2, § 1, « Refus d'une seconde facture au temps passé ») : texte du
@@ -640,7 +653,7 @@ if (!TEST_DATABASE_URL) {
         assert.ok(!texte.includes('23,81 €'), `${cas}, PDF : TVA ligne par ligne écartée`);
         assert.ok((await texteDuPdf(await appeler('get', `/factures/${facture.id}/document.pdf`, null, par('AT')))).includes('FACTURE ANNULÉE'), `${cas} : la facture se lit annulée`);
         // Une seconde annulation : refusée, sans écriture.
-        await refuse(() => annuler(facture.id, par('AT')), 409, REFUS.nonAnnulable, `${cas} : déjà annulée`);
+        await refuse(() => annuler(facture.id, par('AT')), 409, REFUS.dejaAnnulee, `${cas} : déjà annulée`);
       }
     });
 
@@ -702,7 +715,7 @@ if (!TEST_DATABASE_URL) {
       pieces.push([await avoirCree(f4.id, AVOIR_TROP_PERCU, par('AT2')), ROLE_AT, comptes.AT2.id]);
       await refuse(() => avoir(f5.id, AVOIR_TROP_PERCU, par('AT')), 404, REFUS.introuvable, 'avoir sur une facture de l’administration');
       await refuse(() => annuler(f5.id, par('AT')), 404, REFUS.introuvable, 'annulation d’une facture de l’administration');
-      await refuse(() => annuler(f2.id, par('AT')), 409, REFUS.nonAnnulable, 'facture déjà annulée');
+      await refuse(() => annuler(f2.id, par('AT')), 409, REFUS.dejaAnnulee, 'facture déjà annulée');
       pieces.push([await avoirCree(f1.id, AVOIR_TROP_PERCU, par('AT')), ROLE_AT, comptes.AT.id]);
       const numeros = pieces.map(([p]) => p.numero);
       assert.deepEqual(numeros.map(rangDe), [1, 2, 3, 4, 5].map((i) => avant + i), `numéros consécutifs : ${numeros.join(', ')}`);
@@ -756,14 +769,14 @@ if (!TEST_DATABASE_URL) {
       const dejaAvoirs = [ligne('avoir correct', 1, 1, 20)];
       // [pièce, route, corps, refus de l'administration sur cette pièce (null : elle l'écrirait, non jouée)].
       const cas = [
-        ['brouillon', brouillonAdmin, 'avoirs', dejaAvoirs, [409, REFUS.nonCreditable]],
-        ['brouillon', brouillonAdmin, 'annuler', {}, [409, REFUS.nonAnnulable]],
-        ['avoir', avoirAdmin, 'avoirs', dejaAvoirs, [409, REFUS.nonCreditable]],
-        ['avoir', avoirAdmin, 'annuler', {}, [409, REFUS.nonAnnulable]],
+        ['brouillon', brouillonAdmin, 'avoirs', dejaAvoirs, [409, REFUS.brouillonNonCreditable]],
+        ['brouillon', brouillonAdmin, 'annuler', {}, [409, REFUS.brouillonNonAnnulable]],
+        ['avoir', avoirAdmin, 'avoirs', dejaAvoirs, [409, REFUS.avoirNonCreditable]],
+        ['avoir', avoirAdmin, 'annuler', {}, [409, REFUS.avoirNonAnnulable]],
         ['facture avec avoir partiel', avecAvoir, 'annuler', {}, [409, REFUS.avoirsPartiels]],
         ['facture réglée en partie', regleeAdmin, 'annuler', {}, [409, REFUS.reglementRecu]],
-        ['facture annulée', annuleeAdmin, 'avoirs', dejaAvoirs, [409, REFUS.nonCreditable]],
-        ['facture annulée', annuleeAdmin, 'annuler', {}, [409, REFUS.nonAnnulable]],
+        ['facture annulée', annuleeAdmin, 'avoirs', dejaAvoirs, [409, REFUS.annuleeNonCreditable]],
+        ['facture annulée', annuleeAdmin, 'annuler', {}, [409, REFUS.dejaAnnulee]],
         ['taux absent', emiseAdmin, 'avoirs', [ligne('taux absent', 1, 1, 5.5)], [400, REFUS.tauxAbsent]],
         ['plafond', emiseAdmin, 'avoirs', [ligne('au-delà du plafond', 1, 1000, 20)], [409, REFUS.plafondTotal]],
         ['nature absente', emiseAdmin, 'avoirs', [ligne('nature absente', 1, 1, 20, 'ARTICLE')], [409, REFUS.natureAbsente]],
@@ -823,7 +836,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(ancienne.creeParType, null);
       await refuse(() => annuler(ancienne.id, par('AT')), 404, REFUS.introuvable, 'brouillon sans type : annulation');
       await refuse(() => avoir(ancienne.id, AVOIR_TROP_PERCU, par('AT')), 404, REFUS.introuvable, 'brouillon sans type : avoir');
-      await refuse(() => annuler(ancienne.id, par('AD')), 409, REFUS.nonAnnulable, 'témoin : l’administration reçoit le refus du statut');
+      await refuse(() => annuler(ancienne.id, par('AD')), 409, REFUS.brouillonNonAnnulable, 'témoin : l’administration reçoit le refus du statut');
       const emise = await emettre(ancienne.id, par('AD'));
       assert.deepEqual([emise.statut, (await prisma.facture.findUniqueOrThrow({ where: { id: ancienne.id } })).creeParType], ['EMISE', null]);
       await refuse(() => annuler(ancienne.id, par('AT')), 404, REFUS.introuvable, 'émise sans type : annulation');
@@ -847,15 +860,15 @@ if (!TEST_DATABASE_URL) {
       const avoirTotal = (await ok(annuler(annulee.id, at))).avoir;
       const emise = await factureEmise(at, 'refus, émise', LIGNES_SOLDE);
       const cas = [
-        ['son avoir partiel', sonAvoir, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.nonCreditable],
-        ['son avoir partiel', sonAvoir, 'annuler', {}, 409, REFUS.nonAnnulable],
-        ['avoir de l’administration sur sa facture', avoirAdminSurSienne, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.nonCreditable],
-        ['avoir de l’administration sur sa facture', avoirAdminSurSienne, 'annuler', {}, 409, REFUS.nonAnnulable],
-        ['son avoir total', avoirTotal, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.nonCreditable],
-        ['son avoir total', avoirTotal, 'annuler', {}, 409, REFUS.nonAnnulable],
-        ['son brouillon', sienBrouillon, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.nonCreditable],
-        ['son brouillon', sienBrouillon, 'annuler', {}, 409, REFUS.nonAnnulable],
-        ['sa facture annulée', annulee, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.nonCreditable],
+        ['son avoir partiel', sonAvoir, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.avoirNonCreditable],
+        ['son avoir partiel', sonAvoir, 'annuler', {}, 409, REFUS.avoirNonAnnulable],
+        ['avoir de l’administration sur sa facture', avoirAdminSurSienne, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.avoirNonCreditable],
+        ['avoir de l’administration sur sa facture', avoirAdminSurSienne, 'annuler', {}, 409, REFUS.avoirNonAnnulable],
+        ['son avoir total', avoirTotal, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.avoirNonCreditable],
+        ['son avoir total', avoirTotal, 'annuler', {}, 409, REFUS.avoirNonAnnulable],
+        ['son brouillon', sienBrouillon, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.brouillonNonCreditable],
+        ['son brouillon', sienBrouillon, 'annuler', {}, 409, REFUS.brouillonNonAnnulable],
+        ['sa facture annulée', annulee, 'avoirs', AVOIR_TROP_PERCU, 409, REFUS.annuleeNonCreditable],
         ['sa facture avec avoir partiel', avecAvoir, 'annuler', {}, 409, REFUS.avoirsPartiels],
         ['sa facture réglée en partie', reglee, 'annuler', {}, 409, REFUS.reglementRecu],
         ['taux absent', emise, 'avoirs', [ligne('taux absent', 1, 1, 5.5)], 400, REFUS.tauxAbsent],

@@ -196,7 +196,7 @@ test('refus : identité incomplète à l’ouverture comme à la préparation, P
     // À l'ouverture : la proposition ne se calcule pas sans la raison sociale imprimée.
     expect((await request.put(`${api}/company`, { headers, data: { siret: '' } })).ok()).toBeTruthy();
     await bouton.click();
-    await expect(dialogue.getByRole('alert')).toHaveText('Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’envoyer un devis.');
+    await expect(dialogue.getByRole('alert')).toHaveText('Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’envoyer un devis.');
     await expect(dialogue.getByRole('textbox', { name: 'Destinataire' })).toHaveCount(0);
     await expect(dialogue.getByRole('button', { name: 'Préparer l’envoi' })).toBeDisabled();
     await dialogue.getByRole('button', { name: 'Fermer' }).click();
@@ -209,7 +209,7 @@ test('refus : identité incomplète à l’ouverture comme à la préparation, P
     const pdf = page.waitForResponse((r) => r.url().endsWith(`/api/devis/${devis.id}/document.pdf`), { timeout: 10_000 });
     await dialogue.getByRole('button', { name: 'Préparer l’envoi' }).click();
     expect((await pdf).status()).toBe(409);
-    await expect(dialogue.getByRole('alert')).toHaveText('Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’imprimer un devis.');
+    await expect(dialogue.getByRole('alert')).toHaveText('Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’imprimer un devis.');
     await expect(dialogue.getByRole('link', { name: 'Ouvrir la messagerie' })).toHaveCount(0);
     await expect(dialogue).toContainText('Aucun envoi préparé pour ce document.');
     expect(telecharge).toBe(false);

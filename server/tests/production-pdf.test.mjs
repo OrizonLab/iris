@@ -58,7 +58,9 @@ const FACTURE_NON_EMISE = { error: 'Le document est disponible uniquement pour u
 const FACTURE_SANS_MENTIONS = { error: 'Les mentions légales figées sont introuvables.' };
 const FACTURE_SANS_ADRESSE = { error: 'L’adresse de facturation figée est absente de cette facture : le document ne peut pas être imprimé sans cette mention obligatoire.' };
 // Messages d'identité « d’imprimer … » (P3), propres à chaque route.
-const identiteIncomplete = (champs, avant) => ({ error: `Identité de la société incomplète : renseignez ${champs} dans l’écran Société avant ${avant}.` });
+// Lot « Factures : messages et traçabilité » (C1) : l'identité relève du super administrateur (état d'avant : « renseignez … dans
+// l’écran Société »).
+const identiteIncomplete = (champs, avant) => ({ error: `Identité de la société incomplète : ${champs} à renseigner par le super administrateur (écran Société) avant ${avant}.` });
 const AVANT = {
   devis: 'd’imprimer un devis',
   compteRendu: 'd’imprimer un compte rendu',

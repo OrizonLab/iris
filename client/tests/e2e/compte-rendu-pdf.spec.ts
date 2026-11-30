@@ -91,7 +91,7 @@ test('PDF du compte rendu : téléchargé depuis la fiche de l’intervention, r
     let telecharge = false;
     page.on('download', () => { telecharge = true; });
     await bouton.click();
-    await expect(page.getByText('Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’imprimer un compte rendu.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’imprimer un compte rendu.', { exact: true })).toBeVisible();
     expect(telecharge).toBe(false);
   } finally {
     const retour = await request.put(`${api}/company`, { headers, data: { siret: societe.siret } });

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { sommeMontants } from '../../commun/montants';
 import { ventilationFacture } from '../factures/metier';
+import { tauxFr } from '../../commun/tva';
 
 // Paramétrage comptable : aucun compte n'est préchargé. L'export devra refuser toute règle absente.
 export const CLES_COMPTABLES = ['CLIENT', 'VENTE_PRESTATION', 'VENTE_ARTICLE', 'JOURNAL_VENTES'];
@@ -16,6 +17,12 @@ export async function verrouillerParametrageComptable(tx: Prisma.TransactionClie
 }
 
 export class ImputationIncompletError extends Error {}
+
+// Libellés des clés comptables dans un refus (#588, #518) : les mots de l'écran Plan comptable
+// (client/src/pages/Comptabilite.tsx, `libelles`, et « TVA 5,5 % » de son historique), jamais la clé
+// technique stockée dans EcritureFacture.cle (`TVA:5.5`, `VENTE_ARTICLE`…), qui ne change pas.
+const LIBELLES_CLES_COMPTABLES: Record<string, string> = { CLIENT: 'Compte client', VENTE_PRESTATION: 'Ventes de prestations', VENTE_ARTICLE: 'Ventes d’articles', JOURNAL_VENTES: 'Journal des ventes' };
+export const libelleCleComptable = (cle: string) => cle.startsWith('TVA:') ? `TVA ${tauxFr(cle.slice(4))} %` : LIBELLES_CLES_COMPTABLES[cle] ?? cle;
 
 type PieceComptable = { totalTtc: unknown; lignes: { nature: string; totalHt: unknown; tauxTva: unknown }[]; ventilationTva?: { tauxTva: unknown; totalHt: unknown; totalTva: unknown; totalTtc: unknown }[] };
 
@@ -65,9 +72,12 @@ export async function ecrituresPourPiece(tx: Prisma.TransactionClient, piece: Pi
   const requises = origineId ? cles : [...CLES_COMPTABLES.filter(c => c !== 'JOURNAL_VENTES'), ...cles.filter(c => c.startsWith('TVA:'))];
   if (origineId) {
     const absentes = requises.filter(cle => !comptes.has(cle));
-    if (absentes.length) throw new ImputationIncompletError(`L’avoir crédite une nature ou un taux absent de la facture d’origine (${absentes.join(', ')}).`);
+    if (absentes.length) throw new ImputationIncompletError(`L’avoir crédite une nature ou un taux absent de la facture d’origine (${absentes.map(libelleCleComptable).join(', ')}).`);
   } else if (!journal || requises.some(cle => !comptes.has(cle))) {
-    throw new ImputationIncompletError(`Paramétrage comptable incomplet : ${[...(!journal ? ['JOURNAL_VENTES'] : []), ...requises.filter(cle => !comptes.has(cle))].join(', ')}.`);
+    // Le plan comptable relève de l'administration (routes de la comptabilité sous requireAdmin) : le refus le dit,
+    // pour l'assistante technique qui émet aussi les factures de son poste (#518 N1, formulation commune à tous les comptes).
+    const manquantes = [...(!journal ? ['JOURNAL_VENTES'] : []), ...requises.filter(cle => !comptes.has(cle))].map(libelleCleComptable);
+    throw new ImputationIncompletError(`Paramétrage comptable incomplet (${manquantes.join(', ')}) : l’administration doit le compléter (écran Plan comptable) avant d’émettre.`);
   }
   const ecritures = cles.map((cle, ordre) => {
     const montant = montants.get(cle)!;

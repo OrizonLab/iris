@@ -28,6 +28,9 @@ type Facture = { id: string; clientId: string; statut: string; numero: string | 
 // - leur jour et leur mois diffèrent : un libellé au format MM-JJ-AAAA s'en distingue ;
 // - le navigateur est à Gambier (UTC−9) : une date de début, stockée à minuit UTC (relu par l'API), rendue
 //   au fuseau du navigateur afficherait la veille ;
+// - la société est lue à Gambier aussi dans le test des contrats (réponse de GET /api/company modifiée dans la
+//   page seule, sans toucher au réglage partagé) : la même date rendue au fuseau de la société afficherait aussi
+//   la veille ;
 // - l'échéance d'un contrat est avancée d'un an : un libellé qui prendrait la prochaine échéance au lieu de
 //   la date de début s'en distingue.
 test.describe('navigateur à Gambier : affaires et contrats homonymes d’un même client au rattachement d’une facture', () => {
@@ -61,17 +64,17 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
     return reponse;
   };
 
-  test('facture d’affaire : deux affaires homonymes se distinguent par « nom — numéro de devis », et le brouillon se rattache à la seconde, et à elle seule', async ({ request, session, creerClient, allerSurPageAdmin }) => {
+  test('facture d’affaire : trois affaires homonymes se distinguent par « nom — numéro de devis », et le brouillon se rattache à la seconde, ni première ni dernière option, et à elle seule', async ({ request, session, creerClient, allerSurPageAdmin }) => {
     const envoyer = preparer(request, session.token);
     const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
     const client = await creerClient(`homonymes-affaires ${suffixe}`);
 
-    // Deux devis de même objet, signés puis convertis : deux affaires de même nom, ouvertes par la seule voie
+    // Trois devis de même objet, signés puis convertis : trois affaires de même nom, ouvertes par la seule voie
     // de création d'un chantier.
     const objet = `Entretien annuel ${suffixe}`;
     const affaires: Affaire[] = [];
     const numerosDevis: string[] = [];
-    for (let rang = 0; rang < 2; rang++) {
+    for (let rang = 0; rang < 3; rang++) {
       const devis = await envoyer('post', '/devis', { clientId: client.id, objet, lignes: [{ designation: 'Pose', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] }) as { id: string; numero: string };
       await envoyer('post', `/devis/${devis.id}/signature`, { signataire: 'Client E2E', confirme: true });
       const affaire = await envoyer('post', `/devis/${devis.id}/convertir`, { cible: 'CHANTIER' }) as Affaire;
@@ -80,9 +83,9 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
       affaires.push(affaire);
       numerosDevis.push(devis.numero);
     }
-    expect(numerosDevis[1], 'deux devis, deux numéros').not.toBe(numerosDevis[0]);
+    expect(new Set(numerosDevis).size, 'trois devis, trois numéros').toBe(3);
 
-    // Préalable du constat, relu par l'API : le client n'a que ces deux affaires, de même nom.
+    // Préalable du constat, relu par l'API : le client n'a que ces trois affaires, de même nom.
     const affairesDuClient = (await envoyer('get', '/chantiers') as Affaire[]).filter((affaire) => affaire.clientId === client.id);
     expect(affairesDuClient.map((affaire) => affaire.id).sort()).toEqual(affaires.map((affaire) => affaire.id).sort());
     for (const affaire of affairesDuClient) expect(affaire).toMatchObject({ nom: objet, numeroDevis: numerosDevis[affaires.findIndex((a) => a.id === affaire.id)] });
@@ -92,7 +95,7 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
     await origine.selectOption('CHANTIER');
     const choix = page.locator('select[name="chantierId"]');
     const options = choix.locator('option:not([value=""])');
-    await expect(options, 'le client n’a que ses deux affaires à facturer').toHaveCount(2);
+    await expect(options, 'le client n’a que ses trois affaires à facturer').toHaveCount(3);
     // Texte exact : il écarte le nom seul (ancien libellé), le numéro seul, l'ordre inversé
     // « numéro — nom » (celui de l'écran Interventions) et tout autre séparateur.
     for (const [rang, affaire] of affaires.entries()) {
@@ -100,12 +103,13 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
         .toHaveText(`${objet} — ${numerosDevis[rang]}`);
     }
     const libelles = await options.allTextContents();
-    expect(new Set(libelles).size, `deux affaires homonymes portent deux libellés distincts : ${JSON.stringify(libelles)}`).toBe(2);
+    expect(new Set(libelles).size, `trois affaires homonymes portent trois libellés distincts : ${JSON.stringify(libelles)}`).toBe(3);
 
-    // La seconde option de la liste, choisie par son libellé, comme le ferait l'utilisateur.
+    // La seconde des trois options, ni la première ni la dernière, choisie par son libellé, comme le ferait
+    // l'utilisateur : un envoi de la première ou de la dernière option au lieu du choix ne passe pas.
     const ordre = await options.evaluateAll((elements) => elements.map((element) => (element as HTMLOptionElement).value));
     const seconde = affaires.find((affaire) => affaire.id === ordre[1])!;
-    const autre = affaires.find((affaire) => affaire.id === ordre[0])!;
+    const autres = affaires.filter((affaire) => affaire.id !== seconde.id);
     await choix.selectOption({ label: `${objet} — ${seconde.numeroDevis}` });
     await expect(choix).toHaveValue(seconde.id);
     const reponse = await creerLeBrouillon(page);
@@ -119,12 +123,12 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
     const facturesDuClient = (await envoyer('get', '/factures') as Facture[]).filter((facture) => facture.clientId === client.id);
     expect(facturesDuClient).toHaveLength(1);
     expect(facturesDuClient[0]).toMatchObject({ id: cree.id, statut: 'BROUILLON', numero: null, origine: 'CHANTIER', chantierId: seconde.id, interventionId: null, contratMaintenanceId: null });
-    expect(facturesDuClient[0].chantierId).not.toBe(autre.id);
+    for (const autre of autres) expect(facturesDuClient[0].chantierId).not.toBe(autre.id);
     const trace = await envoyer('get', `/factures/${cree.id}/tracabilite`) as { facture: { chantier: { id: string; nom: string; numeroDevis: string | null } | null } };
     expect(trace.facture.chantier).toMatchObject({ id: seconde.id, nom: objet, numeroDevis: seconde.numeroDevis });
   });
 
-  test('facture de contrat : des contrats homonymes se distinguent par leur site et leur date de début, sans site le segment est omis, les visites gardent leur référence, et le brouillon se rattache au contrat choisi, et à lui seul', async ({ request, session, creerClient, allerSurPageAdmin }) => {
+  test('facture de contrat : des contrats homonymes se distinguent par leur site et leur date de début, sans site le segment est omis, les visites gardent leur référence, et le brouillon se rattache au contrat choisi, et à lui seul', async ({ request, session, creerClient, allerSurPageAdmin, page: pageFactures }) => {
     const envoyer = preparer(request, session.token);
     const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
     // Le client de parcours a déjà un site de facturation (« Facturation ») ; deux sites d'intervention s'y
@@ -168,6 +172,14 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
     for (const visite of [premiere, seconde]) expect(visite).toMatchObject({ titre: `Maintenance préventive — ${titre}` });
     expect(seconde.reference).not.toBe(premiere.reference);
 
+    // Société lue à Gambier dans cette page seule : une date de début rendue au fuseau de la société, et non comme
+    // date seule, afficherait la veille. Le jour d'émission proposé, celui de Gambier, n'est jamais futur pour le
+    // serveur.
+    await pageFactures.route('**/api/company', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), fuseauHoraire: 'Pacific/Gambier' } });
+    });
     const page = await allerSurPageAdmin('/factures');
     const origine = await ouvrirBrouillon(page, client);
 
@@ -178,7 +190,7 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
     // - l'ordre inversé (date avant site, site avant titre) ;
     // - la ville au lieu du nom du site (« Caen ») ;
     // - la prochaine échéance au lieu de la date de début (« 15-03-2027 ») ;
-    // - le rendu au fuseau du navigateur (« 14-03-2026 » à Gambier), le format MM-JJ-AAAA (« 03-15-2026 »)
+    // - le rendu au fuseau du navigateur ou de la société (« 14-03-2026 » à Gambier), le format MM-JJ-AAAA (« 03-15-2026 »)
     //   ou ISO (« 2026-03-15 »), et la date du jour.
     // Pour le contrat sans site, il écarte un segment vide ou « undefined » à la place du site.
     await origine.selectOption('CONTRAT');
@@ -206,14 +218,16 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
         .toHaveText(`${visite.reference} — Maintenance préventive — ${titre}`);
     }
 
-    // Retour aux contrats : des deux contrats de même titre et de même début, sur deux sites, celui qui vient
-    // en second dans la liste, choisi par son libellé, comme le ferait l'utilisateur.
+    // Retour aux contrats : des deux contrats de même titre et de même début, sur deux sites, celui qui n'est ni
+    // la première ni la dernière option (B15, avant A15 dont l'échéance est avancée), choisi par son libellé, comme
+    // le ferait l'utilisateur : un envoi de la première ou de la dernière option au lieu du choix ne passe pas.
     await origine.selectOption('CONTRAT');
     await expect(choixContrat).toHaveValue('');
     const ordre = await optionsContrat.evaluateAll((elements) => elements.map((element) => (element as HTMLOptionElement).value));
-    const paire = [a15, b15].sort((x, y) => ordre.indexOf(x.id) - ordre.indexOf(y.id));
-    const [autre, choisi] = paire;
-    expect(ordre.indexOf(choisi.id), `le contrat choisi n’est pas la première option : ${JSON.stringify(ordre)}`).toBeGreaterThan(0);
+    const auMilieu = [a15, b15].filter((contrat) => ordre.indexOf(contrat.id) > 0 && ordre.indexOf(contrat.id) < ordre.length - 1);
+    expect(auMilieu, `un seul des deux contrats homonymes n’est ni la première ni la dernière option : ${JSON.stringify(ordre)}`).toHaveLength(1);
+    const [choisi] = auMilieu;
+    const autre = choisi.id === a15.id ? b15 : a15;
     await choixContrat.selectOption({ label: attendus.get(choisi.id)! });
     await expect(choixContrat).toHaveValue(choisi.id);
     const reponse = await creerLeBrouillon(page);
@@ -228,7 +242,29 @@ test.describe('navigateur à Gambier : affaires et contrats homonymes d’un mê
     expect(facturesDuClient).toHaveLength(1);
     expect(facturesDuClient[0]).toMatchObject({ id: cree.id, statut: 'BROUILLON', numero: null, origine: 'CONTRAT', contratMaintenanceId: choisi.id, chantierId: null, interventionId: null });
     expect(facturesDuClient[0].contratMaintenanceId).not.toBe(autre.id);
-    const trace = await envoyer('get', `/factures/${cree.id}/tracabilite`) as { facture: { contratMaintenance: { id: string; titre: string; siteId: string | null } | null } };
-    expect(trace.facture.contratMaintenance).toMatchObject({ id: choisi.id, titre, siteId: relu(choisi.id).site!.id });
+    // Lot « Factures : messages et traçabilité » (#452, N8 de son contrôle de mode 1) : la traçabilité rend aussi la date de début
+    // et le nom du site du contrat, pour que le panneau le désigne sans relire la liste des contrats.
+    const trace = await envoyer('get', `/factures/${cree.id}/tracabilite`) as { facture: { contratMaintenance: { id: string; titre: string; siteId: string | null; dateDebut: string; site: { nom: string } | null } | null } };
+    expect(trace.facture.contratMaintenance).toEqual({ id: choisi.id, titre, siteId: relu(choisi.id).site!.id, dateDebut: '2026-03-15T00:00:00.000Z', site: { nom: relu(choisi.id).site!.nom } });
+
+    // « Origine de la facture » désigne le contrat rattaché comme le sélecteur : son titre seul ne dirait pas
+    // lequel des homonymes porte le brouillon (note N1 de l'audit de #450, #452). La ligne du brouillon est cherchée de
+    // page en page : la liste est triée par date d'émission décroissante.
+    await expect(page.getByTestId('pagination-factures')).toContainText('document(s)');
+    await expect(page.locator('tbody [role="status"]')).toHaveCount(0);
+    const ligne = page.locator('tbody tr', { hasText: client.raisonSociale });
+    while (!(await ligne.count())) {
+      const suivante = page.getByRole('button', { name: 'Page suivante' });
+      expect(await suivante.isEnabled(), `brouillon de ${client.raisonSociale} absent de la pagination`).toBeTruthy();
+      await suivante.click();
+      await expect(page.locator('tbody [role="status"]')).toHaveCount(0);
+    }
+    await ligne.getByRole('button', { name: 'Voir l’origine' }).click();
+    const panneau = page.getByRole('region', { name: 'Origine de la facture' });
+    await expect(panneau.locator('p').filter({ hasText: /^Contrat :/ })).toHaveText(`Contrat : ${attendus.get(choisi.id)}`);
+    // Contrat créé sans devis, facturé sans affaire (#452) : ni devis lié, ni liste des interventions d'une affaire.
+    await expect(panneau.locator('p').filter({ hasText: /^Devis :/ })).toHaveText('Devis : Aucun devis lié.');
+    await expect(panneau.getByText('Aucune affaire liée.', { exact: true })).toBeVisible();
+    await expect(panneau).not.toContainText('Interventions liées à l’affaire');
   });
 });

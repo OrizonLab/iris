@@ -40,7 +40,9 @@ const corpsRapport = (nom, raisonSociale) => `Bonjour,\n\nVeuillez trouver ci-jo
 const CHANTIER_ANNULE = 'Un chantier annulé ne s’envoie pas.';
 const CHANTIER_INTROUVABLE = 'Chantier introuvable';
 const REFUS_ADMINISTRATION = 'Accès réservé aux administrateurs';
-const identiteIncomplete = (champs) => `Identité de la société incomplète : renseignez ${champs} dans l’écran Société avant d’envoyer un rapport de chantier.`;
+// Lot « Factures : messages et traçabilité » (C1) : l'identité relève du super administrateur (état d'avant : « renseignez … dans
+// l’écran Société »).
+const identiteIncomplete = (champs) => `Identité de la société incomplète : ${champs} à renseigner par le super administrateur (écran Société) avant d’envoyer un rapport de chantier.`;
 // Lot 6a-3, inchangés : validerDestinataire et les champs exposés d'un envoi, qui portent aussi l'expéditeur depuis le
 // lot 6b-1b, nul pour la messagerie (cadrage du lot 6b, V3 bis, point 2).
 const REFUS_DESTINATAIRE = 'Adresse du destinataire invalide : indiquez une seule adresse électronique, de la forme nom@domaine.fr.';

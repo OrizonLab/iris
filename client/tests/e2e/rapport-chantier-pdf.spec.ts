@@ -189,7 +189,7 @@ test('rapport client à 375 px : les trois boutons tiennent dans l’écran ; id
   const client = await creerClient('rapport client refus');
   const nom = `E2E Rapport refus ${suffixe}`;
   const { chantier } = await chantierTemoin(request, session.token, client.id, nom);
-  const message = 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’imprimer un rapport de chantier.';
+  const message = 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’imprimer un rapport de chantier.';
 
   const page = await allerSurPageAdmin(`/chantiers/${chantier.id}`);
   await page.setViewportSize({ width: 375, height: 800 });

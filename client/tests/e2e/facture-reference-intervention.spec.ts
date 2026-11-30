@@ -11,8 +11,9 @@ type Visite = { id: string; reference: string; titre: string; statut: string; co
 // contrat> »), et le rattachement choisi est figé à l'émission (règle 2 de la méthode : factures et documents
 // figés). Une intervention se désigne désormais par « <référence> — <titre> », comme dans « Origine de la
 // facture » du même écran ; sa liste, sa fiche, son compte rendu et la file du planning l'identifient aussi par
-// sa référence. Les affaires et les contrats, sans référence, se désignent depuis #448 par « <nom> — <numéro de
-// devis> » et par « <titre> — <site> — début le <JJ-MM-AAAA> » (homonymes : facture-designation-homonymes.spec.ts).
+// sa référence. Les affaires et les contrats, sans référence propre (champ `reference`, que seul l'objet
+// Intervention porte ; précision de #452 N7), se désignent depuis #448 par « <nom> — <numéro de devis> » et par
+// « <titre> — <site> — début le <JJ-MM-AAAA> » (homonymes : facture-designation-homonymes.spec.ts).
 // Scénario de R1, préparé par l'API : un contrat trimestriel, sa première visite terminée avec un compte rendu,
 // l'échéance avancée, puis la seconde visite générée. Aucun montant n'est en jeu : la ligne saisie n'est que
 // celle qu'exige un brouillon. Le début du contrat est fixe et les références sont relues par l'API : rien ne

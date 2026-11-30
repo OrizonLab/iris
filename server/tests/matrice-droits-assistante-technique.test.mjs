@@ -868,8 +868,13 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     const ANNULER = 'POST /api/factures/:id/annuler'; const AVOIRS = 'POST /api/factures/:id/avoirs'; const REPERE = 'GET /api/factures/deja-facturee';
     // Ses pièces : les refus propres à la pièce, ceux d'AD (règlement reçu sur facture-at-emise, avoir, brouillon).
     for (const cible of ['facture-at-emise', 'avoir-facture-at', 'facture-at-brouillon']) assert.equal(ligne('AT', ANNULER, cible), ligne('AD', ANNULER, cible), `${ANNULER} ${cible}`);
-    assert.equal(ligne('AT', ANNULER, 'facture-at-emise'), '409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel, ou contre-passez d’abord un règlement saisi par erreur. »');
-    for (const cible of ['avoir-facture-at', 'facture-at-brouillon']) assert.equal(ligne('AT', ANNULER, cible), '409 « Seule une facture émise peut être annulée. »', cible);
+    // Lot « Factures : messages et traçabilité » (#588, #518 N1 ; C2 et amendements de son contrôle de mode 1, choix par défaut, à
+    // confirmer) : le refus du règlement reçu dit que la contre-passation relève de l'administration, et chaque statut a son refus
+    // (états d'avant : « … ou contre-passez d’abord un règlement saisi par erreur. », et « Seule une facture émise peut être
+    // annulée. » pour l'avoir comme pour le brouillon).
+    assert.equal(ligne('AT', ANNULER, 'facture-at-emise'), '409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »');
+    assert.equal(ligne('AT', ANNULER, 'avoir-facture-at'), '409 « Un avoir ne s’annule pas. »');
+    assert.equal(ligne('AT', ANNULER, 'facture-at-brouillon'), '409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »');
     // Pièces de l'administration et pièce absente : 404, là où AD reçoit le refus de la pièce.
     for (const cible of ['facture-brouillon', 'facture-emise', 'avoir-emis', 'inexistant']) assert.equal(ligne('AT', ANNULER, cible), INTROUVABLE, `${ANNULER} ${cible}`);
     assert.match(ligne('AD', ANNULER, 'facture-emise'), /^409 /, 'témoin : AD reçoit le refus de la pièce');

@@ -42,7 +42,9 @@ const corpsContrat = (intitule, raisonSociale) => `Bonjour,\n\nVeuillez trouver 
 const AUCUN_COMPTE_RENDU = 'Aucun compte rendu à envoyer.';
 const INTERVENTION_ANNULEE = 'Une intervention annulée ne s’envoie pas.';
 const CONTRAT_ANNULE = 'Un contrat annulé ne s’envoie pas.';
-const identiteIncomplete = (champs, document) => `Identité de la société incomplète : renseignez ${champs} dans l’écran Société avant d’envoyer ${document}.`;
+// Lot « Factures : messages et traçabilité » (C1) : l'identité relève du super administrateur (état d'avant : « renseignez … dans
+// l’écran Société »).
+const identiteIncomplete = (champs, document) => `Identité de la société incomplète : ${champs} à renseigner par le super administrateur (écran Société) avant d’envoyer ${document}.`;
 // Lot 6a-3, inchangés : validerDestinataire et les champs exposés d'un envoi, qui portent aussi l'expéditeur depuis le
 // lot 6b-1b, nul pour la messagerie (cadrage du lot 6b, V3 bis, point 2).
 const REFUS_DESTINATAIRE = 'Adresse du destinataire invalide : indiquez une seule adresse électronique, de la forme nom@domaine.fr.';

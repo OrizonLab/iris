@@ -82,7 +82,9 @@ const CONTRAT_INTROUVABLE = { error: 'Contrat de maintenance introuvable.' };
 const CONTRAT_ANNULE = { error: 'Un contrat annulé ne s’envoie pas.' };
 const CHANTIER_INTROUVABLE = { error: 'Chantier introuvable' };
 const CHANTIER_ANNULE = { error: 'Un chantier annulé ne s’envoie pas.' };
-const identiteIncomplete = (champs, document) => ({ error: `Identité de la société incomplète : renseignez ${champs} dans l’écran Société avant d’envoyer ${document}.` });
+// Depuis le lot « Factures : messages et traçabilité » (C1 de son contrôle de mode 1), le refus nomme le super administrateur, seul à
+// modifier l'identité (PUT /api/company) ; état d'avant : « renseignez <champs> dans l’écran Société avant … ».
+const identiteIncomplete = (champs, document) => ({ error: `Identité de la société incomplète : ${champs} à renseigner par le super administrateur (écran Société) avant d’envoyer ${document}.` });
 // Un envoi exposé (lecture et réponse de l'enregistrement) : l'expéditeur s'ajoute, ni l'empreinte ni le texte
 // (cadrage, « Journal », « Lecture »).
 const CHAMPS_ENVOI = ['auteurNom', 'canal', 'createdAt', 'destinataire', 'expediteur', 'id', 'objet'];
@@ -772,6 +774,33 @@ if (!TEST_DATABASE_URL) {
         for (const attendu of attendus) assert.ok(plat.includes(attendu), `${piece.numero} : absent du PDF envoyé « ${attendu} »\n${plat}`);
         assert.doesNotMatch(plat, ecartes, plat);
       }
+    });
+
+    // Lot « Factures : messages et traçabilité », T2 de #518 : l'envoi réussi d'une facture par Microsoft 365 par l'assistante
+    // technique n'était pas testé (AT-3 lui ouvre l'envoi des factures de son poste ; la matrice des types de compte de ce fichier
+    // ne la joue pas). Elle crée et émet une facture de son poste, puis l'envoie depuis sa boîte : 201, GET /me puis sendMail reçus
+    // par Graph avec son jeton, PDF identique à celui de la route « PDF », ligne du journal à son nom avec son adresse comme
+    // expéditeur ; elle relit l'envoi. Lectures écartées : un refus de la garde (403) ou du périmètre (404) ; l'envoi noté au nom de
+    // l'administration ; une autre boîte d'expédition que la sienne.
+    test('facture de son poste envoyée par Microsoft 365 par l’assistante technique (T2 de #518) : 201 depuis sa boîte, PDF de la route « PDF », ligne du journal à son nom ; elle relit l’envoi', async () => {
+      const s = suffixe();
+      const assistante = await creerCompte('ASSISTANTE_TECHNIQUE', `assistante-technique-${s}`);
+      const auth = parCompte(assistante);
+      const client = await creerClient(`TEST Client de l’assistante technique ${s}`, { email: 'assistante@client-6b1b.test' });
+      const brouillon = await ok(appeler('post', '/factures', {
+        clientId: client.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST facture de l’assistante technique 6b1b', dateEmission: aujourdhui(), dateEcheance: aujourdhui(),
+        lignes: [{ designation: `TEST Prestation de l’assistante technique ${s}`, quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }],
+      }, auth), 201);
+      assert.deepEqual([brouillon.creeParType, brouillon.createdById], ['ASSISTANTE_TECHNIQUE', assistante.id]);
+      const facture = await ok(appeler('post', `/factures/${brouillon.id}/emettre`, {}, auth));
+      assert.deepEqual([facture.statut, facture.totalTtc], ['EMISE', 120]);
+      const { res } = await envoiAccepte({
+        nature: 'facture', id: facture.id, destinataire: 'assistante@client-6b1b.test', ...TEXTES.facture(facture, SOCIETE.raisonSociale),
+        compte: assistante, auth, jeton: nouveauJeton(assistante.email), contexte: `facture ${facture.numero} envoyée par l’assistante technique`,
+      });
+      const lu = await lireEnvois('facture', facture.id, auth);
+      assert.equal(lu.status, 200, JSON.stringify(lu.body));
+      assert.deepEqual(lu.body.envois[0], res.body.envoi, 'elle relit l’envoi, à son nom');
     });
 
     // Cadrage : « Le serveur produit le PDF lui-même […] : jamais un fichier fourni par le navigateur » ; l'objet et le

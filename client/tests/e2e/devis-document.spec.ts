@@ -39,7 +39,7 @@ test('PDF du devis : téléchargé depuis l’écran Devis, refus expliqué si l
     let telecharge = false;
     page.on('download', () => { telecharge = true; });
     await bouton.click();
-    await expect(page.getByRole('alert')).toHaveText('Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’imprimer un devis.');
+    await expect(page.getByRole('alert')).toHaveText('Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’imprimer un devis.');
     expect(telecharge).toBe(false);
   } finally {
     await request.put(`${api}/company`, { headers, data: { siret: societe.siret } });
@@ -118,7 +118,7 @@ test('PDF du devis : à 375 px, le refus est ramené en vue, puis effacé au té
     // Le bouton, dans la liste, est loin du haut de l'écran où s'affiche le message.
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await bouton.click();
-    await expect(page.getByRole('alert')).toHaveText('Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’imprimer un devis.');
+    await expect(page.getByRole('alert')).toHaveText('Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’imprimer un devis.');
     await expect(page.getByRole('alert')).toBeInViewport();
   } finally {
     await request.put(`${api}/company`, { headers, data: { siret: societe.siret } });
@@ -213,7 +213,7 @@ test('signature : refusée à l’écran si l’identité de la société manque
     const reponse = page.waitForResponse(r => r.url().endsWith(`/api/devis/${devis.id}/signature`) && r.request().method() === 'POST');
     await dialogue.getByRole('button', { name: 'Enregistrer la signature client' }).click();
     expect((await reponse).status()).toBe(409);
-    await expect(page.getByRole('alert')).toHaveText('Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’enregistrer la signature d’un devis.');
+    await expect(page.getByRole('alert')).toHaveText('Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’enregistrer la signature d’un devis.');
     await expect(dialogue).toBeVisible();
     const relu = (await (await request.get(`${api}/devis`, { headers })).json() as { id: string; statut: string; signature: unknown }[]).find(d => d.id === devis.id);
     expect(relu?.signature).toBeNull();

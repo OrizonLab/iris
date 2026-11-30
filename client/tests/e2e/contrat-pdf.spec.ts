@@ -74,7 +74,7 @@ test('PDF du contrat : identité de la société incomplète, le refus s’affic
   const token = session.token;
   const client = await creerClient('contrat PDF refus');
   const contrat = await creerContrat(request, token, client.id, `E2E Contrat PDF refus ${Date.now()}`);
-  const message = 'Identité de la société incomplète : renseignez SIRET dans l’écran Société avant d’imprimer un contrat.';
+  const message = 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’imprimer un contrat.';
 
   const page = await allerSurPageAdmin('/contrats-maintenance');
   await page.setViewportSize({ width: 375, height: 700 });
