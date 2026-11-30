@@ -134,7 +134,7 @@ PATCH /api/chantiers/:id/statut requireAuth#a7a161b93d66 > blockCommercialSeulem
 PATCH /api/chantiers/:id/commercial requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#ae40e20352f1
 GET /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e3d05b933906
 POST /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
-DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#72c38a43bba7
+DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c1354af6dbf6
 PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#ea19cd6e7e82
 PATCH /api/users/:id/responsable-hierarchique requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#87d521b99b81
 PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#b74a57517ccb

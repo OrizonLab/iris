@@ -1726,7 +1726,8 @@ model PrimeMensuelleCommercial {
   suiviAdministratif Boolean @default(false)
 
   commercialId String
-  commercial   User   @relation(fields: [commercialId], references: [id], onDelete: Cascade)
+  // RESTRICT (#729) : un commercial qui a des primes mensuelles ne se supprime plus, il se désactive.
+  commercial   User   @relation(fields: [commercialId], references: [id], onDelete: Restrict)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

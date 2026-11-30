@@ -256,7 +256,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       }
       // Les clés étrangères RESTRICT restent le verrou contre une course ; ce contrôle rend le refus
       // lisible à l’administrateur lorsqu’un compte porte une preuve de traçabilité métier.
-      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis] = await Promise.all([
+      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis, primesMensuelles] = await Promise.all([
         prisma.achatReel.count({ where: { createdById: id } }),
         prisma.achatReel.count({ where: { updatedById: id } }),
         prisma.achatReel.count({ where: { archivedById: id } }),
@@ -276,8 +276,12 @@ export function enregistrerRoutesComptes(app: Express): void {
         prisma.interventionRapport.count({ where: { auteurId: id } }),
         prisma.interventionSignature.count({ where: { enregistreParId: id } }),
         prisma.devisSignature.count({ where: { enregistreParId: id } }),
+        // Primes mensuelles d'un commercial (#729, décision de Nelson du 30-11-2026 : « Suppression d’un commercial : A
+        // desactivé le compte a la place ») : elles entrent dans le calcul de sa prime ; le compte se désactive au lieu
+        // d'être supprimé, comme pour les autres traces. La clé est RESTRICT depuis la migration 20261130200000.
+        prisma.primeMensuelleCommercial.count({ where: { commercialId: id } }),
       ]);
-      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis > 0) {
+      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis + primesMensuelles > 0) {
         return res.status(409).json({ error: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.' });
       }
       await transactionVerifiee(async (tx) => {
