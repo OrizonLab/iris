@@ -341,8 +341,8 @@ Ces choix par défaut, simplifications ou cas ignorés heurtent une exigence obl
 | #588 | Messages du serveur : taux de TVA écrits au point et clés techniques brutes (« 5.5 % », « TVA:5.5, VENTE_ARTICLE ») | FE-3 : écriture des taux (« 5.5 % » au point, selon l'issue ; BR-FR-16 accepte « 5.5 » et « 5.50 » dans le fichier structuré, EX-18) ; à relire à son cadrage. *Suite, 30-11-2026 : #588 fermée par #732 ; les messages du serveur écrivent désormais les taux à la virgule (`tauxFr`, « 5,5 % ») et les clés comptables par les libellés de l'écran Plan comptable ; les fichiers structurés (FE-3) gardent « 5.5 » ; le PDF des factures garde « 5.5 % » (question ouverte, passation, section 3).* |
 | #526 | Suivi d'audit de #524 : verrou de la garde différée, test de migration fragile, avoir de 0,00 € | FE-6 : sa remarque sur l'avoir de 0,00 € touche N-05 et Q-25 ; le reste suit son issue |
 | #531 | Suivi d'audit de #530 (pas d'avoir à 0,00 €) : notes non bloquantes | FE-6 : **fermée** par #636 (20-11-2026) ; le lot en relit ce qui touche l'avoir à 0,00 € (N-05, Q-25) |
-| #154 | Double saisie probable d'un règlement | FE-7 : un doublon fausserait « Encaissée » |
-| #156 | Règle du surplus (trop-perçu) connue du formulaire | FE-7 : montant d'Encaissée d'un trop-perçu (N-17, Q-08) |
+| #154 | Double saisie probable d'un règlement | **Fermée** par #745 (30-11-2026) : un règlement semblable est signalé et l'administrateur le confirme ; FE-7 : un doublon confirmé fausserait encore « Encaissée » |
+| #156 | Règle du surplus (trop-perçu) connue du formulaire | **Fermée** par #745 (30-11-2026) : la règle du surplus, confirmée, est garantie aussi en base ; FE-7 : montant d'Encaissée d'un trop-perçu (N-17, Q-08) |
 
 ## 7. Rejet et refus
 
