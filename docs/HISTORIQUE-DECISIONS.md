@@ -9284,7 +9284,7 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
   - **N7 (cohérence)** : la ligne 10 de `server/tests/README.md` (bloc du lot 5 d'`api.test.mjs`) n'a pas été mise à jour pour deux tests : la fuite du catalogue (un octet nul répond 500 « Opération catalogue impossible. », en session comme par une clé `catalogue:write`, les refus de saisie gardant leur 400) et le refus « 20 tranches au maximum » du barème.
   - **Montants N1** : le mutant « encodage retiré du `DELETE` » de la TVA est équivalent (le taux vient du serveur, sous forme de nombre) ; l'encodage est gardé pour l'uniformité ; aucune action.
 - **Notes versées ailleurs** (commentaires d'état du 30-11-2026) : « 5,50 » face à une règle existante (N5 du contrôle), sur [#656](https://github.com/OrizonLab/iris/issues/656) ; tri par mots de `clientApiError` et `equipementApiError` (N10), sur [#426](https://github.com/OrizonLab/iris/issues/426) ; journal de la création et de la modification d'un intervenant (N2 de l'audit des droits), sur [#509](https://github.com/OrizonLab/iris/issues/509) ; N8 du contrôle (#540), dans le commentaire d'état de [#540](https://github.com/OrizonLab/iris/issues/540).
-- **Versées par la PR documentaire qui consigne #739** : N9 du contrôle (origine de l'extension de #414, lecture retenue, ci-dessus et passation, section 4) et la note sur le modèle des messages (passation, section 4, bloc « Administration, référentiels, intervenants et paramétrage de la TVA (#739) »). Le corps de la PR corrige N6 sans commit. **N11 du contrôle** : les commentaires publiés sur la PR ne la détaillent pas (le verdict compte N 11) ; elle n'est pas reprise ici.
+- **Versées par la PR documentaire qui consigne #739** : N9 du contrôle (origine de l'extension de #414, lecture retenue, ci-dessus et passation, section 4) et la note sur le modèle des messages (passation, section 4, bloc « Administration, référentiels, intervenants et paramétrage de la TVA (#739) »). Le corps de la PR corrige N6 sans commit. **N11 du contrôle** (détaillée dans son rapport à Claude Code, non dans le commentaire publié, qui compte N 11) : le titre du test de `client/tests/e2e/formats-marges-quantites.spec.ts` (l. 155) annonce « « 5,5/ » est refusé depuis #739 », ce que prouve un autre fichier (`comptabilite-tva-taux-encode.spec.ts`), comme l'avait noté l'`auditeur-droits-securite` sur `845eca9` : titre à reprendre au prochain lot qui touche ce fichier (à verser à [#741](https://github.com/OrizonLab/iris/issues/741)) ; les natures de compte affichées en codes dans l'écran Plan comptable (`Comptabilite.tsx`, l. 98) sont déjà suivies par N8 de [#540](https://github.com/OrizonLab/iris/issues/540).
 
 ## En-tête de la passation au 30-10-2026
 
@@ -10847,6 +10847,10 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Défauts connus, #426 (début)** :
 
 > **corrigé pour le devis par #571, non corrigé pour les autres familles**
+
+- **Section 3, bloc des questions de 10:07:58 UTC (en-tête des lectures retenues)** :
+
+> **Lectures retenues par Claude Code, à corriger par Nelson si besoin ; rien n'est codé, tout est prévu**
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
