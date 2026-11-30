@@ -402,6 +402,9 @@ if (!TEST_DATABASE_URL) {
     // Les journaux sont maintenant référentiellement reliés à leurs auteurs : ils partent
     // avant les comptes afin que le harnais reste rejouable après une interruption.
     await purgerJournalSaisie({ auteur: { email: { in: emailsUtilisateursTest } } });
+    // Primes mensuelles des commerciaux de test (sans.plan.commercial@iris.test, après une exécution interrompue) : leur clé
+    // vers le compte est RESTRICT depuis #729, elles partent avant lui.
+    await prisma.primeMensuelleCommercial.deleteMany({ where: { commercial: { email: { in: emailsUtilisateursTest } } } });
     await prisma.user.deleteMany({ where: { email: { in: emailsUtilisateursTest } } });
   };
 
@@ -960,6 +963,8 @@ if (!TEST_DATABASE_URL) {
         const chantierIds = (await prisma.chantier.findMany({ where: { commercialId: commercial.id }, select: { id: true } })).map((c) => c.id);
         await purgerJournalSaisie({ chantierId: { in: chantierIds } });
         await prisma.chantier.deleteMany({ where: { id: { in: chantierIds } } });
+        // Sa prime mensuelle part avant lui : la clé est RESTRICT depuis #729 (elle partait en cascade).
+        await prisma.primeMensuelleCommercial.deleteMany({ where: { commercialId: commercial.id } });
         await prisma.user.delete({ where: { id: commercial.id } });
       }
     }
@@ -14737,6 +14742,9 @@ if (!TEST_DATABASE_URL) {
     });
 
     after(async () => {
+      // Primes mensuelles laissées par un test interrompu avant son propre nettoyage : leur clé vers le compte est RESTRICT
+      // depuis #729, elles partent avant lui.
+      await prisma.primeMensuelleCommercial.deleteMany({ where: { commercial: { email: { startsWith: prefixe } } } });
       await prisma.user.deleteMany({ where: { email: { startsWith: prefixe } } });
     });
 
@@ -31638,6 +31646,8 @@ if (!TEST_DATABASE_URL) {
       const ids = (await prisma.user.findMany({ where: { email: { startsWith: PREFIXE } }, select: { id: true } })).map((u) => u.id);
       if (!ids.length) return;
       await purgerTraces(ids);
+      // Primes mensuelles des commerciaux du bloc (#729) : leur clé vers le compte est RESTRICT, elles partent avant lui.
+      await prisma.primeMensuelleCommercial.deleteMany({ where: { commercialId: { in: ids } } });
       await prisma.user.updateMany({ where: { id: { in: ids } }, data: { responsableHierarchiqueId: null } });
       await prisma.user.deleteMany({ where: { id: { in: ids } } });
     };
@@ -31815,6 +31825,122 @@ if (!TEST_DATABASE_URL) {
       assert.equal(await prisma.journalAdministration.count({ where: { cibleId: auteur.id, action: 'SUPPRESSION' } }), 1);
     });
 
+    // #729 (décision de Nelson du 30-11-2026, 18:29:01 UTC : « Suppression d’un commercial : A desactivé le compte a la place » ;
+    // cadrage du lot « Comptes : un commercial à primes mensuelles n'est plus supprimé » et ses amendements après le contrôle de
+    // cohérence, mode 1 : lecture retenue, refus 409 au message existant des données tracées, qui invite à désactiver le compte,
+    // comme pour les autres traces, sans désactivation automatique ; N4 : « toute ligne de prime compte, même
+    // suiviAdministratif=false »). Les primes sont posées par leur route (PUT /api/commerciaux/:id/prime-mensuelle, par
+    // l'administrateur), comme dans l'usage : false sur une période sans ligne crée la ligne sans journal, true l'accorde et
+    // journalise PRIME_COMMERCIAL. Chaque test vérifie, par les clés lues dans le catalogue, qu'aucune autre donnée tracée ne
+    // retient le compte. Lectures écartées : la cascade d'avant le lot (200, primes effacées avec le compte) ; un décompte des
+    // seules primes accordées (suiviAdministratif à true) ou des seuls comptes encore commerciaux (administrateur dont la case
+    // « aussi commercial » est décochée après ses primes) : la prime passerait le décompte et la suppression échouerait sur la clé
+    // RESTRICT, 409 « Suppression impossible : ce compte vient d’être rattaché à des données métier. », que l'attendu exact écarte.
+    // Puis le compte se désactive « à la place » (200, primes intactes). Témoin : ses primes retirées, le même compte se supprime.
+    const CLE_PRIMES = 'PrimeMensuelleCommercial.commercialId';
+    const TABLES_PRIMES = [...TABLES_COMPTES, ...TABLES_TRACES, 'PrimeMensuelleCommercial'];
+    const primesDe = async (commercialId) => JSON.stringify(await prisma.primeMensuelleCommercial.findMany({ where: { commercialId }, orderBy: { periode: 'asc' } }));
+    const poserPrime = async (commercialId, periode, suiviAdministratif) => {
+      const res = await request(app).put(`/api/commerciaux/${commercialId}/prime-mensuelle`).set(auth('AD')).send({ periode, suiviAdministratif });
+      assert.equal(res.status, 200, `prime ${periode} : ${JSON.stringify(res.body)}`);
+    };
+    for (const [cas, role, extra, poserPrimes, attendues] of [
+      ['un commercial dont la seule prime mensuelle n’est pas accordée (suivi administratif à false)', 'COMMERCIAL', {}, async (c) => {
+        await poserPrime(c.id, '2026-10', false);
+      }, [['2026-10', false]]],
+      ['un commercial dont la seule prime mensuelle est accordée', 'COMMERCIAL', {}, async (c) => {
+        await poserPrime(c.id, '2026-09', true);
+      }, [['2026-09', true]]],
+      ['un administrateur dont la case « aussi commercial » est décochée après deux primes mensuelles, l’une accordée, l’autre non', 'ADMIN', { estCommercial: true }, async (c) => {
+        await poserPrime(c.id, '2026-08', true);
+        await poserPrime(c.id, '2026-11', false);
+        const decoche = await appeler('PATCH /api/users/:id/est-commercial', c.id, auth('AD'), { estCommercial: false });
+        assert.equal(decoche.status, 200, JSON.stringify(decoche.body));
+      }, [['2026-08', true], ['2026-11', false]]],
+    ]) test(`#729 : ${cas}, sans autre donnée tracée, ne se supprime pas : 409 « auteur de données tracées » pour le super administrateur, l’administrateur, l’administrateur « aussi commercial » et le directeur, primes, compte et journal intacts ; il se désactive à la place ; ses primes retirées, il se supprime`, async () => {
+      const commercial = await nouveauCompte('commercial-primes', role, extra);
+      await poserPrimes(commercial);
+      const primesAvant = await primesDe(commercial.id);
+      assert.deepEqual(JSON.parse(primesAvant).map((l) => [l.periode, l.suiviAdministratif]), attendues, 'primes posées');
+      const autres = await retenuPar(commercial.id);
+      delete autres[CLE_PRIMES];
+      assert.deepEqual(autres, {}, 'aucune autre donnée tracée ne retient le compte : seules ses primes');
+      const compteAvant = JSON.stringify(await prisma.user.findUniqueOrThrow({ where: { id: commercial.id } }));
+      const journalAvant = JSON.stringify(await prisma.journalAdministration.findMany({ where: { cibleId: commercial.id }, orderBy: { id: 'asc' } }));
+      for (const demandeur of ['SA', 'AD', 'AD-COM', 'DIR']) {
+        const res = await sansEcriture(`${demandeur}, suppression`, () => appeler('DELETE /api/users/:id', commercial.id, auth(demandeur)), TABLES_PRIMES);
+        assert.deepEqual([res.status, res.body], [409, TRACEES], demandeur);
+      }
+      assert.equal(await primesDe(commercial.id), primesAvant, 'primes intactes (période, suivi administratif, updatedAt)');
+      assert.equal(JSON.stringify(await prisma.user.findUniqueOrThrow({ where: { id: commercial.id } })), compteAvant, 'compte intact');
+      assert.equal(JSON.stringify(await prisma.journalAdministration.findMany({ where: { cibleId: commercial.id }, orderBy: { id: 'asc' } })), journalAvant, 'aucune entrée au journal d’administration');
+      assert.equal(await prisma.journalAdministration.count({ where: { cibleId: commercial.id, action: 'SUPPRESSION' } }), 0);
+
+      // « Le compte se désactive à la place » : la désactivation, que le refus conseille, aboutit et garde ses primes.
+      const desactivation = await appeler('PATCH /api/users/:id/actif', commercial.id, auth('AD'), { actif: false });
+      assert.equal(desactivation.status, 200, JSON.stringify(desactivation.body));
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: commercial.id } })).actif, false, 'compte désactivé');
+      assert.equal(await prisma.journalAdministration.count({ where: { cibleId: commercial.id, action: 'DESACTIVATION' } }), 1, 'désactivation journalisée');
+      assert.equal(await primesDe(commercial.id), primesAvant, 'primes intactes après la désactivation');
+
+      // Témoin : ses primes retirées, le même compte se supprime, et sa suppression est journalisée.
+      await prisma.primeMensuelleCommercial.deleteMany({ where: { commercialId: commercial.id } });
+      assert.deepEqual(await retenuPar(commercial.id), {});
+      const suppression = await appeler('DELETE /api/users/:id', commercial.id, auth('AD'));
+      assert.deepEqual([suppression.status, suppression.body], [200, { success: true }], 'témoin : sans prime, le compte se supprime');
+      assert.equal(await prisma.user.count({ where: { id: commercial.id } }), 0);
+      assert.equal(await prisma.journalAdministration.count({ where: { cibleId: commercial.id, action: 'SUPPRESSION' } }), 1);
+    });
+
+    // #729, garde en base (cadrage, périmètre 2, et amendement : clé RESTRICT, choix par défaut, à confirmer, pour la raison
+    // d'intégrité écrite au cadrage : le décompte de DELETE /api/users/:id précède sa transaction, et une prime écrite entre-temps
+    // serait effacée par une cascade ; migration 20261130200000 : « ON DELETE RESTRICT ON UPDATE CASCADE »). Connexion pg dédiée,
+    // distincte du client Prisma de l'application et de celui des tests ; chaque essai est joué dans une transaction annulée :
+    // accepté, il n'est pas gardé et échoue sur « acceptée ». Lectures écartées : la cascade d'avant le lot (migration
+    // 20260703090000), sous laquelle le DELETE passe et efface la prime ; une clé NO ACTION, qui refuse aussi mais en fin
+    // d'instruction (définition exacte relue). Témoin : la prime retirée dans la même transaction, le même DELETE supprime le
+    // compte (une ligne) ; tout est annulé.
+    test('#729 : un DELETE FROM "User" direct d’un commercial qui a une prime mensuelle (suivi administratif à false), par une connexion pg distincte de l’application, est refusé par la clé RESTRICT PrimeMensuelleCommercial_commercialId_fkey (23503) ; compte et prime intacts ; la prime retirée, le même DELETE passe', async () => {
+      const commercial = await nouveauCompte('commercial-primes-sql', 'COMMERCIAL');
+      await prisma.primeMensuelleCommercial.create({ data: { commercialId: commercial.id, periode: '2026-10', suiviAdministratif: false } });
+      const primesAvant = await primesDe(commercial.id);
+      const compteAvant = JSON.stringify(await prisma.user.findUniqueOrThrow({ where: { id: commercial.id } }));
+      const { default: pg } = await import('pg');
+      const db = new pg.Client({ connectionString: TEST_DATABASE_URL, application_name: 'iris-test-729-cle-primes' });
+      await db.connect();
+      const annulee = async (requetes) => {
+        await db.query('BEGIN');
+        try {
+          const touchees = [];
+          for (const [sql, params] of requetes) touchees.push((await db.query(sql, params)).rowCount);
+          return touchees;
+        } finally {
+          await db.query('ROLLBACK');
+        }
+      };
+      try {
+        await assert.rejects(
+          annulee([['DELETE FROM "User" WHERE "id" = $1', [commercial.id]]]).then((n) => { throw new Error(`acceptée : DELETE FROM "User" (${n} ligne(s))`); }),
+          (erreur) => {
+            assert.deepEqual([erreur.code, erreur.constraint], ['23503', 'PrimeMensuelleCommercial_commercialId_fkey'], erreur.message);
+            return true;
+          },
+          'suppression directe du compte refusée par la clé de ses primes',
+        );
+        assert.deepEqual(await annulee([
+          ['DELETE FROM "PrimeMensuelleCommercial" WHERE "commercialId" = $1', [commercial.id]],
+          ['DELETE FROM "User" WHERE "id" = $1', [commercial.id]],
+        ]), [1, 1], 'témoin : la prime retirée, le même DELETE supprime le compte (annulé)');
+        const [definition] = (await db.query(`SELECT c.confdeltype AS "surSuppression", c.confupdtype AS "surModification", pg_get_constraintdef(c.oid) AS texte
+          FROM pg_constraint c WHERE c.conname = 'PrimeMensuelleCommercial_commercialId_fkey' AND c.conrelid = '"PrimeMensuelleCommercial"'::regclass`)).rows;
+        assert.deepEqual(definition, { surSuppression: 'r', surModification: 'c', texte: 'FOREIGN KEY ("commercialId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT' }, 'clé RESTRICT à la suppression, CASCADE à la modification');
+      } finally {
+        await db.end();
+      }
+      assert.equal(await primesDe(commercial.id), primesAvant, 'prime intacte');
+      assert.equal(JSON.stringify(await prisma.user.findUniqueOrThrow({ where: { id: commercial.id } })), compteAvant, 'compte intact');
+    });
+
     // T2 (amendement C2 : « test structurel des clés RESTRICT vers "User" lues dans pg_constraint » ; consigne : « liste attendue
     // écrite dans le test, échec si une nouvelle apparaît »). Le décompte est lu dans le gestionnaire compilé de
     // DELETE /api/users/:id (dist, le code exécuté par ces tests) : chaque appel prisma.<modèle>.count({ where: … }) avant la
@@ -31822,13 +31948,17 @@ if (!TEST_DATABASE_URL) {
     // une table créée dans une transaction annulée, avec une clé RESTRICT, une clé NO ACTION et une clé SET NULL vers "User" :
     // les deux premières sont relevées, la troisième non. Mutants tués : un compte retiré du décompte (ou de la somme) ; une clé
     // RESTRICT ou NO ACTION ajoutée par une migration sans être comptée ; la lecture des seules clés RESTRICT.
-    test('T2 (#256) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 18 attendues, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+    // #729 (amendement N1 du cadrage : « 19 clés attendues, 'PrimeMensuelleCommercial.commercialId' ajoutée ; décompte dans le
+    // Promise.all et dans la somme ») : la clé des primes mensuelles passe de CASCADE à RESTRICT (migration 20261130200000).
+    // Mutants tués en plus : la migration sans le décompte (clé relevée, non comptée) ; le décompte sans la migration (18 clés).
+    test('T2 (#256, #729) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 19 attendues, dont celle des primes mensuelles d’un commercial, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
       const ATTENDUES = [
         'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
         'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
         'DevisSignature.enregistreParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
         'JournalCompteComptable.auteurId', 'JournalRegleComptable.auteurId', 'JournalSaisieChantier.auteurId',
         'PointageHeure.archivedById', 'PointageHeure.createdById', 'PointageHeure.updatedById',
+        'PrimeMensuelleCommercial.commercialId',
         'Reglement.contrepasseParId', 'Reglement.createdById',
       ];
       assert.deepEqual(await clesRetenant(), ATTENDUES, 'clés RESTRICT ou NO ACTION vers "User" : une clé nouvelle doit être comptée par le décompte des données tracées (comptes.ts, DELETE /api/users/:id), puis ajoutée à cette liste');
