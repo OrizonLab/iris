@@ -111,6 +111,21 @@ async function placeParRapportALaZone(page: Page, titre: Locator, element: Locat
   }, [poigneeTitre, poigneeBouton, poigneeElement] as const);
 }
 
+// Un élément est tenu hors de la capture interne (html2canvas) s'il porte data-html2canvas-ignore ou si l'un de ses ancêtres le
+// porte, cet ancêtre étant dans la zone capturée (le plus petit bloc qui contient le titre et « Rapport interne (PDF) ») :
+// un ancêtre ignoré hors de la zone retirerait la capture entière.
+async function horsDeLaCapture(page: Page, titre: Locator, element: Locator) {
+  const [poigneeTitre, poigneeBouton, poigneeElement] = await Promise.all([
+    titre.elementHandle(), page.getByRole('button', { name: 'Rapport interne (PDF)', exact: true }).elementHandle(), element.elementHandle(),
+  ]);
+  return page.evaluate(([t, b, e]) => {
+    let zone: Element | null = t as Element;
+    while (zone && !zone.contains(b as Element)) zone = zone.parentElement;
+    const ignore = (e as Element).closest('[data-html2canvas-ignore]');
+    return { ignore: Boolean(ignore), ignoreDansLaZone: Boolean(ignore && zone && zone.contains(ignore) && ignore !== zone) };
+  }, [poigneeTitre, poigneeBouton, poigneeElement] as const);
+}
+
 // Cadrage, « Écran » et « Tests » : « le bouton « Rapport client (PDF) » de l'administration télécharge un PDF
 // valide, sans montant » ; « « Rapport interne (PDF) » reste » ; noms de fichiers `Rapport-chantier-<nom>.pdf`
 // (nom réduit, même calcul côté serveur et côté client) et `Rapport-interne_<nom>.pdf` (le nom tel quel).
@@ -129,7 +144,8 @@ test('rapport client : l’administration télécharge le PDF du serveur, sans m
   // U+202F, espace ordinaire avant « € ») : « 4 321 € » (« 4 321,09 € » avant le lot).
   await expect(page.getByText('Montant vendu', { exact: true }).locator('xpath=following-sibling::div[1]')).toHaveText(/^4\u202F321\u0020€$/);
 
-  // Trois boutons, dans l'ordre : « Modifier », « Rapport interne (PDF) », « Rapport client (PDF) ».
+  // Quatre boutons, dans l'ordre : « Modifier », « Rapport interne (PDF) », « Rapport client (PDF) », « Envoyer » (commentaire
+  // corrigé, #402 N3 : il en annonçait trois).
   const boutonClient = page.getByTestId('rapport-client-pdf');
   await expect(boutonClient).toBeVisible();
   await expect(boutonClient).toHaveText('Rapport client (PDF)');
@@ -173,6 +189,21 @@ test('rapport client : l’administration télécharge le PDF du serveur, sans m
   expect(texte).not.toMatch(/\d,\d{2}(?!\d)/);
   expect(texte).not.toMatch(/(?<![A-Za-z])(HT|TTC)(?![A-Za-z])/);
 
+  // #402 (N3 du contrôle de #401 ; cadrage du lot « Documents PDF et envois », périmètre 5 et amendement N6, choix par défaut, à
+  // confirmer) : la barre d'actions porte data-html2canvas-ignore ; aucun de ses quatre boutons, « Modifier » et « Rapport
+  // interne (PDF) » compris, qui s'y imprimaient, n'entre dans la capture interne. Éprouvé dans le DOM : chaque bouton a un
+  // ancêtre (ou lui-même) ignoré, situé dans la zone capturée ; le titre du chantier, lui, n'en a aucun et reste capturé.
+  await expect(barreActions(page)).toHaveAttribute('data-html2canvas-ignore');
+  const titreChantier = page.getByRole('heading', { name: nom });
+  const boutonsDeLaBarre = [
+    barreActions(page).getByRole('button', { name: 'Modifier', exact: true }), boutonInterne, boutonClient,
+    page.getByRole('button', { name: `Envoyer le rapport de chantier ${nom}`, exact: true }),
+  ];
+  for (const bouton of boutonsDeLaBarre) {
+    expect(await horsDeLaCapture(page, titreChantier, bouton), `${await bouton.textContent()} : hors de la capture`).toEqual({ ignore: true, ignoreDansLaZone: true });
+  }
+  expect(await horsDeLaCapture(page, titreChantier, titreChantier), 'le titre reste dans la capture').toEqual({ ignore: false, ignoreDansLaZone: false });
+
   // Le rapport interne reste : la capture de l'écran, sous le nom `Rapport-interne_<nom>.pdf`.
   const capture = page.waitForEvent('download');
   await boutonInterne.click();
@@ -184,7 +215,9 @@ test('rapport client : l’administration télécharge le PDF du serveur, sans m
 
 // Cadrage, « Écran » : « Un refus s'affiche en tête de l'écran, hors de la zone capturée » ; « Tests » : « un
 // refus (identité incomplète) s'affiche en tête de la fiche, sans téléchargement » ; « vue à 375 px ».
-test('rapport client à 375 px : les trois boutons tiennent dans l’écran ; identité incomplète, le refus s’affiche en tête de la fiche, hors de la zone capturée, sans fichier', async ({ allerSurPageAdmin, creerClient, request, session }) => {
+// Titre corrigé (#402 N3, audit de #401) : il annonçait « les trois boutons », alors que l'administration en voit quatre ;
+// « Envoyer » est vérifié lui aussi à 375 px.
+test('rapport client à 375 px : les quatre boutons tiennent dans l’écran ; identité incomplète, le refus s’affiche en tête de la fiche, hors de la zone capturée, sans fichier', async ({ allerSurPageAdmin, creerClient, request, session }) => {
   const suffixe = `${Date.now()}`;
   const client = await creerClient('rapport client refus');
   const nom = `E2E Rapport refus ${suffixe}`;
@@ -196,7 +229,7 @@ test('rapport client à 375 px : les trois boutons tiennent dans l’écran ; id
   const titre = page.getByRole('heading', { name: nom });
   await expect(titre).toBeVisible();
   const boutonClient = page.getByTestId('rapport-client-pdf');
-  for (const bouton of [barreActions(page).getByRole('button', { name: 'Modifier', exact: true }), page.getByRole('button', { name: 'Rapport interne (PDF)', exact: true }), boutonClient]) {
+  for (const bouton of [barreActions(page).getByRole('button', { name: 'Modifier', exact: true }), page.getByRole('button', { name: 'Rapport interne (PDF)', exact: true }), boutonClient, page.getByRole('button', { name: `Envoyer le rapport de chantier ${nom}`, exact: true })]) {
     await expect(bouton).toBeVisible();
     const boite = await bouton.boundingBox();
     expect(boite && boite.x >= 0 && boite.x + boite.width <= 375, 'le bouton tient dans la largeur de l’écran').toBe(true);

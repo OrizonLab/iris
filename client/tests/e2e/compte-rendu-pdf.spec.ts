@@ -78,7 +78,10 @@ test('PDF du compte rendu : téléchargé depuis la fiche de l’intervention, r
   // Le fichier est bien celui de cette intervention : sa référence, son titre, son compte rendu, daté
   // du jour de la société (JJ-MM-AAAA).
   const texte = texteDuPdf(octets);
-  for (const attendu of ["Compte rendu d'intervention", intervention.reference, `E2E PDF compte rendu ${suffixe}`, client.raisonSociale, texteCompteRendu]) {
+  // Titre à l'apostrophe typographique (#389 ; cadrage du lot « Documents PDF et envois », périmètre 2) : « ’ » est l'octet
+  // 0x92 du jeu WinAnsi, que texteDuPdf lit en latin1 (U+0092) ; jamais l'apostrophe droite d'avant.
+  expect(texte).not.toContain("Compte rendu d'intervention");
+  for (const attendu of ['Compte rendu d\u0092intervention', intervention.reference, `E2E PDF compte rendu ${suffixe}`, client.raisonSociale, texteCompteRendu]) {
     expect(texte, `absent du PDF : ${attendu}`).toContain(attendu);
   }
   expect(texte).toMatch(new RegExp(`${dateDuJour()} \\d{2}:\\d{2}`));

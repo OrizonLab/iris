@@ -152,7 +152,9 @@ test('compte rendu : envoi préparé depuis la fiche de l’intervention, PDF t�
   await expect(dialogue.getByRole('link', { name: 'Ouvrir la messagerie' })).toHaveCount(0);
 
   const texte = await pdfTelecharge(page, () => dialogue.getByRole('button', { name: 'Préparer l’envoi' }).click(), fichierCompteRendu(intervention.reference));
-  for (const attendu of ["Compte rendu d'intervention", intervention.reference, texteCompteRendu]) expect(texte, `absent du PDF : ${attendu}`).toContain(attendu);
+  // Titre à l'apostrophe typographique (#389) : « ’ » est l'octet 0x92 du jeu WinAnsi, lu ici en latin1 (U+0092).
+  expect(texte).not.toContain("Compte rendu d'intervention");
+  for (const attendu of ['Compte rendu d\u0092intervention', intervention.reference, texteCompteRendu]) expect(texte, `absent du PDF : ${attendu}`).toContain(attendu);
   const lien = dialogue.getByRole('link', { name: 'Ouvrir la messagerie' });
   await expect(lien).toHaveAttribute('href', lienAttendu(principal, objet, corps));
   await expect(dialogue.getByRole('status')).toContainText(`Le PDF ${fichierCompteRendu(intervention.reference)} vient d’être téléchargé : joignez-le à la main au courriel.`);
@@ -212,6 +214,8 @@ test('contrat : envoi préparé depuis la liste des contrats ; un contrat suspen
   const dialogue = page.getByRole('dialog', { name: nomEnvoiContrat(actif.titre) });
   await expect(dialogue).toBeVisible();
   await expect(dialogue).toBeInViewport();
+  // #402 N2 : la propriété « modale » est facultative ; rendu dans la liste, sans fenêtre superposée, ce dialogue ne se dit pas modal.
+  await expect(dialogue).not.toHaveAttribute('aria-modal', 'true');
   const destinataire = dialogue.getByRole('textbox', { name: 'Destinataire' });
   await expect(destinataire).toHaveValue(courriel);
   await expect(dialogue).toContainText(`Objet : ${objet}`);

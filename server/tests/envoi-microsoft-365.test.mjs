@@ -95,6 +95,8 @@ const TOUS_LES_SCOPES = ['clients:read', 'clients:write', 'catalogue:read', 'cat
 const LIMITE_SENDMAIL = 4_000_000;
 
 // --- Objet et texte des envois (lots 6a-3, 6a-4d, 6a-4e, inchangés) ---
+// Pour un nom ou un intitulé d'une seule ligne : depuis #396 N1 (lot « Documents PDF et envois »), un nom ou un intitulé sur
+// plusieurs lignes est mis sur une seule ligne dans l'objet et le texte ; son test écrit l'attendu en toutes lettres.
 const corpsEnvoi = (joint, raisonSociale) => `Bonjour,\n\nVeuillez trouver ci-joint ${joint}.\n\nCordialement,\n${raisonSociale}`;
 const TEXTES = {
   devis: (devis, rs) => ({ objet: `Devis ${devis.numero} version ${devis.version} – ${rs}`, corps: corpsEnvoi(`notre devis ${devis.numero} (version ${devis.version})`, rs) }),
@@ -860,21 +862,30 @@ if (!TEST_DATABASE_URL) {
       });
     });
 
-    // Cadrage, « Message » (N10) : « Un nom de chantier ou un intitulé de contrat sur plusieurs lignes : le test vérifie
-    // que la requête Graph reste valide. La mise sur une seule ligne suit #396 » (hors périmètre) : l'objet part tel
-    // quel, dans un JSON valide.
-    test('nom de chantier et intitulé de contrat sur plusieurs lignes : la requête Graph reste un JSON valide, objet et texte tels quels', async () => {
+    // Cadrage du lot 6b, « Message » (N10) : « Un nom de chantier ou un intitulé de contrat sur plusieurs lignes : le test
+    // vérifie que la requête Graph reste valide. La mise sur une seule ligne suit #396 ». #396 N1 est traitée par le lot
+    // « Documents PDF et envois » (périmètre 4 et amendement N3, choix par défaut, à confirmer) : toute suite de \p{Cc}
+    // (« \n », « \r\n »), U+2028 ou U+2029 devient une espace, puis les blancs des extrémités sont retirés ; la désignation
+    // est normalisée pour l'objet comme pour le texte. L'assertion d'avant (« l’objet garde son saut de ligne ») est
+    // inversée : l'objet et le texte reçus par Graph, et notés au journal (envoiAccepte), sont écrits en toutes lettres.
+    // Lectures écartées : objet tel quel ; texte tel quel ; « \r\n » en deux espaces.
+    test('nom de chantier et intitulé de contrat sur plusieurs lignes : la requête Graph reste un JSON valide, objet et texte sur une seule ligne', async () => {
       const s = suffixe();
       const chantier = await prisma.chantier.create({ data: { nom: `TEST Chantier\nsur deux lignes ${s}`, client: f.client.raisonSociale, clientId: f.client.id, dateDebut: new Date('2026-06-01T00:00:00.000Z'), budgetGlobalVendu: 0 } });
       const contrat = await creerContrat(f.client.id, `TEST Contrat multiligne ${s}`);
       const titre = `TEST Contrat\r\nsur deux lignes ${s}`;
       await prisma.contratMaintenance.update({ where: { id: contrat.id }, data: { titre } });
-      for (const [nature, document] of [['chantier', chantier], ['contrat', { ...contrat, titre }]]) {
-        const { envoi } = await envoiAccepte({
-          nature, id: document.id, destinataire: 'client@client-6b1b.test', ...TEXTES[nature](document, SOCIETE.raisonSociale),
+      const rs = SOCIETE.raisonSociale;
+      for (const [nature, document, objet, corps] of [
+        ['chantier', chantier, `Rapport de chantier TEST Chantier sur deux lignes ${s} – ${rs}`, corpsEnvoi(`le rapport de chantier TEST Chantier sur deux lignes ${s}`, rs)],
+        ['contrat', { ...contrat, titre }, `Contrat de maintenance TEST Contrat sur deux lignes ${s} – ${rs}`, corpsEnvoi(`le récapitulatif de votre contrat de maintenance TEST Contrat sur deux lignes ${s}`, rs)],
+      ]) {
+        const { envoi, ligne } = await envoiAccepte({
+          nature, id: document.id, destinataire: 'client@client-6b1b.test', objet, corps,
           jeton: nouveauJeton(secours.email), contexte: `${nature} sur plusieurs lignes`,
         });
-        assert.ok(envoi.json.message.subject.includes('\n'), `${nature} : l’objet garde son saut de ligne`);
+        assert.doesNotMatch(envoi.json.message.subject, /[\p{Cc}\u2028\u2029]/u, `${nature} : l’objet reçu par Graph est sur une seule ligne`);
+        assert.equal(ligne.objet, objet, `${nature} : objet du journal`);
       }
     });
 

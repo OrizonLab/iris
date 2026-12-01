@@ -44,7 +44,9 @@ const TEXTE_AIDE_MESSAGERIE = 'Votre messagerie s’ouvrira avec le destinataire
 // « Fermer » sont désactivés ; le verrou est tenu par document, au niveau du module
 // (lib/envoiMicrosoft365.ts), et un dialogue rouvert sur le document le trouve. La réponse est classée
 // (classerReponseEnvoi) : aucun message ne pousse à renvoyer un courriel peut-être parti.
-export default function EnvoiDocument({ document: piece, onFermer, onEnvoiPrepare }: { document: DocumentAEnvoyer; onFermer: () => void; onEnvoiPrepare?: (reponse: EnvoiEnregistre) => void }) {
+// `modale` : le dialogue est rendu dans une fenêtre superposée (rapport de chantier) ; il porte alors aria-modal, comme
+// les autres fenêtres superposées d'Iris (#402 N2).
+export default function EnvoiDocument({ document: piece, onFermer, onEnvoiPrepare, modale = false }: { document: DocumentAEnvoyer; onFermer: () => void; onEnvoiPrepare?: (reponse: EnvoiEnregistre) => void; modale?: boolean }) {
   const fuseau = useCompanyTimezone();
   const titre = useRef<HTMLHeadingElement>(null);
   const [chargement, setChargement] = useState(true);
@@ -156,7 +158,7 @@ export default function EnvoiDocument({ document: piece, onFermer, onEnvoiPrepar
 
   const libelleTitre = `Envoyer ${piece.libelle}`;
   const microsoft365 = boutons.microsoft365Propose;
-  return <form role="dialog" aria-label={libelleTitre} noValidate onSubmit={soumettre} className="bg-blue-50 border border-blue-200 rounded-xl p-5 space-y-3 min-w-0">
+  return <form role="dialog" aria-label={libelleTitre} aria-modal={modale || undefined} noValidate onSubmit={soumettre} className="bg-blue-50 border border-blue-200 rounded-xl p-5 space-y-3 min-w-0">
     <div>
       <h2 ref={titre} tabIndex={-1} className="font-semibold break-words outline-none">{libelleTitre}</h2>
       <p className="text-sm text-gray-600">{microsoft365 ? TEXTE_AIDE_MICROSOFT_365 : TEXTE_AIDE_MESSAGERIE}</p>

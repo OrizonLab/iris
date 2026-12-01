@@ -83,11 +83,12 @@ export async function rendreCompteRenduPdf({ intervention, identite, fuseau }: {
   identite: IdentiteImprimee;
   fuseau: string;
 }): Promise<Buffer> {
-  const document = ouvrirDocumentPdf({ titre: `Compte rendu d'intervention ${intervention.reference}`, identite });
+  // Apostrophe typographique, comme l'écran et les PDF du devis et de la facture (#389).
+  const document = ouvrirDocumentPdf({ titre: `Compte rendu d’intervention ${intervention.reference}`, identite });
   const { pdf, ligne, couleur } = document;
 
   pdf.fillColor(couleur);
-  ligne("Compte rendu d'intervention", { taille: 18 });
+  ligne('Compte rendu d’intervention', { taille: 18 });
   pdf.fillColor('#000000');
   ligne(`Intervention ${intervention.reference}`, { taille: 12 });
   ligne(`Demande : ${intervention.titre}`, { taille: 11 });

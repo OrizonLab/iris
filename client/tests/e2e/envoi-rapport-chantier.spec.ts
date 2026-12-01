@@ -187,6 +187,9 @@ test('rapport de chantier : envoi préparé depuis la fiche, PDF téléchargé s
   await expect(dialogue).toBeVisible();
   await expect(dialogue).toBeInViewport();
   expect(await placeDeLaFenetre(dialogue)).toEqual({ horsDeMain: true, superposee: true, dansLaPage: true });
+  // #402 N2 (audit de #401 ; cadrage du lot « Documents PDF et envois », périmètre 5) : la fenêtre superposée se dit modale, comme
+  // les autres fenêtres superposées d'Iris (propriété « modale » d'EnvoiDocument, activée par RapportClientChantier).
+  await expect(dialogue).toHaveAttribute('aria-modal', 'true');
   const destinataire = dialogue.getByRole('textbox', { name: 'Destinataire' });
   await expect(destinataire).toHaveValue(principal);
   await expect(dialogue).toContainText(`Objet : ${objet}`);

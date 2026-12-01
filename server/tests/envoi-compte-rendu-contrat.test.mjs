@@ -849,6 +849,87 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // #396 T1 (audit n° 1 de #395 ; cadrage du lot « Documents PDF et envois », section « Périmètre — tests ») : le
+    // périmètre est relu sous le verrou de l'intervention (interventionDansPerimetre). Un conducteur qui ne tient
+    // l'intervention que par son affectation prépare l'envoi ; le retrait de son affectation, tenu par une transaction qui
+    // verrouille l'intervention (FOR UPDATE, comme le planning), est en cours : l'envoi l'attend, puis répond 404 sans rien
+    // écrire. Témoin : le même verrou relâché sans retrait laisse l'envoi aboutir (201) ; la seule différence est le retrait.
+    test('périmètre relu sous le verrou : l’affectation retirée pendant l’attente du verrou fait refuser l’envoi (404) sans rien écrire ; sans retrait, l’envoi aboutit', async () => {
+      const s = suffixe();
+      const conducteur = await creerCompte('CONDUCTEUR_TRAVAUX', 'conducteur-verrou', s);
+      const fiche = await prisma.intervenant.create({ data: { nom: `TEST Intervenant conducteur ${s}`, role: 'Conducteur', tauxHoraireCharge: 40, userId: conducteur.id } });
+      const client = await creerClient(`TEST Client périmètre verrou ${s}`);
+      // Intervention sans chantier, créée par l'administration : le conducteur ne la tient que par son affectation.
+      const preparer = async (titre) => {
+        const intervention = await creerIntervention({ clientId: client.id, titre: `${titre} ${s}` });
+        await planifier(intervention.id, [fiche.id]);
+        await demarrer(intervention.id);
+        await ajouterCompteRendu(intervention.id, `TEST Compte rendu ${titre}.`);
+        return intervention;
+      };
+      const retiree = await preparer('TEST Affectation retirée');
+      const gardee = await preparer('TEST Affectation gardée');
+      for (const intervention of [retiree, gardee]) {
+        assert.equal((await lire(cheminCompteRendu(intervention.id), parCompte(conducteur))).status, 200, 'le conducteur affecté tient l’intervention');
+      }
+      for (const [intervention, retirer, attendu] of [[retiree, true, 404], [gardee, false, 201]]) {
+        let liberer;
+        const retenue = new Promise((resolveRetenue) => { liberer = resolveRetenue; });
+        let pidTenant = null;
+        const avant = await prisma.envoiDocument.count();
+        // Le pid n'est connu qu'une fois le verrou pris et le retrait fait : l'envoi part ensuite.
+        const tenant = prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${intervention.id} FOR UPDATE`;
+          if (retirer) await tx.$executeRaw`DELETE FROM "InterventionAffectation" WHERE "interventionId" = ${intervention.id}`;
+          [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+          await retenue;
+        }, { timeout: 40_000 });
+        try {
+          while (pidTenant === null) await new Promise((resolveAttente) => setTimeout(resolveAttente, 10));
+          const envoi = envoyer(cheminCompteRendu(intervention.id), 'client@envoi-6a4d.test', parCompte(conducteur)).then((reponse) => reponse);
+          const bloque = await attendreBlocage(pidTenant);
+          liberer();
+          await tenant;
+          const reponse = await envoi;
+          assert.equal(bloque, true, `l’envoi doit attendre le verrou (${intervention.titre})`);
+          assert.equal(reponse.status, attendu, `${intervention.titre} : ${JSON.stringify(reponse.body)}`);
+          if (attendu === 404) assert.equal(reponse.body.error, 'Intervention introuvable.');
+        } finally {
+          liberer();
+          await tenant.catch(() => undefined);
+        }
+        assert.equal(await prisma.envoiDocument.count(), avant + (attendu === 201 ? 1 : 0), `${intervention.titre} : journal`);
+      }
+      assert.equal(await prisma.interventionAffectation.count({ where: { interventionId: retiree.id } }), 0, 'l’affectation a bien été retirée');
+      assert.equal(await prisma.envoiDocument.count({ where: { interventionId: retiree.id } }), 0, 'aucun envoi noté pour l’intervention retirée');
+    });
+
+    // #396 N1, objet sur une seule ligne (cadrage du lot « Documents PDF et envois », périmètre 4 et amendement N3, choix par
+    // défaut, à confirmer) : l'intitulé d'un contrat accepte les sauts de ligne et les caractères de contrôle, et arrivait
+    // tel quel dans l'objet du lien mailto. Toute suite de \p{Cc} (dont \r\n, \t, U+0085, U+0007), U+2028 ou U+2029
+    // devient une espace, puis les blancs des extrémités sont retirés ; la désignation est normalisée pour l'objet comme
+    // pour le texte (même nom dans le dialogue et le courriel). Lectures écartées par l'attendu littéral : objet tel quel
+    // (état d'avant) ; objet seul normalisé, texte tel quel ; une espace par caractère (« \r\n » en deux espaces) ; sauts
+    // de ligne seuls remplacés (tabulation, U+0085, U+2028, U+2029 ou U+0007 gardés). La saisie, elle, n'est pas
+    // restreinte (option non retenue) : l'intitulé garde ses sauts de ligne en base.
+    test('contrat dont l’intitulé porte des sauts de ligne et des caractères de contrôle : objet et texte sur une seule ligne, en lecture, à l’enregistrement et au journal', async () => {
+      const s = suffixe();
+      const client = await creerClient(`TEST Client intitulé multiligne ${s}`);
+      const titre = `TEST Contrat\r\nde\tmaintenance\u2028sur\u2029plusieurs\u0085lignes\u0007\u001b${s}`;
+      const contrat = await creerContrat(client.id, titre);
+      assert.equal((await prisma.contratMaintenance.findUniqueOrThrow({ where: { id: contrat.id } })).titre, titre, 'l’intitulé est gardé tel quel en base');
+      const intitule = `TEST Contrat de maintenance sur plusieurs lignes ${s}`;
+      const objet = `Contrat de maintenance ${intitule} – ${SOCIETE.raisonSociale}`;
+      const corps = `Bonjour,\n\nVeuillez trouver ci-joint le récapitulatif de votre contrat de maintenance ${intitule}.\n\nCordialement,\n${SOCIETE.raisonSociale}`;
+      const lu = await sansEcriture(() => lire(cheminContrat(contrat.id)), 200, 'lecture du contrat multiligne');
+      assert.equal(lu.body.proposition.objet, objet, 'objet proposé');
+      assert.equal(lu.body.proposition.corps, corps, 'texte proposé');
+      const { res, ligne } = await enregistre(() => envoyer(cheminContrat(contrat.id), 'client@envoi-6a4d.test'), 'envoi du contrat multiligne');
+      assert.deepEqual([res.body.objet, res.body.corps, res.body.envoi.objet, ligne.objet], [objet, corps, objet, objet]);
+      assert.doesNotMatch(ligne.objet, /[\p{Cc}\u2028\u2029]/u, 'objet du journal sur une seule ligne');
+      assert.equal((await lire(cheminContrat(contrat.id))).body.envois[0].objet, objet, 'objet relu au journal');
+    });
+
     // ------------------------------------------------------------------------------------------------
     // Migration du journal (cadrage, « Migration du journal », et N8).
     // ------------------------------------------------------------------------------------------------
@@ -894,12 +975,14 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // Titre corrigé (#402 N3, audit de #401) : il annonçait « les quatre colonnes », alors que la définition attendue en
+    // porte cinq depuis le lot 6a-4e.
     // « la contrainte est supprimée puis recréée sous le même nom, EnvoiDocument_un_document :
     // num_nonnulls("devisId", "factureId", "interventionId", "contratMaintenanceId") = 1 », recréée à son tour sur
     // cinq colonnes, avec "chantierId", par le lot 6a-4e (envoi-rapport-chantier.test.mjs) ; « deux
     // index : (interventionId, createdAt) et (contratMaintenanceId, createdAt) » ; « le canal reste
     // MESSAGERIE seul ».
-    test('migration : EnvoiDocument_un_document refuse une ligne sans document et une ligne à deux documents, sur les quatre colonnes ; canal MESSAGERIE seul ; deux index', async () => {
+    test('migration : EnvoiDocument_un_document, sur cinq colonnes, refuse une ligne sans document et une ligne à deux documents ; canal MESSAGERIE seul ; deux index', async () => {
       const s = suffixe();
       const [contrainte] = await prisma.$queryRaw`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid = '"EnvoiDocument"'::regclass AND conname = 'EnvoiDocument_un_document'`;
       assert.equal(contrainte?.definition, 'CHECK ((num_nonnulls("devisId", "factureId", "interventionId", "contratMaintenanceId", "chantierId") = 1))');

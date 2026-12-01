@@ -51,13 +51,18 @@ export class CanalInconnuError extends SaisieEnvoiInvalideError {
 // utilisable, RFC 5321), sans espace (même insécable), virgule, point-virgule, chevron ni caractère
 // de contrôle : le lien mailto ne doit viser personne d'autre que le destinataire affiché. Les blancs
 // qui l'entourent, fréquents dans un copier-coller, sont retirés.
+// Durcissement (#313 N5, choix par défaut, à confirmer, le plus restrictif) : refusés aussi les caractères de format
+// (\p{Cf} : espace sans largeur U+200B, forçage de direction U+202E…), qui font lire une adresse autrement qu'elle ne
+// s'écrit, et un domaine dont une partie est vide (a@b..fr, a@.b.fr, a@b.fr.) ou deux points de suite : le journal des
+// envois, en ajout seul, garderait l'adresse pour toujours. Une proposition tirée d'une fiche client qui en contient est
+// refusée de même (400).
 const LONGUEUR_MAX_DESTINATAIRE = 254;
-const FORME_ADRESSE = /^[^@]+@[^@]+\.[^@]+$/;
-const CARACTERES_REFUSES = /[\s,;<>\u0000-\u001f\u007f-\u009f]/;
+const FORME_ADRESSE = /^[^@]+@[^@.]+(\.[^@.]+)+$/;
+const CARACTERES_REFUSES = /[\s,;<>\u0000-\u001f\u007f-\u009f\p{Cf}]/u;
 
 export function validerDestinataire(valeur: unknown): string {
   const adresse = typeof valeur === 'string' ? valeur.trim() : '';
-  if (!adresse || adresse.length > LONGUEUR_MAX_DESTINATAIRE || CARACTERES_REFUSES.test(adresse) || !FORME_ADRESSE.test(adresse)) {
+  if (!adresse || adresse.length > LONGUEUR_MAX_DESTINATAIRE || CARACTERES_REFUSES.test(adresse) || adresse.includes('..') || !FORME_ADRESSE.test(adresse)) {
     throw new DestinataireInvalideError();
   }
   return adresse;
@@ -106,10 +111,21 @@ function designations(document: DocumentEnvoye): { designation: string; joint: s
     case 'RAPPORT_CHANTIER': return { designation: `Rapport de chantier ${document.nom}`, joint: `le rapport de chantier ${document.nom}` };
   }
 }
+// Texte saisi librement (intitulé d'un contrat, nom d'un chantier) mis sur une seule ligne pour l'objet et le texte du
+// courriel (#396 N1, choix par défaut, à confirmer : l'objet est normalisé plutôt que la saisie restreinte) : toute suite
+// de caractères de contrôle (\p{Cc}, dont les fins de ligne et la tabulation), de séparateurs de ligne ou de paragraphe
+// (U+2028, U+2029), avec les blancs qui l'entourent, devient une espace ; les blancs des extrémités sont retirés.
+const SAUT_OU_CONTROLE = /\s*[\p{Cc}\u2028\u2029]+\s*/gu;
+export function surUneLigne(texte: string): string {
+  return texte.replace(SAUT_OU_CONTROLE, ' ').trim();
+}
+
 export function texteEnvoi(document: DocumentEnvoye, raisonSociale: string): { objet: string; corps: string } {
-  const { designation, joint } = designations(document);
+  const lu = designations(document);
+  const designation = surUneLigne(lu.designation);
+  const joint = surUneLigne(lu.joint);
   return {
-    objet: `${designation} – ${raisonSociale}`,
+    objet: surUneLigne(`${designation} – ${raisonSociale}`),
     corps: `Bonjour,\n\nVeuillez trouver ci-joint ${joint}.\n\nCordialement,\n${raisonSociale}`,
   };
 }
@@ -173,7 +189,13 @@ const ENVOI_EXPOSE = { id: true, canal: true, destinataire: true, objet: true, e
 export type DocumentDuJournal = { devisId: string } | { factureId: string } | { interventionId: string } | { contratMaintenanceId: string } | { chantierId: string };
 
 // Envois d'un document, du plus récent au plus ancien.
+// Garde défensive (#402 N1) : Prisma lit un filtre `undefined` comme une absence de filtre ; un document sans
+// identifiant rendrait le journal entier, tous documents confondus. Aucun appelant ne le fait : erreur de programmation.
 export function lireEnvois(db: Prisma.TransactionClient, document: DocumentDuJournal) {
+  const identifiants = Object.values(document);
+  if (identifiants.length !== 1 || typeof identifiants[0] !== 'string' || !identifiants[0]) {
+    throw new Error('Journal des envois : document sans identifiant.');
+  }
   return db.envoiDocument.findMany({ where: document, select: ENVOI_EXPOSE, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
 }
 

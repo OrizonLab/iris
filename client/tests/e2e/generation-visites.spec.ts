@@ -81,10 +81,11 @@ test('l’administration règle l’anticipation, lance la génération et retro
     await panneau.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(panneau.getByText('Anticipation enregistrée : 2 jours.')).toBeVisible();
     const carteTermine = page.locator('article').filter({ has: page.getByRole('heading', { name: titreTermine }) });
-    await expect(carteTermine).toContainText(`Échéance : ${dateDuJour()}`);
+    // Libellé du PDF du contrat (#391 N1) : « Prochaine échéance : », affiché pour ce contrat actif.
+    await expect(carteTermine).toContainText(`Prochaine échéance : ${dateDuJour()}`);
     await lancer();
     expect(await visitesDuContrat()).toEqual([]);
-    await expect(carteTermine).toContainText(`Échéance : ${dansUnAn(dateDuJour())}`);
+    await expect(carteTermine).toContainText(`Prochaine échéance : ${dansUnAn(dateDuJour())}`);
     await expect(panneau.getByText(`lancé par ${session.user.name}`, { exact: false })).toBeVisible();
 
     // Anticipation de 10 jours : la visite est créée, à planifier, et la liste des contrats suit.

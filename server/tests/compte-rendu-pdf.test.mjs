@@ -225,8 +225,10 @@ if (!TEST_DATABASE_URL) {
       assert.equal(res.body.subarray(0, 5).toString('latin1'), '%PDF-');
       const lecteur = new PDFParse({ data: res.body });
       const { text } = await lecteur.getText();
+      // Titre du document, dans les métadonnées du PDF (#389).
+      const { info } = await lecteur.getInfo();
       await lecteur.destroy();
-      return { octets: res.body, texte: text, plat: aplatir(text), disposition: res.headers['content-disposition'] };
+      return { octets: res.body, texte: text, plat: aplatir(text), disposition: res.headers['content-disposition'], titreDocument: info?.Title };
     };
     // Ce que le PDF ne doit jamais écrire : ni journal, ni compte rendu, ni signature.
     const etatEcrit = async (interventionIds) => ({
@@ -281,7 +283,7 @@ if (!TEST_DATABASE_URL) {
     // fuseau de la société (JJ-MM-AAAA HH:MM), son auteur et son texte, et sa signature (signataire, date
     // d'acceptation, empreinte). Choix par défaut, à confirmer : « Un seul PDF par intervention, avec tous
     // ses comptes rendus ».
-    test('contenu : identité, demande, client, site, contact, intervenants, date de la demande, puis chaque compte rendu dans l’ordre, au fuseau de la société', async () => {
+    test('contenu : titre « Compte rendu d’intervention » à l’apostrophe typographique, identité, demande, client, site, contact, intervenants, date de la demande, puis chaque compte rendu dans l’ordre, au fuseau de la société', async () => {
       const s = suffixe();
       // Fuseau des Marquises (UTC−9:30) : l'heure imprimée diffère toujours, minutes comprises, de celle
       // d'UTC et de celle de Paris ; une date-seule relue dans ce fuseau reculerait d'un jour.
@@ -308,10 +310,14 @@ if (!TEST_DATABASE_URL) {
         const autre = await interventionAvecComptesRendus(s, ['TEST Compte rendu d’une autre intervention.'], { clientId: client.id });
 
         const avant = await etatEcrit([intervention.id, autre.intervention.id]);
-        const { texte, plat, disposition } = await lirePdf(intervention.id);
+        const { texte, plat, disposition, titreDocument } = await lirePdf(intervention.id);
         assert.match(disposition, new RegExp(`filename="Compte-rendu-${intervention.reference}\\.pdf"`), disposition);
-        // Titre du document, à l'apostrophe droite du cadrage.
-        assert.ok(plat.includes('Compte rendu d\'intervention'), texte);
+        // Titre imprimé et titre du document (métadonnées du PDF), à l'apostrophe typographique « ’ », comme l'écran et
+        // les PDF du devis et de la facture (#389 ; cadrage du lot « Documents PDF et envois », périmètre 2) ; jamais
+        // l'apostrophe droite d'avant.
+        assert.ok(plat.includes('Compte rendu d’intervention'), `titre imprimé à l’apostrophe typographique absent\n${texte}`);
+        assert.ok(!plat.includes("Compte rendu d'intervention"), `titre imprimé à l’apostrophe droite\n${texte}`);
+        assert.equal(titreDocument, `Compte rendu d’intervention ${intervention.reference}`, 'titre du document (métadonnées du PDF)');
         for (const attendu of [
           // En-tête : identité actuelle de la société.
           'TEST Émetteur CR A', 'SIRET 55555555500055', '9 rue de l’Émetteur', '50000 Saint-Lô',
