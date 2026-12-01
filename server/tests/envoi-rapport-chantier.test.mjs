@@ -810,6 +810,53 @@ if (!TEST_DATABASE_URL) {
       assert.ok(await prisma.envoiDocument.count() > 1, 'le journal porte d’autres envois que celui du chantier');
     });
 
+    // Audit droits-sécurité de #757 (R1) : le nom d'un chantier n'a pas de limite de longueur (PATCH /api/chantiers/:id, par
+    // son conducteur titulaire comme par l'administration, sous la seule limite de 100 ko du corps JSON). surUneLigne doit le
+    // lire en temps linéaire : à la tête de #757, son expression revenait en arrière sur chaque blanc d'une longue suite
+    // d'espaces sans saut, en temps quadratique (plus de 11 s pour 99 000 espaces, à chaque lecture ou envoi : serveur
+    // bloqué, puis 500 sur la transaction expirée). Une suite de blancs sans saut ni contrôle reste telle quelle. Seuils
+    // larges : quelques millisecondes une fois corrigé, plusieurs secondes avant.
+    test('nom de chantier fait d’une longue suite d’espaces : surUneLigne et la lecture des envois répondent en temps linéaire, même résultat', async () => {
+      const { surUneLigne } = await import('../dist/src/domaines/documents/envois.js');
+      const debut = performance.now();
+      const espaces = surUneLigne(`${' '.repeat(100_000)}x`);
+      const insecables = surUneLigne(`a${'\u00a0'.repeat(50_000)}b`);
+      const duree = performance.now() - debut;
+      assert.ok(duree < 1_000, `surUneLigne : ${Math.round(duree)} ms pour 150 000 blancs`);
+      assert.equal(espaces, 'x');
+      assert.equal(insecables, `a${'\u00a0'.repeat(50_000)}b`, 'suite de blancs sans saut gardée');
+      assert.equal(surUneLigne(`a ${'\r\n '.repeat(50_000)}b`), 'a b');
+      // Par l'API : le nom de 99 000 espaces suivies de « x », écrit tel quel, puis lu par l'administration.
+      const s = suffixe();
+      const client = await creerClient(`TEST Client nom très long ${s}`);
+      const { chantier } = await chantierConverti(client.id, `TEST Chantier nom très long ${s}`);
+      const nom = `${' '.repeat(99_000)}x`;
+      await ok(appeler('patch', `/chantiers/${chantier.id}`, { nom }));
+      assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).nom.length, 99_001, 'nom gardé tel quel en base');
+      const avant = performance.now();
+      const lu = await ok(lire(chantier.id));
+      const lecture = performance.now() - avant;
+      assert.ok(lecture < 3_000, `lecture des envois : ${Math.round(lecture)} ms`);
+      assert.equal(lu.proposition.objet, `Rapport de chantier ${' '.repeat(99_000)}x – ${SOCIETE.raisonSociale}`);
+    });
+
+    // Audit droits-sécurité de #757 (T1) : la raison sociale (écran Société, 2 000 caractères, sauts de ligne admis) entre
+    // dans l'objet, mis sur une seule ligne en entier ; le texte du courriel la garde telle quelle, sur ses lignes. Lecture
+    // écartée : objet fait de la seule désignation normalisée (mutant MS14 de l'audit, qui survivait à la tête de #757).
+    test('raison sociale sur deux lignes : objet sur une seule ligne, texte du courriel inchangé', async () => {
+      const s = suffixe();
+      const client = await creerClient(`TEST Client raison sociale multiligne ${s}`);
+      const { chantier } = await chantierConverti(client.id, `TEST Chantier raison sociale ${s}`);
+      try {
+        await definirSociete({ raisonSociale: 'TEST Émetteur\r\nsur deux lignes' });
+        const lu = await ok(lire(chantier.id));
+        assert.equal(lu.proposition.objet, `Rapport de chantier TEST Chantier raison sociale ${s} – TEST Émetteur sur deux lignes`);
+        assert.equal(lu.proposition.corps, `Bonjour,\n\nVeuillez trouver ci-joint le rapport de chantier TEST Chantier raison sociale ${s}.\n\nCordialement,\nTEST Émetteur\r\nsur deux lignes`);
+      } finally {
+        await definirSociete({ raisonSociale: SOCIETE.raisonSociale });
+      }
+    });
+
     // Réponse de Nelson du 31-10-2026 (« il ne doit pas y avoir de montant ni de heures ») ; cadrage, « Objet et
     // texte » : « Le texte ne porte aucun montant ni aucune heure, ni mention légale » ; « Tests » : « objet et
     // texte sans montant ni heures, avec les valeurs témoins du test de 6a-4c ». Chaque valeur témoin est d'abord

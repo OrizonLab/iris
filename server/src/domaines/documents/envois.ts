@@ -115,9 +115,14 @@ function designations(document: DocumentEnvoye): { designation: string; joint: s
 // courriel (#396 N1, choix par défaut, à confirmer : l'objet est normalisé plutôt que la saisie restreinte) : toute suite
 // de caractères de contrôle (\p{Cc}, dont les fins de ligne et la tabulation), de séparateurs de ligne ou de paragraphe
 // (U+2028, U+2029), avec les blancs qui l'entourent, devient une espace ; les blancs des extrémités sont retirés.
-const SAUT_OU_CONTROLE = /\s*[\p{Cc}\u2028\u2029]+\s*/gu;
+// Temps linéaire (audit droits-sécurité de #757, R1) : chaque suite de blancs et de contrôles est lue une seule fois, puis
+// remplacée si elle porte un saut ou un contrôle ; une suite de blancs seuls reste telle quelle. Une expression de la forme
+// \s*[\p{Cc}]+\s* revient en arrière sur chaque blanc d'une longue suite d'espaces sans saut, en temps quadratique : le nom
+// d'un chantier, sans limite de longueur, en prenait près de 12 s pour 99 000 espaces, serveur bloqué.
+const BLANCS_OU_CONTROLES = /[\s\p{Cc}\u2028\u2029]+/gu;
+const SAUT_OU_CONTROLE = /[\p{Cc}\u2028\u2029]/u;
 export function surUneLigne(texte: string): string {
-  return texte.replace(SAUT_OU_CONTROLE, ' ').trim();
+  return texte.replace(BLANCS_OU_CONTROLES, (suite) => (SAUT_OU_CONTROLE.test(suite) ? ' ' : suite)).trim();
 }
 
 export function texteEnvoi(document: DocumentEnvoye, raisonSociale: string): { objet: string; corps: string } {
