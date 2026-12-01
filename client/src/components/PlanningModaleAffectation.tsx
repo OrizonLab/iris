@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { CalendarX2, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
 import type { Intervenant, ChantierLite, PlanningType, PlanningEvent } from '../planningUtils';
 import { jourFrancais } from '../lib/dateFormatting';
 import { interventionRemettable } from '../lib/remiseAPlanifier';
@@ -138,8 +139,7 @@ export const EventModal = ({
       if (res.ok) {
         onSaved();
       } else {
-        const d = await res.json();
-        alert(d.error || "Erreur lors de l'enregistrement de l'affectation.");
+        alert(await messageRefus(res, "Erreur lors de l'enregistrement de l'affectation."));
       }
     } catch {
       alert('Impossible de joindre le serveur.');

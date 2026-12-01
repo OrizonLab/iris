@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
+import { telechargerFichier } from '../lib/telechargement';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatting';
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
@@ -113,34 +115,36 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
     try {
       const res = await apiFetch(`/journal-administration/export.csv${parametresRequete(filtres)}`);
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setErreur(data.error || 'Export impossible.');
+        setErreur(await messageRefus(res, 'Export impossible.'));
         return;
       }
       const nom = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'journal-parametres-droits.csv';
-      const url = URL.createObjectURL(await res.blob());
-      const lien = document.createElement('a');
-      lien.href = url;
-      lien.download = nom;
-      lien.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      setErreur('Impossible de joindre le serveur.');
+      // URL révoquée après un délai (#307) ; un fichier coupé en cours de transfert lève le message d'apiFetch.
+      telechargerFichier(await res.blob(), nom);
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Impossible de joindre le serveur.');
     }
   };
 
   const enregistrerConservation = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
-    const res = await apiFetch('/journal-administration/conservation', { method: 'PUT', body: JSON.stringify({ jours: conservation }) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setErreur(data.error || 'Enregistrement impossible.');
+    // Corps lu après le test du statut, échec réseau capturé (#239, point 1 ; R1 du contrôle du lot 6) : une réponse
+    // réussie illisible lève le message d'apiFetch, et jamais « undefined jours ».
+    try {
+      const res = await apiFetch('/journal-administration/conservation', { method: 'PUT', body: JSON.stringify({ jours: conservation }) });
+      if (!res.ok) {
+        setErreur(await messageRefus(res, 'Enregistrement impossible.'));
+        return;
+      }
+      const data = await res.json();
+      setErreur(null);
+      setMessage(`Durée de conservation : ${data.conservationJours} jours.`);
+      setConservation(String(data.conservationJours));
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Impossible de joindre le serveur.');
       return;
     }
-    setErreur(null);
-    setMessage(`Durée de conservation : ${data.conservationJours} jours.`);
-    setConservation(String(data.conservationJours));
     await charger();
   };
 

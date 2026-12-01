@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus, Tags, Users, Info, Share2, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
 import {
   type Intervenant, type ChantierLite, type PlanningType, type PlanningEvent,
   lundiDe, joursDeLaSemaine, estWeekEnd, numeroSemaineIso, shiftDateStr, diffJours, lignesDuPlanning,
@@ -200,8 +201,7 @@ const Planning = () => {
       });
       if (res.ok) fetchEvents();
       else {
-        const d = await res.json();
-        alert(d.error || 'Déplacement impossible.');
+        alert(await messageRefus(res, 'Déplacement impossible.'));
       }
     } catch {
       alert('Impossible de joindre le serveur.');
@@ -216,8 +216,7 @@ const Planning = () => {
         setModal(null);
         fetchEvents();
       } else {
-        const d = await res.json();
-        alert(d.error || 'Suppression impossible.');
+        alert(await messageRefus(res, 'Suppression impossible.'));
       }
     } catch {
       alert('Impossible de joindre le serveur.');

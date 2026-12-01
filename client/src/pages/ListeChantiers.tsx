@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Archive, RotateCcw, Search, X, AlertTriangle, CheckCircle2, Building2, TrendingDown } from 'lucide-react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
 import { SectionRepliable } from '../components/SectionRepliable';
 import { ProgressMeter } from '../components/ProgressMeter';
 import { AlertesChantier } from '../components/AlertesChantier';
@@ -98,7 +99,7 @@ const ListeChantiers = () => {
       const res = await apiFetch(`/chantiers/${id}/statut`, { method: 'PATCH', body: JSON.stringify({ statut: 'TERMINE' }) });
       // La liste est relue aussi après un refus (#451, N2 du contrôle de #453) : un chantier confié entre-temps à un autre
       // titulaire, ou déjà clôturé, ne garde pas un bouton « Clôturer » qui ne peut plus aboutir.
-      if (!res.ok) { const d = await res.json(); alert(d.error || 'Erreur lors de la clôture du chantier.'); }
+      if (!res.ok) { alert(await messageRefus(res, 'Erreur lors de la clôture du chantier.')); }
       fetchChantiers();
     } catch (e) {
       alert('Impossible de joindre le serveur.');
@@ -111,7 +112,7 @@ const ListeChantiers = () => {
     try {
       const res = await apiFetch(`/chantiers/${id}/statut`, { method: 'PATCH', body: JSON.stringify({ statut: 'EN_COURS' }) });
       // Relue aussi après un refus, comme la clôture.
-      if (!res.ok) { const d = await res.json(); alert(d.error || 'Erreur lors de la réouverture du chantier.'); }
+      if (!res.ok) { alert(await messageRefus(res, 'Erreur lors de la réouverture du chantier.')); }
       fetchChantiers();
     } catch (e) {
       alert('Impossible de joindre le serveur.');
