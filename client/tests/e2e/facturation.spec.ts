@@ -793,8 +793,10 @@ test.describe('Facturation — parcours utilisateur', () => {
     echec = relectureEchouee();
     decision(3).decider(false);
     await echec;
-    // L'erreur de la relecture récente, effacée au lancement de chaque relecture, signale qu'elle est traitée.
-    await expect(page.getByText('Failed to fetch', { exact: true })).toBeVisible();
+    // L'erreur de la relecture récente, effacée au lancement de chaque relecture, signale qu'elle est traitée. Lot 6 (#258,
+    // N12 et N13 du contrôle) : apiFetch traduit la coupure en « Impossible de joindre le serveur. », et non plus « Failed to
+    // fetch » ; le texte exact ne se confond pas avec la cause de l'issue inconnue, en minuscules dans une autre phrase.
+    await expect(page.getByText('Impossible de joindre le serveur.', { exact: true })).toBeVisible();
     await expect(consigne).toBeVisible();
     await expect(bouton).toBeDisabled();
     expect(await avoirsDuClient()).toEqual([12]);
@@ -1200,7 +1202,9 @@ test.describe('Facturation — parcours utilisateur', () => {
     });
     await page.getByRole('button', { name: /Créer l’avoir partiel/ }).click();
     await expect(page.getByText(/créé et émis/)).toBeVisible();
-    await expect(page.getByText('Failed to fetch', { exact: true })).toBeVisible();
+    // Erreur de la relecture coupée (lot 6, #258 ; N12 et N13 du contrôle) : message français d'apiFetch, et non plus
+    // « Failed to fetch ».
+    await expect(page.getByText('Impossible de joindre le serveur.', { exact: true })).toBeVisible();
     expect(await avoirsApi()).toEqual([[21.35, 2.14, 23.49]]);
     // La ligne restée affichée ne porte pas l'avoir : le formulaire rouvert est bloqué.
     await facture.getByRole('button', { name: /Créer un avoir partiel/ }).click();

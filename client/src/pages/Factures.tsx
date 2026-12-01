@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ban, Download, FilePlus2, HandCoins, Mail, Plus, Receipt, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
+import { telechargerFichier } from '../lib/telechargement';
 import { isAdminRole, useCurrentUser } from '../roles';
 import { companyDateInputValue, formatDateOnly } from '../lib/dateFormatting';
 import { situationReglement } from '../lib/reglements';
@@ -475,19 +477,17 @@ export default function Factures() {
     await charger();
   };
 
+  // Export comptable (lot 6) : refus au message du serveur ou « Export impossible. », échec réseau au message d'apiFetch
+  // (il n'était pas capturé), URL révoquée après un délai (#307).
   const exporter = async () => {
     setErreur('');
-    const res = await apiFetch('/factures/export-comptable.csv');
-    if (!res.ok) {
-      const data = await res.json();
-      return setErreur(data.error || 'Export impossible.');
+    try {
+      const res = await apiFetch('/factures/export-comptable.csv');
+      if (!res.ok) return setErreur(await messageRefus(res, 'Export impossible.'));
+      telechargerFichier(await res.blob(), 'export-ventes.csv');
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Export impossible.');
     }
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'export-ventes.csv';
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const telechargerDocument = async (facture: Facture) => {

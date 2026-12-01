@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
 import { Link } from 'react-router-dom';
 import { gereLesChantiersEnCours, getCurrentUser, isAdminRole, isSuperAdminRole, ROLE_DIRECTEUR, roleLabel, useCurrentRole } from '../roles';
 import { refreshModules } from '../modules';
@@ -172,12 +173,16 @@ const Admin = () => {
     e.preventDefault();
     setMessageSociete(null);
     const form = new FormData(e.currentTarget);
-    const res = await apiFetch('/company', { method: 'PUT', body: JSON.stringify({ fuseauHoraire: form.get('fuseauHoraire') }) });
-    const data = await res.json();
-    if (!res.ok) return setMessageSociete({ texte: data.error || 'Enregistrement impossible.', ok: false });
-    setSociete(data);
-    rafraichirSociete();
-    setMessageSociete({ texte: 'Fuseau horaire de la société enregistré.', ok: true });
+    // Corps lu après le test du statut, échec réseau capturé (#239, points 1 et 2).
+    try {
+      const res = await apiFetch('/company', { method: 'PUT', body: JSON.stringify({ fuseauHoraire: form.get('fuseauHoraire') }) });
+      if (!res.ok) return setMessageSociete({ texte: await messageRefus(res, 'Enregistrement impossible.'), ok: false });
+      setSociete(await res.json());
+      rafraichirSociete();
+      setMessageSociete({ texte: 'Fuseau horaire de la société enregistré.', ok: true });
+    } catch (erreur) {
+      setMessageSociete({ texte: erreur instanceof Error ? erreur.message : 'Enregistrement impossible.', ok: false });
+    }
   };
 
   // Enregistre les règles de rémunération. Les champs numériques transitent en texte
@@ -199,15 +204,15 @@ const Admin = () => {
           baremeReduit: (remuneration.baremeReduit ?? []).map((t: any) => ({ plafond: t.plafond ?? null, taux: t.taux ?? null })),
         }),
       });
-      const data = await res.json();
+      // Corps lu après le test du statut (#239, point 2).
       if (!res.ok) {
-        setErreurRemuneration(data.error || 'Enregistrement impossible.');
+        setErreurRemuneration(await messageRefus(res, 'Enregistrement impossible.'));
         return;
       }
-      setRemuneration(data);
+      setRemuneration(await res.json());
       setMessageRemuneration('Règles de rémunération enregistrées.');
-    } catch {
-      setErreurRemuneration('Impossible de joindre le serveur.');
+    } catch (erreur) {
+      setErreurRemuneration(erreur instanceof Error ? erreur.message : 'Impossible de joindre le serveur.');
     }
   };
 
@@ -228,13 +233,17 @@ const Admin = () => {
       ...(estDirecteur ? {} : { rentabiliteDirecteurs: formData.get('rentabiliteDirecteurs') === 'on' }),
       rentabiliteAssistantesTechniques: formData.get('rentabiliteAssistantesTechniques') === 'on',
     };
-    const res = await apiFetch('/parametres', { method: 'PUT', body: JSON.stringify(payload) });
-    if (res.ok) {
-      setParametres(await res.json());
-      alert('Paramètres mis à jour');
-    } else {
-      const d = await res.json().catch(() => ({}));
-      alert(d.error || 'Erreur lors de l’enregistrement des paramètres.');
+    // Échec réseau capturé (#239, point 1).
+    try {
+      const res = await apiFetch('/parametres', { method: 'PUT', body: JSON.stringify(payload) });
+      if (res.ok) {
+        setParametres(await res.json());
+        alert('Paramètres mis à jour');
+      } else {
+        alert(await messageRefus(res, 'Erreur lors de l’enregistrement des paramètres.'));
+      }
+    } catch (erreur) {
+      alert(erreur instanceof Error ? erreur.message : 'Erreur lors de l’enregistrement des paramètres.');
     }
   };
 
@@ -357,7 +366,7 @@ const Admin = () => {
         alert(d.error || 'Erreur lors du rattachement hiérarchique.');
       }
     } catch {
-      alert('Erreur lors du rattachement hiérarchique.');
+      alert('Impossible de joindre le serveur.');
     }
     fetchData();
   };
@@ -394,10 +403,11 @@ const Admin = () => {
         const d = await res.json().catch(() => ({}));
         alert(d.error || "Erreur lors de la mise à jour de l'accès au suivi financier.");
       }
-      fetchData();
     } catch (e) {
       alert('Impossible de joindre le serveur.');
     }
+    // Liste relue après un échec réseau aussi (#730 N5) : le compte a pu changer sans que la réponse arrive.
+    fetchData();
   };
 
   const handleTogglePermission = async (userId: string, permissions: string[], permission: string | string[]) => {
@@ -416,8 +426,8 @@ const Admin = () => {
         const d = await res.json().catch(() => ({}));
         alert(d.error || 'Impossible de modifier les permissions individuelles.');
       }
-      fetchData();
     } catch { alert('Impossible de joindre le serveur.'); }
+    fetchData();
   };
 
   // Active ou désactive un compte. Une désactivation vaut départ de l'entreprise : la
@@ -439,10 +449,10 @@ const Admin = () => {
         const d = await res.json().catch(() => ({}));
         alert(d.error || "Erreur lors de la mise à jour de l'activation du compte.");
       }
-      fetchData();
     } catch (e) {
       alert('Impossible de joindre le serveur.');
     }
+    fetchData();
   };
 
 
@@ -468,10 +478,10 @@ const Admin = () => {
         const data = await res.json().catch(() => ({}));
         alert(data.error || "Erreur lors de l'ajout du compte.");
       }
-      fetchData();
     } catch (err) {
       alert('Impossible de joindre le serveur.');
     }
+    fetchData();
   };
 
   // Révoque l'autorisation d'un compte (suppression).
@@ -483,10 +493,10 @@ const Admin = () => {
         const data = await res.json().catch(() => ({}));
         alert(data.error || 'Erreur lors de la révocation.');
       }
-      fetchData();
     } catch (err) {
       alert('Impossible de joindre le serveur.');
     }
+    fetchData();
   };
 
   // --- Édition / suppression génériques (intervenants, fournisseurs, catégories) ---
@@ -504,11 +514,13 @@ const Admin = () => {
     else payload = { nom: rest.nom, description: rest.description || null };
     try {
       const res = await apiFetch(`/${endpointFor[type]}/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      if (res.ok) { setEditRow(null); fetchData(); }
-      else { const d = await res.json(); alert(d.error || 'Erreur lors de la modification.'); }
+      if (res.ok) setEditRow(null);
+      else alert(await messageRefus(res, 'Erreur lors de la modification.'));
     } catch (err) {
       alert('Impossible de joindre le serveur.');
     }
+    // Liste relue après un refus aussi (lot 6, C5 du contrôle), comme le rattachement d'un compte ou d'une main d'œuvre.
+    fetchData();
   };
 
   // Relie un compte technicien à sa fiche intervenant (lot pilote 3) : c'est ce lien qui lui
@@ -541,11 +553,11 @@ const Admin = () => {
     if (!window.confirm(`Supprimer « ${label} » ? Cette action est définitive.`)) return;
     try {
       const res = await apiFetch(`/${endpointFor[type]}/${id}`, { method: 'DELETE' });
-      if (res.ok) fetchData();
-      else { const d = await res.json(); alert(d.error || 'Suppression impossible.'); }
+      if (!res.ok) alert(await messageRefus(res, 'Suppression impossible.'));
     } catch (err) {
       alert('Impossible de joindre le serveur.');
     }
+    fetchData();
   };
 
   return (

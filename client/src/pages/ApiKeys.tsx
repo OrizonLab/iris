@@ -1,15 +1,38 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
 
 type Key = { id: string; nom: string; prefixe: string; scopes: string[]; actif: boolean; expireLe?: string | null; dernierUsageLe?: string | null; creeLe: string; revoqueLe?: string | null };
 const SCOPES = ['clients:read', 'company:read'];
 
 export default function ApiKeys() {
   const [keys, setKeys] = useState<Key[]>([]); const [nom, setNom] = useState(''); const [scopes, setScopes] = useState<string[]>(['clients:read']); const [revealed, setRevealed] = useState(''); const [error, setError] = useState('');
-  const load = async () => { const res = await apiFetch('/admin/api-keys'); const data = await res.json(); if (res.ok) setKeys(data); else setError(data.error || 'Chargement impossible.'); };
+  const load = async () => {
+    // Corps lu après le test du statut (lot 6, R1 du contrôle).
+    try {
+      const res = await apiFetch('/admin/api-keys');
+      if (!res.ok) return setError(await messageRefus(res, 'Chargement impossible.'));
+      setKeys(await res.json());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Chargement impossible.');
+    }
+  };
   useEffect(() => { void load(); }, []);
-  const create = async (e: React.FormEvent) => { e.preventDefault(); setError(''); const res = await apiFetch('/admin/api-keys', { method: 'POST', body: JSON.stringify({ nom, scopes }) }); const data = await res.json(); if (!res.ok) return setError(data.error || 'Création impossible.'); setRevealed(data.apiKey); setNom(''); await load(); };
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    try {
+      const res = await apiFetch('/admin/api-keys', { method: 'POST', body: JSON.stringify({ nom, scopes }) });
+      if (!res.ok) return setError(await messageRefus(res, 'Création impossible.'));
+      const data = await res.json();
+      setRevealed(data.apiKey);
+      setNom('');
+    } catch (erreur) {
+      setError(erreur instanceof Error ? erreur.message : 'Création impossible.');
+    }
+    await load();
+  };
   const revoke = async (id: string) => { if (!window.confirm('Révoquer cette clé ? L’intégration perdra immédiatement son accès.')) return; const res = await apiFetch(`/admin/api-keys/${id}/revoke`, { method: 'POST' }); if (!res.ok) setError('Révocation impossible.'); else await load(); };
   return <div className="max-w-4xl mx-auto space-y-6"><div><h1 className="text-2xl font-bold">API d’intégration</h1><p className="text-gray-500">Clés machine-à-machine pour Hermes et applications autorisées.</p></div>
     {revealed && <section className="border border-amber-400 bg-amber-50 rounded-xl p-5"><div className="flex gap-2 font-semibold text-amber-900"><ShieldAlert /> Copiez cette clé maintenant</div><p className="text-sm mt-2">Elle ne sera plus jamais affichée. Ne la transmettez ni par e-mail ni dans Git.</p><code className="block mt-3 bg-white p-3 rounded break-all">{revealed}</code><button className="mt-3 btn btn-primary" onClick={() => { navigator.clipboard?.writeText(revealed); setRevealed(''); }}>Copier puis fermer</button></section>}

@@ -104,12 +104,19 @@ body {
   font-family: var(--font-family);
 }
 
+/* Bouton désactivé d'aspect distinct (#303), en mode clair comme sombre, sans couleur nouvelle : opacité 0,5 (celle
+   des utilitaires disabled:opacity-50 déjà employés), curseur interdit, survol neutralisé ci-dessous. */
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn-primary {
   background-color: var(--color-accent);
   color: white;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background-color: #024080;
   box-shadow: var(--shadow-md);
 }
@@ -119,7 +126,7 @@ body {
   color: var(--color-primary-dark);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background-color: var(--color-gray-medium);
 }
 

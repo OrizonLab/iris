@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
 import type { PlanningType } from '../planningUtils';
 
 // ---------------------------------------------------------------------------
@@ -22,8 +23,7 @@ export const TypesModal = ({ types, onClose, onChanged }: { types: PlanningType[
         form.reset();
         onChanged();
       } else {
-        const d = await res.json();
-        alert(d.error || 'Erreur lors de la création du type.');
+        alert(await messageRefus(res, 'Erreur lors de la création du type.'));
       }
     } catch {
       alert('Impossible de joindre le serveur.');
@@ -41,8 +41,7 @@ export const TypesModal = ({ types, onClose, onChanged }: { types: PlanningType[
         setEdit(null);
         onChanged();
       } else {
-        const d = await res.json();
-        alert(d.error || 'Erreur lors de la modification du type.');
+        alert(await messageRefus(res, 'Erreur lors de la modification du type.'));
       }
     } catch {
       alert('Impossible de joindre le serveur.');
@@ -55,8 +54,7 @@ export const TypesModal = ({ types, onClose, onChanged }: { types: PlanningType[
       const res = await apiFetch(`/planning/types/${t.id}`, { method: 'DELETE' });
       if (res.ok) onChanged();
       else {
-        const d = await res.json();
-        alert(d.error || 'Suppression impossible.');
+        alert(await messageRefus(res, 'Suppression impossible.'));
       }
     } catch {
       alert('Impossible de joindre le serveur.');

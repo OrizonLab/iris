@@ -3,6 +3,7 @@
 // En développement, on cible /api et le proxy Vite (voir vite.config.ts) redirige vers le backend.
 import { effacerCacheSociete } from './lib/cacheSociete';
 import { viderCacheMicrosoft365 } from './lib/microsoft365';
+import { appelerServeur } from './lib/appelServeur';
 
 export const API_URL: string = import.meta.env.VITE_API_URL || '/api';
 
@@ -43,6 +44,8 @@ function logoutAndRedirect() {
 /**
  * fetch authentifié : ajoute l'en-tête Authorization, sérialise le JSON,
  * et gère le 401 (session expirée → déconnexion).
+ * Un échec réseau est rejeté en ErreurReseau (« Impossible de joindre le serveur. ») et un corps illisible en
+ * ErreurReponseIllisible, au lieu des messages anglais du navigateur (lot 6, lib/appelServeur.ts).
  * @param path chemin relatif à l'API (ex: '/chantiers')
  */
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
@@ -55,7 +58,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const res = await appelerServeur(() => fetch(`${API_URL}${path}`, { ...options, headers }), options.signal);
   if (res.status === 401) {
     logoutAndRedirect();
   }

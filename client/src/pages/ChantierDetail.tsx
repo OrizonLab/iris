@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import html2pdf from 'html2pdf.js';
 import { ArrowLeft, FileDown, Pencil } from 'lucide-react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
+import { telechargerPdf } from '../lib/documentPdf';
 import type { ClientActuel } from '../components/SelecteurClient';
 import type { BreakdownRow } from '../components/BarBreakdown';
 import { gereLesChantiersEnCours, litToutesLesAffaires, peutModifierChantier, roleDuCompte, ROLE_TECHNICIEN, useCurrentUser } from '../roles';
@@ -127,7 +129,7 @@ const ChantierDetail = () => {
     try {
       const res = await apiFetch(`/chantiers/${id}/encaisse`, { method: 'PATCH', body: JSON.stringify({ encaisse: !chantier.encaisse }) });
       if (res.ok) fetchChantier();
-      else { const d = await res.json(); alert(d.error || "Erreur lors de la mise à jour de l'encaissement."); }
+      else { alert(await messageRefus(res, "Erreur lors de la mise à jour de l'encaissement.")); }
     } catch (e) {
       alert('Impossible de joindre le serveur.');
     } finally {
@@ -144,8 +146,7 @@ const ChantierDetail = () => {
         setEditingCommercial(false);
         fetchChantier();
       } else {
-        const d = await res.json();
-        alert(d.error || "Erreur lors de l'affectation du commercial.");
+        alert(await messageRefus(res, "Erreur lors de l'affectation du commercial."));
       }
     } catch (e) {
       alert('Impossible de joindre le serveur.');
@@ -277,8 +278,7 @@ const ChantierDetail = () => {
         setEditingPointageId(null);
         fetchChantier();
       } else {
-        const d = await res.json();
-        alert(d.error || 'Erreur lors de la modification du pointage.');
+        alert(await messageRefus(res, 'Erreur lors de la modification du pointage.'));
       }
     } catch (e) {
       alert('Impossible de joindre le serveur.');
@@ -322,8 +322,7 @@ const ChantierDetail = () => {
         setEditingAchatId(null);
         fetchChantier();
       } else {
-        const d = await res.json();
-        alert(d.error || "Erreur lors de la modification de l'achat.");
+        alert(await messageRefus(res, "Erreur lors de la modification de l'achat."));
       }
     } catch (e) {
       alert('Impossible de joindre le serveur.');
@@ -341,8 +340,7 @@ const ChantierDetail = () => {
       if (res.ok) {
         fetchChantier();
       } else {
-        const d = await res.json();
-        alert(d.error || "Erreur lors de l’archivage de l'achat.");
+        alert(await messageRefus(res, "Erreur lors de l’archivage de l'achat."));
       }
     } catch (e) {
       alert('Impossible de joindre le serveur.');
@@ -360,8 +358,7 @@ const ChantierDetail = () => {
       if (res.ok) {
         fetchChantier();
       } else {
-        const d = await res.json();
-        alert(d.error || 'Erreur lors de l’archivage du pointage.');
+        alert(await messageRefus(res, 'Erreur lors de l’archivage du pointage.'));
       }
     } catch (e) {
       alert('Impossible de joindre le serveur.');
@@ -380,8 +377,7 @@ const ChantierDetail = () => {
       const res = await apiFetch(chemin, { method: 'POST', body: JSON.stringify({ motifRestauration }) });
       if (res.ok) fetchChantier();
       else {
-        const d = await res.json();
-        alert(d.error || 'Erreur lors de la restauration.');
+        alert(await messageRefus(res, 'Erreur lors de la restauration.'));
       }
     } catch (e) {
       alert('Impossible de joindre le serveur.');
@@ -428,22 +424,13 @@ const ChantierDetail = () => {
 
   // Le téléchargement conserve les règles de l'écran Factures : seuls les administrateurs
   // peuvent appeler la route PDF, et la liste ne contient côté API que des documents émis.
+  // Même téléchargement que les boutons PDF (telechargerPdf) : refus au message du serveur ou « Document
+  // indisponible. », échec réseau au message français d'apiFetch, URL révoquée après un délai (lot 6, #307).
   const handleDownloadFacturePdf = async (facture: Pick<FactureLiee, 'id' | 'numero'>) => {
     try {
-      const res = await apiFetch(`/factures/${facture.id}/document.pdf`);
-      if (!res.ok) {
-        const data = await res.json();
-        alert(data.error || 'Document indisponible.');
-        return;
-      }
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${facture.numero}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      alert('Impossible de joindre le serveur.');
+      await telechargerPdf(`/factures/${facture.id}/document.pdf`, `${facture.numero}.pdf`);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Document indisponible.');
     }
   };
 

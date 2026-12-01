@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { apiFetch } from '../api';
+import { messageRefus } from '../lib/appelServeur';
 import type { Intervenant } from '../planningUtils';
 import { planningDayToIso } from '../lib/contractPlanningDate';
 import { type ContractQueueItem, dateDue } from '../lib/fileAPlanifier';
@@ -36,7 +37,7 @@ export const ContractPlacement = ({ item, intervenants, onClose, onSaved }: {
         dateDebut, creneau: 'HEURES', heureDebut, heureFin,
         intervenantIds: [String(fd.get('technicienId'))],
       }) });
-      if (!res.ok) { const data = await res.json(); setError(data.error || 'Placement impossible.'); return; }
+      if (!res.ok) { setError(await messageRefus(res, 'Placement impossible.')); return; }
       onSaved();
     } catch { setError('Impossible de joindre le serveur.'); }
     finally { setSaving(false); }

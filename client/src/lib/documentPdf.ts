@@ -1,18 +1,18 @@
 import { apiFetch } from '../api';
+import { messageRefus } from './appelServeur';
+import { telechargerFichier } from './telechargement';
 
 // Télécharge le PDF d'un document (devis, facture, avoir, compte rendu, contrat de maintenance,
 // rapport de chantier) sous le nom donné.
 // Un refus du serveur est levé avec son message, ou « Document indisponible. » sans corps JSON
 // (passerelle, proxy) : rien n'est alors téléchargé. Commun aux boutons « PDF » et « Rapport client
 // (PDF) », et à l'envoi par la messagerie (lots 6a-3, 6a-4d et 6a-4e), qui télécharge le même fichier,
-// à joindre à la main.
+// à joindre à la main. Un échec réseau ou un fichier coupé en cours de transfert lève le message français
+// d'apiFetch ; l'URL du fichier est révoquée après un délai (#307).
 export async function telechargerPdf(chemin: string, nomFichier: string): Promise<void> {
   const res = await apiFetch(chemin);
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Document indisponible.');
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement('a');
-  a.href = url; a.download = nomFichier; a.click();
-  URL.revokeObjectURL(url);
+  if (!res.ok) throw new Error(await messageRefus(res, 'Document indisponible.'));
+  telechargerFichier(await res.blob(), nomFichier);
 }
 
 // Nom du fichier d'un document dont l'intitulé est saisi librement, calculé comme celui que donne le
