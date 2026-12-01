@@ -11268,6 +11268,10 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 > **Ensuite, prévus** : lot 6 écrans et échec réseau, puis documents PDF et envois,
 
+- **Point de reprise, suivis ouverts (#729, fermée par #743)** :
+
+> lot **prévu** ; primes mensuelles d'un commercial effacées en cascade jusque-là ; section 3)
+
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
 *Archivé le 25-11-2026.* Passage de la section 1 de la passation (puce « Matrice de non-régression des droits, lot D1a »), déplacé sans changement de texte par la PR documentaire qui consigne #680, #682 et #681, pour alléger la passation (N6 de l'audit de #654) : il détaille des lots **implémentés** (tests seuls). Dans la passation, la puce garde l'état, la règle « un lot qui change ensuite volontairement un droit ou un écran met la référence concernée à jour dans sa propre PR », la décision du 04-11-2026 sur D2, les suivis et les renvois aux choix par défaut de la section 4. Renvois à l'historique pointant dans ce fichier (les liens `HISTORIQUE-DECISIONS.md#…` de l'original sont écrits `#…` ; ceux vers la passation, `ROADMAP-PASSATION.md#…`). Le texte commence juste après « sans rien corriger » et s'arrête avant « **Un lot qui change ensuite volontairement un droit ou un écran** ».
