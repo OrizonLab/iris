@@ -339,6 +339,48 @@ if (!TEST_DATABASE_URL) {
       for (const jour of joursDuJour()) assert.ok(!texte.includes(jour), `date du jour (${jour}) imprimée\n${texte}`);
     });
 
+    // #391 N3 (contrôle de #383 ; cadrage du lot « Documents PDF et envois », périmètre 3) : chaque visite porte la
+    // référence de son intervention, celle du PDF de son compte rendu, pour rapprocher les deux documents : « Échéance du
+    // JJ-MM-AAAA : <statut> (I26-…) ». Chaque ligne attendue lie l'échéance, le statut et la référence de la même visite :
+    // une référence imprimée ailleurs, ou celle d'une autre visite, ne la satisfait pas.
+    test('visites : chaque échéance porte la référence de son intervention, « Échéance du JJ-MM-AAAA : statut (I26-…) » ; la suite n’en porte aucune', async () => {
+      const reference = async (visite) => (await prisma.intervention.findUniqueOrThrow({ where: { id: visite.id }, select: { reference: true } })).reference;
+      const references = { visite1: await reference(f.visite1), visite2: await reference(f.visite2), visite3: await reference(f.visite3), annulee: await reference(f.visiteAnnule) };
+      for (const ref of Object.values(references)) assert.match(ref, /^I\d{2}-\d{4,}$/u, `référence d’intervention ${ref}`);
+      const { texte } = await lirePdf(f.actif.id);
+      for (const attendu of [
+        `Échéance du 01-01-2025 : terminée (${references.visite1})`,
+        `Échéance du 01-04-2025 : terminée (${references.visite2})`,
+        `Échéance du 01-07-2025 : à planifier (${references.visite3})`,
+      ]) assert.ok(contient(texte, attendu), `visite absente ou sans sa référence : ${attendu}\n${texte}`);
+      // Trois visites, trois références : la suite (sans échéance) n'est ni listée ni référencée.
+      assert.equal(compter(texte, /\(I\d{2}-\d{4,}\)/u), 3, `trois références de visite\n${texte}`);
+      assert.ok(!texte.includes(f.suite.reference), `référence de la suite imprimée\n${texte}`);
+      const annule = await lirePdf(f.annule.id);
+      assert.ok(contient(annule.texte, `Échéance du 20-05-2025 : annulée (${references.annulee})`), `visite annulée sans sa référence\n${annule.texte}`);
+    });
+
+    // #391 N2 (cadrage du lot « Documents PDF et envois », périmètre 3, choix par défaut, à confirmer) : la prochaine
+    // échéance n'est imprimée que pour un contrat actif ou suspendu ; un contrat terminé ou annulé n'en a plus. Lectures
+    // écartées : imprimée pour tout statut (état d'avant) ; pour tout statut sauf l'annulé ; pour l'actif seul. La date
+    // de chaque contrat clos est relue en base : elle existe, et seul le libellé décide. Comptes exacts : la prochaine
+    // échéance du contrat terminé (10-03-2025) et de l'annulé (20-05-2025) est aussi sa date de début et l'échéance de
+    // sa visite ; imprimée sous un autre libellé, elle compterait trois fois.
+    test('prochaine échéance : « Prochaine échéance : JJ-MM-AAAA » pour un contrat actif ou suspendu ; absente pour un contrat terminé ou annulé', async () => {
+      const prochaine = async (contrat) => (await prisma.contratMaintenance.findUniqueOrThrow({ where: { id: contrat.id }, select: { prochaineEcheance: true } })).prochaineEcheance.toISOString().slice(0, 10);
+      assert.deepEqual([await prochaine(f.actif), await prochaine(f.suspendu), await prochaine(f.termine), await prochaine(f.annule)], ['2025-07-01', '2025-02-15', '2025-03-10', '2025-05-20']);
+      for (const [contrat, attendu] of [[f.actif, 'Prochaine échéance : 01-07-2025'], [f.suspendu, 'Prochaine échéance : 15-02-2025']]) {
+        const { texte } = await lirePdf(contrat.id);
+        assert.ok(contient(texte, attendu), `${contrat.titre} : ${attendu} absente\n${texte}`);
+        assert.equal(compter(texte, /Prochaine\s+échéance/iu), 1, `${contrat.titre} : une seule prochaine échéance\n${texte}`);
+      }
+      for (const [contrat, date] of [[f.termine, /10-03-2025/], [f.annule, /20-05-2025/]]) {
+        const { texte } = await lirePdf(contrat.id);
+        assert.doesNotMatch(texte, /Prochaine\s+échéance/iu, `${contrat.titre} : prochaine échéance imprimée pour un contrat clos\n${texte}`);
+        assert.equal(compter(texte, date), 2, `${contrat.titre} : date de début et échéance de la visite seulement\n${texte}`);
+      }
+    });
+
     // Cadrage, « Hors périmètre » : un contrat ne porte aucun montant, et le PDF n'en invente aucun. Le
     // devis d'origine en porte (987,65 € HT, 197,53 € de TVA, 1 185,18 € TTC) : aucun n'est repris.
     test('aucun montant : ni les totaux du devis d’origine, ni symbole monétaire, ni HT/TTC', async () => {
@@ -347,6 +389,47 @@ if (!TEST_DATABASE_URL) {
         for (const montant of ['987,65', '197,53', '185,18', '432,10', '86,42', '518,52']) assert.ok(!sansBlancs(texte).includes(montant), `montant ${montant} imprimé\n${texte}`);
         verifierSansMontant(texte);
       }
+    });
+
+    // #386 (audit n° 1 de #383, T1 ; cadrage du lot « Documents PDF et envois », section « Périmètre — tests ») : pour
+    // imprimer le contrat, le serveur ne lit du client que sa raison sociale et ses sites, aucun contact. Le client reçoit
+    // ici un courriel, un téléphone et un contact principal complet (prénom, nom, fonction, courriel, téléphone) : aucune de
+    // ces données personnelles ne s'imprime, sur un contrat actif comme sur un contrat annulé. Les valeurs sont d'abord
+    // relues par l'application : le test ne passe pas à vide. La société des tests n'a ni courriel ni téléphone.
+    test('données personnelles : ni le courriel ni le téléphone du client, ni son contact, sur un contrat actif ou annulé', async () => {
+      await prisma.client.update({ where: { id: f.client.id }, data: { email: 'courriel.prive.6a4b@client-contrat.test', telephone: '06 12 34 56 78' } });
+      await prisma.clientContact.create({ data: {
+        clientId: f.client.id, prenom: 'Philibert', nom: 'Discret6a4b', fonction: 'Gestionnaire confidentiel 6a4b',
+        email: 'philibert.discret@client-contrat.test', telephone: '07 98 76 54 32', principal: true,
+      } });
+      const fiche = await ok(envoyer('get', `/clients/${f.client.id}`));
+      assert.equal(fiche.email, 'courriel.prive.6a4b@client-contrat.test', JSON.stringify(fiche));
+      assert.ok((fiche.contacts ?? []).some((contact) => contact.nom === 'Discret6a4b' && contact.principal), `contact principal relu\n${JSON.stringify(fiche.contacts)}`);
+      for (const contrat of [f.actif, f.annule]) {
+        const { texte } = await lirePdf(contrat.id);
+        assert.ok(contient(texte, f.client.raisonSociale), `${contrat.titre} : raison sociale du client absente\n${texte}`);
+        for (const absent of [
+          'courriel.prive.6a4b@client-contrat.test', '0612345678', 'Philibert', 'Discret6a4b', 'Gestionnaireconfidentiel6a4b',
+          'philibert.discret@client-contrat.test', '0798765432',
+        ]) assert.ok(!sansBlancs(texte).includes(absent), `${contrat.titre} : donnée personnelle imprimée (${absent})\n${texte}`);
+        assert.ok(!texte.includes('@'), `${contrat.titre} : une adresse de courriel est imprimée\n${texte}`);
+        assert.doesNotMatch(texte, /(?<!\p{L})contact(?!\p{L})/iu, `${contrat.titre} : rubrique « Contact » imprimée\n${texte}`);
+      }
+    });
+
+    // #386 (remarque C1 de #383) : le pied de page de la société s'imprime sur le récapitulatif, tel qu'il est saisi,
+    // ligne à ligne.
+    test('pied de page : celui de la société s’imprime tel qu’il est saisi', async () => {
+      const { piedFacture: avant } = await prisma.companySettings.findUniqueOrThrow({ where: { id: 'singleton' }, select: { piedFacture: true } });
+      try {
+        await definirSociete({ piedFacture: 'TEST Pied de page du contrat 6a4b\nTEST Conditions de visite 6a4b' });
+        const { texte } = await lirePdf(f.actif.id);
+        assert.ok(texte.includes('TEST Pied de page du contrat 6a4b\nTEST Conditions de visite 6a4b'), `pied de page absent ou modifié\n${texte}`);
+      } finally {
+        await definirSociete({ piedFacture: avant });
+      }
+      const { texte } = await lirePdf(f.actif.id);
+      assert.ok(!texte.includes('TEST Pied de page du contrat 6a4b'), `pied de page retiré encore imprimé\n${texte}`);
     });
 
     // Choix par défaut, à confirmer : l'identité actuelle de la société, et non une copie figée.

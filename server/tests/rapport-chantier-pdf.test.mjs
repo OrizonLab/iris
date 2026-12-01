@@ -416,7 +416,7 @@ if (!TEST_DATABASE_URL) {
     // ses comptes rendus rendus comme dans le PDF du compte rendu (horodatage, auteur, texte, signature,
     // empreinte). Choix par défaut, à confirmer : identité actuelle ; libellés. « Jamais imprimés » : ni le
     // commercial, ni le conducteur du chantier en tant que tels ; l'auteur d'un compte rendu reste imprimé.
-    test('contenu : identité actuelle et pied de page, titre et nom, référence, client de la fiche, adresse, nature des travaux, début, fin, statut, puis l’intervention et ses comptes rendus ; ni commercial ni conducteur', async () => {
+    test('contenu : identité actuelle et pied de page, titre et nom, référence, client de la fiche, adresse, nature des travaux, début, fin (chantier terminé seulement), statut, puis l’intervention et ses comptes rendus ; ni commercial ni conducteur', async () => {
       const s = suffixe();
       const client = await creerClient(`TEST Client rapport ${s}`);
       const conducteur = await creerCompte('CONDUCTEUR_TRAVAUX', 'conducteur', s, { name: `TEST Zéphyrin Titulaire ${s}` });
@@ -456,8 +456,11 @@ if (!TEST_DATABASE_URL) {
       assert.ok(chantierImprime.includes('Adresse du chantier : 12 rue du Chantier, 14000 Caen'), texte);
       const nature = chantierImprime.match(/Nature des travaux : ([^:]+)/u);
       assert.ok(nature && nature[1].includes('Vidéo') && nature[1].includes('Alarme'), `nature des travaux\n${texte}`);
-      // Dates seules, telles qu'elles sont enregistrées.
-      assert.ok(chantierImprime.includes('Début : 03-02-2026') && chantierImprime.includes('Fin : 27-02-2026'), `début et fin\n${texte}`);
+      // Dates seules, telles qu'elles sont enregistrées. « Fin » pour un chantier terminé seulement (#400, choix par
+      // défaut, à confirmer) : ce chantier en cours porte une date de fin, qui ne s'imprime pas ; terminé, plus bas, il
+      // l'imprime.
+      assert.ok(chantierImprime.includes('Début : 03-02-2026'), `début\n${texte}`);
+      assert.ok(!plat.includes('Fin :') && !plat.includes('27-02-2026'), `fin imprimée pour un chantier en cours\n${texte}`);
       assert.match(chantierImprime, /Statut : en cours(?!\p{L})/u, `statut du chantier\n${texte}`);
       // Un chantier en cours ne porte aucune mention d'annulation.
       assert.doesNotMatch(plat, /annul/iu, texte);
@@ -484,6 +487,13 @@ if (!TEST_DATABASE_URL) {
       for (const absent of [technicien.compte.email, process.env.BREAK_GLASS_EMAIL]) {
         assert.ok(absent && !sansBlancs(plat).includes(sansBlancs(absent)), `courriel de l’auteur imprimé : ${absent}\n${texte}`);
       }
+
+      // Le même chantier terminé (statut posé en base, date de fin inchangée) imprime sa fin telle qu'enregistrée (#400).
+      await prisma.chantier.update({ where: { id: chantier.id }, data: { statut: 'TERMINE' } });
+      const termine = await lirePdf(chantier.id);
+      const termineImprime = partieChantier(termine.plat);
+      assert.ok(termineImprime.includes('Début : 03-02-2026') && termineImprime.includes('Fin : 27-02-2026'), `début et fin d’un chantier terminé\n${termine.texte}`);
+      assert.match(termineImprime, /Statut : terminé(?!\p{L})/u, `statut du chantier terminé\n${termine.texte}`);
 
       // Identité actuelle (choix par défaut, à confirmer) : le rapport suit l'identité au moment où il s'imprime.
       try {
@@ -523,10 +533,13 @@ if (!TEST_DATABASE_URL) {
         prisma.$executeRawUnsafe('ALTER TABLE "InterventionRapport" ENABLE TRIGGER "intervention_rapport_ajout_seul"'),
       ]);
       assert.equal((await prisma.interventionRapport.findUniqueOrThrow({ where: { id: rapport.id } })).createdAt.toISOString(), '2026-01-16T06:05:00.000Z');
+      // « Fin » ne s'imprime que pour un chantier terminé (#400) : les deux chantiers de ce test sont passés en TERMINE
+      // par la base, après les saisies, pour garder la preuve de la date de fin lue au fuseau.
+      await prisma.chantier.update({ where: { id: chantier.id }, data: { statut: 'TERMINE' } });
       // Chantier dont le début et la fin sont des instants (chantier converti avant #130) : la règle de
       // jourCivilDeDebut les lit au fuseau de la société. 01-01-2026 06:00 UTC = 31-12-2025 20:30 aux Marquises ;
       // 01-03-2026 05:00 UTC = 28-02-2026 19:30 aux Marquises.
-      const instants = await creerChantier({ nom: `TEST Chantier instants ${s}`, client: client.raisonSociale, clientId: client.id, dateDebut: new Date('2026-01-01T06:00:00.000Z'), dateFin: new Date('2026-03-01T05:00:00.000Z') });
+      const instants = await creerChantier({ nom: `TEST Chantier instants ${s}`, client: client.raisonSociale, clientId: client.id, statut: 'TERMINE', dateDebut: new Date('2026-01-01T06:00:00.000Z'), dateFin: new Date('2026-03-01T05:00:00.000Z') });
       await definirSociete({ fuseauHoraire: FUSEAU });
       try {
         const { texte, plat } = await lirePdf(chantier.id);
@@ -790,6 +803,60 @@ if (!TEST_DATABASE_URL) {
       const { [sansCompteRendu.reference]: bloc } = blocsInterventions(relu.plat, [sansCompteRendu.reference]);
       assert.ok(bloc.includes('Aucun compte rendu.') && bloc.includes('Statut : à planifier'), relu.texte);
       assert.ok(!relu.plat.includes('Aucune intervention rattachée.') && !relu.plat.includes('Non signé par le client'), relu.texte);
+    });
+
+    // #400 (contrôle de #397, N2 ; cadrage du lot « Documents PDF et envois », périmètre 1, choix par défaut, à
+    // confirmer) : « Fin : JJ-MM-AAAA » ne s'imprime que pour un chantier terminé, comme la fiche (ChantierEnTete). Un
+    // chantier en cours peut porter une date de fin, saisie à la main (PATCH /api/chantiers/:id) ou gardée par la
+    // réouverture ; « Fin » avec « Statut : en cours » serait contradictoire pour le client. Condition retenue :
+    // statut === 'TERMINE' (amendement N11 : l'écran range aussi ANNULE parmi les chantiers clos) ; un chantier annulé
+    // qui porte une date de fin ne l'imprime donc pas. Lectures écartées : « Fin » dès qu'une date existe (état d'avant) ;
+    // « Fin » pour tout chantier qui n'est pas en cours.
+    test('« Fin » pour un chantier terminé seulement : en cours avec une date de fin saisie, rouvert ou annulé, sans « Fin » ; terminé, avec la date telle qu’enregistrée', async () => {
+      const s = suffixe();
+      const client = await creerClient(`TEST Client fin ${s}`);
+      const { chantier } = await chantierConverti(client.id, `TEST Chantier fin ${s}`, { dateDebut: '02-03-2026' });
+      const enBase = async (id) => {
+        const relu = await prisma.chantier.findUniqueOrThrow({ where: { id }, select: { statut: true, dateFin: true } });
+        return [relu.statut, relu.dateFin?.toISOString() ?? null];
+      };
+      const sansFin = (lu, contexte) => {
+        assert.doesNotMatch(lu.plat, /(?<!\p{L})Fin\s*:/u, `${contexte} : « Fin » imprimée\n${lu.texte}`);
+        assert.ok(!lu.plat.includes('17-03-2026'), `${contexte} : date de fin imprimée\n${lu.texte}`);
+      };
+
+      // En cours, avec une date de fin saisie à la main : pas de « Fin ».
+      await ok(appeler('patch', `/chantiers/${chantier.id}`, { dateFin: '17-03-2026' }));
+      assert.deepEqual(await enBase(chantier.id), ['EN_COURS', '2026-03-17T00:00:00.000Z'], 'date de fin saisie sur un chantier en cours');
+      const enCours = await lirePdf(chantier.id);
+      sansFin(enCours, 'en cours avec une date de fin saisie');
+      assert.ok(partieChantier(enCours.plat).includes('Début : 02-03-2026'), enCours.texte);
+      assert.match(partieChantier(enCours.plat), /Statut : en cours(?!\p{L})/u, enCours.texte);
+
+      // Clôturé par sa route : la date saisie est gardée, et s'imprime telle qu'enregistrée.
+      await ok(appeler('patch', `/chantiers/${chantier.id}/statut`, { statut: 'TERMINE' }));
+      assert.deepEqual(await enBase(chantier.id), ['TERMINE', '2026-03-17T00:00:00.000Z'], 'la clôture garde la date saisie');
+      const termine = await lirePdf(chantier.id);
+      const termineImprime = partieChantier(termine.plat);
+      assert.ok(termineImprime.includes('Fin : 17-03-2026'), `fin d’un chantier terminé absente\n${termine.texte}`);
+      assert.match(termineImprime, /Statut : terminé(?!\p{L})/u, termine.texte);
+
+      // Rouvert par l'administration : la date de fin reste en base, et ne s'imprime plus.
+      await ok(appeler('patch', `/chantiers/${chantier.id}/statut`, { statut: 'EN_COURS' }));
+      assert.deepEqual(await enBase(chantier.id), ['EN_COURS', '2026-03-17T00:00:00.000Z'], 'la réouverture garde la date de fin');
+      const rouvert = await lirePdf(chantier.id);
+      sansFin(rouvert, 'rouvert');
+      assert.match(partieChantier(rouvert.plat), /Statut : en cours(?!\p{L})/u, rouvert.texte);
+
+      // Annulé avec une date de fin (N11) : la mention d'annulation, sans « Fin ».
+      const annule = await chantierConverti(client.id, `TEST Chantier fin annulé ${s}`, { dateDebut: '02-03-2026' });
+      await ok(appeler('patch', `/chantiers/${annule.chantier.id}`, { dateFin: '17-03-2026' }));
+      await ok(appeler('post', `/devis/${annule.devis.id}/annulation`, { motif: 'TEST annulation du chantier daté' }));
+      assert.deepEqual(await enBase(annule.chantier.id), ['ANNULE', '2026-03-17T00:00:00.000Z'], 'l’annulation garde la date de fin');
+      const luAnnule = await lirePdf(annule.chantier.id);
+      sansFin(luAnnule, 'annulé avec une date de fin');
+      assert.ok(luAnnule.plat.includes('CHANTIER ANNULÉ'), luAnnule.texte);
+      assert.match(partieChantier(luAnnule.plat), /Statut : annulé(?!\p{L})/u, luAnnule.texte);
     });
 
     // Cadrage, « Pour chaque intervention » : ses comptes rendus « rendus exactement comme dans le PDF du compte

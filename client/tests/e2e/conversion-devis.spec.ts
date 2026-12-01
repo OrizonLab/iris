@@ -139,7 +139,9 @@ test('un devis signé crée son intervention ou son contrat depuis l’écran De
   await expect(page.getByText(objetIntervention).first()).toBeVisible();
   await page.goto('/contrats-maintenance', { waitUntil: 'networkidle' });
   const contrat = page.locator('article', { hasText: objetContrat });
-  await expect(contrat).toContainText('Tous les 6 mois · 90 min prévues');
+  // Durée prévue au format du PDF du contrat (#391 N1, dureeTempsPasse : « 1 h 30 min »), et non plus « 90 min ».
+  await expect(contrat).toContainText('Tous les 6 mois · 1 h 30 min');
+  await expect(contrat).not.toContainText('90 min');
   await expect(contrat).toContainText('main-d’œuvre incluse · matériel inclus');
 
   // Un commercial ou une assistante commerciale, qui ont le droit devis, ouvrent toujours le

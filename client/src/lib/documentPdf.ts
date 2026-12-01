@@ -7,8 +7,9 @@ import { telechargerFichier } from './telechargement';
 // Un refus du serveur est levé avec son message, ou « Document indisponible. » sans corps JSON
 // (passerelle, proxy) : rien n'est alors téléchargé. Commun aux boutons « PDF » et « Rapport client
 // (PDF) », et à l'envoi par la messagerie (lots 6a-3, 6a-4d et 6a-4e), qui télécharge le même fichier,
-// à joindre à la main. Un échec réseau ou un fichier coupé en cours de transfert lève le message français
-// d'apiFetch ; l'URL du fichier est révoquée après un délai (#307).
+// à joindre à la main ; l'envoi par Microsoft 365 (lot 6b-1b), lui, part du serveur avec le PDF joint. Un échec
+// réseau ou un fichier coupé en cours de transfert lève le message français d'apiFetch ; l'URL du fichier est
+// révoquée après un délai (#307).
 export async function telechargerPdf(chemin: string, nomFichier: string): Promise<void> {
   const res = await apiFetch(chemin);
   if (!res.ok) throw new Error(await messageRefus(res, 'Document indisponible.'));

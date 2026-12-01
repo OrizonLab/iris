@@ -16,7 +16,7 @@ export async function lireContratPdf(tx: Prisma.TransactionClient, id: string) {
       client: { select: { raisonSociale: true, sites: { orderBy: SITE_FACTURATION_ORDRE, take: 1 } } },
       site: true,
       // Les visites seules : les suites portent le contrat sans échéance.
-      interventions: { where: { echeanceContrat: { not: null } }, orderBy: [{ echeanceContrat: 'asc' }, { id: 'asc' }], select: { echeanceContrat: true, statut: true } },
+      interventions: { where: { echeanceContrat: { not: null } }, orderBy: [{ echeanceContrat: 'asc' }, { id: 'asc' }], select: { echeanceContrat: true, statut: true, reference: true } },
     },
   });
   if (!contrat) return refusPdf(404, 'Contrat de maintenance introuvable.');
@@ -37,7 +37,7 @@ export async function rendreFichierContratPdf({ contrat, identite, devisOrigine 
     identite,
     contrat: {
       ...contrat, siteFacturation: contrat.client.sites[0] ?? null, devisOrigine,
-      visites: contrat.interventions.map((visite) => ({ echeanceContrat: visite.echeanceContrat!, statut: visite.statut })),
+      visites: contrat.interventions.map((visite) => ({ echeanceContrat: visite.echeanceContrat!, statut: visite.statut, reference: visite.reference })),
     },
   });
   return { pdf, nomFichier: nomFichierContrat(contrat) };

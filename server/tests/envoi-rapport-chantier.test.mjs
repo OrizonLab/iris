@@ -756,6 +756,107 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await appeler('get', `/contrats-maintenance/${contrat.id}/envois`)).body.envois.map((e) => e.destinataire), ['contrat@client-6a4e.test']);
     });
 
+    // #396 N1 étendu au nom du chantier (commentaire du 31-10-2026 ; cadrage du lot « Documents PDF et envois »,
+    // périmètre 4 et amendement N3, choix par défaut, à confirmer) : le nom d'un chantier se modifie par PATCH
+    // /api/chantiers/:id sans restriction de ligne, et arrivait tel quel dans l'objet du lien mailto. Toute suite de
+    // \p{Cc} (dont \r\n, \t, U+0085), U+2028 ou U+2029 devient une espace, puis les blancs des extrémités sont retirés ;
+    // la désignation est normalisée pour l'objet comme pour le texte. Lectures écartées par l'attendu littéral : objet
+    // tel quel (état d'avant) ; texte tel quel ; une espace par caractère ; sauts de ligne seuls remplacés ; extrémités
+    // gardées (le nom finit ici par « \r\n » : le texte finirait par « … lignes . »). Le nom reste tel quel en base.
+    test('nom de chantier sur plusieurs lignes : objet et texte de l’envoi sur une seule ligne, en lecture, à l’enregistrement et au journal ; le nom reste tel quel en base', async () => {
+      const s = suffixe();
+      const client = await creerClient(`TEST Client nom multiligne ${s}`);
+      const { chantier } = await chantierConverti(client.id, `TEST Chantier converti ${s}`);
+      const nom = `TEST Chantier\r\nsur\tplusieurs\u2028lignes\u2029et\u0085paragraphes ${s}\r\n`;
+      await ok(appeler('patch', `/chantiers/${chantier.id}`, { nom }));
+      assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).nom, nom, 'le nom est gardé tel quel en base');
+      const objet = `Rapport de chantier TEST Chantier sur plusieurs lignes et paragraphes ${s} – ${SOCIETE.raisonSociale}`;
+      const corps = `Bonjour,\n\nVeuillez trouver ci-joint le rapport de chantier TEST Chantier sur plusieurs lignes et paragraphes ${s}.\n\nCordialement,\n${SOCIETE.raisonSociale}`;
+      const lu = await sansEcriture(() => lire(chantier.id), 200, 'lecture du chantier au nom multiligne');
+      assert.equal(lu.body.proposition.objet, objet, 'objet proposé');
+      assert.equal(lu.body.proposition.corps, corps, 'texte proposé');
+      const { res, ligne } = await enregistre(() => envoyer(chantier.id, 'client@client-6a4e.test'), 'envoi du chantier au nom multiligne');
+      assert.deepEqual([res.body.objet, res.body.corps, res.body.envoi.objet, ligne.objet], [objet, corps, objet, objet]);
+      assert.doesNotMatch(ligne.objet, /[\p{Cc}\u2028\u2029]/u, 'objet du journal sur une seule ligne');
+      assert.equal((await lire(chantier.id)).body.envois[0].objet, objet, 'objet relu au journal');
+    });
+
+    // #402 N1 (audit de #401 ; cadrage du lot « Documents PDF et envois », périmètre 5) : Prisma lit un filtre undefined
+    // comme une absence de filtre (et null comme « sans ce document ») ; lireEnvois rendrait alors le journal entier, tous
+    // documents confondus. Un document sans identifiant est une erreur de programmation : lireEnvois lève une erreur, sans
+    // interroger la base. Une base espion le prouve : sa lecture rendrait des envois, et ne doit jamais être appelée. Un
+    // document identifié se lit toujours, sur la vraie base, avec ses seuls envois.
+    test('lireEnvois : un document sans identifiant lève une erreur, sans lire la base, et ne rend jamais le journal entier ; un document identifié rend ses seuls envois', async () => {
+      const { lireEnvois } = await import('../dist/src/domaines/documents/envois.js');
+      let lectures = 0;
+      const espion = { envoiDocument: { findMany: async () => { lectures += 1; return [{ id: 'envoi-du-journal-entier' }]; } } };
+      const sansIdentifiant = [{}];
+      for (const colonne of ['devisId', 'factureId', 'interventionId', 'contratMaintenanceId', 'chantierId']) {
+        sansIdentifiant.push({ [colonne]: undefined }, { [colonne]: null }, { [colonne]: '' });
+      }
+      for (const document of sansIdentifiant) {
+        await assert.rejects(async () => lireEnvois(espion, document), /Journal des envois : document sans identifiant/, `${JSON.stringify(document)} accepté`);
+      }
+      assert.equal(lectures, 0, 'la base n’est jamais lue pour un document sans identifiant');
+      // Témoin sur la vraie base : deux chantiers envoyés, chacun ne rend que son envoi.
+      const s = suffixe();
+      const client = await creerClient(`TEST Client lireEnvois ${s}`);
+      const { chantier } = await chantierConverti(client.id, `TEST Chantier lireEnvois ${s}`);
+      const { chantier: autre } = await chantierConverti(client.id, `TEST Autre chantier lireEnvois ${s}`);
+      const envoi = (await enregistre(() => envoyer(chantier.id, 'lire@client-6a4e.test'), 'envoi lu')).res.body.envoi;
+      await enregistre(() => envoyer(autre.id, 'autre-lire@client-6a4e.test'), 'envoi de l’autre chantier');
+      const lus = await lireEnvois(prisma, { chantierId: chantier.id });
+      assert.deepEqual(lus.map((e) => e.id), [envoi.id]);
+      assert.ok(await prisma.envoiDocument.count() > 1, 'le journal porte d’autres envois que celui du chantier');
+    });
+
+    // Audit droits-sécurité de #757 (R1) : le nom d'un chantier n'a pas de limite de longueur (PATCH /api/chantiers/:id, par
+    // son conducteur titulaire comme par l'administration, sous la seule limite de 100 ko du corps JSON). surUneLigne doit le
+    // lire en temps linéaire : à la tête de #757, son expression revenait en arrière sur chaque blanc d'une longue suite
+    // d'espaces sans saut, en temps quadratique (plus de 11 s pour 99 000 espaces, à chaque lecture ou envoi : serveur
+    // bloqué, puis 500 sur la transaction expirée). Une suite de blancs sans saut ni contrôle reste telle quelle. Seuils
+    // larges : quelques millisecondes une fois corrigé, plusieurs secondes avant.
+    test('nom de chantier fait d’une longue suite d’espaces : surUneLigne et la lecture des envois répondent en temps linéaire, même résultat', async () => {
+      const { surUneLigne } = await import('../dist/src/domaines/documents/envois.js');
+      const debut = performance.now();
+      const espaces = surUneLigne(`${' '.repeat(100_000)}x`);
+      const insecables = surUneLigne(`a${'\u00a0'.repeat(50_000)}b`);
+      const duree = performance.now() - debut;
+      assert.ok(duree < 1_000, `surUneLigne : ${Math.round(duree)} ms pour 150 000 blancs`);
+      assert.equal(espaces, 'x');
+      assert.equal(insecables, `a${'\u00a0'.repeat(50_000)}b`, 'suite de blancs sans saut gardée');
+      assert.equal(surUneLigne(`a ${'\r\n '.repeat(50_000)}b`), 'a b');
+      // Par l'API : le nom de 99 000 espaces suivies de « x », écrit tel quel, puis lu par l'administration.
+      const s = suffixe();
+      const client = await creerClient(`TEST Client nom très long ${s}`);
+      const { chantier } = await chantierConverti(client.id, `TEST Chantier nom très long ${s}`);
+      const nom = `${' '.repeat(99_000)}x`;
+      await ok(appeler('patch', `/chantiers/${chantier.id}`, { nom }));
+      assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).nom.length, 99_001, 'nom gardé tel quel en base');
+      const avant = performance.now();
+      const lu = await ok(lire(chantier.id));
+      const lecture = performance.now() - avant;
+      assert.ok(lecture < 3_000, `lecture des envois : ${Math.round(lecture)} ms`);
+      assert.equal(lu.proposition.objet, `Rapport de chantier ${' '.repeat(99_000)}x – ${SOCIETE.raisonSociale}`);
+    });
+
+    // Audit droits-sécurité de #757 (T1) : la raison sociale (écran Société, 2 000 caractères, sauts de ligne admis) entre
+    // dans l'objet, mis sur une seule ligne en entier ; le texte du courriel la garde telle quelle, sur ses lignes. Lecture
+    // écartée : objet fait de la seule désignation normalisée (mutant MS14 de l'audit, qui survivait à la tête de #757).
+    test('raison sociale sur deux lignes : objet sur une seule ligne, texte du courriel inchangé', async () => {
+      const s = suffixe();
+      const client = await creerClient(`TEST Client raison sociale multiligne ${s}`);
+      const { chantier } = await chantierConverti(client.id, `TEST Chantier raison sociale ${s}`);
+      try {
+        await definirSociete({ raisonSociale: 'TEST Émetteur\r\nsur deux lignes' });
+        const lu = await ok(lire(chantier.id));
+        assert.equal(lu.proposition.objet, `Rapport de chantier TEST Chantier raison sociale ${s} – TEST Émetteur sur deux lignes`);
+        assert.equal(lu.proposition.corps, `Bonjour,\n\nVeuillez trouver ci-joint le rapport de chantier TEST Chantier raison sociale ${s}.\n\nCordialement,\nTEST Émetteur\r\nsur deux lignes`);
+      } finally {
+        await definirSociete({ raisonSociale: SOCIETE.raisonSociale });
+      }
+    });
+
     // Réponse de Nelson du 31-10-2026 (« il ne doit pas y avoir de montant ni de heures ») ; cadrage, « Objet et
     // texte » : « Le texte ne porte aucun montant ni aucune heure, ni mention légale » ; « Tests » : « objet et
     // texte sans montant ni heures, avec les valeurs témoins du test de 6a-4c ». Chaque valeur témoin est d'abord

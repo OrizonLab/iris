@@ -62,7 +62,10 @@ export async function rendreRapportChantierPdf({ chantier, identite, fuseau }: {
   // Dates seules, stockées à minuit UTC, lues telles quelles comme à l'écran (jourCivilDeDebut, qui
   // ne relit au fuseau que le début d'un chantier converti avant #130, enregistré comme un instant).
   ligne(`Début : ${jourFrancais(jourCivilDeDebut(chantier.dateDebut, fuseau))}`, { taille: 10 });
-  if (chantier.dateFin) ligne(`Fin : ${jourFrancais(jourCivilDeDebut(chantier.dateFin, fuseau))}`, { taille: 10 });
+  // « Fin » pour un chantier terminé seulement, comme la fiche (#400, choix par défaut, à confirmer) : un chantier
+  // rouvert garde sa date de fin, et elle se saisit aussi à la main ; « Fin » avec « Statut : en cours » serait
+  // contradictoire pour le client.
+  if (chantier.dateFin && chantier.statut === 'TERMINE') ligne(`Fin : ${jourFrancais(jourCivilDeDebut(chantier.dateFin, fuseau))}`, { taille: 10 });
   // Le statut seul, sans avancement : les jauges de la fiche sont en montants ou en heures.
   ligne(`Statut : ${STATUT_CHANTIER[chantier.statut] ?? chantier.statut}`, { taille: 10 });
 

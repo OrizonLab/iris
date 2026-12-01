@@ -18066,6 +18066,26 @@ if (!TEST_DATABASE_URL) {
       await statut('EN_ATTENTE_ACOMPTE');
       assert.equal((await texteDevis(devis.id)).texte, accepte);
     });
+
+    // #308 (audit n° 19 de #301, T1 ; cadrage du lot « Documents PDF et envois », section « Périmètre — tests ») :
+    // l'en-tête (raison sociale et lignes de l'identité de la société) et le pied de page passent eux aussi par
+    // texteWinAnsi. Un caractère hors du jeu des polices standard y devient sa lettre de base (ź → z, ř → r) ou « ? »
+    // (Ł, ∞, ⌀, Ω), sans brouiller la suite de la ligne ; une fin de ligne du pied (\r\n ou \r) reste un saut de ligne.
+    // Le gabarit est commun au devis et aux factures. Lectures écartées : raison sociale, lignes de l'identité ou pied
+    // imprimés sans texteWinAnsi (« 6Az Énergie » pour « Łódź Énergie », mutants V02 à V04 de l'audit).
+    test('caractères hors WinAnsi : en-tête et pied de page de la société remplacés sans brouiller la ligne', async () => {
+      const client = await creerClient(`TEST Client en-tête hors WinAnsi ${Date.now()}`);
+      const devis = await creerDevis(client.id, 'TEST En-tête hors WinAnsi');
+      try {
+        await definirSociete({ raisonSociale: 'TEST Łódź Énergie fin', nomCommercial: 'TEST Enseigne ∞ fin', adresse: '3 rue Dvořák ⌀ fin', piedFacture: 'TEST Pied Ω fin\r\nTEST Pied suite\rTEST Pied dernière' });
+        const { texte } = await texteDevis(devis.id);
+        for (const attendu of ['TEST ?ódz Énergie fin\nTEST Enseigne ? fin\n3 rue Dvorák ? fin\n', 'TEST Pied ? fin\nTEST Pied suite\nTEST Pied dernière\nPage 1 / 1']) {
+          assert.ok(texte.includes(attendu), `absent du PDF : ${attendu}\n${texte}`);
+        }
+      } finally {
+        await definirSociete(SOCIETE_A);
+      }
+    });
   });
 
   // Lot 6a-2 bis, décisions de Nelson du 23-10-2026 : un devis ne se signe, une facture ne s'émet que
@@ -18859,7 +18879,7 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
-    test('destinataire : une seule adresse, refusée sous chacune de ses formes invalides, sans rien écrire', async () => {
+    test('destinataire : une seule adresse, refusée sous chacune de ses formes invalides (séparateur, arobase en trop, caractère de format, point double ou partie vide du domaine), sans rien écrire ; témoins admis', async () => {
       const client = await creerClient(`TEST Client envoi destinataire ${Date.now()}`);
       const devis = await creerDevis(client.id, 'TEST Envoi à une adresse invalide');
       const facture = await creerEmise(client.id, 'TEST Facture envoyée à une adresse invalide');
@@ -18867,7 +18887,16 @@ if (!TEST_DATABASE_URL) {
         undefined, null, 42, true, ['a@b.fr'], { adresse: 'a@b.fr' }, '', '   ',
         'sans-arobase.fr', 'a@b', 'a@b.', '@b.fr', 'a@.fr', 'a@@b.fr', 'a@b@c.fr',
         'a b@c.fr', 'a@b.fr c@d.fr', 'a@b.fr,c@d.fr', 'a@b.fr;c@d.fr', '<a@b.fr>', 'Nom <a@b.fr>',
+        // #313 T1 : une seule arobase, mais un séparateur que la messagerie lirait comme une liste, ou une adresse en trop.
+        'a,b@c.fr', 'a;b@c.fr', 'a@b.fr@c.fr',
         'a\tb@c.fr', 'a b@c.fr', 'a b@c.fr', 'a\u0000b@c.fr', 'a@b.fr\u0007', 'a\u007fb@c.fr', 'a\u0085b@c.fr',
+        // #313 N5 (amendement N4 du cadrage du lot « Documents PDF et envois », choix par défaut, le plus restrictif) :
+        // caractères de format (\p{Cf}), qui font lire une adresse autrement qu'elle ne s'écrit et resteraient pour toujours
+        // au journal en ajout seul : espace sans largeur U+200B, forçage de droite à gauche U+202E, jointure U+2060, trait
+        // d'union conditionnel U+00AD, indicateur d'ordre U+FEFF (au milieu : trim le retirerait en bord), y compris en fin
+        // d'adresse ; domaine dont une partie est vide ; deux points de suite dans la partie locale.
+        'a\u200bb@c.fr', 'a@b\u202e.fr', 'a@b.fr\u200b', 'a\u2060b@c.fr', 'a\u00adb@c.fr', 'a@b\ufeffc.fr',
+        'a@b..fr', 'a@.b.fr', 'a@b.fr.', 'a..b@c.fr',
         `${'a'.repeat(250)}@b.fr`,
       ];
       for (const valeur of invalides) {
@@ -18889,6 +18918,13 @@ if (!TEST_DATABASE_URL) {
       assert.equal(envoi.status, 201, JSON.stringify(envoi.body));
       assert.equal(envoi.body.envoi.destinataire, limite);
       assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: devis.id } })).statut, 'ENVOYE');
+      // Témoins du durcissement (#313 N5) : un point isolé dans la partie locale, un domaine à plusieurs parties, des
+      // lettres accentuées restent admis ; seuls les points doubles ou vides et les caractères de format sont refusés.
+      for (const valide of ['prenom.nom@sous.domaine.fr', 'a.b-c+devis@client-e2e.test', 'prénom@société.fr']) {
+        const accepte = await envoyer(`factures/${facture.id}`, valide);
+        assert.equal(accepte.status, 201, `${valide} : ${JSON.stringify(accepte.body)}`);
+        assert.equal(accepte.body.envoi.destinataire, valide);
+      }
     });
 
     test('verrous : l’envoi d’un devis attend son annulation en cours, puis la refuse ; celui d’une facture attend le verrou de la pièce', async () => {
@@ -18942,6 +18978,17 @@ if (!TEST_DATABASE_URL) {
       await assert.rejects(prisma.envoiDocument.delete({ where: { id } }), /Journal des envois : ajout seul/);
       await assert.rejects(prisma.envoiDocument.deleteMany({ where: { devisId: devis.id } }), /Journal des envois : ajout seul/);
       await assert.rejects(prisma.$executeRawUnsafe('TRUNCATE "EnvoiDocument"'), /Vidage de « EnvoiDocument » interdit/);
+      // #313 T2 (amendement C2 du cadrage du lot « Documents PDF et envois ») : les clés étrangères du journal vers le devis
+      // et la facture sont en RESTRICT à la suppression (confdeltype 'r') et en CASCADE à la modification (confupdtype
+      // 'c'), comme le documente la migration ; les trois autres clés (intervention, contrat, chantier) sont prouvées par
+      // envoi-compte-rendu-contrat.test.mjs et envoi-rapport-chantier.test.mjs. Lecture écartée : clé de la facture en
+      // CASCADE (mutant M08 de l'audit), que le déclencheur d'ajout seul masquerait.
+      const cles = await prisma.$queryRaw`SELECT conname, confrelid::regclass::text AS cible, confdeltype, confupdtype FROM pg_constraint
+        WHERE conrelid = '"EnvoiDocument"'::regclass AND contype = 'f' AND conname IN ('EnvoiDocument_devisId_fkey', 'EnvoiDocument_factureId_fkey') ORDER BY conname`;
+      assert.deepEqual(cles, [
+        { conname: 'EnvoiDocument_devisId_fkey', cible: '"Devis"', confdeltype: 'r', confupdtype: 'c' },
+        { conname: 'EnvoiDocument_factureId_fkey', cible: '"Facture"', confdeltype: 'r', confupdtype: 'c' },
+      ]);
       // Le document envoyé ne se supprime pas : le journal le garde.
       await assert.rejects(prisma.devis.delete({ where: { id: devis.id } }), /Foreign key constraint|violates foreign key/i);
       assert.deepEqual(await prisma.envoiDocument.findUniqueOrThrow({ where: { id }, select: { destinataire: true, objet: true } }), { destinataire: 'client@envoi.test', objet: envoi.body.objet });

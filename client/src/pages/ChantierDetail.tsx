@@ -648,8 +648,10 @@ const ChantierDetail = () => {
         <div ref={printRef} className="bg-white p-6 sm:p-8 rounded-2xl shadow-md border border-gray-100 relative">
 
           {/* Barre d'actions : dans le flux à toute largeur, au-dessus du titre. Le « Rapport interne (PDF) » met la fiche en page sur
-              la largeur d'une page A4 (environ 700 px) avec les règles de la largeur de l'écran : un retrait du titre l'y écraserait. */}
-          <div className="mb-4 flex flex-wrap justify-end gap-2">
+              la largeur d'une page A4 (environ 700 px) avec les règles de la largeur de l'écran : un retrait du titre l'y écraserait.
+              Elle est tenue hors de la capture (data-html2canvas-ignore), boutons futurs compris : « Modifier » et « Rapport interne
+              (PDF) » s'y imprimaient (#402, N3 du contrôle de #401 ; choix par défaut, à confirmer). */}
+          <div data-html2canvas-ignore className="mb-4 flex flex-wrap justify-end gap-2">
             {canEditChantier && (
               <button
                 onClick={startEditChantier}

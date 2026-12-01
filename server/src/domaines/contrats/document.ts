@@ -23,7 +23,7 @@ export type ContratImprime = {
   devisOrigine: { numero: string; version: number } | null;
   // Visites : interventions du contrat qui portent une échéance. Les suites, qui portent le contrat
   // sans échéance, n'en sont pas.
-  visites: { echeanceContrat: Date; statut: string }[];
+  visites: { echeanceContrat: Date; statut: string; reference: string }[];
 };
 
 const STATUT_CONTRAT: Record<string, string> = { ACTIF: 'actif', SUSPENDU: 'suspendu', TERMINE: 'terminé', ANNULE: 'annulé' };
@@ -78,7 +78,9 @@ export async function rendreDocumentContratPdf({ contrat, identite }: { contrat:
   ligne(`Date de début : ${dateFrancaise(contrat.dateDebut)}`, { taille: 10 });
   ligne(`Périodicité : tous les ${contrat.periodiciteMois} mois`, { taille: 10 });
   ligne(`Durée prévisionnelle d’une visite : ${dureeEnHeuresMinutes(contrat.dureePrevisionnelleMinutes)}`, { taille: 10 });
-  ligne(`Prochaine échéance : ${dateFrancaise(contrat.prochaineEcheance)}`, { taille: 10 });
+  // Prochaine échéance d'un contrat actif ou suspendu seulement, comme l'écran (#391 N2, choix par défaut, à
+  // confirmer) : un contrat terminé ou annulé n'en a plus.
+  if (contrat.statut === 'ACTIF' || contrat.statut === 'SUSPENDU') ligne(`Prochaine échéance : ${dateFrancaise(contrat.prochaineEcheance)}`, { taille: 10 });
 
   pdf.moveDown();
   ligne('Couverture', { taille: 11 });
@@ -95,7 +97,8 @@ export async function rendreDocumentContratPdf({ contrat, identite }: { contrat:
   ligne('Visites', { taille: 11 });
   if (!contrat.visites.length) ligne('Aucune visite enregistrée.', { taille: 9 });
   for (const visite of contrat.visites) {
-    ligne(`Échéance du ${dateFrancaise(visite.echeanceContrat)} : ${STATUT_INTERVENTION[visite.statut] ?? visite.statut}`, { taille: 9 });
+    // Référence de l'intervention, celle du PDF de son compte rendu, pour rapprocher les deux documents (#391 N3).
+    ligne(`Échéance du ${dateFrancaise(visite.echeanceContrat)} : ${STATUT_INTERVENTION[visite.statut] ?? visite.statut} (${visite.reference})`, { taille: 9 });
   }
   return document.terminer();
 }

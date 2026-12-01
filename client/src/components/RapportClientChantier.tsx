@@ -11,7 +11,7 @@ import EnvoiDocument from './EnvoiDocument';
 // (data-html2canvas-ignore). Un refus du serveur (identité de la société incomplète, chantier
 // introuvable) s'affiche en tête de l'écran, hors de la zone capturée, et rien n'est téléchargé.
 //
-// Envoi de ce rapport par la messagerie de l'utilisateur (lot 6a-4e) : un bouton « Envoyer », lui aussi
+// Envoi de ce rapport (lot 6a-4e), par la messagerie de l'utilisateur ou par Microsoft 365 (lot 6b-1b) : un bouton « Envoyer », lui aussi
 // réservé à l'administration et hors de la capture, sauf pour un chantier annulé (le serveur refuse son
 // envoi, 409). Il ouvre le dialogue commun des envois (EnvoiDocument, chemin /chantiers/:id), avec le
 // journal des envois du rapport, dans une fenêtre superposée, rendue par un portail vers document.body,
@@ -81,6 +81,7 @@ export function RapportClientChantier({ chantier }: { chantier: { id: string; no
             <EnvoiDocument
               document={{ libelle: `le rapport de chantier ${chantier.nom}`, chemin: `/chantiers/${chantier.id}`, nomFichier: nomFichierRapportChantier(chantier) }}
               onFermer={() => setEnvoiOuvert(false)}
+              modale
             />
           </div>
         </div>,
