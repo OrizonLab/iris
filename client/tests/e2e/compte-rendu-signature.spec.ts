@@ -217,13 +217,17 @@ test('sur téléphone tactile, la signature se dessine au doigt sans faire défi
     const zone = signature.getByRole('img', { name: 'Zone de signature du client' });
     await zone.scrollIntoViewIfNeeded();
     const cadre = (await zone.boundingBox())!;
-    const defilement = await page.evaluate(() => window.scrollY);
+    // #287 (lot « Tests instables et tests de suivi », amendement N8) : le défilement se mesure à la position de la zone dans
+    // la fenêtre, et non à `window.scrollY`. Sous forte charge, la liste au-dessus de la zone pouvait se rendre après
+    // `networkidle` : l'ancrage du défilement du navigateur changeait alors `scrollY` (680 → 723) sans aucun geste, en gardant
+    // la zone en place. La position de la zone reste sensible au défilement sous le doigt : le mutant « `touchAction: 'none'`
+    // retiré » (ZoneSignature.tsx) fait échouer cette assertion.
     const cdp = await contexte.newCDPSession(page);
     const point = (x: number, y: number) => ({ x: cadre.x + cadre.width * x, y: cadre.y + cadre.height * y });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0.1, 0.8)] });
     for (let i = 1; i <= 20; i += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(0.1 + i * 0.035, i % 2 ? 0.2 : 0.8)] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    expect(await page.evaluate(() => window.scrollY), 'la page ne défile pas sous le doigt').toBe(defilement);
+    expect(Math.abs((await zone.boundingBox())!.y - cadre.y), 'la page ne défile pas sous le doigt : la zone reste en place').toBeLessThan(1);
     await expect(signature.getByText('Signature dessinée.')).toBeVisible();
     await signature.getByLabel('Nom du signataire client').fill('Client Tactile');
     await signature.getByLabel('Confirmation du client').check();

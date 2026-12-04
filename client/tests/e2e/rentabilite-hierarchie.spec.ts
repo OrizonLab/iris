@@ -287,8 +287,17 @@ test.describe('Rentabilité — chaîne hiérarchique et profil Directeur', () =
       await expect(ligneDirecteur).not.toContainText(/[-−]50\s€/);
       // Tableau de bord : les cartes de l'administration (« En attente d'encaissement », CA, marge, commission), sans
       // « Heures enregistrées », identiques à celles de l'administrateur.
+      // #535 (lot « Tests instables et tests de suivi », amendement N8) : les cartes ne se lisent qu'une fois la réponse de
+      // GET /api/stats/global reçue et le bandeau affiché. Dashboard.tsx rend tout le bandeau d'un bloc à l'arrivée des
+      // statistiques, et « Chantiers terminés » y figure toujours (pour tout compte) : sa présence prouve que les cartes
+      // conditionnelles sont rendues, présentes ou absentes. Sans cette attente, `networkidle` pouvait survenir avant le rendu,
+      // et la première carte lue (« En attente d'encaissement ») l'était absente (échec de CI de #534, relevé dans #535).
       const cartes = async (page: typeof vueDirecteur) => {
+        const statistiques = page.waitForResponse((reponse) => new URL(reponse.url()).pathname === '/api/stats/global' && reponse.request().method() === 'GET');
         await page.goto('/', { waitUntil: 'networkidle' });
+        const reponse = await statistiques;
+        expect(reponse.ok(), `GET /api/stats/global : ${reponse.status()}`).toBeTruthy();
+        await expect(page.getByText('Chantiers terminés', { exact: true })).toBeVisible();
         const libelles = ['En attente d\'encaissement', 'CA Vendu', 'Marge totale', 'Commission commerciale', 'Heures enregistrées'];
         const textes: Record<string, string | null> = {};
         for (const libelle of libelles) {
