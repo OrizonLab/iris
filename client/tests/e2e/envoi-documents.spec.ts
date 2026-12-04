@@ -277,3 +277,84 @@ test('à 375 px : dialogue d’envoi d’un devis et d’une facture sans défil
   await expect(dialogueFacture.getByRole('link', { name: 'Ouvrir la messagerie' })).toBeVisible();
   await sansDebordement(page, 375, [dialogueFacture, dialogueFacture.getByRole('link', { name: 'Ouvrir la messagerie' }), dialogueFacture.getByRole('button', { name: 'Préparer l’envoi' })]);
 });
+
+// #316 T2 (premier audit de #315, lot 6a-3 bis ; lot « Tests instables et tests de suivi », amendement C4 du contrôle) : la
+// liste ne reporte que le statut renvoyé pour le devis dont l'envoi est préparé (décision de Nelson du 23-10-2026 : un
+// brouillon passe « envoyé », un devis dans un autre statut le garde). Le statut affiché se lit aux commandes de la ligne, et
+// non au code brut (« v1 · ENVOYE ») : « Marquer envoyé » sur un brouillon ; « Repasser en brouillon » et « Refuser » sur un
+// devis envoyé non signé ; aucune des trois sur un devis signé, refusé ou annulé. Le statut est relu par l'API.
+// Mutants tués : C5 (tous les devis de la liste reçoivent le statut renvoyé : le brouillon voisin perd « Marquer envoyé »,
+// le devis refusé gagne « Repasser en brouillon » ; puis, à l'envoi du devis signé, le devis envoyé perd ses deux commandes) ;
+// C6 (« ENVOYE » forcé à l'écran : le devis signé gagne « Refuser ») ; C3 (« Repasser en brouillon » hors d'un devis envoyé).
+// La liste est mise à jour dans le même rendu que le lien « Ouvrir la messagerie » (EnvoiDocument, onEnvoiPrepare) : une
+// absence vérifiée après l'apparition du lien porte sur la liste à jour.
+test('lot 6a-3 bis (#316) : préparer l’envoi ne change que le devis envoyé ; le brouillon voisin garde « Marquer envoyé », le devis signé reste sans « Refuser », « Repasser en brouillon » n’est proposé que sur le devis envoyé', async ({ allerSurPageAdmin, creerClient, request, session }) => {
+  test.slow();
+  const headers = auth(session.token);
+  const client = await creerClient('envoi statut liste');
+  const brouillon = await creerDevis(request, session.token, client.id, 'E2E Brouillon dont l’envoi est préparé');
+  const voisin = await creerDevis(request, session.token, client.id, 'E2E Brouillon voisin');
+  const signe = await creerDevis(request, session.token, client.id, 'E2E Devis signé dont l’envoi est préparé');
+  const signature = await request.post(`${api}/devis/${signe.id}/signature`, { headers, data: { signataire: 'Client E2E', confirme: true } });
+  expect(signature.status(), await signature.text()).toBe(201);
+  const refuse = await creerDevis(request, session.token, client.id, 'E2E Devis refusé');
+  for (const statut of ['ENVOYE', 'REFUSE']) {
+    const changement = await request.put(`${api}/devis/${refuse.id}/statut`, { headers, data: { statut } });
+    expect(changement.status(), await changement.text()).toBe(200);
+  }
+  const annule = await creerDevis(request, session.token, client.id, 'E2E Devis annulé');
+  const envoye = await request.put(`${api}/devis/${annule.id}/statut`, { headers, data: { statut: 'ENVOYE' } });
+  expect(envoye.status(), await envoye.text()).toBe(200);
+  const annulation = await request.post(`${api}/devis/${annule.id}/annulation`, { headers, data: { motif: 'E2E annulé après envoi' } });
+  expect(annulation.status(), await annulation.text()).toBe(200);
+  const statutsParLApi = async () => Object.fromEntries(await Promise.all(
+    ([['brouillon', brouillon], ['voisin', voisin], ['signé', signe], ['refusé', refuse], ['annulé', annule]] as const)
+      .map(async ([nom, d]) => [nom, await statutDevis(request, session.token, d.id)] as const),
+  ));
+  expect(await statutsParLApi()).toEqual({ brouillon: 'BROUILLON', voisin: 'BROUILLON', signé: 'ACCEPTE', refusé: 'REFUSE', annulé: 'ANNULE' });
+
+  const page = await allerSurPageAdmin('/devis');
+  const ligne = (d: { objet: string }) => page.locator('li', { hasText: d.objet });
+  // Commandes de statut proposées sur la ligne : la présence attendue d'abord (elle attend le rendu), puis les absences.
+  const COMMANDES = ['Marquer envoyé', 'Repasser en brouillon', 'Refuser'];
+  const commandesAttendues = async (d: { objet: string }, attendues: string[], nom: string) => {
+    for (const commande of [...attendues, ...COMMANDES.filter((c) => !attendues.includes(c))]) {
+      await expect(ligne(d).getByRole('button', { name: commande, exact: true }), `${nom} : « ${commande} » ${attendues.includes(commande) ? 'proposé' : 'absent'}`).toHaveCount(attendues.includes(commande) ? 1 : 0);
+    }
+  };
+  const preparer = async (d: { numero: string }) => {
+    await page.getByRole('button', { name: `Envoyer le devis ${d.numero} version 1`, exact: true }).click();
+    const dialogue = page.getByRole('dialog', { name: `Envoyer le devis ${d.numero} version 1` });
+    await dialogue.getByRole('textbox', { name: 'Destinataire' }).fill('client@exemple-e2e.test');
+    await dialogue.getByRole('button', { name: 'Préparer l’envoi' }).click();
+    await expect(dialogue.getByRole('link', { name: 'Ouvrir la messagerie' })).toBeVisible();
+    return dialogue;
+  };
+
+  // Avant tout envoi : les deux brouillons proposent « Marquer envoyé » ; les devis signé, refusé et annulé, aucune commande.
+  await commandesAttendues(brouillon, ['Marquer envoyé'], 'brouillon');
+  await commandesAttendues(voisin, ['Marquer envoyé'], 'voisin');
+  for (const [d, nom] of [[signe, 'signé'], [refuse, 'refusé'], [annule, 'annulé']] as const) await commandesAttendues(d, [], nom);
+
+  // 1. Envoi du brouillon préparé : lui seul passe « envoyé » (« Repasser en brouillon », « Refuser ») ; le voisin reste
+  //    brouillon (C5), le devis signé ne propose pas « Refuser » (C5), les devis refusé et annulé ne proposent rien (C5, C3).
+  const premier = await preparer(brouillon);
+  await commandesAttendues(brouillon, ['Repasser en brouillon', 'Refuser'], 'brouillon envoyé');
+  await commandesAttendues(voisin, ['Marquer envoyé'], 'voisin');
+  for (const [d, nom] of [[signe, 'signé'], [refuse, 'refusé'], [annule, 'annulé']] as const) await commandesAttendues(d, [], nom);
+  expect(await statutsParLApi()).toEqual({ brouillon: 'ENVOYE', voisin: 'BROUILLON', signé: 'ACCEPTE', refusé: 'REFUSE', annulé: 'ANNULE' });
+  await premier.getByRole('button', { name: 'Fermer' }).click();
+  await expect(premier).toHaveCount(0);
+
+  // 2. Envoi du devis signé préparé : il reste accepté, sans « Refuser » (C6) ; le devis envoyé garde ses deux commandes et
+  //    le voisin « Marquer envoyé » (C5 : le statut renvoyé, « ACCEPTE », ne s'applique qu'au devis signé).
+  await preparer(signe);
+  await commandesAttendues(signe, [], 'signé après son envoi');
+  await commandesAttendues(brouillon, ['Repasser en brouillon', 'Refuser'], 'brouillon envoyé');
+  await commandesAttendues(voisin, ['Marquer envoyé'], 'voisin');
+  for (const [d, nom] of [[refuse, 'refusé'], [annule, 'annulé']] as const) await commandesAttendues(d, [], nom);
+  expect(await statutsParLApi()).toEqual({ brouillon: 'ENVOYE', voisin: 'BROUILLON', signé: 'ACCEPTE', refusé: 'REFUSE', annulé: 'ANNULE' });
+  expect((await envoisDe(request, session.token, `devis/${signe.id}`)).map((e) => e.destinataire)).toEqual(['client@exemple-e2e.test']);
+  expect((await envoisDe(request, session.token, `devis/${brouillon.id}`)).map((e) => e.destinataire)).toEqual(['client@exemple-e2e.test']);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

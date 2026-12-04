@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { DEVIS_A_ENVOYER, refusEnvoi, texteEnvoiDevis } from '../documents/envois';
-import { verrouillerDevis } from './metier';
+import { clientDuDevisActif, refusClientDesactive, verrouillerDevis } from './metier';
 import { lireDevisPdf, rendreFichierDevisPdf } from './productionPdf';
 
 // Envoi du devis (lot 6a-3 ; Microsoft 365 depuis le lot 6b-1b, cf. documents/envois.ts et
@@ -13,6 +13,9 @@ export async function preparerEnvoiDevis(tx: Prisma.TransactionClient, id: strin
   if (!await verrouillerDevis(tx, id)) return refusEnvoi(404, 'Devis introuvable.');
   const devis = await tx.devis.findUniqueOrThrow({ where: { id }, include: DEVIS_A_ENVOYER });
   if (devis.statut === 'ANNULE' || devis.statut === 'REFUSE') return refusEnvoi(409, 'Un devis annulé ou refusé ne s’envoie pas.');
+  // Client désactivé (décision de Nelson du 04-12-2026) : refusé à la préparation, donc avant tout courriel, sur les deux
+  // canaux ; pas relu dans `completer`, où le courriel Microsoft 365 est déjà parti.
+  if (!await clientDuDevisActif(tx, devis.clientId)) return refusEnvoi(409, refusClientDesactive('il ne peut pas être envoyé'));
   const { objet, corps } = await texteEnvoiDevis(tx, devis);
   return { journal: { devisId: devis.id }, objet, corps };
 }

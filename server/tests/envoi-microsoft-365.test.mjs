@@ -1879,6 +1879,38 @@ if (!TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------
+    // Devis d'un client désactivé (lot « Planning et devis, suites », #438 suite).
+    // ------------------------------------------------------------------------------------------------
+
+    // Décision de Nelson du 04-12-2026, 05:33:43 UTC : « Devis signé d'un client desactivé : A refusé il faudrzit alors
+    // reactivé le client avant de pouvoir passer en chantier, idem pour l'envoi, la signature et les changement de status du
+    // devis. » Lecture retenue (option A) et cadrage : l'envoi est refusé à la préparation, commune aux deux canaux, donc avant
+    // tout courriel (409, N1 : « Le client de ce devis est désactivé : il ne peut pas être envoyé. Réactivez d’abord sa
+    // fiche. ») ; jamais relu après le 202 de Graph. Graph simulé : sendMail jamais appelé, aucune table écrite ; brouillon et
+    // devis signé, par Microsoft 365 et par la messagerie. Réactivé par la fiche (PUT { actif: true }), le devis part de bout
+    // en bout et l'envoi est noté.
+    test('devis d’un client désactivé : 409 exact par Microsoft 365 et par la messagerie, brouillon comme devis signé, sans appel à sendMail ni écriture ; réactivé, le devis part par Microsoft 365 et l’envoi est noté', async () => {
+      const REFUS = { error: 'Le client de ce devis est désactivé : il ne peut pas être envoyé. Réactivez d’abord sa fiche.' };
+      const s = suffixe();
+      const client = await creerClient(`TEST Client désactivé Microsoft 365 ${s}`, { email: 'client@client-6b1b.test' });
+      const brouillon = await creerDevis(client.id, `TEST Devis client désactivé ${s}`);
+      const signe = await creerDevis(client.id, `TEST Devis signé client désactivé ${s}`);
+      await signerDevis(signe.id);
+      await ok(appeler('delete', `/clients/${client.id}`));
+      assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: client.id } })).actif, false);
+      for (const [quoi, devis] of [['brouillon', brouillon], ['devis signé', signe]]) {
+        await refus(() => envoyer('devis', devis.id, 'client@client-6b1b.test', { jeton: nouveauJeton(secours.email) }), 409, REFUS, `${quoi}, Microsoft 365`);
+        await refus(() => envoyer('devis', devis.id, 'client@client-6b1b.test', { canal: 'MESSAGERIE' }), 409, REFUS, `${quoi}, messagerie`, { me: false });
+      }
+      assert.deepEqual([(await prisma.devis.findUniqueOrThrow({ where: { id: brouillon.id } })).statut, await prisma.envoiDocument.count({ where: { devisId: { in: [brouillon.id, signe.id] } } })], ['BROUILLON', 0]);
+      await ok(appeler('put', `/clients/${client.id}`, { actif: true }));
+      await envoiAccepte({
+        nature: 'devis', id: brouillon.id, destinataire: 'client@client-6b1b.test', ...TEXTES.devis(brouillon, SOCIETE.raisonSociale),
+        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis'], contexte: 'brouillon, client réactivé',
+      });
+    });
+
+    // ------------------------------------------------------------------------------------------------
     // Sécurité : le jeton n'apparaît nulle part (dernier test du fichier : il relit tout ce que les précédents ont produit).
     // ------------------------------------------------------------------------------------------------
 

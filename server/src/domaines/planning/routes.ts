@@ -13,7 +13,7 @@ import { journaliserAdministration, verrouillerReglage } from '../../commun/jour
 import { booleenStrict } from '../../commun/validation';
 import { getCompanySettings } from '../administration/metier';
 import { getInterventionFilterForUser, synchroniserAffectationsIntervention } from '../interventions/metier';
-import { requirePlanningActif, parsePlanningJour, parsePlanningCouleur, PLANNING_EVENT_INCLUDE, validatePlanningEvent } from './metier';
+import { requirePlanningActif, parsePlanningJour, parsePlanningCouleur, PLANNING_EVENT_INCLUDE, validatePlanningEvent, affaireAnnulee, REFUS_INTERVENTION_AFFAIRE_ANNULEE } from './metier';
 
 // --- Partage public du planning (lien type "OneDrive", sans authentification) ---
 // Un seul lien actif à la fois (ligne singleton) : les techniciens, qui n'ont pas de
@@ -119,9 +119,11 @@ export function enregistrerRoutesPlanning(app: Express): void {
       });
       if (!existing) return res.status(404).json({ error: 'Affectation introuvable.' });
       if (existing.interventionId) {
-        const autorisee = await prisma.intervention.findFirst({ where: { id: existing.interventionId, ...getInterventionFilterForUser(req.user!) }, select: { id: true, statut: true } });
+        const autorisee = await prisma.intervention.findFirst({ where: { id: existing.interventionId, ...getInterventionFilterForUser(req.user!) }, select: { id: true, statut: true, chantierId: true } });
         if (!autorisee) return res.status(404).json({ error: 'Affectation introuvable.' });
         if (['TERMINEE', 'ANNULEE'].includes(autorisee.statut)) return res.status(409).json({ error: 'Cette intervention ne peut plus être planifiée.' });
+        // Projection d'une intervention rattachée à une affaire annulée : son déplacement est refusé (décision du 04-12-2026).
+        if (await affaireAnnulee(prisma, autorisee.chantierId)) return res.status(409).json({ error: REFUS_INTERVENTION_AFFAIRE_ANNULEE });
         if (['categorie', 'titre', 'client', 'chantierId', 'typeEventId', 'interventionId'].some(cle => cle in req.body)) {
           return res.status(400).json({ error: 'La projection liée conserve les données de son intervention.' });
         }
@@ -143,7 +145,8 @@ export function enregistrerRoutesPlanning(app: Express): void {
         intervenantIds: existing.intervenants.map((i) => i.id),
         ...req.body,
       };
-      const { error, statut, data, intervenantIds } = await validatePlanningEvent(merged);
+      // Une affectation déjà posée sur une affaire, même annulée depuis, peut y rester (décision du 04-12-2026, option B).
+      const { error, statut, data, intervenantIds } = await validatePlanningEvent(merged, { chantierIdActuel: existing.categorie === 'CHANTIER' ? existing.chantierId : null });
       if (error) return res.status(statut ?? 400).json({ error });
       const event = await transactionVerifiee(async (tx) => {
         if (existing.interventionId) {
@@ -151,6 +154,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
           const autorisee = await tx.intervention.findFirst({ where: { id: existing.interventionId, ...getInterventionFilterForUser(req.user!) }, include: { client: { select: { raisonSociale: true } } } });
           if (!autorisee) throw new Error('INTERVENTION_HORS_PERIMETRE');
           if (['TERMINEE', 'ANNULEE'].includes(autorisee.statut)) throw new Error('INTERVENTION_NON_PLANIFIABLE');
+          if (await affaireAnnulee(tx, autorisee.chantierId, true)) throw new Error('INTERVENTION_AFFAIRE_ANNULEE');
           const projection = await tx.planningEvent.findUnique({ where: { id: existing.id }, select: { interventionId: true } });
           if (projection?.interventionId !== autorisee.id) throw new Error('INTERVENTION_HORS_PERIMETRE');
           // Les champs de source ne proviennent jamais du corps ni de l'ancienne projection.
@@ -172,6 +176,7 @@ export function enregistrerRoutesPlanning(app: Express): void {
     } catch (error) {
       if ((error as Error).message === 'INTERVENTION_HORS_PERIMETRE') return res.status(404).json({ error: 'Affectation introuvable.' });
       if ((error as Error).message === 'INTERVENTION_NON_PLANIFIABLE') return res.status(409).json({ error: 'Cette intervention ne peut plus être planifiée.' });
+      if ((error as Error).message === 'INTERVENTION_AFFAIRE_ANNULEE') return res.status(409).json({ error: REFUS_INTERVENTION_AFFAIRE_ANNULEE });
       res.status(500).json({ error: 'Modification de l’événement impossible.' });
     }
   });

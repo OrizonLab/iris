@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE = 'Lot 6a-4d : envoi du compte rendu d’intervention et du contrat de maintenance par la messagerie';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -202,15 +203,6 @@ if (!TEST_DATABASE_URL) {
       assert.equal(res.headers['content-type'], 'application/pdf');
       const lecteur = new PDFParse({ data: res.body });
       try { return (await lecteur.getText()).text.replace(/\s+/g, ' '); } finally { await lecteur.destroy(); }
-    };
-    // Le verrou tenu par une transaction : attend que la requête lancée s'y bloque.
-    const attendreBlocage = async (pidTenant) => {
-      for (let essai = 0; essai < 1000; essai++) {
-        const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pidTenant}::int = ANY(pg_blocking_pids(pid))`;
-        if (n > 0) return true;
-        await new Promise((resolveAttente) => setTimeout(resolveAttente, 20));
-      }
-      return false;
     };
 
     before(async () => {
@@ -822,28 +814,26 @@ if (!TEST_DATABASE_URL) {
         [cheminCompteRendu(intervention.id), (tx) => tx.$executeRaw`UPDATE "Intervention" SET "statut" = 'ANNULEE' WHERE "id" = ${intervention.id}`, INTERVENTION_ANNULEE],
         [cheminContrat(contrat.id), (tx) => tx.$executeRaw`UPDATE "ContratMaintenance" SET "statut" = 'ANNULE', "annuleLe" = now(), "annuleParId" = ${secours.id}, "motifAnnulation" = 'TEST annulation concurrente 6a4d' WHERE "id" = ${contrat.id}`, CONTRAT_ANNULE],
       ]) {
-        let liberer;
-        const retenue = new Promise((resolveRetenue) => { liberer = resolveRetenue; });
-        let pidTenant = null;
         const avant = await prisma.envoiDocument.count();
-        const tenant = prisma.$transaction(async (tx) => {
-          [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
-          await tenir(tx);
-          await retenue;
-        }, { timeout: 40_000 });
+        // #505, commentaire 2, et #758 N6 (lot « Tests instables et tests de suivi », C2 et C3) : le pid n'est publié qu'une
+        // fois la ligne mise à jour, donc verrouillée (tenirVerrou) ; publié avant, l'envoi pouvait partir avant le verrou.
+        // Une transaction qui échoue avant de publier son pid fait échouer le test avec un message, au lieu d'une attente
+        // sans fin ; l'attente du blocage compte l'arbre de blocage de cette transaction, bornée par une durée, et cesse dès
+        // que l'envoi a répondu.
+        const verrou = await tenirVerrou(prisma, tenir, { contexte: `annulation concurrente (${chemin})` });
         try {
-          while (pidTenant === null) await new Promise((resolveAttente) => setTimeout(resolveAttente, 10));
-          const envoi = envoyer(chemin, 'client@envoi-6a4d.test').then((reponse) => reponse);
-          const bloque = await attendreBlocage(pidTenant);
-          liberer();
-          await tenant;
+          let repondu = false;
+          const envoi = envoyer(chemin, 'client@envoi-6a4d.test').then((reponse) => { repondu = true; return reponse; });
+          const bloque = await attendreArbre(prisma, verrou.pid, { fini: () => repondu });
+          verrou.liberer();
+          await verrou.fin;
           const reponse = await envoi;
           assert.equal(bloque, true, `l’envoi doit attendre le verrou (${chemin})`);
           assert.equal(reponse.status, 409, `${chemin} : ${JSON.stringify(reponse.body)}`);
           assert.equal(reponse.body.error, message);
         } finally {
-          liberer();
-          await tenant.catch(() => undefined);
+          verrou.liberer();
+          await verrou.fin.catch(() => undefined);
         }
         assert.equal(await prisma.envoiDocument.count(), avant, `${chemin} : rien n’est écrit`);
       }
@@ -873,30 +863,28 @@ if (!TEST_DATABASE_URL) {
         assert.equal((await lire(cheminCompteRendu(intervention.id), parCompte(conducteur))).status, 200, 'le conducteur affecté tient l’intervention');
       }
       for (const [intervention, retirer, attendu] of [[retiree, true, 404], [gardee, false, 201]]) {
-        let liberer;
-        const retenue = new Promise((resolveRetenue) => { liberer = resolveRetenue; });
-        let pidTenant = null;
         const avant = await prisma.envoiDocument.count();
-        // Le pid n'est connu qu'une fois le verrou pris et le retrait fait : l'envoi part ensuite.
-        const tenant = prisma.$transaction(async (tx) => {
+        // Le pid n'est connu qu'une fois le verrou pris et le retrait fait : l'envoi part ensuite. #758 N6 (lot « Tests
+        // instables et tests de suivi », C3) : une transaction qui échoue avant de publier son pid fait échouer le test avec
+        // un message (tenirVerrou), au lieu de la boucle sans fin d'avant ; l'attente du blocage compte l'arbre de blocage de
+        // cette transaction, bornée par une durée, et cesse dès que l'envoi a répondu.
+        const verrou = await tenirVerrou(prisma, async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${intervention.id} FOR UPDATE`;
           if (retirer) await tx.$executeRaw`DELETE FROM "InterventionAffectation" WHERE "interventionId" = ${intervention.id}`;
-          [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
-          await retenue;
-        }, { timeout: 40_000 });
+        }, { contexte: `retrait concurrent de l’affectation (${intervention.titre})` });
         try {
-          while (pidTenant === null) await new Promise((resolveAttente) => setTimeout(resolveAttente, 10));
-          const envoi = envoyer(cheminCompteRendu(intervention.id), 'client@envoi-6a4d.test', parCompte(conducteur)).then((reponse) => reponse);
-          const bloque = await attendreBlocage(pidTenant);
-          liberer();
-          await tenant;
+          let repondu = false;
+          const envoi = envoyer(cheminCompteRendu(intervention.id), 'client@envoi-6a4d.test', parCompte(conducteur)).then((reponse) => { repondu = true; return reponse; });
+          const bloque = await attendreArbre(prisma, verrou.pid, { fini: () => repondu });
+          verrou.liberer();
+          await verrou.fin;
           const reponse = await envoi;
           assert.equal(bloque, true, `l’envoi doit attendre le verrou (${intervention.titre})`);
           assert.equal(reponse.status, attendu, `${intervention.titre} : ${JSON.stringify(reponse.body)}`);
           if (attendu === 404) assert.equal(reponse.body.error, 'Intervention introuvable.');
         } finally {
-          liberer();
-          await tenant.catch(() => undefined);
+          verrou.liberer();
+          await verrou.fin.catch(() => undefined);
         }
         assert.equal(await prisma.envoiDocument.count(), avant + (attendu === 201 ? 1 : 0), `${intervention.titre} : journal`);
       }
