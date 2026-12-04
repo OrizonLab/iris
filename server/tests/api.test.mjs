@@ -13783,7 +13783,7 @@ if (!TEST_DATABASE_URL) {
         }
         return false;
       };
-      const tenirVerrou = (chantierId, verrou, puis) => {
+      const tenirLigneChantier = (chantierId, verrou, puis) => {
         let liberer, pret;
         const attente = new Promise(resolve => { liberer = resolve; });
         const verrouPris = new Promise(resolve => { pret = resolve; });
@@ -13799,7 +13799,7 @@ if (!TEST_DATABASE_URL) {
       // 1. Un changement de client en cours (ligne verrouillée) : la création d'intervention pour
       //    l'ancien client attend sa fin, puis est refusée, faute de chantier lié à ce client.
       const premier = await prisma.chantier.create({ data: { nom: 'TEST Course création attend', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const changement = tenirVerrou(premier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: premier.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
+      const changement = tenirLigneChantier(premier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: premier.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
       await changement.verrouPris;
       let creation;
       try {
@@ -13817,7 +13817,7 @@ if (!TEST_DATABASE_URL) {
       //    fin, voit l'intervention et refuse, sans rien tracer.
       //    (Le verrou tenu est celui que prend la création : FOR SHARE.)
       const second = await prisma.chantier.create({ data: { nom: 'TEST Course changement attend', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const creationEnCours = tenirVerrou(second.id, 'FOR SHARE', tx => tx.intervention.create({ data: { reference: `TEST-COURSE-${Date.now()}`, titre: 'TEST Course SAV créé', clientId: ancien.id, chantierId: second.id } }));
+      const creationEnCours = tenirLigneChantier(second.id, 'FOR SHARE', tx => tx.intervention.create({ data: { reference: `TEST-COURSE-${Date.now()}`, titre: 'TEST Course SAV créé', clientId: ancien.id, chantierId: second.id } }));
       await creationEnCours.verrouPris;
       let modification;
       try {
@@ -13835,7 +13835,7 @@ if (!TEST_DATABASE_URL) {
       // 3. Le même changement fait deux fois en même temps : le second attend le premier, ne trouve
       //    plus rien à changer, et ne réécrit ni le libellé ni le journal.
       const troisiemeChantier = await prisma.chantier.create({ data: { nom: 'TEST Course changement en double', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const premierChangement = tenirVerrou(troisiemeChantier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: troisiemeChantier.id }, data: { clientId: nouveau.id, client: 'TEST Course libellé du premier changement' } }));
+      const premierChangement = tenirLigneChantier(troisiemeChantier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: troisiemeChantier.id }, data: { clientId: nouveau.id, client: 'TEST Course libellé du premier changement' } }));
       await premierChangement.verrouPris;
       let doublon;
       try {
@@ -13853,7 +13853,7 @@ if (!TEST_DATABASE_URL) {
       // 4. Une facture d'affaire créée pendant un changement de client attend sa fin, puis est
       //    refusée pour l'ancien client : l'affaire n'est plus la sienne.
       const quatrieme = await prisma.chantier.create({ data: { nom: 'TEST Course facture attend', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const changementAvantFacture = tenirVerrou(quatrieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: quatrieme.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
+      const changementAvantFacture = tenirLigneChantier(quatrieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: quatrieme.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
       await changementAvantFacture.verrouPris;
       let facturation;
       try {
@@ -13870,7 +13870,7 @@ if (!TEST_DATABASE_URL) {
       // 5. Une annulation de l'affaire enregistrée pendant le changement : relue sous verrou, elle
       //    fait refuser le changement, sans trace.
       const cinquieme = await prisma.chantier.create({ data: { nom: 'TEST Course annulation', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const annulation = tenirVerrou(cinquieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: cinquieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
+      const annulation = tenirLigneChantier(cinquieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: cinquieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
       await annulation.verrouPris;
       let pendantAnnulation;
       try {
@@ -13890,7 +13890,7 @@ if (!TEST_DATABASE_URL) {
       //    création d'une intervention ou d'une facture d'affaire l'attend, puis est refusée.
       for (const creation of ['intervention', 'facture']) {
         const sixieme = await prisma.chantier.create({ data: { nom: `TEST Course ${creation} pendant annulation`, client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-        const annulationEnCours = tenirVerrou(sixieme.id, 'FOR NO KEY UPDATE', tx => tx.chantier.update({ where: { id: sixieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
+        const annulationEnCours = tenirLigneChantier(sixieme.id, 'FOR NO KEY UPDATE', tx => tx.chantier.update({ where: { id: sixieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
         await annulationEnCours.verrouPris;
         let pendant;
         try {
@@ -15837,6 +15837,7 @@ if (!TEST_DATABASE_URL) {
           IF NEW."titre" = 'Maintenance préventive — TEST Génération verrou tenu' THEN PERFORM pg_advisory_xact_lock(${CLE}); END IF;
           RETURN NEW;
         END; $$ LANGUAGE plpgsql`);
+      await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS "A_test_retenir_generation" ON "Intervention"');
       await prisma.$executeRawUnsafe('CREATE TRIGGER "A_test_retenir_generation" BEFORE INSERT ON "Intervention" FOR EACH ROW EXECUTE FUNCTION test_retenir_generation()');
       let liberer, pret;
       const attente = new Promise((resolve) => { liberer = resolve; });
@@ -15865,11 +15866,14 @@ if (!TEST_DATABASE_URL) {
         );
       } finally {
         liberer();
-        await retenue;
+        // L'échec de la transaction qui tient le verrou consultatif ne doit ni masquer le message d'attendrePublication, ni
+        // laisser le déclencheur en base : il est relevé après le nettoyage (N1 de l'audit des droits de #761).
+        await retenue.catch(() => undefined);
         if (passage) await passage;
         await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS "A_test_retenir_generation" ON "Intervention"');
         await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_retenir_generation()');
       }
+      await retenue;
       const res = await passage;
       assert.equal(res.status, 201, JSON.stringify(res.body));
       assert.equal((await visites(contrat.id)).length, 1);
@@ -19065,6 +19069,9 @@ if (!TEST_DATABASE_URL) {
         try {
           const reponse = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
           assert.equal(reponse.status, 500, JSON.stringify(reponse.body));
+          // Proposition d'audit (T1 de l'audit des droits de #761) : le message de l'exception levée en base (« refus de test du
+          // passage à envoyé ») ne sort pas ; la réponse est le message générique des devis.
+          assert.deepEqual(reponse.body, { error: 'Opération devis impossible.' });
           assert.equal(await prisma.envoiDocument.count({ where: { devisId: devis.id } }), 0, 'aucun envoi noté pour ce devis');
           assert.equal(await prisma.envoiDocument.count(), envoisAvant, 'aucun envoi noté au journal');
           assert.equal(await statutEnBase(devis.id), 'BROUILLON');
@@ -19072,6 +19079,41 @@ if (!TEST_DATABASE_URL) {
           erreur.mock.restore();
           await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_refus_passage_envoye ON "Devis"');
           await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_refus_passage_envoye()');
+        }
+        const temoin = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
+        assert.equal(temoin.status, 201, JSON.stringify(temoin.body));
+        assert.equal(temoin.body.statutDevis, 'ENVOYE');
+        assert.equal(await statutEnBase(devis.id), 'ENVOYE');
+        assert.deepEqual((await prisma.envoiDocument.findMany({ where: { devisId: devis.id } })).map((ligne) => ligne.id), [temoin.body.envoi.id]);
+      });
+
+      // Complément de #316 T1 (audit des montants de #761, T1 : lecture symétrique non séparée). Le test précédent fait échouer
+      // le passage à « envoyé » ; celui-ci fait échouer la ligne du journal. Un déclencheur de test, posé sur les seuls envois de
+      // ce devis et retiré dans le `finally`, refuse l'insertion de la ligne : l'envoi échoue (500), aucune ligne n'est notée et
+      // le devis reste brouillon. Lecture écartée (mutant M10 de l'audit) : le statut écrit avant l'envoi, dans sa propre
+      // transaction validée, laisserait le devis « envoyé » sans envoi noté. Témoin : le déclencheur retiré, le même envoi passe
+      // le devis « envoyé » et note une seule ligne. Rejouable après une interruption (fonction remplacée, déclencheur supprimé
+      // s'il existe, avant d'être posé).
+      test('le statut et l’envoi s’écrivent ensemble : si la ligne du journal échoue, le devis reste brouillon', async () => {
+        const client = await creerClient(`TEST Client envoi atomique journal ${Date.now()}`);
+        const devis = await creerDevis(client.id, 'TEST Envoi atomique, journal refusé');
+        assert.equal(await statutEnBase(devis.id), 'BROUILLON');
+        const envoisAvant = await prisma.envoiDocument.count();
+        await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION test_refus_ligne_envoi() RETURNS trigger AS $$
+          BEGIN IF NEW."devisId" = '${devis.id}' THEN RAISE EXCEPTION 'refus de test de la ligne du journal des envois'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
+        await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_refus_ligne_envoi ON "EnvoiDocument"');
+        await prisma.$executeRawUnsafe('CREATE TRIGGER test_refus_ligne_envoi BEFORE INSERT ON "EnvoiDocument" FOR EACH ROW EXECUTE FUNCTION test_refus_ligne_envoi()');
+        const erreur = mock.method(console, 'error', () => {});
+        try {
+          const reponse = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
+          assert.equal(reponse.status, 500, JSON.stringify(reponse.body));
+          assert.equal(await statutEnBase(devis.id), 'BROUILLON', 'le devis reste brouillon');
+          assert.equal(await prisma.envoiDocument.count({ where: { devisId: devis.id } }), 0, 'aucun envoi noté pour ce devis');
+          assert.equal(await prisma.envoiDocument.count(), envoisAvant, 'aucun envoi noté au journal');
+        } finally {
+          erreur.mock.restore();
+          await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_refus_ligne_envoi ON "EnvoiDocument"');
+          await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_refus_ligne_envoi()');
         }
         const temoin = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
         assert.equal(temoin.status, 201, JSON.stringify(temoin.body));
@@ -33104,10 +33146,6 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
-    // --- C3 : avoir partiel, un refus propre à chaque statut ---
-
-    // Lectures écartées : « Seule une facture émise ou réglée peut recevoir un avoir partiel. » pour un avoir, un brouillon ou une
-    // facture annulée (état d'avant le lot). Témoins : la facture émise et la facture réglée reçoivent l'avoir partiel.
     // #733, T2 (note N1 de l'audit des montants de #732 ; versé par le lot « Tests instables et tests de suivi » ; numérotation des
     // avoirs, règle 2 de la méthode) : garde « réglée sans avoir partiel ni règlement » de l'annulation, placée après le refus du
     // règlement reçu, avant l'identité et la séquence des avoirs. Cet état, que les gardes en base interdisent (une facture ne passe
@@ -33155,6 +33193,10 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([annulee.statut, annulee.avoir.type, annulee.avoir.estAvoirAnnulation, annulee.avoir.totalTtc], ['ANNULEE', 'AVOIR', true, 120]);
     });
 
+    // --- C3 : avoir partiel, un refus propre à chaque statut ---
+
+    // Lectures écartées : « Seule une facture émise ou réglée peut recevoir un avoir partiel. » pour un avoir, un brouillon ou une
+    // facture annulée (état d'avant le lot). Témoins : la facture émise et la facture réglée reçoivent l'avoir partiel.
     test('avoir partiel : sur un avoir partiel, un avoir total, un brouillon et une facture annulée, un refus propre à chacun, pour l’administration et pour l’assistante technique sur les pièces de son poste ; rien d’écrit ; la facture émise et la facture réglée le reçoivent', async () => {
       const LIGNES = [ligne('créditable', 1, 100, 20)];
       for (const [qui, auth] of [['administration', jeton('admin')], ['assistante technique', jeton('assistante')]]) {
@@ -33285,11 +33327,16 @@ if (!TEST_DATABASE_URL) {
       const devisAutre = await devisSigne('devis de l’affaire d’un autre client', autreClient);
       const affaireAutre = await convertir(devisAutre.id, { cible: 'CHANTIER' });
       await prisma.intervention.update({ where: { id: intervention.id }, data: { chantierId: affaireAutre.id } });
-      for (const [quoi, auth] of [['super administrateur', sa], ['administrateur', jeton('admin')], ['directeur', jeton('directeur')]]) {
-        const lu = await trace(facture.id, auth);
-        assert.deepEqual(Object.keys(lu).sort(), CLES_TRACE, quoi);
-        assert.equal(lu.facture.intervention.chantierId, affaireAutre.id, quoi);
-        assert.deepEqual([lu.facture.chantier, lu.devis, lu.devisAmbigu, lu.interventionsLiees], [null, null, false, []], quoi);
+      try {
+        for (const [quoi, auth] of [['super administrateur', sa], ['administrateur', jeton('admin')], ['directeur', jeton('directeur')]]) {
+          const lu = await trace(facture.id, auth);
+          assert.deepEqual(Object.keys(lu).sort(), CLES_TRACE, quoi);
+          assert.equal(lu.facture.intervention.chantierId, affaireAutre.id, quoi);
+          assert.deepEqual([lu.facture.chantier, lu.devis, lu.devisAmbigu, lu.interventionsLiees], [null, null, false, []], quoi);
+        }
+      } finally {
+        // État théorique retiré (N3 de l'audit des droits de #761) : l'intervention retrouve son état de conversion, sans affaire.
+        await prisma.intervention.update({ where: { id: intervention.id }, data: { chantierId: null } });
       }
     });
 

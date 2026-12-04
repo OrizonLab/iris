@@ -93,17 +93,26 @@ export async function tenirVerrou(prisma, travail, { timeout = ECHEANCE_VERROU_M
   const retenue = new Promise((resoudre) => { liberer = resoudre; });
   let publier;
   const publiee = new Promise((resoudre) => { publier = resoudre; });
+  // Pid de la session, lu avant le travail pour la seule annulation ci-dessous : le signal reste la publication, après le
+  // verrou (C2, ii).
+  let pidSession = null;
+  let terminee = false;
   const fin = prisma.$transaction(async (tx) => {
+    [{ pid: pidSession }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
     const valeur = await travail(tx);
-    const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
-    publier({ pid, valeur });
+    publier({ pid: pidSession, valeur });
     await retenue;
   }, { timeout });
+  fin.then(() => { terminee = true; }, () => { terminee = true; });
   try {
     const { pid, valeur } = await attendrePublication(publiee, fin, { echeanceMs, contexte });
     return { pid, valeur, liberer, fin };
   } catch (erreur) {
     liberer();
+    // Échéance : une transaction retenue par un autre verrou avant de publier ne se termine qu'avec lui (le délai de Prisma
+    // n'annule pas la requête en cours) ; sa requête est annulée, pour que le test échoue avec le message d'attendrePublication
+    // au lieu de rester suspendu (N4 de l'audit des droits de #761).
+    if (!terminee && pidSession !== null) await prisma.$queryRaw`SELECT pg_cancel_backend(${pidSession}::int)`.catch(() => undefined);
     await fin.catch(() => undefined);
     throw erreur;
   }
