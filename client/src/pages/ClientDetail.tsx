@@ -87,13 +87,16 @@ export default function ClientDetail() {
   const changerActivation = async (actif: boolean) => {
     if (!actif && !window.confirm(`Désactiver la fiche de ${client?.raisonSociale ?? 'ce client'} ? Il ne recevra plus de devis et ses devis ne pourront plus être signés, envoyés ni passés en chantier, tant que la fiche n’est pas réactivée.`)) return;
     setError('');
+    let refus = '';
     try {
       const res = actif
         ? await apiFetch(`/clients/${id}`, { method: 'PUT', body: JSON.stringify({ actif: true }) })
         : await apiFetch(`/clients/${id}`, { method: 'DELETE' });
-      if (!res.ok) setError(await messageRefus(res, actif ? 'Réactivation impossible.' : 'Désactivation impossible.'));
-    } catch (e) { setError(e instanceof Error ? e.message : 'Impossible de joindre le serveur.'); }
+      if (!res.ok) refus = await messageRefus(res, actif ? 'Réactivation impossible.' : 'Désactivation impossible.');
+    } catch (e) { refus = e instanceof Error ? e.message : 'Impossible de joindre le serveur.'; }
+    // La fiche est relue dans tous les cas ; load() efface le message en commençant : le refus s'affiche après la relecture.
     await load();
+    if (refus) setError(refus);
   };
   if (error && !client) return <div><Link to="/clients">← Clients</Link><p className="mt-4 text-red-600">{error}</p></div>;
   if (!client) return <p className="text-gray-500">Chargement…</p>;

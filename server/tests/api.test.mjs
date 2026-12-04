@@ -9999,6 +9999,17 @@ if (!TEST_DATABASE_URL) {
       // Ordre des refus : une intervention annulée garde son propre refus, qui passe avant celui de l'affaire.
       const refusStatut = await placer(annuleeAussi.id, auth, '2098-05-20');
       assert.deepEqual([refusStatut.status, refusStatut.body], [409, { error: 'Cette intervention ne peut plus être planifiée.' }]);
+      // Ordre des refus (audit des droits de #764) : le refus de l'affaire, contrôlé avant la transaction, passe avant ceux de la
+      // saisie : un placement sans technicien au PUT, un champ de source au PATCH de la projection ; rien n'est écrit.
+      for (const [quoi, appel, id] of [
+        ['placement sans technicien', () => placer(aPlacer.id, auth, '2098-05-20', []), aPlacer.id],
+        ['projection, champ de source', () => deplacer(projection.id, auth, { titre: 'TEST titre refusé' }), placee.id],
+      ]) {
+        const avant = await etat(id);
+        const refus = await appel();
+        assert.deepEqual([refus.status, refus.body], [409, REFUS], `ordre des refus, ${quoi} : ${JSON.stringify(refus.body)}`);
+        assert.equal(await etat(id), avant, `ordre des refus, ${quoi} : rien d’écrit`);
+      }
       // Le périmètre passe avant le refus : le conducteur titulaire, qui a perdu l'affaire avec son annulation, reçoit 404.
       for (const [quoi, appel, id, attendu] of [
         ['premier placement', () => placer(aPlacer.id, enTeteDe(conducteur), '2098-05-20'), aPlacer.id, { error: 'Intervention introuvable.' }],

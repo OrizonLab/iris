@@ -31,7 +31,8 @@ export default function Clients() {
   const [erreurCreation, setErreurCreation] = useState('');
   // Clients désactivés (#747 ; décision de Nelson du 04-12-2026 : il faut réactiver un client avant de passer son devis en
   // chantier) : la liste ne rend que les clients actifs ; ce filtre, montré aux seuls comptes qui gèrent les clients
-  // (le serveur ferme les fiches désactivées aux autres), rend leurs fiches atteignables pour les réactiver.
+  // (choix d'affichage : le serveur ne ferme les fiches désactivées qu'au technicien, les autres porteurs de clients:read
+  // les lisent encore, passation, section 4), rend leurs fiches atteignables pour les réactiver.
   const [desactives, setDesactives] = useState(false);
   const desactivesLus = useRef(false);
 
