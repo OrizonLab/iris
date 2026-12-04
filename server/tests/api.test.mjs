@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import test, { after, afterEach, before, describe, mock } from 'node:test';
 import { PDFParse } from 'pdf-parse';
+import { attendreArbre, attendrePublication, ECHEANCE_VERROU_MS, arbreDeBlocage, tenirVerrou } from './aides/verrous.mjs';
 
 // Fige l'horloge du processus (Date seulement : ni les minuteries ni la base) au dernier 21 h UTC
 // passé : Wallis y est déjà au lendemain, si bien que le jour de la société diffère toujours de
@@ -7301,21 +7302,14 @@ if (!TEST_DATABASE_URL) {
     // #219 : suppressions concurrentes d'un compte et de sa fiche. Aides communes : attentes de verrou
     // de cette base (ligne ou consultatif), transaction de test tenue jusqu'à son relâchement, et
     // entrées du journal d'un compte.
-    const attentesVerrou = async () => (await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock'`)[0].n;
-    const attendreAttentesVerrou = async (nombre) => {
-      for (let tour = 0; tour < 150; tour += 1) {
-        if (await attentesVerrou() >= nombre) return true;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      return false;
-    };
+    // #291, point 1 (lot « Tests instables et tests de suivi », C2) : l'attente compte les requêtes que bloque la
+    // transaction de test, directement ou derrière une autre requête en attente du même verrou (son arbre de blocage), et
+    // non toute session de la base qui attend un verrou (une autre suite, un outil d'administration) ; elle est bornée par
+    // une durée. La transaction de test publie son pid une fois son travail fait (verrou pris, écritures faites).
+    const attendreAttentesVerrou = (pid, nombre) => attendreArbre(prisma, pid, { auMoins: nombre });
     const tenirTransaction = async (travail) => {
-      let liberer, pret;
-      const attente = new Promise((resolve) => { liberer = resolve; });
-      const tenu = new Promise((resolve) => { pret = resolve; });
-      const fin = prisma.$transaction(async (tx) => { await travail(tx); pret(); await attente; }, { timeout: 20000 });
-      await tenu;
-      return async () => { liberer(); await fin; };
+      const { pid, liberer, fin } = await tenirVerrou(prisma, travail, { contexte: 'transaction de test qui tient le compte' });
+      return { pid, relacher: async () => { liberer(); await fin; } };
     };
     const journalCompte = (cibleId, action) => prisma.journalAdministration.findMany({ where: { cibleId, action }, orderBy: { createdAt: 'asc' } });
     const ficheDeliee = (fiche) => `fiche intervenant « ${fiche.nom} » (${fiche.id}) déliée`;
@@ -7329,16 +7323,16 @@ if (!TEST_DATABASE_URL) {
     test('la suppression d’un compte et celle de sa fiche, reliée au même moment, ne s’interbloquent pas', async () => {
       const compte = await prisma.user.create({ data: { email: 'pilote3.interblocage@iris.test', name: 'TEST Pilote3 interblocage', role: 'TECHNICIEN' } });
       const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Pilote3 interblocage', role: 'Technicien', tauxHoraireCharge: 40 } });
-      const relacher = await tenirTransaction(async (tx) => {
+      const { pid, relacher } = await tenirTransaction(async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR UPDATE`;
         await tx.intervenant.update({ where: { id: fiche.id }, data: { userId: compte.id } });
       });
       let suppressionCompte, suppressionFiche;
       try {
         suppressionCompte = request(app).delete(`/api/users/${compte.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(1), true, 'la suppression du compte attend le compte');
+        assert.equal(await attendreAttentesVerrou(pid, 1), true, 'la suppression du compte attend le compte');
         suppressionFiche = request(app).delete(`/api/intervenants/${fiche.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(2), true, 'la suppression de la fiche attend la fiche');
+        assert.equal(await attendreAttentesVerrou(pid, 2), true, 'la suppression de la fiche attend la fiche');
       } finally {
         await relacher();
       }
@@ -7371,14 +7365,14 @@ if (!TEST_DATABASE_URL) {
     test('la suppression d’un compte refuse, sans l’attendre, la fiche reliée entre-temps et tenue par sa suppression', async () => {
       const compte = await prisma.user.create({ data: { email: 'pilote3.interblocage.refus@iris.test', name: 'TEST Pilote3 interblocage refus', role: 'TECHNICIEN' } });
       const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Pilote3 interblocage refus', role: 'Technicien', tauxHoraireCharge: 40 } });
-      const relacher = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
+      const { pid, relacher } = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
       let suppressionCompte, suppressionFiche;
       try {
         suppressionCompte = request(app).delete(`/api/users/${compte.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(1), true, 'la suppression du compte attend le compte');
+        assert.equal(await attendreAttentesVerrou(pid, 1), true, 'la suppression du compte attend le compte');
         await prisma.intervenant.update({ where: { id: fiche.id }, data: { userId: compte.id } });
         suppressionFiche = request(app).delete(`/api/intervenants/${fiche.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(2), true, 'la suppression de la fiche, qui la tient, attend le compte');
+        assert.equal(await attendreAttentesVerrou(pid, 2), true, 'la suppression de la fiche, qui la tient, attend le compte');
       } finally {
         await relacher();
       }
@@ -7404,13 +7398,13 @@ if (!TEST_DATABASE_URL) {
     test('une fiche reliée dès le départ, dont la suppression attend celle du compte, est déliée sans refus', async () => {
       const compte = await prisma.user.create({ data: { email: 'pilote3.interblocage.reliee@iris.test', name: 'TEST Pilote3 interblocage reliée', role: 'TECHNICIEN' } });
       const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Pilote3 interblocage reliée', role: 'Technicien', tauxHoraireCharge: 40, userId: compte.id } });
-      const relacher = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
+      const { pid, relacher } = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
       let suppressionCompte, suppressionFiche;
       try {
         suppressionCompte = request(app).delete(`/api/users/${compte.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(1), true, 'la suppression du compte, qui tient la fiche, attend le compte');
+        assert.equal(await attendreAttentesVerrou(pid, 1), true, 'la suppression du compte, qui tient la fiche, attend le compte');
         suppressionFiche = request(app).delete(`/api/intervenants/${fiche.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(2), true, 'la suppression de la fiche attend la fiche');
+        assert.equal(await attendreAttentesVerrou(pid, 2), true, 'la suppression de la fiche attend la fiche');
       } finally {
         await relacher();
       }
@@ -7433,13 +7427,13 @@ if (!TEST_DATABASE_URL) {
       const supprime = await prisma.user.create({ data: { id: `ffffffff${suffixe}`, email: 'pilote3.interblocage.responsable@iris.test', name: 'TEST Pilote3 interblocage responsable', role: 'TECHNICIEN' } });
       const collaborateur = await prisma.user.create({ data: { id: `00000000${suffixe}`, email: 'pilote3.interblocage.collaborateur@iris.test', name: 'TEST Pilote3 interblocage collaborateur', role: 'TECHNICIEN', responsableHierarchiqueId: supprime.id } });
       const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Pilote3 interblocage collaborateur', role: 'Technicien', tauxHoraireCharge: 40, userId: collaborateur.id } });
-      const relacher = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${supprime.id} FOR SHARE`);
+      const { pid, relacher } = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${supprime.id} FOR SHARE`);
       let suppression, liaison;
       try {
         suppression = request(app).delete(`/api/users/${supprime.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(1), true, 'la suppression attend le compte');
+        assert.equal(await attendreAttentesVerrou(pid, 1), true, 'la suppression attend le compte');
         liaison = request(app).put(`/api/intervenants/${fiche.id}/compte`).set(admin).send({ userId: supprime.id }).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(2), true, 'la liaison attend');
+        assert.equal(await attendreAttentesVerrou(pid, 2), true, 'la liaison attend');
       } finally {
         await relacher();
       }
@@ -7457,13 +7451,13 @@ if (!TEST_DATABASE_URL) {
     test('la liaison attend le verrou des retraits avant de prendre la fiche : aucun interblocage avec la suppression du compte', async () => {
       const compte = await prisma.user.create({ data: { email: 'pilote3.interblocage.ordre@iris.test', name: 'TEST Pilote3 interblocage ordre', role: 'TECHNICIEN' } });
       const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Pilote3 interblocage ordre', role: 'Technicien', tauxHoraireCharge: 40, userId: compte.id } });
-      const relacher = await tenirTransaction((tx) => tx.$queryRaw`SELECT pg_advisory_xact_lock(814091)::text AS verrou`);
+      const { pid, relacher } = await tenirTransaction((tx) => tx.$queryRaw`SELECT pg_advisory_xact_lock(814091)::text AS verrou`);
       let suppression, deliaison;
       try {
         suppression = request(app).delete(`/api/users/${compte.id}`).set(admin).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(1), true, 'la suppression attend le verrou des retraits');
+        assert.equal(await attendreAttentesVerrou(pid, 1), true, 'la suppression attend le verrou des retraits');
         deliaison = request(app).put(`/api/intervenants/${fiche.id}/compte`).set(admin).send({ userId: null }).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(2), true, 'la liaison attend le verrou des retraits');
+        assert.equal(await attendreAttentesVerrou(pid, 2), true, 'la liaison attend le verrou des retraits');
       } finally {
         await relacher();
       }
@@ -7479,11 +7473,11 @@ if (!TEST_DATABASE_URL) {
     test('une promotion super administrateur refuse la fiche reliée pendant qu’elle attendait le compte', async () => {
       const compte = await prisma.user.create({ data: { email: 'pilote3.interblocage.promotion@iris.test', name: 'TEST Pilote3 interblocage promotion', role: 'TECHNICIEN' } });
       const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Pilote3 interblocage promotion', role: 'Technicien', tauxHoraireCharge: 40 } });
-      const relacher = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
+      const { pid, relacher } = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
       let promotion;
       try {
         promotion = request(app).patch(`/api/users/${compte.id}/role`).set(admin).send({ role: 'SUPERADMIN' }).then((reponse) => reponse);
-        assert.equal(await attendreAttentesVerrou(1), true, 'la promotion attend le compte');
+        assert.equal(await attendreAttentesVerrou(pid, 1), true, 'la promotion attend le compte');
         await prisma.intervenant.update({ where: { id: fiche.id }, data: { userId: compte.id } });
       } finally {
         await relacher();
@@ -7534,10 +7528,10 @@ if (!TEST_DATABASE_URL) {
       process.env.SUPERADMIN_EMAILS = `${emails},${compte.email}`;
       try {
         let demarrage;
-        const relacher = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
+        const { pid, relacher } = await tenirTransaction((tx) => tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${compte.id} FOR SHARE`);
         try {
           demarrage = ensureSuperAdmins().then(() => null, (erreur) => erreur);
-          assert.equal(await attendreAttentesVerrou(1), true, 'la promotion attend le compte');
+          assert.equal(await attendreAttentesVerrou(pid, 1), true, 'la promotion attend le compte');
           await prisma.intervenant.update({ where: { id: fiche.id }, data: { userId: compte.id } });
         } finally {
           await relacher();
@@ -7778,11 +7772,12 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await titulaire(admin, comptes.conducteurB.id)).status, 200);
       assert.equal((await request(app).patch(`/api/chantiers/${chantier.id}`).set(admin).send({ nom: `${chantier.nom} renommé` })).status, 200);
       assert.equal((await journal(chantier.id)).length, 1);
-      // Le titulaire confie lui-même son chantier : il est l'auteur de l'entrée.
+      // Le titulaire confie lui-même son chantier : il est l'auteur de l'entrée, identifiant et nom (#291, point 3 : le nom
+      // n'était pas vérifié ; un mutant qui le vide pour un compte non administrateur passait).
       assert.equal((await titulaire(jeton(comptes.conducteurB), comptes.conducteurA.id)).status, 200);
       entrees = await journal(chantier.id);
       assert.equal(entrees.length, 2);
-      assert.equal(entrees[1].auteurId, comptes.conducteurB.id);
+      assert.deepEqual([entrees[1].auteurId, entrees[1].auteurNom], [comptes.conducteurB.id, 'TEST 181 conducteurB']);
       assert.deepEqual(entrees[1].apres, { responsableId: comptes.conducteurA.id, nom: 'TEST 181 conducteurA' });
 
       // Commercial : réattribution par le titulaire, puis à l'identique.
@@ -7881,19 +7876,20 @@ if (!TEST_DATABASE_URL) {
     // Une transaction de test tient la ligne du chantier : la requête part, attend le verrou, puis la
     // transaction change le champ directement en base et valide. La requête doit comparer et journaliser
     // l'état validé, relu sous verrou, et non celui qu'elle a lu avant sa transaction.
+    // #291, point 2 (lot « Tests instables et tests de suivi », C2) : seule compte une requête que bloque cette transaction
+    // (son arbre de blocage), et non une session quelconque de la base, et dont le texte prend la ligne du chantier en
+    // `FOR UPDATE` ou en `FOR NO KEY UPDATE`, verrous suffisants ici : `FOR SHARE` (mutant U5) reste écarté, `FOR NO KEY
+    // UPDATE` (U4) n'est plus refusé à tort. Attente bornée par une durée.
     const sousVerrouTiers = async (chantierId, lancer, changer) => {
       let reponse;
       await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "Chantier" WHERE "id" = ${chantierId} FOR UPDATE`;
+        const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
         reponse = lancer().then((r) => r);
-        let attente = false;
-        for (let tour = 0; tour < 150 && !attente; tour += 1) {
-          attente = (await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"Chantier"%FOR UPDATE%'`)[0].n > 0;
-          if (!attente) await new Promise((r) => setTimeout(r, 20));
-        }
+        const attente = await attendreArbre(prisma, pid, { requete: '"Chantier".*FOR (NO KEY )?UPDATE' });
         assert.equal(attente, true, 'la requête attend la ligne du chantier');
         await tx.chantier.update({ where: { id: chantierId }, data: changer });
-      }, { timeout: 20000 });
+      }, { timeout: ECHEANCE_VERROU_MS + 10_000 });
       return reponse;
     };
 
@@ -8812,23 +8808,16 @@ if (!TEST_DATABASE_URL) {
     };
     const statutSav = (id, jeton, corps) => request(app).patch(`/api/interventions/${id}/statut`).set('Authorization', `Bearer ${jeton}`).send(corps);
     const signerSav = (rapportId, jeton, corps) => request(app).post(`/api/interventions/rapports/${rapportId}/signature`).set('Authorization', `Bearer ${jeton}`).send(corps);
-    const attentesVerrouSav = async () => (await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock'`)[0].n;
-    const attendreVerrouSav = async () => {
-      for (let tour = 0; tour < 250; tour += 1) {
-        if (await attentesVerrouSav() >= 1) return true;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      return false;
-    };
+    // #291, point 1 (lot « Tests instables et tests de suivi », C2) : les attentes comptées sont celles que bloque la
+    // transaction de test (son arbre de blocage, qui compte aussi une seconde requête en file derrière la première), et non
+    // toute session de la base qui attend un verrou ; bornées par une durée.
+    const attentesVerrouSav = (pid) => arbreDeBlocage(prisma, pid);
+    const attendreVerrouSav = (pid, nombre = 1) => attendreArbre(prisma, pid, { auMoins: nombre });
     // Transaction de test tenue jusqu'à son relâchement : elle joue une clôture ou une signature en
-    // cours pendant que l'API attend le verrou de l'intervention.
+    // cours pendant que l'API attend le verrou de l'intervention. Elle publie son pid une fois son travail fait.
     const tenirTransactionSav = async (travail) => {
-      let liberer, pret;
-      const attente = new Promise((resolve) => { liberer = resolve; });
-      const tenu = new Promise((resolve) => { pret = resolve; });
-      const fin = prisma.$transaction(async (tx) => { await travail(tx); pret(); await attente; }, { timeout: 20000 });
-      await tenu;
-      return async () => { liberer(); await fin; };
+      const { pid, liberer, fin } = await tenirVerrou(prisma, travail, { contexte: 'transaction de test qui tient l’intervention' });
+      return { pid, relacher: async () => { liberer(); await fin; } };
     };
 
     test('compte rendu : clé d’envoi obligatoire, envoi répété relu sans second compte rendu, ajout pendant l’intervention en cours, journalisé', async () => {
@@ -9077,13 +9066,13 @@ if (!TEST_DATABASE_URL) {
     test('une clôture en cours fait attendre puis refuser un compte rendu ; une signature en cours est comptée par la clôture', async () => {
       const premier = await dossierEnCours('sav.verrou.cloture@iris.test', 'SAV verrou clôture');
       assert.equal((await ajouterCompteRendu(premier.id, premier.technicien.jeton, 'TEST Compte rendu avant clôture.')).status, 201);
-      const relacherCloture = await tenirTransactionSav(async (tx) => {
+      const { pid: pidCloture, relacher: relacherCloture } = await tenirTransactionSav(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${premier.id} FOR UPDATE`;
         await tx.intervention.update({ where: { id: premier.id }, data: { statut: 'TERMINEE' } });
       });
       // supertest n'envoie la requête qu'à la première lecture de sa promesse : then la lance.
       const ajout = ajouterCompteRendu(premier.id, premier.technicien.jeton, 'TEST Compte rendu pendant la clôture.').then((reponse) => reponse);
-      assert.equal(await attendreVerrouSav(), true, 'le compte rendu attend la clôture');
+      assert.equal(await attendreVerrouSav(pidCloture), true, 'le compte rendu attend la clôture');
       await relacherCloture();
       const refus = await ajout;
       assert.equal(refus.status, 409, JSON.stringify(refus.body));
@@ -9091,12 +9080,12 @@ if (!TEST_DATABASE_URL) {
 
       const second = await dossierEnCours('sav.verrou.signature@iris.test', 'SAV verrou signature');
       const compteRendu = await ajouterCompteRendu(second.id, second.technicien.jeton, 'TEST Compte rendu signé pendant la clôture.');
-      const relacherSignature = await tenirTransactionSav(async (tx) => {
+      const { pid: pidSignature, relacher: relacherSignature } = await tenirTransactionSav(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${second.id} FOR SHARE`;
         await tx.interventionSignature.create({ data: { rapportId: compteRendu.body.id, signataire: 'TEST Client concurrent', trace: TRACE_SIGNATURE_TEST, enregistreParId: second.technicien.userId, empreinte: 'a'.repeat(64) } });
       });
       const clotureSansMotif = statutSav(second.id, second.technicien.jeton, { statut: 'TERMINEE' }).then((reponse) => reponse);
-      assert.equal(await attendreVerrouSav(), true, 'la clôture attend la signature');
+      assert.equal(await attendreVerrouSav(pidSignature), true, 'la clôture attend la signature');
       await relacherSignature();
       const termine = await clotureSansMotif;
       assert.equal(termine.status, 200, JSON.stringify(termine.body));
@@ -9106,11 +9095,11 @@ if (!TEST_DATABASE_URL) {
     // lance ensemble ; le second bute sur l'index unique (P2002) et relit le premier.
     test('deux envois simultanés d’une même clé : l’index unique tranche, le second relit le premier', async () => {
       const course = await dossierEnCours('sav.course.cle@iris.test', 'SAV course clé');
-      const relacher = await tenirTransactionSav(async (tx) => { await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${course.id} FOR UPDATE`; });
+      const { pid, relacher } = await tenirTransactionSav(async (tx) => { await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${course.id} FOR UPDATE`; });
       const cleEnvoi = randomUUID();
       const envois = [1, 2].map(() => request(app).post(`/api/interventions/${course.id}/rapports`).set('Authorization', `Bearer ${course.technicien.jeton}`).send({ contenu: 'TEST Envoi en course.', cleEnvoi }).then((reponse) => reponse));
-      for (let tour = 0; tour < 250 && await attentesVerrouSav() < 2; tour += 1) await new Promise((resolve) => setTimeout(resolve, 20));
-      assert.equal(await attentesVerrouSav(), 2, 'les deux envois attendent le verrou');
+      await attendreVerrouSav(pid, 2);
+      assert.equal(await attentesVerrouSav(pid), 2, 'les deux envois attendent le verrou');
       await relacher();
       const reponses = await Promise.all(envois);
       assert.deepEqual(reponses.map((reponse) => reponse.status).sort(), [200, 201], JSON.stringify(reponses.map((reponse) => reponse.body)));
@@ -9126,7 +9115,7 @@ if (!TEST_DATABASE_URL) {
       const compteRendu = await ajouterCompteRendu(dossier.id, dossier.technicien.jeton, 'TEST Compte rendu avant le retrait.');
       assert.equal(compteRendu.status, 201, JSON.stringify(compteRendu.body));
       for (const acte of ['compte rendu', 'signature', 'cloture']) {
-        const relacher = await tenirTransactionSav(async (tx) => {
+        const { pid, relacher } = await tenirTransactionSav(async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${dossier.id} FOR UPDATE`;
           await tx.interventionAffectation.deleteMany({ where: { interventionId: dossier.id } });
         });
@@ -9134,7 +9123,7 @@ if (!TEST_DATABASE_URL) {
         const reponse = (acte === 'compte rendu' ? ajouterCompteRendu(dossier.id, jeton, 'TEST Compte rendu après le retrait.')
           : acte === 'signature' ? signerSav(compteRendu.body.id, jeton, { signataire: 'TEST Client', confirme: true, trace: TRACE_SIGNATURE_TEST })
             : statutSav(dossier.id, jeton, { statut: 'TERMINEE', motifSansSignature: 'CLIENT_ABSENT' })).then((r) => r);
-        assert.equal(await attendreVerrouSav(), true, `${acte} attend le retrait`);
+        assert.equal(await attendreVerrouSav(pid), true, `${acte} attend le retrait`);
         await relacher();
         const refus = await reponse;
         assert.equal(refus.status, 404, `${acte} : ${JSON.stringify(refus.body)}`);
@@ -9150,14 +9139,14 @@ if (!TEST_DATABASE_URL) {
       const compteRendu = await ajouterCompteRendu(dossier.id, dossier.technicien.jeton, 'TEST Compte rendu avant annulation.');
       assert.equal(compteRendu.status, 201, JSON.stringify(compteRendu.body));
       for (const acte of ['signature', 'cloture']) {
-        const relacher = await tenirTransactionSav(async (tx) => {
+        const { pid, relacher } = await tenirTransactionSav(async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${dossier.id} FOR UPDATE`;
           await tx.intervention.update({ where: { id: dossier.id }, data: { statut: 'ANNULEE' } });
         });
         const reponse = (acte === 'signature'
           ? signerSav(compteRendu.body.id, dossier.technicien.jeton, { signataire: 'TEST Client', confirme: true, trace: TRACE_SIGNATURE_TEST })
           : statutSav(dossier.id, dossier.technicien.jeton, { statut: 'TERMINEE', motifSansSignature: 'CLIENT_ABSENT' })).then((r) => r);
-        assert.equal(await attendreVerrouSav(), true, `${acte} attend l’annulation`);
+        assert.equal(await attendreVerrouSav(pid), true, `${acte} attend l’annulation`);
         await relacher();
         const refus = await reponse;
         assert.equal(refus.status, 409, `${acte} : ${JSON.stringify(refus.body)}`);
@@ -14404,7 +14393,7 @@ if (!TEST_DATABASE_URL) {
         }
         return false;
       };
-      const tenirVerrou = (chantierId, verrou, puis) => {
+      const tenirLigneChantier = (chantierId, verrou, puis) => {
         let liberer, pret;
         const attente = new Promise(resolve => { liberer = resolve; });
         const verrouPris = new Promise(resolve => { pret = resolve; });
@@ -14420,7 +14409,7 @@ if (!TEST_DATABASE_URL) {
       // 1. Un changement de client en cours (ligne verrouillée) : la création d'intervention pour
       //    l'ancien client attend sa fin, puis est refusée, faute de chantier lié à ce client.
       const premier = await prisma.chantier.create({ data: { nom: 'TEST Course création attend', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const changement = tenirVerrou(premier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: premier.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
+      const changement = tenirLigneChantier(premier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: premier.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
       await changement.verrouPris;
       let creation;
       try {
@@ -14438,7 +14427,7 @@ if (!TEST_DATABASE_URL) {
       //    fin, voit l'intervention et refuse, sans rien tracer.
       //    (Le verrou tenu est celui que prend la création : FOR SHARE.)
       const second = await prisma.chantier.create({ data: { nom: 'TEST Course changement attend', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const creationEnCours = tenirVerrou(second.id, 'FOR SHARE', tx => tx.intervention.create({ data: { reference: `TEST-COURSE-${Date.now()}`, titre: 'TEST Course SAV créé', clientId: ancien.id, chantierId: second.id } }));
+      const creationEnCours = tenirLigneChantier(second.id, 'FOR SHARE', tx => tx.intervention.create({ data: { reference: `TEST-COURSE-${Date.now()}`, titre: 'TEST Course SAV créé', clientId: ancien.id, chantierId: second.id } }));
       await creationEnCours.verrouPris;
       let modification;
       try {
@@ -14456,7 +14445,7 @@ if (!TEST_DATABASE_URL) {
       // 3. Le même changement fait deux fois en même temps : le second attend le premier, ne trouve
       //    plus rien à changer, et ne réécrit ni le libellé ni le journal.
       const troisiemeChantier = await prisma.chantier.create({ data: { nom: 'TEST Course changement en double', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const premierChangement = tenirVerrou(troisiemeChantier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: troisiemeChantier.id }, data: { clientId: nouveau.id, client: 'TEST Course libellé du premier changement' } }));
+      const premierChangement = tenirLigneChantier(troisiemeChantier.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: troisiemeChantier.id }, data: { clientId: nouveau.id, client: 'TEST Course libellé du premier changement' } }));
       await premierChangement.verrouPris;
       let doublon;
       try {
@@ -14474,7 +14463,7 @@ if (!TEST_DATABASE_URL) {
       // 4. Une facture d'affaire créée pendant un changement de client attend sa fin, puis est
       //    refusée pour l'ancien client : l'affaire n'est plus la sienne.
       const quatrieme = await prisma.chantier.create({ data: { nom: 'TEST Course facture attend', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const changementAvantFacture = tenirVerrou(quatrieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: quatrieme.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
+      const changementAvantFacture = tenirLigneChantier(quatrieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: quatrieme.id }, data: { clientId: nouveau.id, client: nouveau.raisonSociale } }));
       await changementAvantFacture.verrouPris;
       let facturation;
       try {
@@ -14491,7 +14480,7 @@ if (!TEST_DATABASE_URL) {
       // 5. Une annulation de l'affaire enregistrée pendant le changement : relue sous verrou, elle
       //    fait refuser le changement, sans trace.
       const cinquieme = await prisma.chantier.create({ data: { nom: 'TEST Course annulation', client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-      const annulation = tenirVerrou(cinquieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: cinquieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
+      const annulation = tenirLigneChantier(cinquieme.id, 'FOR UPDATE', tx => tx.chantier.update({ where: { id: cinquieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
       await annulation.verrouPris;
       let pendantAnnulation;
       try {
@@ -14511,7 +14500,7 @@ if (!TEST_DATABASE_URL) {
       //    création d'une intervention ou d'une facture d'affaire l'attend, puis est refusée.
       for (const creation of ['intervention', 'facture']) {
         const sixieme = await prisma.chantier.create({ data: { nom: `TEST Course ${creation} pendant annulation`, client: ancien.raisonSociale, clientId: ancien.id, dateDebut: new Date(), budgetGlobalVendu: 1000 } });
-        const annulationEnCours = tenirVerrou(sixieme.id, 'FOR NO KEY UPDATE', tx => tx.chantier.update({ where: { id: sixieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
+        const annulationEnCours = tenirLigneChantier(sixieme.id, 'FOR NO KEY UPDATE', tx => tx.chantier.update({ where: { id: sixieme.id }, data: { statut: 'ANNULE', annuleLe: new Date() } }));
         await annulationEnCours.verrouPris;
         let pendant;
         try {
@@ -16408,6 +16397,10 @@ if (!TEST_DATABASE_URL) {
       let liberer, pret;
       const attente = new Promise((resolve) => { liberer = resolve; });
       const verrouPris = new Promise((resolve) => { pret = resolve; });
+      // #447 (lot « Tests instables et tests de suivi ») : le passage parcourt tous les contrats actifs avant d'atteindre celui
+      // qui est verrouillé ; son attente est bornée par une échéance de 30 s, et non par 250 tours de 20 ms, que la charge
+      // pouvait épuiser. Le délai de la transaction qui tient le verrou dépasse cette échéance. Le pid est publié après le
+      // verrou ; une transaction qui échoue avant de le publier fait échouer le test avec un message (attendrePublication).
       const verrou = prisma.$transaction(async (tx) => {
         const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
         await tx.$queryRaw`SELECT "id" FROM "ContratMaintenance" WHERE "id" IN (${avance.id}, ${suspendu.id}) FOR UPDATE`;
@@ -16417,19 +16410,14 @@ if (!TEST_DATABASE_URL) {
         await tx.contratMaintenance.update({ where: { id: avance.id }, data: { prochaineEcheance: new Date('2099-01-01T00:00:00.000Z') } });
         await tx.journalSaisieChantier.create({ data: { contratMaintenanceId: avance.id, cible: 'CONTRAT', cibleId: avance.id, action: 'AVANCEMENT_ECHEANCE', auteurId: secours.id, auteurNom: secours.name, motif: 'TEST avancement concurrent' } });
         await tx.contratMaintenance.update({ where: { id: suspendu.id }, data: { statut: 'SUSPENDU' } });
-      }, { timeout: 15000 });
-      const pidVerrou = await verrouPris;
+      }, { timeout: ECHEANCE_VERROU_MS + 10_000 });
+      const pidVerrou = await attendrePublication(verrouPris, verrou, { contexte: 'transaction qui tient les contrats' });
       let passage;
       try {
         passage = lancer().then((reponse) => reponse);
-        let bloque = false;
-        for (let tour = 0; tour < 250 && !bloque; tour++) {
-          // Seule compte une session que la transaction du verrou bloque : une autre session en
-          // attente d'un verrou dans la même base ne doit pas libérer la transaction trop tôt.
-          const sessions = await prisma.$queryRaw`SELECT 1 FROM pg_stat_activity WHERE ${pidVerrou}::int = ANY(pg_blocking_pids(pid))`;
-          bloque = sessions.length > 0;
-          if (!bloque) await new Promise((resolve) => setTimeout(resolve, 20));
-        }
+        // Seule compte une session que la transaction du verrou bloque (son arbre de blocage) : une autre session en
+        // attente d'un verrou dans la même base ne doit pas libérer la transaction trop tôt.
+        const bloque = await attendreArbre(prisma, pidVerrou);
         assert.equal(bloque, true, 'le passage doit attendre le verrou du contrat');
       } finally {
         liberer();
@@ -16459,26 +16447,24 @@ if (!TEST_DATABASE_URL) {
           IF NEW."titre" = 'Maintenance préventive — TEST Génération verrou tenu' THEN PERFORM pg_advisory_xact_lock(${CLE}); END IF;
           RETURN NEW;
         END; $$ LANGUAGE plpgsql`);
+      await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS "A_test_retenir_generation" ON "Intervention"');
       await prisma.$executeRawUnsafe('CREATE TRIGGER "A_test_retenir_generation" BEFORE INSERT ON "Intervention" FOR EACH ROW EXECUTE FUNCTION test_retenir_generation()');
       let liberer, pret;
       const attente = new Promise((resolve) => { liberer = resolve; });
       const retenuePrise = new Promise((resolve) => { pret = resolve; });
+      // #447 (lot « Tests instables et tests de suivi ») : attente bornée par une échéance de 30 s, et non par 500 tours de
+      // 20 ms ; le délai de la transaction qui tient le verrou consultatif dépasse cette échéance.
       const retenue = prisma.$transaction(async (tx) => {
         const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(${CLE})::text`;
         pret(pid);
         await attente;
-      }, { timeout: 20000 });
+      }, { timeout: ECHEANCE_VERROU_MS + 10_000 });
       let passage;
       try {
-        const pidRetenue = await retenuePrise;
+        const pidRetenue = await attendrePublication(retenuePrise, retenue, { contexte: 'transaction qui tient le verrou consultatif' });
         passage = lancer().then((reponse) => reponse);
-        let retenu = false;
-        for (let tour = 0; tour < 500 && !retenu; tour++) {
-          const sessions = await prisma.$queryRaw`SELECT 1 FROM pg_stat_activity WHERE ${pidRetenue}::int = ANY(pg_blocking_pids(pid))`;
-          retenu = sessions.length > 0;
-          if (!retenu) await new Promise((resolve) => setTimeout(resolve, 20));
-        }
+        const retenu = await attendreArbre(prisma, pidRetenue);
         assert.equal(retenu, true, 'le passage doit être retenu à la création de la visite');
         // FOR KEY SHARE n'entre en conflit qu'avec FOR UPDATE : la sonde prouve que le passage
         // tient le verrou exclusif du contrat, et non un simple verrou partagé (ajout du troisième
@@ -16490,11 +16476,14 @@ if (!TEST_DATABASE_URL) {
         );
       } finally {
         liberer();
-        await retenue;
+        // L'échec de la transaction qui tient le verrou consultatif ne doit ni masquer le message d'attendrePublication, ni
+        // laisser le déclencheur en base : il est relevé après le nettoyage (N1 de l'audit des droits de #761).
+        await retenue.catch(() => undefined);
         if (passage) await passage;
         await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS "A_test_retenir_generation" ON "Intervention"');
         await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_retenir_generation()');
       }
+      await retenue;
       const res = await passage;
       assert.equal(res.status, 201, JSON.stringify(res.body));
       assert.equal((await visites(contrat.id)).length, 1);
@@ -16983,33 +16972,28 @@ if (!TEST_DATABASE_URL) {
     // copie l'identité validée, et non celle lue avant ce changement.
     test('l’émission attend un changement d’identité en cours et copie l’identité validée', async () => {
       const brouillon = await creerBrouillon('TEST Verrou société');
-      let liberer;
-      const retenue = new Promise((resolve) => { liberer = resolve; });
-      let pidTenant = null;
-      const tenant = prisma.$transaction(async (tx) => {
-        [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
-        await tx.$queryRaw`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`;
-        await tx.$executeRaw`UPDATE "CompanySettings" SET "raisonSociale" = 'TEST Émetteur pendant le verrou' WHERE "id" = 'singleton'`;
-        await retenue;
-      }, { timeout: 20_000 });
+      // #305, point 3, et #447, commentaire 1 (lot « Tests instables et tests de suivi », C2 et C3) : le pid n'est publié
+      // qu'une fois la société verrouillée et modifiée (tenirVerrou) ; publié avant, l'émission pouvait passer avant le
+      // verrou. L'attente compte l'arbre de blocage de cette transaction, bornée par une durée (et non par 250 tours), et
+      // cesse dès que l'émission a répondu.
+      let verrou = null;
       try {
-        while (pidTenant === null) await new Promise((resolve) => setTimeout(resolve, 10));
-        const emission = emettre(brouillon.id).then((reponse) => reponse);
-        let bloquee = false;
-        for (let essai = 0; essai < 250 && !bloquee; essai++) {
-          const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pidTenant}::int = ANY(pg_blocking_pids(pid))`;
-          bloquee = n > 0;
-          if (!bloquee) await new Promise((resolve) => setTimeout(resolve, 20));
-        }
-        liberer();
-        await tenant;
+        verrou = await tenirVerrou(prisma, async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`;
+          await tx.$executeRaw`UPDATE "CompanySettings" SET "raisonSociale" = 'TEST Émetteur pendant le verrou' WHERE "id" = 'singleton'`;
+        }, { contexte: 'changement d’identité de la société' });
+        let repondu = false;
+        const emission = emettre(brouillon.id).then((reponse) => { repondu = true; return reponse; });
+        const bloquee = await attendreArbre(prisma, verrou.pid, { fini: () => repondu });
+        verrou.liberer();
+        await verrou.fin;
         const reponse = await emission;
         assert.equal(bloquee, true, 'l’émission doit attendre le verrou de la société');
         assert.equal(reponse.status, 200, JSON.stringify(reponse.body));
         assert.equal((await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: reponse.body.identiteEmetteurId } })).raisonSociale, 'TEST Émetteur pendant le verrou');
       } finally {
-        liberer();
-        await tenant.catch(() => undefined);
+        verrou?.liberer();
+        await verrou?.fin.catch(() => undefined);
         await definirSociete(IDENTITE_A);
       }
     });
@@ -17048,37 +17032,31 @@ if (!TEST_DATABASE_URL) {
     // Verrou exclusif de la société : un changement de logo attend un changement en cours, puis
     // journalise et nettoie l'état validé, et non celui lu avant ce changement.
     test('logo : le remplacement et le retrait attendent un changement de la société en cours', async () => {
+      // #305, point 3 (lot « Tests instables et tests de suivi », C2 et C3) : le pid n'est publié qu'une fois la société
+      // verrouillée et son logo remplacé (tenirVerrou), et non avant le verrou ; l'attente compte l'arbre de blocage de cette
+      // transaction, bornée par une durée (et non par 250 tours), et cesse dès que la requête a répondu.
       const sousVerrou = async (action) => {
         const intercale = { contenu: JPEG, typeMime: 'image/jpeg', empreinte: `TEST-${randomUUID()}`, taille: JPEG.length };
-        let liberer;
-        const retenue = new Promise((resolve) => { liberer = resolve; });
-        let pidTenant = null;
-        let logoIntercale = null;
-        const tenant = prisma.$transaction(async (tx) => {
-          [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+        const verrou = await tenirVerrou(prisma, async (tx) => {
           await tx.$queryRaw`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`;
-          logoIntercale = await tx.logoDocument.create({ data: intercale });
-          await tx.companySettings.update({ where: { id: 'singleton' }, data: { logoDocumentId: logoIntercale.id } });
-          await retenue;
-        }, { timeout: 20_000 });
+          const logo = await tx.logoDocument.create({ data: intercale });
+          await tx.companySettings.update({ where: { id: 'singleton' }, data: { logoDocumentId: logo.id } });
+          return logo;
+        }, { contexte: 'changement du logo de la société' });
+        const logoIntercale = verrou.valeur;
         try {
-          while (pidTenant === null || logoIntercale === null) await new Promise((resolve) => setTimeout(resolve, 10));
-          const requete = action().then((reponse) => reponse);
-          let bloquee = false;
-          for (let essai = 0; essai < 250 && !bloquee; essai++) {
-            const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pidTenant}::int = ANY(pg_blocking_pids(pid))`;
-            bloquee = n > 0;
-            if (!bloquee) await new Promise((resolve) => setTimeout(resolve, 20));
-          }
-          liberer();
-          await tenant;
+          let repondu = false;
+          const requete = action().then((reponse) => { repondu = true; return reponse; });
+          const bloquee = await attendreArbre(prisma, verrou.pid, { fini: () => repondu });
+          verrou.liberer();
+          await verrou.fin;
           const reponse = await requete;
           assert.equal(bloquee, true, 'le changement de logo doit attendre le verrou de la société');
           assert.equal(reponse.status, 200, JSON.stringify(reponse.body));
           return { reponse, logoIntercale };
         } finally {
-          liberer();
-          await tenant.catch(() => undefined);
+          verrou.liberer();
+          await verrou.fin.catch(() => undefined);
         }
       };
       try {
@@ -18070,28 +18048,22 @@ if (!TEST_DATABASE_URL) {
       const devis = await creerDevis(client.id, 'TEST Devis signé pendant un changement de la société');
       const initial = (await prisma.companySettings.findUnique({ where: { id: 'singleton' } }))?.fuseauHoraire || 'Europe/Paris';
       await definirSociete({ fuseauHoraire: 'Europe/Paris' });
-      let liberer;
-      const retenue = new Promise((resolve) => { liberer = resolve; });
-      let pidTenant = null;
-      // Un changement de la société (identité et fuseau) tient le verrou exclusif de la société.
-      const tenant = prisma.$transaction(async (tx) => {
-        [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
-        await tx.$queryRaw`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`;
-        await tx.$executeRaw`UPDATE "CompanySettings" SET "raisonSociale" = 'TEST Émetteur devis pendant le verrou', "fuseauHoraire" = 'Pacific/Tahiti' WHERE "id" = 'singleton'`;
-        await retenue;
-      }, { timeout: 40_000 });
+      // Un changement de la société (identité et fuseau) tient le verrou exclusif de la société. #505, test 2 (lot « Tests
+      // instables et tests de suivi », C2 et C3) : le pid n'est publié qu'une fois la société verrouillée et modifiée
+      // (tenirVerrou), et non avant le verrou ; l'attente compte l'arbre de blocage de cette transaction, bornée par une
+      // durée (sous forte charge, la signature peut tarder à atteindre le verrou : audit n° 5), et non par 1 000 tours, et
+      // cesse dès que la signature a répondu.
+      let verrou = null;
       try {
-        while (pidTenant === null) await new Promise((resolve) => setTimeout(resolve, 10));
-        const signature = signer(devis.id).then((reponse) => reponse);
-        let bloquee = false;
-        // Jusqu'à 20 s : sous forte charge, la signature peut tarder à atteindre le verrou (audit n° 5).
-        for (let essai = 0; essai < 1000 && !bloquee; essai++) {
-          const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pidTenant}::int = ANY(pg_blocking_pids(pid))`;
-          bloquee = n > 0;
-          if (!bloquee) await new Promise((resolve) => setTimeout(resolve, 20));
-        }
-        liberer();
-        await tenant;
+        verrou = await tenirVerrou(prisma, async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`;
+          await tx.$executeRaw`UPDATE "CompanySettings" SET "raisonSociale" = 'TEST Émetteur devis pendant le verrou', "fuseauHoraire" = 'Pacific/Tahiti' WHERE "id" = 'singleton'`;
+        }, { contexte: 'changement de la société' });
+        let repondu = false;
+        const signature = signer(devis.id).then((reponse) => { repondu = true; return reponse; });
+        const bloquee = await attendreArbre(prisma, verrou.pid, { fini: () => repondu });
+        verrou.liberer();
+        await verrou.fin;
         const reponse = await signature;
         assert.equal(bloquee, true, 'la signature doit attendre le verrou de la société');
         assert.equal(reponse.status, 201, JSON.stringify(reponse.body));
@@ -18100,8 +18072,8 @@ if (!TEST_DATABASE_URL) {
         assert.equal(copie.identiteEmetteur.raisonSociale, 'TEST Émetteur devis pendant le verrou');
         assert.equal(copie.fuseauHoraire, 'Pacific/Tahiti');
       } finally {
-        liberer();
-        await tenant.catch(() => undefined);
+        verrou?.liberer();
+        await verrou?.fin.catch(() => undefined);
         await definirSociete({ ...SOCIETE_A, fuseauHoraire: initial });
       }
     });
@@ -19155,15 +19127,6 @@ if (!TEST_DATABASE_URL) {
         assert.equal(res.status, 200, JSON.stringify(res.body));
       }
     };
-    // Le verrou d'une transaction qui tient la ligne : attend que la requête lancée s'y bloque.
-    const attendreBlocage = async (pidTenant) => {
-      for (let essai = 0; essai < 1000; essai++) {
-        const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pidTenant}::int = ANY(pg_blocking_pids(pid))`;
-        if (n > 0) return true;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      return false;
-    };
 
     before(async () => {
       session = (await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN })).body.token;
@@ -19547,26 +19510,23 @@ if (!TEST_DATABASE_URL) {
         // de l'envoi (FOR KEY SHARE) n'attendrait pas : seul le verrou partagé de la route l'attend.
         [`factures/${facture.id}`, (tx) => tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${facture.id} FOR NO KEY UPDATE`, 201],
       ]) {
-        let liberer;
-        const retenue = new Promise((resolve) => { liberer = resolve; });
-        let pidTenant = null;
-        const tenant = prisma.$transaction(async (tx) => {
-          [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
-          await tenir(tx);
-          await retenue;
-        }, { timeout: 40_000 });
+        // #505, commentaire 3, et #758 N6 (lot « Tests instables et tests de suivi », C2 et C3) : le pid n'est publié qu'une
+        // fois le verrou pris (tenirVerrou), et non avant `tenir` ; une transaction qui échoue avant de le publier fait
+        // échouer le test avec un message ; l'attente compte l'arbre de blocage de cette transaction, bornée par une durée,
+        // et cesse dès que l'envoi a répondu.
+        const verrou = await tenirVerrou(prisma, tenir, { contexte: `verrou tenu (${chemin})` });
         try {
-          while (pidTenant === null) await new Promise((resolve) => setTimeout(resolve, 10));
-          const envoi = envoyer(chemin, 'client@envoi.test').then((reponse) => reponse);
-          const bloque = await attendreBlocage(pidTenant);
-          liberer();
-          await tenant;
+          let repondu = false;
+          const envoi = envoyer(chemin, 'client@envoi.test').then((reponse) => { repondu = true; return reponse; });
+          const bloque = await attendreArbre(prisma, verrou.pid, { fini: () => repondu });
+          verrou.liberer();
+          await verrou.fin;
           const reponse = await envoi;
           assert.equal(bloque, true, `l’envoi doit attendre le verrou (${chemin})`);
           assert.equal(reponse.status, statutAttendu, JSON.stringify(reponse.body));
         } finally {
-          liberer();
-          await tenant.catch(() => undefined);
+          verrou.liberer();
+          await verrou.fin.catch(() => undefined);
         }
       }
       assert.equal(await prisma.envoiDocument.count({ where: { devisId: devis.id } }), 0);
@@ -19697,6 +19657,79 @@ if (!TEST_DATABASE_URL) {
           assert.equal(refus.body.error, message);
           assert.equal(await statutEnBase(devis.id), statut);
         }
+      });
+
+      // #316, T1 (premier audit interne de #315 ; versé par le lot « Tests instables et tests de suivi ») : le passage à
+      // « envoyé » et la ligne du journal des envois s'écrivent dans la même transaction (décision de Nelson du 23-10-2026,
+      // lot 6a-3 bis). Un déclencheur de test, posé sur ce seul devis et retiré dans le `finally`, refuse l'écriture du statut
+      // « ENVOYE » : l'envoi échoue (500), aucune ligne n'est notée au journal et le devis reste brouillon. Lecture écartée
+      // (mutant S4) : le statut écrit après la validation de l'envoi, hors de sa transaction, laisserait la ligne du journal
+      // sans le statut. Témoin : le déclencheur retiré, le même envoi passe le devis « envoyé » et note une seule ligne. Le
+      // test se rejoue après une interruption (fonction remplacée, déclencheur supprimé s'il existe, avant d'être posé).
+      test('le statut et l’envoi s’écrivent ensemble : si le passage à « envoyé » échoue, aucun envoi n’est noté et le devis reste brouillon', async () => {
+        const client = await creerClient(`TEST Client envoi atomique ${Date.now()}`);
+        const devis = await creerDevis(client.id, 'TEST Envoi atomique');
+        assert.equal(await statutEnBase(devis.id), 'BROUILLON');
+        const envoisAvant = await prisma.envoiDocument.count();
+        await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION test_refus_passage_envoye() RETURNS trigger AS $$
+          BEGIN IF NEW."id" = '${devis.id}' AND NEW."statut" = 'ENVOYE' THEN RAISE EXCEPTION 'refus de test du passage à envoyé'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
+        await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_refus_passage_envoye ON "Devis"');
+        await prisma.$executeRawUnsafe('CREATE TRIGGER test_refus_passage_envoye BEFORE UPDATE ON "Devis" FOR EACH ROW EXECUTE FUNCTION test_refus_passage_envoye()');
+        const erreur = mock.method(console, 'error', () => {});
+        try {
+          const reponse = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
+          assert.equal(reponse.status, 500, JSON.stringify(reponse.body));
+          // Proposition d'audit (T1 de l'audit des droits de #761) : le message de l'exception levée en base (« refus de test du
+          // passage à envoyé ») ne sort pas ; la réponse est le message générique des devis.
+          assert.deepEqual(reponse.body, { error: 'Opération devis impossible.' });
+          assert.equal(await prisma.envoiDocument.count({ where: { devisId: devis.id } }), 0, 'aucun envoi noté pour ce devis');
+          assert.equal(await prisma.envoiDocument.count(), envoisAvant, 'aucun envoi noté au journal');
+          assert.equal(await statutEnBase(devis.id), 'BROUILLON');
+        } finally {
+          erreur.mock.restore();
+          await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_refus_passage_envoye ON "Devis"');
+          await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_refus_passage_envoye()');
+        }
+        const temoin = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
+        assert.equal(temoin.status, 201, JSON.stringify(temoin.body));
+        assert.equal(temoin.body.statutDevis, 'ENVOYE');
+        assert.equal(await statutEnBase(devis.id), 'ENVOYE');
+        assert.deepEqual((await prisma.envoiDocument.findMany({ where: { devisId: devis.id } })).map((ligne) => ligne.id), [temoin.body.envoi.id]);
+      });
+
+      // Complément de #316 T1 (audit des montants de #761, T1 : lecture symétrique non séparée). Le test précédent fait échouer
+      // le passage à « envoyé » ; celui-ci fait échouer la ligne du journal. Un déclencheur de test, posé sur les seuls envois de
+      // ce devis et retiré dans le `finally`, refuse l'insertion de la ligne : l'envoi échoue (500), aucune ligne n'est notée et
+      // le devis reste brouillon. Lecture écartée (mutant M10 de l'audit) : le statut écrit avant l'envoi, dans sa propre
+      // transaction validée, laisserait le devis « envoyé » sans envoi noté. Témoin : le déclencheur retiré, le même envoi passe
+      // le devis « envoyé » et note une seule ligne. Rejouable après une interruption (fonction remplacée, déclencheur supprimé
+      // s'il existe, avant d'être posé).
+      test('le statut et l’envoi s’écrivent ensemble : si la ligne du journal échoue, le devis reste brouillon', async () => {
+        const client = await creerClient(`TEST Client envoi atomique journal ${Date.now()}`);
+        const devis = await creerDevis(client.id, 'TEST Envoi atomique, journal refusé');
+        assert.equal(await statutEnBase(devis.id), 'BROUILLON');
+        const envoisAvant = await prisma.envoiDocument.count();
+        await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION test_refus_ligne_envoi() RETURNS trigger AS $$
+          BEGIN IF NEW."devisId" = '${devis.id}' THEN RAISE EXCEPTION 'refus de test de la ligne du journal des envois'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
+        await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_refus_ligne_envoi ON "EnvoiDocument"');
+        await prisma.$executeRawUnsafe('CREATE TRIGGER test_refus_ligne_envoi BEFORE INSERT ON "EnvoiDocument" FOR EACH ROW EXECUTE FUNCTION test_refus_ligne_envoi()');
+        const erreur = mock.method(console, 'error', () => {});
+        try {
+          const reponse = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
+          assert.equal(reponse.status, 500, JSON.stringify(reponse.body));
+          assert.equal(await statutEnBase(devis.id), 'BROUILLON', 'le devis reste brouillon');
+          assert.equal(await prisma.envoiDocument.count({ where: { devisId: devis.id } }), 0, 'aucun envoi noté pour ce devis');
+          assert.equal(await prisma.envoiDocument.count(), envoisAvant, 'aucun envoi noté au journal');
+        } finally {
+          erreur.mock.restore();
+          await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_refus_ligne_envoi ON "EnvoiDocument"');
+          await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_refus_ligne_envoi()');
+        }
+        const temoin = await envoyer(`devis/${devis.id}`, 'client@envoi.test');
+        assert.equal(temoin.status, 201, JSON.stringify(temoin.body));
+        assert.equal(temoin.body.statutDevis, 'ENVOYE');
+        assert.equal(await statutEnBase(devis.id), 'ENVOYE');
+        assert.deepEqual((await prisma.envoiDocument.findMany({ where: { devisId: devis.id } })).map((ligne) => ligne.id), [temoin.body.envoi.id]);
       });
     });
   });
@@ -24895,14 +24928,11 @@ if (!TEST_DATABASE_URL) {
       }
       assert.ok(cas, 'une suite dont l’identifiant précède celui de l’intervention');
       await heure(cas.intervention.id, 1);
-      const attendreBloques = async (nombre) => {
-        for (let tour = 0; tour < 250; tour += 1) {
-          const [{ bloques }] = await prisma.$queryRaw`SELECT count(*)::int AS bloques FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`;
-          if (bloques >= nombre) return true;
-          await new Promise((r) => setTimeout(r, 20));
-        }
-        return false;
-      };
+      // #505, commentaire 4 (lot « Tests instables et tests de suivi », C2) : l'attente comptait toutes les sessions bloquées
+      // de la base, d'autres fichiers compris, en 250 tours. Elle compte désormais l'arbre de blocage de la transaction qui
+      // tient la suite : la création, en file derrière l'annulation sur la même ligne, est bloquée par l'annulation et non
+      // par cette transaction, et seul l'arbre la compte ; bornée par une durée.
+      const attendreBloques = (pid, nombre) => attendreArbre(prisma, pid, { auMoins: nombre });
       let annulation = null;
       let creation = null;
       // La suite verrouillée ici : l'annulation l'attend la première, puis la création. Sans le même ordre,
@@ -24910,11 +24940,12 @@ if (!TEST_DATABASE_URL) {
       // par une erreur (500).
       await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${cas.suite.id} FOR UPDATE`;
+        const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
         annulation = envoyer('post', `/api/devis/${cas.devis.id}/annulation`, admin, { motif: 'TEST annulation concurrente' }).then((r) => r);
-        assert.equal(await attendreBloques(1), true, 'l’annulation attend la suite');
+        assert.equal(await attendreBloques(pid, 1), true, 'l’annulation attend la suite');
         creation = creerFacture(cas.intervention.id, { totalHtAttendu: 55.5 }).then((r) => r);
-        assert.equal(await attendreBloques(2), true, 'la création attend la suite');
-      }, { timeout: 20000 });
+        assert.equal(await attendreBloques(pid, 2), true, 'la création attend la suite');
+      }, { timeout: ECHEANCE_VERROU_MS + 10_000 });
       const [annulee, creee] = await Promise.all([annulation, creation]);
       assert.deepEqual([annulee.status, annulee.body.error], [409, `Annulation impossible : l’intervention ${cas.intervention.reference} issue de ce devis est terminée. Une affaire commencée ne s’annule pas.`]);
       assert.equal(creee.status, 201, JSON.stringify(creee.body));
@@ -33725,6 +33756,53 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // #733, T2 (note N1 de l'audit des montants de #732 ; versé par le lot « Tests instables et tests de suivi » ; numérotation des
+    // avoirs, règle 2 de la méthode) : garde « réglée sans avoir partiel ni règlement » de l'annulation, placée après le refus du
+    // règlement reçu, avant l'identité et la séquence des avoirs. Cet état, que les gardes en base interdisent (une facture ne passe
+    // « réglée » que soldée), est écrit sous `session_replication_role = replica`, déclencheurs suspendus le temps d'une transaction
+    // (état théorique, règle 4 ; précédent : avoir-partiel-decimal.test.mjs), puis remis « émise » dans le `finally`. Attendu : 409
+    // « Seule une facture émise peut être annulée. », rien d'écrit (refuse : pièces, numéros, séquences, identités figées), aucun
+    // avoir. Lecture écartée (garde retirée) : l'identité figée puis le numéro d'avoir tiré, la mise à jour filtrée sur « émise » ne
+    // trouverait aucune ligne et la transaction validerait la séquence avancée, un trou dans la numérotation des avoirs, au même
+    // message : seule la séquence le distingue. Facture de 120,00 € TTC, et non de 0,00 € : à 0,00 €, le refus « Une facture à
+    // 0,00 € ne s’annule pas » viendrait avant l'identité et la séquence, et la garde retirée ne consommerait aucun numéro. Témoin :
+    // la même facture, remise « émise », s'annule par son avoir total (l'identité et le paramétrage ne refusaient rien).
+    test('annulation : une facture « réglée » sans avoir partiel ni règlement (état théorique, écrit en base) est refusée (409) au message du statut, sans avoir ni numéro d’avoir consommé, pour l’administrateur, le directeur, le super administrateur et l’assistante technique sur la sienne ; remise « émise », elle s’annule', async () => {
+      const SEULE_EMISE = 'Seule une facture émise peut être annulée.';
+      const deLAdministration = await factureEmise(jeton('admin'), 'réglée sans avoir ni règlement, administration');
+      const sienne = await factureEmise(jeton('assistante'), 'réglée sans avoir ni règlement, assistante');
+      assert.deepEqual([deLAdministration.totalTtc, sienne.totalTtc, sienne.creeParType], [120, 120, ROLE_AT]);
+      const statutSousReplica = (id, statut) => prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('SET LOCAL session_replication_role = replica');
+        await tx.$executeRaw`UPDATE "Facture" SET "statut" = ${statut} WHERE "id" = ${id}`;
+      });
+      try {
+        for (const facture of [deLAdministration, sienne]) await statutSousReplica(facture.id, 'REGLEE');
+        for (const facture of [deLAdministration, sienne]) {
+          assert.equal(await statutEnBase(facture.id), 'REGLEE');
+          assert.equal(await prisma.affectationReglement.count({ where: { factureId: facture.id } }), 0, 'aucun règlement');
+          assert.equal(await prisma.facture.count({ where: { factureOrigineId: facture.id } }), 0, 'aucun avoir');
+        }
+        for (const [quoi, facture, auth] of [
+          ['administrateur', deLAdministration, jeton('admin')],
+          ['directeur', deLAdministration, jeton('directeur')],
+          ['super administrateur', deLAdministration, sa],
+          ['assistante technique, sa facture', sienne, jeton('assistante')],
+          ['administrateur, facture de l’assistante technique', sienne, jeton('admin')],
+        ]) {
+          const sequence = await prisma.sequenceAvoir.findMany({ orderBy: { annee: 'asc' } });
+          await refuse(() => annuler(facture.id, auth), 409, SEULE_EMISE, quoi);
+          assert.deepEqual(await prisma.sequenceAvoir.findMany({ orderBy: { annee: 'asc' } }), sequence, `${quoi} : aucun numéro d’avoir consommé`);
+          assert.equal(await prisma.facture.count({ where: { factureOrigineId: facture.id } }), 0, `${quoi} : aucun avoir`);
+          assert.equal(await statutEnBase(facture.id), 'REGLEE', `${quoi} : facture inchangée`);
+        }
+      } finally {
+        for (const facture of [deLAdministration, sienne]) await statutSousReplica(facture.id, 'EMISE');
+      }
+      const annulee = await ok(annuler(deLAdministration.id, jeton('admin')));
+      assert.deepEqual([annulee.statut, annulee.avoir.type, annulee.avoir.estAvoirAnnulation, annulee.avoir.totalTtc], ['ANNULEE', 'AVOIR', true, 120]);
+    });
+
     // --- C3 : avoir partiel, un refus propre à chaque statut ---
 
     // Lectures écartées : « Seule une facture émise ou réglée peut recevoir un avoir partiel. » pour un avoir, un brouillon ou une
@@ -33841,6 +33919,35 @@ if (!TEST_DATABASE_URL) {
       for (const rang of ['A', 'B']) await conversionEnBase(await devisEnBase(client, `AMBIGU-${rang}`), 'CONTRAT', ambigu.id);
       const luAmbigu = await trace((await factureDe(sa, 'CONTRAT', { contratMaintenanceId: ambigu.id })).id);
       assert.deepEqual([luAmbigu.devis, luAmbigu.devisAmbigu, luAmbigu.interventionsLiees], [null, true, []]);
+    });
+
+    // #733, T1 (note N1 de l'audit des droits de #732 ; versé par le lot « Tests instables et tests de suivi ») : la branche
+    // INTERVENTION de la traçabilité ne suit le devis converti en intervention que si l'intervention n'a pas d'affaire
+    // (`!facture.intervention?.chantierId`). Intervention issue d'un devis du client, rattachée ensuite au chantier d'un autre
+    // client (rattachement écrit en base, qu'aucune route n'écrit : état théorique, règle 4) : le filtre du client écarte
+    // l'affaire, et la traçabilité ne rend aucun devis (choix prudent du code), ni ambiguïté, ni interventions liées, pour chaque
+    // compte qui la lit. Lecture écartée (mutant T7, condition retirée) : le devis converti en cette intervention, rendu faute
+    // d'affaire. Témoin : avant le rattachement, la même facture rend ce devis.
+    test('traçabilité : intervention issue d’un devis du client, rattachée ensuite au chantier d’un autre client : ni affaire, ni devis, ni ambiguïté, ni interventions liées', async () => {
+      const devis = await devisSigne('devis d’une intervention rattachée à l’affaire d’un autre client');
+      const intervention = await convertir(devis.id, { cible: 'INTERVENTION' });
+      assert.equal(intervention.chantierId ?? null, null, 'intervention sans affaire à sa conversion');
+      const facture = await factureDe(sa, 'INTERVENTION', { interventionId: intervention.id });
+      assert.deepEqual((await trace(facture.id)).devis, { id: devis.id, numero: devis.numero, objet: devis.objet }, 'témoin : sans affaire, le devis converti');
+      const devisAutre = await devisSigne('devis de l’affaire d’un autre client', autreClient);
+      const affaireAutre = await convertir(devisAutre.id, { cible: 'CHANTIER' });
+      await prisma.intervention.update({ where: { id: intervention.id }, data: { chantierId: affaireAutre.id } });
+      try {
+        for (const [quoi, auth] of [['super administrateur', sa], ['administrateur', jeton('admin')], ['directeur', jeton('directeur')]]) {
+          const lu = await trace(facture.id, auth);
+          assert.deepEqual(Object.keys(lu).sort(), CLES_TRACE, quoi);
+          assert.equal(lu.facture.intervention.chantierId, affaireAutre.id, quoi);
+          assert.deepEqual([lu.facture.chantier, lu.devis, lu.devisAmbigu, lu.interventionsLiees], [null, null, false, []], quoi);
+        }
+      } finally {
+        // État théorique retiré (N3 de l'audit des droits de #761) : l'intervention retrouve son état de conversion, sans affaire.
+        await prisma.intervention.update({ where: { id: intervention.id }, data: { chantierId: null } });
+      }
     });
 
     // Droits de lecture inchangés (cadrage, « Droits ») : l'administration, le directeur et l'assistante technique sur les pièces de son

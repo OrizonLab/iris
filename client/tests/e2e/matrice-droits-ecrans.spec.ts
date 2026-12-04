@@ -24,7 +24,7 @@ import { readdirSync } from 'node:fs';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, dateDuJour, horsDuPassageDeMinuit } from './fixtures';
 import {
-  DOSSIER_REFERENCES, ROUTES_PUBLIQUES, SEPARATEUR, auCalme, boutonsDe, branchesMontant, commandesDeLigne, comparerAvecReference,
+  DOSSIER_REFERENCES, ROUTES_PUBLIQUES, SEPARATEUR, attendreEcranStable, auCalme, boutonsDe, branchesMontant, commandesDeLigne, comparerAvecReference,
   creerNormaliseur, entreesDuMenu, gardeAucunMontant, jouerEcran, jouerRoute, ligneMatrice, lireReference, routesDuClient,
   routesPrivees, suivreReseau, titreDeLEcran, trier, type Portee,
 } from './matrice-droits/outils';
@@ -221,7 +221,7 @@ async function parcourir(cle: string, contexte: string, jeu: JeuDeDonnees, conne
   for (const route of privees) {
     if (selection && !selection.routes.includes(route)) continue;
     const [chemin, cible] = concretes[route] ?? [route, '—'];
-    const arrivee = await jouerRoute(page, chemin);
+    const arrivee = await jouerRoute(page, etat, chemin);
     ligne(`route ${route}`, cible, `${menu.entrees[route] ? `menu « ${menu.entrees[route]} »` : 'hors menu'} ; ${arrivee === chemin ? 'accessible' : `redirigée vers ${arrivee}`}`);
   }
 
@@ -242,7 +242,7 @@ async function parcourir(cle: string, contexte: string, jeu: JeuDeDonnees, conne
     if (!await ouvrirEcran(ecran, chemin, 'hors lignes')) return;
     if (section) {
       const repliee = page.locator('main').getByRole('button', { name: section });
-      if (await repliee.count()) { await repliee.click(); await auCalme(page, etat); }
+      if (await repliee.count()) { await repliee.click(); await attendreEcranStable(page, etat, { sansChargement: true }); }
     }
     ligne(ecran, 'hors lignes', `${await titre(ecran)} ; ${boutons((await boutonsDe(page, { horsLignes: true }))!, ecran)}`);
     for (const [cible, portee] of cibles) {
@@ -278,14 +278,14 @@ async function parcourir(cle: string, contexte: string, jeu: JeuDeDonnees, conne
       const bouton = principal.getByRole('button', { name: onglet, exact: true });
       if (!await bouton.count()) { ligne('administration', cible, `onglet « ${onglet} » absent`); continue; }
       await bouton.click();
-      await auCalme(page, etat);
+      await attendreEcranStable(page, etat, { sansChargement: true });
       const noms = await boutonsDe(page, { texte: nom });
       ligne('administration', cible, noms === null ? 'ligne absente' : boutons(noms, 'administration'));
     }
     const utilisateurs = principal.getByRole('button', { name: 'Utilisateurs', exact: true });
     if (await utilisateurs.count()) {
       await utilisateurs.click();
-      await auCalme(page, etat);
+      await attendreEcranStable(page, etat, { sansChargement: true });
       const selecteur = `main tr:has(input[aria-label="Droit devis — ${jeu.comptes.CT.name}"])`;
       const commandes = await page.locator(selecteur).count() ? await commandesDeLigne(page, selecteur) : null;
       ligne('administration › utilisateurs', 'compte CT', commandes === null ? 'ligne absente' : trier(commandes.map((c) => normaliser(c, 'administration'))).join(', '));

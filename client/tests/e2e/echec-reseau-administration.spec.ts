@@ -310,3 +310,132 @@ test('Référentiels (C5) : un refus non JSON à la suppression d’un fournisse
 
   for (const [chemin, id] of [['/fournisseurs', fournisseur.id], ['/categories', categorie.id], ['/categories', creeeAilleurs.id]]) await request.delete(`${api}${chemin}/${id}`, { headers });
 });
+
+// Audit des droits et de la sécurité de #753 (T1) : les trois autres actions de #730 N5 que le lot fait relire après une
+// coupure (`fetchData()` hors du try) : l'activation, les permissions individuelles et l'ajout d'un compte. Chaque fois, le
+// compte change ailleurs pendant l'affichage ; sans relecture après la coupure, l'écran garderait la valeur périmée.
+test('Utilisateurs (#730 N5, suite) : une coupure sur l’activation, les permissions ou l’ajout dit « Impossible de joindre le serveur. » et relit la liste', async ({ allerSurPageAdmin, request, session }) => {
+  test.slow();
+  const headers = { Authorization: `Bearer ${session.token}` };
+  const suffixe = Date.now();
+  type Compte = { id: string; name: string; email: string };
+  const creerCompte = async (cle: string) => {
+    const reponse = await request.post(`${api}/users`, { headers, data: { email: `lot6.audit.${cle}.${suffixe}@iris.test`, name: `Compte audit lot 6 ${cle} ${suffixe}`, role: 'CONDUCTEUR_TRAVAUX' } });
+    expect(reponse.status(), await reponse.text()).toBe(201);
+    return reponse.json() as Promise<Compte>;
+  };
+  const comptes: Compte[] = [];
+  const actif = await creerCompte('actif');
+  const permissions = await creerCompte('permissions');
+  comptes.push(actif, permissions);
+  try {
+    const page = await allerSurPageAdmin('/admin');
+    const fenetres = noterFenetres(page);
+    await page.getByRole('button', { name: 'Utilisateurs', exact: true }).click();
+    const ligneActif = page.locator('tr').filter({ hasText: actif.email });
+    await expect(ligneActif).toHaveCount(1);
+
+    // 1. Activation : compte désactivé ailleurs (la case affichée reste cochée), puis coupure sur la demande de l'écran.
+    const caseActif = ligneActif.getByRole('checkbox').last();
+    await expect(caseActif).toBeChecked();
+    const desactive = await request.patch(`${api}/users/${actif.id}/actif`, { headers, data: { actif: false } });
+    expect(desactive.ok(), await desactive.text()).toBeTruthy();
+    const coupureActif = intercepter(page, 'PATCH', `/users/${actif.id}/actif`, couper);
+    await coupureActif.poser();
+    const relectureActif = relectureApres(page, 'PATCH', `/users/${actif.id}/actif`, '/users');
+    await caseActif.click();
+    await relectureActif();
+    await expect.poll(() => fenetres.at(-1)).toBe('alert : Impossible de joindre le serveur.');
+    expect(fenetres[0]).toMatch(/^confirm : Désactiver le compte de /);
+    await expect(caseActif).not.toBeChecked();
+    await expect(ligneActif).toContainText('Désactivé');
+    await coupureActif.retirer();
+
+    // 2. Permissions individuelles : « Archiver Travaux » accordé ailleurs (case affichée décochée), puis coupure.
+    fenetres.length = 0;
+    const caseArchive = page.getByRole('checkbox', { name: `Archiver Travaux — ${permissions.name}` });
+    await expect(caseArchive).not.toBeChecked();
+    const accorde = await request.put(`${api}/users/${permissions.id}/permissions`, { headers, data: { permissions: ['chantiers:archive'] } });
+    expect(accorde.ok(), await accorde.text()).toBeTruthy();
+    const coupurePermissions = intercepter(page, 'PUT', `/users/${permissions.id}/permissions`, couper);
+    await coupurePermissions.poser();
+    const relecturePermissions = relectureApres(page, 'PUT', `/users/${permissions.id}/permissions`, '/users');
+    await caseArchive.click();
+    await relecturePermissions();
+    await expect.poll(() => fenetres).toEqual(['alert : Impossible de joindre le serveur.']);
+    await expect(caseArchive).toBeChecked();
+    await coupurePermissions.retirer();
+
+    // 3. Ajout : un autre compte est autorisé ailleurs pendant l'affichage, puis l'ajout de l'écran est coupé ; la liste
+    //    relue montre le compte autorisé ailleurs, et le compte saisi n'est pas créé.
+    fenetres.length = 0;
+    const ailleurs = await creerCompte('ailleurs');
+    comptes.push(ailleurs);
+    await expect(page.locator('tr').filter({ hasText: ailleurs.email })).toHaveCount(0);
+    const saisi = `lot6.audit.saisi.${suffixe}@iris.test`;
+    const formulaire = page.locator('form').filter({ has: page.locator('input[name="email"]') });
+    await formulaire.locator('input[name="email"]').fill(saisi);
+    await formulaire.locator('input[name="name"]').fill(`Compte audit lot 6 saisi ${suffixe}`);
+    const coupureAjout = intercepter(page, 'POST', '/users', couper);
+    await coupureAjout.poser();
+    const relectureAjout = relectureApres(page, 'POST', '/users', '/users');
+    await formulaire.getByRole('button', { name: 'Autoriser', exact: true }).click();
+    await relectureAjout();
+    await expect.poll(() => fenetres).toEqual(['alert : Impossible de joindre le serveur.']);
+    await expect(page.locator('tr').filter({ hasText: ailleurs.email })).toHaveCount(1);
+    expect((await lire<{ email: string }[]>(request, session.token, '/users')).some((c) => c.email === saisi)).toBe(false);
+    await coupureAjout.retirer();
+    await expect(page.getByText('Failed to fetch')).toHaveCount(0);
+  } finally {
+    for (const compte of comptes) await request.delete(`${api}/users/${compte.id}`, { headers });
+  }
+});
+
+// Audit des droits et de la sécurité de #753 (T2) : lectures partagées corrigées par R1 du contrôle (corps lu après le test
+// du statut). Un refus de passerelle en page HTML au chargement de l'écran affiche le message par défaut de l'écran, et non
+// « Réponse du serveur illisible : réessayez. » ; réseau rétabli, l'écran se charge sans message.
+for (const { ecran, chemin, route, charge } of [
+  { ecran: 'API d’intégration', chemin: '/administration/api', route: '/admin/api-keys', charge: 'Clés machine-à-machine' },
+  { ecran: 'Prêt à facturer', chemin: '/prete-a-facturer', route: '/facturation/prete-a-facturer', charge: 'Configurer|Configuration prête|prérequis doivent' },
+  { ecran: 'Mentions légales et CGV', chemin: '/mentions-legales', route: '/mentions-legales', charge: 'Version|Aucune version' },
+]) test(`${ecran} : un refus de passerelle en page HTML au chargement affiche « Chargement impossible. »`, async ({ allerSurPageAdmin, page }) => {
+  const motif = `**/api${route}`;
+  await page.route(motif, (r) => (r.request().method() === 'GET' ? passerelleHtml(r) : r.continue()));
+  await allerSurPageAdmin(chemin);
+  await expect(page.getByText('Chargement impossible.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Réponse du serveur illisible : réessayez.')).toHaveCount(0);
+  await expect(page.getByText('Impossible de joindre le serveur.')).toHaveCount(0);
+  await page.unroute(motif);
+  await page.reload();
+  await expect(page.getByText(new RegExp(charge)).first()).toBeVisible();
+  await expect(page.getByText('Chargement impossible.', { exact: true })).toHaveCount(0);
+});
+
+// Contrôle de cohérence avant fusion de #753 (T1, commentaire de #754 ; lot « Tests instables et tests de suivi ») : une
+// réponse RÉUSSIE illisible (200 en page HTML, d'un portail réseau par exemple) au chargement d'un écran à lecture partagée
+// (R1 du contrôle de #753 : corps lu après le test du statut) affiche le message d'apiFetch, « Réponse du serveur illisible :
+// réessayez. », sans planter l'écran : ni « Application Crash » (ErrorBoundary), ni « Cannot read properties ». Réseau
+// rétabli, l'écran se charge. Mutant tué : la lecture remise en `res.json().catch(() => ({}))`, qui rendait un diagnostic
+// ou une liste vide et faisait planter le rendu.
+for (const { ecran, chemin, route, charge } of [
+  { ecran: 'Prêt à facturer', chemin: '/prete-a-facturer', route: '/facturation/prete-a-facturer', charge: 'Configuration prête|prérequis doivent' },
+  { ecran: 'Mentions légales et CGV', chemin: '/mentions-legales', route: '/mentions-legales', charge: 'Version|Aucune version' },
+]) test(`${ecran} : une réponse réussie illisible (200 en page HTML) au chargement affiche « Réponse du serveur illisible : réessayez. », sans planter l’écran`, async ({ allerSurPageAdmin, page }) => {
+  const erreursPage: string[] = [];
+  page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
+  const motif = `**/api${route}`;
+  await page.route(motif, (r) => (r.request().method() === 'GET'
+    ? r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html><body><h1>Portail du réseau</h1></body></html>' })
+    : r.continue()));
+  await allerSurPageAdmin(chemin);
+  await expect(page.getByText('Réponse du serveur illisible : réessayez.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: ecran, level: 1 })).toBeVisible();
+  await expect(page.getByText('Application Crash')).toHaveCount(0);
+  await expect(page.getByText(/Cannot read properties|is not a function/)).toHaveCount(0);
+  await expect(page.getByText('Chargement impossible.', { exact: true })).toHaveCount(0);
+  expect(erreursPage, 'aucune erreur non rattrapée dans la page').toEqual([]);
+  await page.unroute(motif);
+  await page.reload();
+  await expect(page.getByText(new RegExp(charge)).first()).toBeVisible();
+  await expect(page.getByText('Réponse du serveur illisible : réessayez.')).toHaveCount(0);
+});
