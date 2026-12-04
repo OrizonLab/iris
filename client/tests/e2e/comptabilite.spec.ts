@@ -1,7 +1,23 @@
 import { Buffer } from 'node:buffer';
+import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
+
+// Lot « TVA aux taux réels » (#656, réponse de Nelson du 04-12-2026, option A) : une règle de TVA ne se crée ni ne change de compte
+// qu'à 0, 5,5, 10 ou 20 %. Les parcours de cette page qui posaient une règle à 7,7 ou 8,9 % prennent 5,5 % (amendements C1 et T2 du
+// contrôle de cohérence) : par convention, aucune règle à 5,5 % ne reste entre deux parcours (les règles à 10 et 20 % sont remises
+// par la fixture `session`) ; elle est retirée au début et à la fin de chacun. Les lignes sont cherchées par une expression ancrée
+// (« 5,5 % » en tête de ligne) et les règles ne sont jamais comptées : une base locale conservée peut garder des règles d'avant le lot.
+type RegleTva = { taux: number; compteId: string; updatedAt: string };
+async function retirerRegleTva55(request: APIRequestContext, token: string) {
+  const headers = { Authorization: `Bearer ${token}` };
+  const plan = await (await request.get(`${api}/comptabilite`, { headers })).json() as { reglesTva: RegleTva[] };
+  const regle = plan.reglesTva.find((r) => r.taux === 5.5);
+  if (!regle) return;
+  const retrait = await request.delete(`${api}/comptabilite/tva/5.5`, { headers, data: { confirmation: '5.5', expectedCompteId: regle.compteId, expectedUpdatedAt: regle.updatedAt, motif: 'Nettoyage du parcours (aucune règle à 5,5 % entre deux parcours)' } });
+  expect(retrait.status(), await retrait.text()).toBe(204);
+}
 
 test('#95 : remappage de règle par dialogue motivé et historique visible', async ({ allerSurPageAdmin, apiAdmin }) => {
   const plan = await (await apiAdmin.get('/comptabilite')).json() as { comptes: Array<{ id: string; nature: string }> ; regles: Array<{ cle: string; compteId: string }> };
@@ -59,37 +75,41 @@ test('#95 : création de règle standard motivée, sans mutation à la sélectio
   const compte = await request.post(`${base}/comptabilite/comptes`, { headers, data: { code, libelle: 'TVA à conserver', nature: 'TVA' } });
   expect(compte.status()).toBe(201);
   const compteId = (await compte.json()).id;
-  const avant77 = (await (await apiAdmin.get('/comptabilite')).json() as { reglesTva: Array<{ taux: number; compteId: string; updatedAt: string }> }).reglesTva.find(r => r.taux === 7.7);
-  expect((await request.put(`${base}/comptabilite/tva/7.7`, { headers, data: { compteId, motif: 'Configuration du taux de test', ...(avant77 ? { expectedCompteId: avant77.compteId, expectedUpdatedAt: avant77.updatedAt } : {}) } })).status()).toBe(200);
-  const page = await allerSurPageAdmin('/comptabilite');
-  const ligne = page.getByRole('row', { name: /7,7 %/ });
-  await expect(ligne).toContainText(`${code} — TVA à conserver`);
-  await ligne.getByRole('button', { name: 'Remapper' }).click();
-  await expect(page.getByRole('textbox', { name: 'Taux de TVA (%)' })).toHaveValue('7.7');
-  await expect(page.getByRole('combobox', { name: 'Compte TVA à associer' })).toHaveValue(compteId);
-  const autreCompte = ((await (await apiAdmin.get('/comptabilite')).json()) as { comptes: Array<{ code: string; id: string }> }).comptes.find(c => c.code === '445710')!;
-  await page.getByRole('combobox', { name: 'Compte TVA à associer' }).selectOption(autreCompte.id);
-  await page.getByRole('textbox', { name: /Motif du remappage TVA/ }).fill('Révision du compte TVA');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  // Code suivi de son libellé : le code horodaté affiché avant le remappage peut lui-même
-  // commencer par 445710.
-  await expect(ligne).toContainText('445710 — TVA collectée E2E');
-  await ligne.getByRole('button', { name: 'Retirer' }).click();
-  const dialogue = page.getByRole('dialog', { name: 'Retirer la règle TVA' });
-  await expect(dialogue).toContainText('émissions futures');
-  await dialogue.getByRole('button', { name: 'Annuler' }).click();
-  await expect(ligne).toBeVisible();
-  await ligne.getByRole('button', { name: 'Retirer' }).click();
-  await dialogue.getByLabel('Confirmer le taux exact').fill('7.7');
-  await dialogue.getByRole('textbox', { name: /Motif du retrait/ }).fill('Retrait du mapping TVA');
-  await dialogue.getByRole('button', { name: 'Confirmer le retrait' }).click();
-  await expect(ligne).not.toBeVisible();
-  expect(((await (await apiAdmin.get('/comptabilite')).json()) as { comptes: Array<{ id: string; actif: boolean }> }).comptes.find(c => c.id === compteId)?.actif).toBe(true);
-  await page.getByRole('textbox', { name: 'Taux de TVA (%)' }).fill('7.7');
-  await page.getByRole('combobox', { name: 'Compte TVA à associer' }).selectOption(compteId);
-  await page.getByRole('textbox', { name: /Motif de création TVA/ }).fill('Retour du taux après retrait');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(ligne).toContainText(code);
+  await retirerRegleTva55(request, session.token);
+  try {
+    expect((await request.put(`${base}/comptabilite/tva/5.5`, { headers, data: { compteId, motif: 'Configuration du taux de test' } })).status()).toBe(200);
+    const page = await allerSurPageAdmin('/comptabilite');
+    const ligne = page.getByRole('row', { name: /^5,5 %/ });
+    await expect(ligne).toContainText(`${code} — TVA à conserver`);
+    await ligne.getByRole('button', { name: 'Remapper' }).click();
+    await expect(page.getByRole('textbox', { name: 'Taux de TVA (%)' })).toHaveValue('5.5');
+    await expect(page.getByRole('combobox', { name: 'Compte TVA à associer' })).toHaveValue(compteId);
+    const autreCompte = ((await (await apiAdmin.get('/comptabilite')).json()) as { comptes: Array<{ code: string; id: string }> }).comptes.find(c => c.code === '445710')!;
+    await page.getByRole('combobox', { name: 'Compte TVA à associer' }).selectOption(autreCompte.id);
+    await page.getByRole('textbox', { name: /Motif du remappage TVA/ }).fill('Révision du compte TVA');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    // Code suivi de son libellé : le code horodaté affiché avant le remappage peut lui-même
+    // commencer par 445710.
+    await expect(ligne).toContainText('445710 — TVA collectée E2E');
+    await ligne.getByRole('button', { name: 'Retirer' }).click();
+    const dialogue = page.getByRole('dialog', { name: 'Retirer la règle TVA' });
+    await expect(dialogue).toContainText('émissions futures');
+    await dialogue.getByRole('button', { name: 'Annuler' }).click();
+    await expect(ligne).toBeVisible();
+    await ligne.getByRole('button', { name: 'Retirer' }).click();
+    await dialogue.getByLabel('Confirmer le taux exact').fill('5.5');
+    await dialogue.getByRole('textbox', { name: /Motif du retrait/ }).fill('Retrait du mapping TVA');
+    await dialogue.getByRole('button', { name: 'Confirmer le retrait' }).click();
+    await expect(ligne).not.toBeVisible();
+    expect(((await (await apiAdmin.get('/comptabilite')).json()) as { comptes: Array<{ id: string; actif: boolean }> }).comptes.find(c => c.id === compteId)?.actif).toBe(true);
+    await page.getByRole('textbox', { name: 'Taux de TVA (%)' }).fill('5.5');
+    await page.getByRole('combobox', { name: 'Compte TVA à associer' }).selectOption(compteId);
+    await page.getByRole('textbox', { name: /Motif de création TVA/ }).fill('Retour du taux après retrait');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(ligne).toContainText(code);
+  } finally {
+    await retirerRegleTva55(request, session.token);
+  }
 });
 
 test('TVA #92 : confirmation française 5,5 dans le navigateur retire le mapping et préserve le compte', async ({ allerSurPageAdmin, request, session, apiAdmin }) => {
@@ -115,7 +135,7 @@ test('TVA #92 : confirmation française 5,5 dans le navigateur retire le mapping
   expect(plan.comptes.find(c => c.id === compteId)?.actif).toBe(true);
 });
 
-test('TVA #92 : deux sessions, la confirmation ancienne ne retire pas le nouveau mapping', async ({ browser, request, session, apiAdmin }) => {
+test('TVA #92 : deux sessions, la confirmation ancienne ne retire pas le nouveau mapping', async ({ browser, request, session }) => {
   const base = api;
   const headers = { Authorization: `Bearer ${session.token}` };
   const code = String(Date.now()).slice(-8);
@@ -126,8 +146,8 @@ test('TVA #92 : deux sessions, la confirmation ancienne ne retire pas le nouveau
   };
   const ancienId = await creerCompte('1');
   const nouveauId = await creerCompte('2');
-  const avant89 = (await (await apiAdmin.get('/comptabilite')).json() as { reglesTva: Array<{ taux: number; compteId: string; updatedAt: string }> }).reglesTva.find(r => r.taux === 8.9);
-  expect((await request.put(`${base}/comptabilite/tva/8.9`, { headers, data: { compteId: ancienId, motif: 'Configuration du taux de test', ...(avant89 ? { expectedCompteId: avant89.compteId, expectedUpdatedAt: avant89.updatedAt } : {}) } })).status()).toBe(200);
+  await retirerRegleTva55(request, session.token);
+  expect((await request.put(`${base}/comptabilite/tva/5.5`, { headers, data: { compteId: ancienId, motif: 'Configuration du taux de test' } })).status()).toBe(200);
   const ouvrir = async () => {
     const contexte = await browser.newContext();
     await contexte.addInitScript(([token, user]) => {
@@ -141,12 +161,12 @@ test('TVA #92 : deux sessions, la confirmation ancienne ne retire pas le nouveau
   const a = await ouvrir();
   const b = await ouvrir();
   try {
-    const ligneA = a.page.getByRole('row', { name: /8,9 %/ });
-    const ligneB = b.page.getByRole('row', { name: /8,9 %/ });
+    const ligneA = a.page.getByRole('row', { name: /^5,5 %/ });
+    const ligneB = b.page.getByRole('row', { name: /^5,5 %/ });
     await expect(ligneA).toContainText('TVA session 1');
     await ligneA.getByRole('button', { name: 'Retirer' }).click();
     const dialogue = a.page.getByRole('dialog', { name: 'Retirer la règle TVA' });
-    await dialogue.getByLabel('Confirmer le taux exact').fill('8.9');
+    await dialogue.getByLabel('Confirmer le taux exact').fill('5.5');
     await dialogue.getByRole('textbox', { name: /Motif du retrait/ }).fill('Retrait sur ancienne version');
     await ligneB.getByRole('button', { name: 'Remapper' }).click();
     await b.page.getByRole('combobox', { name: 'Compte TVA à associer' }).selectOption(nouveauId);
@@ -156,11 +176,12 @@ test('TVA #92 : deux sessions, la confirmation ancienne ne retire pas le nouveau
     await dialogue.getByRole('button', { name: 'Confirmer le retrait' }).click();
     await expect(dialogue.getByRole('alert')).toContainText('a changé depuis son affichage');
     const reglesTva = (await (await request.get(`${base}/comptabilite`, { headers })).json() as { reglesTva: Array<{ taux: number; compteId: string }> }).reglesTva;
-    expect(reglesTva.find(r => r.taux === 8.9)?.compteId).toBe(nouveauId);
+    expect(reglesTva.find(r => r.taux === 5.5)?.compteId).toBe(nouveauId);
     await expect(ligneB).toContainText('TVA session 2');
   } finally {
     await a.contexte.close();
     await b.contexte.close();
+    await retirerRegleTva55(request, session.token);
   }
 });
 

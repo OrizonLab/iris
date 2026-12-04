@@ -6,6 +6,7 @@ import { type AuthRequest, JWT_SECRET, requireAuth } from '../../http/auth';
 import { requireAdmin } from '../../http/gardes';
 import { decimalToNumber } from '../../commun/montants';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
+import { estTauxTvaFrancais, REFUS_TAUX_TVA } from '../../commun/tva';
 import { motifContratValide } from '../contrats/metier';
 import { CLES_COMPTABLES, NATURES_ATTENDUES, verrouillerParametrageComptable, libelleComptableValide } from './metier';
 
@@ -382,6 +383,10 @@ export function enregistrerRoutesComptabilite(app: Express): void {
   app.put('/api/comptabilite/tva/:taux', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try { const taux = nombreDecimalNonNegatif(req.params.taux, 3, true); const compteId = String(req.body?.compteId || '');
       if (taux === null || taux > 100) return res.status(400).json({ error: 'Taux de TVA invalide.' });
+      // #656, réponse de Nelson du 04-12-2026 (lecture retenue, option A) : une règle ne se crée ni ne change de compte
+      // qu'à l'un des taux légaux de commun/tva.ts (règle fiscale, gardée dans le code), lu par sa valeur, avant toute
+      // écriture ni journal ; le retrait (DELETE) reste possible pour une règle enregistrée avant ce refus.
+      if (!estTauxTvaFrancais(taux)) return res.status(400).json({ error: REFUS_TAUX_TVA });
       const tauxDecimal = new Prisma.Decimal(taux.toFixed(2));
       const regle = await transactionVerifiee(async tx => {
         await verrouillerParametrageComptable(tx);
