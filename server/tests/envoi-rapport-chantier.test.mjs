@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE = 'Lot 6a-4e : envoi du rapport de chantier remis au client par la messagerie';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -254,15 +255,6 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(apres[cle], avant[cle], `${contexte} : ${cle} modifiés par l’envoi`);
       }
       return { res, ligne: nouvelles[0] };
-    };
-    // L'envoi lancé attend-il le verrou tenu par une transaction ? On cesse de chercher dès qu'il a répondu.
-    const attendreBlocage = async (pidTenant, repondu) => {
-      for (let essai = 0; essai < 1000 && !repondu(); essai++) {
-        const [{ n }] = await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pidTenant}::int = ANY(pg_blocking_pids(pid))`;
-        if (n > 0) return true;
-        await new Promise((resolveAttente) => setTimeout(resolveAttente, 20));
-      }
-      return false;
     };
     // Texte d'un PDF (pour relire le nom du chantier que le rapport imprime).
     const textePdf = async (id) => {
@@ -693,30 +685,28 @@ if (!TEST_DATABASE_URL) {
       const s = suffixe();
       const client = await creerClient(`TEST Client rapport verrou ${s}`);
       const { chantier } = await chantierConverti(client.id, `TEST Chantier verrou ${s}`);
-      let liberer;
-      const retenue = new Promise((resolveRetenue) => { liberer = resolveRetenue; });
-      let pidTenant = null;
       const avant = await prisma.envoiDocument.count();
-      const tenant = prisma.$transaction(async (tx) => {
-        [{ pid: pidTenant }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+      // #505, test 1 (lot « Tests instables et tests de suivi », C2) : le pid de la transaction qui tient le verrou n'est
+      // publié qu'une fois le verrou pris et le chantier passé « annulé » (tenirVerrou). Publié avant, il laissait partir
+      // l'envoi avant le verrou, et le 409 attendu ne venait pas. L'attente compte l'arbre de blocage de cette transaction,
+      // bornée par une durée, et cesse dès que l'envoi a répondu (il n'a alors pas attendu le verrou).
+      const verrou = await tenirVerrou(prisma, async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "Chantier" WHERE "id" = ${chantier.id} FOR NO KEY UPDATE`;
         await tx.$executeRaw`UPDATE "Chantier" SET "statut" = 'ANNULE', "annuleLe" = now(), "annuleParId" = ${secours.id}, "motifAnnulation" = 'TEST annulation concurrente 6a4e' WHERE "id" = ${chantier.id}`;
-        await retenue;
-      }, { timeout: 40_000 });
+      }, { contexte: 'annulation concurrente du chantier' });
       try {
-        while (pidTenant === null) await new Promise((resolveAttente) => setTimeout(resolveAttente, 10));
         let repondu = false;
         const envoi = envoyer(chantier.id, 'client@envoi-6a4e.test').then((reponse) => { repondu = true; return reponse; });
-        const bloque = await attendreBlocage(pidTenant, () => repondu);
-        liberer();
-        await tenant;
+        const bloque = await attendreArbre(prisma, verrou.pid, { fini: () => repondu });
+        verrou.liberer();
+        await verrou.fin;
         const reponse = await envoi;
         assert.equal(bloque, true, 'l’envoi doit attendre le verrou de l’annulation');
         assert.equal(reponse.status, 409, JSON.stringify(reponse.body));
         assert.equal(reponse.body.error, CHANTIER_ANNULE);
       } finally {
-        liberer();
-        await tenant.catch(() => undefined);
+        verrou.liberer();
+        await verrou.fin.catch(() => undefined);
       }
       assert.equal(await prisma.envoiDocument.count(), avant, 'rien n’est écrit');
       assert.equal(await prisma.envoiDocument.count({ where: { chantierId: chantier.id } }), 0);

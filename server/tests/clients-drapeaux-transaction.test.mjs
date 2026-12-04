@@ -1,5 +1,5 @@
 // Lot #306 : drapeaux des sites et du contact principal écrits dans une seule transaction, sous le verrou du client
-// (cadrage v1 contrôlé, sections « Critères métier observables » et « Tests » ; issue #306, note N3 du treizième audit
+// (cadrage v2, celui du contrôle de cohérence, sections « Critères métier observables » et « Tests » ; issue #306, note N3 du treizième audit
 // interne de #301 ; message de Nelson du 17-11-2026, « Ok continu », qui renvoie à celui du 16-11-2026, « continu avec
 // les issu. »). Règle 2 de la méthode : une facture émise ou un devis signé copie l'adresse du site de facturation du
 // client, et la garde figée.
@@ -21,25 +21,28 @@
 //      « libération hors transaction ») ;
 //   3. cas nominal : poser un drapeau le retire à l'ancien porteur, et à lui seul ; jamais zéro ni deux ;
 //   4. barrière de concurrence déterministe : une connexion témoin tient la fiche client `FOR UPDATE`, deux écritures
-//      attendent son verrou (relevé dans `pg_stat_activity`), puis sont libérées : deux succès, un seul porteur de
-//      chaque drapeau (tue « verrou retiré » et « REPEATABLE READ ») ; et la pièce lue pendant l'attente (devis signé,
-//      facture émise) fige l'ancienne adresse de facturation, jamais celle du site principal ;
+//      attendent son verrou (relevé dans l'arbre de blocage de la connexion témoin), puis sont libérées : deux succès, un
+//      seul porteur de chaque drapeau (tue « verrou retiré » et « REPEATABLE READ ») ; et la pièce lue pendant l'attente
+//      (devis signé, facture émise) fige l'ancienne adresse de facturation, jamais celle du site principal ; une rafale
+//      d'écritures au-delà du pool de connexions aboutit toute, avec un seul porteur de chaque drapeau (#584, point 1) ;
 //   5. comportements gardés (#426, hors périmètre) : corps sans champ modifiable en modification, 404 sans rien écrire ;
 //      client inexistant en création, 500 « Erreur client. », ou 400 si le corps est invalide ;
 //   6. droits inchangés : les autres comptes et une clé sans `clients:write` sont refusés sans rien écrire.
 //
 // Fichier propre au lot, avec sa base jetable : `node --test` exécute les fichiers en parallèle, et api.test.mjs purge
 // les données « TEST » de TEST_DATABASE_URL. Celle-ci ne sert donc ici que de connexion administrative : une base neuve
-// est créée, migrée, servie à l'application montée en mémoire, puis supprimée. La barrière relève les attentes de verrou
-// de cette seule base. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
+// est créée, migrée, servie à l'application montée en mémoire, puis supprimée. La barrière compte les attentes que bloque
+// la connexion témoin (#584). Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { cpus } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { empreinteBase, tablesChangees, tablesDeLaBase } from './matrice-droits/outils.mjs';
+import { arbreDeBlocage } from './aides/verrous.mjs';
 
 const TITRE = 'Lot #306 : drapeaux des sites et du contact principal écrits dans une seule transaction, sous le verrou du client';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -89,6 +92,9 @@ if (!TEST_DATABASE_URL) {
     // lue pendant l'attente : quelques connexions de plus que la valeur par défaut de Prisma, comme les matrices.
     const cibleApplication = new URL(cible);
     cibleApplication.searchParams.set('connection_limit', '12');
+    // Nombre d'écritures de la rafale (#584, point 1 ; formule de devis-acompte-saisie.test.mjs, N1 de l'audit de #250) : au-delà
+    // du pool de Prisma, qui ouvre au plus 2 × cœurs + 1 connexions, ou le connection_limit de l'adresse de l'application.
+    const auDelaDuPool = Math.max(2 * cpus().length + 2, (Number(cibleApplication.searchParams.get('connection_limit')) || 0) + 1);
     const administrationPg = new pg.Client({ connectionString: maintenance.toString() });
     let baseCreee = false;
 
@@ -175,10 +181,18 @@ if (!TEST_DATABASE_URL) {
     };
 
     // Barrière (cadrage, « Mutants à tuer », méthode éprouvée par le contrôleur) : une connexion témoin, hors de
-    // l'application, tient la fiche client `FOR UPDATE` dans une transaction ; les écritures sont lancées ; on attend dans
-    // `pg_stat_activity` que `attendues` processus de cette base attendent un verrou (`wait_event_type = 'Lock'`, hors la
-    // connexion témoin) ; puis le verrou est rendu, bien avant les 5 s d'une transaction interactive. Rend le nombre
-    // d'attentes relevées, les réponses, le sort de `pendant` et la durée de la fenêtre.
+    // l'application, tient la fiche client `FOR UPDATE` dans une transaction ; les écritures sont lancées ; on attend que
+    // `attendues` sessions soient dans l'arbre de blocage de la connexion témoin ; puis le verrou est rendu, bien avant les 5 s
+    // d'une transaction interactive. Rend le nombre d'attentes relevées, les réponses, le sort de `pendant` et la durée de la
+    // fenêtre.
+    //
+    // #584, complément (lot « Tests instables et tests de suivi », C2) : le compteur relevait toutes les sessions de cette
+    // base en attente d'un verrou, hors la connexion témoin, et en a relevé une de trop (5 au lieu de 4, #584) : toute attente
+    // sans lien avec la fiche client y entrait, par exemple la seconde de deux mises à jour simultanées de la dernière
+    // utilisation de la clé d'intégration (écrite sans attendre la réponse, cles-api.ts ; deux des quatre écritures passent
+    // par la clé), qui attend la première. L'arbre de blocage compte les écritures que bloque la connexion témoin,
+    // directement ou en file derrière une autre écriture en attente de la même ligne, et elles seules ; le nombre attendu et
+    // la durée de la fenêtre sont inchangés.
     //
     // `pendant` : une pièce (signature d'un devis, émission d'une facture), lancée une fois les écritures en attente.
     // Elle lit les sites dans la fenêtre, puis soit elle aboutit avant que le verrou soit rendu (signature d'un devis),
@@ -186,13 +200,7 @@ if (!TEST_DATABASE_URL) {
     // second cas, constaté par une sonde du rédacteur : elle met à jour deux fois la facture dans sa transaction, et à la
     // seconde, la ligne venant d'être écrite par elle-même, PostgreSQL revérifie la clé étrangère `clientId` (`FOR KEY
     // SHARE` sur la fiche client, qui attend la connexion témoin) ; elle a lu le site de facturation avant (exigerIdentiteClient).
-    const attentesDeVerrou = async (pidTemoin) => {
-      const { rows: [{ n }] } = await administrationPg.query(
-        "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = $1 AND wait_event_type = 'Lock' AND pid <> $2",
-        [nomBase, pidTemoin],
-      );
-      return n;
-    };
+    const attentesDeVerrou = (pidTemoin) => arbreDeBlocage(administrationPg, pidTemoin);
     const sousBarriere = async (clientId, envois, { attendues = envois.length, pendant = null } = {}) => {
       const temoin = new pg.Client({ connectionString: cible.toString() });
       await temoin.connect();
@@ -593,6 +601,35 @@ if (!TEST_DATABASE_URL) {
         assert.ok(['TEST S principal', 'TEST Q ordinaire'].includes(porteurs.contactPrincipal[0]), JSON.stringify(porteurs));
         assert.deepEqual([porteurs.siege, porteurs.sitePrincipal], [['TEST A porteur'], ['TEST A porteur']], JSON.stringify(porteurs));
       }
+    });
+
+    // #584, point 1 (T1 du contrôle de cohérence de #581 ; versé par le lot « Tests instables et tests de suivi ») : chaque écriture
+    // d'un site ou d'un contact attend le verrou du client en tenant une connexion. Une rafale qui dépasse le pool de connexions de
+    // l'application aboutit toute (201) : chaque écriture attend son tour, sans 500 (connexion ou transaction expirée) ni 409 (index
+    // unique d'un drapeau de site déjà pris), et il reste un seul porteur de chaque drapeau, la même fiche pour les trois drapeaux
+    // d'un site. Créations de sites aux trois drapeaux et de contacts principaux, mêlées, par les cinq portes. Lecture écartée
+    // (verrou du client retiré) : des 409 pour les sites, ou plusieurs contacts principaux.
+    test(`rafale : ${auDelaDuPool} créations simultanées de sites aux trois drapeaux et de contacts principaux d’un même client, au-delà du pool de connexions, aboutissent toutes (201), avec un seul porteur de chaque drapeau`, async () => {
+      const { client } = await nouveauClient('rafale au-delà du pool');
+      const tous = { estSiteFacturation: true, estSiegeSocial: true, principal: true };
+      const ecritures = Array.from({ length: auDelaDuPool }, (_, n) => {
+        const p = PORTES[n % PORTES.length];
+        return n % 2 === 0
+          ? { site: true, nom: `TEST Rafale site ${n}`, envoi: () => creerSite(p, client.id, corpsSite(`TEST Rafale site ${n}`, tous)) }
+          : { site: false, nom: `TEST Rafale contact ${n}`, envoi: () => creerContact(p, client.id, { nom: `TEST Rafale contact ${n}`, principal: true }) };
+      });
+      const reponses = await Promise.all(ecritures.map((ecriture) => ecriture.envoi().then((res) => res)));
+      assert.deepEqual(reponses.map((res) => res.status), Array(auDelaDuPool).fill(201), JSON.stringify(reponses.map((res) => res.body?.error).filter(Boolean)));
+      const sites = ecritures.filter((ecriture) => ecriture.site).map((ecriture) => ecriture.nom);
+      const contacts = ecritures.filter((ecriture) => !ecriture.site).map((ecriture) => ecriture.nom);
+      const porteurs = await drapeaux(client.id);
+      assert.equal(porteurs.facturation.length, 1, `un seul site de facturation : ${JSON.stringify(porteurs)}`);
+      assert.ok(sites.includes(porteurs.facturation[0]), JSON.stringify(porteurs));
+      assert.deepEqual([porteurs.siege, porteurs.sitePrincipal], [porteurs.facturation, porteurs.facturation], JSON.stringify(porteurs));
+      assert.equal(porteurs.contactPrincipal.length, 1, `un seul contact principal : ${JSON.stringify(porteurs)}`);
+      assert.ok(contacts.includes(porteurs.contactPrincipal[0]), JSON.stringify(porteurs));
+      assert.equal(await prisma.clientSite.count({ where: { clientId: client.id } }), 2 + sites.length, 'tous les sites sont créés');
+      assert.equal(await prisma.clientContact.count({ where: { clientId: client.id } }), 2 + contacts.length, 'tous les contacts sont créés');
     });
 
     // Cadrage, « Critères métier observables », dernier point (« Une facture émise pendant le changement de site de
