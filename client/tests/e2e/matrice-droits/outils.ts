@@ -4,7 +4,9 @@
 // - Format et comparaison : recopiés de `server/tests/matrice-droits/outils.mjs` (trier, cleDeLigne, diffParCle,
 //   comparerAvecReference), qui importe `pg` et ne se charge donc pas ici (copie assumée, N12 c du contrôle).
 // - Normalisation, dans l'ordre du cadrage §5, et garde « aucun montant », une branche par motif.
-// - Attentes sans délai fixe pour les routes (témoin sur <main>, page neutre en secours) et calme réseau pour les écrans.
+// - Attentes sans délai fixe pour les routes (témoin sur <main>, page neutre en secours) et calme réseau pour les écrans ;
+//   depuis le lot « Tests instables et tests de suivi » (#505 test 3, #494), l'adresse n'est lue et l'écran n'est relevé
+//   qu'une fois l'écran stable (attendreEcranStable), et sans indicateur de chargement pour les écrans.
 // - Lecture des boutons d'un écran, dans sa portée (tout <main>, hors lignes, ou une ligne cible).
 // Aucune variable d'environnement n'est lue (règle permanente 3, N3 du contrôle) : l'obtenu s'écrit dans un dossier
 // créé par mkdtempSync, comme au backend.
@@ -158,13 +160,24 @@ export function entreesDuMenu() {
 }
 
 // --- Attentes (cadrage §3, « Navigation et attentes ») ---
-export type EtatReseau = { enCours: number; dernier: number };
+// `lances` compte les appels /api émis depuis le début du suivi : un écran n'est relevé qu'après au moins un appel émis
+// depuis sa navigation (#494).
+// `enVol` garde la méthode et le chemin des appels en cours, que l'échec de auCalme nomme.
+export type EtatReseau = { enCours: number; dernier: number; lances: number; enVol: Map<object, string> };
 // Appels /api en cours et instant du dernier mouvement, suivis sur la page.
 export function suivreReseau(page: Page): EtatReseau {
-  const etat = { enCours: 0, dernier: Date.now() };
+  const etat = { enCours: 0, dernier: Date.now(), lances: 0, enVol: new Map<object, string>() };
   const estApi = (r: { url: () => string }) => new URL(r.url()).pathname.startsWith('/api/');
-  page.on('request', (r) => { if (estApi(r)) { etat.enCours += 1; etat.dernier = Date.now(); } });
-  const fin = (r: { url: () => string }) => { if (estApi(r)) { etat.enCours = Math.max(0, etat.enCours - 1); etat.dernier = Date.now(); } };
+  page.on('request', (r) => {
+    if (!estApi(r)) return;
+    etat.enCours += 1; etat.lances += 1; etat.dernier = Date.now();
+    etat.enVol.set(r, `${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  const fin = (r: { url: () => string }) => {
+    if (!estApi(r)) return;
+    etat.enCours = Math.max(0, etat.enCours - 1); etat.dernier = Date.now();
+    etat.enVol.delete(r);
+  };
   page.on('requestfinished', fin);
   page.on('requestfailed', fin);
   return etat;
@@ -174,7 +187,7 @@ export async function auCalme(page: Page, etat: EtatReseau, calme = 250) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const limite = Date.now() + 15_000;
   while (!(etat.enCours === 0 && Date.now() - etat.dernier >= calme)) {
-    if (Date.now() > limite) throw new Error('le réseau n’est jamais au calme (appel /api sans fin)');
+    if (Date.now() > limite) throw new Error(`le réseau n’est jamais au calme (appel /api sans fin) : ${etat.enCours} en cours (${[...etat.enVol.values()].join(', ') || 'aucun nommé'}), sur ${new URL(page.url()).pathname}`);
     await page.waitForTimeout(20);
   }
 }
@@ -190,28 +203,86 @@ async function depuisPageNeutre(page: Page, cible: string) {
   await versPage(page, cible);
   await page.waitForFunction(() => !!document.querySelector('main')?.firstElementChild, undefined, { timeout: 10_000 });
 }
+// Indicateur de chargement d'un écran : texte visible de <main> qui commence par « Chargement » et finit par « … » ou
+// « ... » (« Chargement… », « Chargement du planning... », « Chargement des factures… ») ; « Chargement impossible. »,
+// message d'erreur, n'en est pas un.
+const MOTIF_CHARGEMENT = '^Chargement\\b.*(?:…|\\.\\.\\.)$';
+type Releve = { chemin: string; ecran: 'absent' | 'marque' | 'nouveau'; chargement: string };
+// Relevé de l'écran : son adresse ; son premier élément de <main> (absent, déjà marqué au relevé précédent, ou nouveau),
+// marqué pour le relevé suivant ; le premier indicateur de chargement visible dans <main>.
+async function relever(page: Page): Promise<Releve> {
+  return page.evaluate((source) => {
+    const motif = new RegExp(source, 'u');
+    const main = document.querySelector('main');
+    const premier = main?.firstElementChild ?? null;
+    const ecran = !premier ? 'absent' : premier.hasAttribute('data-releve') ? 'marque' : 'nouveau';
+    premier?.setAttribute('data-releve', '');
+    let chargement = '';
+    // Texte propre de chaque élément (ses nœuds texte directs) : un libellé accompagné d'une icône est aussi reconnu.
+    for (const el of Array.from(main?.querySelectorAll('*') ?? []) as HTMLElement[]) {
+      const texte = Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+      if (texte && motif.test(texte) && el.checkVisibility()) { chargement = texte; break; }
+    }
+    return { chemin: window.location.pathname, ecran, chargement } as const;
+  }, MOTIF_CHARGEMENT);
+}
+// Écran stable (#505 test 3 et #494, lot « Tests instables et tests de suivi ») : pendant au moins 250 ms sans appel /api
+// (auCalme, chronomètre remis à zéro à chaque tour), l'adresse et le premier élément de <main> n'ont pas changé et, si
+// `sansChargement`, aucun indicateur de chargement n'est affiché. Sinon, le tour recommence, dans une limite de 30 s.
+// Rend l'adresse stable. Sans cette attente, l'adresse se lisait au premier nouvel élément de <main> : sous charge, une
+// redirection encore en attente (le `<Navigate>` d'une garde de route) laissait lire « accessible » une route redirigée
+// (#505, `AD | route /administration/api`), et un écran se relevait sur son indicateur de chargement (#494, Planning de SA
+// relevé sur « Chargement du planning... »).
+export async function attendreEcranStable(page: Page, etat: EtatReseau, { sansChargement }: { sansChargement: boolean }) {
+  const limite = Date.now() + 30_000;
+  let avant = await relever(page);
+  for (;;) {
+    etat.dernier = Math.max(etat.dernier, Date.now());
+    await auCalme(page, etat);
+    const apres = await relever(page);
+    const memeEcran = apres.ecran === 'marque' || (apres.ecran === 'absent' && avant.ecran === 'absent');
+    if (apres.chemin === avant.chemin && memeEcran && !(sansChargement && apres.chargement)) return apres.chemin;
+    if (Date.now() > limite) {
+      throw new Error(`écran jamais stable en 30 s : ${avant.chemin} puis ${apres.chemin}, premier élément de <main> ${apres.ecran}${apres.chargement ? `, encore « ${apres.chargement} »` : ''}`);
+    }
+    avant = apres;
+  }
+}
 // Route : le premier élément de <main> est marqué, puis on attend qu'un nouvel élément l'occupe (page montée, ou
 // redirection achevée). Si rien ne change en 2 s alors que l'adresse est restée celle demandée, la route montre le même
-// écran que la précédente (mutant M18) : elle est rejouée depuis la page neutre. Rend le chemin d'arrivée.
-export async function jouerRoute(page: Page, cible: string) {
+// écran que la précédente (mutant M18) : elle est rejouée depuis la page neutre. Si l'adresse a déjà changé (redirection
+// en cours), l'écran d'arrivée a 10 s de plus pour s'afficher avant l'échec. Puis l'écran doit être stable (adresse finale,
+// sans redirection en attente) : rend le chemin d'arrivée stable.
+export async function jouerRoute(page: Page, etat: EtatReseau, cible: string) {
   if (chemin(page) === cible) return cible;
   await page.evaluate(() => document.querySelector('main')?.firstElementChild?.setAttribute('data-ancien', ''));
   await versPage(page, cible);
+  const nouvelEcran = () => { const e = document.querySelector('main')?.firstElementChild; return !!e && !e.hasAttribute('data-ancien'); };
   try {
-    await page.waitForFunction(() => { const e = document.querySelector('main')?.firstElementChild; return !!e && !e.hasAttribute('data-ancien'); }, undefined, { timeout: 2_000 });
+    await page.waitForFunction(nouvelEcran, undefined, { timeout: 2_000 });
   } catch (erreur) {
-    if (chemin(page) !== cible) throw erreur;
-    await depuisPageNeutre(page, cible);
+    if (chemin(page) === cible) await depuisPageNeutre(page, cible);
+    else await page.waitForFunction(nouvelEcran, undefined, { timeout: 10_000 }).catch(() => { throw erreur; });
   }
-  return chemin(page);
+  return attendreEcranStable(page, etat, { sansChargement: false });
 }
-// Écran : toujours monté à neuf depuis la page neutre (aucune fiche ni aucun titre de l'écran précédent), puis 250 ms
-// de calme, le chronomètre du calme remis à zéro à la navigation. Rend le chemin d'arrivée.
+// Écran : toujours monté à neuf depuis la page neutre (aucune fiche ni aucun titre de l'écran précédent). Puis (#494) :
+// au moins un appel /api émis depuis la navigation, et l'écran stable, sans indicateur de chargement. Tout écran privé
+// émet au moins un appel à son montage : la garde de route relit le compte (GET /api/me, PrivateRoute → useCurrentUser),
+// après les effets de l'écran lui-même (les effets d'un enfant passent avant ceux de son parent) ; aucune exception n'est
+// donc nécessaire. Rend le chemin d'arrivée stable.
 export async function jouerEcran(page: Page, etat: EtatReseau, cible: string) {
-  await depuisPageNeutre(page, cible);
-  etat.dernier = Date.now();
-  await auCalme(page, etat);
-  return chemin(page);
+  await versPage(page, '/acces-refuse');
+  await page.waitForFunction(() => !document.querySelector('main'), undefined, { timeout: 10_000 });
+  const lancesAvant = etat.lances;
+  await versPage(page, cible);
+  await page.waitForFunction(() => !!document.querySelector('main')?.firstElementChild, undefined, { timeout: 10_000 });
+  const limite = Date.now() + 15_000;
+  while (etat.lances === lancesAvant) {
+    if (Date.now() > limite) throw new Error(`${cible} : aucun appel /api émis en 15 s depuis la navigation, l'écran se relèverait avant son chargement`);
+    await page.waitForTimeout(20);
+  }
+  return attendreEcranStable(page, etat, { sansChargement: true });
 }
 
 // --- Lecture d'un écran ---
@@ -224,6 +295,9 @@ export const titreDeLEcran = (page: Page) => page.evaluate(() => (document.query
 // de toute la base. Un bouton présent plusieurs fois est répété. Rend null si la ligne cible est absente.
 export type Portee = { tout: true } | { horsLignes: true } | { selecteur: string } | { texte: string };
 export async function boutonsDe(page: Page, portee: Portee): Promise<string[] | null> {
+  // #494, complément de #508 : <main> est attendu avant la lecture (un écran encore en chargement n'en a pas toujours) ;
+  // toujours absent après 10 s, la lecture échoue comme avant (« aucun <main> »).
+  await page.waitForFunction(() => !!document.querySelector('main'), undefined, { timeout: 10_000 }).catch(() => undefined);
   const resultat = await page.evaluate((p) => {
     const main = document.querySelector('main');
     if (!main) return { erreur: 'aucun <main>' };

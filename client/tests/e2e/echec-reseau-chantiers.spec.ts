@@ -131,3 +131,24 @@ test('réouverture d’un chantier : un refus de passerelle en page HTML affiche
   ]);
   await expect(page.getByText('Failed to fetch')).toHaveCount(0);
 });
+
+// Audit des droits et de la sécurité de #753 (T2) : un des sept refus gardés de la fiche du chantier (messageRefus), joué
+// sur l'encaissement d'un chantier terminé : un refus de passerelle au corps texte affiche le message par défaut, et non
+// « Réponse du serveur illisible : réessayez. » ni « Impossible de joindre le serveur. » ; rien n'est écrit.
+test('fiche du chantier : un refus de passerelle sur l’encaissement affiche « Erreur lors de la mise à jour de l’encaissement. » sans rien écrire', async ({ allerSurPageAdmin, creerClient, request, session }) => {
+  test.slow();
+  const envoyer = envoyeur(request, session.token);
+  const client = await creerClient('lot6-encaissement-non-json');
+  const chantier = await ouvrirChantier(envoyer, client.id, `Lot 6 encaissement refusé ${Date.now()}`);
+  await envoyer('patch', `/chantiers/${chantier.id}/statut`, { statut: 'TERMINE' });
+  const encaisse = async () => ((await (await request.get(`${api}/chantiers/${chantier.id}`, { headers: { Authorization: `Bearer ${session.token}` } })).json()) as { encaisse: boolean }).encaisse;
+  expect(await encaisse()).toBe(false);
+
+  const page = await allerSurPageAdmin(`/chantiers/${chantier.id}`);
+  const fenetres = noterFenetres(page);
+  await page.route(`**/api/chantiers/${chantier.id}/encaisse`, passerelleTexte);
+  await page.getByRole('button', { name: 'Non encaissé' }).first().click();
+  await expect.poll(() => fenetres).toEqual(["alert : Erreur lors de la mise à jour de l'encaissement."]);
+  expect(await encaisse()).toBe(false);
+  await page.unroute(`**/api/chantiers/${chantier.id}/encaisse`);
+});

@@ -403,6 +403,9 @@ test.describe('navigateur à Cayenne, société à Wallis', () => {
     await page.goto('/planning/public/jeton-e2e-dates', { waitUntil: 'networkidle' });
     // Première demande sans plage ; la page affiche la semaine du jour de la société (43), et non
     // celle du navigateur ou d'UTC (42).
+    // #284 (lot « Tests instables et tests de suivi ») : sous charge, `networkidle` peut survenir avant que la page
+    // n'appelle /api/planning/public/… ; la première demande est attendue avant d'être lue (sinon « Invalid URL »).
+    await expect.poll(() => demandes.length, { message: 'la page publique appelle /api/planning/public/…' }).toBeGreaterThan(0);
     expect(new URL(demandes[0]).search).toBe('');
     await expect(page.getByText('19-10-2026 – 25-10-2026')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Semaine 43' })).toBeVisible();
