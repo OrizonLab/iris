@@ -27,7 +27,7 @@ import { SaisieContratInvalide, creerContratMaintenance, lireSaisieContrat } fro
 import {
   DevisSaisieError, DevisConflitError, DevisDroitError, DevisIntrouvableError, lireTauxAcompteSaisi, lireAcompteExigeSaisi, devisPayload, NATURE_DEVIS_PAR_FAMILLE, devisPourLecteur, resoudreLignesDevis,
   devisInclude, contenuDevisSigne, copieLigneDevis, verrouillerDevis, acompteDevisPayload, nouveauNumeroDevis, totauxDevis,
-  heuresPrevuesLignes, PLAFOND_HEURES_PREVUES, budgetsConversionDevis,
+  heuresPrevuesLignes, PLAFOND_HEURES_PREVUES, budgetsConversionDevis, refusClientDesactive, clientDuDevisActif,
 } from './metier';
 import {
   TempsPasseConflitError, TempsPasseSaisieError, exigerCoherenceTempsPasse, exigerQuantiteTempsPasse, reglagesTempsPasseDeLaSociete, reglagesTempsPasseDuDevis,
@@ -60,8 +60,9 @@ function exigerLigneAuPas(payload: ReturnType<typeof devisPayload>, reglages: Re
   });
 }
 
-// Client désactivé (#438) : création, duplication, révision et changement de client refusés, dans les mots du refus de
-// la conversion (« Le client de ce devis est désactivé : … Réactivez d’abord sa fiche. »).
+// Client désactivé (#438) : création, duplication, révision et changement de client refusés (choix par défaut de #744).
+// Les actions sur un devis existant (conversion, signature, envoi, statut, acompte) ont leur propre message
+// (refusClientDesactive, ./metier, décision de Nelson du 04-12-2026).
 const REFUS_DEVIS_CLIENT_DESACTIVE = 'Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche.';
 
 // Un devis au temps passé (décisions de Nelson des 24 et 25-10-2026) fige le pas du réglage de la
@@ -171,6 +172,7 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
     if (devis.signature) throw new DevisConflitError('Ce devis est déjà signé.');
     if (devis.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être signé.');
     if (devis.statut === 'ANNULE' || devis.statut === 'REFUSE') throw new DevisConflitError('Ce devis ne peut plus être signé dans son état actuel.');
+    if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('il ne peut pas être signé'));
     const empreinte = crypto.createHash('sha256').update(JSON.stringify(contenuDevisSigne(devis)), 'utf8').digest('hex');
     // Lot 6a-2 : le devis signé, figé, s'imprimera depuis ces copies, et non depuis la société et
     // la fiche client vivantes. Sans identité complète, la signature est refusée sans rien écrire.
@@ -267,6 +269,7 @@ const changerStatutDevis: express.RequestHandler = async (req, res) => { try {
     // constatation déjà faite) et son chantier ne s'ouvrirait jamais (#578).
     if (statut === 'EN_ATTENTE_ACOMPTE' && devis.acompteRecuLe) throw new DevisSaisieError('L’acompte de ce devis a déjà été constaté.');
     if (statut === 'ACCEPTE' && devis.statut === 'EN_ATTENTE_ACOMPTE' && !devis.acompteRecuLe) throw new DevisSaisieError('L’acompte de ce devis n’a pas encore été constaté.');
+    if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('son statut ne peut pas changer'));
     return tx.devis.update({ where: { id: devis.id }, data: { statut }, include: devisInclude });
   });
   if (!maj) return void res.status(404).json({ error: 'Devis introuvable.' });
@@ -415,11 +418,10 @@ const convertirDevis: express.RequestHandler = async (req, res) => { try {
     const motif = `Conversion du devis ${devis.numero} (version ${devis.version}).`;
     // Rang dans l'affaire : toutes ses conversions sont celles de ce devis (contrôle ci-dessus).
     const conversion = { devisId: devis.id, dossierId: devis.dossierId, rang: devis.conversions.length + 1 };
+    // Un client désactivé n'ouvre plus de dossier : ni intervention ni contrat, comme leur création directe, ni chantier
+    // depuis la décision de Nelson du 04-12-2026 (« A refusé … avant de pouvoir passer en chantier »).
+    if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive(libelles.pas));
     if (cible !== 'CHANTIER') {
-      // Comme leur création directe : un client désactivé n'ouvre plus de dossier.
-      if (!await tx.client.findFirst({ where: { id: devis.clientId, actif: true }, select: { id: true } })) {
-        throw new DevisConflitError(`Le client de ce devis est désactivé : ${libelles.pas}. Réactivez d’abord sa fiche.`);
-      }
       const titre = typeof body.titre === 'string' && body.titre.trim() ? body.titre.trim() : devis.objet;
       if (cible === 'INTERVENTION') {
         const details = await lireDetailsIntervention(tx, body, devis.clientId, fuseau);
@@ -541,10 +543,11 @@ export function enregistrerRoutesDevis(app: Express): void {
   // de chantier ni deux conversions, aucune autre version du dossier convertie, référence d'affaire
   // portée par aucun chantier). Un devis déjà converti en intervention ou en contrat y reste, pour
   // sa seconde conversion (lot 4 suite). Ils alimentent le formulaire « Ouvrir le chantier d'une
-  // affaire » de l'Administration. Réservé à l'interface, comme le formulaire.
+  // affaire » de l'Administration. Réservé à l'interface, comme le formulaire. Un devis d'un client désactivé n'y figure
+  // pas : sa conversion est refusée (décision de Nelson du 04-12-2026).
   app.get('/api/devis/a-convertir', requireAuth, requirePermission('devis:read'), requirePermission('devis:write'), async (_req, res) => { try {
     const candidats = await prisma.devis.findMany({
-      where: { statut: 'ACCEPTE', signature: { isNot: null }, conversions: { none: { cibleType: 'CHANTIER' } }, OR: [{ acompteExige: false }, { acompteRecuLe: { not: null } }] },
+      where: { statut: 'ACCEPTE', signature: { isNot: null }, conversions: { none: { cibleType: 'CHANTIER' } }, OR: [{ acompteExige: false }, { acompteRecuLe: { not: null } }], client: { actif: true } },
       select: { id: true, dossierId: true, numero: true, version: true, objet: true, totalHt: true, client: { select: { id: true, raisonSociale: true } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -588,6 +591,7 @@ export function enregistrerRoutesDevis(app: Express): void {
       if (montant === null) throw new DevisSaisieError('Le montant de l’acompte doit être un nombre strictement positif.');
       const reference = String((req.body ?? {}).reference ?? '').trim();
       if (!reference) throw new DevisSaisieError('La référence du règlement est requise.');
+      if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('son acompte ne peut pas être constaté'));
 
       return tx.devis.update({
         where: { id: devis.id },

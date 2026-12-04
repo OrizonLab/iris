@@ -29,6 +29,12 @@ export default function Clients() {
   // L'erreur de la liste remplace la liste ; celle de la création reste au-dessus du formulaire.
   const [erreurListe, setErreurListe] = useState('');
   const [erreurCreation, setErreurCreation] = useState('');
+  // Clients désactivés (#747 ; décision de Nelson du 04-12-2026 : il faut réactiver un client avant de passer son devis en
+  // chantier) : la liste ne rend que les clients actifs ; ce filtre, montré aux seuls comptes qui gèrent les clients
+  // (choix d'affichage : le serveur ne ferme les fiches désactivées qu'au technicien, les autres porteurs de clients:read
+  // les lisent encore, passation, section 4), rend leurs fiches atteignables pour les réactiver.
+  const [desactives, setDesactives] = useState(false);
+  const desactivesLus = useRef(false);
 
   // Seule la dernière recherche s'affiche : une réponse plus lente d'une frappe précédente est ignorée.
   const requete = useRef(0);
@@ -37,7 +43,7 @@ export default function Clients() {
     setLoading(true);
     setErreurListe('');
     try {
-      const res = await apiFetch(`/clients?q=${encodeURIComponent(q)}`);
+      const res = await apiFetch(`/clients?q=${encodeURIComponent(q)}${desactivesLus.current ? '&actif=false' : ''}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Chargement impossible.');
       if (numero === requete.current) setClients(data.clients || []);
@@ -87,9 +93,10 @@ export default function Clients() {
     {erreurCreation && <p role="alert" className="text-red-600">{erreurCreation}</p>}
     <label className="relative block"><Search className="absolute left-3 top-3 text-gray-400" size={18} /><input type="search" aria-label="Rechercher un client" value={query} onChange={e => search(e.target.value)} placeholder="Rechercher une société ou un SIREN" className="w-full border rounded-lg py-2.5 pl-10 pr-3" /></label>
     {/* Région toujours présente : un lecteur d'écran annonce le message quand il change. */}
+    {modifiable && <label className="flex items-center gap-2 text-sm text-gray-700 w-fit"><input type="checkbox" checked={desactives} onChange={e => { desactivesLus.current = e.target.checked; setDesactives(e.target.checked); void load(query.trim()); }} /> Clients désactivés</label>}
     <p role="status" aria-label="Limite des résultats clients" className={messageLimite ? 'text-sm text-gray-600' : 'sr-only'}>{messageLimite}</p>
     <div className="bg-white border rounded-xl overflow-hidden">
-      {loading ? <p className="p-6 text-gray-500">Chargement…</p> : erreurListe ? <p role="alert" className="p-6 text-red-600">{erreurListe}</p> : clients.length === 0 ? <p className="p-8 text-center text-gray-500">{recherche ? 'Aucun client ne correspond à cette recherche.' : modifiable ? 'Aucun client. Créez votre première fiche client.' : 'Aucun client.'}</p> : <ul aria-label="Liste des clients" className="divide-y">{clients.map(client => <li key={client.id}><Link to={`/clients/${client.id}`} className="block p-4 hover:bg-gray-50"><div className="flex gap-3"><Building2 className="text-blue-700 mt-0.5" size={20} /><div className="min-w-0"><p className="font-semibold text-gray-900">{client.raisonSociale}</p><p className="text-sm text-gray-500">{client.sansSiret ? 'Particulier · ' : client.siren ? `SIREN ${client.siren} · ` : ''}{client.sites[0]?.ville || 'Adresse à compléter'}</p>{client.contacts.length > 0 && <p className="text-sm text-gray-600 mt-1">Décisionnaire{client.contacts.length > 1 ? 's' : ''} : {client.contacts.map(c => `${c.prenom ? `${c.prenom} ` : ''}${c.nom}`).join(', ')}</p>}</div></div></Link></li>)}</ul>}
+      {loading ? <p className="p-6 text-gray-500">Chargement…</p> : erreurListe ? <p role="alert" className="p-6 text-red-600">{erreurListe}</p> : clients.length === 0 ? <p className="p-8 text-center text-gray-500">{recherche ? 'Aucun client ne correspond à cette recherche.' : desactives ? 'Aucun client désactivé.' : modifiable ? 'Aucun client. Créez votre première fiche client.' : 'Aucun client.'}</p> : <ul aria-label="Liste des clients" className="divide-y">{clients.map(client => <li key={client.id}><Link to={`/clients/${client.id}`} className="block p-4 hover:bg-gray-50"><div className="flex gap-3"><Building2 className="text-blue-700 mt-0.5" size={20} /><div className="min-w-0"><p className="font-semibold text-gray-900">{client.raisonSociale}</p><p className="text-sm text-gray-500">{client.sansSiret ? 'Particulier · ' : client.siren ? `SIREN ${client.siren} · ` : ''}{client.sites[0]?.ville || 'Adresse à compléter'}</p>{client.contacts.length > 0 && <p className="text-sm text-gray-600 mt-1">Décisionnaire{client.contacts.length > 1 ? 's' : ''} : {client.contacts.map(c => `${c.prenom ? `${c.prenom} ` : ''}${c.nom}`).join(', ')}</p>}</div></div></Link></li>)}</ul>}
     </div>
   </div>;
 }

@@ -3,18 +3,20 @@ import { test, expect, horsDuPassageDeMinuit } from './fixtures';
 
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
-// Lot « Planning et devis : affaire annulée, client désactivé » (#441). Décision de Nelson du 30-11-2026, 18:29:01 UTC :
-// « Planning sur une affaire annulée : A, refusé les nouvelles » (lecture retenue : les affectations déjà posées restent, avec
-// un signalement « affaire annulée »). Cadrage, amendements :
+// Lot « Planning et devis : affaire annulée, client désactivé » (#441), puis lot « Planning et devis, suites ». Décisions de
+// Nelson du 30-11-2026, 18:29:01 UTC : « Planning sur une affaire annulée : A, refusé les nouvelles », et du 04-12-2026,
+// 05:33:43 UTC : « Affectation : on peut le garder et le modifier et surtout le supprimer, car pourquoi garder une affectation
+// si l'affzire en elles meme est supprimer. » Lecture retenue (option B, à corriger par Nelson si besoin) : l'affectation déjà
+// posée reste, signalée « Affaire annulée », et se modifie sur la même affaire, déplacement compris ; aucune nouvelle
+// affectation ne s'y pose. Cadrage :
 //  - N2 : la tuile porte « Affaire annulée » (deux modes : administration et consultation du technicien) ; l'option de
 //    l'affaire éditée, dans la fenêtre d'affectation, porte « (Affaire annulée) » ;
-//  - C3 (choix par défaut, le plus restrictif, à confirmer) : tout déplacement ou modification qui laisserait l'affectation
-//    sur l'affaire annulée est refusé (409 « Une affaire annulée ne peut plus être planifiée. ») ; l'écran affiche le refus et
-//    la tuile reste en place ; le passage vers une autre affaire reste permis.
+//  - amendement du contrôle des suites : glisser-déposer et fenêtre d'affectation d'une tuile « Affaire annulée » redeviennent
+//    possibles (200) ; l'option « (Affaire annulée) » n'est proposée qu'à l'affectation qui y est déjà, et le passage d'une
+//    autre affectation vers une affaire annulée reste refusé (C3, choix par défaut, à confirmer).
 // L'affaire est ouverte par la conversion d'un devis signé, puis annulée par l'annulation de ce devis, comme dans l'application.
 
-const REFUS = 'Une affaire annulée ne peut plus être planifiée.';
-type Affectation = { id: string; dateDebut: string; chantierId: string | null; chantier: { id: string; nom: string; client: string; statut: string } | null };
+type Affectation = { id: string; dateDebut: string; chantierId: string | null; commentaire: string | null; chantier: { id: string; nom: string; client: string; statut: string } | null };
 type Compte = { id: string; name: string; email: string; role: string };
 
 const jourFrancais = (iso: string) => iso.split('-').reverse().join('-');
@@ -66,7 +68,7 @@ async function preparer(request: APIRequestContext, token: string, creerClient: 
 const ligneDe = (page: Page, nomFiche: string) => page.locator('table tbody tr').filter({ has: page.getByText(nomFiche, { exact: true }) });
 const tuile = (portee: Locator, nomAffaire: string) => portee.locator('[draggable]').filter({ hasText: nomAffaire });
 
-test('une affectation posée avant l’annulation de son affaire reste au planning avec « Affaire annulée » ; son glisser-déposer est refusé, le message affiché et la tuile restée en place ; la fenêtre la nomme « (Affaire annulée) » et la fait passer sur une affaire en cours', async ({ allerSurPageAdmin, creerClient, request, session, page: pageAdmin }) => {
+test('une affectation posée avant l’annulation de son affaire reste au planning avec « Affaire annulée » ; son glisser-déposer et l’enregistrement de sa fenêtre sont admis sur la même affaire ; la fenêtre la nomme « (Affaire annulée) », ne propose l’affaire annulée qu’à elle et la fait passer sur une affaire en cours', async ({ allerSurPageAdmin, creerClient, request, session, page: pageAdmin }) => {
   test.slow();
   await horsDuPassageDeMinuit();
   const p = await preparer(request, session.token, creerClient);
@@ -79,6 +81,7 @@ test('une affectation posée avant l’annulation de son affaire reste au planni
   const celluleCible = ligne.locator('td').nth(p.colonneCible);
   const tuileAnnulee = tuile(celluleDuJour, p.annulee.chantier.nom);
   const tuileEnCours = () => tuile(ligne, p.enCours.chantier.nom);
+  const patchDe = (id: string) => page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/planning/events/${id}`);
 
   // Signalement : la tuile de l'affaire annulée porte « Affaire annulée », celle de l'affaire en cours ne le porte pas.
   await expect(tuileAnnulee).toHaveCount(1);
@@ -89,7 +92,7 @@ test('une affectation posée avant l’annulation de son affaire reste au planni
   await expect(tuileAnnulee).toHaveAttribute('title', new RegExp(`Le ${jourFrancais(p.aujourdhui)}`));
 
   // Témoin : le glisser-déposer de l'affectation de l'affaire en cours la déplace (le geste atteint bien le serveur).
-  const deplacementTemoin = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/planning/events/${p.surEnCours.id}`);
+  const deplacementTemoin = patchDe(p.surEnCours.id);
   await tuileEnCours().dragTo(celluleCible);
   expect((await deplacementTemoin).status()).toBe(200);
   await expect(tuile(celluleCible, p.enCours.chantier.nom)).toHaveCount(1);
@@ -97,22 +100,23 @@ test('une affectation posée avant l’annulation de son affaire reste au planni
   expect((await p.lireAffectation(p.surEnCours.id))?.dateDebut.slice(0, 10)).toBe(p.jourCible);
   expect(fenetres).toEqual([]);
 
-  // Le glisser-déposer de l'affectation de l'affaire annulée est refusé : 409, message affiché, tuile restée en place.
-  const deplacementRefuse = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/planning/events/${p.surAnnulee.id}`);
+  // Option B : le glisser-déposer de l'affectation de l'affaire annulée est admis (200), sans message ; la tuile passe dans la
+  // colonne cible, toujours signalée « Affaire annulée », et l'affectation reste sur son affaire.
+  const deplacement = patchDe(p.surAnnulee.id);
   await tuileAnnulee.dragTo(celluleCible);
-  const refus = await deplacementRefuse;
-  expect(refus.status()).toBe(409);
-  expect(await refus.json()).toEqual({ error: REFUS });
-  await expect.poll(() => fenetres).toEqual([`alert : ${REFUS}`]);
-  await expect(tuileAnnulee).toHaveCount(1);
-  await expect(tuileAnnulee.getByText('Affaire annulée', { exact: true })).toBeVisible();
-  await expect(tuile(celluleCible, p.annulee.chantier.nom)).toHaveCount(0);
-  await expect(tuileAnnulee).toHaveAttribute('title', new RegExp(`Le ${jourFrancais(p.aujourdhui)}`));
-  // Rien n'a été écrit : l'affectation garde son jour et son affaire, y compris après rechargement de l'écran.
-  expect((await p.lireAffectation(p.surAnnulee.id))).toMatchObject({ dateDebut: `${p.aujourdhui}T00:00:00.000Z`, chantierId: p.annulee.chantier.id, chantier: { statut: 'ANNULE' } });
+  expect((await deplacement).status()).toBe(200);
+  const tuileDeplacee = tuile(celluleCible, p.annulee.chantier.nom);
+  await expect(tuileDeplacee).toHaveCount(1);
+  await expect(tuile(celluleDuJour, p.annulee.chantier.nom)).toHaveCount(0);
+  await expect(tuileDeplacee.getByText('Affaire annulée', { exact: true })).toBeVisible();
+  await expect(tuileDeplacee).toHaveAttribute('title', new RegExp(`Le ${jourFrancais(p.jourCible)}`));
+  expect(fenetres).toEqual([]);
+  // Relue : le jour cible, la même affaire, toujours annulée, y compris après rechargement de l'écran.
+  expect((await p.lireAffectation(p.surAnnulee.id))).toMatchObject({ dateDebut: `${p.jourCible}T00:00:00.000Z`, chantierId: p.annulee.chantier.id, chantier: { statut: 'ANNULE' } });
   await page.reload({ waitUntil: 'networkidle' });
-  await expect(tuileAnnulee).toHaveCount(1);
-  await expect(tuile(celluleCible, p.annulee.chantier.nom)).toHaveCount(0);
+  await expect(tuileDeplacee).toHaveCount(1);
+  await expect(tuileDeplacee.getByText('Affaire annulée', { exact: true })).toBeVisible();
+  await expect(tuile(celluleDuJour, p.annulee.chantier.nom)).toHaveCount(0);
 
   // Une nouvelle affectation ne propose pas l'affaire annulée (seules les affaires en cours le sont).
   await page.getByRole('button', { name: 'Affectation', exact: true }).click();
@@ -124,35 +128,47 @@ test('une affectation posée avant l’annulation de son affaire reste au planni
   await expect(creation).toHaveCount(0);
 
   // La fenêtre de l'affectation nomme l'affaire éditée « (Affaire annulée) » ; l'affaire en cours, sans mention.
-  await tuileAnnulee.click();
+  await tuileDeplacee.click();
   const modale = page.getByRole('dialog', { name: 'Modifier l\'affectation' });
   await expect(modale).toBeVisible();
   const selecteur = modale.locator('select[name="chantierId"]');
   await expect(selecteur).toHaveValue(p.annulee.chantier.id);
   await expect(selecteur.locator(`option[value="${p.annulee.chantier.id}"]`)).toHaveText(`${p.annulee.chantier.nom} — ${p.client.raisonSociale} (Affaire annulée)`);
   await expect(selecteur.locator(`option[value="${p.enCours.chantier.id}"]`)).toHaveText(`${p.enCours.chantier.nom} — ${p.client.raisonSociale}`);
-  await expect(modale.locator('input[name="dateDebut"]')).toHaveValue(jourFrancais(p.aujourdhui));
+  await expect(modale.locator('input[name="dateDebut"]')).toHaveValue(jourFrancais(p.jourCible));
 
-  // Enregistrée sur l'affaire annulée (commentaire changé), elle est refusée : message affiché, rien d'écrit.
+  // Enregistrée sur la même affaire annulée (commentaire changé) : admise (200), fenêtre fermée, sans message ; relue.
   await modale.locator('input[name="commentaire"]').fill('Commentaire E2E après l’annulation');
-  const enregistrementRefuse = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/planning/events/${p.surAnnulee.id}`);
+  const enregistrement = patchDe(p.surAnnulee.id);
   await modale.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  expect((await enregistrementRefuse).status()).toBe(409);
-  await expect.poll(() => fenetres).toEqual([`alert : ${REFUS}`, `alert : ${REFUS}`]);
-  await expect(modale).toBeVisible();
-  expect((await p.lireAffectation(p.surAnnulee.id))).toMatchObject({ chantierId: p.annulee.chantier.id, dateDebut: `${p.aujourdhui}T00:00:00.000Z` });
+  expect((await enregistrement).status()).toBe(200);
+  await expect(modale).toHaveCount(0);
+  expect(fenetres).toEqual([]);
+  expect((await p.lireAffectation(p.surAnnulee.id))).toMatchObject({ chantierId: p.annulee.chantier.id, dateDebut: `${p.jourCible}T00:00:00.000Z`, commentaire: 'Commentaire E2E après l’annulation', chantier: { statut: 'ANNULE' } });
+  await expect(tuileDeplacee.getByText('Affaire annulée', { exact: true })).toBeVisible();
 
   // Passage vers l'affaire en cours : permis ; la tuile porte alors son nom, sans « Affaire annulée ».
+  await tuileDeplacee.click();
+  await expect(modale).toBeVisible();
   await selecteur.selectOption(p.enCours.chantier.id);
-  const passage = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/planning/events/${p.surAnnulee.id}`);
+  const passage = patchDe(p.surAnnulee.id);
   await modale.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   expect((await passage).status()).toBe(200);
   await expect(modale).toHaveCount(0);
-  await expect(tuile(celluleDuJour, p.annulee.chantier.nom)).toHaveCount(0);
-  await expect(tuile(celluleDuJour, p.enCours.chantier.nom)).toHaveCount(1);
+  await expect(tuile(celluleCible, p.annulee.chantier.nom)).toHaveCount(0);
+  await expect(tuile(celluleCible, p.enCours.chantier.nom)).toHaveCount(2);
   await expect(ligne.getByText('Affaire annulée', { exact: true })).toHaveCount(0);
-  expect((await p.lireAffectation(p.surAnnulee.id))).toMatchObject({ chantierId: p.enCours.chantier.id, dateDebut: `${p.aujourdhui}T00:00:00.000Z` });
-  expect(fenetres).toEqual([`alert : ${REFUS}`, `alert : ${REFUS}`]);
+  expect((await p.lireAffectation(p.surAnnulee.id))).toMatchObject({ chantierId: p.enCours.chantier.id, dateDebut: `${p.jourCible}T00:00:00.000Z`, commentaire: 'Commentaire E2E après l’annulation' });
+
+  // Sortie de l'affaire annulée, une affectation ne se voit plus proposer celle-ci (C3 : pas de passage vers une affaire
+  // annulée) ; la fenêtre se ferme sans rien enregistrer.
+  await tuile(celluleCible, p.enCours.chantier.nom).first().click();
+  await expect(modale).toBeVisible();
+  await expect(selecteur).toHaveValue(p.enCours.chantier.id);
+  await expect(selecteur.locator(`option[value="${p.annulee.chantier.id}"]`)).toHaveCount(0);
+  await modale.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(modale).toHaveCount(0);
+  expect(fenetres).toEqual([]);
 });
 
 // N2, « deux modes » : en consultation, le technicien chargé de l'affectation la voit aussi signalée, sur téléphone (375 px).

@@ -324,6 +324,19 @@ export function copieLigneDevis({ ordre, designation, nature, quantite, prixUnit
 }) {
   return { ordre, designation, nature, quantite, prixUnitaireHt, tauxTva, totalHt, totalTtc, unite, reference, catalogueFamille, catalogueId, prixAchatUnitaireHt, tempsPasse, tarifTempsPasse, minutesPrevuesUnite, forfaitMainOeuvre, tarifForfait };
 }
+// Client désactivé (#438 ; décision de Nelson du 04-12-2026 : « A refusé il faudrzit alors reactivé le client avant de
+// pouvoir passer en chantier, idem pour l'envoi, la signature et les changement de status du devis ») : la conversion
+// en chantier, la signature, l'envoi, le changement de statut et la constatation de l'acompte (qui change le statut ;
+// lecture retenue, à corriger par Nelson si besoin) d'un devis sont refusés tant que son client est désactivé.
+// L'annulation reste permise : elle ferme l'affaire et ne crée rien. Lu sous le verrou du devis, sans verrou du client
+// (course bénigne, comme la création d'une intervention ou d'un contrat).
+export function refusClientDesactive(consequence: string): string {
+  return `Le client de ce devis est désactivé : ${consequence}. Réactivez d’abord sa fiche.`;
+}
+export async function clientDuDevisActif(tx: Prisma.TransactionClient, clientId: string): Promise<boolean> {
+  return !!await tx.client.findFirst({ where: { id: clientId, actif: true }, select: { id: true } });
+}
+
 export async function verrouillerDevis(tx: Prisma.TransactionClient, id: string): Promise<boolean> {
   const lignes = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT "id" FROM "Devis" WHERE "id" = ${id} FOR UPDATE`);
   return lignes.length === 1;

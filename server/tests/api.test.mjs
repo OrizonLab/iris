@@ -618,6 +618,64 @@ if (!TEST_DATABASE_URL) {
       assert.equal(liste.body.clients.some((c) => c.id === clientId), false);
       assert.ok(await prisma.client.findUnique({ where: { id: clientId } }), 'la fiche doit rester en base');
     });
+
+    // #747 et N4 du cadrage « Planning et devis, suites » (décision de Nelson du 04-12-2026 : réactiver le client avant de
+    // passer son devis en chantier) : la fiche se désactive (DELETE) et se réactive (PUT { actif: true }) par l'API existante,
+    // aux droits existants de la gestion des clients (requireGestionClients : administration, directeur et assistante
+    // technique ; clé clients:write sur /api/v1), sans droit élargi. Les autres types de compte reçoivent 403, la clé
+    // clients:read aussi, sans rien écrire. Aucun journal des clients n'existe (N3, déclaré) : aucun n'est attendu ici.
+    test('désactivation (DELETE) et réactivation (PUT actif) d’un client : admises pour l’administration, le directeur, l’assistante technique et une clé clients:write, relues en base et dans les listes ; refusées (403, rien d’écrit) aux autres types de compte et à une clé clients:read', async () => {
+      const auth = { Authorization: `Bearer ${session}` };
+      const suffixe = `${Date.now()}${randomInt(1000, 10000)}`;
+      const compte = async (role) => {
+        const cree = await prisma.user.create({ data: { email: `clients747.${role.toLowerCase()}.${suffixe}@iris.test`, name: `TEST 747 ${role}`, role } });
+        return { Authorization: `Bearer ${jwt.sign({ id: cree.id }, process.env.JWT_SECRET)}` };
+      };
+      const cle = async (scopes) => {
+        const res = await request(app).post('/api/admin/api-keys').set(auth).send({ nom: `TEST 747 ${scopes.join(' ')} ${suffixe}`, scopes });
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        return { Authorization: `Bearer ${res.body.apiKey}` };
+      };
+      const admis = [
+        ['administration (secours)', '/api', auth], ['administrateur', '/api', await compte('ADMIN')], ['directeur', '/api', await compte('DIRECTEUR')],
+        ['assistante technique', '/api', await compte('ASSISTANTE_TECHNIQUE')], ['clé clients:write', '/api/v1', await cle(['clients:write'])],
+      ];
+      const REFUS_GESTION = { error: 'Accès réservé à l’administration et à l’assistante technique.' };
+      const refuses = [];
+      for (const role of ['CONDUCTEUR_TRAVAUX', 'RESPONSABLE', 'COMMERCIAL', 'ASSISTANTE_COMMERCIALE', 'DIRECTEUR_COMMERCIAL', 'COMPTABLE', 'TECHNICIEN']) refuses.push([role, '/api', await compte(role), REFUS_GESTION]);
+      refuses.push(['clé clients:read', '/api/v1', await cle(['clients:read']), { error: 'Scope requis : clients:write' }]);
+      const raisonSociale = `TEST 747 client réactivable ${suffixe}`;
+      const client = await prisma.client.create({ data: { raisonSociale } });
+      const etat = async () => JSON.stringify(await prisma.client.findUniqueOrThrow({ where: { id: client.id } }));
+      const listee = async (desactives) => {
+        const res = await request(app).get(`/api/clients?q=${encodeURIComponent(raisonSociale)}${desactives ? '&actif=false' : ''}`).set(auth);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        return res.body.clients.some((c) => c.id === client.id);
+      };
+      const refusSansEcriture = async (methode, corps, contexte) => {
+        for (const [qui, base, enTete, message] of refuses) {
+          const avant = await etat();
+          const res = await request(app)[methode](`${base}/clients/${client.id}`).set(enTete).send(corps);
+          assert.deepEqual([res.status, res.body], [403, message], `${qui}, ${contexte}`);
+          assert.equal(await etat(), avant, `${qui}, ${contexte} : rien d’écrit`);
+        }
+      };
+      for (const [qui, base, enTete] of admis) {
+        await refusSansEcriture('delete', undefined, 'désactivation');
+        const desactivation = await request(app).delete(`${base}/clients/${client.id}`).set(enTete);
+        assert.equal(desactivation.status, 200, `${qui}, désactivation : ${JSON.stringify(desactivation.body)}`);
+        assert.equal(desactivation.body.actif, false, `${qui}, désactivation : réponse`);
+        assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: client.id } })).actif, false, `${qui}, désactivation relue`);
+        assert.deepEqual([await listee(false), await listee(true)], [false, true], `${qui} : hors de la liste, dans celle des clients désactivés`);
+        await refusSansEcriture('put', { actif: true }, 'réactivation');
+        const reactivation = await request(app).put(`${base}/clients/${client.id}`).set(enTete).send({ actif: true });
+        assert.equal(reactivation.status, 200, `${qui}, réactivation : ${JSON.stringify(reactivation.body)}`);
+        assert.equal(reactivation.body.actif, true, `${qui}, réactivation : réponse`);
+        const relu = await prisma.client.findUniqueOrThrow({ where: { id: client.id } });
+        assert.deepEqual([relu.actif, relu.raisonSociale], [true, raisonSociale], `${qui}, réactivation relue, fiche gardée`);
+        assert.deepEqual([await listee(false), await listee(true)], [true, false], `${qui} : de retour dans la liste`);
+      }
+    });
   });
 
   describe('API d’intégration (agent)', () => {
@@ -4623,6 +4681,243 @@ if (!TEST_DATABASE_URL) {
         await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
       }
     });
+
+    // Lot « Planning et devis, suites » (#438, suite). Décision de Nelson du 04-12-2026, 05:33:43 UTC : « Devis signé d'un
+    // client desactivé : A refusé il faudrzit alors reactivé le client avant de pouvoir passer en chantier, idem pour l'envoi,
+    // la signature et les changement de status du devis. » Lecture retenue (option A, à corriger par Nelson si besoin) et
+    // amendements du contrôle de cohérence : refus 409 de la conversion en chantier, de la signature, de l'envoi (deux
+    // canaux), du changement de statut et (C2, lecture littérale) de la constatation de l'acompte ; l'annulation reste
+    // permise ; R3 : « à convertir » exclut les clients désactivés. N1 : « Le client de ce devis est désactivé :
+    // <conséquence>. Réactivez d’abord sa fiche. ». Ordre : gardes, refus de saisie, 404 du verrou, refus d'état existants,
+    // 409 client désactivé, refus d'identité, écriture. Chaque refus est relu en base : devis entier (lignes, signature,
+    // conversions, envois), chantiers et interventions de son client, numéros d'affaire ; la réactivation passe par
+    // PUT /api/clients/:id { actif: true }, comme la fiche (#747).
+    const refusDevisDesactive = (consequence) => ({ error: `Le client de ce devis est désactivé : ${consequence}. Réactivez d’abord sa fiche.` });
+    const REFUS_CONVERSION_CHANTIER = refusDevisDesactive('le chantier ne peut pas être ouvert');
+    const REFUS_SIGNATURE = refusDevisDesactive('il ne peut pas être signé');
+    const REFUS_ENVOI = refusDevisDesactive('il ne peut pas être envoyé');
+    const REFUS_STATUT = refusDevisDesactive('son statut ne peut pas changer');
+    const REFUS_ACOMPTE = refusDevisDesactive('son acompte ne peut pas être constaté');
+    const etatAction = async (devisId) => {
+      const devis = await prisma.devis.findUniqueOrThrow({ where: { id: devisId }, include: { lignes: { orderBy: { ordre: 'asc' } }, signature: true, conversions: true, envois: true } });
+      return JSON.stringify({
+        devis, numeros: await numerosAffaire(),
+        chantiers: await prisma.chantier.count({ where: { clientId: devis.clientId } }),
+        interventions: await prisma.intervention.count({ where: { clientId: devis.clientId } }),
+      });
+    };
+    // Un refus : statut, corps exact, et rien d'écrit pour le devis.
+    const refusSansEcriture = async (devisId, appel, statut, corps, contexte) => {
+      const avant = await etatAction(devisId);
+      const res = await appel();
+      assert.deepEqual([res.status, res.body], [statut, corps], `${contexte} : ${JSON.stringify(res.body)}`);
+      assert.equal(await etatAction(devisId), avant, `${contexte} : rien d’écrit`);
+    };
+
+    test('client désactivé (#438, 04-12-2026) : la conversion en chantier d’un devis signé est refusée (409) à l’administration, à un commercial et à une clé devis:write, sans chantier ni conversion, et le devis sort de « à convertir » ; un refus d’état passe avant ; réactivé, il y revient et ouvre son chantier', async () => {
+      const c = await contexte438(['conversion', 'témoin']);
+      try {
+        const devis = await c.creerDevis('conversion', 'TEST Devis 438 conversion en chantier');
+        const brouillon = await c.creerDevis('conversion', 'TEST Devis 438 conversion d’un brouillon');
+        const temoin = await c.creerDevis('témoin', 'TEST Devis 438 conversion, client actif');
+        await c.signer(devis.id);
+        await c.signer(temoin.id);
+        const aConvertir = async (enTete, qui) => {
+          const res = await request(app).get('/api/devis/a-convertir').set(enTete);
+          assert.equal(res.status, 200, `${qui} : ${JSON.stringify(res.body)}`);
+          return res.body.map((d) => d.id);
+        };
+        const lecteurs = [['administration', c.auth], ['commercial', c.jetonCommercial]];
+        for (const [qui, enTete] of lecteurs) assert.ok((await aConvertir(enTete, qui)).includes(devis.id), `${qui} : à convertir tant que le client est actif`);
+        await c.desactiver('conversion');
+        // R3 : le devis d'un client désactivé sort de la liste ; celui d'un client actif y reste.
+        for (const [qui, enTete] of lecteurs) {
+          const ids = await aConvertir(enTete, qui);
+          assert.equal(ids.includes(devis.id), false, `${qui} : client désactivé, hors de « à convertir »`);
+          assert.equal(ids.includes(temoin.id), true, `${qui} : client actif, dans « à convertir »`);
+        }
+        for (const [qui, chemin, enTete] of c.porteurs) {
+          await refusSansEcriture(devis.id, () => request(app).post(`${chemin}/${devis.id}/convertir`).set(enTete).send({ cible: 'CHANTIER' }), 409, REFUS_CONVERSION_CHANTIER, `${qui}, conversion en chantier`);
+          // Refus d'état existant, avant celui du client : un brouillon n'est pas converti.
+          await refusSansEcriture(brouillon.id, () => request(app).post(`${chemin}/${brouillon.id}/convertir`).set(enTete).send({ cible: 'CHANTIER' }), 400, { error: 'Seul un devis accepté peut être converti.' }, `${qui}, brouillon`);
+        }
+        assert.equal(await prisma.chantier.count({ where: { numeroDevis: devis.numero } }), 0, 'aucun chantier pour l’affaire');
+        // Témoin, même porteur, client actif : le chantier s'ouvre.
+        const ouvert = await request(app).post(`/api/devis/${temoin.id}/convertir`).set(c.jetonCommercial).send({ cible: 'CHANTIER' });
+        assert.equal(ouvert.status, 201, JSON.stringify(ouvert.body));
+        // « Réactivez d'abord sa fiche » : réactivé, le devis revient dans « à convertir » et ouvre son chantier, par la clé.
+        await c.reactiver('conversion');
+        assert.ok((await aConvertir(c.auth, 'administration')).includes(devis.id), 'réactivé : de nouveau à convertir');
+        const chantier = await request(app).post(`/api/v1/devis/${devis.id}/convertir`).set(c.cleApi).send({ cible: 'CHANTIER' });
+        assert.equal(chantier.status, 201, JSON.stringify(chantier.body));
+        assert.deepEqual([chantier.body.clientId, chantier.body.numeroDevis], [c.clients.conversion, devis.numero]);
+        assert.equal(await prisma.devisConversion.count({ where: { devisId: devis.id, cibleType: 'CHANTIER' } }), 1);
+        assert.equal((await aConvertir(c.auth, 'administration')).includes(devis.id), false, 'converti : hors de « à convertir »');
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
+    test('client désactivé (#438, 04-12-2026) : la signature est refusée (409) à l’administration et à un commercial, sans signature ni changement de statut ; refus de saisie et d’état avant, identité du client après ; réactivé, le devis se signe', async () => {
+      const c = await contexte438(['signature']);
+      // Client sans identité (ni SIREN ni site de facturation) : sa signature serait refusée pour l'identité, qui passe après.
+      const sansIdentite = await request(app).post('/api/clients').set(c.auth).send({ raisonSociale: 'TEST Client devis 438 sans identité' });
+      assert.equal(sansIdentite.status, 201, JSON.stringify(sansIdentite.body));
+      try {
+        const envoye = await c.creerDevis('signature', 'TEST Devis 438 à signer');
+        assert.equal((await request(app).put(`/api/devis/${envoye.id}/statut`).set(c.auth).send({ statut: 'ENVOYE' })).status, 200);
+        const dejaSigne = await c.creerDevis('signature', 'TEST Devis 438 déjà signé');
+        await c.signer(dejaSigne.id);
+        const devisSansIdentite = await request(app).post('/api/devis').set(c.auth).send({ clientId: sansIdentite.body.id, objet: 'TEST Devis 438 client sans identité', lignes: lignes438() });
+        assert.equal(devisSansIdentite.status, 201, JSON.stringify(devisSansIdentite.body));
+        await c.desactiver('signature');
+        assert.equal((await request(app).delete(`/api/clients/${sansIdentite.body.id}`).set(c.auth)).status, 200);
+        const signer = (id, enTete, corps = { signataire: 'TEST Signataire 438', confirme: true }) => () => request(app).post(`/api/devis/${id}/signature`).set(enTete).send(corps);
+        for (const [qui, enTete] of [['administration', c.auth], ['commercial', c.jetonCommercial]]) {
+          await refusSansEcriture(envoye.id, signer(envoye.id, enTete), 409, REFUS_SIGNATURE, `${qui}, devis envoyé`);
+          await refusSansEcriture(devisSansIdentite.body.id, signer(devisSansIdentite.body.id, enTete), 409, REFUS_SIGNATURE, `${qui}, client sans identité`);
+          await refusSansEcriture(envoye.id, signer(envoye.id, enTete, { signataire: 'TEST Signataire 438' }), 400, { error: 'Le signataire et sa confirmation explicite sont obligatoires.' }, `${qui}, sans confirmation`);
+          await refusSansEcriture(dejaSigne.id, signer(dejaSigne.id, enTete), 409, { error: 'Ce devis est déjà signé.' }, `${qui}, déjà signé`);
+        }
+        assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: envoye.id } })).statut, 'ENVOYE');
+        // Témoin signé par l'administration : une signature du commercial lierait son compte (DevisSignature), que ces tests
+        // suppriment à la fin.
+        await c.reactiver('signature');
+        const signature = await request(app).post(`/api/devis/${envoye.id}/signature`).set(c.auth).send({ signataire: 'TEST Signataire 438 après réactivation', confirme: true });
+        assert.equal(signature.status, 201, JSON.stringify(signature.body));
+        const relu = await prisma.devis.findUniqueOrThrow({ where: { id: envoye.id }, include: { signature: true } });
+        assert.deepEqual([relu.statut, relu.signature?.signataire], ['ACCEPTE', 'TEST Signataire 438 après réactivation']);
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
+    test('client désactivé (#438, 04-12-2026) : le statut ne change plus (409), ni brouillon → envoyé, ni envoyé → refusé ou brouillon, ni accepté → en attente d’acompte, à l’administration, à un commercial et à une clé devis:write ; une transition interdite garde son refus ; réactivé, chaque transition reprend', async () => {
+      const c = await contexte438(['statut']);
+      try {
+        const brouillon = await c.creerDevis('statut', 'TEST Devis 438 statut brouillon');
+        const envoye = await c.creerDevis('statut', 'TEST Devis 438 statut envoyé');
+        assert.equal((await request(app).put(`/api/devis/${envoye.id}/statut`).set(c.auth).send({ statut: 'ENVOYE' })).status, 200);
+        const avecAcompte = await request(app).post('/api/devis').set(c.auth).send({ clientId: c.clients.statut, objet: 'TEST Devis 438 statut acompte', acompteExige: true, tauxAcompte: 30, lignes: lignes438() });
+        assert.equal(avecAcompte.status, 201, JSON.stringify(avecAcompte.body));
+        await c.signer(avecAcompte.body.id);
+        assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: avecAcompte.body.id } })).statut, 'ACCEPTE');
+        await c.desactiver('statut');
+        const changer = (chemin, id, enTete, statut) => () => request(app).put(`${chemin}/${id}/statut`).set(enTete).send({ statut });
+        for (const [qui, chemin, enTete] of c.porteurs) {
+          for (const [quoi, id, statut] of [
+            ['brouillon → envoyé', brouillon.id, 'ENVOYE'],
+            ['envoyé → refusé', envoye.id, 'REFUSE'],
+            ['envoyé → brouillon', envoye.id, 'BROUILLON'],
+            ['accepté → en attente d’acompte', avecAcompte.body.id, 'EN_ATTENTE_ACOMPTE'],
+          ]) await refusSansEcriture(id, changer(chemin, id, enTete, statut), 409, REFUS_STATUT, `${qui}, ${quoi}`);
+          await refusSansEcriture(brouillon.id, changer(chemin, brouillon.id, enTete, 'ACCEPTE'), 400, { error: 'Transition BROUILLON → ACCEPTE interdite.' }, `${qui}, transition interdite`);
+        }
+        await c.reactiver('statut');
+        for (const [quoi, chemin, enTete, id, statut] of [
+          ['brouillon → envoyé, clé', '/api/v1/devis', c.cleApi, brouillon.id, 'ENVOYE'],
+          ['envoyé → refusé, commercial', '/api/devis', c.jetonCommercial, envoye.id, 'REFUSE'],
+          ['accepté → en attente d’acompte, administration', '/api/devis', c.auth, avecAcompte.body.id, 'EN_ATTENTE_ACOMPTE'],
+        ]) {
+          const res = await changer(chemin, id, enTete, statut)();
+          assert.equal(res.status, 200, `${quoi} : ${JSON.stringify(res.body)}`);
+          assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id } })).statut, statut, quoi);
+        }
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
+    test('client désactivé (#438, 04-12-2026) : l’envoi par la messagerie est refusé (409), canal donné ou non, et Microsoft 365 aussi, à l’administration et à un commercial, sans envoi noté ni passage « envoyé » ; un destinataire invalide garde son refus ; la lecture des envois et le PDF restent ouverts ; réactivé, l’envoi est noté', async () => {
+      const c = await contexte438(['envoi']);
+      try {
+        const brouillon = await c.creerDevis('envoi', 'TEST Devis 438 envoi');
+        await c.desactiver('envoi');
+        const envoyer = (enTete, corps) => () => request(app).post(`/api/devis/${brouillon.id}/envois`).set(enTete).send(corps);
+        for (const [qui, enTete] of [['administration', c.auth], ['commercial', c.jetonCommercial]]) {
+          for (const [quoi, corps] of [
+            ['messagerie', { destinataire: 'client438@iris.test', canal: 'MESSAGERIE' }],
+            ['sans canal', { destinataire: 'client438@iris.test' }],
+            // Ici, Microsoft 365 n'est pas configuré : la préparation, commune aux deux canaux, refuse avant (ordre de
+            // documents/envoiMicrosoft365.ts) ; l'envoi par un Graph simulé est joué dans envoi-microsoft-365.test.mjs.
+            ['Microsoft 365', { destinataire: 'client438@iris.test', canal: 'MICROSOFT_365' }],
+          ]) await refusSansEcriture(brouillon.id, envoyer(enTete, corps), 409, REFUS_ENVOI, `${qui}, ${quoi}`);
+          await refusSansEcriture(brouillon.id, envoyer(enTete, { destinataire: 'pas une adresse', canal: 'MESSAGERIE' }), 400, { error: 'Adresse du destinataire invalide : indiquez une seule adresse électronique, de la forme nom@domaine.fr.' }, `${qui}, destinataire invalide`);
+        }
+        assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: brouillon.id } })).statut, 'BROUILLON');
+        assert.equal(await prisma.envoiDocument.count({ where: { devisId: brouillon.id } }), 0);
+        // Lecture permise (N8) : la proposition et le journal des envois, et le PDF, que l'écran télécharge avant l'envoi.
+        const lecture = await request(app).get(`/api/devis/${brouillon.id}/envois`).set(c.jetonCommercial);
+        assert.equal(lecture.status, 200, JSON.stringify(lecture.body));
+        assert.deepEqual(lecture.body.envois, []);
+        const pdf = await request(app).get(`/api/devis/${brouillon.id}/document.pdf`).set(c.auth);
+        assert.equal(pdf.status, 200);
+        assert.equal(pdf.headers['content-type'], 'application/pdf');
+        // Témoin envoyé par l'administration : un envoi du commercial lierait son compte (EnvoiDocument), que ces tests
+        // suppriment à la fin.
+        await c.reactiver('envoi');
+        const envoi = await request(app).post(`/api/devis/${brouillon.id}/envois`).set(c.auth).send({ destinataire: 'client438@iris.test', canal: 'MESSAGERIE' });
+        assert.equal(envoi.status, 201, JSON.stringify(envoi.body));
+        assert.equal(envoi.body.statutDevis, 'ENVOYE');
+        assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: brouillon.id } })).statut, 'ENVOYE');
+        assert.deepEqual((await prisma.envoiDocument.findMany({ where: { devisId: brouillon.id } })).map((e) => [e.canal, e.destinataire]), [['MESSAGERIE', 'client438@iris.test']]);
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
+    // C2 (lecture littérale, à corriger par Nelson) : la constatation de l'acompte change le statut du devis (attente
+    // d'acompte → accepté) ; elle est refusée elle aussi. Réservée à l'administration (requireAdmin) : seul ce porteur joue.
+    test('client désactivé (#438, 04-12-2026, C2) : la constatation de l’acompte est refusée (409), devis accepté ou en attente d’acompte, sans rien écrire ; refus de saisie et d’état avant ; réactivé, l’acompte se constate et le devis repasse accepté', async () => {
+      const c = await contexte438(['acompte']);
+      try {
+        const avecAcompte = async (objet) => {
+          const cree = await request(app).post('/api/devis').set(c.auth).send({ clientId: c.clients.acompte, objet, acompteExige: true, tauxAcompte: 30, lignes: lignes438() });
+          assert.equal(cree.status, 201, JSON.stringify(cree.body));
+          await c.signer(cree.body.id);
+          return cree.body;
+        };
+        const accepte = await avecAcompte('TEST Devis 438 acompte, accepté');
+        const enAttente = await avecAcompte('TEST Devis 438 acompte, en attente');
+        assert.equal((await request(app).put(`/api/devis/${enAttente.id}/statut`).set(c.auth).send({ statut: 'EN_ATTENTE_ACOMPTE' })).status, 200);
+        const sansAcompte = await c.creerDevis('acompte', 'TEST Devis 438 sans acompte');
+        await c.signer(sansAcompte.id);
+        await c.desactiver('acompte');
+        const constater = (id, corps = { recuLe: '01-12-2026', montant: 36, reference: 'TEST-VIR-438' }) => () => request(app).post(`/api/devis/${id}/acompte`).set(c.auth).send(corps);
+        await refusSansEcriture(accepte.id, constater(accepte.id), 409, REFUS_ACOMPTE, 'devis accepté');
+        await refusSansEcriture(enAttente.id, constater(enAttente.id), 409, REFUS_ACOMPTE, 'devis en attente d’acompte');
+        await refusSansEcriture(enAttente.id, constater(enAttente.id, { recuLe: '01-12-2026', reference: 'TEST-VIR-438' }), 400, { error: 'Le montant de l’acompte doit être un nombre strictement positif.' }, 'montant absent');
+        await refusSansEcriture(sansAcompte.id, constater(sansAcompte.id), 400, { error: 'Ce devis n’exige pas d’acompte.' }, 'sans acompte exigé');
+        await c.reactiver('acompte');
+        const constate = await constater(enAttente.id)();
+        assert.equal(constate.status, 200, JSON.stringify(constate.body));
+        const relu = await prisma.devis.findUniqueOrThrow({ where: { id: enAttente.id } });
+        assert.deepEqual([relu.statut, relu.acompteRecuLe?.toISOString(), Number(relu.acompteMontant), relu.acompteReference], ['ACCEPTE', '2026-12-01T00:00:00.000Z', 36, 'TEST-VIR-438']);
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
+    test('client désactivé (#438, 04-12-2026) : l’annulation d’un devis reste permise, brouillon comme devis passé en chantier, son chantier annulé avec lui', async () => {
+      const c = await contexte438(['annulation']);
+      try {
+        const brouillon = await c.creerDevis('annulation', 'TEST Devis 438 annulation brouillon');
+        const converti = await c.creerDevis('annulation', 'TEST Devis 438 annulation convertie');
+        await c.signer(converti.id);
+        const chantier = await request(app).post(`/api/devis/${converti.id}/convertir`).set(c.auth).send({ cible: 'CHANTIER' });
+        assert.equal(chantier.status, 201, JSON.stringify(chantier.body));
+        await c.desactiver('annulation');
+        for (const [quoi, devis] of [['brouillon', brouillon], ['converti en chantier', converti]]) {
+          const annulation = await request(app).post(`/api/devis/${devis.id}/annulation`).set(c.auth).send({ motif: `TEST annulation 438, ${quoi}` });
+          assert.equal(annulation.status, 200, `${quoi} : ${JSON.stringify(annulation.body)}`);
+          assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: devis.id } })).statut, 'ANNULE', quoi);
+        }
+        assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.body.id } })).statut, 'ANNULE');
+        assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: c.clients.annulation } })).actif, false, 'l’annulation ne réactive pas le client');
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
   });
 
   // Iris n'interroge plus aucun ERP tiers : ces routes ont été retirées avec le module de
@@ -8012,13 +8307,16 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
-    // Lot « Planning et devis : affaire annulée, client désactivé » (#441). Décision de Nelson du 30-11-2026, 18:29:01 UTC :
-    // « Planning sur une affaire annulée : A, refusé les nouvelles » (lecture retenue : les affectations déjà posées restent,
-    // signalées « affaire annulée »). Amendement C3 du cadrage (choix par défaut, le plus restrictif, à confirmer) : tout POST
-    // ou PATCH qui poserait ou laisserait l'affectation sur une affaire annulée est refusé (409), déplacement compris ; le
-    // passage vers une autre affaire et la suppression restent permis. N1 : 409 explicite, « Une affaire annulée ne peut plus
-    // être planifiée. ». L'affaire « annulée après coup » l'est par l'annulation de son devis, comme dans l'application.
-    test('affaire annulée (#441) : aucune affectation ne s’y pose ni ne s’y garde par une modification, déplacement compris (409, rien d’écrit) ; celle posée avant l’annulation reste, lue avec le statut de l’affaire, et passe sur une autre affaire ou se supprime', async () => {
+    // Lot « Planning et devis : affaire annulée, client désactivé » (#441), puis lot « Planning et devis, suites ». Décisions
+    // de Nelson du 30-11-2026, 18:29:01 UTC : « Planning sur une affaire annulée : A, refusé les nouvelles », et du 04-12-2026,
+    // 05:33:43 UTC : « Affectation : on peut le garder et le modifier et surtout le supprimer, car pourquoi garder une
+    // affectation si l'affzire en elles meme est supprimer. » Lecture retenue (option B, à corriger par Nelson si besoin) : une
+    // affectation déjà posée sur une affaire annulée se garde, se modifie (déplacement compris) ou se supprime ; une nouvelle
+    // affectation reste refusée ; aucun retrait automatique. Amendement C3 du cadrage des suites : le refus du passage d'une
+    // affectation vers une affaire annulée est un ajout de Claude Code à l'option B (choix par défaut, à confirmer). N1 : 409,
+    // « Une affaire annulée ne peut plus être planifiée. ». L'affaire « annulée après coup » l'est par l'annulation de son
+    // devis, comme dans l'application.
+    test('affaire annulée (#441, option B du 04-12-2026) : aucune nouvelle affectation ne s’y pose (409, rien d’écrit) ; celle posée avant l’annulation reste, se modifie sur la même affaire, déplacement compris (200, relue), et se supprime ; aucune affectation n’y passe depuis une autre affaire, annulée comprise (409, rien d’écrit)', async () => {
       const REFUS = { error: 'Une affaire annulée ne peut plus être planifiée.' };
       const REFUS_TECHNICIEN = { error: 'Un technicien ne modifie ni le planning ni les référentiels.' };
       const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Planning annulée fiche', role: 'Technicien', tauxHoraireCharge: 40 } });
@@ -8044,10 +8342,11 @@ if (!TEST_DATABASE_URL) {
       const annuleeApres = conversion.body;
       const mesChantiers = [enCours.id, autreEnCours.id, termine.id, annulee.id, annuleeApres.id];
       // État complet d'une affectation, techniciens compris, pour prouver qu'un refus n'écrit rien (updatedAt compris).
-      const etat = async (id) => {
+      const lireEtat = async (id) => {
         const ev = await prisma.planningEvent.findUnique({ where: { id }, include: { intervenants: { select: { id: true } } } });
-        return ev && JSON.stringify({ ...ev, intervenants: ev.intervenants.map((i) => i.id).sort() });
+        return ev && { ...ev, intervenants: ev.intervenants.map((i) => i.id).sort() };
       };
+      const etat = async (id) => JSON.stringify(await lireEtat(id));
       const corps = (chantierCible, jour, extra = {}) => ({ categorie: 'CHANTIER', chantierId: chantierCible.id, dateDebut: jour, intervenantIds: [fiche.id], ...extra });
       const crees = [];
       try {
@@ -8060,11 +8359,13 @@ if (!TEST_DATABASE_URL) {
         // Posées pendant que l'affaire est en cours : la seconde servira à la suppression.
         const posee = await creer(admin, corps(annuleeApres, '2098-03-03', { commentaire: 'TEST posée avant l’annulation' }));
         const poseeASupprimer = await creer(admin, corps(annuleeApres, '2098-03-04'));
+        // Affectation hors chantier : elle ne passe pas non plus sur une affaire annulée.
+        const horsChantier = await creer(admin, { categorie: 'HORS_CHANTIER', titre: 'TEST Planning annulée hors chantier', dateDebut: '2098-03-04', intervenantIds: [fiche.id] });
         const avantAnnulation = [await etat(posee.id), await etat(poseeASupprimer.id)];
         const annulation = await envoyer('post', `/api/devis/${devis.body.id}/annulation`, admin, { motif: 'TEST annulation du lot planning' });
         assert.equal(annulation.status, 200, JSON.stringify(annulation.body));
         assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: annuleeApres.id } })).statut, 'ANNULE');
-        // Option A : l'annulation ne retire pas les affectations déjà posées (l'option B n'est pas retenue).
+        // Pas de retrait automatique : l'annulation laisse les affectations déjà posées telles quelles (« on peut le garder »).
         assert.deepEqual([await etat(posee.id), await etat(poseeASupprimer.id)], avantAnnulation, 'les affectations posées avant l’annulation restent, inchangées');
 
         // Création refusée sur une affaire annulée, d'emblée ou après coup, par chaque compte qui écrit le planning ; rien
@@ -8101,47 +8402,73 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([lue.chantier.id, lue.chantier.statut], [annuleeApres.id, 'ANNULE']);
         assert.equal(semaine.body.find((ev) => ev.id === surEnCours[0].id).chantier.statut, 'EN_COURS');
 
-        // Modification qui laisserait l'affectation sur l'affaire annulée : refusée, déplacement par glisser-déposer compris
-        // (dates et techniciens, comme l'écran les envoie), par chaque compte qui écrit le planning ; rien n'est écrit.
-        const modifications = [
-          ['déplacement d’un jour', { dateDebut: '2098-03-05', dateFin: '2098-03-05', intervenantIds: [fiche.id] }],
-          ['déplacement vers un autre technicien', { dateDebut: '2098-03-03', dateFin: '2098-03-03', intervenantIds: [autreFiche.id] }],
+        // Option B : une modification qui garde l'affectation sur la même affaire annulée est admise (200), déplacement par
+        // glisser-déposer compris (dates et techniciens, comme l'écran les envoie), par chaque compte qui écrit le planning.
+        // Chaque modification change au moins un champ et est relue en base : champs changés, autres champs gardés, affaire et
+        // catégorie inchangées. Lecture écartée : refus de tout PATCH sur une affaire annulée (choix C3 du
+        // lot précédent, remplacé) ; « même affaire redonnée » écarte aussi un refus dès que le corps porte chantierId.
+        const modifications = (compte, rang) => [
+          ['déplacement d’un jour', { dateDebut: `2098-03-1${rang}`, dateFin: `2098-03-1${rang}`, intervenantIds: [fiche.id] }],
+          ['déplacement vers un autre technicien', { dateDebut: `2098-03-2${rang}`, dateFin: `2098-03-2${rang}`, intervenantIds: [autreFiche.id] }],
           ['techniciens seuls', { intervenantIds: [fiche.id, autreFiche.id] }],
-          ['commentaire seul', { commentaire: 'TEST modifié après l’annulation' }],
-          ['créneau seul', { creneau: 'MATIN' }],
-          ['même affaire redonnée', { chantierId: annuleeApres.id }],
+          ['commentaire seul', { commentaire: `TEST modifié après l’annulation par ${compte}` }],
+          ['créneau seul', { creneau: ['MATIN', 'APRES_MIDI', 'JOURNEE'][rang] }],
+          ['même affaire redonnée', { chantierId: annuleeApres.id, commentaire: `TEST même affaire redonnée par ${compte}` }],
         ];
-        const avantModifications = await etat(posee.id);
-        for (const [compte, enTete] of ecrivains) {
-          for (const [quoi, corpsModification] of modifications) {
-            const refus = await envoyer('patch', `/api/planning/events/${posee.id}`, enTete, corpsModification);
-            assert.deepEqual([refus.status, refus.body], [409, REFUS], `${compte}, ${quoi} : ${JSON.stringify(refus.body)}`);
-            assert.equal(await etat(posee.id), avantModifications, `${compte}, ${quoi} : rien d’écrit`);
+        const attendu = (avant, modification) => ({
+          dateDebut: modification.dateDebut ? `${modification.dateDebut}T00:00:00.000Z` : avant.dateDebut.toISOString(),
+          dateFin: modification.dateFin ? `${modification.dateFin}T00:00:00.000Z` : avant.dateFin.toISOString(),
+          intervenants: modification.intervenantIds ? [...modification.intervenantIds].sort() : avant.intervenants,
+          commentaire: modification.commentaire ?? avant.commentaire,
+          creneau: modification.creneau ?? avant.creneau,
+          chantierId: annuleeApres.id, categorie: 'CHANTIER',
+        });
+        const resume = (ev) => ({ dateDebut: ev.dateDebut.toISOString(), dateFin: ev.dateFin.toISOString(), intervenants: ev.intervenants, commentaire: ev.commentaire, creneau: ev.creneau, chantierId: ev.chantierId, categorie: ev.categorie });
+        for (const [rang, [compte, enTete]] of ecrivains.entries()) {
+          for (const [quoi, corpsModification] of modifications(compte, rang)) {
+            const avant = await lireEtat(posee.id);
+            const modifiee = await envoyer('patch', `/api/planning/events/${posee.id}`, enTete, corpsModification);
+            assert.equal(modifiee.status, 200, `${compte}, ${quoi} : ${JSON.stringify(modifiee.body)}`);
+            assert.deepEqual([modifiee.body.id, modifiee.body.chantierId, modifiee.body.chantier?.statut], [posee.id, annuleeApres.id, 'ANNULE'], `${compte}, ${quoi} : réponse`);
+            const apres = await lireEtat(posee.id);
+            assert.deepEqual(resume(apres), attendu(avant, corpsModification), `${compte}, ${quoi} : relue en base`);
           }
         }
         const deplacementTechnicien = await envoyer('patch', `/api/planning/events/${posee.id}`, jeton(comptes.technicien), { dateDebut: '2098-03-05', dateFin: '2098-03-05' });
         assert.deepEqual([deplacementTechnicien.status, deplacementTechnicien.body], [403, REFUS_TECHNICIEN]);
-        assert.equal(await etat(posee.id), avantModifications);
 
-        // Une affectation d'une affaire en cours ne passe pas sur une affaire annulée ; témoin : elle se déplace toujours.
+        // Passage vers une affaire annulée (C3, choix par défaut, à confirmer) : refusé depuis une affaire en cours, depuis une
+        // affectation hors chantier, et depuis une autre affaire annulée (le refus se lève pour la même affaire seulement, et
+        // non dès que l'affectation est déjà sur une affaire annulée) ; rien n'est écrit.
+        const passagesRefuses = [
+          ['affaire en cours → annulée d’emblée', surEnCours[0], { chantierId: annulee.id }],
+          ['affaire en cours → annulée après coup', surEnCours[0], { chantierId: annuleeApres.id }],
+          ['hors chantier → annulée après coup', horsChantier, { categorie: 'CHANTIER', chantierId: annuleeApres.id }],
+          ['annulée après coup → annulée d’emblée', posee, { chantierId: annulee.id }],
+        ];
         for (const [compte, enTete] of ecrivains) {
-          const avant = await etat(surEnCours[0].id);
-          for (const cible of [annulee, annuleeApres]) {
-            const refus = await envoyer('patch', `/api/planning/events/${surEnCours[0].id}`, enTete, { chantierId: cible.id });
-            assert.deepEqual([refus.status, refus.body], [409, REFUS], `${compte}, vers ${cible.nom} : ${JSON.stringify(refus.body)}`);
-            assert.equal(await etat(surEnCours[0].id), avant, `${compte}, vers ${cible.nom} : rien d’écrit`);
+          for (const [quoi, ev, corpsPassage] of passagesRefuses) {
+            const avant = await etat(ev.id);
+            const refus = await envoyer('patch', `/api/planning/events/${ev.id}`, enTete, corpsPassage);
+            assert.deepEqual([refus.status, refus.body], [409, REFUS], `${compte}, ${quoi} : ${JSON.stringify(refus.body)}`);
+            assert.equal(await etat(ev.id), avant, `${compte}, ${quoi} : rien d’écrit`);
           }
         }
+        // Témoin : l'affectation de l'affaire en cours se déplace toujours.
         const deplacee = await envoyer('patch', `/api/planning/events/${surEnCours[0].id}`, jeton(comptes.conducteur), { dateDebut: '2098-03-07', dateFin: '2098-03-07' });
         assert.equal(deplacee.status, 200, JSON.stringify(deplacee.body));
         assert.deepEqual([deplacee.body.chantierId, deplacee.body.dateDebut], [enCours.id, '2098-03-07T00:00:00.000Z']);
 
         // Passage vers une autre affaire, en cours : permis ; l'affectation garde ses dates, ses techniciens et son commentaire.
+        const avantPassage = await lireEtat(posee.id);
         const passage = await envoyer('patch', `/api/planning/events/${posee.id}`, jeton(comptes.conducteur), { chantierId: autreEnCours.id });
         assert.equal(passage.status, 200, JSON.stringify(passage.body));
-        const apresPassage = await prisma.planningEvent.findUniqueOrThrow({ where: { id: posee.id }, include: { intervenants: { select: { id: true } } } });
-        assert.deepEqual([apresPassage.chantierId, apresPassage.dateDebut.toISOString(), apresPassage.dateFin.toISOString(), apresPassage.intervenants.map((i) => i.id), apresPassage.commentaire],
-          [autreEnCours.id, '2098-03-03T00:00:00.000Z', '2098-03-03T00:00:00.000Z', [fiche.id], 'TEST posée avant l’annulation']);
+        const apresPassage = await lireEtat(posee.id);
+        assert.deepEqual(resume(apresPassage), { ...resume(avantPassage), chantierId: autreEnCours.id });
+        // Sortie de l'affaire annulée, elle n'y revient pas : c'est désormais un passage vers une affaire annulée.
+        const retour = await envoyer('patch', `/api/planning/events/${posee.id}`, admin, { chantierId: annuleeApres.id });
+        assert.deepEqual([retour.status, retour.body], [409, REFUS], JSON.stringify(retour.body));
+        assert.deepEqual(await lireEtat(posee.id), apresPassage, 'retour refusé : rien d’écrit');
 
         // Suppression d'une affectation de l'affaire annulée : permise.
         const suppression = await request(app).delete(`/api/planning/events/${poseeASupprimer.id}`).set(jeton(comptes.responsable));
@@ -8151,6 +8478,70 @@ if (!TEST_DATABASE_URL) {
       } finally {
         await prisma.planningEvent.deleteMany({ where: { OR: [{ id: { in: crees } }, { chantierId: { in: mesChantiers } }] } });
         await prisma.intervenant.deleteMany({ where: { id: { in: [fiche.id, autreFiche.id] } } });
+      }
+    });
+
+    // #746 (remarque T1 de l'audit des droits de #744), réécrit par le lot « Planning et devis, suites » (amendement C1 de son
+    // cadrage) : l'assistante technique et le directeur écrivent aussi le planning ; le test ci-dessus joue l'administration,
+    // un conducteur et un responsable. Pour eux deux, même règle (option B du 04-12-2026, C3 à confirmer) : création refusée
+    // (409, rien d'écrit) ; modification sur la même affaire annulée admise (200, relue) ; passage vers une affaire annulée
+    // refusé (409, rien d'écrit) ; témoin, une création sur une affaire en cours.
+    test('affaire annulée (#746) : l’assistante technique et le directeur ne créent aucune affectation sur une affaire annulée (409), modifient celle qui y est déjà (200, relue) et n’y font passer aucune autre (409), rien d’écrit à chaque refus', async () => {
+      const REFUS = { error: 'Une affaire annulée ne peut plus être planifiée.' };
+      const emails = { assistante: 'planning746.assistante@iris.test', directeur: 'planning746.directeur@iris.test' };
+      const assistante = await prisma.user.upsert({ where: { email: emails.assistante }, update: { role: 'ASSISTANTE_TECHNIQUE', actif: true, permissions: [] }, create: { email: emails.assistante, name: 'TEST Planning 746 assistante', role: 'ASSISTANTE_TECHNIQUE' } });
+      const directeur = await prisma.user.upsert({ where: { email: emails.directeur }, update: { role: 'DIRECTEUR', actif: true, permissions: [] }, create: { email: emails.directeur, name: 'TEST Planning 746 directeur', role: 'DIRECTEUR' } });
+      const fiche = await prisma.intervenant.create({ data: { nom: 'TEST Planning 746 fiche', role: 'Technicien', tauxHoraireCharge: 40 } });
+      const autreFiche = await prisma.intervenant.create({ data: { nom: 'TEST Planning 746 autre fiche', role: 'Technicien', tauxHoraireCharge: 40 } });
+      const chantier = (nom) => prisma.chantier.create({ data: { nom: `TEST Planning 746 ${nom}`, client: 'TEST Client planning limité', clientId, dateDebut: new Date('2098-03-01T00:00:00Z'), budgetGlobalVendu: 1000 } });
+      const enCours = await chantier('en cours');
+      const annulee = await chantier('annulée après la pose');
+      const autreAnnulee = await chantier('autre annulée');
+      const corps = (cible, jour, extra = {}) => ({ categorie: 'CHANTIER', chantierId: cible.id, dateDebut: jour, intervenantIds: [fiche.id], ...extra });
+      const lireEtat = async (id) => {
+        const ev = await prisma.planningEvent.findUnique({ where: { id }, include: { intervenants: { select: { id: true } } } });
+        return ev && { ...ev, intervenants: ev.intervenants.map((i) => i.id).sort() };
+      };
+      try {
+        const posee = await envoyer('post', '/api/planning/events', admin, corps(annulee, '2098-03-03'));
+        assert.equal(posee.status, 201, JSON.stringify(posee.body));
+        const surEnCours = await envoyer('post', '/api/planning/events', admin, corps(enCours, '2098-03-03'));
+        assert.equal(surEnCours.status, 201, JSON.stringify(surEnCours.body));
+        for (const cible of [annulee, autreAnnulee]) {
+          await prisma.chantier.update({ where: { id: cible.id }, data: { statut: 'ANNULE', annuleLe: new Date(), motifAnnulation: 'TEST annulation, #746' } });
+        }
+        for (const [rang, [compte, enTete]] of [['assistante technique', jeton(assistante)], ['directeur', jeton(directeur)]].entries()) {
+          // Création refusée, rien d'écrit.
+          const nombre = await prisma.planningEvent.count();
+          const creation = await envoyer('post', '/api/planning/events', enTete, corps(annulee, '2098-03-05'));
+          assert.deepEqual([creation.status, creation.body], [409, REFUS], `${compte}, création`);
+          assert.equal(await prisma.planningEvent.count(), nombre, `${compte}, création : rien d’écrit`);
+          // Modification sur la même affaire annulée : admise, relue en base.
+          const jour = `2098-03-1${rang}`;
+          const deplacement = await envoyer('patch', `/api/planning/events/${posee.body.id}`, enTete, { dateDebut: jour, dateFin: jour, intervenantIds: [autreFiche.id] });
+          assert.equal(deplacement.status, 200, `${compte}, déplacement : ${JSON.stringify(deplacement.body)}`);
+          let relue = await lireEtat(posee.body.id);
+          assert.deepEqual([relue.chantierId, relue.dateDebut.toISOString(), relue.dateFin.toISOString(), relue.intervenants], [annulee.id, `${jour}T00:00:00.000Z`, `${jour}T00:00:00.000Z`, [autreFiche.id]], `${compte}, déplacement relu`);
+          const commentaire = `TEST commentaire modifié par ${compte}, #746`;
+          const modification = await envoyer('patch', `/api/planning/events/${posee.body.id}`, enTete, { commentaire });
+          assert.equal(modification.status, 200, `${compte}, commentaire seul : ${JSON.stringify(modification.body)}`);
+          relue = await lireEtat(posee.body.id);
+          assert.deepEqual([relue.chantierId, relue.commentaire, relue.dateDebut.toISOString()], [annulee.id, commentaire, `${jour}T00:00:00.000Z`], `${compte}, commentaire relu`);
+          // Passage vers une affaire annulée, depuis une affaire en cours ou depuis une autre affaire annulée : refusé.
+          for (const [quoi, ev, cible] of [['en cours → annulée', surEnCours.body, annulee], ['annulée → autre annulée', posee.body, autreAnnulee]]) {
+            const avant = JSON.stringify(await lireEtat(ev.id));
+            const refus = await envoyer('patch', `/api/planning/events/${ev.id}`, enTete, { chantierId: cible.id });
+            assert.deepEqual([refus.status, refus.body], [409, REFUS], `${compte}, ${quoi}`);
+            assert.equal(JSON.stringify(await lireEtat(ev.id)), avant, `${compte}, ${quoi} : rien d’écrit`);
+          }
+          // Témoin : le même compte écrit le planning d'une affaire en cours.
+          const temoin = await envoyer('post', '/api/planning/events', enTete, corps(enCours, '2098-03-06'));
+          assert.equal(temoin.status, 201, `${compte} : ${JSON.stringify(temoin.body)}`);
+        }
+      } finally {
+        await prisma.planningEvent.deleteMany({ where: { chantierId: { in: [enCours.id, annulee.id, autreAnnulee.id] } } });
+        await prisma.intervenant.deleteMany({ where: { id: { in: [fiche.id, autreFiche.id] } } });
+        await prisma.user.deleteMany({ where: { email: { in: Object.values(emails) } } });
       }
     });
   });
@@ -9484,6 +9875,225 @@ if (!TEST_DATABASE_URL) {
       assert.equal(suppressionFournisseur.status, 409, JSON.stringify(suppressionFournisseur.body));
       const suppressionCreateur = await request(app).delete(`/${'api/users'}/${(await prisma.user.findUniqueOrThrow({ where: { email: 'sav.cout.second@iris.test' } })).id}`).set('Authorization', `Bearer ${session}`);
       assert.equal(suppressionCreateur.status, 409, JSON.stringify(suppressionCreateur.body));
+    });
+
+    // Lot « Planning et devis, suites ». Décision de Nelson du 04-12-2026, 05:33:43 UTC (question facultative) : « Facultatif
+    // :oui on refuse au planing, dans la logique si une affaire annulé hors devis il ne peut y avoir d'intervention. » Lecture
+    // retenue (amendement R1 du contrôle de cohérence, option b, à corriger par Nelson si besoin) : le placement d'une
+    // intervention rattachée à une affaire annulée est refusé (409, « L’affaire de cette intervention est annulée : elle ne
+    // peut plus être planifiée. », N1) au PUT /api/interventions/:id/planning, premier placement comme mise à jour, et au
+    // PATCH de sa projection, après le 409 du statut de l'intervention ; R2 : la file des interventions à planifier ne la
+    // propose plus (choix d'affichage déclaré). L'affaire est ouverte par la conversion d'un devis signé, puis annulée par
+    // l'annulation de ce devis, qui laisse en l'état les interventions qui n'en sont pas issues (devis/annulation.ts).
+    // Comptes : ceux qui voient tout le SAV (administration, directeur, assistante technique) ; le conducteur titulaire de
+    // l'affaire la perd de son périmètre avec l'annulation, et reçoit donc 404 avant tout 409.
+    test('intervention d’une affaire annulée : premier placement, mise à jour et déplacement de sa projection refusés (409, rien d’écrit) pour l’administration, le directeur et l’assistante technique ; absente de la file ; une intervention d’une affaire en cours ou sans affaire se place toujours', async () => {
+      const REFUS = { error: 'L’affaire de cette intervention est annulée : elle ne peut plus être planifiée.' };
+      const auth = { Authorization: `Bearer ${session}` };
+      const suffixe = `${Date.now()}${randomInt(1000, 10000)}`;
+      const creerCompte = (cle, role) => prisma.user.create({ data: { email: `sav.affaire.annulee.${cle}.${suffixe}@iris.test`, name: `TEST SAV affaire annulée ${cle}`, role } });
+      const assistante = await creerCompte('assistante', 'ASSISTANTE_TECHNIQUE');
+      const directeur = await creerCompte('directeur', 'DIRECTEUR');
+      const conducteur = await creerCompte('conducteur', 'CONDUCTEUR_TRAVAUX');
+      const jetonDe = (compte) => jwt.sign({ id: compte.id }, process.env.JWT_SECRET);
+      const enTeteDe = (compte) => ({ Authorization: `Bearer ${jetonDe(compte)}` });
+      const comptes = [['administration', auth], ['directeur', enTeteDe(directeur)], ['assistante technique', enTeteDe(assistante)]];
+      const fiche = await prisma.intervenant.create({ data: { nom: `TEST SAV affaire annulée fiche ${suffixe}`, role: 'Technicien', tauxHoraireCharge: 40 } });
+      const autreFiche = await prisma.intervenant.create({ data: { nom: `TEST SAV affaire annulée autre fiche ${suffixe}`, role: 'Technicien', tauxHoraireCharge: 40 } });
+      const client = await request(app).post('/api/clients').set(auth).send({ raisonSociale: `TEST Client SAV affaire annulée ${suffixe}` });
+      assert.equal(client.status, 201, JSON.stringify(client.body));
+      await completerIdentiteClient(client.body.id);
+      const ouvrirAffaire = async (objet) => {
+        const devis = await request(app).post('/api/devis').set(auth).send({ clientId: client.body.id, objet, lignes: [{ designation: 'Pose', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] });
+        assert.equal(devis.status, 201, JSON.stringify(devis.body));
+        assert.equal((await request(app).put(`/api/devis/${devis.body.id}/statut`).set(auth).send({ statut: 'ENVOYE' })).status, 200);
+        assert.equal((await request(app).post(`/api/devis/${devis.body.id}/signature`).set(auth).send({ signataire: 'TEST Signataire SAV affaire annulée', confirme: true })).status, 201);
+        const chantier = await request(app).post(`/api/devis/${devis.body.id}/convertir`).set(auth).send({ cible: 'CHANTIER' });
+        assert.equal(chantier.status, 201, JSON.stringify(chantier.body));
+        return { devis: devis.body, chantier: chantier.body };
+      };
+      const annulee = await ouvrirAffaire(`TEST SAV affaire annulée ${suffixe}`);
+      const enCours = await ouvrirAffaire(`TEST SAV affaire en cours ${suffixe}`);
+      await prisma.chantier.update({ where: { id: annulee.chantier.id }, data: { responsableId: conducteur.id } });
+      const creerIntervention = async (titre, chantierId) => {
+        const res = await request(app).post('/api/interventions').set(auth).send({ clientId: client.body.id, titre, ...(chantierId ? { chantierId } : {}) });
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        return res.body;
+      };
+      const placer = (id, enTete, jour, intervenantIds = [fiche.id]) => request(app).put(`/api/interventions/${id}/planning`).set(enTete).send({ dateDebut: jour, creneau: 'JOURNEE', intervenantIds });
+      const deplacer = (projectionId, enTete, corps) => request(app).patch(`/api/planning/events/${projectionId}`).set(enTete).send(corps);
+      const aPlacer = await creerIntervention(`TEST SAV à placer, affaire annulée ${suffixe}`, annulee.chantier.id);
+      const placee = await creerIntervention(`TEST SAV placée, affaire annulée ${suffixe}`, annulee.chantier.id);
+      const annuleeAussi = await creerIntervention(`TEST SAV annulée, affaire annulée ${suffixe}`, annulee.chantier.id);
+      const temoinAffaire = await creerIntervention(`TEST SAV affaire en cours ${suffixe}`, enCours.chantier.id);
+      const temoinPlacee = await creerIntervention(`TEST SAV placée, affaire en cours ${suffixe}`, enCours.chantier.id);
+      const temoinSansAffaire = await creerIntervention(`TEST SAV sans affaire ${suffixe}`);
+      const posePlacee = await placer(placee.id, auth, '2098-05-04');
+      assert.equal(posePlacee.status, 200, JSON.stringify(posePlacee.body));
+      const poseTemoin = await placer(temoinPlacee.id, auth, '2098-05-04');
+      assert.equal(poseTemoin.status, 200, JSON.stringify(poseTemoin.body));
+      const annulationIntervention = await request(app).patch(`/api/interventions/${annuleeAussi.id}/statut`).set(auth).send({ statut: 'ANNULEE', motif: 'TEST annulation de l’intervention, affaire annulée' });
+      assert.equal(annulationIntervention.status, 200, JSON.stringify(annulationIntervention.body));
+      // Le conducteur titulaire voit les interventions de son affaire tant qu'elle n'est pas annulée.
+      assert.equal(await voitLeDossier(jetonDe(conducteur), aPlacer.id), true, 'périmètre du conducteur titulaire avant l’annulation');
+      // État complet d'une intervention planifiable : fiche, projection (techniciens compris), affectations SAV, journal.
+      const etat = async (id) => {
+        const projection = await prisma.planningEvent.findUnique({ where: { interventionId: id }, include: { intervenants: { select: { id: true } } } });
+        return JSON.stringify({
+          intervention: await prisma.intervention.findUnique({ where: { id } }),
+          projection: projection && { ...projection, intervenants: projection.intervenants.map((i) => i.id).sort() },
+          affectations: await prisma.interventionAffectation.findMany({ where: { interventionId: id }, orderBy: { intervenantId: 'asc' } }),
+          journal: await prisma.journalSaisieChantier.count({ where: { interventionId: id } }),
+        });
+      };
+      const annulation = await request(app).post(`/api/devis/${annulee.devis.id}/annulation`).set(auth).send({ motif: 'TEST annulation de l’affaire SAV' });
+      assert.equal(annulation.status, 200, JSON.stringify(annulation.body));
+      assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: annulee.chantier.id } })).statut, 'ANNULE');
+      // Ces interventions ne sont pas issues du devis : l'annulation les laisse en l'état, projection comprise.
+      assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: aPlacer.id } })).statut, 'A_PLANIFIER');
+      assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: placee.id } })).statut, 'PLANIFIEE');
+      const projection = await prisma.planningEvent.findUniqueOrThrow({ where: { interventionId: placee.id } });
+      assert.equal(projection.id, posePlacee.body.id);
+
+      // File (R2) : l'intervention d'une affaire annulée en sort ; celles d'une affaire en cours et sans affaire y restent.
+      const file = async (enTete) => {
+        const res = await request(app).get('/api/planning/interventions-a-planifier').set(enTete);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        return res.body.map((i) => i.id);
+      };
+      for (const [compte, enTete] of comptes) {
+        const ids = await file(enTete);
+        assert.equal(ids.includes(aPlacer.id), false, `${compte} : l’intervention d’une affaire annulée sort de la file`);
+        assert.equal(ids.includes(temoinAffaire.id), true, `${compte} : l’intervention d’une affaire en cours reste dans la file`);
+        assert.equal(ids.includes(temoinSansAffaire.id), true, `${compte} : l’intervention sans affaire reste dans la file`);
+      }
+
+      // Refus, par chaque compte : premier placement, mise à jour du placement (autre jour, autre technicien), déplacement de
+      // la projection et changement de ses techniciens par le planning ; rien n'est écrit (fiche, projection, affectations,
+      // journal).
+      for (const [rang, [compte, enTete]] of comptes.entries()) {
+        const jour = `2098-05-1${rang}`;
+        for (const [quoi, appel, id] of [
+          ['premier placement', () => placer(aPlacer.id, enTete, jour), aPlacer.id],
+          ['mise à jour du placement', () => placer(placee.id, enTete, jour, [autreFiche.id]), placee.id],
+          ['déplacement de la projection', () => deplacer(projection.id, enTete, { dateDebut: jour, dateFin: jour }), placee.id],
+          ['techniciens de la projection', () => deplacer(projection.id, enTete, { intervenantIds: [fiche.id, autreFiche.id] }), placee.id],
+        ]) {
+          const avant = await etat(id);
+          const refus = await appel();
+          assert.deepEqual([refus.status, refus.body], [409, REFUS], `${compte}, ${quoi} : ${JSON.stringify(refus.body)}`);
+          assert.equal(await etat(id), avant, `${compte}, ${quoi} : rien d’écrit`);
+        }
+      }
+      // Ordre des refus : une intervention annulée garde son propre refus, qui passe avant celui de l'affaire.
+      const refusStatut = await placer(annuleeAussi.id, auth, '2098-05-20');
+      assert.deepEqual([refusStatut.status, refusStatut.body], [409, { error: 'Cette intervention ne peut plus être planifiée.' }]);
+      // Ordre des refus (audit des droits de #764) : le refus de l'affaire, contrôlé avant la transaction, passe avant ceux de la
+      // saisie : un placement sans technicien au PUT, un champ de source au PATCH de la projection ; rien n'est écrit.
+      for (const [quoi, appel, id] of [
+        ['placement sans technicien', () => placer(aPlacer.id, auth, '2098-05-20', []), aPlacer.id],
+        ['projection, champ de source', () => deplacer(projection.id, auth, { titre: 'TEST titre refusé' }), placee.id],
+      ]) {
+        const avant = await etat(id);
+        const refus = await appel();
+        assert.deepEqual([refus.status, refus.body], [409, REFUS], `ordre des refus, ${quoi} : ${JSON.stringify(refus.body)}`);
+        assert.equal(await etat(id), avant, `ordre des refus, ${quoi} : rien d’écrit`);
+      }
+      // Le périmètre passe avant le refus : le conducteur titulaire, qui a perdu l'affaire avec son annulation, reçoit 404.
+      for (const [quoi, appel, id, attendu] of [
+        ['premier placement', () => placer(aPlacer.id, enTeteDe(conducteur), '2098-05-20'), aPlacer.id, { error: 'Intervention introuvable.' }],
+        ['déplacement de la projection', () => deplacer(projection.id, enTeteDe(conducteur), { dateDebut: '2098-05-20', dateFin: '2098-05-20' }), placee.id, { error: 'Affectation introuvable.' }],
+      ]) {
+        const avant = await etat(id);
+        const refus = await appel();
+        assert.deepEqual([refus.status, refus.body], [404, attendu], `conducteur titulaire, ${quoi}`);
+        assert.equal(await etat(id), avant, `conducteur titulaire, ${quoi} : rien d’écrit`);
+      }
+      assert.equal(await prisma.planningEvent.count({ where: { interventionId: aPlacer.id } }), 0);
+
+      // Témoins, par chaque compte : une intervention d'une affaire en cours se place (puis se déplace) et sa projection se
+      // déplace ; une intervention sans affaire se place.
+      for (const [rang, [compte, enTete]] of comptes.entries()) {
+        const jour = `2098-05-2${rang + 1}`;
+        const pose = await placer(temoinAffaire.id, enTete, jour);
+        assert.equal(pose.status, 200, `${compte}, affaire en cours : ${JSON.stringify(pose.body)}`);
+        assert.equal((await prisma.planningEvent.findUniqueOrThrow({ where: { interventionId: temoinAffaire.id } })).dateDebut.toISOString(), `${jour}T00:00:00.000Z`, compte);
+        const deplacement = await deplacer(poseTemoin.body.id, enTete, { dateDebut: jour, dateFin: jour });
+        assert.equal(deplacement.status, 200, `${compte}, projection d’une affaire en cours : ${JSON.stringify(deplacement.body)}`);
+        assert.equal((await prisma.planningEvent.findUniqueOrThrow({ where: { id: poseTemoin.body.id } })).dateDebut.toISOString(), `${jour}T00:00:00.000Z`, compte);
+        const sansAffaire = await placer(temoinSansAffaire.id, enTete, jour);
+        assert.equal(sansAffaire.status, 200, `${compte}, sans affaire : ${JSON.stringify(sansAffaire.body)}`);
+      }
+      assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: temoinAffaire.id } })).statut, 'PLANIFIEE');
+      assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: aPlacer.id } })).statut, 'A_PLANIFIER');
+    });
+
+    // R1 (suite) : le refus est relu sous les verrous, l'affaire lue FOR SHARE après l'intervention (et le contrat) : une
+    // annulation de l'affaire engagée pendant le placement est attendue, puis refuse le placement, sans rien écrire. La
+    // transaction concurrente tient l'affaire FOR UPDATE et la passe « annulée », comme le ferait l'annulation de son devis.
+    test('intervention dont l’affaire est annulée pendant son placement : le PUT et le PATCH de sa projection attendent le verrou de l’affaire, puis refusent (409), rien d’écrit', async () => {
+      const REFUS = { error: 'L’affaire de cette intervention est annulée : elle ne peut plus être planifiée.' };
+      const auth = { Authorization: `Bearer ${session}` };
+      const suffixe = `${Date.now()}${randomInt(1000, 10000)}`;
+      const fiche = await prisma.intervenant.create({ data: { nom: `TEST SAV course affaire fiche ${suffixe}`, role: 'Technicien', tauxHoraireCharge: 40 } });
+      const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { raisonSociale: true } });
+      const chantier = (nom) => prisma.chantier.create({ data: { nom: `TEST SAV course affaire ${nom} ${suffixe}`, client: client.raisonSociale, clientId, dateDebut: new Date('2098-05-01T00:00:00Z'), budgetGlobalVendu: 1000 } });
+      const pourPut = await chantier('placement');
+      const pourPatch = await chantier('déplacement');
+      const creerIntervention = async (titre, chantierId) => {
+        const res = await request(app).post('/api/interventions').set(auth).send({ clientId, titre, chantierId });
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        return res.body;
+      };
+      const placer = (id) => request(app).put(`/api/interventions/${id}/planning`).set(auth).send({ dateDebut: '2098-05-12', creneau: 'JOURNEE', intervenantIds: [fiche.id] });
+      const aPlacer = await creerIntervention(`TEST SAV course placement ${suffixe}`, pourPut.id);
+      const placee = await creerIntervention(`TEST SAV course déplacement ${suffixe}`, pourPatch.id);
+      const pose = await request(app).put(`/api/interventions/${placee.id}/planning`).set(auth).send({ dateDebut: '2098-05-04', creneau: 'JOURNEE', intervenantIds: [fiche.id] });
+      assert.equal(pose.status, 200, JSON.stringify(pose.body));
+      const etat = async (id) => {
+        const projection = await prisma.planningEvent.findUnique({ where: { interventionId: id }, include: { intervenants: { select: { id: true } } } });
+        return JSON.stringify({
+          intervention: await prisma.intervention.findUnique({ where: { id } }),
+          projection: projection && { ...projection, intervenants: projection.intervenants.map((i) => i.id).sort() },
+          affectations: await prisma.interventionAffectation.findMany({ where: { interventionId: id }, orderBy: { intervenantId: 'asc' } }),
+          journal: await prisma.journalSaisieChantier.count({ where: { interventionId: id } }),
+        });
+      };
+      const pendantLAnnulation = async (chantierId, appel, quoi) => {
+        let liberer, pret;
+        const attente = new Promise((resolve) => { liberer = resolve; });
+        const verrouPris = new Promise((resolve) => { pret = resolve; });
+        const verrou = prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Chantier" WHERE "id" = ${chantierId} FOR UPDATE`;
+          pret();
+          await attente;
+          await tx.chantier.update({ where: { id: chantierId }, data: { statut: 'ANNULE', annuleLe: new Date(), motifAnnulation: 'TEST annulation pendant le placement' } });
+        }, { timeout: 15000 });
+        await verrouPris;
+        let reponse;
+        try {
+          reponse = appel().then((resultat) => resultat);
+          let bloque = false;
+          for (let tour = 0; tour < 150; tour++) {
+            const sessions = await prisma.$queryRaw`SELECT 1 FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"Chantier"%FOR SHARE%'`;
+            if (sessions.length) { bloque = true; break; }
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          assert.equal(bloque, true, `${quoi} : l’affaire doit être relue sous son verrou`);
+        } finally {
+          liberer();
+          await verrou;
+        }
+        return reponse;
+      };
+      const avantPut = await etat(aPlacer.id);
+      const refusPut = await pendantLAnnulation(pourPut.id, () => placer(aPlacer.id), 'premier placement');
+      assert.deepEqual([refusPut.status, refusPut.body], [409, REFUS], JSON.stringify(refusPut.body));
+      assert.equal(await etat(aPlacer.id), avantPut, 'premier placement : rien d’écrit');
+      const avantPatch = await etat(placee.id);
+      const refusPatch = await pendantLAnnulation(pourPatch.id, () => request(app).patch(`/api/planning/events/${pose.body.id}`).set(auth).send({ dateDebut: '2098-05-13', dateFin: '2098-05-13' }), 'déplacement de la projection');
+      assert.deepEqual([refusPatch.status, refusPatch.body], [409, REFUS], JSON.stringify(refusPatch.body));
+      assert.equal(await etat(placee.id), avantPatch, 'déplacement de la projection : rien d’écrit');
     });
   });
 
