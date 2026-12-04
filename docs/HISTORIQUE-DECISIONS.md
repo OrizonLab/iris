@@ -9512,18 +9512,18 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
   5. [#656](https://github.com/OrizonLab/iris/issues/656) : règle de TVA à un taux autre que 0, 5,5, 10 ou 20 % (options A, B, C ; passation, section 3).
   6. QK-01, précision : dernière facture de l'année réduite (A) ou avoir (B) (posée le 30-11-2026 à 18:30:17 UTC ; [historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-30-11-2026-182901-utc-issues-ouvertes)).
 - **Lectures retenues par Claude Code, à corriger par Nelson si besoin** (dans le même ordre) :
-  1. **Affectation, option B** : une affectation déjà posée sur une affaire annulée peut être gardée, modifiée (déplacement compris) ou supprimée. Une **nouvelle** affectation sur une affaire annulée reste refusée, et le passage d'une affectation vers une affaire annulée aussi, puisqu'il équivaut à une nouvelle affectation. Pas de retrait automatique : Nelson dit « on peut le garder ». Cela remplace le choix par défaut de #744 (refus de tout `PATCH`).
+  1. **Affectation, option B** : une affectation déjà posée sur une affaire annulée peut être gardée, modifiée (déplacement compris) ou supprimée. Une **nouvelle** affectation sur une affaire annulée reste refusée, et le passage d'une affectation vers une affaire annulée aussi, puisqu'il équivaut à une nouvelle affectation (ajout de Claude Code à l'option B, qui dit seulement « seules les nouvelles restent refusées » : choix par défaut, à confirmer). Pas de retrait automatique : Nelson dit « on peut le garder ». Cela remplace le choix par défaut de #744 (refus de tout `PATCH`).
   2. **Devis d'un client désactivé, option A** : la conversion en chantier, la signature, l'envoi et les changements de statut d'un devis sont refusés tant que le client est désactivé ; il faut d'abord réactiver le client. Cela suppose une réactivation possible à l'écran ([#747](https://github.com/OrizonLab/iris/issues/747)).
   3. **Facultatif, oui** : le placement au planning d'une intervention rattachée à une affaire annulée est refusé.
-  4. **#167, oui** : un responsable voit, et peut placer au planning, les interventions curatives sans chantier créées par un conducteur de sa branche (option A de la question : « il la voit et la place » ; périmètre hiérarchique ; droits, règle 2).
+  4. **#167, oui** : un responsable voit, et peut placer au planning, les interventions curatives sans chantier créées par un conducteur de sa branche (option A de la question : « Il la voit et peut la placer » ; périmètre hiérarchique ; droits, règle 2).
   5. **#656, option A** : refus de la création et du changement de compte d'une règle de TVA du plan comptable à un taux autre que 0, 5,5, 10 ou 20 % ; le retrait reste possible. Cela touche l'émission des factures (montants).
   6. **QK-01, option A** : la dernière facture de l'année est réduite, avec la mention « régularisation de fin d'année », et un avoir n'est émis que si la réduction dépasse le montant de cette facture (option A telle que posée le 30-11-2026 à 18:30:17 UTC) ; le reste de QK-01 (période couverte, date de prestation, moment où la TVA est due) n'est pas tranché. Cela débloque K-1b (lot (k), hors pilote) sur ce point.
-  - Option A de QK-01 telle que posée à 18:30:17 UTC : « la dernière facture de l'année est réduite, avec la mention « régularisation de fin d'année », et un avoir n'est émis que si la réduction dépasse le montant de cette facture » ; le reste de QK-01 (période couverte, date de prestation, moment où la TVA est due) n'est pas tranché.
+  - Option A de QK-01 telle que posée à 18:30:17 UTC, mot pour mot ([ci-dessus](#réponses-de-nelson-du-30-11-2026-182901-utc-issues-ouvertes)) : « La dernière facture de l'année est réduite, avec la mention « régularisation de fin d'année ». Un avoir n'est émis que si la réduction dépasse le montant de cette facture. »
 - **Suites prévues** (ordre de Claude Code, non soumis à Nelson ; rien n'est encore codé) :
   - **Lot « Planning et devis, suites »** : réponses 1, 2 et 3, plus [#747](https://github.com/OrizonLab/iris/issues/747) (réactivation d'un client à l'écran).
   - **Lot « Périmètre des curatives »** ([#167](https://github.com/OrizonLab/iris/issues/167)) : droits, `auditeur-droits-securite`.
   - **Lot « TVA aux taux réels »** ([#656](https://github.com/OrizonLab/iris/issues/656)) : montants, `auditeur-montants`.
-  - **K-1b** (lot (k), hors pilote) : QK-01 répondue ; reste soumis à l'ordre « traiter d'abord les issues déjà ouvertes ».
+  - **K-1b** (lot (k), hors pilote) : précision de QK-01 répondue (option A) ; le reste de QK-01 (cabinet) n'est pas tranché ; reste soumis à l'ordre « traiter d'abord les issues déjà ouvertes ».
   - Le lot « Tests instables et tests de suivi » est en cours (deux PR à venir).
 - **Statut.** Ces réponses ne changent en elles-mêmes aucun code, aucun montant ni aucune variable d'environnement ; elles ne valent ni validation comptable ni validation pour mise en service. Les lots « TVA aux taux réels » (montants) et « Périmètre des curatives » (droits, règle 2) demanderont leurs audits (`auditeur-montants`, `auditeur-droits-securite`).
 - **Passation.** Section 3 (bloc « Réponses de Nelson du 04-12-2026 (05:33:43 UTC) », puis les questions de 10:07:58 UTC, la question de TVA de #656, les questions nées de #744 et le bloc « Lot (k) »), section 4 (le choix par défaut de #744, refus de tout `PATCH`, est remplacé par la réponse, lot prévu), section 2 et point de reprise. Les textes remplacés sont archivés : [état au commit `4d27b47`](#en-tête-de-la-passation-au-01-12-2026-commit-4d27b47).
@@ -11426,6 +11426,10 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 > - **État** : `main` au commit `4d27b47` (01-12-2026, fusion de #757) ; dernier commit de code : `4d27b47`.
 
+- **Point de reprise, ligne « État » (#438, conversion en chantier « en question »)** :
+
+> #438, « A » (création d'un devis refusée pour un client désactivé : **implémentée par #744**, sauf la conversion en chantier, en question)
+
 - **Point de reprise, ligne « État » (questions sans réponse)** :
 
 > **restent sans réponse** : #167, la question de TVA de #656 et les questions nées de #744 (section 3).
@@ -11442,6 +11446,10 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 > restent la question du refus d'une règle de TVA hors des quatre taux (N3 ; section 3), N5 à N8
 
+- **Point de reprise, « Prochaine action » (conversion en chantier « en question »)** :
+
+> **planning et devis, fait par #744** (la conversion en chantier d'un devis d'un client désactivé reste en question)
+
 - **Point de reprise, « Prochaine action » (#167 et TVA)** :
 
 > #167 et la question de TVA de #656 restent sans réponse (section 3 ;
@@ -11449,6 +11457,10 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Point de reprise, question prioritaire 11 (questions sans réponse)** :
 
 > **sans réponse** : les trois questions nées de #744 (section 3, bloc « Questions nées de #744 »), curatives visibles du responsable (#167) et refus d'une règle de TVA hors des quatre taux (#656, posée après #735) ; **QK-01** : réponse de Nelson sur le total de l'année, question de précision de 18:30:17 UTC **sans réponse** (rien n'est présumé ;
+
+- **Section 1, « Abonnements et contrats récurrents (lot (k)) », puce « Prévus » (précision de QK-01 « en attente »)** :
+
+> sa précision (dernière facture réduite ou avoir) en attente : section 3)
 
 - **Section 1, « Défauts connus » : devis d'un client désactivé (#438), « en question »** :
 
@@ -11458,13 +11470,33 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 > (choix par défaut, à confirmer, section 4 ; question en section 3). **Restent hors du lot, en question** :
 
+- **Section 2, « Suivis des issues ouvertes » (#438, conversion en chantier « en question »)** :
+
+> #438 reste ouverte pour la conversion en chantier, en question ;
+
 - **Section 2, « Suivis des issues ouvertes » (fin)** :
 
 > K-1b attend QK-01 (précision de Claude Code du 30-11-2026 à 18:30:17 UTC sans réponse). #167 et la question de TVA de #656 restent sans réponse (section 3).
 
+- **Section 3, bloc « Lot (k) », « Restent ouverts, non posés à Nelson » (QK-01)** :
+
+> QK-01, pour le cabinet que Nelson porte, reste sans réponse) :
+
+- **Section 3, bloc « Lot (k) », puce QK-01 (question de précision « sans réponse »)** :
+
+> **Question de précision posée à 18:30:17 UTC, sans réponse** (texte de Claude Code, mot pour mot dans l'historique) :
+
 - **Section 3, bloc « Lot (k) », puce QK-01 (fin)** :
 
 > **D'ici une réponse**, rien n'est tranché entre la lecture de 06:44:34 UTC (deuxième réponse « A » de la ligne « 1. Oui, A, A » : avoir) et ce message, qui ne s'appliquent qu'à K-1b, **K-1b reste prévu et en attente**, et rien n'est codé.
+
+- **Section 3, bloc « Lot (k) », puce « 5 questions pour le cabinet » (QK-01)** :
+
+> **bloque K-1b** (réponse de Nelson du 30-11-2026 à 18:29:01 UTC sur le total de l'année, précision sans réponse : puce précédente ;
+
+- **Section 3, bloc « Devis créé pour un client désactivé (#438) » (fin)** :
+
+> et fait l'objet de la question 1 du bloc « Questions nées de #744 » (sans réponse).
 
 - **Section 3, questions de 10:07:58 UTC, point 3 (fin)** :
 
@@ -11481,6 +11513,10 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 3, question de TVA de #656 (en entier)** :
 
 >   - **Question de TVA de #656, posée après la fusion de #735 (15:59:47 UTC), sans réponse** (texte posé par Claude Code, mot pour mot dans l'historique) : faut-il refuser une règle de TVA du Plan comptable à un taux autre que 0, 5,5, 10 ou 20 % ? **A.** refuser la création et le changement de compte d'une telle règle, le retrait restant possible ; **B.** laisser tel quel ; **C.** laisser tel quel et signaler à l'écran. Le refus a été retiré du lot 5 en attendant la réponse, parce qu'il touche l'émission des factures ; le lot 5 est fusionné (#739) sans ce refus, avec la seule partie encodage de N3, et la question reste ouverte.
+
+- **Section 3, questions de 10:07:58 UTC, « Suites prévues » (conversion en chantier)** :
+
+> planning et devis (#441 ; #438), **fait par [#744](https://github.com/OrizonLab/iris/pull/744)** (conversion en chantier en question) ;
 
 - **Section 3, bloc « Questions nées de #744 » (en-tête)** :
 
