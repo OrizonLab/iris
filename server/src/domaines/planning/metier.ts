@@ -1,4 +1,5 @@
 import express from 'express';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../db';
 import { isSuperAdminRole } from '../../droits/roles';
 import type { AuthRequest } from '../../http/auth';
@@ -64,7 +65,8 @@ export const PLANNING_EVENT_INCLUDE = {
 // Retourne { error } ou { data, intervenantIds } prêts pour Prisma. Les champs des autres
 // catégories sont systématiquement remis à null : changer une affectation de catégorie ne
 // laisse jamais traîner un chantier ou un type d'événement orphelin.
-export async function validatePlanningEvent(body: Record<string, unknown>): Promise<{ error?: string; statut?: number; data?: Record<string, unknown>; intervenantIds?: string[] }> {
+// `chantierIdActuel` : l'affaire de l'affectation modifiée (PATCH), pour admettre qu'elle y reste même annulée.
+export async function validatePlanningEvent(body: Record<string, unknown>, options: { chantierIdActuel?: string | null } = {}): Promise<{ error?: string; statut?: number; data?: Record<string, unknown>; intervenantIds?: string[] }> {
   const categorie = String(body.categorie || '');
   if (!PLANNING_CATEGORIES.includes(categorie)) return { error: 'Catégorie invalide.' };
 
@@ -98,11 +100,13 @@ export async function validatePlanningEvent(body: Record<string, unknown>): Prom
   if (categorie === 'CHANTIER') {
     const chantier = await prisma.chantier.findUnique({ where: { id: String(body.chantierId || '') } });
     if (!chantier) return { error: 'Chantier introuvable.' };
-    // Affaire annulée (#441, décision de Nelson du 30-11-2026 : « Planning sur une affaire annulée : A, refusé les
-    // nouvelles ») : aucune affectation ne s'y pose ni ne s'y garde par une modification (choix par défaut, le plus
-    // restrictif, à confirmer : le déplacement d'une affectation déjà posée est refusé lui aussi ; elle se supprime ou
-    // passe sur une autre affaire). Les affectations déjà posées restent, signalées « Affaire annulée » à l'écran.
-    if (chantier.statut === 'ANNULE') return { error: 'Une affaire annulée ne peut plus être planifiée.', statut: 409 };
+    // Affaire annulée (#441 ; décisions de Nelson du 30-11-2026, « Planning sur une affaire annulée : A, refusé les
+    // nouvelles », et du 04-12-2026, « on peut le garder et le modifier et surtout le supprimer », option B) : aucune
+    // nouvelle affectation ne s'y pose ; une affectation déjà posée s'y garde, s'y modifie (déplacement compris) ou se
+    // supprime, signalée « Affaire annulée » à l'écran. Le passage d'une affectation d'une autre affaire vers une affaire
+    // annulée reste refusé, comme une nouvelle affectation (ajout de Claude Code à l'option B : choix par défaut, à
+    // confirmer).
+    if (chantier.statut === 'ANNULE' && chantier.id !== options.chantierIdActuel) return { error: 'Une affaire annulée ne peut plus être planifiée.', statut: 409 };
     data.chantierId = chantier.id;
   } else if (categorie === 'HORS_CHANTIER') {
     const titre = String(body.titre || '').trim();
@@ -120,4 +124,22 @@ export async function validatePlanningEvent(body: Record<string, unknown>): Prom
   }
 
   return { data, intervenantIds };
+}
+
+// Intervention rattachée à une affaire annulée (décision de Nelson du 04-12-2026, question facultative : « oui on
+// refuse au planing, dans la logique si une affaire annulé hors devis il ne peut y avoir d'intervention ») : son
+// placement au planning est refusé, au premier placement comme au déplacement de sa projection (lecture retenue, la
+// plus restrictive, à corriger par Nelson si besoin).
+export const REFUS_INTERVENTION_AFFAIRE_ANNULEE = 'L’affaire de cette intervention est annulée : elle ne peut plus être planifiée.';
+
+// Vrai si l'intervention est rattachée à une affaire annulée. Dans une transaction, l'affaire est lue FOR SHARE, après
+// le verrou de l'intervention et du contrat (ordre de devis/annulation.ts) : une annulation concurrente est attendue.
+export async function affaireAnnulee(db: Prisma.TransactionClient | typeof prisma, chantierId: string | null, sousVerrou = false): Promise<boolean> {
+  if (!chantierId) return false;
+  if (sousVerrou) {
+    const lignes = await db.$queryRaw<{ statut: string }[]>(Prisma.sql`SELECT "statut" FROM "Chantier" WHERE "id" = ${chantierId} FOR SHARE`);
+    return lignes[0]?.statut === 'ANNULE';
+  }
+  const chantier = await db.chantier.findUnique({ where: { id: chantierId }, select: { statut: true } });
+  return chantier?.statut === 'ANNULE';
 }

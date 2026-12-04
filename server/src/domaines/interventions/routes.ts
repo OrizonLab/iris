@@ -10,7 +10,7 @@ import { FUSEAU_HORAIRE_PAR_DEFAUT, anneeEntreprise, dateIsoStricte } from '../.
 import { decimalToNumber } from '../../commun/montants';
 import { nombreDecimalNonNegatif, motifCorrectionValide, motifRestaurationValide, heuresAuQuartDHeure } from '../../commun/validation';
 import { getCompanySettings } from '../administration/metier';
-import { requirePlanningActif, PLANNING_EVENT_INCLUDE, validatePlanningEvent } from '../planning/metier';
+import { requirePlanningActif, PLANNING_EVENT_INCLUDE, validatePlanningEvent, affaireAnnulee, REFUS_INTERVENTION_AFFAIRE_ANNULEE } from '../planning/metier';
 import { verrouillerContratMaintenance } from '../contrats/metier';
 import {
   CHANTIER_INTERVENTION_SELECT, chantierDuJournalReduit, journaliserIntervention, exposerIntervention, estEncadrementCoutIntervention,
@@ -468,6 +468,9 @@ export function enregistrerRoutesInterventions(app: Express): void {
             { AND: [
               { statut: { in: ['A_PLANIFIER', 'PLANIFIEE'] }, planningEvent: { is: null } },
               { OR: [{ contratMaintenanceId: null }, { contratMaintenance: { is: { statut: 'ACTIF' } } }] },
+              // Une intervention d'une affaire annulée ne se place plus (décision du 04-12-2026) : elle quitte la file
+              // (choix d'affichage déclaré). Une intervention terminée « à suivre » y reste : la suite dit son refus.
+              { OR: [{ chantierId: null }, { chantier: { is: { statut: { not: 'ANNULE' } } } }] },
             ] },
             { statut: 'TERMINEE', aSuivre: true },
           ] },
@@ -499,6 +502,9 @@ export function enregistrerRoutesInterventions(app: Express): void {
       const intervention = await prisma.intervention.findFirst({ where: { id, ...getInterventionFilterForUser(req.user!) }, include: { client: { select: { raisonSociale: true } } } });
       if (!intervention) return res.status(404).json({ error: 'Intervention introuvable.' });
       if (['TERMINEE', 'ANNULEE'].includes(intervention.statut)) return res.status(409).json({ error: 'Cette intervention ne peut plus être planifiée.' });
+      // Intervention rattachée à une affaire annulée : refusée au planning, premier placement comme mise à jour
+      // (décision de Nelson du 04-12-2026, question facultative ; relu sous les verrous ci-dessous).
+      if (await affaireAnnulee(prisma, intervention.chantierId)) return res.status(409).json({ error: REFUS_INTERVENTION_AFFAIRE_ANNULEE });
       const { error, data, intervenantIds } = await validatePlanningEvent({ ...req.body, categorie: 'HORS_CHANTIER', titre: intervention.titre, client: intervention.client.raisonSociale });
       if (error) return res.status(400).json({ error });
       const event = await transactionVerifiee(async (tx) => {
@@ -519,6 +525,8 @@ export function enregistrerRoutesInterventions(app: Express): void {
           if (contrat.statut === 'TERMINE') throw new Error('CONTRAT_TERMINE');
           if (contrat.statut === 'ANNULE') throw new Error('CONTRAT_ANNULE');
         }
+        // Affaire relue FOR SHARE après l'intervention et le contrat (ordre de devis/annulation.ts).
+        if (await affaireAnnulee(tx, actuel.chantierId, true)) throw new Error('INTERVENTION_AFFAIRE_ANNULEE');
         const planning = await tx.planningEvent.upsert({
           where: { interventionId: id },
           create: { ...data, interventionId: id, intervenants: { connect: intervenantIds!.map((intervenantId) => ({ id: intervenantId })) } } as never,
@@ -539,6 +547,7 @@ export function enregistrerRoutesInterventions(app: Express): void {
       if ((error as Error).message === 'CONTRAT_SUSPENDU') return res.status(409).json({ error: 'Réactivez le contrat avant de planifier cette visite.' });
       if ((error as Error).message === 'CONTRAT_TERMINE') return res.status(409).json({ error: 'Un contrat clos interdit tout nouveau placement de visite.' });
       if ((error as Error).message === 'CONTRAT_ANNULE') return res.status(409).json({ error: 'Un contrat annulé interdit tout nouveau placement de visite.' });
+      if ((error as Error).message === 'INTERVENTION_AFFAIRE_ANNULEE') return res.status(409).json({ error: REFUS_INTERVENTION_AFFAIRE_ANNULEE });
       console.error('Erreur de planification SAV', error);
       res.status(500).json({ error: 'Erreur lors de la planification de l’intervention.' });
     }
