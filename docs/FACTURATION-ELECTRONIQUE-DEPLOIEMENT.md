@@ -64,11 +64,11 @@
 - **Qui.** Nelson donne les faits de la société pilote (N-01, répondue en partie). Le cabinet confirme la catégorie, le régime de TVA et l'option pour les débits (Q-09). L'administrateur de l'installation saisit.
 - **Où dans Iris.**
   - Écran Société : raison sociale, SIRET et TVA intracommunautaire : **implémentés** ; depuis le sous-lot FE-1a, SIRET contrôlé (14 chiffres, SIREN en tête) et TVA contrôlée sur son format seul. SIREN distinct, catégorie, date d'obligation, option pour les débits, adresses de réception des statuts (BT-34) et des factures, IBAN, BIC et moyen de paiement attendu : **implémentés** par FE-1a, non validés pour mise en service ; régime de TVA : **prévu**, en attente de la question Q2 de FE-1. Préremplissage depuis le registre national des entreprises (raison sociale, SIRET du siège, SIREN, adresse) : **implémenté**.
-  - SIREN distinct, SIRET et TVA contrôlés, option pour les débits, catégorie d'entreprise, date d'obligation, régime de TVA, adresses électroniques de réception, IBAN : **prévus** (FE-1), sans valeur par défaut.
-  - Écran « Prêt à facturer » : **implémenté** ; le signalement de ces nouvelles données manquantes est **prévu** (FE-1).
+  - Aucune de ces données n'a de valeur par défaut ; elles ne seront exigées qu'à l'activation du connecteur (FE-4).
+  - Écran « Prêt à facturer » : **implémenté** ; le signalement de ces nouvelles données manquantes est **implémenté** par FE-1a (contrôle non bloquant « Identité fiscale (facturation électronique) »), sans le régime de TVA, en attente de la question Q2 de FE-1.
 - **Preuve.** Réponse écrite du cabinet à Q-09 ; écran Société complet, sans manque signalé par « Prêt à facturer » ; journal des changements (FE-1).
 - **Questions liées.** N-01, Q-09, Q-10 ; Q-06 pour l'option pour les débits dans les travaux.
-- **État.** À faire (faits et réponse du cabinet) ; saisie prévue dans Iris (lot FE-1).
+- **État.** À faire (faits et réponse du cabinet) ; saisie implémentée dans Iris par FE-1a, non validée pour mise en service, sauf le régime de TVA, prévu (question Q2 de FE-1).
 
 ### 4.2 PA choisie et contrat signé
 
