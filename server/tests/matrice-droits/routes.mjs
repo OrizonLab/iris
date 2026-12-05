@@ -242,6 +242,10 @@ export const ROUTES_SESSION = {
   'POST /api/clients/:clientId/equipements': A('client'),
   'POST /api/clients/:clientId/equipements/:id/archiver': B('equipement'),
   'GET /api/clients/:id/chantiers': L('client'),
+  // Journal des clients (réponse 3 de Nelson du 05-12-2026) : désactivations et réactivations d'une fiche, lues par les comptes
+  // qui gèrent les clients (requireGestionClients ; choix par défaut, le plus restrictif, à confirmer), sans porte /api/v1.
+  // Ses réponses sont éprouvées par journal-clients.test.mjs.
+  'GET /api/clients/:id/journal-saisies': L('client'),
   'GET /api/catalogue/categories': L(),
   'POST /api/catalogue/categories': A(),
   'GET /api/catalogue/:family': L(),

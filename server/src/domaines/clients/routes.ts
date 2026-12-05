@@ -12,6 +12,7 @@ import { routeMixte } from '../../http/routes-mixtes';
 import { requireGestionClients } from '../../http/gardes';
 import { ClientSaisieError, MESSAGE_SANS_SIRET_AVEC_SIREN, clientPayload, contactPayload, sitePayload, verifierSansSiret } from './metier';
 import { listerEquipementsClient, creerEquipementClient, archiverEquipementClient } from './equipements';
+import { REFUS_CLE_ACTIVATION_CLIENT, REFUS_CREATION_CLIENT_DESACTIVE, estCleIntegration, journaliserActivationClient } from './journal';
 
 // --- Référentiel Clients natif Iris ---
 // Les handlers sont écrits UNE fois puis montés sur deux portes d'entrée (cf. routeMixte
@@ -91,6 +92,7 @@ const lireClient: express.RequestHandler = async (req, res) => {
 const creerClient: express.RequestHandler = async (req, res) => {
   try {
     const data = clientPayload((req.body ?? {}) as Record<string, unknown>, true);
+    if (data.actif === false) throw new ClientSaisieError(REFUS_CREATION_CLIENT_DESACTIVE);
     res.status(201).json(await prisma.client.create({ data: data as never, include: clientDetailInclude }));
   } catch (error) {
     clientApiError(res, error);
@@ -99,15 +101,21 @@ const creerClient: express.RequestHandler = async (req, res) => {
 
 const modifierClient: express.RequestHandler = async (req, res) => {
   try {
-    const data = clientPayload((req.body ?? {}) as Record<string, unknown>);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    // Journal des clients (./journal) : une clé d'intégration ne change pas `actif`, refus avant toute validation.
+    if (estCleIntegration(req) && Object.prototype.hasOwnProperty.call(body, 'actif')) return res.status(403).json({ error: REFUS_CLE_ACTIVATION_CLIENT });
+    const data = clientPayload(body);
     const id = paramId(req);
     const client = await transactionVerifiee(async tx => {
       // Fiche verrouillée : la case « pas de SIRET » et le SIREN se contrôlent sur l'état final,
-      // requête et fiche réunies, sans qu'une modification concurrente s'intercale.
-      const [actuel] = await tx.$queryRaw<Array<{ siren: string | null; sansSiret: boolean }>>`SELECT "siren", "sansSiret" FROM "Client" WHERE "id" = ${id} FOR UPDATE`;
+      // requête et fiche réunies, sans qu'une modification concurrente s'intercale ; `actif` est relu sous ce
+      // même verrou pour le journal des clients.
+      const [actuel] = await tx.$queryRaw<Array<{ siren: string | null; sansSiret: boolean; actif: boolean }>>`SELECT "siren", "sansSiret", "actif" FROM "Client" WHERE "id" = ${id} FOR UPDATE`;
       if (!actuel) return null;
       verifierSansSiret((data.sansSiret as boolean | undefined) ?? actuel.sansSiret, 'siren' in data ? (data.siren as string | null) : actuel.siren);
-      return tx.client.update({ where: { id }, data: data as never, include: clientDetailInclude });
+      const maj = await tx.client.update({ where: { id }, data: data as never, include: clientDetailInclude });
+      if (typeof data.actif === 'boolean' && data.actif !== actuel.actif) await journaliserActivationClient(tx, req as AuthRequest, id, data.actif);
+      return maj;
     });
     if (!client) return res.status(404).json({ error: 'Enregistrement introuvable.' });
     res.json(client);
@@ -117,10 +125,23 @@ const modifierClient: express.RequestHandler = async (req, res) => {
 };
 
 // Désactivation, jamais suppression : un client porte un historique (chantiers, parc
-// installé) qu'une suppression rendrait orphelin.
+// installé) qu'une suppression rendrait orphelin. Elle s'écrit au journal des clients dans sa transaction, sous le
+// verrou de la fiche ; une fiche déjà désactivée est renvoyée telle quelle, sans écriture. Refusée à une clé
+// d'intégration (./journal).
 const desactiverClient: express.RequestHandler = async (req, res) => {
   try {
-    res.json(await prisma.client.update({ where: { id: paramId(req) }, data: { actif: false } }));
+    if (estCleIntegration(req)) return res.status(403).json({ error: REFUS_CLE_ACTIVATION_CLIENT });
+    const id = paramId(req);
+    const client = await transactionVerifiee(async tx => {
+      const [actuel] = await tx.$queryRaw<Array<{ actif: boolean }>>`SELECT "actif" FROM "Client" WHERE "id" = ${id} FOR UPDATE`;
+      if (!actuel) return null;
+      if (!actuel.actif) return tx.client.findUniqueOrThrow({ where: { id } });
+      const maj = await tx.client.update({ where: { id }, data: { actif: false } });
+      await journaliserActivationClient(tx, req as AuthRequest, id, false);
+      return maj;
+    });
+    if (!client) return res.status(404).json({ error: 'Enregistrement introuvable.' });
+    res.json(client);
   } catch (error) {
     clientApiError(res, error);
   }
@@ -262,6 +283,21 @@ export function enregistrerRoutesClients(app: Express): void {
     } catch (error) {
       console.error('Erreur historique des chantiers du client', error);
       res.status(500).json({ error: 'Lecture de l’historique des chantiers impossible.' });
+    }
+  });
+
+  // Journal des clients (./journal) : désactivations et réactivations de la fiche, la plus récente d'abord. Lu par
+  // les comptes qui gèrent les clients (requireGestionClients : administration et assistante technique ; choix par
+  // défaut, le plus restrictif, à confirmer, règle 5), comme le journal d'un contrat par qui gère les contrats.
+  // Réservé à l'interface (pas de porte /api/v1).
+  app.get('/api/clients/:id/journal-saisies', requireAuth, requireGestionClients, async (req, res) => {
+    try {
+      const client = await prisma.client.findUnique({ where: { id: paramId(req) }, select: { id: true } });
+      if (!client) return res.status(404).json({ error: 'Client introuvable.' });
+      res.json(await prisma.journalSaisieChantier.findMany({ where: { clientId: client.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }));
+    } catch (error) {
+      console.error('Erreur journal du client', error);
+      res.status(500).json({ error: 'Lecture du journal du client impossible.' });
     }
   });
 }

@@ -716,9 +716,11 @@ if (!TEST_DATABASE_URL) {
       const sourceDe = (nom) => async () => ({ totaux: await ligneDe('instantane', 'Devis', devis(nom), TOTAUX_DEVIS), lignes: await lignesDuDevis('instantane', devis(nom)) });
       const equipement = (nom) => (P[nom] ? { clientId: d.clientActif, id: P[nom] } : cibleDe('equipement', nom).ids);
       const ACTIONS = [
+        // Journal des clients (réponse 3 de Nelson du 05-12-2026) : une clé, même clients:write, ne désactive plus une fiche
+        // client (403 avant toute lecture, rien d'écrit), que la fiche soit active ou déjà désactivée.
         { route: 'DELETE /api/v1/clients/:id', scope: 'clients:write', cibles: [
-          ['client-actif', v1(`/clients/${client('client-actif')}`), 200, null],
-          ['client-desactive', v1(`/clients/${client('client-desactive')}`), 200, null],
+          ['client-actif', v1(`/clients/${client('client-actif')}`), 403, null],
+          ['client-desactive', v1(`/clients/${client('client-desactive')}`), 403, null],
         ] },
         { route: 'POST /api/v1/clients/:clientId/equipements/:id/archiver', scope: 'equipements:write', cibles: ['equipement-client-actif', 'equipement-autre-client', 'equipement-prix-achat'].map((nom) => {
           const ids = equipement(nom);
@@ -978,6 +980,9 @@ if (!TEST_DATABASE_URL) {
         'prix d’achat prévu': [/^(POST|PATCH) \/api\/v1\/devis(\/:id)?$/, /au prix d’achat prévu$/, '403 « Le prix d’achat prévu est réservé à l’administration et à l’assistante technique. » inchangé'],
         // Lot « Planning et devis » (#438, T1) : aucun devis ne naît par clé pour un client désactivé.
         'client désactivé': [/^POST \/api\/v1\/devis$/, /^défaut, corps ligne libre$/, '409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé ; aucune entrée', 'clientId=client-desactive'],
+        // Journal des clients (réponse 3 de Nelson du 05-12-2026) : refus exact de la désactivation par clé, sur la fiche active
+        // et sur la fiche déjà désactivée (deux cas, une seule clé : la route n'est pas d'un groupe à montant).
+        'désactivation d’une fiche client par clé': [/^DELETE \/api\/v1\/clients\/:id$/, /^défaut$/, '403 « Une clé d’intégration ne désactive ni ne réactive une fiche client : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session. » inchangé ; aucune entrée'],
       };
       for (const [quoi, [route, contexte, debut, cible]] of Object.entries(REFUS)) {
         const vises = cas.filter((c) => route.test(c.route) && contexte.test(c.contexte) && (!cible || c.cible === cible));

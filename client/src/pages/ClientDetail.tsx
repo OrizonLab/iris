@@ -8,6 +8,7 @@ import { useCompanyTimezone } from '../companyTimezoneContext';
 import { gereLesClients, isAdminRole, useCurrentUser } from '../roles';
 import { fmtMontantDocument } from '../lib/formats';
 import { FormulaireIdentiteClient } from '../components/IdentiteClient';
+import { JournalClient, type EntreeJournalClient } from '../components/JournalClient';
 
 type Client = {
   id: string; raisonSociale: string; nomCommercial?: string | null; siren?: string | null; sansSiret?: boolean; tvaIntra?: string | null;
@@ -40,6 +41,8 @@ export default function ClientDetail() {
   const [client, setClient] = useState<Client | null>(null);
   const [chantiers, setChantiers] = useState<ChantierHistorique[]>([]);
   const [erreurHistorique, setErreurHistorique] = useState(false);
+  const [journal, setJournal] = useState<EntreeJournalClient[]>([]);
+  const [erreurJournal, setErreurJournal] = useState(false);
   const [error, setError] = useState('');
   const [contact, setContact] = useState(emptyContact);
   const [site, setSite] = useState(emptySite);
@@ -51,12 +54,14 @@ export default function ClientDetail() {
     const actuel = () => chargement === dernierChargement.current;
     setError('');
     try {
-      const [clientRes, historiqueRes, parcRes, modelesRes] = await Promise.all([
+      const [clientRes, historiqueRes, parcRes, modelesRes, journalRes] = await Promise.all([
         apiFetch(`/clients/${id}`),
         // L'historique ne bloque pas la fiche : son échec est signalé dans sa section.
         apiFetch(`/clients/${id}/chantiers`).catch(() => null),
         modifiable ? apiFetch(`/clients/${id}/equipements`) : null,
         parcModifiable ? apiFetch('/catalogue/equipements') : null,
+        // Journal des clients : lu par qui gère les clients ; comme l'historique, son échec reste dans sa section.
+        modifiable ? apiFetch(`/clients/${id}/journal-saisies`).catch(() => null) : null,
       ]);
       const clientData = await clientRes.json();
       if (!clientRes.ok) throw new Error(clientData.error || 'Client introuvable.');
@@ -68,10 +73,13 @@ export default function ClientDetail() {
         parc = { equipements: parcData, modeles: modelesRes ? modelesData.filter((m: ModeleEquipement) => m.actif) : null };
       }
       const historique: unknown = historiqueRes?.ok ? await historiqueRes.json().catch(() => null) : null;
+      const entreesJournal: unknown = modifiable && journalRes?.ok ? await journalRes.json().catch(() => null) : null;
       if (!actuel()) return;
       if (parc) { setEquipements(parc.equipements); if (parc.modeles) setModeles(parc.modeles); }
       setChantiers(Array.isArray(historique) ? historique : []);
       setErreurHistorique(!Array.isArray(historique));
+      setJournal(Array.isArray(entreesJournal) ? entreesJournal : []);
+      setErreurJournal(modifiable && !Array.isArray(entreesJournal));
       setClient(clientData);
     } catch (e) { if (actuel()) setError(e instanceof Error ? e.message : 'Chargement impossible.'); }
   };
@@ -83,7 +91,8 @@ export default function ClientDetail() {
   // Désactiver ou réactiver la fiche (#747 ; décision de Nelson du 04-12-2026 : un client désactivé doit être réactivé avant
   // le passage en chantier, la signature, l'envoi ou le changement de statut de ses devis). Par l'API existante, aux droits
   // de la gestion des clients : DELETE désactive (jamais de suppression), PUT { actif: true } réactive. La désactivation
-  // demande une confirmation (choix d'affichage, à confirmer). Aucun journal des clients n'existe (déclaré).
+  // demande une confirmation (choix d'affichage, à confirmer). Chacune s'écrit au journal des clients (réponse 3 de
+  // Nelson du 05-12-2026), relu avec la fiche.
   const changerActivation = async (actif: boolean) => {
     if (!actif && !window.confirm(`Désactiver la fiche de ${client?.raisonSociale ?? 'ce client'} ? Il ne recevra plus de devis et ses devis ne pourront plus être signés, envoyés ni passés en chantier, tant que la fiche n’est pas réactivée.`)) return;
     setError('');
@@ -122,5 +131,6 @@ export default function ClientDetail() {
             </li>)}</ul>}
       {modifiable && <p className="mt-4 text-sm text-gray-500">Les devis, interventions, e-mails Iris et factures apparaîtront ici au fil des prochains modules.</p>}
     </section>
+    {modifiable && <JournalClient entrees={journal} erreur={erreurJournal} />}
   </div>;
 }
