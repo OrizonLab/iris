@@ -1518,3 +1518,129 @@ describe('Budgets et heures prévues de la conversion d’un devis : colonne non
     }
   });
 });
+
+// Lot FE-1a, identité fiscale de la société (cadrage FE-1, version 2 du 05-12-2026, section 2, « FE-1a », et section 3,
+// « Contrôles de format » ; Q2 et Q4 sans réponse : pas de régime de TVA, la fiche à la lettre). Validateurs et contrôle
+// « Prêt à facturer » appelés directement, depuis leurs modules compilés (dist/index.js ne les exporte pas). Le comportement
+// HTTP, droits, journal et base compris, est prouvé par identite-fiscale-societe.test.mjs.
+describe('Identité fiscale de la société (FE-1a)', async () => {
+  const fiscal = await import('../dist/src/domaines/administration/identiteFiscale.js');
+  const controles = await import('../dist/src/domaines/factures/controlesIdentiteFiscale.js');
+  const { SaisieSocieteInvalide } = fiscal;
+  // Refus de saisie : la classe que PUT /api/company rend en 400, et le message exact.
+  const refus = (message) => (erreur) => erreur instanceof SaisieSocieteInvalide && erreur.message === message;
+
+  // Section 3 : « Saisie normalisée avant contrôle : espaces, points et tirets retirés pour les identifiants ; majuscules pour
+  // la TVA, l'IBAN et le BIC. Vide → null. » SIRET « stocké en chiffres seuls » (choix par défaut 5).
+  test('companySettingsPayload normalise SIREN, SIRET, TVA, IBAN et BIC, et ramène une saisie vide à null', () => {
+    const lu = companySettingsPayload({
+      siren: '845 845 845', siret: '845.845.845-00017', tvaIntra: ' fr27 845 845 845 ', iban: ' fr76 3000 6000 0112 3456 7890 189 ',
+      bic: 'agri frpp 882', adresseReceptionStatuts: '  845845845_STATUTS ', adresseReceptionFactures: '845845845_FACTURES',
+      categorieEntreprise: 'ETI', moyenPaiementAttendu: 'PRELEVEMENT', optionDebits: false, dateObligation: '05-09-2027',
+    });
+    assert.deepEqual(lu, {
+      siren: '845845845', siret: '84584584500017', tvaIntra: 'FR27845845845', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP882',
+      adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES', categorieEntreprise: 'ETI',
+      moyenPaiementAttendu: 'PRELEVEMENT', optionDebits: false, dateObligation: '2027-09-05T00:00:00.000Z',
+    });
+    const vide = companySettingsPayload({
+      siren: '', siret: '', tvaIntra: '  ', iban: ' ', bic: '', adresseReceptionStatuts: '', adresseReceptionFactures: '   ',
+      categorieEntreprise: '', moyenPaiementAttendu: '', optionDebits: null, dateObligation: null,
+    });
+    for (const [champ, valeur] of Object.entries(vide)) assert.equal(valeur, null, champ);
+    assert.equal(Object.keys(vide).length, 11);
+    // Un champ absent n'est pas lu : il n'est pas modifié.
+    assert.deepEqual(companySettingsPayload({ telephone: '02 31 00 00 00' }), { telephone: '02 31 00 00 00' });
+  });
+
+  // Critère 2 : refus qui nomment le champ. Chaque refus écarte une lecture : SIREN de 8 ou 10 chiffres, SIRET de 13 ou 15, SIREN
+  // saisi comme SIRET (lecture du 23-10-2026, qui cesse), TVA FR à 8 chiffres (règle générale appliquée à FR), préfixe hors Union
+  // (GB) ou code ISO de la Grèce (GR, préfixe EL), libellé de catégorie pris pour le code, moyen hors MOYENS_REGLEMENT.
+  test('les refus de saisie de la société lèvent SaisieSocieteInvalide avec un message qui nomme le champ', () => {
+    for (const siren of ['84584584', '8458458450', '84584584A']) assert.throws(() => companySettingsPayload({ siren }), refus(fiscal.REFUS_SIREN_SOCIETE), siren);
+    for (const siret of ['8458458450001', '845845845000170', '845845845', 'TEST-SIRET-VIVANT']) assert.throws(() => companySettingsPayload({ siret }), refus(fiscal.REFUS_SIRET_SOCIETE), siret);
+    for (const tvaIntra of ['FR2784584584', 'FR27A45845845', 'GB123456789', 'GR123456789', 'DE1', 'DE1234567890123', 'DE12345678#', '845845845']) {
+      assert.throws(() => companySettingsPayload({ tvaIntra }), refus(fiscal.REFUS_TVA_SOCIETE), tvaIntra);
+    }
+    for (const categorieEntreprise of ['TPE', 'Micro-entreprise', 'pme', 3]) assert.throws(() => companySettingsPayload({ categorieEntreprise }), refus(fiscal.REFUS_CATEGORIE_ENTREPRISE), String(categorieEntreprise));
+    for (const moyenPaiementAttendu of ['BITCOIN', 'Virement', true]) assert.throws(() => companySettingsPayload({ moyenPaiementAttendu }), refus(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU), String(moyenPaiementAttendu));
+    for (const dateObligation of ['31-02-2027', '5-9-2027', '05/09/2027', 'demain', 20270905]) assert.throws(() => companySettingsPayload({ dateObligation }), refus(fiscal.REFUS_DATE_OBLIGATION), String(dateObligation));
+    for (const optionDebits of ['oui', 'true', 1, 0, '']) assert.throws(() => companySettingsPayload({ optionDebits }), refus(fiscal.REFUS_OPTION_DEBITS), JSON.stringify(optionDebits));
+    // Le message nomme le champ.
+    assert.match(fiscal.REFUS_SIREN_SOCIETE, /SIREN/);
+    assert.match(fiscal.REFUS_SIRET_SOCIETE, /SIRET/);
+    assert.match(fiscal.REFUS_SIRET_SIREN_SOCIETE, /SIRET[\s\S]*SIREN/);
+    assert.match(fiscal.REFUS_TVA_SOCIETE, /TVA/);
+    assert.match(fiscal.REFUS_CATEGORIE_ENTREPRISE, /Catégorie/);
+    assert.match(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /Moyen de paiement/);
+    assert.match(fiscal.REFUS_DATE_OBLIGATION, /date d’obligation/);
+    assert.match(fiscal.REFUS_OPTION_DEBITS, /débits/);
+    // Message du moyen de paiement tiré de MOYENS_REGLEMENT, libellés français, sans code brut.
+    assert.match(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /virement, chèque, carte, prélèvement, espèces/i);
+    assert.doesNotMatch(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /VIREMENT|CHEQUE|PRELEVEMENT|ESPECES/);
+  });
+
+  // Section 3 : TVA « Format seul : préfixe d'un État membre (liste dans le code, EL et XI compris), puis 2 à 12 caractères
+  // [0-9A-Z+*] ; pour FR : ^FR[0-9A-Z]{2}\d{9}$ ». Q4 (3) sans réponse : pas de rapprochement du SIREN. Choix par défaut 6 : ni
+  // clé de Luhn ni clé de TVA française (FR00845845845 admis).
+  test('la TVA intracommunautaire est contrôlée en format seul : préfixes des 27 États membres, EL et XI, bornes de 2 et 12 caractères', () => {
+    assert.equal(fiscal.PREFIXES_TVA_INTRACOMMUNAUTAIRE.length, 28);
+    for (const prefixe of ['EL', 'XI', 'FR', 'DE', 'AT', 'SK']) assert.ok(fiscal.PREFIXES_TVA_INTRACOMMUNAUTAIRE.includes(prefixe), prefixe);
+    for (const prefixe of ['GR', 'GB', 'CH', 'NO', 'EU']) assert.ok(!fiscal.PREFIXES_TVA_INTRACOMMUNAUTAIRE.includes(prefixe), prefixe);
+    for (const tva of ['FR27845845845', 'FRAB845845845', 'FR00845845845', 'FR27912912912', 'DE12', 'DE123456789012', 'EL123456789', 'XI123456789', 'NL123456789B01', 'IE1234567*+']) {
+      assert.equal(fiscal.normaliserTvaIntraSociete(tva), tva, tva);
+    }
+    assert.equal(fiscal.normaliserTvaIntraSociete(null), null);
+  });
+
+  // Cadrage : « Ce contrôle porte sur l'état final, requête et ligne verrouillée réunies, dès que la requête envoie le SIRET ou
+  // le SIREN [...] Une requête qui n'envoie ni l'un ni l'autre ne revalide pas la ligne, et une valeur vide en base ('' ou null)
+  // vaut absence. » Écarte une comparaison des 8 premiers chiffres, un contrôle limité aux requêtes qui envoient les deux, et un
+  // contrôle contre la seule ligne enregistrée.
+  test('verifierSiretSirenSociete porte sur l’état final, requête et ligne réunies, seulement quand la requête envoie le SIRET ou le SIREN', () => {
+    const v = fiscal.verifierSiretSirenSociete;
+    const refuse = refus(fiscal.REFUS_SIRET_SIREN_SOCIETE);
+    assert.throws(() => v({ siren: '845845845', siret: '91291291200028' }, null), refuse, 'même requête');
+    assert.throws(() => v({ siren: '845845845', siret: '84584584600017' }, null), refuse, '9e chiffre seul différent');
+    assert.throws(() => v({ siren: '912912912' }, { siret: '84584584500017', siren: null }), refuse, 'SIREN après coup');
+    assert.throws(() => v({ siret: '91291291200028' }, { siret: '84584584500017', siren: '845845845' }), refuse, 'SIRET après coup');
+    assert.throws(() => v({ siren: '845845845' }, { siret: 'TEST-SIRET-VIVANT', siren: null }), refuse, 'SIRET antérieur non conforme');
+    // Admis : état final cohérent, champ vidé, valeur vide en base, requête sans l'un ni l'autre.
+    assert.doesNotThrow(() => v({ siren: '912912912', siret: '91291291200028' }, { siret: '84584584500017', siren: '845845845' }));
+    assert.doesNotThrow(() => v({ siren: null }, { siret: '84584584500017', siren: '845845845' }));
+    assert.doesNotThrow(() => v({ siret: null }, { siret: '84584584500017', siren: '845845845' }));
+    for (const siret of ['', null, undefined]) assert.doesNotThrow(() => v({ siren: '912912912' }, { siret, siren: null }), String(siret));
+    assert.doesNotThrow(() => v({ telephone: '02' }, { siret: 'TEST-SIRET-VIVANT', siren: '845845845' }));
+    assert.doesNotThrow(() => v({ siren: '845845845' }, null));
+  });
+
+  // Choix par défaut 2 : « GET /api/company ne les renvoie qu'aux TYPES_ADMINISTRATION [...] et GET /api/v1/company jamais ». La clé
+  // est absente, et la ligne lue n'est pas modifiée.
+  test('societeLisible retire l’IBAN et le BIC hors de l’administration, sans toucher aux autres champs ni à la ligne lue', () => {
+    const ligne = { siren: '845845845', siret: '84584584500017', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP882', optionDebits: false };
+    assert.deepEqual(fiscal.societeLisible(ligne, false), { siren: '845845845', siret: '84584584500017', optionDebits: false });
+    assert.equal(fiscal.societeLisible(ligne, true), ligne);
+    assert.deepEqual(Object.keys(ligne), ['siren', 'siret', 'iban', 'bic', 'optionDebits']);
+    assert.deepEqual(fiscal.CHAMPS_COORDONNEES_BANCAIRES, ['iban', 'bic']);
+  });
+
+  // Critère 6 et choix 9 : « Il liste les champs manquants parmi les dix de la fiche (ligne 451) » ; une option à « non » (false)
+  // est renseignée, seul null vaut « non renseignée ». Écarte un contrôle par valeur vraie, et un régime de TVA réclamé (Q2).
+  test('le contrôle IDENTITE_FISCALE liste les neuf champs manquants dans l’ordre de la fiche ; une option à non est renseignée', () => {
+    const complet = {
+      siren: '845845845', optionDebits: false, categorieEntreprise: 'GE', dateObligation: new Date('2027-09-05T00:00:00.000Z'),
+      adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES', iban: 'FR76', bic: 'AGRI', moyenPaiementAttendu: 'CHEQUE',
+    };
+    assert.deepEqual(controles.champsIdentiteFiscaleManquants(complet), []);
+    assert.deepEqual(controles.societePretePourConnecteur(complet), { pret: true, manquants: [] });
+    assert.deepEqual(controles.champsIdentiteFiscaleManquants({}), [
+      'SIREN', 'option pour les débits', 'catégorie d’entreprise', 'date d’obligation d’émission électronique', 'adresse de réception des statuts (BT-34)',
+      'adresse de réception des factures', 'IBAN', 'BIC', 'moyen de paiement attendu',
+    ]);
+    assert.deepEqual(controles.champsIdentiteFiscaleManquants({ ...complet, optionDebits: null, siren: '  ', iban: '' }), ['SIREN', 'option pour les débits', 'IBAN']);
+    const controle = controles.controleIdentiteFiscale({ ...complet, bic: null });
+    assert.deepEqual([controle.cle, controle.bloquant, controle.pret, controle.libelle], ['IDENTITE_FISCALE', false, false, 'Identité fiscale (facturation électronique)']);
+    assert.match(controle.detail.split('. ')[0], /: BIC$/);
+    assert.deepEqual([controles.controleIdentiteFiscale(complet).pret, controles.controleIdentiteFiscale(null).pret], [true, false]);
+  });
+});

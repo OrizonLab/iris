@@ -1,0 +1,110 @@
+import { useId } from 'react';
+import { Landmark } from 'lucide-react';
+import {
+  CATEGORIES_ENTREPRISE, MOYENS_PAIEMENT_ATTENDUS, NON_RENSEIGNE, OPTIONS_DEBITS, type SaisieIdentiteFiscale,
+} from '../lib/identiteFiscale';
+
+/**
+ * Identité fiscale de la société (lot FE-1a), section de l'écran Société, enregistrée avec le reste de la fiche
+ * (PUT /api/company, super administrateur seul). En lecture seule pour l'administration. Ces données sont attendues pour
+ * la facturation électronique : aucune n'est exigée pour émettre une facture aujourd'hui (« Prêt à facturer » les signale
+ * sans bloquer). L'IBAN et le BIC ne sont montrés que s'ils ont été lus (administration seule, côté serveur).
+ */
+export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, coordonneesBancaires }: {
+  valeurs: SaisieIdentiteFiscale;
+  onChange: (valeurs: SaisieIdentiteFiscale) => void;
+  modifiable: boolean;
+  coordonneesBancaires: boolean;
+}) {
+  const id = useId();
+  const maj = <K extends keyof SaisieIdentiteFiscale>(cle: K, valeur: SaisieIdentiteFiscale[K]) => onChange({ ...valeurs, [cle]: valeur });
+  const texte = (cle: 'siren' | 'adresseReceptionStatuts' | 'adresseReceptionFactures' | 'iban' | 'bic', libelle: string, aide?: string, options: { inputMode?: 'numeric' } = {}) => (
+    <div className="form-group min-w-0" key={cle}>
+      <label className="form-label" htmlFor={`${id}-${cle}`}>{libelle}</label>
+      <input
+        id={`${id}-${cle}`}
+        type="text"
+        autoComplete="off"
+        inputMode={options.inputMode}
+        value={valeurs[cle]}
+        disabled={!modifiable}
+        aria-describedby={aide ? `${id}-${cle}-aide` : undefined}
+        onChange={(e) => maj(cle, e.target.value)}
+        className="form-input"
+      />
+      {aide && <p id={`${id}-${cle}-aide`} className="mt-1 text-xs text-gray-500">{aide}</p>}
+    </div>
+  );
+
+  return (
+    <section aria-labelledby={`${id}-titre`} className="space-y-3">
+      <div>
+        <h2 id={`${id}-titre`} className="font-semibold flex items-center gap-2 text-gray-800"><Landmark size={18} /> Identité fiscale</h2>
+        <p className="text-sm text-gray-500 mt-1">
+          Données attendues pour la facturation électronique. Aucune n’est exigée aujourd’hui pour émettre une facture ;
+          « Prêt à facturer » signale celles qui manquent.
+        </p>
+      </div>
+      <div className="grid md:grid-cols-2 gap-4">
+        {texte('siren', 'SIREN', '9 chiffres ; le SIRET doit commencer par le SIREN.', { inputMode: 'numeric' })}
+
+        <div className="form-group min-w-0">
+          <label className="form-label" htmlFor={`${id}-categorie`}>Catégorie d’entreprise</label>
+          <select id={`${id}-categorie`} value={valeurs.categorieEntreprise} disabled={!modifiable} onChange={(e) => maj('categorieEntreprise', e.target.value)} className="form-input">
+            <option value="">{NON_RENSEIGNE}</option>
+            {CATEGORIES_ENTREPRISE.map((categorie) => <option key={categorie.valeur} value={categorie.valeur}>{categorie.libelle}</option>)}
+          </select>
+        </div>
+
+        <div className="form-group min-w-0">
+          <label className="form-label" htmlFor={`${id}-date`}>Date d’obligation d’émission électronique</label>
+          <input
+            id={`${id}-date`}
+            type="text"
+            inputMode="numeric"
+            pattern="\d{2}-\d{2}-\d{4}"
+            placeholder="JJ-MM-AAAA"
+            autoComplete="off"
+            value={valeurs.dateObligation}
+            disabled={!modifiable}
+            aria-describedby={`${id}-date-aide`}
+            onChange={(e) => maj('dateObligation', e.target.value)}
+            className="form-input"
+          />
+          <p id={`${id}-date-aide`} className="mt-1 text-xs text-gray-500">Au format JJ-MM-AAAA ; à saisir, elle n’est pas déduite de la catégorie.</p>
+        </div>
+
+        <div className="form-group min-w-0">
+          <label className="form-label" htmlFor={`${id}-debits`}>Option pour les débits</label>
+          <select id={`${id}-debits`} value={valeurs.optionDebits} disabled={!modifiable} onChange={(e) => maj('optionDebits', e.target.value as SaisieIdentiteFiscale['optionDebits'])} className="form-input">
+            <option value="">{NON_RENSEIGNE}</option>
+            {OPTIONS_DEBITS.map((option) => <option key={option.valeur} value={option.valeur}>{option.libelle}</option>)}
+          </select>
+        </div>
+
+        {texte('adresseReceptionStatuts', 'Adresse de réception des statuts (BT-34)')}
+        {texte('adresseReceptionFactures', 'Adresse de réception des factures')}
+        <p className="md:col-span-2 -mt-2 text-xs text-gray-500">
+          Ces deux adresses sont des identifiants d’adressage de la facturation électronique, et non des adresses e-mail.
+        </p>
+
+        {coordonneesBancaires ? (
+          <>
+            {texte('iban', 'IBAN', 'Lu par l’administration seule.')}
+            {texte('bic', 'BIC', 'Lu par l’administration seule.')}
+          </>
+        ) : (
+          <p className="md:col-span-2 text-sm text-gray-500">L’IBAN et le BIC sont réservés à l’administration.</p>
+        )}
+
+        <div className="form-group min-w-0">
+          <label className="form-label" htmlFor={`${id}-moyen`}>Moyen de paiement attendu</label>
+          <select id={`${id}-moyen`} value={valeurs.moyenPaiementAttendu} disabled={!modifiable} onChange={(e) => maj('moyenPaiementAttendu', e.target.value)} className="form-input">
+            <option value="">{NON_RENSEIGNE}</option>
+            {MOYENS_PAIEMENT_ATTENDUS.map((moyen) => <option key={moyen.valeur} value={moyen.valeur}>{moyen.libelle}</option>)}
+          </select>
+        </div>
+      </div>
+    </section>
+  );
+}
