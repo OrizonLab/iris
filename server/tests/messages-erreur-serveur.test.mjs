@@ -272,13 +272,13 @@ function reponsesQuiLisentUneException(texte, nomFichier = 'extrait.ts') {
 
 // Gestionnaires connus, antérieurs au lot 5 et hors de son périmètre (corps de #739, « Hors périmètre ») : chacun reste listé
 // jusqu'à sa correction dans la PR de suivi, et aucun autre ne s'y ajoute sans raison écrite.
-// - PUT /api/company : refus de saisie triés par préfixe (cadrage C2, « en gardant les refus 400 par préfixe ») ; un message
-//   Prisma commence par « \nInvalid », et le test HTTP du lot 5 le prouve par un déclencheur.
 // - clientApiError, equipementApiError : tri sur le message d'une erreur non typée (à typer, suivi d'audit).
 // catalogueApiError en est sorti avec N1 de l'audit des droits de #739 : les refus du catalogue sont typés (SaisieCatalogueInvalide)
 // et une erreur non typée répond 500 « Opération catalogue impossible. » (preuve HTTP au bloc du lot 5 d'api.test.mjs).
+// PUT /api/company en est sorti avec le lot FE-1a : ses refus de saisie, triés auparavant par préfixe (cadrage C2 du lot 5), sont
+// typés (SaisieSocieteInvalide, administration/identiteFiscale.ts) ; une erreur non typée répond 500 « Modification des réglages
+// de la société impossible. », même si son texte imite un refus (preuve HTTP au bloc du lot 5 d'api.test.mjs, déclencheur C2).
 const REPONSES_CONNUES = new Set([
-  'src/domaines/administration/routes.ts#PUT /api/company',
   'src/domaines/clients/routes.ts#clientApiError',
   'src/domaines/clients/equipements.ts#equipementApiError',
 ]);

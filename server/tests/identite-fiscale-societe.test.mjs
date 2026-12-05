@@ -1,0 +1,924 @@
+// Lot FE-1a : identité fiscale de la société (cadrage FE-1, version 2 du 05-12-2026, section 2, « FE-1a » : périmètre, modèle
+// de données, routes et droits, journalisation, « Prêt à facturer », critères observables 1 à 7 et « Tests » ; section 3,
+// « Contrôles de format » ; section 4, questions et choix par défaut).
+//
+// Périmètre, ordre de Nelson du 05-12-2026 (13:51:13 UTC), mot pour mot : « Périmètre : la fiche FE-1 de
+// docs/FACTURATION-ELECTRONIQUE-CIBLE.md, sans ajout. » Fiche FE-1, ligne 444 : « SIREN distinct, SIRET contrôlé (14 chiffres,
+// SIREN en tête, BR-FR-09), TVA intracommunautaire contrôlée, option pour les débits, catégorie d'entreprise et date
+// d'obligation, régime de TVA, adresse électronique de réception des statuts (BT-34) et de réception des factures, IBAN et BIC,
+// moyen de paiement attendu. » Lecture de N-01, confirmée par Nelson le 05-12-2026 : catégorie, régime de TVA et option pour
+// les débits sont des réglages de chaque installation, sans valeur par défaut.
+//
+// Questions sans réponse, et ce que le code livre en attendant (cadrage, section 4) :
+//  - Q2 (liste des régimes de TVA) : « FE-1 se livre sans ce seul champ » ; `regimeTva` n'existe pas ;
+//  - Q4 (contrôles que la fiche ne demande pas) : « la fiche à la lettre, aucun contrôle ajouté » : IBAN et BIC normalisés
+//    (espaces retirés, majuscules) sans contrôle de format, TVA contrôlée en format seul sans rapprochement du SIREN, adresses
+//    de réception (BT-34 et factures) en texte normalisé sans contrôle ;
+//  - Q5 (code pays de la société) : hors FE-1a.
+// Choix par défaut, à confirmer (cadrage, section 4) : 2 (seuls l'IBAN et le BIC sont réservés à l'administration et exclus de
+// la clé company:read) ; 3 (catégorie en liste fermée GE, ETI, PME, MICRO) ; 4 (IBAN et BIC en clair au journal
+// d'administration) ; 5 (SIRET stocké en chiffres seuls, contrôlé par l'API sans CHECK en base, valeur antérieure non conforme
+// renvoyée refusée) ; 6 (ni clé de Luhn, ni clé de TVA française) ; 9 (option pour les débits à trois états) ; 14 (contrôle
+// « Prêt à facturer » non bloquant) ; 18 (moyen de paiement contrôlé contre MOYENS_REGLEMENT, sans CHECK en base).
+//
+// Chaque refus est prouvé sans aucune écriture : statut, message qui nomme le champ (critère 2), empreinte de toute la base
+// (chaque table du schéma public, contenu compris : ni la société, ni le journal, ni `updatedAt` ne changent).
+//
+// Fichier propre au lot, avec sa base jetable (cadrage, « Tests » : « Les fichiers tournent en parallèle (server/tests/run.mjs:27 ;
+// motif de chantier-annule-termine.test.mjs:32). Un SIREN laissé dans le singleton ferait refuser le SIRET que posent une
+// cinquantaine d'autres fichiers. ») : TEST_DATABASE_URL ne sert ici que de connexion administrative ; une base neuve est
+// créée, migrée (`prisma migrate deploy`), servie à l'application montée en mémoire, puis supprimée. Sans TEST_DATABASE_URL, le
+// fichier s'annonce ignoré : un SKIP n'est pas une réussite.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes, randomInt } from 'node:crypto';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test, { after, before, describe } from 'node:test';
+import pg from 'pg';
+
+const TITRE = 'FE-1a : identité fiscale de la société (SIREN, SIRET et TVA contrôlés, catégorie, date d’obligation, option pour les débits, adresses de réception, IBAN, BIC, moyen de paiement)';
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+// Migration du lot (cadrage, « Modèle de données » : une migration, postérieure à celle de #790) et ses colonnes : « colonnes
+// nouvelles de CompanySettings, facultatives, sans valeur par défaut », sans `regimeTva` (Q2 sans réponse).
+const MIGRATION = '20261205170000_identite_fiscale_societe';
+const COLONNES_NOUVELLES = {
+  siren: 'text', categorieEntreprise: 'text', dateObligation: 'date', optionDebits: 'boolean',
+  adresseReceptionStatuts: 'text', adresseReceptionFactures: 'text', iban: 'text', bic: 'text', moyenPaiementAttendu: 'text',
+};
+// Colonnes de CompanySettings avant le lot (server/prisma/schema.prisma:492-521 à 94b049f) : le lot n'en retire aucune.
+const COLONNES_AVANT = [
+  'id', 'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone', 'email',
+  'siteWeb', 'logoUrl', 'logoDocumentId', 'couleurPrimaire', 'couleurSecondaire', 'prefixeFacture', 'prefixeAvoir', 'piedFacture',
+  'fuseauHoraire', 'createdAt', 'updatedAt',
+];
+// Colonnes de IdentiteEmetteur à 94b049f : la copie des champs nouveaux sur la pièce relève de FE-2 (cadrage, « Hors périmètre » :
+// « Copie sur IdentiteEmetteur et sur la facture : FE-2 »).
+const COLONNES_IDENTITE_EMETTEUR = [
+  'id', 'empreinte', 'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone',
+  'email', 'siteWeb', 'piedDocument', 'couleurPrimaire', 'logoId', 'createdAt',
+];
+// Champs nouveaux lus par tout compte connecté et par la clé company:read (cadrage, « Lecture » : « Les champs nouveaux suivent
+// ces lignes : SIREN, catégorie, date d'obligation, régime, option pour les débits, adresses, moyen de paiement »), et les deux
+// seuls réservés à l'administration (« Seuls l'IBAN et le BIC sont réservés à l'administration »).
+const CHAMPS_PUBLICS = ['siren', 'categorieEntreprise', 'dateObligation', 'optionDebits', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'moyenPaiementAttendu'];
+const CHAMPS_ADMINISTRATION = ['iban', 'bic'];
+const CHAMPS_NOUVEAUX = [...CHAMPS_PUBLICS, ...CHAMPS_ADMINISTRATION];
+const CATEGORIES = ['GE', 'ETI', 'PME', 'MICRO'];
+// MOYENS_REGLEMENT (server/src/domaines/reglements/metier.ts:7), liste verrouillée jusqu'au lot P3.
+const MOYENS_REGLEMENT = ['VIREMENT', 'CHEQUE', 'CARTE', 'PRELEVEMENT', 'ESPECES'];
+
+// SIREN fictifs, et SIRET de chacun : les 9 premiers chiffres sont le SIREN (BR-FR-09). SIRET_A_9 diffère de SIRET_A au seul
+// 9e chiffre : une comparaison des 8 premiers chiffres seulement l'admettrait.
+const SIREN_A = '845845845'; const SIRET_A = '84584584500017'; const SIRET_A_9 = '84584584600017';
+const SIREN_B = '912912912'; const SIRET_B = '91291291200028';
+// IBAN fictifs à clé mod 97 valide (ISO 13616), et un IBAN dont la clé est fausse (dernier chiffre changé) : Q4 (1) sans réponse,
+// aucun contrôle ne le refuse.
+const IBAN_1 = 'FR7630006000011234567890189'; const IBAN_2 = 'FR1420041010050500013M02606'; const IBAN_CLE_FAUSSE = 'FR7630006000011234567890188';
+const BIC_1 = 'AGRIFRPP882'; const BIC_2 = 'BNPAFRPPXXX';
+// Date d'obligation : jour et mois différents (05-09-2027), pour qu'une lecture MM-JJ-AAAA (09-05) se voie, et qu'un décalage
+// d'un jour par un fuseau (04-09) se voie aussi.
+const DATE_SAISIE = '05-09-2027'; const DATE_STOCKEE = '2027-09-05'; const DATE_JOURNAL = '2027-09-05T00:00:00.000Z';
+
+// Identité exigée pour émettre (CHAMPS_IDENTITE_OBLIGATOIRES), posée en tête de chaque test, champs nouveaux vides.
+const IDENTITE = { raisonSociale: 'TEST Émetteur FE-1a', siret: SIRET_A, adresse: '18 rue de l’Identité fiscale', codePostal: '14000', ville: 'Caen' };
+// Saisie complète des champs nouveaux, chacun à une valeur distincte de la valeur vide et des autres.
+const SAISIE = {
+  siren: SIREN_A, categorieEntreprise: 'PME', dateObligation: DATE_SAISIE, optionDebits: true,
+  adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES',
+  iban: IBAN_1, bic: BIC_1, moyenPaiementAttendu: 'VIREMENT',
+};
+// Ce que la base garde de SAISIE (date en AAAA-MM-JJ, lue par to_char).
+const EN_BASE = { ...SAISIE, dateObligation: DATE_STOCKEE };
+// Ce que le journal garde de SAISIE : dates en ISO (changementsJournal, server/src/commun/journal-administration.ts).
+const AU_JOURNAL = { ...SAISIE, dateObligation: DATE_JOURNAL };
+const VIDES = Object.fromEntries(CHAMPS_NOUVEAUX.map((champ) => [champ, null]));
+
+// Message qui nomme le champ refusé (critère 2 : « Refus en 400 avec un message qui nomme le champ »), par son libellé
+// français ou par sa clé.
+const NOMME = {
+  siren: /SIREN/i,
+  siret: /SIRET/i,
+  tvaIntra: /TVA/i,
+  categorieEntreprise: /cat[ée]gorie/i,
+  moyenPaiementAttendu: /moyen\s*(de\s*)?paiement/i,
+  dateObligation: /date\s*(d.)?\s*obligation/i,
+  optionDebits: /d[ée]bits/i,
+};
+const REFUS_ECRITURE = 'Accès réservé au super administrateur';
+// Libellé du contrôle de « Prêt à facturer » (cadrage, « Prêt à facturer » : « Contrôle IDENTITE_FISCALE, non bloquant, libellé
+// « Identité fiscale (facturation électronique) ». Il liste les champs manquants parmi les dix de la fiche (ligne 451) »), et
+// le nom de chaque champ dans son détail. Dix champs à la fiche, neuf ici : le régime de TVA attend Q2.
+const LIBELLE_IDENTITE_FISCALE = 'Identité fiscale (facturation électronique)';
+const NOMS_PRET_A_FACTURER = {
+  siren: /SIREN/,
+  categorieEntreprise: /cat[ée]gorie/i,
+  dateObligation: /date\s*d.obligation/i,
+  optionDebits: /d[ée]bits/i,
+  adresseReceptionStatuts: /statuts/i,
+  adresseReceptionFactures: /r[ée]ception\s*des\s*factures/i,
+  iban: /IBAN/,
+  bic: /BIC/,
+  moyenPaiementAttendu: /moyen\s*de\s*paiement/i,
+};
+
+// Comptes : l'administration (TYPES_ADMINISTRATION : SUPERADMIN, ADMIN, DIRECTEUR ; et l'administrateur commercial) et chacun
+// des autres types de compte, dont la comptable avec et sans accès financier.
+const ADMINISTRATION = ['AD', 'AD-COM', 'DIR'];
+const AUTRES_TYPES = [
+  ['RESP', 'RESPONSABLE'], ['CT', 'CONDUCTEUR_TRAVAUX'], ['TECH', 'TECHNICIEN'], ['COM', 'COMMERCIAL'], ['DC', 'DIRECTEUR_COMMERCIAL'],
+  ['AC', 'ASSISTANTE_COMMERCIALE'], ['CPT', 'COMPTABLE'], ['CPT-FINANCE', 'COMPTABLE', { accesFinance: true }], ['AT', 'ASSISTANTE_TECHNIQUE'],
+];
+
+// Clé mod 97 d'un IBAN (ISO 13616) : témoin de IBAN_1, IBAN_2 et IBAN_CLE_FAUSSE.
+const cleIban = (iban) => {
+  const chiffres = `${iban.slice(4)}${iban.slice(0, 4)}`.replace(/[A-Z]/g, (lettre) => String(lettre.charCodeAt(0) - 55));
+  let reste = 0;
+  for (const chiffre of chiffres) reste = (reste * 10 + Number(chiffre)) % 97;
+  return reste;
+};
+
+if (!TEST_DATABASE_URL) {
+  describe(TITRE, { skip: 'TEST_DATABASE_URL absent — voir tests/README.md' }, () => {
+    test('non exécuté', () => {});
+  });
+} else {
+  describe(TITRE, () => {
+    const source = new URL(TEST_DATABASE_URL);
+    // « test » comme mot (règle de client/scripts/base-jetable.mjs) et un suffixe tiré au hasard.
+    const nomBase = `iris_test_fe1a_${randomBytes(6).toString('hex')}`;
+    const maintenance = new URL(source);
+    maintenance.pathname = '/postgres';
+    const cible = new URL(source);
+    cible.pathname = `/${nomBase}`;
+    const administrationPg = new pg.Client({ connectionString: maintenance.toString() });
+    let baseCreee = false;
+    const environnementAvant = {};
+    const NOMS_ENVIRONNEMENT = ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID'];
+
+    let request; let app; let prisma; let appPrisma; let jwt;
+    let session = '';
+    let secours = null;
+    const comptes = {};
+    const cles = {};
+    let client = null;
+    let rang = 0;
+    const suffixe = () => `${Date.now()}${(rang += 1)}`;
+
+    // --- Appels ---
+    const entete = (jeton) => ({ Authorization: `Bearer ${jeton}` });
+    const sa = () => entete(session);
+    const par = (cle) => (cle === 'SA' ? sa() : entete(jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)));
+    const appeler = (methode, chemin, corps, auth = sa()) => {
+      const requete = request(app)[methode](`/api${chemin}`);
+      if (auth) requete.set(auth);
+      return methode === 'get' ? requete : requete.send(corps ?? {});
+    };
+    const ok = async (reponse, statut = 200) => {
+      const res = await reponse;
+      assert.equal(res.status, statut, `${res.req?.method} ${res.req?.path} : ${res.status} ${JSON.stringify(res.body)}`);
+      return res.body;
+    };
+    const enregistrer = (corps, auth = sa()) => appeler('put', '/company', corps, auth);
+    const lire = (auth = sa()) => appeler('get', '/company', null, auth);
+    const jour = () => {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(new Date());
+      const v = (type) => parts.find((p) => p.type === type).value;
+      return { fr: `${v('day')}-${v('month')}-${v('year')}`, annee: Number(v('year')) };
+    };
+
+    // --- État de la base ---
+    // Empreinte de toute la base (modèle : chantier-annule-termine.test.mjs) : chaque table du schéma public, hors historique des
+    // migrations, nombre de lignes et empreinte du contenu.
+    const sqlEmpreinte = (table) => `SELECT '${table}' AS t, count(*)::int AS n, md5(coalesce(string_agg(x::text, '|' ORDER BY x::text), '')) AS h FROM "${table}" x`;
+    let requeteEmpreinte = null;
+    const empreinte = async (db = prisma) => {
+      if (!requeteEmpreinte) {
+        const tables = (await prisma.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`).map((t) => t.tablename);
+        assert.ok(['CompanySettings', 'JournalAdministration', 'Facture', 'IdentiteEmetteur'].every((t) => tables.includes(t)), `tables relevées : ${tables.join(', ')}`);
+        assert.ok(tables.every((table) => /^[A-Za-z_]+$/.test(table)), 'noms de tables sans guillemet');
+        requeteEmpreinte = tables.map(sqlEmpreinte).join(' UNION ALL ');
+      }
+      return Object.fromEntries((await db.$queryRawUnsafe(requeteEmpreinte)).map(({ t, n, h }) => [t, `${n}:${h}`]));
+    };
+    const tablesChangees = (avant, apres) => Object.keys({ ...avant, ...apres }).filter((t) => avant[t] !== apres[t]);
+    // Ligne de la société lue en SQL (indépendante du client Prisma) : la date d'obligation en AAAA-MM-JJ.
+    const ligneSociete = async () => {
+      const [ligne] = await prisma.$queryRawUnsafe(`SELECT "raisonSociale", "siret", "tvaIntra", "telephone", "siren", "categorieEntreprise",
+        to_char("dateObligation", 'YYYY-MM-DD') AS "dateObligation", "optionDebits", "adresseReceptionStatuts", "adresseReceptionFactures",
+        "iban", "bic", "moyenPaiementAttendu" FROM "CompanySettings" WHERE "id" = 'singleton'`);
+      return ligne;
+    };
+    const champsNouveauxEnBase = async () => {
+      const ligne = await ligneSociete();
+      return Object.fromEntries(CHAMPS_NOUVEAUX.map((champ) => [champ, ligne[champ]]));
+    };
+    // Société remise en tête de chaque test, en SQL (sans journal) : identité exigée, TVA vide, champs nouveaux vides. `extra`
+    // pose directement une valeur, comme le font les tests qui écrivent le singleton (cadrage, « SIRET de la société »).
+    const remettre = async (extra = {}) => {
+      const valeurs = { ...IDENTITE, tvaIntra: null, telephone: null, ...VIDES, dateObligation: null, ...extra };
+      const colonnes = Object.keys(valeurs);
+      const affectations = colonnes.map((colonne, i) => `"${colonne}" = $${i + 1}${colonne === 'dateObligation' ? '::date' : ''}`).join(', ');
+      const n = await prisma.$executeRawUnsafe(`UPDATE "CompanySettings" SET ${affectations} WHERE "id" = 'singleton'`, ...colonnes.map((c) => valeurs[c]));
+      assert.equal(n, 1, 'la ligne de la société existe');
+    };
+    const journalSociete = () => prisma.journalAdministration.findMany({ where: { type: 'SOCIETE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    // Entrées SOCIETE écrites par l'appel.
+    const entreesDe = async (appel) => {
+      const avant = new Set((await journalSociete()).map((e) => e.id));
+      const res = await appel();
+      return { res, entrees: (await journalSociete()).filter((e) => !avant.has(e.id)) };
+    };
+    // Un refus : statut, message qui nomme le champ (expression ou texte exact), empreinte de toute la base inchangée.
+    const refuse = async (appel, statut, motif, quoi) => {
+      const avant = await empreinte();
+      const res = await appel();
+      assert.equal(res.status, statut, `${quoi} : ${res.status} ${JSON.stringify(res.body)}`);
+      const motifs = Array.isArray(motif) ? motif : [motif];
+      for (const m of motifs) {
+        if (m instanceof RegExp) assert.match(String(res.body?.error ?? ''), m, `${quoi} : message ${JSON.stringify(res.body)}`);
+        else assert.equal(res.body?.error, m, quoi);
+      }
+      assert.deepEqual(tablesChangees(avant, await empreinte()), [], `${quoi} : rien ne doit être écrit`);
+      return res;
+    };
+    // Saisie refusée en 400 par PUT /api/company, avec un autre changement valide dans la même requête (raison sociale) : rien
+    // n'est écrit, pas même lui.
+    const saisieRefusee = (corps, motif, quoi) => refuse(() => enregistrer({ raisonSociale: `TEST Raison sociale refusée ${suffixe()}`, ...corps }), 400, motif, quoi);
+    // Écriture directe refusée par une contrainte de la base (23514), sous son nom ; rien n'est écrit.
+    const refuseeParLaBase = async (sql, valeur, contrainte, quoi) => {
+      const avant = await empreinte();
+      await assert.rejects(prisma.$executeRawUnsafe(sql, valeur), (erreur) => {
+        assert.match(String(erreur.message), /23514/, `${quoi} : ${erreur.message}`);
+        assert.ok(String(erreur.message).includes(contrainte), `${quoi} : contrainte ${contrainte} attendue, obtenu ${erreur.message}`);
+        return true;
+      }, quoi);
+      assert.deepEqual(tablesChangees(avant, await empreinte()), [], `${quoi} : rien ne doit être écrit`);
+    };
+
+    // Une transaction de test tient la ligne de la société (FOR UPDATE) : la requête part, attend ce verrou (constaté par
+    // pg_blocking_pids), puis la transaction change la ligne directement et valide. Modèle : `sousVerrou` de
+    // chantier-annule-termine.test.mjs.
+    const sousVerrou = async (lancer, changer) => {
+      let reponse;
+      await prisma.$transaction(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+        await tx.$queryRaw`SELECT "id" FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`;
+        reponse = lancer().then((r) => r);
+        let attente = false;
+        for (let tour = 0; tour < 300 && !attente; tour += 1) {
+          attente = (await prisma.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`)[0].n > 0;
+          if (!attente) await new Promise((r) => setTimeout(r, 20));
+        }
+        assert.equal(attente, true, 'la requête attend la ligne de la société');
+        await changer(tx);
+      }, { timeout: 30_000, maxWait: 10_000 });
+      return reponse;
+    };
+
+    // --- Facturation (critère 7) ---
+    const brouillon = () => ok(appeler('post', '/factures', {
+      clientId: client.id, dateEmission: jour().fr, dateEcheance: jour().fr, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST FE-1a émission ${suffixe()}`,
+      lignes: [{ designation: 'TEST FE-1a maintenance', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }],
+    }), 201);
+    const emettre = async () => ok(appeler('post', `/factures/${(await brouillon()).id}/emettre`, {}));
+    const pretAFacturer = async (auth = sa()) => ok(appeler('get', '/facturation/prete-a-facturer', null, auth));
+
+    before(async () => {
+      assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
+      assert.notEqual(source.pathname.slice(1), nomBase);
+      await administrationPg.connect();
+      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      baseCreee = true;
+      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
+        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
+      });
+      for (const nom of NOMS_ENVIRONNEMENT) environnementAvant[nom] = process.env[nom];
+      delete process.env.AZURE_TENANT_ID;
+      delete process.env.AZURE_CLIENT_ID;
+      process.env.DATABASE_URL = cible.toString();
+      process.env.NODE_ENV = 'test';
+      process.env.JWT_SECRET = 'secret-de-test-uniquement';
+      process.env.BREAK_GLASS_EMAIL = 'secours@iris.test';
+      process.env.BREAK_GLASS_TOKEN = 'jeton-de-secours-de-test-au-moins-32-caracteres';
+      process.env.SUPERADMIN_EMAILS = 'secours@iris.test';
+      request = (await import('supertest')).default;
+      const serveur = await import('../dist/index.js');
+      app = serveur.app;
+      appPrisma = serveur.prisma;
+      const { PrismaClient } = await import('@prisma/client');
+      prisma = new PrismaClient({ datasources: { db: { url: cible.toString() } } });
+      jwt = (await import('jsonwebtoken')).default;
+      await serveur.initDb();
+      await serveur.ensureSuperAdmins();
+      const connexion = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(connexion.status, 200, JSON.stringify(connexion.body));
+      session = connexion.body.token;
+      secours = await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' }, select: { id: true, role: true } });
+      assert.equal(secours.role, 'SUPERADMIN', 'le compte de secours est super administrateur');
+      // Identité exigée pour émettre (crée la ligne de la société), plan comptable, règles, TVA à 20 %, mentions légales publiées :
+      // tous les contrôles bloquants de « Prêt à facturer » sont prêts (critère 6 : `pret` ne change pas).
+      await ok(enregistrer({ ...IDENTITE, fuseauHoraire: 'Europe/Paris' }));
+      const compte = (code, libelle, nature) => ok(appeler('post', '/comptabilite/comptes', { code, libelle, nature }), 201);
+      const clients = await compte('411000', 'TEST Clients FE-1a', 'ACTIF');
+      const prestations = await compte('706000', 'TEST Prestations FE-1a', 'PRODUIT');
+      const articles = await compte('707000', 'TEST Articles FE-1a', 'PRODUIT');
+      const tva20 = await compte('445710', 'TEST TVA 20 FE-1a', 'TVA');
+      const motif = 'TEST paramétrage comptable du lot FE-1a';
+      for (const [cle, donnees] of [['CLIENT', { compteId: clients.id }], ['VENTE_PRESTATION', { compteId: prestations.id }], ['VENTE_ARTICLE', { compteId: articles.id }], ['JOURNAL_VENTES', { journal: 'VE' }]]) {
+        await ok(appeler('put', `/comptabilite/regles/${cle}`, { ...donnees, motif }));
+      }
+      await ok(appeler('put', '/comptabilite/tva/20', { compteId: tva20.id, motif }));
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions FE-1a', cgv: 'TEST CGV FE-1a', penalites: 'TEST pénalités FE-1a' }), 201);
+      await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
+      for (const cle of ADMINISTRATION) {
+        const s = suffixe();
+        comptes[cle] = await prisma.user.create({ data: { email: `fe1a.${cle.toLowerCase()}.${s}@iris.test`, name: `TEST FE-1a ${cle} ${s}`, role: cle === 'DIR' ? 'DIRECTEUR' : 'ADMIN', estCommercial: cle === 'AD-COM' } });
+      }
+      for (const [cle, role, extra = {}] of AUTRES_TYPES) {
+        const s = suffixe();
+        comptes[cle] = await prisma.user.create({ data: { email: `fe1a.${cle.toLowerCase()}.${s}@iris.test`, name: `TEST FE-1a ${cle} ${s}`, role, ...extra } });
+      }
+      for (const [nom, scopes] of [['lecture', ['company:read']], ['lectureFinances', ['company:read', 'finances:read']]]) {
+        const cle = await ok(appeler('post', '/admin/api-keys', { nom: `TEST FE-1a clé ${nom} ${suffixe()}`, scopes }), 201);
+        cles[nom] = entete(cle.apiKey);
+      }
+      for (let essai = 1; ; essai += 1) {
+        const res = await appeler('post', '/clients', { raisonSociale: `TEST Client FE-1a ${suffixe()}`, siren: String(randomInt(100_000_000, 1_000_000_000)) });
+        if (res.status === 409 && essai < 5) continue;
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        client = res.body;
+        break;
+      }
+      await ok(appeler('post', `/clients/${client.id}/sites`, { nom: 'TEST Facturation FE-1a', adresse: '18 rue de l’Identité fiscale', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
+    });
+
+    after(async () => {
+      await prisma?.$disconnect().catch(() => {});
+      await appPrisma?.$disconnect().catch(() => {});
+      for (const nom of NOMS_ENVIRONNEMENT) { if (environnementAvant[nom] === undefined) delete process.env[nom]; else process.env[nom] = environnementAvant[nom]; }
+      if (baseCreee) await administrationPg.query(`DROP DATABASE IF EXISTS "${nomBase}" WITH (FORCE)`);
+      await administrationPg.end().catch(() => {});
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Modèle de données (cadrage, « Modèle de données »)
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Cadrage : « une migration ; colonnes nouvelles de CompanySettings, facultatives, sans valeur par défaut », et Q2 sans
+    // réponse : « FE-1 se livre sans ce seul champ ». Écarte un `regimeTva` livré avant la réponse, une colonne de code pays
+    // (Q5, hors FE-1a), une valeur par défaut inventée (fiche, ligne 451 : « aucune valeur par défaut ») et une colonne retirée.
+    test('la migration du lot ajoute à la société les neuf colonnes de la fiche, facultatives et sans valeur par défaut, sans régime de TVA ni code pays', async () => {
+      const [migration] = await prisma.$queryRaw`SELECT "migration_name", "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = ${MIGRATION}`;
+      assert.ok(migration, `migration ${MIGRATION} appliquée`);
+      assert.ok(migration.finished_at && !migration.rolled_back_at, `migration ${MIGRATION} terminée`);
+      const colonnes = await prisma.$queryRaw`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'CompanySettings' ORDER BY column_name`;
+      const parNom = Object.fromEntries(colonnes.map((c) => [c.column_name, c]));
+      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT, ...Object.keys(COLONNES_NOUVELLES)].sort(), 'colonnes de CompanySettings : celles d’avant et les neuf du lot, rien d’autre');
+      for (const [nom, type] of Object.entries(COLONNES_NOUVELLES)) {
+        assert.deepEqual([parNom[nom].data_type, parNom[nom].is_nullable, parNom[nom].column_default], [type, 'YES', null], `colonne ${nom}`);
+      }
+      // Ligne existante : les colonnes nouvelles y sont vides (règle 4, aucune reprise ; fiche, ligne 451).
+      await remettre();
+      assert.deepEqual(await champsNouveauxEnBase(), VIDES);
+    });
+
+    // Cadrage, tableau du modèle : « siren | CHECK (siren ~ '^[0-9]{9}$') » ; « categorieEntreprise | CHECK IN
+    // ('GE','ETI','PME','MICRO') » ; SIRET « contrôle de l'API, sans CHECK en base, parce que des tests écrivent directement ''
+    // et 'TEST-SIRET-VIVANT' » ; « iban | Aucun CHECK » ; « moyenPaiementAttendu | ... sans CHECK qui en recopierait la liste ».
+    test('la base refuse un SIREN qui n’a pas neuf chiffres et une catégorie hors liste, sous le nom de leur contrainte, et laisse SIRET, IBAN et moyen de paiement au contrôle de l’API', async () => {
+      await remettre();
+      // Les deux seules contraintes CHECK de la société (aucune avant le lot) : ni le SIRET, ni l'IBAN, ni le BIC, ni le moyen de
+      // paiement, ni les adresses de réception n'en ont.
+      const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND contype = 'c' ORDER BY conname`).map((c) => c.conname);
+      assert.deepEqual(contraintes, ['CompanySettings_categorieEntreprise_check', 'CompanySettings_siren_check']);
+      const contrainteSiren = { conname: 'CompanySettings_siren_check' };
+      const contrainteCategorie = { conname: 'CompanySettings_categorieEntreprise_check' };
+      const majSiren = `UPDATE "CompanySettings" SET "siren" = $1 WHERE "id" = 'singleton'`;
+      const majCategorie = `UPDATE "CompanySettings" SET "categorieEntreprise" = $1 WHERE "id" = 'singleton'`;
+      // Huit chiffres, dix chiffres, une lettre, un SIREN espacé (la normalisation est celle de l'API, pas de la base), vide.
+      for (const valeur of ['84584584', '8458458450', '84584584A', '845 845 845', '']) {
+        await refuseeParLaBase(majSiren, valeur, contrainteSiren.conname, `SIREN ${JSON.stringify(valeur)} écrit en base`);
+      }
+      // Hors liste, en minuscules (CHECK IN sensible à la casse), libellé au lieu du code, vide.
+      for (const valeur of ['TPE', 'pme', 'Micro-entreprise', '']) {
+        await refuseeParLaBase(majCategorie, valeur, contrainteCategorie.conname, `catégorie ${JSON.stringify(valeur)} écrite en base`);
+      }
+      // Témoins : les valeurs de la liste et neuf chiffres sont admis par la base.
+      assert.equal(await prisma.$executeRawUnsafe(majSiren, SIREN_A), 1);
+      for (const valeur of CATEGORIES) assert.equal(await prisma.$executeRawUnsafe(majCategorie, valeur), 1, valeur);
+      // Sans CHECK : SIRET écrit directement par d'autres fichiers ('' et 'TEST-SIRET-VIVANT'), IBAN et moyen de paiement quelconques.
+      await remettre();
+      for (const [colonne, valeur] of [['siret', 'TEST-SIRET-VIVANT'], ['siret', ''], ['iban', 'pas un IBAN'], ['bic', '?'], ['moyenPaiementAttendu', 'BITCOIN']]) {
+        assert.equal(await prisma.$executeRawUnsafe(`UPDATE "CompanySettings" SET "${colonne}" = $1 WHERE "id" = 'singleton'`, valeur), 1, `${colonne} ${valeur}`);
+      }
+      await remettre();
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Critère 1 : enregistrement et relecture
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Critère 1 : « Le SUPERADMIN enregistre chaque champ, qui est relu à l'identique après rechargement (date en JJ-MM-AAAA). »
+    // Écarte une date lue MM-JJ-AAAA (2027-05-09) ou décalée d'un jour par un fuseau (2027-09-04).
+    test('le super administrateur enregistre chaque champ nouveau, relu à l’identique par la réponse, la relecture et la base', async () => {
+      await remettre();
+      const corps = await ok(enregistrer({ ...IDENTITE, ...SAISIE }));
+      const relu = await ok(lire());
+      for (const champ of CHAMPS_NOUVEAUX.filter((c) => c !== 'dateObligation')) {
+        assert.deepEqual([champ, corps[champ], relu[champ]], [champ, SAISIE[champ], SAISIE[champ]], `${champ} relu`);
+      }
+      for (const valeur of [corps.dateObligation, relu.dateObligation]) {
+        assert.ok([DATE_JOURNAL, DATE_STOCKEE, DATE_SAISIE].includes(valeur), `date d’obligation relue : ${valeur}`);
+      }
+      assert.deepEqual(await champsNouveauxEnBase(), EN_BASE);
+      // Les champs d'avant le lot restent tels qu'enregistrés.
+      const ligne = await ligneSociete();
+      assert.deepEqual([ligne.raisonSociale, ligne.siret], [IDENTITE.raisonSociale, SIRET_A]);
+    });
+
+    // Cadrage : catégorie « CHECK IN ('GE','ETI','PME','MICRO') » (choix par défaut 3) ; moyen de paiement « contre
+    // MOYENS_REGLEMENT » (choix 18) ; « optionDebits | BOOLEAN NULL | Trois états : non renseigné, oui, non » (choix 9) ;
+    // « null vaut « non renseigné » ». Écarte une option à « non » enregistrée comme non renseignée (false lu comme vide).
+    test('chaque valeur de chaque liste est admise : quatre catégories, cinq moyens de paiement, option pour les débits à oui, non ou non renseignée', async () => {
+      await remettre();
+      for (const categorieEntreprise of CATEGORIES) {
+        await ok(enregistrer({ categorieEntreprise }));
+        assert.equal((await ligneSociete()).categorieEntreprise, categorieEntreprise);
+      }
+      for (const moyenPaiementAttendu of MOYENS_REGLEMENT) {
+        await ok(enregistrer({ moyenPaiementAttendu }));
+        assert.equal((await ligneSociete()).moyenPaiementAttendu, moyenPaiementAttendu);
+      }
+      for (const optionDebits of [true, false, null]) {
+        const corps = await ok(enregistrer({ optionDebits }));
+        assert.equal(corps.optionDebits, optionDebits, `réponse, option ${optionDebits}`);
+        assert.equal((await ligneSociete()).optionDebits, optionDebits, `base, option ${optionDebits}`);
+        assert.equal((await ok(lire(par('CT')))).optionDebits, optionDebits, `relecture, option ${optionDebits}`);
+      }
+      await ok(enregistrer({ dateObligation: DATE_SAISIE }));
+      assert.equal((await ligneSociete()).dateObligation, DATE_STOCKEE);
+      await ok(enregistrer({ dateObligation: null }));
+      assert.equal((await ligneSociete()).dateObligation, null);
+    });
+
+    // Cadrage, section 3 : « Saisie normalisée avant contrôle : espaces, points et tirets retirés pour les identifiants ;
+    // majuscules pour la TVA, l'IBAN et le BIC » ; SIRET « 14 chiffres après normalisation (espaces, points et tirets retirés) ;
+    // stocké en chiffres seuls » (choix 5) ; IBAN et BIC « normalisé (espaces retirés, majuscules) ». Adresses de réception :
+    // « texte normalisé, sans contrôle » (Q4 sans réponse) : seuls les espaces de bord sont retirés ici, la valeur ne portant ni
+    // espace intérieur, ni point, ni tiret, ni minuscule (leur sort n'est pas fixé par le cadrage).
+    test('la saisie est normalisée : SIREN et SIRET sans espaces, points ni tirets, TVA, IBAN et BIC en majuscules sans espaces', async () => {
+      await remettre({ siret: null });
+      for (const siren of ['845 845 845', '845.845.845', '845-845-845', ' 845845845 ']) {
+        await ok(enregistrer({ siren }));
+        assert.equal((await ligneSociete()).siren, SIREN_A, `SIREN ${JSON.stringify(siren)}`);
+      }
+      for (const siret of ['845 845 845 00017', '845.845.845.00017', '845-845-845-00017', ' 84584584500017 ']) {
+        await ok(enregistrer({ siret }));
+        assert.equal((await ligneSociete()).siret, SIRET_A, `SIRET ${JSON.stringify(siret)}`);
+      }
+      await ok(enregistrer({ tvaIntra: ' fr27 845 845 845 ' }));
+      assert.equal((await ligneSociete()).tvaIntra, 'FR27845845845');
+      await ok(enregistrer({ iban: ' fr76 3000 6000 0112 3456 7890 189 ', bic: ' agri frpp 882 ' }));
+      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], [IBAN_1, BIC_1]);
+      await ok(enregistrer({ iban: 'fr14 2004 1010 0505 0001 3m02 606' }));
+      assert.equal((await ligneSociete()).iban, IBAN_2);
+      await ok(enregistrer({ adresseReceptionStatuts: '  845845845_STATUTS  ', adresseReceptionFactures: '  845845845_FACTURES  ' }));
+      const ligne = await ligneSociete();
+      assert.deepEqual([ligne.adresseReceptionStatuts, ligne.adresseReceptionFactures], ['845845845_STATUTS', '845845845_FACTURES']);
+    });
+
+    // Cadrage, section 3 : « Vide → null » ; SIRET : « Saisie vide → null, comme aujourd'hui : une douzaine de tests E2E envoient
+    // siret: '', et validation.test.mjs:420 attend '   ' → null ». « null vaut « non renseigné » » pour l'option et la date.
+    test('une saisie vide est enregistrée comme non renseignée, et un SIRET vide reste admis', async () => {
+      await remettre();
+      await ok(enregistrer({ ...SAISIE, tvaIntra: 'FR27845845845' }));
+      assert.deepEqual(await champsNouveauxEnBase(), EN_BASE);
+      const corps = await ok(enregistrer({
+        siren: '', categorieEntreprise: '', dateObligation: null, optionDebits: null, adresseReceptionStatuts: '   ', adresseReceptionFactures: '',
+        iban: '', bic: '  ', moyenPaiementAttendu: '', siret: '', tvaIntra: '',
+      }));
+      assert.deepEqual(await champsNouveauxEnBase(), VIDES);
+      const ligne = await ligneSociete();
+      assert.deepEqual([ligne.siret, ligne.tvaIntra], [null, null]);
+      for (const champ of CHAMPS_NOUVEAUX) assert.equal(corps[champ], null, `${champ} rendu vide`);
+      await ok(enregistrer({ siret: SIRET_A }));
+      await ok(enregistrer({ siret: '   ' }));
+      assert.equal((await ligneSociete()).siret, null, 'SIRET blanc → null');
+    });
+
+    // Q4 sans réponse, « la fiche à la lettre, aucun contrôle ajouté » : ni ISO 13616 et clé mod 97 pour l'IBAN (Q4 (1)), ni
+    // ISO 9362 pour le BIC (Q4 (2)), ni TVA française rapprochée du SIREN (Q4 (3) : « 9 derniers chiffres = SIREN saisi »), ni
+    // règles de BT-49 appliquées aux adresses de la société (Q4 (6)). Écarte chacun de ces contrôles livré sans réponse.
+    test('IBAN, BIC et adresses de réception ne sont pas contrôlés, ni la TVA rapprochée du SIREN (Q4 sans réponse : la fiche à la lettre)', async () => {
+      // Témoin : la clé mod 97 de l'IBAN de test est fausse, celles des deux autres justes.
+      assert.deepEqual([cleIban(IBAN_1), cleIban(IBAN_2), cleIban(IBAN_CLE_FAUSSE)], [1, 1, 71]);
+      await remettre();
+      await ok(enregistrer({ siren: SIREN_A, iban: IBAN_CLE_FAUSSE, bic: 'X' }));
+      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], [IBAN_CLE_FAUSSE, 'X']);
+      await ok(enregistrer({ iban: 'TEST IBAN LIBRE', bic: 'bic libre' }));
+      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], ['TESTIBANLIBRE', 'BICLIBRE']);
+      // TVA française dont les 9 derniers chiffres sont ceux d'un autre SIREN : format conforme, admise.
+      await ok(enregistrer({ tvaIntra: 'FR27912912912' }));
+      assert.equal((await ligneSociete()).tvaIntra, 'FR27912912912');
+      // Adresses de réception hors des caractères de BT-49 (BR-FR-23 : « A-Z a-z 0-9 - _ . ») et sans le SIREN en tête.
+      await ok(enregistrer({ adresseReceptionStatuts: 'STATUTS@EXEMPLE', adresseReceptionFactures: 'FACTURES#1' }));
+      const ligne = await ligneSociete();
+      assert.deepEqual([ligne.adresseReceptionStatuts, ligne.adresseReceptionFactures], ['STATUTS@EXEMPLE', 'FACTURES#1']);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Critère 2 : refus en 400, avec un message qui nomme le champ, sans rien écrire
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Critère 2 : « SIREN de 8 chiffres » ; section 3 : « SIREN | ^\d{9}$ ». Écarte un SIREN de 8 ou 10 chiffres admis (longueur
+    // non contrôlée, ou contrôle « au moins 9 »), une lettre admise.
+    test('refuse en 400 un SIREN qui n’a pas neuf chiffres, en nommant le SIREN, sans rien écrire', async () => {
+      await remettre({ siret: null });
+      for (const siren of ['84584584', '8458458450', '84584584A', '845 845 84', 'SIREN']) {
+        await saisieRefusee({ siren }, NOMME.siren, `SIREN ${siren}`);
+      }
+    });
+
+    // Critère 2 : « SIRET de 13 chiffres » ; fiche : « SIRET contrôlé (14 chiffres) ». Écarte un SIRET de 13 ou 15 chiffres admis,
+    // une lettre admise, un SIREN (9 chiffres) admis comme SIRET (lecture du 23-10-2026, « un SIREN y est accepté », qui cesse
+    // avec le contrôle du SIRET : cadrage, « Passation »).
+    test('refuse en 400 un SIRET qui n’a pas quatorze chiffres, en nommant le SIRET, sans rien écrire', async () => {
+      await remettre({ siret: null });
+      for (const siret of ['8458458450001', '845845845000170', '8458458450001A', SIREN_A, 'TEST-SIRET']) {
+        await saisieRefusee({ siret }, NOMME.siret, `SIRET ${siret}`);
+      }
+    });
+
+    // Critère 2 : « SIRET dont les 9 premiers chiffres diffèrent du SIREN, dans la même requête » ; BR-FR-09. Écarte une
+    // comparaison sur 8 chiffres (SIRET_A_9 ne diffère qu'au 9e) et un contrôle limité à la ligne enregistrée.
+    test('refuse un SIRET dont les neuf premiers chiffres diffèrent du SIREN envoyé dans la même requête', async () => {
+      await remettre({ siret: null });
+      await saisieRefusee({ siren: SIREN_A, siret: SIRET_B }, [NOMME.siret, NOMME.siren], 'SIREN A et SIRET B');
+      await saisieRefusee({ siren: SIREN_A, siret: SIRET_A_9 }, [NOMME.siret, NOMME.siren], 'SIRET qui ne diffère qu’au 9e chiffre');
+      // Témoin : le même SIREN avec son SIRET est admis.
+      await ok(enregistrer({ siren: SIREN_A, siret: SIRET_A }));
+      assert.deepEqual([(await ligneSociete()).siren, (await ligneSociete()).siret], [SIREN_A, SIRET_A]);
+    });
+
+    // T1 et critère 2, « ou après coup » ; cadrage : « Ce contrôle porte sur l'état final, requête et ligne verrouillée réunies,
+    // dès que la requête envoie le SIRET ou le SIREN : changer le SIREN d'une société qui porte un SIRET d'un autre SIREN est donc
+    // refusé. [...] une valeur vide en base ('' ou null) vaut absence. » Écarte un contrôle limité aux requêtes qui envoient les
+    // deux champs, et un contrôle contre la seule ligne enregistrée (qui refuserait le changement cohérent des deux).
+    test('T1 : refuse après coup un SIREN qui contredit le SIRET enregistré, et un SIRET qui contredit le SIREN enregistré', async () => {
+      await remettre();
+      await saisieRefusee({ siren: SIREN_B }, [NOMME.siret, NOMME.siren], 'SIREN B sur une société au SIRET A');
+      await remettre({ siren: SIREN_A });
+      await saisieRefusee({ siret: SIRET_B }, [NOMME.siret, NOMME.siren], 'SIRET B sur une société au SIREN A');
+      await saisieRefusee({ siren: SIREN_B }, [NOMME.siret, NOMME.siren], 'SIREN changé, SIRET A gardé');
+      // Un SIRET antérieur non conforme, laissé en base, contredit tout SIREN envoyé.
+      await remettre({ siret: 'TEST-SIRET-VIVANT' });
+      await saisieRefusee({ siren: SIREN_A }, [NOMME.siret], 'SIREN sur une société au SIRET non conforme');
+      // État final cohérent : SIREN et SIRET changés ensemble, admis.
+      await remettre({ siren: SIREN_A });
+      await ok(enregistrer({ siren: SIREN_B, siret: SIRET_B }));
+      assert.deepEqual([(await ligneSociete()).siren, (await ligneSociete()).siret], [SIREN_B, SIRET_B]);
+      // SIRET vide en base, '' ou null : il vaut absence, le SIREN est admis.
+      for (const siret of ['', null]) {
+        await remettre({ siret });
+        await ok(enregistrer({ siren: SIREN_B }));
+        assert.equal((await ligneSociete()).siren, SIREN_B, `SIREN admis sur un SIRET ${JSON.stringify(siret)}`);
+      }
+      // SIREN vidé : aucun SIREN connu, tout SIRET conforme est admis ensuite.
+      await remettre({ siren: SIREN_A });
+      await ok(enregistrer({ siren: '' }));
+      await ok(enregistrer({ siret: SIRET_B }));
+      assert.deepEqual([(await ligneSociete()).siren, (await ligneSociete()).siret], [null, SIRET_B]);
+    });
+
+    // Cadrage : « Une requête qui n'envoie ni l'un ni l'autre ne revalide pas la ligne » (le singleton est écrit directement par
+    // des tests). Écarte une revalidation de toute la ligne à chaque enregistrement.
+    test('une requête qui n’envoie ni SIRET ni SIREN ne revalide pas la ligne, même incohérente', async () => {
+      await remettre({ siren: SIREN_A, siret: 'TEST-SIRET-VIVANT' });
+      const { res, entrees } = await entreesDe(() => enregistrer({ telephone: '02 31 45 45 45', tvaIntra: 'FR27845845845', iban: IBAN_1, categorieEntreprise: 'ETI' }));
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      const ligne = await ligneSociete();
+      assert.deepEqual([ligne.siren, ligne.siret, ligne.telephone, ligne.tvaIntra, ligne.iban, ligne.categorieEntreprise], [SIREN_A, 'TEST-SIRET-VIVANT', '02 31 45 45 45', 'FR27845845845', IBAN_1, 'ETI']);
+      assert.equal(entrees.length, 1);
+      assert.deepEqual(Object.keys(entrees[0].apres).sort(), ['categorieEntreprise', 'iban', 'telephone', 'tvaIntra']);
+    });
+
+    // T2 et critère 2, « SIRET antérieur non conforme renvoyé » ; cadrage : « Une valeur antérieure non conforme renvoyée telle
+    // quelle par l'écran est refusée avec un message clair » (choix 5). L'écran envoie tous les champs (Societe.tsx:99). Écarte
+    // un SIRET inchangé dispensé de contrôle. Cas d'avant le lot : un texte libre, et un SIREN saisi comme SIRET (lecture du
+    // 23-10-2026).
+    test('T2 : un SIRET antérieur non conforme, renvoyé tel quel avec les autres champs, est refusé en nommant le SIRET', async () => {
+      for (const ancien of ['TEST-SIRET-VIVANT', SIREN_A, '8458458450001']) {
+        await remettre({ siret: ancien });
+        await saisieRefusee({ ...IDENTITE, siret: ancien, nomCommercial: '', tvaIntra: '', telephone: '', ...SAISIE, siren: '' }, NOMME.siret, `SIRET antérieur ${ancien} renvoyé`);
+        assert.equal((await ligneSociete()).siret, ancien, 'le SIRET antérieur reste en base');
+      }
+    });
+
+    // Critère 2 : « TVA mal formée » ; section 3 : « Format seul : préfixe d'un État membre (liste dans le code, EL et XI compris,
+    // sources citées), puis 2 à 12 caractères [0-9A-Z+*] ; pour FR : ^FR[0-9A-Z]{2}\d{9}$ ». Chaque refus écarte une lecture :
+    // FR à 8 ou 10 chiffres après la clé (règle générale de 2 à 12 caractères appliquée à FR), lettre dans le SIREN de FR,
+    // préfixe d'un État non membre (GB, US) ou code ISO de la Grèce au lieu de son préfixe de TVA (GR, et non EL), un seul
+    // caractère ou treize après le préfixe (bornes 2 et 12), caractère hors [0-9A-Z+*], numéro sans préfixe.
+    test('refuse en 400 une TVA intracommunautaire mal formée, en nommant la TVA ; les formats de la liste sont admis', async () => {
+      await remettre();
+      const refusees = ['FR2784584584', 'FR278458458450', 'FR27A45845845', 'GB123456789', 'US123456789', 'GR123456789', 'DE1', 'DE1234567890123', 'DE12345678#', SIREN_A, 'F'];
+      for (const tvaIntra of refusees) await saisieRefusee({ tvaIntra }, NOMME.tvaIntra, `TVA ${tvaIntra}`);
+      // Témoins admis : FR à clé numérique ou alphabétique, bornes 2 et 12, EL (Grèce), XI (Irlande du Nord), autres formats.
+      const admises = ['FR27845845845', 'FRAB845845845', 'DE12', 'DE123456789012', 'EL123456789', 'XI123456789', 'ATU12345678', 'NL123456789B01', 'IE1234567*+'];
+      for (const tvaIntra of admises) {
+        await ok(enregistrer({ tvaIntra }));
+        assert.equal((await ligneSociete()).tvaIntra, tvaIntra, `TVA ${tvaIntra}`);
+      }
+      // Minuscules mises en majuscules avant le contrôle.
+      await ok(enregistrer({ tvaIntra: 'de123456789' }));
+      assert.equal((await ligneSociete()).tvaIntra, 'DE123456789');
+    });
+
+    // Critère 2 : « catégorie ou moyen de paiement inconnus ». Écarte une liste ouverte, un libellé pris pour le code, une liste
+    // des moyens de paiement autre que MOYENS_REGLEMENT.
+    test('refuse en 400 une catégorie et un moyen de paiement inconnus, en nommant le champ', async () => {
+      await remettre();
+      for (const categorieEntreprise of ['TPE', 'Micro-entreprise', 'Grande entreprise', 'AUTRE']) {
+        await saisieRefusee({ categorieEntreprise }, NOMME.categorieEntreprise, `catégorie ${categorieEntreprise}`);
+      }
+      for (const moyenPaiementAttendu of ['BITCOIN', 'LCR', 'TRAITE', 'VIREMENT_SEPA']) {
+        await saisieRefusee({ moyenPaiementAttendu }, NOMME.moyenPaiementAttendu, `moyen de paiement ${moyenPaiementAttendu}`);
+      }
+    });
+
+    // Cadrage, « Lecture du corps » : « optionDebits et dateObligation ont leur propre lecture. null vaut « non renseigné » ; la
+    // date arrive en JJ-MM-AAAA et se stocke en date seule ». Écarte une date impossible admise (31-02 reportée au 03-03), un jour
+    // ou un mois sans zéro, un texte ; une option lue en chaîne (« oui », « true ») ou en nombre (lecture stricte des booléens
+    // d'un corps d'API, lot #587).
+    test('refuse en 400 une date d’obligation qui n’est pas une date JJ-MM-AAAA et une option pour les débits qui n’est pas un booléen', async () => {
+      await remettre();
+      for (const dateObligation of ['31-02-2027', '5-9-2027', '05/09/2027', 'demain', '00-09-2027']) {
+        await saisieRefusee({ dateObligation }, NOMME.dateObligation, `date ${dateObligation}`);
+      }
+      for (const optionDebits of ['oui', 'true', 'false', 1, 0]) {
+        await saisieRefusee({ optionDebits }, NOMME.optionDebits, `option ${JSON.stringify(optionDebits)}`);
+      }
+    });
+
+    // Cadrage : le contrôle porte sur « l'état final, requête et ligne verrouillée réunies » (verrou FOR UPDATE de
+    // verrouillerReglage). Une transaction tient la ligne, la requête envoie un SIREN cohérent avec le SIRET lu avant le verrou,
+    // puis la transaction change le SIRET et valide : la requête, relue sous le verrou, est refusée. Écarte une lecture de la
+    // ligne avant le verrou, qui écrirait une société au SIREN et au SIRET contradictoires.
+    test('le contrôle du SIRET porte sur la ligne verrouillée : un SIRET changé pendant l’attente fait refuser le SIREN envoyé', async () => {
+      await remettre();
+      const res = await sousVerrou(() => enregistrer({ siren: SIREN_A }), (tx) => tx.$executeRaw`UPDATE "CompanySettings" SET "siret" = ${SIRET_B} WHERE "id" = 'singleton'`);
+      assert.equal(res.status, 400, JSON.stringify(res.body));
+      assert.match(String(res.body.error), NOMME.siret);
+      const ligne = await ligneSociete();
+      assert.deepEqual([ligne.siren, ligne.siret], [null, SIRET_B]);
+      // Témoin : sans changement concurrent, le même envoi est admis.
+      await remettre();
+      await ok(enregistrer({ siren: SIREN_A }));
+      assert.equal((await ligneSociete()).siren, SIREN_A);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Critère 3 : écriture réservée au super administrateur
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Critère 3 : « ADMIN, DIRECTEUR et les autres comptes reçoivent 403 sur PUT /api/company, sans changement en base » ; fiche,
+    // ligne 456, et cadrage, « Écriture inchangée : PUT /api/company, SUPERADMIN seul. Pas de route nouvelle, pas d'écriture par
+    // clé. »
+    test('l’administrateur, le directeur et chacun des autres comptes reçoivent 403 sur PUT /api/company, sans rien écrire', async () => {
+      await remettre();
+      const corps = { ...IDENTITE, ...SAISIE, raisonSociale: 'TEST Écriture refusée FE-1a' };
+      for (const cle of [...ADMINISTRATION, ...AUTRES_TYPES.map(([c]) => c)]) {
+        await refuse(() => enregistrer(corps, par(cle)), 403, REFUS_ECRITURE, `PUT /api/company par ${cle}`);
+      }
+      await refuse(() => enregistrer(corps, null), 401, 'Authentification requise', 'PUT /api/company sans session');
+      // Une clé d'intégration, même autorisée à lire la société, n'écrit rien : la route de session ne la reconnaît pas (401), et
+      // /api/v1 n'a pas de route d'écriture de la société (404 d'Express, aucune route montée : « pas de route nouvelle »).
+      for (const nom of ['lecture', 'lectureFinances']) {
+        await refuse(() => enregistrer(corps, cles[nom]), 401, 'Session expirée ou invalide', `PUT /api/company par la clé ${nom}`);
+        const v1 = await refuse(() => request(app).put('/api/v1/company').set(cles[nom]).send(corps), 404, [], `PUT /api/v1/company par la clé ${nom}`);
+        assert.ok(!v1.text.includes(SIREN_A));
+      }
+      assert.deepEqual(await champsNouveauxEnBase(), VIDES);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Critère 4 : lecture
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Critère 4 : « Tout compte connecté et la clé company:read lisent le SIREN et les autres champs nouveaux. L'IBAN et le BIC ne
+    // sont lus que par l'administration, jamais par la clé. » Cadrage : « GET /api/company ne les renvoie qu'aux
+    // TYPES_ADMINISTRATION (SUPERADMIN, ADMIN, DIRECTEUR), et GET /api/v1/company jamais » (choix par défaut 2). « Ne les renvoie
+    // pas » : la clé est absente de la réponse, et ni l'IBAN ni le BIC n'y figurent sous un autre nom. Écarte un filtrage par
+    // isSuperAdminRole (AD et DIR privés), un filtrage oublié pour un type de compte, un IBAN masqué rendu sous la même clé.
+    test('tout compte connecté lit le SIREN et les autres champs nouveaux ; seuls le super administrateur, l’administrateur et le directeur lisent l’IBAN et le BIC', async () => {
+      await remettre();
+      await ok(enregistrer({ ...SAISIE }));
+      for (const cle of ['SA', ...ADMINISTRATION, ...AUTRES_TYPES.map(([c]) => c)]) {
+        const res = await lire(par(cle));
+        assert.equal(res.status, 200, `${cle} : ${JSON.stringify(res.body)}`);
+        for (const champ of CHAMPS_PUBLICS.filter((c) => c !== 'dateObligation')) assert.equal(res.body[champ], SAISIE[champ], `${cle} lit ${champ}`);
+        assert.ok([DATE_JOURNAL, DATE_STOCKEE, DATE_SAISIE].includes(res.body.dateObligation), `${cle} lit la date d’obligation : ${res.body.dateObligation}`);
+        assert.equal(res.body.siret, SIRET_A, `${cle} lit le SIRET`);
+        const administration = cle === 'SA' || ADMINISTRATION.includes(cle);
+        if (administration) {
+          assert.deepEqual([res.body.iban, res.body.bic], [IBAN_1, BIC_1], `${cle} lit l’IBAN et le BIC`);
+        } else {
+          for (const champ of CHAMPS_ADMINISTRATION) assert.equal(Object.hasOwn(res.body, champ), false, `${cle} ne reçoit pas ${champ}`);
+          assert.ok(!res.text.includes(IBAN_1) && !res.text.includes(BIC_1) && !res.text.includes('30006000011234567890'), `${cle} : ni l’IBAN ni le BIC dans la réponse`);
+        }
+      }
+      assert.equal((await lire(null)).status, 401, 'lecture sans session');
+    });
+
+    test('la clé company:read lit le SIREN et les autres champs nouveaux, jamais l’IBAN ni le BIC, même avec finances:read', async () => {
+      await remettre();
+      await ok(enregistrer({ ...SAISIE }));
+      for (const nom of ['lecture', 'lectureFinances']) {
+        const res = await request(app).get('/api/v1/company').set(cles[nom]);
+        assert.equal(res.status, 200, `${nom} : ${JSON.stringify(res.body)}`);
+        for (const champ of CHAMPS_PUBLICS.filter((c) => c !== 'dateObligation')) assert.equal(res.body[champ], SAISIE[champ], `clé ${nom} lit ${champ}`);
+        assert.ok([DATE_JOURNAL, DATE_STOCKEE, DATE_SAISIE].includes(res.body.dateObligation), `clé ${nom} lit la date : ${res.body.dateObligation}`);
+        for (const champ of CHAMPS_ADMINISTRATION) assert.equal(Object.hasOwn(res.body, champ), false, `clé ${nom} ne reçoit pas ${champ}`);
+        assert.ok(!res.text.includes(IBAN_1) && !res.text.includes(BIC_1) && !res.text.includes('30006000011234567890'), `clé ${nom} : ni l’IBAN ni le BIC`);
+        // La clé ne lit pas non plus la société par la route de session.
+        assert.equal((await lire(cles[nom])).status, 401, `GET /api/company par la clé ${nom}`);
+      }
+    });
+
+    // Fiche, ligne 451 : « aucune valeur par défaut ». Les clés des champs nouveaux sont présentes, à null, pour tout lecteur
+    // (l'écran distingue « non renseigné » d'un champ absent) ; l'IBAN et le BIC à null pour l'administration seule.
+    test('les champs nouveaux non renseignés se lisent null, l’IBAN et le BIC à null pour l’administration seule', async () => {
+      await remettre();
+      for (const auth of [par('SA'), par('DIR'), par('CT'), cles.lecture]) {
+        const res = await request(app).get(auth === cles.lecture ? '/api/v1/company' : '/api/company').set(auth);
+        assert.equal(res.status, 200);
+        for (const champ of CHAMPS_PUBLICS) assert.deepEqual([champ, Object.hasOwn(res.body, champ), res.body[champ]], [champ, true, null]);
+      }
+      const administration = await ok(lire(par('AD')));
+      assert.deepEqual([Object.hasOwn(administration, 'iban'), administration.iban, Object.hasOwn(administration, 'bic'), administration.bic], [true, null, true, null]);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Critère 5 : journal
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Critère 5 : « Chaque changement crée une entrée SOCIETE/MODIFICATION. Un envoi identique n'écrit rien. » Cadrage : « Celle de
+    // PUT /api/company couvre les champs nouveaux » ; « IBAN et BIC en clair dans le journal (choix par défaut 4) [...] Le garder
+    // entier conserve la preuve de l'IBAN précédent après un changement frauduleux. » Écarte un IBAN masqué au journal, un champ
+    // nouveau oublié par le journal, une option passée de oui à non non journalisée (false confondu avec null).
+    test('chaque changement crée une entrée SOCIETE/MODIFICATION, avec l’avant et l’après exacts, IBAN et BIC en clair', async () => {
+      await remettre();
+      const { res, entrees } = await entreesDe(() => enregistrer({ ...SAISIE }));
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(entrees.length, 1, 'une seule entrée');
+      const [entree] = entrees;
+      assert.deepEqual([entree.domaine, entree.type, entree.action, entree.auteurId, entree.auteurSuperAdmin], ['REGLAGES', 'SOCIETE', 'MODIFICATION', secours.id, true]);
+      assert.deepEqual(entree.avant, VIDES);
+      assert.deepEqual(entree.apres, AU_JOURNAL);
+      // Changement de l'IBAN : l'ancien et le nouveau, entiers.
+      const changementIban = await entreesDe(() => enregistrer({ iban: IBAN_2, bic: BIC_2 }));
+      assert.equal(changementIban.res.status, 200);
+      assert.equal(changementIban.entrees.length, 1);
+      assert.deepEqual([changementIban.entrees[0].avant, changementIban.entrees[0].apres], [{ iban: IBAN_1, bic: BIC_1 }, { iban: IBAN_2, bic: BIC_2 }]);
+      // Option de oui à non, puis à non renseignée ; SIREN, date et catégorie vidés.
+      const versNon = await entreesDe(() => enregistrer({ optionDebits: false }));
+      assert.deepEqual([versNon.entrees.length, versNon.entrees[0]?.avant, versNon.entrees[0]?.apres], [1, { optionDebits: true }, { optionDebits: false }]);
+      const versNull = await entreesDe(() => enregistrer({ optionDebits: null, siren: '', dateObligation: null, categorieEntreprise: '' }));
+      assert.deepEqual([versNull.entrees.length, versNull.entrees[0]?.avant, versNull.entrees[0]?.apres], [1,
+        { optionDebits: false, siren: SIREN_A, dateObligation: DATE_JOURNAL, categorieEntreprise: 'PME' },
+        { optionDebits: null, siren: null, dateObligation: null, categorieEntreprise: null }]);
+    });
+
+    // Critère 5 : « Un envoi identique n'écrit rien. » La comparaison porte sur les valeurs normalisées : un envoi qui ne diffère
+    // que par la mise en forme (espaces, minuscules) enregistre les mêmes valeurs. Écarte une comparaison sur la saisie brute.
+    test('un envoi identique, ou qui ne diffère que par la mise en forme normalisée, n’écrit aucune entrée', async () => {
+      await remettre();
+      await ok(enregistrer({ ...IDENTITE, ...SAISIE, tvaIntra: 'FR27845845845' }));
+      const identique = await entreesDe(() => enregistrer({ ...IDENTITE, ...SAISIE, tvaIntra: 'FR27845845845' }));
+      assert.deepEqual([identique.res.status, identique.entrees.length], [200, 0], 'envoi identique');
+      const misEnForme = await entreesDe(() => enregistrer({
+        siren: '845 845 845', siret: '845 845 845 00017', tvaIntra: 'fr27 845845845', iban: 'fr76 3000 6000 0112 3456 7890 189', bic: 'agri frpp 882',
+        dateObligation: DATE_SAISIE, optionDebits: true, categorieEntreprise: 'PME', moyenPaiementAttendu: 'VIREMENT',
+        adresseReceptionStatuts: ' 845845845_STATUTS ', adresseReceptionFactures: ' 845845845_FACTURES ',
+      }));
+      assert.deepEqual([misEnForme.res.status, misEnForme.entrees.length], [200, 0], 'envoi mis en forme');
+      assert.deepEqual(await champsNouveauxEnBase(), EN_BASE);
+    });
+
+    // Cadrage : « Le journal n'est lu que par l'administration, qui lit déjà l'IBAN » (administration/journal.ts:80, requireAdmin).
+    // L'entrée de la société n'est pas réservée au super administrateur : l'administrateur et le directeur la lisent, IBAN en
+    // clair ; les autres comptes et les clés n'atteignent pas le journal.
+    test('le journal de la société se lit par l’administration, IBAN en clair, et reste fermé aux autres comptes et aux clés', async () => {
+      await remettre();
+      const { entrees } = await entreesDe(() => enregistrer({ iban: IBAN_1, bic: BIC_1 }));
+      assert.equal(entrees.length, 1);
+      for (const cle of ADMINISTRATION) {
+        const journal = await ok(appeler('get', '/journal-administration?type=SOCIETE', null, par(cle)));
+        const entree = journal.entrees.find((e) => e.id === entrees[0].id);
+        assert.ok(entree, `${cle} lit l’entrée de la société`);
+        assert.deepEqual(entree.apres, { iban: IBAN_1, bic: BIC_1 });
+      }
+      for (const cle of AUTRES_TYPES.map(([c]) => c)) {
+        assert.equal((await appeler('get', '/journal-administration?type=SOCIETE', null, par(cle))).status, 403, `${cle} n’atteint pas le journal`);
+      }
+      for (const nom of ['lecture', 'lectureFinances']) {
+        const res = await appeler('get', '/journal-administration?type=SOCIETE', null, cles[nom]);
+        assert.equal(res.status, 401, `clé ${nom}`);
+        assert.ok(!res.text.includes(IBAN_1));
+      }
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Critère 6 : « Prêt à facturer »
+    // ------------------------------------------------------------------------------------------------------------------
+
+    const controleIdentiteFiscale = (reponse) => {
+      const controles = reponse.controles.filter((c) => c.cle === 'IDENTITE_FISCALE');
+      assert.equal(controles.length, 1, `un seul contrôle IDENTITE_FISCALE : ${JSON.stringify(reponse.controles.map((c) => c.cle))}`);
+      return controles[0];
+    };
+    // Liste des manquants : la première phrase du détail (« À renseigner [...] : SIREN, option pour les débits, [...]. ») ; la
+    // phrase suivante rappelle que le régime de TVA n'est pas encore demandé (Q2).
+    const listeDesManquants = (controle) => controle.detail.split('. ')[0];
+    const manquantsCites = (controle) => Object.keys(NOMS_PRET_A_FACTURER).filter((champ) => NOMS_PRET_A_FACTURER[champ].test(listeDesManquants(controle)));
+
+    // Critère 6 : « « Prêt à facturer » liste les champs manquants dans un contrôle non bloquant. pret ne change pas. » Cadrage :
+    // « Contrôle IDENTITE_FISCALE, non bloquant, libellé « Identité fiscale (facturation électronique) ». Il liste les champs
+    // manquants parmi les dix de la fiche (ligne 451) » ; garde-fou général (section 13, choix 3) : « Données nouvelles exigées
+    // seulement à l'activation du connecteur ». Écarte un contrôle bloquant (pret à false), et `pret` calculé sur tous les
+    // contrôles.
+    test('« Prêt à facturer » liste les neuf champs manquants dans un contrôle IDENTITE_FISCALE non bloquant, sans changer pret', async () => {
+      await remettre();
+      const reponse = await pretAFacturer();
+      const controle = controleIdentiteFiscale(reponse);
+      assert.deepEqual([controle.bloquant, controle.pret, controle.libelle], [false, false, LIBELLE_IDENTITE_FISCALE]);
+      assert.deepEqual(manquantsCites(controle), Object.keys(NOMS_PRET_A_FACTURER), `détail : ${controle.detail}`);
+      // Le régime de TVA n'existe pas (Q2) : il n'est pas réclamé parmi les manquants.
+      assert.match(controle.detail, /^À renseigner/);
+      assert.doesNotMatch(listeDesManquants(controle), /r[ée]gime/i);
+      // pret : les seuls contrôles bloquants, tous prêts ici.
+      assert.ok(reponse.controles.filter((c) => c.bloquant).every((c) => c.pret), JSON.stringify(reponse.controles));
+      assert.equal(reponse.pret, true, 'pret ne dépend pas du contrôle non bloquant');
+      // Les autres comptes de l'administration lisent le même contrôle ; les autres comptes n'atteignent pas la route.
+      for (const cle of ADMINISTRATION) assert.deepEqual(controleIdentiteFiscale(await pretAFacturer(par(cle))), controle, cle);
+      assert.equal((await appeler('get', '/facturation/prete-a-facturer', null, par('CT'))).status, 403);
+    });
+
+    // Critère 6 et choix 9 : une option pour les débits à « non » (false) est renseignée. Écarte un contrôle par valeur vraie
+    // (`!valeur`), qui réclamerait une option à non ; et un détail qui citerait aussi les champs renseignés.
+    test('« Prêt à facturer » ne cite que les champs encore manquants ; une option pour les débits à non est renseignée', async () => {
+      await remettre();
+      await ok(enregistrer({ siren: SIREN_A, categorieEntreprise: 'MICRO', optionDebits: false, iban: IBAN_1 }));
+      const controle = controleIdentiteFiscale(await pretAFacturer());
+      assert.deepEqual([controle.bloquant, controle.pret], [false, false]);
+      assert.deepEqual(manquantsCites(controle), ['dateObligation', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'bic', 'moyenPaiementAttendu'], `détail : ${controle.detail}`);
+    });
+
+    // Critère 6 : les neuf champs renseignés, le contrôle est prêt. Les dix champs de la fiche (ligne 451) ne comptent ni la TVA ni
+    // le SIRET : une TVA vide ne le rend pas manquant. Écarte une TVA réclamée par ce contrôle, et un régime de TVA réclamé
+    // (contrôle jamais prêt sans réponse à Q2).
+    test('« Prêt à facturer » : les neuf champs renseignés, le contrôle IDENTITE_FISCALE est prêt, sans la TVA', async () => {
+      await remettre();
+      await ok(enregistrer({ ...SAISIE, optionDebits: false }));
+      assert.equal((await ligneSociete()).tvaIntra, null);
+      const reponse = await pretAFacturer();
+      const controle = controleIdentiteFiscale(reponse);
+      assert.deepEqual([controle.bloquant, controle.pret, controle.libelle], [false, true, LIBELLE_IDENTITE_FISCALE]);
+      assert.equal(reponse.pret, true);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Critère 7 : émission inchangée
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Critère 7 : « L'émission est inchangée quand les champs nouveaux sont vides. » Garde-fou général : « Aucun champ nouveau ne
+    // bloque une émission. » Hors périmètre : « Copie sur IdentiteEmetteur et sur la facture : FE-2 ». Écarte un champ nouveau
+    // exigé à l'émission, et une copie de l'un d'eux sur l'identité figée (la facture suivante, champs renseignés, reprend la même
+    // identité figée : son empreinte ne les porte pas).
+    test('une facture s’émet comme avant quand les champs nouveaux sont vides, et les champs renseignés ne sont pas copiés sur la pièce', async () => {
+      await remettre();
+      const colonnes = (await prisma.$queryRaw`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'IdentiteEmetteur'`).map((c) => c.column_name).sort();
+      assert.deepEqual(colonnes, [...COLONNES_IDENTITE_EMETTEUR].sort(), 'identité figée sans colonne nouvelle (FE-2)');
+      const sequenceAvant = (await prisma.sequenceFacture.findUnique({ where: { annee: jour().annee } }))?.dernierNumero ?? 0;
+      const premiere = await emettre();
+      assert.equal(premiere.statut, 'EMISE', JSON.stringify(premiere));
+      assert.equal(premiere.numero, `F${jour().annee}-${String(sequenceAvant + 1).padStart(4, '0')}`);
+      const enBase = await prisma.facture.findUniqueOrThrow({ where: { id: premiere.id }, include: { identiteEmetteur: true } });
+      const identite = enBase.identiteEmetteur;
+      assert.deepEqual(
+        [identite.raisonSociale, identite.siret, identite.tvaIntra, identite.adresse, identite.codePostal, identite.ville],
+        [IDENTITE.raisonSociale, SIRET_A, null, IDENTITE.adresse, IDENTITE.codePostal, IDENTITE.ville],
+      );
+      await ok(enregistrer({ ...SAISIE }));
+      const seconde = await emettre();
+      assert.equal(seconde.statut, 'EMISE');
+      assert.equal(seconde.numero, `F${jour().annee}-${String(sequenceAvant + 2).padStart(4, '0')}`);
+      const secondeEnBase = await prisma.facture.findUniqueOrThrow({ where: { id: seconde.id } });
+      assert.equal(secondeEnBase.identiteEmetteurId, enBase.identiteEmetteurId, 'même identité figée : les champs nouveaux n’y entrent pas');
+      await remettre();
+    });
+  });
+}

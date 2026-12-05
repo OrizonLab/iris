@@ -79,3 +79,33 @@ test('les entrées de la connexion Microsoft (#264) se lisent en clair au journa
   assert.equal(ACTIONS_JOURNAL.DESACTIVATION, 'Désactivation');
   assert.equal(ACTIONS_JOURNAL.RATTACHEMENT_MAIN_OEUVRE, 'Main d’œuvre rattachée');
 });
+
+// Lot FE-1a, identité fiscale de la société (cadrage FE-1, version 2, « FE-1a », « Écrans » : « Libellés du journal : libellés
+// français des champs de la société dans CHAMPS_JOURNAL ») et choix par défaut 4, à confirmer : l'IBAN et le BIC se lisent en
+// clair au journal d'administration. test:unit tourne sous TZ=Pacific/Gambier (UTC−9) : la date seule n'y recule pas d'un jour.
+test('les champs de la société se lisent sous leur libellé français au journal, identité fiscale comprise (FE-1a)', () => {
+  assert.deepEqual(
+    ['siren', 'categorieEntreprise', 'dateObligation', 'optionDebits', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'iban', 'bic', 'moyenPaiementAttendu'].map((champ) => CHAMPS_JOURNAL[champ]),
+    ['SIREN', 'Catégorie d’entreprise', 'Date d’obligation d’émission électronique', 'Option pour les débits', 'Adresse de réception des statuts (BT-34)', 'Adresse de réception des factures', 'IBAN', 'BIC', 'Moyen de paiement attendu'],
+  );
+  // Chaque champ que PUT /api/company peut journaliser a un libellé, distinct de sa clé.
+  const champsSociete = ['raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone', 'email', 'siteWeb', 'logoUrl',
+    'prefixeFacture', 'prefixeAvoir', 'piedFacture', 'couleurPrimaire', 'couleurSecondaire', 'fuseauHoraire'];
+  for (const champ of champsSociete) assert.ok(CHAMPS_JOURNAL[champ] && CHAMPS_JOURNAL[champ] !== champ, champ);
+  assert.equal(CHAMPS_JOURNAL.siret, 'SIRET');
+  assert.equal(CHAMPS_JOURNAL.tvaIntra, 'TVA intracommunautaire');
+});
+
+test('au journal, la catégorie et le moyen de paiement se lisent par leur libellé, la date en JJ-MM-AAAA, l’IBAN en clair (FE-1a)', () => {
+  assert.equal(lisible('MICRO', 'categorieEntreprise'), 'Micro-entreprise');
+  assert.equal(lisible('ETI', 'categorieEntreprise'), 'Entreprise de taille intermédiaire (ETI)');
+  assert.equal(lisible('PRELEVEMENT', 'moyenPaiementAttendu'), 'Prélèvement');
+  // Date seule journalisée en ISO (changementsJournal) : lectures écartées 04-09-2027 (relue au fuseau) et 09-05-2027.
+  assert.equal(lisible('2027-09-05T00:00:00.000Z', 'dateObligation'), '05-09-2027');
+  assert.deepEqual([lisible(true, 'optionDebits'), lisible(false, 'optionDebits'), lisible(null, 'optionDebits')], ['oui', 'non', '—']);
+  assert.equal(lisible('FR7630006000011234567890189', 'iban'), 'FR7630006000011234567890189');
+  assert.equal(lisible('AGRIFRPP882', 'bic'), 'AGRIFRPP882');
+  assert.equal(lisible(null, 'siren'), '—');
+  // Hors de son champ, un code reste tel quel.
+  assert.equal(lisible('PME', 'nom'), 'PME');
+});
