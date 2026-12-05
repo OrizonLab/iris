@@ -360,6 +360,11 @@ if (!TEST_DATABASE_URL) {
     // chaque exécution en laisserait un derrière elle. Elle vient APRÈS les achats et les
     // heures, qui référencent le chantier.
     await prisma.chantier.deleteMany({ where: { client: { startsWith: 'TEST ' } } });
+    // Journal des clients (réponse 3 de Nelson du 05-12-2026) : les désactivations et réactivations des fiches de test
+    // s'écrivent au journal des saisies, sous le parent `clientId`, sans clé étrangère vers la fiche ; elles partent avant
+    // elle, pour ne pas rester orphelines d'une exécution à l'autre sur une base conservée.
+    const clientIds = (await prisma.client.findMany({ where: { raisonSociale: { startsWith: 'TEST ' } }, select: { id: true } })).map((client) => client.id);
+    await purgerJournalSaisie({ clientId: { in: clientIds } });
     await prisma.client.deleteMany({ where: { raisonSociale: { startsWith: 'TEST ' } } });
     await prisma.intervenant.deleteMany({ where: { nom: { startsWith: 'TEST ' } } });
     await prisma.categorie.deleteMany({ where: { nom: { startsWith: 'TEST ' } } });
@@ -622,9 +627,11 @@ if (!TEST_DATABASE_URL) {
     // #747 et N4 du cadrage « Planning et devis, suites » (décision de Nelson du 04-12-2026 : réactiver le client avant de
     // passer son devis en chantier) : la fiche se désactive (DELETE) et se réactive (PUT { actif: true }) par l'API existante,
     // aux droits existants de la gestion des clients (requireGestionClients : administration, directeur et assistante
-    // technique ; clé clients:write sur /api/v1), sans droit élargi. Les autres types de compte reçoivent 403, la clé
-    // clients:read aussi, sans rien écrire. Aucun journal des clients n'existe (N3, déclaré) : aucun n'est attendu ici.
-    test('désactivation (DELETE) et réactivation (PUT actif) d’un client : admises pour l’administration, le directeur, l’assistante technique et une clé clients:write, relues en base et dans les listes ; refusées (403, rien d’écrit) aux autres types de compte et à une clé clients:read', async () => {
+    // technique), sans droit élargi. Les autres types de compte reçoivent 403, la clé clients:read aussi, sans rien écrire.
+    // Depuis le lot « Journal des clients » (réponse 3 de Nelson du 05-12-2026 ; C2 de son contrôle, option (a), choix par
+    // défaut, à confirmer), une clé clients:write ne désactive ni ne réactive une fiche : 403, sans rien écrire. Le journal
+    // lui-même est prouvé par journal-clients.test.mjs.
+    test('désactivation (DELETE) et réactivation (PUT actif) d’un client : admises pour l’administration, le directeur et l’assistante technique, relues en base et dans les listes ; refusées (403, rien d’écrit) aux autres types de compte, à une clé clients:read et, depuis le journal des clients, à une clé clients:write', async () => {
       const auth = { Authorization: `Bearer ${session}` };
       const suffixe = `${Date.now()}${randomInt(1000, 10000)}`;
       const compte = async (role) => {
@@ -638,12 +645,13 @@ if (!TEST_DATABASE_URL) {
       };
       const admis = [
         ['administration (secours)', '/api', auth], ['administrateur', '/api', await compte('ADMIN')], ['directeur', '/api', await compte('DIRECTEUR')],
-        ['assistante technique', '/api', await compte('ASSISTANTE_TECHNIQUE')], ['clé clients:write', '/api/v1', await cle(['clients:write'])],
+        ['assistante technique', '/api', await compte('ASSISTANTE_TECHNIQUE')],
       ];
       const REFUS_GESTION = { error: 'Accès réservé à l’administration et à l’assistante technique.' };
       const refuses = [];
       for (const role of ['CONDUCTEUR_TRAVAUX', 'RESPONSABLE', 'COMMERCIAL', 'ASSISTANTE_COMMERCIALE', 'DIRECTEUR_COMMERCIAL', 'COMPTABLE', 'TECHNICIEN']) refuses.push([role, '/api', await compte(role), REFUS_GESTION]);
       refuses.push(['clé clients:read', '/api/v1', await cle(['clients:read']), { error: 'Scope requis : clients:write' }]);
+      refuses.push(['clé clients:write', '/api/v1', await cle(['clients:write']), { error: 'Une clé d’intégration ne désactive ni ne réactive une fiche client : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session.' }]);
       const raisonSociale = `TEST 747 client réactivable ${suffixe}`;
       const client = await prisma.client.create({ data: { raisonSociale } });
       const etat = async () => JSON.stringify(await prisma.client.findUniqueOrThrow({ where: { id: client.id } }));

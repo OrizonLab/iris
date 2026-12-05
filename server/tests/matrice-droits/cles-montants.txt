@@ -105,8 +105,8 @@ CLE clients:read | POST /api/v1/devis/:id/revisions | devis-signe-temps-passe | 
 CLE clients:write | DELETE /api/v1/catalogue/:family/:id | main-oeuvre-catalogue | défaut | 403 « Scope requis : catalogue:write » inchangé ; aucune entrée ; montants inchangés en base
 CLE clients:write | DELETE /api/v1/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Scope requis : catalogue:write » inchangé ; aucune entrée ; montants inchangés en base
 CLE clients:write | DELETE /api/v1/catalogue/:family/:id | prestation-prix-achat | défaut | 403 « Scope requis : catalogue:write » inchangé ; aucune entrée ; montants inchangés en base
-CLE clients:write | DELETE /api/v1/clients/:id | client-actif | défaut | 200 écrit (Client) ; aucune entrée ; montants inchangés en base
-CLE clients:write | DELETE /api/v1/clients/:id | client-desactive | défaut | 200 écrit (Client) ; aucune entrée ; montants inchangés en base
+CLE clients:write | DELETE /api/v1/clients/:id | client-actif | défaut | 403 « Une clé d’intégration ne désactive ni ne réactive une fiche client : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session. » inchangé ; aucune entrée ; montants inchangés en base
+CLE clients:write | DELETE /api/v1/clients/:id | client-desactive | défaut | 403 « Une clé d’intégration ne désactive ni ne réactive une fiche client : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session. » inchangé ; aucune entrée ; montants inchangés en base
 CLE clients:write | POST /api/v1/clients | — | défaut, corps raison sociale | 201 écrit (Client) ; aucune entrée ; montants inchangés en base
 CLE clients:write | POST /api/v1/clients/:clientId/contacts | client-actif | défaut, corps nom du contact | 201 écrit (ClientContact) ; aucune entrée ; montants inchangés en base
 CLE clients:write | POST /api/v1/clients/:clientId/contacts | client-desactive | défaut, corps nom du contact | 201 écrit (ClientContact) ; aucune entrée ; montants inchangés en base
