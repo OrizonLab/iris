@@ -65,9 +65,9 @@ async function preparerFacturation(request: APIRequestContext, token: string) {
 }
 
 // Lot 6a-2 bis : un devis ne se signe et une facture ne s'émet que pour un client identifié
-// (raison sociale, adresse de facturation et SIREN, ou nom complet et adresse d'un particulier « pas
-// de SIRET »). Le SIREN d'un client de parcours, unique en base, est tiré au hasard : un tirage déjà
-// pris sur une base conservée (409) est retenté.
+// (raison sociale, adresse de facturation et SIREN, ou nom complet et adresse d'un client de type
+// « Particulier », lot FE-1c). Le SIREN d'un client de parcours, unique en base, est tiré au hasard :
+// un tirage déjà pris sur une base conservée (409) est retenté.
 export const sirenAuHasard = () => String(randomInt(100_000_000, 1_000_000_000));
 export async function creerClientAvecSiren(request: APIRequestContext, headersRequete: Record<string, string>, data: Record<string, unknown>) {
   for (let essai = 1; ; essai += 1) {

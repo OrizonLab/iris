@@ -43,7 +43,7 @@ GET /api/factures/:id/journal requireAuth#a7a161b93d66 > requireGestionFactures#
 GET /api/factures/:id/reglements requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#db9a946a3736
 GET /api/factures/:id/tracabilite requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#6a5816466451
 POST /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5e0e47000d2c
-GET /api/facturation/prete-a-facturer requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#6e1cc0b14770
+GET /api/facturation/prete-a-facturer requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#416c7bc0da1e
 GET /api/comptabilite requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#13e90d7b003f
 POST /api/comptabilite/comptes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#6b69dfe1117a
 PATCH /api/comptabilite/comptes/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#62c34363c7c5
@@ -197,8 +197,8 @@ POST /api/clients requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 
 POST /api/v1/clients <anonymous>{scope="clients:write"}#4aeb6d464b38 > creerClient#5aada8a95b61
 GET /api/clients/:id requireAuth#a7a161b93d66 > <anonymous>{permission="clients:read"}#c4dc4769916b > lireClient#0dfd25537b4b
 GET /api/v1/clients/:id <anonymous>{scope="clients:read"}#4aeb6d464b38 > lireClient#0dfd25537b4b
-PUT /api/clients/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierClient#f6db578044eb
-PUT /api/v1/clients/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierClient#f6db578044eb
+PUT /api/clients/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierClient#854ebfe6e93a
+PUT /api/v1/clients/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierClient#854ebfe6e93a
 DELETE /api/clients/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > desactiverClient#dba4d0646b1c
 DELETE /api/v1/clients/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > desactiverClient#dba4d0646b1c
 POST /api/clients/:clientId/contacts requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > creerContact#070a421966bd
@@ -207,8 +207,8 @@ PUT /api/clients/:clientId/contacts/:id requireAuth#a7a161b93d66 > requireGestio
 PUT /api/v1/clients/:clientId/contacts/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierContact#f09d0d8e78a6
 POST /api/clients/:clientId/sites requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > creerSite#001d9cf44729
 POST /api/v1/clients/:clientId/sites <anonymous>{scope="clients:write"}#4aeb6d464b38 > creerSite#001d9cf44729
-PUT /api/clients/:clientId/sites/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierSite#bb86b0fac2d0
-PUT /api/v1/clients/:clientId/sites/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierSite#bb86b0fac2d0
+PUT /api/clients/:clientId/sites/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierSite#cafc5259832f
+PUT /api/v1/clients/:clientId/sites/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierSite#cafc5259832f
 GET /api/clients/:clientId/equipements requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > listerEquipementsClient#b0102c9f5eb5
 GET /api/v1/clients/:clientId/equipements <anonymous>{scope="equipements:read"}#4aeb6d464b38 > listerEquipementsClient#b0102c9f5eb5
 POST /api/clients/:clientId/equipements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > creerEquipementClient#d4c7652c1f59

@@ -1,3 +1,6 @@
+import type { PrismaClient } from '@prisma/client';
+import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
+
 // --- Identité fiscale de la société dans « Prêt à facturer » (lot FE-1a) ---
 // Données de la société que la fiche FE-1 (docs/FACTURATION-ELECTRONIQUE-CIBLE.md, « Paramètres ») veut saisies, sans
 // valeur par défaut, avant l'activation du connecteur de facturation électronique (FE-4). Jusque-là, Iris se comporte
@@ -58,4 +61,40 @@ export function controleIdentiteFiscale(societe: IdentiteFiscaleLue | null | und
       : `À renseigner avant l’activation de la facturation électronique, sans bloquer l’émission : ${manquants.join(', ')}. Le régime de TVA, dont la liste de valeurs reste à décider, n’est pas encore demandé.`,
     route: '/societe',
   };
+}
+
+// --- Identité des clients dans « Prêt à facturer » (lot FE-1c) ---
+// Contrôle `IDENTITE_CLIENTS`, toujours non bloquant (section 13, choix par défaut 3 ; choix par défaut 17 du cadrage, à
+// confirmer) : il compte les clients actifs auxquels manque une donnée de la fiche FE-1, sans rien exiger à l'émission.
+//   - sans SIREN, selon la règle d'émission en vigueur (question Q1 sans réponse : tout type sauf « Particulier ») ; leur
+//     facture est d'ailleurs refusée à l'émission (documents/identiteClient.ts) ;
+//   - de type « B2B France » sans adresse électronique de facturation (EX-14, BR-FR-12).
+// Aucune autre donnée n'est attendue par type (question Q4) : ni la TVA d'un client B2B UE, ni l'adresse d'une entité
+// publique.
+export type ComptesIdentiteClients = { sansSiren: number; b2bFranceSansAdresseFacturation: number };
+
+export function controleIdentiteClientsDepuisComptes({ sansSiren, b2bFranceSansAdresseFacturation }: ComptesIdentiteClients) {
+  const pret = sansSiren === 0 && b2bFranceSansAdresseFacturation === 0;
+  const manques = [
+    sansSiren ? `${sansSiren} client(s) actif(s) sans SIREN, hors particuliers (l’émission de leurs factures est refusée tant que le SIREN manque)` : null,
+    b2bFranceSansAdresseFacturation ? `${b2bFranceSansAdresseFacturation} client(s) actif(s) « B2B France » sans adresse électronique de facturation` : null,
+  ].filter(Boolean);
+  return {
+    cle: 'IDENTITE_CLIENTS',
+    bloquant: false,
+    pret,
+    libelle: 'Identité des clients (facturation électronique)',
+    detail: pret
+      ? 'Les clients actifs portent un SIREN (hors particuliers), et les clients « B2B France » une adresse électronique de facturation.'
+      : `À compléter sur la fiche client avant l’activation de la facturation électronique : ${manques.join(' ; ')}.`,
+    route: '/clients',
+  };
+}
+
+export async function controleIdentiteClients(db: Pick<PrismaClient, 'client'>) {
+  const [sansSiren, b2bFranceSansAdresseFacturation] = await Promise.all([
+    db.client.count({ where: { actif: true, typeClient: { not: TYPE_CLIENT_PARTICULIER }, OR: [{ siren: null }, { siren: '' }] } }),
+    db.client.count({ where: { actif: true, typeClient: 'B2B_FRANCE', OR: [{ adresseFacturationElectronique: null }, { adresseFacturationElectronique: '' }] } }),
+  ]);
+  return controleIdentiteClientsDepuisComptes({ sansSiren, b2bFranceSansAdresseFacturation });
 }

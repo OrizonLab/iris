@@ -28,27 +28,27 @@ AC | GET /api/chantiers/:id | chantier-ac | rentabiliteDirecteurs=non | montants
 AC | GET /api/chantiers/:id | chantier-ac | rentabiliteHierarchie=non | montants | budgetGlobalVendu=null, budgetMaterielVendu=présent, budgetMainOeuvreVendu=présent, coutMaterielPrevu=null, metrics.materielReel=présent, metrics.pctMateriel=présent, metrics.moReel=null, metrics.totalDepenses=null, metrics.pctMainOeuvre=null, metrics.coutsSuites.coutMainOeuvre=null, metrics.coutsSuites.materiel=présent, metrics.coutsInterventionDevis.coutMainOeuvre=null, metrics.coutsInterventionDevis.materiel=présent, metrics.margeBrute=null, metrics.margeCommerciale=null, metrics.margePct=null, metrics.margeEstimee=null, metrics.margeEstimeePct=null, metrics.estimation=null, facturation=absent, metrics.alertes=SANS_SAISIE
 AC | GET /api/chantiers/:id/journal-saisies | chantier-ac | défaut | éléments [] | (aucun)
 AC | GET /api/clients | actif=false | défaut | clés . | clients
-AC | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AC | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AC | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AC | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AC | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AC | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 AC | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 AC | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 AC | GET /api/clients | — | défaut | clés . | clients
-AC | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AC | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AC | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AC | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AC | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AC | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 AC | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 AC | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-AC | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AC | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AC | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AC | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AC | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AC | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 AC | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-AC | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AC | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AC | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AC | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AC | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AC | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 AC | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 AC | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -61,7 +61,7 @@ AC | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu 
 AC | GET /api/conducteurs | — | défaut | clés [] | id, name
 AC | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
 AC | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-AC | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+AC | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 AC | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 AC | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 AC | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -570,38 +570,38 @@ AD | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | monta
 AD | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | montants HEURE CREATION heure-chantier-termine | apres.tauxHoraireApplique=présent
 AD | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | éléments [] | ACHAT CREATION achat-chantier-termine, CHANTIER CHANGEMENT_STATUT chantier-termine, HEURE CREATION heure-chantier-termine
 AD | GET /api/clients | actif=false | défaut | clés . | clients
-AD | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 AD | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 AD | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 AD | GET /api/clients | — | défaut | clés . | clients
-AD | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 AD | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 AD | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
 AD | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 AD | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-AD | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD | GET /api/clients/:clientId/equipements | client-actif | défaut | montants equipement-client-actif | catalogueEquipement.prixAchatHt=présent
 AD | GET /api/clients/:clientId/equipements | client-actif | défaut | éléments [] | equipement-client-actif
 AD | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 AD | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-AD | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD | GET /api/clients/:clientId/equipements | client-desactive | défaut | montants equipement-client-desactive | catalogueEquipement.prixAchatHt=présent
 AD | GET /api/clients/:clientId/equipements | client-desactive | défaut | éléments [] | equipement-client-desactive
 AD | GET /api/clients/:clientId/equipements | inexistant | défaut | éléments [] | (aucun)
-AD | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 AD | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-AD | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 AD | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 AD | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -661,7 +661,7 @@ AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AD | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-AD | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+AD | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 AD | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 AD | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixAchatUnitaireHt, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 AD | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -1705,38 +1705,38 @@ AD-COM | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | m
 AD-COM | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | montants HEURE CREATION heure-chantier-termine | apres.tauxHoraireApplique=présent
 AD-COM | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | éléments [] | ACHAT CREATION achat-chantier-termine, CHANTIER CHANGEMENT_STATUT chantier-termine, HEURE CREATION heure-chantier-termine
 AD-COM | GET /api/clients | actif=false | défaut | clés . | clients
-AD-COM | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD-COM | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD-COM | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD-COM | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD-COM | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD-COM | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 AD-COM | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 AD-COM | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 AD-COM | GET /api/clients | — | défaut | clés . | clients
-AD-COM | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD-COM | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD-COM | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD-COM | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD-COM | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD-COM | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 AD-COM | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 AD-COM | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
 AD-COM | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 AD-COM | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-AD-COM | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD-COM | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD-COM | GET /api/clients/:clientId/equipements | client-actif | défaut | montants equipement-client-actif | catalogueEquipement.prixAchatHt=présent
 AD-COM | GET /api/clients/:clientId/equipements | client-actif | défaut | éléments [] | equipement-client-actif
 AD-COM | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 AD-COM | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-AD-COM | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD-COM | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD-COM | GET /api/clients/:clientId/equipements | client-desactive | défaut | montants equipement-client-desactive | catalogueEquipement.prixAchatHt=présent
 AD-COM | GET /api/clients/:clientId/equipements | client-desactive | défaut | éléments [] | equipement-client-desactive
 AD-COM | GET /api/clients/:clientId/equipements | inexistant | défaut | éléments [] | (aucun)
-AD-COM | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD-COM | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD-COM | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD-COM | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD-COM | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD-COM | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 AD-COM | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-AD-COM | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AD-COM | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AD-COM | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AD-COM | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AD-COM | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AD-COM | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 AD-COM | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 AD-COM | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -1796,7 +1796,7 @@ AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-ac
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AD-COM | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-AD-COM | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+AD-COM | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 AD-COM | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 AD-COM | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixAchatUnitaireHt, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 AD-COM | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -2765,38 +2765,38 @@ AT | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | monta
 AT | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | montants HEURE CREATION heure-chantier-termine | apres.tauxHoraireApplique=absent
 AT | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | éléments [] | ACHAT CREATION achat-chantier-termine, CHANTIER CHANGEMENT_STATUT chantier-termine, HEURE CREATION heure-chantier-termine
 AT | GET /api/clients | actif=false | défaut | clés . | clients
-AT | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AT | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AT | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AT | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AT | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AT | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 AT | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 AT | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 AT | GET /api/clients | — | défaut | clés . | clients
-AT | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AT | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AT | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AT | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AT | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AT | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 AT | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 AT | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
 AT | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 AT | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-AT | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AT | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AT | GET /api/clients/:clientId/equipements | client-actif | défaut | montants equipement-client-actif | catalogueEquipement.prixAchatHt=présent
 AT | GET /api/clients/:clientId/equipements | client-actif | défaut | éléments [] | equipement-client-actif
 AT | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 AT | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-AT | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AT | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AT | GET /api/clients/:clientId/equipements | client-desactive | défaut | montants equipement-client-desactive | catalogueEquipement.prixAchatHt=présent
 AT | GET /api/clients/:clientId/equipements | client-desactive | défaut | éléments [] | equipement-client-desactive
 AT | GET /api/clients/:clientId/equipements | inexistant | défaut | éléments [] | (aucun)
-AT | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AT | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AT | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AT | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AT | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AT | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 AT | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-AT | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+AT | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 AT | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-AT | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+AT | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 AT | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 AT | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 AT | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -2843,7 +2843,7 @@ AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AT | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-AT | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+AT | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 AT | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 AT | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixAchatUnitaireHt, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 AT | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -3427,57 +3427,57 @@ CLE chantiers:read+finances:read | GET /api/v1/heures | — | défaut | montants
 CLE chantiers:read+finances:read | GET /api/v1/heures | — | défaut | montants heure-chantier-termine | tauxHoraireApplique=présent, intervenant.tauxHoraireCharge=présent
 CLE chantiers:read+finances:read | GET /api/v1/heures | — | défaut | éléments [] | heure-chantier-autre, heure-chantier-ct, heure-chantier-ct-branche-resp, heure-chantier-tech-branche-resp, heure-chantier-termine
 CLE clients:read | GET /api/v1/clients | actif=false | défaut | clés . | clients
-CLE clients:read | GET /api/v1/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read | GET /api/v1/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read | GET /api/v1/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read | GET /api/v1/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read | GET /api/v1/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read | GET /api/v1/clients | actif=false | défaut | éléments .clients[] | client-desactive
 CLE clients:read | GET /api/v1/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 CLE clients:read | GET /api/v1/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 CLE clients:read | GET /api/v1/clients | — | défaut | clés . | clients
-CLE clients:read | GET /api/v1/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read | GET /api/v1/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read | GET /api/v1/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read | GET /api/v1/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read | GET /api/v1/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read | GET /api/v1/clients | — | défaut | éléments .clients[] | client-actif
 CLE clients:read | GET /api/v1/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 CLE clients:read | GET /api/v1/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-CLE clients:read | GET /api/v1/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read | GET /api/v1/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read | GET /api/v1/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read | GET /api/v1/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read | GET /api/v1/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read | GET /api/v1/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 CLE clients:read | GET /api/v1/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-CLE clients:read | GET /api/v1/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read | GET /api/v1/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read | GET /api/v1/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read | GET /api/v1/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read | GET /api/v1/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read | GET /api/v1/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 CLE clients:read | GET /api/v1/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | clés . | clients
-CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | éléments .clients[] | client-desactive
 CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 CLE clients:read+finances:read | GET /api/v1/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | clés . | clients
-CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | éléments .clients[] | client-actif
 CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 CLE clients:read+finances:read | GET /api/v1/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-CLE clients:read+finances:read | GET /api/v1/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read+finances:read | GET /api/v1/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read+finances:read | GET /api/v1/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read+finances:read | GET /api/v1/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read+finances:read | GET /api/v1/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read+finances:read | GET /api/v1/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 CLE clients:read+finances:read | GET /api/v1/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-CLE clients:read+finances:read | GET /api/v1/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CLE clients:read+finances:read | GET /api/v1/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CLE clients:read+finances:read | GET /api/v1/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CLE clients:read+finances:read | GET /api/v1/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE clients:read+finances:read | GET /api/v1/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE clients:read+finances:read | GET /api/v1/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 CLE clients:read+finances:read | GET /api/v1/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 CLE company:read | GET /api/v1/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, pays, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 CLE company:read+finances:read | GET /api/v1/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, pays, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 CLE devis:read | GET /api/v1/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-CLE devis:read | GET /api/v1/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+CLE devis:read | GET /api/v1/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 CLE devis:read | GET /api/v1/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 CLE devis:read | GET /api/v1/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 CLE devis:read | GET /api/v1/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -3503,7 +3503,7 @@ CLE devis:read | GET /api/v1/devis | — | défaut | éléments [] | devis-broui
 CLE devis:read | GET /api/v1/devis | — | défaut | éléments [].conversions[] | CHANTIER chantier-ac, CHANTIER chantier-ad, CHANTIER chantier-annule, CHANTIER chantier-autre, CHANTIER chantier-com, CHANTIER chantier-com-titulaire, CHANTIER chantier-cpt, CHANTIER chantier-ct, CHANTIER chantier-ct-branche-resp, CHANTIER chantier-dc, CHANTIER chantier-dir, CHANTIER chantier-resp, CHANTIER chantier-tech-branche-resp, CHANTIER chantier-termine, INTERVENTION intervention-issue-devis
 CLE devis:read | GET /api/v1/devis | — | défaut | éléments [].lignes[] | « TEST Fourniture avec prix d’achat », « TEST Ligne TEST Devis brouillon matrice », « TEST Ligne TEST Devis de chantier-ac », « TEST Ligne TEST Devis de chantier-ad », « TEST Ligne TEST Devis de chantier-annule », « TEST Ligne TEST Devis de chantier-autre », « TEST Ligne TEST Devis de chantier-com », « TEST Ligne TEST Devis de chantier-com-titulaire », « TEST Ligne TEST Devis de chantier-cpt », « TEST Ligne TEST Devis de chantier-ct », « TEST Ligne TEST Devis de chantier-ct-branche-resp », « TEST Ligne TEST Devis de chantier-dc », « TEST Ligne TEST Devis de chantier-dir », « TEST Ligne TEST Devis de chantier-resp », « TEST Ligne TEST Devis de chantier-tech-branche-resp », « TEST Ligne TEST Devis de chantier-termine », « TEST Ligne TEST Devis signé matrice », « TEST Ligne de l’intervention »
 CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixAchatUnitaireHt, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -3530,23 +3530,23 @@ CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | éléments []
 CLE devis:read+finances:read | GET /api/v1/devis | — | défaut | éléments [].lignes[] | « TEST Fourniture avec prix d’achat », « TEST Ligne TEST Devis brouillon matrice », « TEST Ligne TEST Devis de chantier-ac », « TEST Ligne TEST Devis de chantier-ad », « TEST Ligne TEST Devis de chantier-annule », « TEST Ligne TEST Devis de chantier-autre », « TEST Ligne TEST Devis de chantier-com », « TEST Ligne TEST Devis de chantier-com-titulaire », « TEST Ligne TEST Devis de chantier-cpt », « TEST Ligne TEST Devis de chantier-ct », « TEST Ligne TEST Devis de chantier-ct-branche-resp », « TEST Ligne TEST Devis de chantier-dc », « TEST Ligne TEST Devis de chantier-dir », « TEST Ligne TEST Devis de chantier-resp », « TEST Ligne TEST Devis de chantier-tech-branche-resp », « TEST Ligne TEST Devis de chantier-termine », « TEST Ligne TEST Devis signé matrice », « TEST Ligne de l’intervention »
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixVenteHt, reference, tauxTva, updatedAt
-CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | montants equipement-client-actif | catalogueEquipement.prixAchatHt=absent
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | éléments [] | equipement-client-actif
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixVenteHt, reference, tauxTva, updatedAt
-CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | montants equipement-client-desactive | catalogueEquipement.prixAchatHt=absent
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | éléments [] | equipement-client-desactive
 CLE equipements:read | GET /api/v1/clients/:clientId/equipements | inexistant | défaut | éléments [] | (aucun)
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | montants equipement-client-actif | catalogueEquipement.prixAchatHt=présent
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-actif | défaut | éléments [] | equipement-client-actif
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | montants equipement-client-desactive | catalogueEquipement.prixAchatHt=présent
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | client-desactive | défaut | éléments [] | equipement-client-desactive
 CLE equipements:read+finances:read | GET /api/v1/clients/:clientId/equipements | inexistant | défaut | éléments [] | (aucun)
@@ -3595,27 +3595,27 @@ COM | GET /api/chantiers/:id | chantier-com-titulaire | rentabiliteDirecteurs=no
 COM | GET /api/chantiers/:id | chantier-com-titulaire | rentabiliteHierarchie=non | montants | budgetGlobalVendu=null, budgetMaterielVendu=présent, budgetMainOeuvreVendu=présent, coutMaterielPrevu=null, metrics.materielReel=présent, metrics.pctMateriel=présent, metrics.moReel=null, metrics.totalDepenses=null, metrics.pctMainOeuvre=null, metrics.coutsSuites.coutMainOeuvre=null, metrics.coutsSuites.materiel=présent, metrics.coutsInterventionDevis.coutMainOeuvre=null, metrics.coutsInterventionDevis.materiel=présent, metrics.margeBrute=null, metrics.margeCommerciale=null, metrics.margePct=null, metrics.margeEstimee=null, metrics.margeEstimeePct=null, metrics.estimation=null, facturation=absent, metrics.alertes=SANS_SAISIE
 COM | GET /api/chantiers/:id/journal-saisies | chantier-com | défaut | éléments [] | (aucun)
 COM | GET /api/clients | actif=false | défaut | clés . | clients
-COM | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+COM | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 COM | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-COM | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+COM | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 COM | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 COM | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 COM | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 COM | GET /api/clients | — | défaut | clés . | clients
-COM | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+COM | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 COM | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-COM | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+COM | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 COM | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 COM | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 COM | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-COM | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+COM | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 COM | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-COM | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+COM | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 COM | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 COM | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-COM | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+COM | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 COM | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-COM | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+COM | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 COM | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 COM | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 COM | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -3628,7 +3628,7 @@ COM | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu
 COM | GET /api/conducteurs | — | défaut | clés [] | id, name
 COM | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
 COM | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-COM | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+COM | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 COM | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 COM | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 COM | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -3726,27 +3726,27 @@ CPT | GET /api/chantiers/:id | chantier-cpt | rentabiliteDirecteurs=non | montan
 CPT | GET /api/chantiers/:id | chantier-cpt | rentabiliteHierarchie=non | montants | budgetGlobalVendu=null, budgetMaterielVendu=présent, budgetMainOeuvreVendu=présent, coutMaterielPrevu=null, metrics.materielReel=présent, metrics.pctMateriel=présent, metrics.moReel=null, metrics.totalDepenses=null, metrics.pctMainOeuvre=null, metrics.coutsSuites.coutMainOeuvre=null, metrics.coutsSuites.materiel=présent, metrics.coutsInterventionDevis.coutMainOeuvre=null, metrics.coutsInterventionDevis.materiel=présent, metrics.margeBrute=null, metrics.margeCommerciale=null, metrics.margePct=null, metrics.margeEstimee=null, metrics.margeEstimeePct=null, metrics.estimation=null, facturation=absent, metrics.alertes=SANS_SAISIE
 CPT | GET /api/chantiers/:id/journal-saisies | chantier-cpt | défaut | éléments [] | (aucun)
 CPT | GET /api/clients | actif=false | défaut | clés . | clients
-CPT | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 CPT | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 CPT | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 CPT | GET /api/clients | — | défaut | clés . | clients
-CPT | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 CPT | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 CPT | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-CPT | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 CPT | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-CPT | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 CPT | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 CPT | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -3759,7 +3759,7 @@ CPT | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu
 CPT | GET /api/conducteurs | — | défaut | clés [] | id, name
 CPT | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
 CPT | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-CPT | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+CPT | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 CPT | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 CPT | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 CPT | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -3829,27 +3829,27 @@ CPT-FINANCE | GET /api/categories | — | défaut | clés [] | description, id, 
 CPT-FINANCE | GET /api/categories | — | défaut | éléments [] | categorie
 CPT-FINANCE | GET /api/chantiers | — | défaut | éléments [] | (aucun)
 CPT-FINANCE | GET /api/clients | actif=false | défaut | clés . | clients
-CPT-FINANCE | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT-FINANCE | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT-FINANCE | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT-FINANCE | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT-FINANCE | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT-FINANCE | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 CPT-FINANCE | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 CPT-FINANCE | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 CPT-FINANCE | GET /api/clients | — | défaut | clés . | clients
-CPT-FINANCE | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT-FINANCE | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT-FINANCE | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT-FINANCE | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT-FINANCE | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT-FINANCE | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 CPT-FINANCE | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 CPT-FINANCE | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-CPT-FINANCE | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT-FINANCE | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT-FINANCE | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT-FINANCE | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT-FINANCE | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT-FINANCE | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 CPT-FINANCE | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-CPT-FINANCE | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CPT-FINANCE | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CPT-FINANCE | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CPT-FINANCE | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CPT-FINANCE | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CPT-FINANCE | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 CPT-FINANCE | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 CPT-FINANCE | GET /api/clients/:id/chantiers | client-actif | défaut | éléments [] | (aucun)
@@ -3861,7 +3861,7 @@ CPT-FINANCE | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg,
 CPT-FINANCE | GET /api/conducteurs | — | défaut | clés [] | id, name
 CPT-FINANCE | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
 CPT-FINANCE | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-CPT-FINANCE | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+CPT-FINANCE | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 CPT-FINANCE | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 CPT-FINANCE | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 CPT-FINANCE | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -4037,27 +4037,27 @@ CT | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | monta
 CT | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | montants HEURE CREATION heure-chantier-termine | apres.tauxHoraireApplique=absent
 CT | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | éléments [] | ACHAT CREATION achat-chantier-termine, CHANTIER CHANGEMENT_STATUT chantier-termine, HEURE CREATION heure-chantier-termine
 CT | GET /api/clients | actif=false | défaut | clés . | clients
-CT | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 CT | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 CT | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 CT | GET /api/clients | — | défaut | clés . | clients
-CT | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 CT | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 CT | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-CT | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 CT | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-CT | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 CT | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 CT | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -4230,27 +4230,27 @@ CT-N1 | GET /api/categories | — | défaut | clés [] | description, id, nom
 CT-N1 | GET /api/categories | — | défaut | éléments [] | categorie
 CT-N1 | GET /api/chantiers | — | défaut | éléments [] | (aucun)
 CT-N1 | GET /api/clients | actif=false | défaut | clés . | clients
-CT-N1 | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT-N1 | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT-N1 | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT-N1 | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT-N1 | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT-N1 | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 CT-N1 | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 CT-N1 | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 CT-N1 | GET /api/clients | — | défaut | clés . | clients
-CT-N1 | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT-N1 | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT-N1 | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT-N1 | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT-N1 | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT-N1 | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 CT-N1 | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 CT-N1 | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-CT-N1 | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT-N1 | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT-N1 | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT-N1 | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT-N1 | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT-N1 | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 CT-N1 | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-CT-N1 | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+CT-N1 | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 CT-N1 | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-CT-N1 | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+CT-N1 | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 CT-N1 | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 CT-N1 | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 CT-N1 | GET /api/clients/:id/chantiers | client-actif | défaut | éléments [] | (aucun)
@@ -4329,27 +4329,27 @@ DC | GET /api/chantiers/:id | chantier-dc | rentabiliteDirecteurs=non | montants
 DC | GET /api/chantiers/:id | chantier-dc | rentabiliteHierarchie=non | montants | budgetGlobalVendu=null, budgetMaterielVendu=présent, budgetMainOeuvreVendu=présent, coutMaterielPrevu=null, metrics.materielReel=présent, metrics.pctMateriel=présent, metrics.moReel=null, metrics.totalDepenses=null, metrics.pctMainOeuvre=null, metrics.coutsSuites.coutMainOeuvre=null, metrics.coutsSuites.materiel=présent, metrics.coutsInterventionDevis.coutMainOeuvre=null, metrics.coutsInterventionDevis.materiel=présent, metrics.margeBrute=null, metrics.margeCommerciale=null, metrics.margePct=null, metrics.margeEstimee=null, metrics.margeEstimeePct=null, metrics.estimation=null, facturation=absent, metrics.alertes=SANS_SAISIE
 DC | GET /api/chantiers/:id/journal-saisies | chantier-dc | défaut | éléments [] | (aucun)
 DC | GET /api/clients | actif=false | défaut | clés . | clients
-DC | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DC | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DC | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DC | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DC | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DC | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 DC | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 DC | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 DC | GET /api/clients | — | défaut | clés . | clients
-DC | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DC | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DC | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DC | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DC | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DC | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 DC | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 DC | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-DC | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DC | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DC | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DC | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DC | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DC | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 DC | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-DC | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DC | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DC | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DC | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DC | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DC | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 DC | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 DC | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -4362,7 +4362,7 @@ DC | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu 
 DC | GET /api/conducteurs | — | défaut | clés [] | id, name
 DC | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
 DC | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-DC | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+DC | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 DC | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 DC | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 DC | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -4885,38 +4885,38 @@ DIR | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | mont
 DIR | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | montants HEURE CREATION heure-chantier-termine | apres.tauxHoraireApplique=présent
 DIR | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | éléments [] | ACHAT CREATION achat-chantier-termine, CHANTIER CHANGEMENT_STATUT chantier-termine, HEURE CREATION heure-chantier-termine
 DIR | GET /api/clients | actif=false | défaut | clés . | clients
-DIR | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DIR | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DIR | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DIR | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DIR | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DIR | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 DIR | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 DIR | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 DIR | GET /api/clients | — | défaut | clés . | clients
-DIR | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DIR | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DIR | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DIR | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DIR | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DIR | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 DIR | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 DIR | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
 DIR | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 DIR | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-DIR | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DIR | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DIR | GET /api/clients/:clientId/equipements | client-actif | défaut | montants equipement-client-actif | catalogueEquipement.prixAchatHt=présent
 DIR | GET /api/clients/:clientId/equipements | client-actif | défaut | éléments [] | equipement-client-actif
 DIR | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 DIR | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-DIR | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DIR | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DIR | GET /api/clients/:clientId/equipements | client-desactive | défaut | montants equipement-client-desactive | catalogueEquipement.prixAchatHt=présent
 DIR | GET /api/clients/:clientId/equipements | client-desactive | défaut | éléments [] | equipement-client-desactive
 DIR | GET /api/clients/:clientId/equipements | inexistant | défaut | éléments [] | (aucun)
-DIR | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DIR | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DIR | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DIR | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DIR | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DIR | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 DIR | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-DIR | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+DIR | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 DIR | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-DIR | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+DIR | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 DIR | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 DIR | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 DIR | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -4976,7 +4976,7 @@ DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 DIR | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-DIR | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+DIR | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 DIR | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 DIR | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixAchatUnitaireHt, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 DIR | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -6313,38 +6313,38 @@ SA | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | monta
 SA | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | montants HEURE CREATION heure-chantier-termine | apres.tauxHoraireApplique=présent
 SA | GET /api/chantiers/:id/journal-saisies | chantier-termine | défaut | éléments [] | ACHAT CREATION achat-chantier-termine, CHANTIER CHANGEMENT_STATUT chantier-termine, HEURE CREATION heure-chantier-termine
 SA | GET /api/clients | actif=false | défaut | clés . | clients
-SA | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+SA | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 SA | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-SA | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+SA | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 SA | GET /api/clients | actif=false | défaut | éléments .clients[] | client-desactive
 SA | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-desactive
 SA | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-desactive
 SA | GET /api/clients | — | défaut | clés . | clients
-SA | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+SA | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 SA | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-SA | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+SA | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 SA | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 SA | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 SA | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
 SA | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 SA | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-SA | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+SA | GET /api/clients/:clientId/equipements | client-actif | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 SA | GET /api/clients/:clientId/equipements | client-actif | défaut | montants equipement-client-actif | catalogueEquipement.prixAchatHt=présent
 SA | GET /api/clients/:clientId/equipements | client-actif | défaut | éléments [] | equipement-client-actif
 SA | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [] | adresseMac, catalogueEquipement, catalogueEquipementId, clientId, clientSite, clientSiteId, createdAt, garantieJusquAu, id, imei, installeLe, notes, numeroSerie, statut, updatedAt
 SA | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].catalogueEquipement | actif, categorieId, createdAt, description, fabricant, id, nom, prixAchatHt, prixVenteHt, reference, tauxTva, updatedAt
-SA | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+SA | GET /api/clients/:clientId/equipements | client-desactive | défaut | clés [].clientSite | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 SA | GET /api/clients/:clientId/equipements | client-desactive | défaut | montants equipement-client-desactive | catalogueEquipement.prixAchatHt=présent
 SA | GET /api/clients/:clientId/equipements | client-desactive | défaut | éléments [] | equipement-client-desactive
 SA | GET /api/clients/:clientId/equipements | inexistant | défaut | éléments [] | (aucun)
-SA | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+SA | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 SA | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-SA | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+SA | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 SA | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 SA | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
-SA | GET /api/clients/:id | client-desactive | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+SA | GET /api/clients/:id | client-desactive | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 SA | GET /api/clients/:id | client-desactive | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-SA | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+SA | GET /api/clients/:id | client-desactive | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 SA | GET /api/clients/:id | client-desactive | défaut | éléments .contacts[] | contact-client-desactive
 SA | GET /api/clients/:id | client-desactive | défaut | éléments .sites[] | site-client-desactive
 SA | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -6404,7 +6404,7 @@ SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 SA | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
-SA | GET /api/devis | — | défaut | clés [].client | actif, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, telephone, tvaIntra, updatedAt
+SA | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 SA | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
 SA | GET /api/devis | — | défaut | clés [].lignes[] | catalogueFamille, catalogueId, designation, devisId, forfaitMainOeuvre, id, minutesPrevuesUnite, nature, ordre, prixAchatUnitaireHt, prixUnitaireHt, quantite, reference, tarifForfait, tarifTempsPasse, tauxTva, tempsPasse, totalHt, totalTtc, unite
 SA | GET /api/devis | — | défaut | clés [].signature | devisId, empreinte, enregistreParId, id, signataire, signeLe
@@ -7053,22 +7053,22 @@ TECH | GET /api/chantiers/:id/journal-saisies | chantier-tech-branche-resp | dé
 TECH | GET /api/chantiers/:id/journal-saisies | chantier-tech-branche-resp | défaut | montants HEURE CREATION heure-chantier-tech-branche-resp | apres.tauxHoraireApplique=absent
 TECH | GET /api/chantiers/:id/journal-saisies | chantier-tech-branche-resp | défaut | éléments [] | ACHAT CREATION achat-chantier-tech-branche-resp, HEURE CREATION heure-chantier-tech-branche-resp
 TECH | GET /api/clients | actif=false | défaut | clés . | clients
-TECH | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+TECH | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 TECH | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-TECH | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+TECH | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 TECH | GET /api/clients | actif=false | défaut | éléments .clients[] | client-actif
 TECH | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-actif
 TECH | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-actif
 TECH | GET /api/clients | — | défaut | clés . | clients
-TECH | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+TECH | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 TECH | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-TECH | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+TECH | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 TECH | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 TECH | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 TECH | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-TECH | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+TECH | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 TECH | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-TECH | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+TECH | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 TECH | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 TECH | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
 TECH | GET /api/clients/:id/chantiers | client-actif | défaut | clés [] | adresse, dateDebut, dateFin, id, nom, statut
@@ -7254,22 +7254,22 @@ TECH-SANS-FICHE | GET /api/categories | — | défaut | clés [] | description, 
 TECH-SANS-FICHE | GET /api/categories | — | défaut | éléments [] | categorie
 TECH-SANS-FICHE | GET /api/chantiers | — | défaut | éléments [] | (aucun)
 TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | clés . | clients
-TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | éléments .clients[] | client-actif
 TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | éléments .clients[].contacts[] | contact-client-actif
 TECH-SANS-FICHE | GET /api/clients | actif=false | défaut | éléments .clients[].sites[] | site-client-actif
 TECH-SANS-FICHE | GET /api/clients | — | défaut | clés . | clients
-TECH-SANS-FICHE | GET /api/clients | — | défaut | clés .clients[] | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+TECH-SANS-FICHE | GET /api/clients | — | défaut | clés .clients[] | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 TECH-SANS-FICHE | GET /api/clients | — | défaut | clés .clients[].contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-TECH-SANS-FICHE | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+TECH-SANS-FICHE | GET /api/clients | — | défaut | clés .clients[].sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 TECH-SANS-FICHE | GET /api/clients | — | défaut | éléments .clients[] | client-actif
 TECH-SANS-FICHE | GET /api/clients | — | défaut | éléments .clients[].contacts[] | contact-client-actif
 TECH-SANS-FICHE | GET /api/clients | — | défaut | éléments .clients[].sites[] | site-client-actif
-TECH-SANS-FICHE | GET /api/clients/:id | client-actif | défaut | clés . | actif, contacts, createdAt, email, id, nomCommercial, raisonSociale, sansSiret, siren, sites, telephone, tvaIntra, updatedAt
+TECH-SANS-FICHE | GET /api/clients/:id | client-actif | défaut | clés . | actif, adresseFacturationElectronique, contacts, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, sites, telephone, tvaIntra, typeClient, updatedAt
 TECH-SANS-FICHE | GET /api/clients/:id | client-actif | défaut | clés .contacts[] | clientId, createdAt, email, estDecisionnaire, estSignataire, fonction, id, nom, prenom, principal, telephone, updatedAt
-TECH-SANS-FICHE | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
+TECH-SANS-FICHE | GET /api/clients/:id | client-actif | défaut | clés .sites[] | adresse, clientId, codePays, codePostal, complementAdresse, createdAt, estSiegeSocial, estSiteFacturation, estSiteIntervention, id, nom, pays, principal, updatedAt, ville
 TECH-SANS-FICHE | GET /api/clients/:id | client-actif | défaut | éléments .contacts[] | contact-client-actif
 TECH-SANS-FICHE | GET /api/clients/:id | client-actif | défaut | éléments .sites[] | site-client-actif
 TECH-SANS-FICHE | GET /api/clients/:id/chantiers | client-actif | défaut | éléments [] | (aucun)

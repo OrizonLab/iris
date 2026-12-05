@@ -56,8 +56,8 @@ if (!TEST_DATABASE_URL) {
     return (await prisma.identiteEmetteur.findUniqueOrThrow({ where: { empreinte: 'TEST-IDENTITE-FIXTURE' }, select: { id: true } })).id;
   };
   // Lot 6a-2 bis : un devis ne se signe et une facture ne s'émet que pour un client identifié :
-  // raison sociale, adresse de facturation et SIREN, ou nom complet et adresse s'il est « pas de
-  // SIRET ». Les clients des tests qui signent ou émettent reçoivent un SIREN libre, tiré au hasard
+  // raison sociale, adresse de facturation et SIREN, ou nom complet et adresse s'il est de type
+  // « Particulier » (lot FE-1c, qui remplace la case « pas de SIRET »). Les clients des tests qui signent ou émettent reçoivent un SIREN libre, tiré au hasard
   // et absent de la base : unique (contrainte @unique), y compris d'une exécution à l'autre sur une
   // base conservée.
   const sirensTires = new Set();
@@ -70,10 +70,10 @@ if (!TEST_DATABASE_URL) {
     }
   };
   // Complète en base l'identité d'un client de fixture : un SIREN libre s'il n'en a pas (et n'est pas
-  // « pas de SIRET »), et un site de facturation complet s'il n'a aucun site.
+  // de type « Particulier »), et un site de facturation complet s'il n'a aucun site.
   const completerIdentiteClient = async (clientId) => {
-    const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { siren: true, sansSiret: true, _count: { select: { sites: true } } } });
-    if (!client.siren && !client.sansSiret) await prisma.client.update({ where: { id: clientId }, data: { siren: await sirenLibre() } });
+    const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, select: { siren: true, typeClient: true, _count: { select: { sites: true } } } });
+    if (!client.siren && client.typeClient !== 'PARTICULIER') await prisma.client.update({ where: { id: clientId }, data: { siren: await sirenLibre() } });
     if (!client._count.sites) await prisma.clientSite.create({ data: { clientId, nom: 'TEST Facturation (identité)', adresse: '1 rue de l’Identité', codePostal: '14000', ville: 'Caen', estSiteFacturation: true } });
   };
   // Lot 3b-3 : terminer une intervention exige un compte rendu, signé par le client ou accompagné
@@ -18399,7 +18399,8 @@ if (!TEST_DATABASE_URL) {
     // marqué facturation, avec son complément d'adresse et son pays.
     test('client : sans site marqué facturation, le site principal, complément et pays compris', async () => {
       const client = await creerClient(`TEST Client site principal ${Date.now()}`, false);
-      const site = await request(app).post(`/api/clients/${client.id}/sites`).set(admin()).send({ nom: 'TEST Siège', adresse: '12 rue Principale', complementAdresse: 'Bâtiment B', codePostal: '1000', ville: 'Bruxelles', pays: 'Belgique', principal: true });
+      // Lot FE-1c : le pays d'un site se choisit par son code ; le serveur en dérive le libellé « Belgique ».
+      const site = await request(app).post(`/api/clients/${client.id}/sites`).set(admin()).send({ nom: 'TEST Siège', adresse: '12 rue Principale', complementAdresse: 'Bâtiment B', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE', principal: true });
       assert.equal(site.status, 201, JSON.stringify(site.body));
       const devis = await creerDevis(client.id, 'TEST Devis site principal');
       const nonSigne = (await texteDevis(devis.id)).texte;
@@ -18952,13 +18953,18 @@ if (!TEST_DATABASE_URL) {
 
   // Lot 6a-2 bis, décisions de Nelson du 23-10-2026 : un devis ne se signe, une facture ne s'émet que
   // pour un client identifié. Professionnel : raison sociale, adresse de facturation et SIREN ;
-  // particulier (case « pas de SIRET ») : nom complet et adresse.
+  // particulier : nom complet et adresse. Depuis le lot FE-1c (cadrage FE-1 v2, « Reprise des tests qui
+  // citent sansSiret » ; Q1 sans réponse, règle actuelle C), le type de client « Particulier » remplace la
+  // case « pas de SIRET » : SIREN exigé pour tout type sauf « Particulier ». Les cas propres aux six types,
+  // au SIRET, à la TVA, à l'adresse électronique de facturation et au code pays sont dans
+  // identite-fiscale-clients.test.mjs.
   describe('Lot 6a-2 bis : identité minimale du client pour signer un devis et émettre une facture', () => {
     let session = '';
     const admin = () => ({ Authorization: `Bearer ${session}` });
     const SOCIETE = { raisonSociale: 'TEST Émetteur 6a-2 bis', siret: '55555555500055', adresse: '5 rue de l’Identité', codePostal: '14000', ville: 'Caen' };
-    const SIREN = 'SIREN (ou case « pas de SIRET » pour un particulier)';
-    const SANS_SIRET_AVEC_SIREN = 'Un client sans SIRET ne peut pas avoir de SIREN : videz le SIREN ou décochez la case.';
+    const SIREN = 'SIREN (ou type « Particulier »)';
+    const PARTICULIER_AVEC_SIREN = 'Un client particulier n’a pas de SIREN : videz le SIREN ou choisissez un autre type de client.';
+    const SANS_SIRET_RETIRE = 'Le champ sansSiret n’existe plus : choisissez le type de client (typeClient).';
     const AVANT_SIGNATURE = 'd’enregistrer la signature d’un devis';
     const AVANT_EMISSION = 'd’émettre une facture';
     const refusClient = (champs, avant) => `Identité du client incomplète : renseignez ${champs} sur la fiche client avant ${avant}.`;
@@ -18990,8 +18996,8 @@ if (!TEST_DATABASE_URL) {
     // test qui la vide en base la rétablit toujours, même en échec.
     const retablirNom = (client) => prisma.client.update({ where: { id: client.id }, data: { raisonSociale: client.raisonSociale } });
     // Client professionnel complet par défaut : raison sociale, SIREN libre et site de facturation.
-    const creerClient = async (libelle, { siren = true, sansSiret, site = SITE } = {}) => {
-      const corps = { raisonSociale: `TEST 6a-2 bis ${libelle} ${Date.now()}`, ...(siren ? { siren: await sirenLibre() } : {}), ...(sansSiret === undefined ? {} : { sansSiret }) };
+    const creerClient = async (libelle, { siren = true, typeClient, site = SITE } = {}) => {
+      const corps = { raisonSociale: `TEST 6a-2 bis ${libelle} ${Date.now()}`, ...(siren ? { siren: await sirenLibre() } : {}), ...(typeClient === undefined ? {} : { typeClient }) };
       const res = await request(app).post('/api/clients').set(admin()).send(corps);
       assert.equal(res.status, 201, JSON.stringify(res.body));
       return { ...res.body, site: site ? await creerSite(res.body.id, site) : null };
@@ -19018,7 +19024,7 @@ if (!TEST_DATABASE_URL) {
       { libelle: 'raison sociale vide', manque: 'raison sociale',
         degrader: (c) => prisma.client.update({ where: { id: c.id }, data: { raisonSociale: '   ' } }),
         completer: (c) => modifierClient(c.id, { raisonSociale: c.raisonSociale }) },
-      { libelle: 'nom complet vide d’un particulier', manque: 'nom complet', options: { siren: false, sansSiret: true },
+      { libelle: 'nom complet vide d’un particulier', manque: 'nom complet', options: { siren: false, typeClient: 'PARTICULIER' },
         degrader: (c) => prisma.client.update({ where: { id: c.id }, data: { raisonSociale: '' } }),
         completer: (c) => modifierClient(c.id, { raisonSociale: c.raisonSociale }) },
       { libelle: 'aucun site', manque: 'adresse de facturation', options: { site: null },
@@ -19070,76 +19076,79 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
-    test('fiche : la case « pas de SIRET » se crée, se lit et se modifie ; toute valeur non booléenne est refusée', async () => {
+    test('fiche : le type de client se crée, se lit et se modifie (« B2B France » par défaut) ; la case sansSiret, retirée, est refusée quelle que soit sa valeur', async () => {
       const professionnel = await creerClient('professionnel', { site: null });
-      assert.equal(professionnel.sansSiret, false, 'case décochée par défaut');
-      const particulier = await creerClient('particulier', { siren: false, sansSiret: true, site: null });
-      assert.equal(particulier.sansSiret, true);
+      assert.equal(professionnel.typeClient, 'B2B_FRANCE', 'B2B France par défaut');
+      assert.equal('sansSiret' in professionnel, false, 'plus de case');
+      const particulier = await creerClient('particulier', { siren: false, typeClient: 'PARTICULIER', site: null });
+      assert.equal(particulier.typeClient, 'PARTICULIER');
       assert.equal(particulier.siren, null);
-      assert.equal((await request(app).get(`/api/clients/${particulier.id}`).set(admin())).body.sansSiret, true);
+      assert.equal((await request(app).get(`/api/clients/${particulier.id}`).set(admin())).body.typeClient, 'PARTICULIER');
       const liste = (await request(app).get(`/api/clients?q=${encodeURIComponent(particulier.raisonSociale)}`).set(admin())).body.clients;
-      assert.deepEqual(liste.map((c) => [c.id, c.sansSiret]), [[particulier.id, true]]);
-      assert.equal((await modifierClient(particulier.id, { sansSiret: false })).sansSiret, false);
-      assert.equal((await modifierClient(particulier.id, { sansSiret: true })).sansSiret, true);
-      assert.equal((await modifierClient(particulier.id, { telephone: '01 02 03 04 05' })).sansSiret, true, 'une modification sans la case la garde');
-      for (const valeur of ['oui', 1, 0, null, 'true', {}]) {
-        const creation = await request(app).post('/api/clients').set(admin()).send({ raisonSociale: `TEST 6a-2 bis case invalide ${Date.now()}`, sansSiret: valeur });
+      assert.deepEqual(liste.map((c) => [c.id, c.typeClient]), [[particulier.id, 'PARTICULIER']]);
+      assert.equal((await modifierClient(particulier.id, { typeClient: 'B2B_UE' })).typeClient, 'B2B_UE');
+      assert.equal((await modifierClient(particulier.id, { typeClient: 'PARTICULIER' })).typeClient, 'PARTICULIER');
+      assert.equal((await modifierClient(particulier.id, { telephone: '01 02 03 04 05' })).typeClient, 'PARTICULIER', 'une modification sans le type le garde');
+      for (const valeur of [true, false, 'oui', 1, 0, null, 'true', {}]) {
+        const raisonSociale = `TEST 6a-2 bis case retirée ${Date.now()}`;
+        const creation = await request(app).post('/api/clients').set(admin()).send({ raisonSociale, sansSiret: valeur });
         assert.equal(creation.status, 400, `${JSON.stringify(valeur)} : ${JSON.stringify(creation.body)}`);
-        assert.equal(creation.body.error, 'Champ client invalide : sansSiret');
+        assert.equal(creation.body.error, SANS_SIRET_RETIRE);
+        assert.equal(await prisma.client.count({ where: { raisonSociale } }), 0);
         const modification = await request(app).put(`/api/clients/${professionnel.id}`).set(admin()).send({ sansSiret: valeur });
         assert.equal(modification.status, 400, `${JSON.stringify(valeur)} : ${JSON.stringify(modification.body)}`);
-        assert.equal(modification.body.error, 'Champ client invalide : sansSiret');
+        assert.equal(modification.body.error, SANS_SIRET_RETIRE);
       }
-      assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: professionnel.id } })).sansSiret, false);
+      assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: professionnel.id } })).typeClient, 'B2B_FRANCE');
       // Le nom complet d'un particulier est obligatoire, comme la raison sociale d'une société.
-      const sansNom = await request(app).post('/api/clients').set(admin()).send({ sansSiret: true });
+      const sansNom = await request(app).post('/api/clients').set(admin()).send({ typeClient: 'PARTICULIER' });
       assert.equal(sansNom.status, 400, JSON.stringify(sansNom.body));
       assert.equal(sansNom.body.error, 'Le nom complet est obligatoire.');
     });
 
-    test('fiche : cocher la case avec un SIREN est refusé, dans la même requête ou sur une fiche qui le garde, sans rien écrire', async () => {
-      const raisonSociale = `TEST 6a-2 bis case et SIREN ${Date.now()}`;
-      const creation = await request(app).post('/api/clients').set(admin()).send({ raisonSociale, sansSiret: true, siren: await sirenLibre() });
+    test('fiche : le type « Particulier » avec un SIREN est refusé, dans la même requête ou sur une fiche qui le garde, sans rien écrire', async () => {
+      const raisonSociale = `TEST 6a-2 bis particulier et SIREN ${Date.now()}`;
+      const creation = await request(app).post('/api/clients').set(admin()).send({ raisonSociale, typeClient: 'PARTICULIER', siren: await sirenLibre() });
       assert.equal(creation.status, 400, JSON.stringify(creation.body));
-      assert.equal(creation.body.error, SANS_SIRET_AVEC_SIREN);
+      assert.equal(creation.body.error, PARTICULIER_AVEC_SIREN);
       assert.equal(await prisma.client.count({ where: { raisonSociale } }), 0);
 
-      const client = await creerClient('case cochée sur fiche avec SIREN', { site: null });
-      const lire = () => prisma.client.findUniqueOrThrow({ where: { id: client.id }, select: { siren: true, sansSiret: true, updatedAt: true } });
+      const client = await creerClient('particulier sur fiche avec SIREN', { site: null });
+      const lire = () => prisma.client.findUniqueOrThrow({ where: { id: client.id }, select: { siren: true, typeClient: true, updatedAt: true } });
       const initial = await lire();
       const autreSiren = await sirenLibre();
-      for (const corps of [{ sansSiret: true }, { sansSiret: true, siren: autreSiren }, { sansSiret: true, siren: '123 456 789' }]) {
+      for (const corps of [{ typeClient: 'PARTICULIER' }, { typeClient: 'PARTICULIER', siren: autreSiren }, { typeClient: 'PARTICULIER', siren: '123 456 789' }]) {
         const refus = await request(app).put(`/api/clients/${client.id}`).set(admin()).send(corps);
         assert.equal(refus.status, 400, `${JSON.stringify(corps)} : ${JSON.stringify(refus.body)}`);
-        assert.equal(refus.body.error, SANS_SIRET_AVEC_SIREN);
+        assert.equal(refus.body.error, PARTICULIER_AVEC_SIREN);
         assert.deepEqual(await lire(), initial);
       }
-      // L'écran vide le SIREN en cochant la case : la requête qui fait les deux est acceptée.
-      const coche = await modifierClient(client.id, { sansSiret: true, siren: '' });
-      assert.deepEqual([coche.sansSiret, coche.siren], [true, null]);
-      // Fiche cochée : un SIREN saisi seul est refusé de même.
-      const cochee = await lire();
+      // L'écran vide le SIREN en choisissant « Particulier » : la requête qui fait les deux est acceptée.
+      const particulier = await modifierClient(client.id, { typeClient: 'PARTICULIER', siren: '' });
+      assert.deepEqual([particulier.typeClient, particulier.siren], ['PARTICULIER', null]);
+      // Particulier : un SIREN saisi seul est refusé de même.
+      const lu = await lire();
       const refusSiren = await request(app).put(`/api/clients/${client.id}`).set(admin()).send({ siren: autreSiren });
       assert.equal(refusSiren.status, 400, JSON.stringify(refusSiren.body));
-      assert.equal(refusSiren.body.error, SANS_SIRET_AVEC_SIREN);
-      assert.deepEqual(await lire(), cochee);
-      // Décocher et saisir le SIREN dans la même requête est accepté.
-      const decoche = await modifierClient(client.id, { sansSiret: false, siren: autreSiren });
-      assert.deepEqual([decoche.sansSiret, decoche.siren], [false, autreSiren]);
+      assert.equal(refusSiren.body.error, PARTICULIER_AVEC_SIREN);
+      assert.deepEqual(await lire(), lu);
+      // Revenir en « B2B France » et saisir le SIREN dans la même requête est accepté.
+      const professionnel = await modifierClient(client.id, { typeClient: 'B2B_FRANCE', siren: autreSiren });
+      assert.deepEqual([professionnel.typeClient, professionnel.siren], ['B2B_FRANCE', autreSiren]);
       // Fiche inconnue : 404, comme avant ce lot.
-      assert.equal((await request(app).put(`/api/clients/${randomUUID()}`).set(admin()).send({ sansSiret: true })).status, 404);
+      assert.equal((await request(app).put(`/api/clients/${randomUUID()}`).set(admin()).send({ typeClient: 'PARTICULIER' })).status, 404);
     });
 
-    test('en base : un client « pas de SIRET » n’a pas de SIREN (contrainte CHECK), et la case est décochée par défaut', async () => {
+    test('en base : un client de type « Particulier » n’a pas de SIREN (contrainte CHECK), et le type est « B2B France » par défaut', async () => {
       const siren = await sirenLibre();
-      await assert.rejects(prisma.client.create({ data: { raisonSociale: `TEST 6a-2 bis CHECK ${Date.now()}`, sansSiret: true, siren } }), /Client_sansSiret_siren_check/);
-      const particulier = await prisma.client.create({ data: { raisonSociale: `TEST 6a-2 bis CHECK particulier ${Date.now()}`, sansSiret: true } });
-      await assert.rejects(prisma.client.update({ where: { id: particulier.id }, data: { siren } }), /Client_sansSiret_siren_check/);
+      await assert.rejects(prisma.client.create({ data: { raisonSociale: `TEST 6a-2 bis CHECK ${Date.now()}`, typeClient: 'PARTICULIER', siren } }), /Client_typeClient_siren_check/);
+      const particulier = await prisma.client.create({ data: { raisonSociale: `TEST 6a-2 bis CHECK particulier ${Date.now()}`, typeClient: 'PARTICULIER' } });
+      await assert.rejects(prisma.client.update({ where: { id: particulier.id }, data: { siren } }), /Client_typeClient_siren_check/);
       const professionnel = await prisma.client.create({ data: { raisonSociale: `TEST 6a-2 bis CHECK professionnel ${Date.now()}`, siren } });
-      await assert.rejects(prisma.$executeRaw`UPDATE "Client" SET "sansSiret" = true WHERE "id" = ${professionnel.id}`, /Client_sansSiret_siren_check/);
+      await assert.rejects(prisma.$executeRaw`UPDATE "Client" SET "typeClient" = 'PARTICULIER' WHERE "id" = ${professionnel.id}`, /Client_typeClient_siren_check/);
       const id = randomUUID();
       await prisma.$executeRaw`INSERT INTO "Client" ("id", "raisonSociale", "updatedAt") VALUES (${id}, 'TEST 6a-2 bis défaut', now())`;
-      assert.equal((await prisma.client.findUniqueOrThrow({ where: { id } })).sansSiret, false);
+      assert.equal((await prisma.client.findUniqueOrThrow({ where: { id } })).typeClient, 'B2B_FRANCE');
     });
 
     test('signature : refusée pour chaque champ manquant pris seul, avec un message qui le nomme, sans rien écrire ; acceptée une fois la fiche complétée', async () => {
@@ -19189,7 +19198,7 @@ if (!TEST_DATABASE_URL) {
       } finally {
         await retablirNom(incomplet);
       }
-      const particulier = await creerClient('particulier sans site', { siren: false, sansSiret: true, site: null });
+      const particulier = await creerClient('particulier sans site', { siren: false, typeClient: 'PARTICULIER', site: null });
       const brouillon = await creerBrouillon(particulier.id);
       const refusEmission = await emettre(brouillon.id);
       assert.equal(refusEmission.status, 409, JSON.stringify(refusEmission.body));
@@ -19205,7 +19214,7 @@ if (!TEST_DATABASE_URL) {
       const copiePro = await prisma.devisSignature.findUniqueOrThrow({ where: { devisId: devisPro.id } });
       assert.deepEqual([copiePro.clientRaisonSociale, copiePro.clientAdresse], [professionnel.raisonSociale, '9 rue Facturée\nBâtiment F\n75008 Paris']);
 
-      const particulier = await creerClient('particulier', { siren: false, sansSiret: true });
+      const particulier = await creerClient('particulier', { siren: false, typeClient: 'PARTICULIER' });
       const devisParticulier = await creerDevis(particulier.id);
       assert.equal((await signer(devisParticulier.id)).status, 201);
       const copieParticulier = await prisma.devisSignature.findUniqueOrThrow({ where: { devisId: devisParticulier.id } });
@@ -19251,7 +19260,7 @@ if (!TEST_DATABASE_URL) {
     });
 
     test('émission : acceptée pour un professionnel et un particulier ; l’avoir d’une facture émise reste possible après que la fiche a été vidée', async () => {
-      const particulier = await creerClient('particulier facturé', { siren: false, sansSiret: true });
+      const particulier = await creerClient('particulier facturé', { siren: false, typeClient: 'PARTICULIER' });
       const factureParticulier = await emettre((await creerBrouillon(particulier.id)).id);
       assert.equal(factureParticulier.status, 200, JSON.stringify(factureParticulier.body));
       assert.deepEqual([factureParticulier.body.clientRaisonSociale, factureParticulier.body.clientAdresse], [particulier.raisonSociale, '8 rue du Client\n75008 Paris']);

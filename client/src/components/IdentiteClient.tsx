@@ -1,13 +1,17 @@
 import { useEffect, useId, useState } from 'react';
 import { apiFetch } from '../api';
+import {
+  TYPES_CLIENT, changerTypeClient, corpsIdentiteClient, estParticulier, libelleNomClient, saisieIdentiteClient,
+  type IdentiteClientLue, type IdentiteClientSaisie,
+} from '../lib/identiteClient';
 
-// Identité d'une fiche client (lot 6a-2 bis). Signer un devis ou émettre une facture exige, pour un
-// professionnel, une raison sociale, une adresse de facturation et un SIREN ; pour un particulier
-// (case « Pas de SIRET » cochée), son nom complet et son adresse. Cocher la case vide le SIREN et
-// désactive son champ : le serveur refuse une case cochée avec un SIREN.
-export type IdentiteClientSaisie = { raisonSociale: string; siren: string; sansSiret: boolean };
-
-const libelleNomClient = (sansSiret: boolean) => (sansSiret ? 'Nom complet' : 'Raison sociale');
+// Identité d'une fiche client (lot 6a-2 bis, puis lot FE-1c). Signer un devis ou émettre une facture exige, pour tout type
+// sauf « Particulier », une raison sociale, une adresse de facturation et un SIREN ; pour un particulier, son nom complet et
+// son adresse. Une liste « Type de client » remplace la case « pas de SIRET » : choisir « Particulier » vide le SIREN, le
+// SIRET et l'adresse électronique de facturation, et retire leurs champs (le serveur les refuse à un particulier). Le
+// SIRET, la TVA et l'adresse électronique de facturation sont facultatifs ; « Prêt à facturer » signale ce qui manque pour
+// la facturation électronique.
+export type { IdentiteClientSaisie } from '../lib/identiteClient';
 
 export function ChampsIdentiteClient({ valeurs, onChange, autoFocus = false }: {
   valeurs: IdentiteClientSaisie;
@@ -15,41 +19,53 @@ export function ChampsIdentiteClient({ valeurs, onChange, autoFocus = false }: {
   autoFocus?: boolean;
 }) {
   const id = useId();
+  const particulier = estParticulier(valeurs.typeClient);
+  const texte = (cle: 'siren' | 'siret' | 'tvaIntra' | 'adresseFacturationElectronique', libelle: string, aide: string, numerique = false) => (
+    <div className="min-w-0" key={cle}>
+      <label htmlFor={`${id}-${cle}`} className="text-sm font-medium">{libelle}</label>
+      <input id={`${id}-${cle}`} inputMode={numerique ? 'numeric' : undefined} autoComplete="off" value={valeurs[cle]} aria-describedby={`${id}-${cle}-aide`}
+        onChange={e => onChange({ ...valeurs, [cle]: e.target.value })} className="mt-1 w-full border rounded px-3 py-2" />
+      <p id={`${id}-${cle}-aide`} className="mt-1 text-xs text-gray-500">{aide}</p>
+    </div>
+  );
   return <>
     <div className="min-w-0">
-      <label htmlFor={`${id}-nom`} className="text-sm font-medium">{libelleNomClient(valeurs.sansSiret)}</label>
-      <input id={`${id}-nom`} autoFocus={autoFocus} required value={valeurs.raisonSociale} onChange={e => onChange({ ...valeurs, raisonSociale: e.target.value })} className="mt-1 w-full border rounded px-3 py-2" />
+      <label htmlFor={`${id}-type`} className="text-sm font-medium">Type de client</label>
+      <select id={`${id}-type`} value={valeurs.typeClient} aria-describedby={`${id}-type-aide`} onChange={e => onChange(changerTypeClient(valeurs, e.target.value))} className="mt-1 w-full border rounded px-3 py-2 bg-white">
+        {TYPES_CLIENT.map(type => <option key={type.valeur} value={type.valeur}>{type.libelle}</option>)}
+      </select>
+      <p id={`${id}-type-aide`} className="mt-1 text-xs text-gray-500">{particulier ? 'Un particulier n’a ni SIREN, ni SIRET, ni adresse électronique de facturation.' : 'Le SIREN est exigé pour signer un devis ou émettre une facture.'}</p>
     </div>
     <div className="min-w-0">
-      <label htmlFor={`${id}-siren`} className="text-sm font-medium">SIREN</label>
-      <input id={`${id}-siren`} inputMode="numeric" autoComplete="off" value={valeurs.siren} disabled={valeurs.sansSiret} aria-describedby={`${id}-siren-aide`}
-        onChange={e => onChange({ ...valeurs, siren: e.target.value })} className="mt-1 w-full border rounded px-3 py-2 disabled:bg-gray-100 disabled:text-gray-500" />
-      <p id={`${id}-siren-aide`} className="mt-1 text-xs text-gray-500">{valeurs.sansSiret ? 'Sans objet pour un particulier.' : '9 chiffres, exigé pour signer un devis ou émettre une facture.'}</p>
+      <label htmlFor={`${id}-nom`} className="text-sm font-medium">{libelleNomClient(valeurs.typeClient)}</label>
+      <input id={`${id}-nom`} autoFocus={autoFocus} required value={valeurs.raisonSociale} onChange={e => onChange({ ...valeurs, raisonSociale: e.target.value })} className="mt-1 w-full border rounded px-3 py-2" />
     </div>
-    <label className="flex items-center gap-2 text-sm self-center">
-      <input type="checkbox" checked={valeurs.sansSiret} onChange={e => onChange({ ...valeurs, sansSiret: e.target.checked, siren: e.target.checked ? '' : valeurs.siren })} />
-      Pas de SIRET (particulier)
-    </label>
+    {!particulier && texte('siren', 'SIREN', '9 chiffres, exigé pour signer un devis ou émettre une facture.', true)}
+    {!particulier && texte('siret', 'SIRET', 'Facultatif : 14 chiffres, qui commencent par le SIREN.', true)}
+    {texte('tvaIntra', 'TVA intracommunautaire', 'Facultatif : code d’un État membre de l’Union européenne suivi du numéro.')}
+    {!particulier && texte('adresseFacturationElectronique', 'Adresse électronique de facturation', 'Facultatif : identifiant d’adressage de la facturation électronique, et non une adresse e-mail. Il commence par le SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément.')}
   </>;
 }
 
 // Formulaire de la fiche client, pour qui gère les clients (administration et assistante technique, cf.
 // gereLesClients) : l'identité enregistrée est relue par la page après succès (`onEnregistre`).
 export function FormulaireIdentiteClient({ client, onEnregistre }: {
-  client: { id: string; raisonSociale: string; siren?: string | null; sansSiret?: boolean };
+  client: IdentiteClientLue & { id: string };
   onEnregistre: () => Promise<void> | void;
 }) {
-  const { id, raisonSociale, siren, sansSiret } = client;
-  const [valeurs, setValeurs] = useState<IdentiteClientSaisie>({ raisonSociale, siren: siren ?? '', sansSiret: Boolean(sansSiret) });
+  const { id, raisonSociale, typeClient, siren, siret, tvaIntra, adresseFacturationElectronique } = client;
+  const [valeurs, setValeurs] = useState<IdentiteClientSaisie>(() => saisieIdentiteClient(client));
   const [erreur, setErreur] = useState('');
   const [succes, setSucces] = useState('');
   const [enCours, setEnCours] = useState(false);
   // Une fiche relue (après un enregistrement, ou une autre fiche) remplace la saisie.
-  useEffect(() => { setValeurs({ raisonSociale, siren: siren ?? '', sansSiret: Boolean(sansSiret) }); }, [id, raisonSociale, siren, sansSiret]);
+  useEffect(() => {
+    setValeurs(saisieIdentiteClient({ raisonSociale, typeClient, siren, siret, tvaIntra, adresseFacturationElectronique }));
+  }, [id, raisonSociale, typeClient, siren, siret, tvaIntra, adresseFacturationElectronique]);
   const enregistrer = async (event: React.FormEvent) => {
     event.preventDefault(); setErreur(''); setSucces(''); setEnCours(true);
     try {
-      const res = await apiFetch(`/clients/${id}`, { method: 'PUT', body: JSON.stringify(valeurs) });
+      const res = await apiFetch(`/clients/${id}`, { method: 'PUT', body: JSON.stringify(corpsIdentiteClient(valeurs)) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Enregistrement impossible.');
       await onEnregistre();

@@ -112,12 +112,14 @@ test('l’annulation par le devis se lit des deux côtés : « En cours » ou «
 // tsx lit tsconfig.json, qui ne renvoie qu'à tsconfig.app.json (jsx react-jsx) : il compile le JSX du composant en mode classique
 // (React.createElement), d'où React exposé en global pour ce seul rendu ; Vite, lui, garde le mode automatique.
 (globalThis as { React?: typeof React }).React = React;
-const rendreJournalClient = (fuseau: string, props: { entrees: EntreeJournalClient[]; erreur: boolean }) =>
+const rendreJournalClient = (fuseau: string, props: { entrees: EntreeJournalClient[]; erreur: boolean; sites?: { id: string; nom: string }[] }) =>
   renderToStaticMarkup(React.createElement(CompanyTimezoneContext.Provider, { value: fuseau }, React.createElement(JournalClient, props)));
 const lignesDuJournal = (html: string) => [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
 
-test('journal du client : « Désactivation » et « Réactivation », seules actions nommées, toute autre action lue « Écriture »', () => {
-  assert.deepEqual(LIBELLES_ACTION_CLIENT, { DESACTIVATION: 'Désactivation', REACTIVATION: 'Réactivation' });
+// Lot FE-1c (contrat commun : « L'écran du journal de la fiche affiche les libellés français : action « Modification de l’identité
+// fiscale », champs et type en clair ») : une troisième action nommée.
+test('journal du client : « Désactivation », « Réactivation » et « Modification de l’identité fiscale », seules actions nommées, toute autre action lue « Écriture »', () => {
+  assert.deepEqual(LIBELLES_ACTION_CLIENT, { DESACTIVATION: 'Désactivation', REACTIVATION: 'Réactivation', MODIFICATION_IDENTITE_FISCALE: 'Modification de l’identité fiscale' });
   const html = rendreJournalClient('Europe/Paris', { erreur: false, entrees: [{ id: 'e1', action: 'MODIFICATION', auteurNom: 'Alice Martin', createdAt: '2026-03-10T09:00:00.000Z' }] });
   assert.deepEqual(lignesDuJournal(html), ['Écriture · 10-03-2026 10:00 · Alice Martin']);
 });
@@ -135,14 +137,36 @@ test('journal du client : chaque ligne donne l’action, la date JJ-MM-AAAA et l
   assert.deepEqual(lignesDuJournal(paris), ['Réactivation · 01-01-2027 00:30 · Bruno Lefèvre', 'Désactivation · 01-07-2026 00:05 · Alice Martin']);
   // Le fuseau est celui de la société (contexte), et non une valeur fixe : à Cayenne (UTC−3), les mêmes instants.
   assert.deepEqual(lignesDuJournal(rendreJournalClient('America/Cayenne', { erreur: false, entrees })), ['Réactivation · 31-12-2026 20:30 · Bruno Lefèvre', 'Désactivation · 30-06-2026 19:05 · Alice Martin']);
-  assert.doesNotMatch(paris, /Aucune désactivation ni réactivation/);
+  assert.doesNotMatch(paris, /Aucune désactivation/);
   assert.doesNotMatch(paris, /role="alert"/);
 });
 
-test('journal du client : sans entrée, « Aucune désactivation ni réactivation de cette fiche. » ; en échec de lecture, l’alerte seule, même si des entrées sont connues', () => {
+// Lot FE-1c : une modification de l'identité fiscale détaille chaque donnée changée, « Libellé : avant → après », le type et
+// le pays en clair (aucun code brut), une valeur vide en « — », le site nommé pour son code pays. Une désactivation, même
+// si son entrée porte un avant et un après, n'en détaille rien.
+test('journal du client : une modification de l’identité fiscale détaille chaque donnée changée en clair, avant et après', () => {
+  const entrees: EntreeJournalClient[] = [
+    { id: 'e3', action: 'MODIFICATION_IDENTITE_FISCALE', auteurNom: 'Chloé Durand', createdAt: '2026-03-10T09:00:00.000Z', avant: { siteId: 's1', codePays: 'FR' }, apres: { siteId: 's1', codePays: 'BE' } },
+    { id: 'e2', action: 'MODIFICATION_IDENTITE_FISCALE', auteurNom: 'Bruno Lefèvre', createdAt: '2026-03-09T09:00:00.000Z',
+      avant: { typeClient: 'B2B_FRANCE', siret: null, adresseFacturationElectronique: '845845845' }, apres: { typeClient: 'ENTITE_PUBLIQUE', siret: '84584584500017', adresseFacturationElectronique: '845845845_ACHATS' } },
+    { id: 'e1', action: 'DESACTIVATION', auteurNom: 'Alice Martin', createdAt: '2026-03-08T09:00:00.000Z', avant: { actif: true }, apres: { actif: false } },
+  ];
+  const html = rendreJournalClient('Europe/Paris', { erreur: false, entrees, sites: [{ id: 's1', nom: 'Siège de Bruxelles' }] });
+  const lignes = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => [...m[1].matchAll(/<span[^>]*>(.*?)<\/span>/g)].map((s) => s[1]));
+  assert.deepEqual(lignes, [
+    ['Modification de l’identité fiscale', 'Pays du site « Siège de Bruxelles » : France → Belgique'],
+    ['Modification de l’identité fiscale', 'Type de client : B2B France → Entité publique', 'SIRET : — → 84584584500017', 'Adresse électronique de facturation : 845845845 → 845845845_ACHATS'],
+    ['Désactivation'],
+  ]);
+  assert.match(html, /10-03-2026 10:00 · Chloé Durand/);
+  for (const code of ['B2B_FRANCE', 'ENTITE_PUBLIQUE', '>FR<', '>BE<', 'codePays', 'typeClient']) assert.ok(!html.includes(code), `aucun code brut : ${code}`);
+});
+
+// Lot FE-1c : le texte vide nomme aussi les modifications de l'identité fiscale.
+test('journal du client : sans entrée, « Aucune désactivation, réactivation ni modification de l’identité fiscale de cette fiche. » ; en échec de lecture, l’alerte seule, même si des entrées sont connues', () => {
   const vide = rendreJournalClient('Europe/Paris', { erreur: false, entrees: [] });
   assert.match(vide, /<h2[^>]*>Journal<\/h2>/);
-  assert.match(vide, /<p[^>]*>Aucune désactivation ni réactivation de cette fiche\.<\/p>/);
+  assert.match(vide, /<p[^>]*>Aucune désactivation, réactivation ni modification de l’identité fiscale de cette fiche\.<\/p>/);
   assert.doesNotMatch(vide, /<ol|<li|role="alert"/);
   const echec = rendreJournalClient('Europe/Paris', { erreur: true, entrees: [{ id: 'e1', action: 'DESACTIVATION', auteurNom: 'Alice Martin', createdAt: '2026-06-30T22:05:00.000Z' }] });
   assert.match(echec, /<h2[^>]*>Journal<\/h2>/);

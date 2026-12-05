@@ -1,3 +1,6 @@
+import { formatTvaIntracommunautaire } from '../administration/identiteFiscale';
+import { CODE_PAYS_PAR_DEFAUT, libellePays } from './pays';
+
 const EMAIL_SIMPLE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function optionalClientText(value: unknown, field: string, max = 500): string | null {
   if (value === undefined || value === null) return null;
@@ -14,38 +17,169 @@ function optionalBoolean(value: unknown, field: string): boolean | undefined {
   if (typeof value !== 'boolean') throw new Error(`Champ client invalide : ${field}`);
   return value;
 }
-// Case « pas de SIRET » (lot 6a-2 bis) : un particulier n'a pas de SIREN. Cocher la case sur une fiche
-// qui garde son SIREN, ou saisir un SIREN sur une fiche cochée, est refusé (choix par défaut, à
-// confirmer : le plus restrictif ; l'écran vide le SIREN quand on coche). La base le refuse aussi
-// (contrainte Client_sansSiret_siren_check).
-export const MESSAGE_SANS_SIRET_AVEC_SIREN = 'Un client sans SIRET ne peut pas avoir de SIREN : videz le SIREN ou décochez la case.';
+// Refus de saisie d'un client, d'un contact ou d'un site, rendu en 400 avec son message (clients/routes.ts).
 export class ClientSaisieError extends Error {}
-export function verifierSansSiret(sansSiret: boolean, siren: string | null | undefined): void {
-  if (sansSiret && siren) throw new ClientSaisieError(MESSAGE_SANS_SIRET_AVEC_SIREN);
+const refuser = (message: string): never => { throw new ClientSaisieError(message); };
+
+// ---------------------------------------------------------------------------
+// Identité fiscale d'un client (lot FE-1c, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md : « type de client, SIRET
+// facultatif, TVA contrôlée, code pays ISO 3166-1 des sites, adresse électronique de facturation (BT-49) »). Contrôles livrés
+// selon la fiche, à la lettre (question Q4 sans réponse) : la TVA n'est contrôlée que sur son format, sans rapprochement avec
+// le SIREN, et elle est admise pour un particulier. La base garde les mêmes règles (contraintes Client_typeClient_check,
+// Client_typeClient_siren_check, Client_siret_check, Client_adresseFacturationElectronique_check, ClientSite_codePays_check),
+// sauf l'adresse électronique de facturation écrite avec le SIREN, contrôlée par l'API seule.
+// ---------------------------------------------------------------------------
+
+// Six types de client (N-09, confirmée par Nelson le 28-11-2026). Un client créé sans type est « B2B France » (fiche,
+// « type de client : B2B France pour un client avec SIREN » ; choix par défaut 15 du cadrage, à confirmer).
+export const TYPES_CLIENT = ['B2B_FRANCE', 'B2B_UE', 'B2B_HORS_UE', 'PARTICULIER', 'ENTITE_PUBLIQUE', 'ASSOCIATION'] as const;
+export type TypeClient = typeof TYPES_CLIENT[number];
+export const TYPE_CLIENT_PAR_DEFAUT: TypeClient = 'B2B_FRANCE';
+export const TYPE_CLIENT_PARTICULIER: TypeClient = 'PARTICULIER';
+
+// La case « pas de SIRET » est retirée (choix par défaut 11 du cadrage, à confirmer) : un champ inconnu étant ignoré, un
+// `sansSiret: true` créerait sinon, sans le dire, un client « B2B France ». Il est refusé, en session comme par clé.
+export const REFUS_SANS_SIRET = 'Le champ sansSiret n’existe plus : choisissez le type de client (typeClient).';
+export const REFUS_TYPE_CLIENT = 'Type de client inconnu : choisissez B2B France, B2B UE, B2B hors UE, Particulier, Entité publique ou Association.';
+export const REFUS_PARTICULIER_SIREN = 'Un client particulier n’a pas de SIREN : videz le SIREN ou choisissez un autre type de client.';
+export const REFUS_SIRET_CLIENT = 'Le SIRET du client doit contenir 14 chiffres.';
+export const REFUS_SIRET_SANS_SIREN = 'Un SIRET suppose le SIREN du client : renseignez d’abord le SIREN, ou videz le SIRET.';
+export const REFUS_SIRET_AUTRE_SIREN = 'Le SIRET du client doit commencer par son SIREN (ses 9 premiers chiffres) : corrigez le SIRET ou le SIREN.';
+export const REFUS_TVA_CLIENT = 'Le numéro de TVA intracommunautaire du client est mal formé : code d’un État membre de l’Union européenne (FR, BE, DE…) suivi de 2 à 12 chiffres ou lettres ; pour la France, FR, une clé de 2 caractères puis 9 chiffres.';
+export const REFUS_ADRESSE_FACTURATION = 'L’adresse électronique de facturation du client est mal formée : 125 caractères au plus, lettres sans accent, chiffres, points, tirets et tirets bas.';
+export const REFUS_ADRESSE_FACTURATION_SANS_SIREN = 'Une adresse électronique de facturation suppose le SIREN du client : renseignez d’abord le SIREN, ou videz l’adresse.';
+export const REFUS_ADRESSE_FACTURATION_SIREN = 'L’adresse électronique de facturation du client s’écrit avec son SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément (SIREN_…).';
+export const REFUS_CODE_PAYS = 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).';
+export const REFUS_PAYS_SEUL = 'Le pays d’un site se choisit par son code (codePays) : le pays seul n’est plus accepté.';
+export const REFUS_PAYS_INCOHERENT = 'Le pays ne correspond pas au code pays du site : envoyez le code pays seul.';
+
+// Données d'identité fiscale de la fiche : un changement de l'une d'elles s'écrit au journal des clients et est refusé à une
+// clé d'intégration (./journal). Toutes sauf la TVA se contrôlent ensemble sur l'état final de la fiche.
+export const CHAMPS_IDENTITE_FISCALE_CLIENT = ['typeClient', 'siren', 'siret', 'tvaIntra', 'adresseFacturationElectronique'] as const;
+const CHAMPS_ETAT_FINAL = ['typeClient', 'siren', 'siret', 'adresseFacturationElectronique'] as const;
+export type IdentiteFiscaleClient = {
+  typeClient: string; siren: string | null; siret: string | null; tvaIntra: string | null; adresseFacturationElectronique: string | null;
+};
+
+// Séparateurs tolérés dans la saisie d'un identifiant (« 123 456 789 », « 123.456.789 », « 123-456-789 ») : retirés avant le
+// contrôle, l'identifiant est enregistré en chiffres seuls.
+const SEPARATEURS_IDENTIFIANT = /[\s.-]/g;
+// Adresse électronique de facturation (BT-49, EX-14) : caractères `A-Z a-z 0-9 - _ .` (BR-FR-23), 125 au plus (BR-FR-25).
+const ADRESSE_FACTURATION = /^[A-Za-z0-9._-]+$/;
+const LONGUEUR_MAX_ADRESSE_FACTURATION = 125;
+
+function lireTypeClient(valeur: unknown): TypeClient | undefined {
+  if (valeur === undefined) return undefined;
+  const code = typeof valeur === 'string' ? valeur.trim() : '';
+  return (TYPES_CLIENT as readonly string[]).includes(code) ? code as TypeClient : refuser(REFUS_TYPE_CLIENT);
 }
+
+// SIRET : facultatif (fiche), 14 chiffres après retrait des séparateurs (BR-FR-09) ; vide → null.
+function lireSiretClient(valeur: unknown): string | null {
+  const texte = optionalClientText(valeur, 'siret');
+  if (texte === null) return null;
+  const siret = texte.replace(SEPARATEURS_IDENTIFIANT, '');
+  return /^\d{14}$/.test(siret) ? siret : refuser(REFUS_SIRET_CLIENT);
+}
+
+// TVA intracommunautaire : même contrôle de format que celle de la société (FE-1a), message propre au client ; vide → null.
+function lireTvaClient(valeur: unknown): string | null {
+  const texte = optionalClientText(valeur, 'tvaIntra');
+  if (texte === null) return null;
+  return formatTvaIntracommunautaire(texte) ?? refuser(REFUS_TVA_CLIENT);
+}
+
+// Adresse électronique de facturation : espaces de bord retirés, sans changement de casse ; vide → null. C'est un
+// identifiant d'adressage (schéma 0225), et non un courriel.
+function lireAdresseFacturation(valeur: unknown): string | null {
+  const texte = optionalClientText(valeur, 'adresseFacturationElectronique', 2000);
+  if (texte === null) return null;
+  return texte.length <= LONGUEUR_MAX_ADRESSE_FACTURATION && ADRESSE_FACTURATION.test(texte) ? texte : refuser(REFUS_ADRESSE_FACTURATION);
+}
+
+// Contrôle de l'état final de la fiche, requête et fiche réunies (à la création, la requête seule) :
+//   - un particulier n'a pas de SIREN (règle du 23-10-2026, portée par le type) ;
+//   - un SIRET suppose le SIREN et commence par lui (BR-FR-09 ; choix par défaut 7 du cadrage, à confirmer) ;
+//   - l'adresse électronique de facturation suppose le SIREN et s'écrit `SIREN` ou `SIREN_…` (BR-FR-21, EX-14).
+export function verifierIdentiteFiscaleClient(etat: Omit<IdentiteFiscaleClient, 'tvaIntra'>): void {
+  const { typeClient, siren, siret, adresseFacturationElectronique: adresse } = etat;
+  if (typeClient === TYPE_CLIENT_PARTICULIER && siren) refuser(REFUS_PARTICULIER_SIREN);
+  if (siret) {
+    if (!siren) refuser(REFUS_SIRET_SANS_SIREN);
+    else if (siret.slice(0, 9) !== siren) refuser(REFUS_SIRET_AUTRE_SIREN);
+  }
+  if (adresse) {
+    if (!siren) refuser(REFUS_ADRESSE_FACTURATION_SANS_SIREN);
+    else if (adresse !== siren && !(adresse.startsWith(`${siren}_`) && adresse.length > siren.length + 1)) refuser(REFUS_ADRESSE_FACTURATION_SIREN);
+  }
+}
+
+// Une modification touche-t-elle l'une des données contrôlées ensemble sur l'état final ?
+export const toucheEtatFinalIdentite = (data: Record<string, unknown>) => CHAMPS_ETAT_FINAL.some((champ) => champ in data);
+
+// État final d'une fiche modifiée : la valeur envoyée, sinon celle de la fiche verrouillée.
+export function etatFinalIdentite(data: Record<string, unknown>, fiche: IdentiteFiscaleClient): IdentiteFiscaleClient {
+  const final: Record<string, unknown> = { ...fiche };
+  for (const champ of CHAMPS_IDENTITE_FISCALE_CLIENT) {
+    if (champ in data) final[champ] = data[champ];
+  }
+  return final as IdentiteFiscaleClient;
+}
+
+// Changement d'identité fiscale : les seules données envoyées dont la valeur, après normalisation, diffère de celle de la
+// fiche, avec leur valeur avant et après. null quand rien ne change : un renvoi des mêmes valeurs n'écrit rien au journal,
+// et une clé d'intégration peut le faire.
+export function changementIdentiteFiscale(data: Record<string, unknown>, fiche: IdentiteFiscaleClient): { avant: Record<string, string | null>; apres: Record<string, string | null> } | null {
+  const avant: Record<string, string | null> = {};
+  const apres: Record<string, string | null> = {};
+  for (const champ of CHAMPS_IDENTITE_FISCALE_CLIENT) {
+    if (!(champ in data) || data[champ] === fiche[champ]) continue;
+    avant[champ] = fiche[champ] ?? null;
+    apres[champ] = (data[champ] as string | null) ?? null;
+  }
+  return Object.keys(apres).length ? { avant, apres } : null;
+}
+
+// Filet des contraintes de la base, si une écriture passait le contrôle de l'API : le refus garde un message clair. Rend
+// null pour une erreur qui n'est pas celle d'une de ces contraintes.
+const CONTRAINTES_CLIENT: ReadonlyArray<readonly [string, string]> = [
+  ['Client_typeClient_siren_check', REFUS_PARTICULIER_SIREN],
+  ['Client_typeClient_check', REFUS_TYPE_CLIENT],
+  ['Client_siret_check', REFUS_SIRET_AUTRE_SIREN],
+  ['Client_adresseFacturationElectronique_check', REFUS_ADRESSE_FACTURATION],
+  ['ClientSite_codePays_check', REFUS_CODE_PAYS],
+];
+export function messageContrainteClient(message: string): string | null {
+  return CONTRAINTES_CLIENT.find(([contrainte]) => message.includes(contrainte))?.[1] ?? null;
+}
+
 export function clientPayload(body: Record<string, unknown>, creation = false) {
-  const sansSiret = optionalBoolean(body.sansSiret, 'sansSiret');
+  if (Object.prototype.hasOwnProperty.call(body, 'sansSiret')) refuser(REFUS_SANS_SIRET);
+  const typeClient = lireTypeClient(body.typeClient);
   const raisonSociale = optionalClientText(body.raisonSociale, 'raisonSociale');
-  // Pour un particulier (« pas de SIRET »), le nom complet tient lieu de raison sociale.
-  if (creation && !raisonSociale) throw new Error(sansSiret ? 'Le nom complet est obligatoire.' : 'La raison sociale est obligatoire.');
+  // Pour un particulier, le nom complet tient lieu de raison sociale.
+  if (creation && !raisonSociale) throw new Error(typeClient === TYPE_CLIENT_PARTICULIER ? 'Le nom complet est obligatoire.' : 'La raison sociale est obligatoire.');
   // Le SIREN est saisi (et lu sur un Kbis) par groupes de trois : « 123 456 789 ». On le
   // normalise avant de le valider, sinon la mise en forme habituelle serait refusée.
   const sirenSaisi = optionalClientText(body.siren, 'siren', 20);
-  const siren = sirenSaisi ? sirenSaisi.replace(/[\s.-]/g, '') : null;
+  const siren = sirenSaisi ? sirenSaisi.replace(SEPARATEURS_IDENTIFIANT, '') : null;
   if (siren && !/^\d{9}$/.test(siren)) throw new Error('Le SIREN doit contenir 9 chiffres.');
   const data: Record<string, unknown> = {};
   if (raisonSociale !== null) data.raisonSociale = raisonSociale;
-  for (const field of ['nomCommercial', 'tvaIntra', 'telephone'] as const) {
+  for (const field of ['nomCommercial', 'telephone'] as const) {
     if (body[field] !== undefined) data[field] = optionalClientText(body[field], field);
   }
+  if (typeClient !== undefined) data.typeClient = typeClient;
   if (body.siren !== undefined) data.siren = siren;
+  if (body.siret !== undefined) data.siret = lireSiretClient(body.siret);
+  if (body.tvaIntra !== undefined) data.tvaIntra = lireTvaClient(body.tvaIntra);
+  if (body.adresseFacturationElectronique !== undefined) data.adresseFacturationElectronique = lireAdresseFacturation(body.adresseFacturationElectronique);
   if (body.email !== undefined) data.email = optionalClientEmail(body.email);
   const actif = optionalBoolean(body.actif, 'actif');
   if (actif !== undefined) data.actif = actif;
-  if (sansSiret !== undefined) data.sansSiret = sansSiret;
   // À la création, la fiche n'a pas d'autre état que la requête ; à la modification, l'appelant
-  // vérifie l'état final, requête et fiche réunies.
-  if (creation) verifierSansSiret(sansSiret === true, siren);
+  // vérifie l'état final, requête et fiche réunies, sous le verrou de la fiche.
+  if (creation) verifierIdentiteFiscaleClient(etatFinalIdentite(data, { typeClient: TYPE_CLIENT_PAR_DEFAUT, siren: null, siret: null, tvaIntra: null, adresseFacturationElectronique: null }));
   return data;
 }
 export function contactPayload(body: Record<string, unknown>, creation = false) {
@@ -63,14 +197,32 @@ export function contactPayload(body: Record<string, unknown>, creation = false) 
   }
   return data;
 }
+
+// Pays d'un site (choix par défaut 12 du cadrage, à confirmer) : il se choisit par son code ISO 3166-1 alpha-2, dans la liste
+// de ./pays ; le serveur en dérive `pays`, le libellé français, que l'adresse copiée sur une facture lit encore jusqu'à FE-2,
+// qui retirera cette colonne. Un `pays` envoyé seul, ou qui n'est pas le libellé du code envoyé (après retrait des espaces
+// de bord), est refusé. Un site créé sans code est en France.
+function paysDuSite(body: Record<string, unknown>, creation: boolean): { codePays?: string; pays?: string } {
+  const paysEnvoye = body.pays !== undefined;
+  if (body.codePays === undefined) {
+    if (paysEnvoye) refuser(REFUS_PAYS_SEUL);
+    return creation ? { codePays: CODE_PAYS_PAR_DEFAUT, pays: libellePays(CODE_PAYS_PAR_DEFAUT) } : {};
+  }
+  const codePays = typeof body.codePays === 'string' ? body.codePays : '';
+  const libelle = libellePays(codePays) ?? refuser(REFUS_CODE_PAYS);
+  if (paysEnvoye && (typeof body.pays !== 'string' || body.pays.trim() !== libelle)) refuser(REFUS_PAYS_INCOHERENT);
+  return { codePays, pays: libelle };
+}
+
 export function sitePayload(body: Record<string, unknown>, creation = false) {
   const required = ['nom', 'adresse', 'codePostal', 'ville'] as const;
   const data: Record<string, unknown> = {};
-  for (const field of [...required, 'complementAdresse', 'pays'] as const) {
+  for (const field of [...required, 'complementAdresse'] as const) {
     const value = optionalClientText(body[field], field);
     if (creation && required.includes(field as any) && !value) throw new Error(`Le champ ${field} est obligatoire.`);
     if (value !== null) data[field] = value;
   }
+  Object.assign(data, paysDuSite(body, creation));
   for (const field of ['estSiegeSocial', 'estSiteFacturation', 'estSiteIntervention', 'principal'] as const) {
     const value = optionalBoolean(body[field], field);
     if (value !== undefined) data[field] = value;
