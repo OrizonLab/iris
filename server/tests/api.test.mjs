@@ -9408,9 +9408,11 @@ if (!TEST_DATABASE_URL) {
           return reponse.body.aFaire.map((item) => item.id);
         };
 
+        // Lot « Périmètre des curatives » (#167 ; réponse de Nelson du 04-12-2026, « #167 : oui ») : la curative sans affaire
+        // ouverte par le conducteur de sa branche entre dans le périmètre du responsable (modifié : elle en était exclue).
         const attendus = [
           [conducteur, 'conducteur', [rattachee, ouverteParLui], [horsEquipe]],
-          [responsable, 'responsable', [rattachee], [ouverteParLui, horsEquipe]],
+          [responsable, 'responsable', [rattachee, ouverteParLui], [horsEquipe]],
           [tiers, 'conducteur tiers', [], [rattachee, ouverteParLui, horsEquipe]],
         ];
         for (const [compte, role, visibles, fermees] of attendus) {

@@ -327,6 +327,7 @@ RESP | catalogue:read | GET /api/me | — | défaut | valeurs . | permissions : 
 RESP | catalogue:write | GET /api/me | — | défaut | valeurs . | permissions : + catalogue:write
 RESP | clients:read | GET /api/clients/:id | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Client introuvable. »
 RESP | clients:read | GET /api/clients/:id/chantiers | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Client introuvable. »
+RESP | clients:read | GET /api/interventions/:id/envois | curative-creee-ct-branche | défaut | entrée | 403 « Permission requise : clients:read » → 409 « Aucun compte rendu à envoyer. »
 RESP | clients:read | GET /api/interventions/:id/envois | curative-sans-chantier-branche | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
 RESP | clients:read | GET /api/interventions/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
 RESP | clients:read | GET /api/interventions/:id/envois | intervention-annulee | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
@@ -337,6 +338,7 @@ RESP | clients:read | GET /api/interventions/:id/envois | intervention-terminee-
 RESP | clients:read | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
 RESP | clients:read | GET /api/interventions/:id/envois | visite-contrat | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
 RESP | clients:read | GET /api/me | — | défaut | valeurs . | permissions : + clients:read
+RESP | clients:read | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
 RESP | clients:read | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
 RESP | clients:read | POST /api/interventions/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
 RESP | clients:read | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
@@ -370,6 +372,7 @@ RESP | droit devis | GET /api/clients/:id | inexistant | défaut | entrée | 403
 RESP | droit devis | GET /api/clients/:id/chantiers | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Client introuvable. »
 RESP | droit devis | GET /api/devis/:id/document.pdf | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 RESP | droit devis | GET /api/devis/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
+RESP | droit devis | GET /api/interventions/:id/envois | curative-creee-ct-branche | défaut | entrée | 403 « Permission requise : clients:read » → 409 « Aucun compte rendu à envoyer. »
 RESP | droit devis | GET /api/interventions/:id/envois | curative-sans-chantier-branche | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
 RESP | droit devis | GET /api/interventions/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
 RESP | droit devis | GET /api/interventions/:id/envois | intervention-annulee | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
@@ -391,6 +394,7 @@ RESP | droit devis | POST /api/devis/:id/convertir | devis-signe | défaut | ent
 RESP | droit devis | POST /api/devis/:id/convertir | inexistant | défaut | entrée | 403 « Permission requise : devis:write » → 400 validation-avant-droit
 RESP | droit devis | POST /api/devis/:id/duplication | inexistant | défaut | entrée | 403 « Permission requise : devis:write » → 404 « Devis introuvable. »
 RESP | droit devis | POST /api/devis/:id/revisions | inexistant | défaut | entrée | 403 « Permission requise : devis:write » → 404 « Devis introuvable. »
+RESP | droit devis | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
 RESP | droit devis | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
 RESP | droit devis | POST /api/interventions/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
 RESP | droit devis | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut | entrée | 403 « Permission requise : clients:read » → 400 validation-avant-droit
