@@ -53,7 +53,7 @@ Une permission = **un domaine et une action**, écrite en langage clair. Une seu
 |---|---|---|
 | Clients | `clients.consulter` | Consulter l'annuaire (clients, contacts, sites) et l'historique d'un client |
 | | `clients.desactives` | Voir aussi les clients désactivés dans l'annuaire |
-| | `clients.gerer` | Créer, modifier et désactiver clients, contacts et sites ; lire le journal d'une fiche (désactivations et réactivations, réponse 3 de Nelson du 05-12-2026) |
+| | `clients.gerer` | Créer, modifier et désactiver clients, contacts et sites ; lire le journal d'une fiche (désactivations et réactivations, réponse 3 de Nelson du 05-12-2026 ; lecture réservée à cette permission : choix par défaut, à confirmer) |
 | Parc d'équipements | `parc.consulter` | Consulter le parc d'un client |
 | | `parc.gerer` | Créer, modifier et archiver un équipement |
 | Catalogue | `catalogue.consulter` | Ouvrir le catalogue |
