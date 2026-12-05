@@ -33591,6 +33591,125 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // --- #768 : ordre de la ventilation de TVA lue à l'émission et à l'annulation ---
+
+    // #768 (correctif bloquant : test instable, le précédent, qui a fait échouer la CI de la PR #769 avec « TVA 10 %, TVA 5,5 % » ;
+    // note N4 de l'audit des droits de #764). L'émission (`POST /api/factures/:id/emettre`) et l'annulation (`POST
+    // /api/factures/:id/annuler`) lisent la ventilation figée par un `include` sans `orderBy`, et PostgreSQL ne garantit aucun ordre
+    // sans `ORDER BY` : l'ordre des écritures de TVA (`EcritureFacture.ordre`) et celui des règles manquantes nommées par le refus
+    // suivaient l'ordre physique des lignes. Correctif : `ventilationFacture` rend la ventilation figée par taux croissant, comme la
+    // ventilation dérivée et `factureInclude`. Aucun montant ne change.
+    // Ventilation telle que l'émission et l'annulation la lisent (même `include` sans tri, donc même requête SQL que leurs routes), en
+    // [taux, HT, TVA, TTC].
+    const ventilationSansTri = async (id) => (await prisma.facture.findUniqueOrThrow({ where: { id }, include: { ventilationTva: true } })).ventilationTva
+      .map((v) => [Number(v.tauxTva), Number(v.totalHt), Number(v.totalTva), Number(v.totalTtc)]);
+    // Réécrit la ventilation d'une pièce dans l'ordre des taux donné : ses lignes supprimées puis recréées par une seule instruction,
+    // montants identiques (identifiants nouveaux), dans une transaction. Un brouillon non scellé l'admet. Une pièce figée (émise,
+    // annulée) ne l'admet pas (garde `FactureVentilationTva_immutabilite_emise`) : l'état est alors théorique (règle 4), écrit sous
+    // `session_replication_role = replica` le temps de la transaction (précédent : #733 T2, plus haut). PostgreSQL range les lignes
+    // recréées là où il trouve de la place : la lecture sans tri est relue, et la réécriture rejouée (cinq fois au plus) tant qu'elle
+    // ne rend pas l'ordre voulu. Témoin de la précondition : sans lui, un ordre physique resté croissant laisserait passer les tests
+    // sans rien prouver ; s'il n'est pas atteint, le test échoue en le disant, sans s'annoncer réussi.
+    const reecrireVentilation = async (id, ordreTaux, { figee = false } = {}) => {
+      const croissant = (taux) => [...taux].sort((a, b) => a - b);
+      for (let essai = 1; essai <= 5; essai += 1) {
+        await prisma.$transaction(async (tx) => {
+          if (figee) await tx.$executeRawUnsafe('SET LOCAL session_replication_role = replica');
+          const lignes = await tx.factureVentilationTva.findMany({ where: { factureId: id } });
+          assert.deepEqual(croissant(lignes.map((l) => Number(l.tauxTva))), croissant(ordreTaux), `ventilation de ${id} : taux réécrits`);
+          await tx.factureVentilationTva.deleteMany({ where: { factureId: id } });
+          await tx.factureVentilationTva.createMany({ data: ordreTaux.map((taux) => {
+            const { id: _id, ...reste } = lignes.find((l) => Number(l.tauxTva) === taux);
+            return reste;
+          }) });
+        });
+        const lue = await ventilationSansTri(id);
+        if (lue.map(([taux]) => taux).join(' ; ') === ordreTaux.join(' ; ')) return lue;
+      }
+      assert.fail(`ventilation de ${id} : la lecture sans tri ne rend pas les taux dans l’ordre ${ordreTaux.join(', ')} après cinq réécritures (précondition du test non établie)`);
+    };
+    // Écritures d'une pièce rangées par `ordre`, en [clé, taux, débit, crédit] ; et leur équilibre, en centimes entiers.
+    const ecrituresRangees = async (id) => prisma.ecritureFacture.findMany({ where: { factureId: id }, orderBy: { ordre: 'asc' } });
+    const enQuadruplets = (ecritures) => ecritures.map((e) => [e.cle, e.tauxTva === null ? null : Number(e.tauxTva), Number(e.debit), Number(e.credit)]);
+    const centimes = (montant) => Math.round(Number(montant) * 100);
+    const equilibre = (ecritures) => ecritures.reduce((somme, e) => somme + centimes(e.debit) - centimes(e.credit), 0);
+    // Jeu des deux tests : lignes à 10 %, 20 % puis 5,5 %, ni dans l'ordre croissant ni dans l'ordre décroissant des taux (l'ordre des
+    // lignes donnerait TVA:10, TVA:20, TVA:5.5, distinct des deux autres lectures). Montants exacts au centime, sans arrondi : 45,00 €
+    // à 10 % (TVA 4,50 €), 30,00 € à 20 % (TVA 6,00 €), 120,00 € à 5,5 % (TVA 6,60 €) ; HT 195,00 €, TVA 17,10 €, TTC 212,10 €. Une TVA
+    // différente par taux extrême : un tri des clés qui laisserait les montants dans l'ordre de lecture donnerait TVA:5.5 à 6,00 € et
+    // TVA:20 à 6,60 €.
+    const lignesOrdre768 = () => [ligne('à 10 % (#768)', 1, 45, 10), ligne('à 20 % (#768)', 1, 30, 20), ligne('à 5,5 % (#768)', 1, 120, 5.5)];
+    const VENTILATION_768 = [[5.5, 120, 6.6, 126.6], [10, 45, 4.5, 49.5], [20, 30, 6, 36]];
+    const VENTILATION_768_DECROISSANTE = [...VENTILATION_768].reverse();
+    const ECRITURES_768 = [['CLIENT', null, 212.1, 0], ['VENTE_PRESTATION', null, 0, 195], ['TVA:5.5', 5.5, 0, 6.6], ['TVA:10', 10, 0, 4.5], ['TVA:20', 20, 0, 6]];
+
+    // Émission. Le brouillon voit sa ventilation réécrite par taux décroissant (20, 10, 5,5), relue telle par la lecture sans tri, puis
+    // les règles de TVA à 5,5 % et 10 % sont retirées (celle à 20 % garde son compte). Attendus : refus « Paramétrage comptable
+    // incomplet (TVA 5,5 %, TVA 10 %) … », rien d'écrit, brouillon sans numéro ; les règles remises, écritures CLIENT,
+    // VENTE_PRESTATION, TVA:5.5, TVA:10, TVA:20 par `ordre`, aux montants du jeu, équilibrées. Lectures écartées : l'ordre de lecture
+    // de la ventilation, état d'avant le correctif (mutant : `.sort` retiré de `ventilationFacture`), qui nomme « TVA 10 %, TVA 5,5 % »
+    // puis range TVA:20, TVA:10, TVA:5.5 ; l'ordre des lignes (TVA:10, TVA:20, TVA:5.5) ; un tri des clés sans leurs montants.
+    test('ordre de la ventilation (#768) : brouillon à trois taux dont la ventilation est réécrite en base par taux décroissant ; le refus faute des règles de TVA à 5,5 % et 10 % les nomme « TVA 5,5 %, TVA 10 % », rien d’écrit ; les règles remises, ses écritures sont rangées par taux croissant après le compte client et les ventes, montants inchangés, écriture équilibrée', async () => {
+      const piece = await brouillon(jeton('admin'), 'ordre de la ventilation, émission (#768)', lignesOrdre768());
+      assert.deepEqual([piece.totalHt, piece.totalTva, piece.totalTtc], [195, 17.1, 212.1], 'totaux du brouillon');
+      assert.deepEqual(await reecrireVentilation(piece.id, [20, 10, 5.5]), VENTILATION_768_DECROISSANTE, 'ventilation relue sans tri par taux décroissant, montants identiques');
+      const tva = await prisma.regleTvaComptable.findMany({ where: { taux: { in: [5.5, 10] } } });
+      assert.equal(tva.length, 2, 'règles de TVA à 5,5 % et 10 % présentes avant le test');
+      try {
+        for (const taux of [5.5, 10]) await retirerTvaFixture(taux);
+        await refuse(() => envoyer('post', `/api/factures/${piece.id}/emettre`, jeton('admin'), {}), 409, MSG.parametrage('TVA 5,5 %, TVA 10 %'), 'règles de TVA à 5,5 % et 10 % retirées');
+      } finally {
+        for (const r of tva) await tvaFixture(Number(r.taux), r.compteId);
+      }
+      assert.deepEqual([await statutEnBase(piece.id), (await prisma.facture.findUniqueOrThrow({ where: { id: piece.id } })).numero], ['BROUILLON', null], 'brouillon sans numéro après le refus');
+      assert.deepEqual(await ventilationSansTri(piece.id), VENTILATION_768_DECROISSANTE, 'la lecture sans tri rend toujours la ventilation par taux décroissant avant l’émission');
+      const emise = await emettre(piece.id, jeton('admin'));
+      assert.equal(emise.statut, 'EMISE');
+      const ecritures = await ecrituresRangees(piece.id);
+      assert.deepEqual(enQuadruplets(ecritures), ECRITURES_768, 'écritures par `ordre` : client, ventes, puis TVA par taux croissant, montants du jeu');
+      assert.deepEqual(ecritures.map((e) => e.ordre), [0, 1, 2, 3, 4], 'ordres consécutifs');
+      assert.equal(equilibre(ecritures), 0, 'écriture équilibrée');
+      assert.deepEqual(await ventilationSansTri(piece.id), VENTILATION_768_DECROISSANTE, 'ventilation figée inchangée par l’émission');
+    });
+
+    // Annulation. La facture est émise à trois taux, ventilation intacte : ses écritures sont par taux croissant. Sa ventilation est
+    // ensuite réécrite par taux décroissant (état théorique, une ventilation émise ne se réécrit pas), relue telle par la lecture sans
+    // tri, puis la facture est annulée par l'administration ; la ventilation est remise par taux croissant dans le `finally` (même
+    // contenu, ordre de création d'origine). L'avoir d'annulation calcule ses écritures sur la ventilation lue de la facture (origine
+    // `facture.id` : comptes et journal de l'origine). Attendus : écritures de l'avoir CLIENT, VENTE_PRESTATION, TVA:5.5, TVA:10,
+    // TVA:20 par `ordre`, débit et crédit inversés par rapport à l'origine, même compte, même libellé et même journal pour chaque clé,
+    // équilibrées ; ventilation de l'avoir égale à celle de la facture. Lectures écartées : l'ordre de lecture, état d'avant le
+    // correctif (mutant `.sort` retiré : TVA:20, TVA:10, TVA:5.5 sur l'avoir seul, l'origine ayant été émise avant la réécriture) ;
+    // le sens de l'origine recopié (TVA au crédit sur l'avoir) ; un tri des clés sans leurs montants.
+    test('ordre de la ventilation (#768) : facture émise à trois taux dont la ventilation est réécrite en base par taux décroissant (état théorique) ; les écritures de son avoir d’annulation sont rangées par taux croissant, débit et crédit inversés par rapport à l’origine, mêmes comptes et même journal, montants inchangés', async () => {
+      const piece = await factureEmise(jeton('admin'), 'ordre de la ventilation, annulation (#768)', lignesOrdre768());
+      assert.deepEqual([piece.statut, piece.totalHt, piece.totalTva, piece.totalTtc], ['EMISE', 195, 17.1, 212.1], 'facture émise');
+      const origine = await ecrituresRangees(piece.id);
+      assert.deepEqual(enQuadruplets(origine), ECRITURES_768, 'écritures de l’origine par taux croissant');
+      let annulee;
+      try {
+        assert.deepEqual(await reecrireVentilation(piece.id, [20, 10, 5.5], { figee: true }), VENTILATION_768_DECROISSANTE, 'ventilation de la facture émise relue sans tri par taux décroissant, montants identiques');
+        assert.equal(await statutEnBase(piece.id), 'EMISE');
+        annulee = await ok(annuler(piece.id, jeton('admin')));
+      } finally {
+        await reecrireVentilation(piece.id, [5.5, 10, 20], { figee: true });
+      }
+      assert.deepEqual([annulee.statut, annulee.avoir.type, annulee.avoir.estAvoirAnnulation, annulee.avoir.totalTtc], ['ANNULEE', 'AVOIR', true, 212.1]);
+      const avoir = await ecrituresRangees(annulee.avoir.id);
+      assert.deepEqual(enQuadruplets(avoir), ECRITURES_768.map(([cle, taux, debit, credit]) => [cle, taux, credit, debit]), 'écritures de l’avoir par `ordre` : client, ventes, puis TVA par taux croissant, sens inversé');
+      assert.deepEqual(avoir.map((e) => e.ordre), [0, 1, 2, 3, 4], 'ordres consécutifs');
+      assert.deepEqual(
+        avoir.map((e) => [e.cle, e.journalCode, e.compteNum, e.compteLib, Number(e.debit), Number(e.credit)]),
+        origine.map((e) => [e.cle, e.journalCode, e.compteNum, e.compteLib, Number(e.credit), Number(e.debit)]),
+        'pour chaque clé, même journal, même compte et même libellé que l’origine, débit et crédit inversés',
+      );
+      assert.equal(equilibre(avoir), 0, 'écriture de l’avoir équilibrée');
+      const ventilationAvoir = (await prisma.factureVentilationTva.findMany({ where: { factureId: annulee.avoir.id }, orderBy: { tauxTva: 'asc' } }))
+        .map((v) => [Number(v.tauxTva), Number(v.totalHt), Number(v.totalTva), Number(v.totalTtc)]);
+      assert.deepEqual(ventilationAvoir, VENTILATION_768, 'ventilation de l’avoir égale à celle de la facture');
+      assert.deepEqual((await ventilationSansTri(piece.id)).sort(([a], [b]) => a - b), VENTILATION_768, 'ventilation de la facture remise, contenu inchangé');
+    });
+
     // Taux à deux décimales d'un brouillon d'avant le lot « TVA française » (écrit en base, comme le test « une émission refusée après
     // la copie de l'identité ») : `tauxFr` garde deux décimales au plus. Lectures écartées : « TVA 7.77 % » (au point), « TVA 7,8 % »
     // (une décimale), « TVA:7.77 » (clé brute).
