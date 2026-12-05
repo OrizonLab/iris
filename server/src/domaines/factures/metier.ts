@@ -76,8 +76,13 @@ export const ventilationTvaDerivee = (lignes: LigneTaxable[]): VentilationTva[] 
   return { tauxTva, totalHt, totalTva, totalTtc: sommeMontants([totalHt, totalTva]) };
 });
 // Le fallback ne sert qu'aux documents historiques, qui n'ont volontairement pas été réécrits.
+// Ventilation figée rendue par taux croissant (#768), comme la ventilation dérivée et `factureInclude` : l'émission et
+// l'annulation la lisent sans tri, et PostgreSQL ne garantit aucun ordre sans `ORDER BY`. L'ordre des écritures de TVA
+// et celui des règles manquantes nommées dans un refus en dépendaient. Aucun montant ne change.
 export const ventilationFacture = (facture: { lignes: LigneTaxable[]; ventilationTva?: { tauxTva: unknown; totalHt: unknown; totalTva: unknown; totalTtc: unknown }[] }): VentilationTva[] =>
-  facture.ventilationTva?.length ? facture.ventilationTva.map(v => ({ tauxTva: Number(v.tauxTva), totalHt: Number(v.totalHt), totalTva: Number(v.totalTva), totalTtc: Number(v.totalTtc) })) : ventilationTvaDerivee(facture.lignes);
+  facture.ventilationTva?.length
+    ? facture.ventilationTva.map(v => ({ tauxTva: Number(v.tauxTva), totalHt: Number(v.totalHt), totalTva: Number(v.totalTva), totalTtc: Number(v.totalTtc) })).sort((a, b) => a.tauxTva - b.tauxTva)
+    : ventilationTvaDerivee(facture.lignes);
 
 export function lignesAvoirPartiel(brutes: unknown): { ordre: number; designation: string; nature: string; quantite: number; prixUnitaireHt: number; tauxTva: number; totalHt: number; totalTtc: number }[] {
   const lignesBrutes = Array.isArray(brutes) ? brutes : [];
