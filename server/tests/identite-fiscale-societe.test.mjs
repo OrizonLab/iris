@@ -390,10 +390,14 @@ if (!TEST_DATABASE_URL) {
     // et 'TEST-SIRET-VIVANT' » ; « iban | Aucun CHECK » ; « moyenPaiementAttendu | ... sans CHECK qui en recopierait la liste ».
     test('la base refuse un SIREN qui n’a pas neuf chiffres et une catégorie hors liste, sous le nom de leur contrainte, et laisse SIRET, IBAN et moyen de paiement au contrôle de l’API', async () => {
       await remettre();
-      // Les deux seules contraintes CHECK de la société (aucune avant le lot) : ni le SIRET, ni l'IBAN, ni le BIC, ni le moyen de
-      // paiement, ni les adresses de réception n'en ont.
+      // Les deux seules contraintes CHECK de la société posées par le lot (aucune avant lui) : ni le SIRET, ni l'IBAN, ni le BIC,
+      // ni le moyen de paiement, ni les adresses de réception n'en ont. Le lot FE-1b (migration 20261205210000_prefixes_numerotation)
+      // en ajoute trois sur les préfixes de facture et d'avoir, éprouvées par prefixes-numerotation.test.mjs.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND contype = 'c' ORDER BY conname`).map((c) => c.conname);
-      assert.deepEqual(contraintes, ['CompanySettings_categorieEntreprise_check', 'CompanySettings_siren_check']);
+      assert.deepEqual(contraintes, [
+        'CompanySettings_categorieEntreprise_check', 'CompanySettings_prefixeAvoir_check', 'CompanySettings_prefixeFacture_check',
+        'CompanySettings_prefixes_differents_check', 'CompanySettings_siren_check',
+      ]);
       const contrainteSiren = { conname: 'CompanySettings_siren_check' };
       const contrainteCategorie = { conname: 'CompanySettings_categorieEntreprise_check' };
       const majSiren = `UPDATE "CompanySettings" SET "siren" = $1 WHERE "id" = 'singleton'`;
