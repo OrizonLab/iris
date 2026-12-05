@@ -328,9 +328,9 @@ export function copieLigneDevis({ ordre, designation, nature, quantite, prixUnit
 // pouvoir passer en chantier, idem pour l'envoi, la signature et les changement de status du devis ») : la conversion
 // en chantier, la signature, l'envoi et le changement de statut d'un devis (« Refuser » et « Repasser en brouillon »
 // compris : lecture retenue, à corriger par Nelson si besoin) sont refusés tant que son client est désactivé.
-// Réponses de Nelson du 05-12-2026 : la constatation de l'acompte reste permise (« un argent déjà reçu doit pouvoir
-// s'enregistrer, et les règlements restent déjà permis pour ces clients »), comme l'annulation (« elle reste permise,
-// c'est logique ») : elle ferme l'affaire et ne crée rien. Lu sous le verrou du devis, sans verrou du client
+// Réponses de Nelson du 05-12-2026 : la constatation de l'acompte est permise (« un argent déjà reçu doit pouvoir
+// s'enregistrer, et les règlements restent déjà permis pour ces clients ») ; l'annulation aussi (« elle reste permise,
+// c'est logique ») : l'annulation ferme l'affaire et ne crée rien. Lu sous le verrou du devis, sans verrou du client
 // (course bénigne, comme la création d'une intervention ou d'un contrat).
 export function refusClientDesactive(consequence: string): string {
   return `Le client de ce devis est désactivé : ${consequence}. Réactivez d’abord sa fiche.`;
