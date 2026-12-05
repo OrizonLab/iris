@@ -187,8 +187,9 @@ export function enregistrerRoutesPlanning(app: Express): void {
 
   // La projection d'une intervention SAV ne se supprime pas : on modifie ou on annule le dossier. Seule exception, la
   // projection d'une intervention d'une affaire annulée (réponse de Nelson du 05-12-2026 : « la possibilité de supprimer
-  // uniquement » ; précision du même jour, « Retire l'événement » : « L'événement disparaît du planning et la suppression
-  // est journalisée ; l'intervention elle-même reste dans la liste ») : sous le verrou exclusif de l'intervention, son
+  // uniquement » ; précision du même jour, « Retire l'événement », option décrite ainsi (texte de l'option, écrit par
+  // Claude Code) : « L'événement disparaît du planning et la suppression est journalisée ; l'intervention elle-même reste
+  // dans la liste ») : sous le verrou exclusif de l'intervention, son
   // périmètre et son affaire relus, l'événement et les affectations SAV sont retirés comme à l'annulation et à la remise
   // (retirerCreneauIntervention), et le journal SAV garde le créneau retiré dans l'« avant ». Le statut ne change pas
   // (lecture retenue, à corriger par Nelson si besoin) : seule son annulation reste possible.

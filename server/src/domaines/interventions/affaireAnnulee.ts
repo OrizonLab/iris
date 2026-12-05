@@ -19,8 +19,9 @@ import { affaireAnnulee } from '../planning/metier';
 // devis/annulation.ts) : une annulation concurrente du devis est attendue. Son refus vient après ceux du rôle et du
 // périmètre, et après celui de l'état propre à l'action (transition, statut, compte rendu existant), avec deux
 // exceptions (choix par défaut, à confirmer) : la clôture (« terminée ») le donne avant d'exiger un compte rendu ou un
-// motif, et les heures et le matériel suivent l'ordre de la garde des suites (affaireSuite.ts), qui le donne avant de
-// lire la saisie et le coût.
+// motif, et les heures et le matériel suivent l'ordre de la garde des suites (affaireSuite.ts), qui le donne, à la
+// création, avant de lire la saisie ; à l'archivage et à la restauration, avant de lire le coût et le motif ; à la
+// correction, après la saisie et avant le coût.
 export function refusAffaireAnnulee(consequence: string): string {
   return `L’affaire de cette intervention est annulée : ${consequence}.`;
 }
