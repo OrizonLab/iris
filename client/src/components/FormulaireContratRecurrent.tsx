@@ -68,10 +68,12 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
     setOptions((o) => proposer(o, t, remises));
   };
 
-  // Création : à l'arrivée des taux de la société, une périodicité déjà choisie reçoit le taux, sauf remise déjà saisie
-  // (référence relue à chaque rendu : l'effet, lancé une fois, appelle la version courante).
+  // À l'arrivée des taux de la société, à la création comme à la modification, une périodicité déjà choisie reçoit le taux, sauf
+  // remise déjà saisie ; en modification, la périodicité et le terme en place gardent le taux en place (`proposer`). Sans cela, une
+  // périodicité changée avant leur arrivée laisserait la remise vide, que l'aide dit pourtant proposée (audit des montants de
+  // #790). Référence relue à chaque rendu : l'effet, lancé une fois, appelle la version courante.
   const aLArriveeDesRemises = useRef((_taux: RemisesSociete) => {});
-  aLArriveeDesRemises.current = (taux) => { if (!contrat && !remiseSaisie.current) setOptions((o) => proposer(o, type, taux)); };
+  aLArriveeDesRemises.current = (taux) => { if (!remiseSaisie.current) setOptions((o) => proposer(o, typeContrat, taux)); };
 
   useEffect(() => {
     let actif = true;

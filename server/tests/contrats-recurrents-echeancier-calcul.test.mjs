@@ -423,7 +423,7 @@ describe('Correctif des montants des contrats récurrents (ordre de Nelson du 05
     ]);
   });
 
-  // « Plus aucun montant négatif » : l'ancien cas limite (ligne du 01-02-2027 au 01-03-2027, mars à −3,88 €) donne désormais un jour
+  // « … plus aucun montant négatif. » : l'ancien cas limite (ligne du 01-02-2027 au 01-03-2027, mars à −3,88 €) donne désormais un jour
   // de mars au prorata, 1/31 d'un douzième, 2,69 €. Écarte l'ancienne règle (rattrapage négatif) et un mois entier (83,33 €).
   test('plus de montant négatif : ligne à 1 000 € par an du 01-02-2027 au 01-03-2027 facturée chaque mois, février 83,33 €, mars 2,69 € (un jour sur 31), sans régularisation', () => {
     const e = calculerEcheancier(contrat({ dateDebut: '2027-02-01' }), [ligne({ dateDebut: '2027-02-01', dateFin: '2027-03-01' })], AUJOURDHUI);
