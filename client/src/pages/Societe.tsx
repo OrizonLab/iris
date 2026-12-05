@@ -51,8 +51,8 @@ const CHAMPS_TEXTE: Array<{ cle: keyof SocieteBase; libelle: string; type?: stri
 // la première pièce numérotée de l'année.
 const LONGUEUR_MAX_PREFIXE = 20;
 const CHAMPS_PREFIXES: Array<{ cle: 'prefixeFacture' | 'prefixeAvoir'; libelle: string; placeholder: string }> = [
-  { cle: 'prefixeFacture', libelle: 'Préfixe de facture', placeholder: 'FA' },
-  { cle: 'prefixeAvoir', libelle: 'Préfixe d’avoir', placeholder: 'AV' },
+  { cle: 'prefixeFacture', libelle: 'Préfixe de facture', placeholder: 'F' },
+  { cle: 'prefixeAvoir', libelle: 'Préfixe d’avoir', placeholder: 'A' },
 ];
 const AIDE_PREFIXES = 'Lettres, chiffres et tirets ; 20 caractères au plus ; facture et avoir différents ; inchangeable dans l’année après le premier numéro.';
 
