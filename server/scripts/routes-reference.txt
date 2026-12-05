@@ -54,7 +54,7 @@ GET /api/comptabilite/regles/journal requireAuth#a7a161b93d66 > requireAdmin#724
 PUT /api/comptabilite/regles/:cle requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e4ddd31ea190
 DELETE /api/comptabilite/regles/:cle requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#32bd9e5ceaa1
 DELETE /api/comptabilite/tva/:taux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#b87ef7b0ae80
-PUT /api/comptabilite/tva/:taux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a8cfe1867b81
+PUT /api/comptabilite/tva/:taux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d69fdbd04ded
 GET /api/factures/export-comptable.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#41a19b7b85af
 POST /api/mentions-legales/:version/publier requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1b5902ebb285
 POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#80030fa61cd1

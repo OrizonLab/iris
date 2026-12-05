@@ -12,7 +12,7 @@
 // cible des écritures de la famille (b) (cadrage §2.4) et des refus à l'authentification.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { SANS_CIBLE } from './outils.mjs';
+import { SANS_CIBLE, adresseDeLApplication, appeler } from './outils.mjs';
 
 export const INEXISTANT = 'inexistant';
 // Identifiant de forme valide (UUID v4), absent de la base : tiré une fois par exécution.
@@ -106,6 +106,10 @@ export const FAMILLES = {
       C('intervention-affectee-tech', 'curative en cours, chantier chantier-tech-branche-resp, affectée à TECH, projection du jour (« Ma journée »), heures du technicien, matériel, compte rendu non signé', { TECH: 'affecté', RESP: 'chantier lié dans sa branche' }),
       C('curative-sans-chantier-branche', 'curative planifiée sans chantier, affectée à TECH (membre de la branche de RESP), projection du lendemain', { TECH: 'affecté', RESP: 'affectée à un membre de sa branche, sans chantier (hors périmètre)' }),
       C('intervention-creee-ct', 'à planifier, sans chantier, créée par CT', { CT: 'créateur', 'CT-N1': 'N+1 du créateur' }),
+      // Lot « Périmètre des curatives » (#167 ; réponse de Nelson du 04-12-2026, « #167 : oui » ; T1 du contrôle de cohérence) :
+      // curative sans chantier ni contrat créée par un conducteur de la branche de RESP, avec son matériel (montant HT au
+      // journal SAV, lisible de RESP par la règle D2), pour que le changement de droit se lise au diff des références.
+      C('curative-creee-ct-branche', 'à planifier, sans chantier ni contrat, créée par CT-BRANCHE (conducteur de la branche de RESP), matériel saisi par l’administration', { RESP: 'créateur dans sa branche, sans chantier (#167)' }),
       C('intervention-chantier-ct', 'planifiée, chantier chantier-ct, affectée à la fiche libre, projection du lendemain', { CT: 'titulaire du chantier lié' }),
       C('intervention-terminee-signee', 'terminée, chantier chantier-ct, affectée à TECH, compte rendu signé', { TECH: 'affecté', CT: 'titulaire du chantier lié' }),
       C('intervention-terminee-motif', 'terminée sans signature (motif « client absent »), sans chantier, affectée à TECH', { TECH: 'affecté', RESP: 'affectée à un membre de sa branche, sans chantier (hors périmètre)' }),
@@ -494,6 +498,14 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
 
   const creeeCt = await creerIntervention('TEST Intervention créée par le conducteur', {}, 'CT');
 
+  // #167 (T1) : curative créée par CT-BRANCHE, compte de données que l'aide `api` des fichiers ne joue pas : par sa propre
+  // session (POST /api/interventions, encadrement SAV), à l'adresse de l'application chargée (outils.mjs). Son matériel est
+  // saisi par le super administrateur (encadrement) : son montant HT est au journal SAV de la curative.
+  const parCtBranche = await appeler(adresseDeLApplication(), 'POST', '/api/interventions', { jeton: donnees.CT_BRANCHE.jeton, corps: { clientId: clientActif.id, titre: 'TEST Curative créée par le conducteur de la branche' } });
+  assert.equal(parCtBranche.status, 201, `POST /api/interventions (CT-BRANCHE) : ${parCtBranche.status} ${JSON.stringify(parCtBranche.body)?.slice(0, 400)}`);
+  const creeeCtBranche = parCtBranche.body;
+  await api(SA, 'POST', `/api/interventions/${creeeCtBranche.id}/couts/achats`, { date: aujourdhui, montantHT: 40, description: 'TEST Matériel SAV de la curative de la branche', fournisseurId: fournisseur.id }, 201);
+
   const chantierCt = await creerIntervention('TEST Intervention du chantier du conducteur', { chantierId: chantiers['chantier-ct'] });
   const projection = await placer(chantierCt.id, demain, ficheLibre.id);
   const materielChantierCt = await api(SA, 'POST', `/api/interventions/${chantierCt.id}/couts/achats`, { date: aujourdhui, montantHT: 20, description: 'TEST Matériel SAV du chantier du conducteur', fournisseurId: fournisseur.id }, 201);
@@ -544,6 +556,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
 
   for (const [nom, intervention] of [
     ['intervention-affectee-tech', affecteeTech], ['curative-sans-chantier-branche', sansChantierBranche], ['intervention-creee-ct', creeeCt],
+    ['curative-creee-ct-branche', creeeCtBranche],
     ['intervention-chantier-ct', chantierCt], ['intervention-terminee-signee', termineeSignee], ['intervention-terminee-motif', termineeMotif],
     ['intervention-annulee', annulee], ['intervention-autre', autre], ['visite-contrat', visite],
   ]) fixer('intervention', nom, { id: intervention.id });
@@ -668,6 +681,7 @@ async function verifierFaits({ prisma, comptes, donnees, ids, intervenants }) {
     'intervention-affectee-tech': ['EN_COURS', ids('chantier', 'chantier-tech-branche-resp').id, [intervenants.ficheTech]],
     'curative-sans-chantier-branche': ['PLANIFIEE', null, [intervenants.ficheTech]],
     'intervention-creee-ct': ['A_PLANIFIER', null, []],
+    'curative-creee-ct-branche': ['A_PLANIFIER', null, []],
     'intervention-chantier-ct': ['PLANIFIEE', ids('chantier', 'chantier-ct').id, [intervenants.ficheLibre]],
     'intervention-terminee-signee': ['TERMINEE', ids('chantier', 'chantier-ct').id, [intervenants.ficheTech]],
     'intervention-terminee-motif': ['TERMINEE', null, [intervenants.ficheTech]],
@@ -679,6 +693,11 @@ async function verifierFaits({ prisma, comptes, donnees, ids, intervenants }) {
     assert.deepEqual({ statut: lue.statut, chantierId: lue.chantierId, affectes: lue.affectations.map((a) => a.intervenantId).sort() }, { statut, chantierId, affectes: [...affectes].sort() }, `faits de ${nom}`);
   }
   assert.equal((await intervention('intervention-creee-ct')).createdById, comptes.CT.id, 'intervention-creee-ct créée par CT');
+  // #167 (T1) : créée par CT-BRANCHE, conducteur de la branche de RESP, sans contrat (le chantier nul est vérifié ci-dessus),
+  // avec un seul achat de matériel non archivé.
+  const creeeBranche = await intervention('curative-creee-ct-branche');
+  assert.deepEqual([creeeBranche.createdById, creeeBranche.contratMaintenanceId], [donnees.CT_BRANCHE.id, null], 'curative-creee-ct-branche créée par CT-BRANCHE, sans contrat');
+  assert.equal(await prisma.coutInterventionAchat.count({ where: { interventionId: ids('intervention', 'curative-creee-ct-branche').id, archivedAt: null } }), 1, 'matériel de curative-creee-ct-branche');
   const visite = await intervention('visite-contrat');
   assert.deepEqual({ statut: visite.statut, contrat: visite.contratMaintenanceId }, { statut: 'A_PLANIFIER', contrat: ids('contrat', 'contrat-actif').id }, 'faits de visite-contrat');
   const recurrent = await prisma.contratRecurrent.findUniqueOrThrow({ where: { id: ids('contrat-recurrent', 'contrat-recurrent-actif').id }, select: { statut: true, clientId: true, createdById: true, contratMaintenance: { select: { id: true } } } });
