@@ -18,6 +18,25 @@ export function adresseIntervention(intervention: { site?: SiteIntervention | nu
   return nettoyer(intervention.chantier?.adresse) || null;
 }
 
+// Intervention d'une affaire annulée (réponse 4 de Nelson du 05-12-2026 et précisions du même jour) : son affaire
+// (chantier) est au statut ANNULE. Elle ne se planifie, ne se démarre ni ne se termine plus, et ne reçoit plus ni compte
+// rendu, ni signature, ni heures, ni matériel, ni marque « à suivre », ni envoi ; seule son annulation reste possible,
+// sauf terminée (aucune action). L'écran n'offre donc plus ces actions ; le serveur les refuse de toute façon (409).
+export function noteAffaireAnnulee(statut: string): string {
+  return statut === 'TERMINEE'
+    ? 'L’affaire de cette intervention est annulée : elle ne reçoit plus ni compte rendu, ni signature, ni heures, ni matériel, ni marque « à suivre », ni envoi.'
+    : 'L’affaire de cette intervention est annulée : elle ne se planifie, ne se démarre ni ne se termine plus, et ne reçoit plus ni compte rendu, ni signature, ni heures, ni matériel. Seule son annulation reste possible.';
+}
+
+export function interventionDAffaireAnnulee(intervention: { chantier?: { statut?: string | null } | null }): boolean {
+  return intervention.chantier?.statut === 'ANNULE';
+}
+
+// Actions de statut offertes : pour une intervention d'une affaire annulée, la seule annulation.
+export function actionsDeStatut<T extends { statut: string }>(actions: T[], affaireAnnulee: boolean): T[] {
+  return affaireAnnulee ? actions.filter((action) => action.statut === 'ANNULEE') : actions;
+}
+
 export function nomContact(contact: ContactIntervention): string {
   return [nettoyer(contact.prenom), nettoyer(contact.nom)].filter(Boolean).join(' ');
 }
