@@ -831,9 +831,14 @@ AD | GET /api/interventions | — | défaut | clés [].rapports[].auteur | name
 AD | GET /api/interventions | — | défaut | clés [].rapports[].signature | accepteLe, empreinte, enregistrePar, id, signataire, trace
 AD | GET /api/interventions | — | défaut | clés [].rapports[].signature.enregistrePar | name
 AD | GET /api/interventions | — | défaut | clés [].rapports[].signature.trace | ratio, traits
-AD | GET /api/interventions | — | défaut | éléments [] | curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
+AD | GET /api/interventions | — | défaut | éléments [] | curative-creee-ct-branche, curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
 AD | GET /api/interventions | — | défaut | éléments [].affectations[] | intervenant fiche-libre, intervenant fiche-tech ×6
 AD | GET /api/interventions | — | défaut | éléments [].rapports[] | rapport-cloture-motif, rapport-non-signe, rapport-signe
+AD | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
+AD | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés .client | id, raisonSociale
+AD | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .affectations[] | (aucun)
+AD | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .rapports[] | (aucun)
+AD | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .suites[] | (aucun)
 AD | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
 AD | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[] | createdAt, id, intervenant, intervenantId, interventionId
 AD | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[].intervenant | id, nom, userId
@@ -919,6 +924,13 @@ AD | GET /api/interventions/:id | visite-contrat | défaut | clés .couvertureCo
 AD | GET /api/interventions/:id | visite-contrat | défaut | éléments .affectations[] | (aucun)
 AD | GET /api/interventions/:id | visite-contrat | défaut | éléments .rapports[] | (aucun)
 AD | GET /api/interventions/:id | visite-contrat | défaut | éléments .suites[] | (aucun)
+AD | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
+AD | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[] | archivedAt, archivedById, createdAt, createdById, date, description, fournisseur, fournisseurId, id, interventionId, montantHT, motifArchivage, updatedAt
+AD | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[].fournisseur | contact, createdAt, id, nom, updatedAt
+AD | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
+AD | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
+AD | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .achats[] | « TEST Matériel SAV de la curative de la branche »
+AD | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .heures[] | (aucun)
 AD | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
 AD | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
 AD | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
@@ -987,6 +999,11 @@ AD | GET /api/interventions/:id/envois | intervention-terminee-motif | défaut |
 AD | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés . | envois, proposition
 AD | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 AD | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | éléments .envois[] | (aucun)
+AD | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
+AD | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres | aSuivre?, archivedAt?, archivedById?, auTempsPasse?, chantier?, chantierId?, client?, clientId?, contact?, contactId?, contratMaintenanceId?, couvertureContrat?, createdAt, createdById, date?, dateDemande?, dateSouhaitee?, description, echeanceContrat?, fournisseurId?, id, interventionId?, interventionInitialeId?, montantHT?, motifArchivage?, priorite?, reference?, site?, siteId?, statut?, titre?, updatedAt
+AD | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres.client | id, raisonSociale
+AD | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | montants COUT_INTERVENTION_ACHAT CREATION | apres.montantHT=présent
+AD | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | éléments [] | COUT_INTERVENTION_ACHAT CREATION, INTERVENTION CREATION curative-creee-ct-branche
 AD | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
 AD | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres | aSuivre, auTempsPasse, chantier?, chantierId, client, clientId, contact?, contactId, contratMaintenanceId, couvertureContrat, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitialeId, priorite, reference, site?, siteId, statut, titre, updatedAt
 AD | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres.client | id?, raisonSociale
@@ -1111,7 +1128,7 @@ AD | GET /api/planning/events | — | défaut | éléments [].intervenants[] | f
 AD | GET /api/planning/interventions-a-planifier | — | défaut | clés [] | aSuivre, client, contratMaintenance, dateSouhaitee, dureePrevisionnelleMinutes, echeanceContrat, id, priorite, reference, site, statut, titre
 AD | GET /api/planning/interventions-a-planifier | — | défaut | clés [].client | raisonSociale
 AD | GET /api/planning/interventions-a-planifier | — | défaut | clés [].contratMaintenance | dureePrevisionnelleMinutes, id, titre
-AD | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | intervention-autre, intervention-creee-ct, visite-contrat
+AD | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | curative-creee-ct-branche, intervention-autre, intervention-creee-ct, visite-contrat
 AD | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 AD | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 AD | GET /api/planning/types | — | défaut | éléments [] | type-planning
@@ -1897,9 +1914,14 @@ AD-COM | GET /api/interventions | — | défaut | clés [].rapports[].auteur | n
 AD-COM | GET /api/interventions | — | défaut | clés [].rapports[].signature | accepteLe, empreinte, enregistrePar, id, signataire, trace
 AD-COM | GET /api/interventions | — | défaut | clés [].rapports[].signature.enregistrePar | name
 AD-COM | GET /api/interventions | — | défaut | clés [].rapports[].signature.trace | ratio, traits
-AD-COM | GET /api/interventions | — | défaut | éléments [] | curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
+AD-COM | GET /api/interventions | — | défaut | éléments [] | curative-creee-ct-branche, curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
 AD-COM | GET /api/interventions | — | défaut | éléments [].affectations[] | intervenant fiche-libre, intervenant fiche-tech ×6
 AD-COM | GET /api/interventions | — | défaut | éléments [].rapports[] | rapport-cloture-motif, rapport-non-signe, rapport-signe
+AD-COM | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
+AD-COM | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés .client | id, raisonSociale
+AD-COM | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .affectations[] | (aucun)
+AD-COM | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .rapports[] | (aucun)
+AD-COM | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .suites[] | (aucun)
 AD-COM | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
 AD-COM | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[] | createdAt, id, intervenant, intervenantId, interventionId
 AD-COM | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[].intervenant | id, nom, userId
@@ -1985,6 +2007,13 @@ AD-COM | GET /api/interventions/:id | visite-contrat | défaut | clés .couvertu
 AD-COM | GET /api/interventions/:id | visite-contrat | défaut | éléments .affectations[] | (aucun)
 AD-COM | GET /api/interventions/:id | visite-contrat | défaut | éléments .rapports[] | (aucun)
 AD-COM | GET /api/interventions/:id | visite-contrat | défaut | éléments .suites[] | (aucun)
+AD-COM | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
+AD-COM | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[] | archivedAt, archivedById, createdAt, createdById, date, description, fournisseur, fournisseurId, id, interventionId, montantHT, motifArchivage, updatedAt
+AD-COM | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[].fournisseur | contact, createdAt, id, nom, updatedAt
+AD-COM | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
+AD-COM | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
+AD-COM | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .achats[] | « TEST Matériel SAV de la curative de la branche »
+AD-COM | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .heures[] | (aucun)
 AD-COM | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
 AD-COM | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
 AD-COM | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
@@ -2053,6 +2082,11 @@ AD-COM | GET /api/interventions/:id/envois | intervention-terminee-motif | défa
 AD-COM | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés . | envois, proposition
 AD-COM | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 AD-COM | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | éléments .envois[] | (aucun)
+AD-COM | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
+AD-COM | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres | aSuivre?, archivedAt?, archivedById?, auTempsPasse?, chantier?, chantierId?, client?, clientId?, contact?, contactId?, contratMaintenanceId?, couvertureContrat?, createdAt, createdById, date?, dateDemande?, dateSouhaitee?, description, echeanceContrat?, fournisseurId?, id, interventionId?, interventionInitialeId?, montantHT?, motifArchivage?, priorite?, reference?, site?, siteId?, statut?, titre?, updatedAt
+AD-COM | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres.client | id, raisonSociale
+AD-COM | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | montants COUT_INTERVENTION_ACHAT CREATION | apres.montantHT=présent
+AD-COM | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | éléments [] | COUT_INTERVENTION_ACHAT CREATION, INTERVENTION CREATION curative-creee-ct-branche
 AD-COM | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
 AD-COM | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres | aSuivre, auTempsPasse, chantier?, chantierId, client, clientId, contact?, contactId, contratMaintenanceId, couvertureContrat, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitialeId, priorite, reference, site?, siteId, statut, titre, updatedAt
 AD-COM | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres.client | id?, raisonSociale
@@ -2177,7 +2211,7 @@ AD-COM | GET /api/planning/events | — | défaut | éléments [].intervenants[]
 AD-COM | GET /api/planning/interventions-a-planifier | — | défaut | clés [] | aSuivre, client, contratMaintenance, dateSouhaitee, dureePrevisionnelleMinutes, echeanceContrat, id, priorite, reference, site, statut, titre
 AD-COM | GET /api/planning/interventions-a-planifier | — | défaut | clés [].client | raisonSociale
 AD-COM | GET /api/planning/interventions-a-planifier | — | défaut | clés [].contratMaintenance | dureePrevisionnelleMinutes, id, titre
-AD-COM | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | intervention-autre, intervention-creee-ct, visite-contrat
+AD-COM | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | curative-creee-ct-branche, intervention-autre, intervention-creee-ct, visite-contrat
 AD-COM | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 AD-COM | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 AD-COM | GET /api/planning/types | — | défaut | éléments [] | type-planning
@@ -2829,9 +2863,14 @@ AT | GET /api/interventions | — | défaut | clés [].rapports[].auteur | name
 AT | GET /api/interventions | — | défaut | clés [].rapports[].signature | accepteLe, empreinte, enregistrePar, id, signataire, trace
 AT | GET /api/interventions | — | défaut | clés [].rapports[].signature.enregistrePar | name
 AT | GET /api/interventions | — | défaut | clés [].rapports[].signature.trace | ratio, traits
-AT | GET /api/interventions | — | défaut | éléments [] | curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
+AT | GET /api/interventions | — | défaut | éléments [] | curative-creee-ct-branche, curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
 AT | GET /api/interventions | — | défaut | éléments [].affectations[] | intervenant fiche-libre, intervenant fiche-tech ×6
 AT | GET /api/interventions | — | défaut | éléments [].rapports[] | rapport-cloture-motif, rapport-non-signe, rapport-signe
+AT | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
+AT | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés .client | id, raisonSociale
+AT | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .affectations[] | (aucun)
+AT | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .rapports[] | (aucun)
+AT | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .suites[] | (aucun)
 AT | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
 AT | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[] | createdAt, id, intervenant, intervenantId, interventionId
 AT | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[].intervenant | id, nom, userId
@@ -2917,6 +2956,12 @@ AT | GET /api/interventions/:id | visite-contrat | défaut | clés .couvertureCo
 AT | GET /api/interventions/:id | visite-contrat | défaut | éléments .affectations[] | (aucun)
 AT | GET /api/interventions/:id | visite-contrat | défaut | éléments .rapports[] | (aucun)
 AT | GET /api/interventions/:id | visite-contrat | défaut | éléments .suites[] | (aucun)
+AT | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés . | achats, heures, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
+AT | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[] | archivedAt, archivedById, createdAt, createdById, date, description, fournisseur, fournisseurId, id, interventionId, montantHT, motifArchivage, updatedAt
+AT | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[].fournisseur | contact, createdAt, id, nom, updatedAt
+AT | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | montants | achats=présent, totalMainOeuvreHT=null, totalMaterielHT=présent, totalCoutsHT=null, margeDevis=absent, margeSav=absent
+AT | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .achats[] | « TEST Matériel SAV de la curative de la branche »
+AT | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .heures[] | (aucun)
 AT | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés . | achats, heures, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
 AT | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | montants | achats=présent, totalMainOeuvreHT=null, totalMaterielHT=présent, totalCoutsHT=null, margeDevis=absent, margeSav=absent
 AT | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | éléments .achats[] | (aucun)
@@ -2979,6 +3024,11 @@ AT | GET /api/interventions/:id/envois | intervention-terminee-motif | défaut |
 AT | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés . | envois, proposition
 AT | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 AT | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | éléments .envois[] | (aucun)
+AT | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
+AT | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres | aSuivre?, archivedAt?, archivedById?, auTempsPasse?, chantier?, chantierId?, client?, clientId?, contact?, contactId?, contratMaintenanceId?, couvertureContrat?, createdAt, createdById, date?, dateDemande?, dateSouhaitee?, description, echeanceContrat?, fournisseurId?, id, interventionId?, interventionInitialeId?, montantHT?, motifArchivage?, priorite?, reference?, site?, siteId?, statut?, titre?, updatedAt
+AT | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres.client | id, raisonSociale
+AT | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | montants COUT_INTERVENTION_ACHAT CREATION | apres.montantHT=présent
+AT | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | éléments [] | COUT_INTERVENTION_ACHAT CREATION, INTERVENTION CREATION curative-creee-ct-branche
 AT | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
 AT | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres | aSuivre, auTempsPasse, chantier?, chantierId, client, clientId, contact?, contactId, contratMaintenanceId, couvertureContrat, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitialeId, priorite, reference, site?, siteId, statut, titre, updatedAt
 AT | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres.client | id?, raisonSociale
@@ -3091,7 +3141,7 @@ AT | GET /api/planning/events | — | défaut | éléments [].intervenants[] | f
 AT | GET /api/planning/interventions-a-planifier | — | défaut | clés [] | aSuivre, client, contratMaintenance, dateSouhaitee, dureePrevisionnelleMinutes, echeanceContrat, id, priorite, reference, site, statut, titre
 AT | GET /api/planning/interventions-a-planifier | — | défaut | clés [].client | raisonSociale
 AT | GET /api/planning/interventions-a-planifier | — | défaut | clés [].contratMaintenance | dureePrevisionnelleMinutes, id, titre
-AT | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | intervention-autre, intervention-creee-ct, visite-contrat
+AT | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | curative-creee-ct-branche, intervention-autre, intervention-creee-ct, visite-contrat
 AT | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 AT | GET /api/planning/types | — | défaut | éléments [] | type-planning
 AT | GET /api/stats/global | — | défaut | clés . | achatsTotal, heuresTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart
@@ -4939,9 +4989,14 @@ DIR | GET /api/interventions | — | défaut | clés [].rapports[].auteur | name
 DIR | GET /api/interventions | — | défaut | clés [].rapports[].signature | accepteLe, empreinte, enregistrePar, id, signataire, trace
 DIR | GET /api/interventions | — | défaut | clés [].rapports[].signature.enregistrePar | name
 DIR | GET /api/interventions | — | défaut | clés [].rapports[].signature.trace | ratio, traits
-DIR | GET /api/interventions | — | défaut | éléments [] | curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
+DIR | GET /api/interventions | — | défaut | éléments [] | curative-creee-ct-branche, curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
 DIR | GET /api/interventions | — | défaut | éléments [].affectations[] | intervenant fiche-libre, intervenant fiche-tech ×6
 DIR | GET /api/interventions | — | défaut | éléments [].rapports[] | rapport-cloture-motif, rapport-non-signe, rapport-signe
+DIR | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
+DIR | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés .client | id, raisonSociale
+DIR | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .affectations[] | (aucun)
+DIR | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .rapports[] | (aucun)
+DIR | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .suites[] | (aucun)
 DIR | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
 DIR | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[] | createdAt, id, intervenant, intervenantId, interventionId
 DIR | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[].intervenant | id, nom, userId
@@ -5027,6 +5082,13 @@ DIR | GET /api/interventions/:id | visite-contrat | défaut | clés .couvertureC
 DIR | GET /api/interventions/:id | visite-contrat | défaut | éléments .affectations[] | (aucun)
 DIR | GET /api/interventions/:id | visite-contrat | défaut | éléments .rapports[] | (aucun)
 DIR | GET /api/interventions/:id | visite-contrat | défaut | éléments .suites[] | (aucun)
+DIR | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
+DIR | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[] | archivedAt, archivedById, createdAt, createdById, date, description, fournisseur, fournisseurId, id, interventionId, montantHT, motifArchivage, updatedAt
+DIR | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[].fournisseur | contact, createdAt, id, nom, updatedAt
+DIR | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
+DIR | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
+DIR | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .achats[] | « TEST Matériel SAV de la curative de la branche »
+DIR | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .heures[] | (aucun)
 DIR | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
 DIR | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
 DIR | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
@@ -5095,6 +5157,11 @@ DIR | GET /api/interventions/:id/envois | intervention-terminee-motif | défaut 
 DIR | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés . | envois, proposition
 DIR | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 DIR | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | éléments .envois[] | (aucun)
+DIR | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
+DIR | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres | aSuivre?, archivedAt?, archivedById?, auTempsPasse?, chantier?, chantierId?, client?, clientId?, contact?, contactId?, contratMaintenanceId?, couvertureContrat?, createdAt, createdById, date?, dateDemande?, dateSouhaitee?, description, echeanceContrat?, fournisseurId?, id, interventionId?, interventionInitialeId?, montantHT?, motifArchivage?, priorite?, reference?, site?, siteId?, statut?, titre?, updatedAt
+DIR | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres.client | id, raisonSociale
+DIR | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | montants COUT_INTERVENTION_ACHAT CREATION | apres.montantHT=présent
+DIR | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | éléments [] | COUT_INTERVENTION_ACHAT CREATION, INTERVENTION CREATION curative-creee-ct-branche
 DIR | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
 DIR | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres | aSuivre, auTempsPasse, chantier?, chantierId, client, clientId, contact?, contactId, contratMaintenanceId, couvertureContrat, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitialeId, priorite, reference, site?, siteId, statut, titre, updatedAt
 DIR | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres.client | id?, raisonSociale
@@ -5219,7 +5286,7 @@ DIR | GET /api/planning/events | — | défaut | éléments [].intervenants[] | 
 DIR | GET /api/planning/interventions-a-planifier | — | défaut | clés [] | aSuivre, client, contratMaintenance, dateSouhaitee, dureePrevisionnelleMinutes, echeanceContrat, id, priorite, reference, site, statut, titre
 DIR | GET /api/planning/interventions-a-planifier | — | défaut | clés [].client | raisonSociale
 DIR | GET /api/planning/interventions-a-planifier | — | défaut | clés [].contratMaintenance | dureePrevisionnelleMinutes, id, titre
-DIR | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | intervention-autre, intervention-creee-ct, visite-contrat
+DIR | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | curative-creee-ct-branche, intervention-autre, intervention-creee-ct, visite-contrat
 DIR | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 DIR | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 DIR | GET /api/planning/types | — | défaut | éléments [] | type-planning
@@ -5433,9 +5500,14 @@ RESP | GET /api/interventions | — | défaut | clés [].client | id, raisonSoci
 RESP | GET /api/interventions | — | défaut | clés [].planningEvent | creneau, dateDebut, dateFin, heureDebut, heureFin
 RESP | GET /api/interventions | — | défaut | clés [].rapports[] | auteur, contenu, createdAt, id, signature
 RESP | GET /api/interventions | — | défaut | clés [].rapports[].auteur | name
-RESP | GET /api/interventions | — | défaut | éléments [] | intervention-affectee-tech
+RESP | GET /api/interventions | — | défaut | éléments [] | curative-creee-ct-branche, intervention-affectee-tech
 RESP | GET /api/interventions | — | défaut | éléments [].affectations[] | intervenant fiche-tech
 RESP | GET /api/interventions | — | défaut | éléments [].rapports[] | rapport-non-signe
+RESP | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
+RESP | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés .client | id, raisonSociale
+RESP | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .affectations[] | (aucun)
+RESP | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .rapports[] | (aucun)
+RESP | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .suites[] | (aucun)
 RESP | GET /api/interventions/:id | intervention-affectee-tech | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
 RESP | GET /api/interventions/:id | intervention-affectee-tech | défaut | clés .affectations[] | createdAt, id, intervenant, intervenantId, interventionId
 RESP | GET /api/interventions/:id | intervention-affectee-tech | défaut | clés .affectations[].intervenant | id, nom, userId
@@ -5448,6 +5520,11 @@ RESP | GET /api/interventions/:id | intervention-affectee-tech | défaut | élé
 RESP | GET /api/interventions/:id | intervention-affectee-tech | défaut | éléments .rapports[] | rapport-non-signe
 RESP | GET /api/interventions/:id | intervention-affectee-tech | défaut | éléments .suites[] | (aucun)
 RESP | GET /api/interventions/:id/document.pdf | intervention-affectee-tech | défaut | réponse | 200 application/pdf
+RESP | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
+RESP | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres | aSuivre?, archivedAt?, archivedById?, auTempsPasse?, chantier?, chantierId?, client?, clientId?, contact?, contactId?, contratMaintenanceId?, couvertureContrat?, createdAt, createdById, date?, dateDemande?, dateSouhaitee?, description, echeanceContrat?, fournisseurId?, id, interventionId?, interventionInitialeId?, montantHT?, motifArchivage?, priorite?, reference?, site?, siteId?, statut?, titre?, updatedAt
+RESP | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres.client | id, raisonSociale
+RESP | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | montants COUT_INTERVENTION_ACHAT CREATION | apres.montantHT=présent
+RESP | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | éléments [] | COUT_INTERVENTION_ACHAT CREATION, INTERVENTION CREATION curative-creee-ct-branche
 RESP | GET /api/interventions/:id/journal-saisies | intervention-affectee-tech | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
 RESP | GET /api/interventions/:id/journal-saisies | intervention-affectee-tech | défaut | clés [].apres | aSuivre?, archivedAt?, archivedById?, auTempsPasse?, auteur?, chantier?, chantierId?, client?, clientId?, commentaire?, contact?, contactId?, contenu?, contratMaintenanceId?, couvertureContrat?, createdAt?, createdById?, date?, dateDemande?, dateSouhaitee?, description?, echeanceContrat?, fournisseurId?, id, intervenantId?, interventionId?, interventionInitialeId?, montantHT?, motifArchivage?, nbrHeures?, priorite?, reference?, site?, siteId?, statut?, titre?, updatedAt?
 RESP | GET /api/interventions/:id/journal-saisies | intervention-affectee-tech | défaut | clés [].apres.chantier | adresse, client, id, nom, numeroDevis, statut
@@ -5486,7 +5563,9 @@ RESP | GET /api/planning/events | — | défaut | clés [].intervention | aSuivr
 RESP | GET /api/planning/events | — | défaut | clés [].typeEvent | couleur, createdAt, id, nom, updatedAt
 RESP | GET /api/planning/events | — | défaut | éléments [] | affectation-chantier-ct, affectation-evenement, « TEST Intervention affectée au technicien »
 RESP | GET /api/planning/events | — | défaut | éléments [].intervenants[] | fiche-libre ×2, fiche-tech
-RESP | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | (aucun)
+RESP | GET /api/planning/interventions-a-planifier | — | défaut | clés [] | aSuivre, client, contratMaintenance, dateSouhaitee, dureePrevisionnelleMinutes, echeanceContrat, id, priorite, reference, site, statut, titre
+RESP | GET /api/planning/interventions-a-planifier | — | défaut | clés [].client | raisonSociale
+RESP | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | curative-creee-ct-branche
 RESP | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 RESP | GET /api/planning/types | — | défaut | éléments [] | type-planning
 RESP | GET /api/stats/conducteurs | — | défaut | clés [] | caTotal, depensesTotal, email, heuresRealiseesTermineTotal, heuresVenduesTermineTotal, id, manqueAGagnerMainOeuvre, margePct, margeTotal, name, nbChantiers, nbChantiersEnCours, nbChantiersTermines, nbEnAvanceHeures, nbEnRetardHeures, nbMaterielDansBudget, nbMaterielDepasse, nbObjectifsRespectes, nbTermineEnAvanceHeures, nbTermineEnRetardHeures, nbTermineMaterielDansBudget, nbTermineMaterielDepasse, tauxDepassementHeures, tauxObjectifsRespectes
@@ -6285,9 +6364,14 @@ SA | GET /api/interventions | — | défaut | clés [].rapports[].auteur | name
 SA | GET /api/interventions | — | défaut | clés [].rapports[].signature | accepteLe, empreinte, enregistrePar, id, signataire, trace
 SA | GET /api/interventions | — | défaut | clés [].rapports[].signature.enregistrePar | name
 SA | GET /api/interventions | — | défaut | clés [].rapports[].signature.trace | ratio, traits
-SA | GET /api/interventions | — | défaut | éléments [] | curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
+SA | GET /api/interventions | — | défaut | éléments [] | curative-creee-ct-branche, curative-sans-chantier-branche, intervention-affectee-tech, intervention-autre, intervention-chantier-ct, intervention-chantier-ct-heures, intervention-creee-ct, intervention-issue-devis, intervention-terminee-motif, intervention-terminee-signee, visite-contrat
 SA | GET /api/interventions | — | défaut | éléments [].affectations[] | intervenant fiche-libre, intervenant fiche-tech ×6
 SA | GET /api/interventions | — | défaut | éléments [].rapports[] | rapport-cloture-motif, rapport-non-signe, rapport-signe
+SA | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
+SA | GET /api/interventions/:id | curative-creee-ct-branche | défaut | clés .client | id, raisonSociale
+SA | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .affectations[] | (aucun)
+SA | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .rapports[] | (aucun)
+SA | GET /api/interventions/:id | curative-creee-ct-branche | défaut | éléments .suites[] | (aucun)
 SA | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés . | aSuivre, affectations, auTempsPasse, chantier, chantierId, client, clientId, contact, contactId, contratMaintenanceId, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitiale, interventionInitialeId, planningEvent, priorite, rapports, reference, site, siteId, statut, suites, titre, updatedAt
 SA | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[] | createdAt, id, intervenant, intervenantId, interventionId
 SA | GET /api/interventions/:id | curative-sans-chantier-branche | défaut | clés .affectations[].intervenant | id, nom, userId
@@ -6373,6 +6457,13 @@ SA | GET /api/interventions/:id | visite-contrat | défaut | clés .couvertureCo
 SA | GET /api/interventions/:id | visite-contrat | défaut | éléments .affectations[] | (aucun)
 SA | GET /api/interventions/:id | visite-contrat | défaut | éléments .rapports[] | (aucun)
 SA | GET /api/interventions/:id | visite-contrat | défaut | éléments .suites[] | (aucun)
+SA | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
+SA | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[] | archivedAt, archivedById, createdAt, createdById, date, description, fournisseur, fournisseurId, id, interventionId, montantHT, motifArchivage, updatedAt
+SA | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .achats[].fournisseur | contact, createdAt, id, nom, updatedAt
+SA | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
+SA | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
+SA | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .achats[] | « TEST Matériel SAV de la curative de la branche »
+SA | GET /api/interventions/:id/couts | curative-creee-ct-branche | défaut | éléments .heures[] | (aucun)
 SA | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés . | achats, heures, margeDevis, margeSav, totalCoutsHT, totalMainOeuvreHT, totalMaterielHT
 SA | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | clés .margeSav | coutsHT, heuresNonValorisees, heuresSuitesAnnulees, intervenantsNonValorises, margeHT, materielHT, nombreSuites, ventesHT
 SA | GET /api/interventions/:id/couts | curative-sans-chantier-branche | défaut | montants | achats=présent, totalMainOeuvreHT=présent, totalMaterielHT=présent, totalCoutsHT=présent, margeDevis=null, margeSav=présent
@@ -6441,6 +6532,11 @@ SA | GET /api/interventions/:id/envois | intervention-terminee-motif | défaut |
 SA | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés . | envois, proposition
 SA | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 SA | GET /api/interventions/:id/envois | intervention-terminee-signee | défaut | éléments .envois[] | (aucun)
+SA | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
+SA | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres | aSuivre?, archivedAt?, archivedById?, auTempsPasse?, chantier?, chantierId?, client?, clientId?, contact?, contactId?, contratMaintenanceId?, couvertureContrat?, createdAt, createdById, date?, dateDemande?, dateSouhaitee?, description, echeanceContrat?, fournisseurId?, id, interventionId?, interventionInitialeId?, montantHT?, motifArchivage?, priorite?, reference?, site?, siteId?, statut?, titre?, updatedAt
+SA | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | clés [].apres.client | id, raisonSociale
+SA | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | montants COUT_INTERVENTION_ACHAT CREATION | apres.montantHT=présent
+SA | GET /api/interventions/:id/journal-saisies | curative-creee-ct-branche | défaut | éléments [] | COUT_INTERVENTION_ACHAT CREATION, INTERVENTION CREATION curative-creee-ct-branche
 SA | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, id, interventionId, motif
 SA | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres | aSuivre, auTempsPasse, chantier?, chantierId, client, clientId, contact?, contactId, contratMaintenanceId, couvertureContrat, createdAt, createdById, dateDemande, dateSouhaitee, description, echeanceContrat, id, interventionInitialeId, priorite, reference, site?, siteId, statut, titre, updatedAt
 SA | GET /api/interventions/:id/journal-saisies | curative-sans-chantier-branche | défaut | clés [].apres.client | id?, raisonSociale
@@ -6565,7 +6661,7 @@ SA | GET /api/planning/events | — | défaut | éléments [].intervenants[] | f
 SA | GET /api/planning/interventions-a-planifier | — | défaut | clés [] | aSuivre, client, contratMaintenance, dateSouhaitee, dureePrevisionnelleMinutes, echeanceContrat, id, priorite, reference, site, statut, titre
 SA | GET /api/planning/interventions-a-planifier | — | défaut | clés [].client | raisonSociale
 SA | GET /api/planning/interventions-a-planifier | — | défaut | clés [].contratMaintenance | dureePrevisionnelleMinutes, id, titre
-SA | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | intervention-autre, intervention-creee-ct, visite-contrat
+SA | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | curative-creee-ct-branche, intervention-autre, intervention-creee-ct, visite-contrat
 SA | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 SA | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 SA | GET /api/planning/types | — | défaut | éléments [] | type-planning

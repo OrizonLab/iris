@@ -9416,9 +9416,11 @@ if (!TEST_DATABASE_URL) {
           return reponse.body.aFaire.map((item) => item.id);
         };
 
+        // Lot « Périmètre des curatives » (#167 ; réponse de Nelson du 04-12-2026, « #167 : oui ») : la curative sans affaire
+        // ouverte par le conducteur de sa branche entre dans le périmètre du responsable (modifié : elle en était exclue).
         const attendus = [
           [conducteur, 'conducteur', [rattachee, ouverteParLui], [horsEquipe]],
-          [responsable, 'responsable', [rattachee], [ouverteParLui, horsEquipe]],
+          [responsable, 'responsable', [rattachee, ouverteParLui], [horsEquipe]],
           [tiers, 'conducteur tiers', [], [rattachee, ouverteParLui, horsEquipe]],
         ];
         for (const [compte, role, visibles, fermees] of attendus) {
@@ -11118,51 +11120,61 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', nonAdminAuth).send({ journal: 'VTE' })).status, 403);
       const a = await prisma.compteComptable.create({ data: { code: '445895', libelle: 'TVA origine #95', nature: 'TVA' } });
       const b = await prisma.compteComptable.create({ data: { code: '445896', libelle: 'TVA cible #95', nature: 'TVA' } });
-      const u = '/api/comptabilite/tva/9.5';
-      assert.equal((await request(app).put(u).set('Authorization', auth).send({ compteId: a.id })).status, 400);
-      assert.equal((await request(app).put(u).set('Authorization', auth).send({ compteId: a.id, motif: 'Création du taux initial' })).status, 200);
-      assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'VTE' })).status, 400);
-      assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'VTE', motif: 'Création du journal initial' })).status, 200);
-      const tvaVersion = await versionTva(9.5);
-      const journalVersion = await versionRegle('JOURNAL_VENTES');
-      for (const motif of [undefined, 'ab', 'invalide\u200b']) {
-        const body = { compteId: b.id, ...tvaVersion, ...(motif === undefined ? {} : { motif }) };
-        const tracesAvant = await prisma.journalRegleComptable.count();
-        assert.equal((await request(app).put(u).set('Authorization', auth).send(body)).status, 400);
-        assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 9.5 } })).compteId, a.id);
-        assert.equal(await prisma.journalRegleComptable.count(), tracesAvant);
+      // #656 (réponse de Nelson du 04-12-2026, option A) : une règle de TVA ne se crée plus qu'à 0, 5,5, 10 ou 20 %. Le test, qui
+      // portait sur 9,5 %, prend le taux dédié 0 % (jamais émis, exclu des taux manquants), retiré au début et à la fin (T2 du
+      // cadrage du lot « TVA aux taux réels ») ; la trace d'un retrait fait au début est écartée du journal comparé.
+      await retirerTvaFixture(0);
+      const tracesAnterieures = (await prisma.journalRegleComptable.findMany({ select: { id: true } })).map(trace => trace.id);
+      const u = '/api/comptabilite/tva/0';
+      try {
+        assert.equal((await request(app).put(u).set('Authorization', auth).send({ compteId: a.id })).status, 400);
+        assert.equal((await request(app).put(u).set('Authorization', auth).send({ compteId: a.id, motif: 'Création du taux initial' })).status, 200);
+        assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'VTE' })).status, 400);
+        assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'VTE', motif: 'Création du journal initial' })).status, 200);
+        const tvaVersion = await versionTva(0);
+        const journalVersion = await versionRegle('JOURNAL_VENTES');
+        for (const motif of [undefined, 'ab', 'invalide\u200b']) {
+          const body = { compteId: b.id, ...tvaVersion, ...(motif === undefined ? {} : { motif }) };
+          const tracesAvant = await prisma.journalRegleComptable.count();
+          assert.equal((await request(app).put(u).set('Authorization', auth).send(body)).status, 400);
+          assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } })).compteId, a.id);
+          assert.equal(await prisma.journalRegleComptable.count(), tracesAvant);
+        }
+        const tvaAvant = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } });
+        assert.equal((await request(app).put(u).set('Authorization', auth).send({ compteId: b.id, expectedCompteId: a.id, expectedUpdatedAt: tvaAvant.updatedAt.toISOString(), motif: 'Changement du compte TVA' })).status, 200);
+        const journalAvant = await prisma.regleComptable.findUniqueOrThrow({ where: { cle: 'JOURNAL_VENTES' } });
+        for (const motif of [undefined, 'ab', 'invalide\u200b']) {
+          const tracesAvant = await prisma.journalRegleComptable.count();
+          assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'NOUV', ...journalVersion, ...(motif === undefined ? {} : { motif }) })).status, 400);
+          assert.equal((await prisma.regleComptable.findUniqueOrThrow({ where: { cle: 'JOURNAL_VENTES' } })).journal, 'VTE');
+          assert.equal(await prisma.journalRegleComptable.count(), tracesAvant);
+        }
+        assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'NOUV', expectedValeur: 'VTE', expectedUpdatedAt: journalAvant.updatedAt.toISOString(), motif: 'Changement du journal' })).status, 200);
+        const actuel = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } });
+        const retrait = { confirmation: '0', expectedCompteId: b.id, expectedUpdatedAt: actuel.updatedAt.toISOString() };
+        for (const motif of [undefined, 'ab', 'invalide\u200b']) {
+          const tracesAvant = await prisma.journalRegleComptable.count();
+          assert.equal((await request(app).delete(u).set('Authorization', auth).send({ ...retrait, ...(motif === undefined ? {} : { motif }) })).status, 400);
+          assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } })).compteId, b.id);
+          assert.equal(await prisma.journalRegleComptable.count(), tracesAvant);
+        }
+        assert.equal((await request(app).delete(u).set('Authorization', auth).send({ ...retrait, motif: 'Retrait du taux TVA' })).status, 204);
+        const journal = await request(app).get('/api/comptabilite/regles/journal').set('Authorization', auth);
+        assert.equal(journal.status, 200, JSON.stringify(journal.body));
+        const nouvelles = journal.body.filter(j => !tracesAnterieures.includes(j.id));
+        assert.deepEqual(nouvelles.map(j => [j.type, j.action, j.avant, j.apres, j.motif]), [
+          ['TVA', 'CREATION', null, a.id, 'Création du taux initial'],
+          ['REGLE', 'CREATION', null, 'VTE', 'Création du journal initial'],
+          ['TVA', 'REMAPPAGE', a.id, b.id, 'Changement du compte TVA'],
+          ['REGLE', 'REMAPPAGE', 'VTE', 'NOUV', 'Changement du journal'],
+          ['TVA', 'RETRAIT', b.id, null, 'Retrait du taux TVA'],
+        ]);
+        await assert.rejects(prisma.journalRegleComptable.update({ where: { id: nouvelles[0].id }, data: { motif: 'Falsifié' } }), /immuable/);
+        await assert.rejects(prisma.journalRegleComptable.delete({ where: { id: nouvelles[0].id } }), /immuable/);
+        await retirerRegleFixture('JOURNAL_VENTES');
+      } finally {
+        await retirerTvaFixture(0);
       }
-      const tvaAvant = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 9.5 } });
-      assert.equal((await request(app).put(u).set('Authorization', auth).send({ compteId: b.id, expectedCompteId: a.id, expectedUpdatedAt: tvaAvant.updatedAt.toISOString(), motif: 'Changement du compte TVA' })).status, 200);
-      const journalAvant = await prisma.regleComptable.findUniqueOrThrow({ where: { cle: 'JOURNAL_VENTES' } });
-      for (const motif of [undefined, 'ab', 'invalide\u200b']) {
-        const tracesAvant = await prisma.journalRegleComptable.count();
-        assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'NOUV', ...journalVersion, ...(motif === undefined ? {} : { motif }) })).status, 400);
-        assert.equal((await prisma.regleComptable.findUniqueOrThrow({ where: { cle: 'JOURNAL_VENTES' } })).journal, 'VTE');
-        assert.equal(await prisma.journalRegleComptable.count(), tracesAvant);
-      }
-      assert.equal((await request(app).put('/api/comptabilite/regles/JOURNAL_VENTES').set('Authorization', auth).send({ journal: 'NOUV', expectedValeur: 'VTE', expectedUpdatedAt: journalAvant.updatedAt.toISOString(), motif: 'Changement du journal' })).status, 200);
-      const actuel = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 9.5 } });
-      const retrait = { confirmation: '9.5', expectedCompteId: b.id, expectedUpdatedAt: actuel.updatedAt.toISOString() };
-      for (const motif of [undefined, 'ab', 'invalide\u200b']) {
-        const tracesAvant = await prisma.journalRegleComptable.count();
-        assert.equal((await request(app).delete(u).set('Authorization', auth).send({ ...retrait, ...(motif === undefined ? {} : { motif }) })).status, 400);
-        assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 9.5 } })).compteId, b.id);
-        assert.equal(await prisma.journalRegleComptable.count(), tracesAvant);
-      }
-      assert.equal((await request(app).delete(u).set('Authorization', auth).send({ ...retrait, motif: 'Retrait du taux TVA' })).status, 204);
-      const journal = await request(app).get('/api/comptabilite/regles/journal').set('Authorization', auth);
-      assert.equal(journal.status, 200, JSON.stringify(journal.body));
-      assert.deepEqual(journal.body.map(j => [j.type, j.action, j.avant, j.apres, j.motif]), [
-        ['TVA', 'CREATION', null, a.id, 'Création du taux initial'],
-        ['REGLE', 'CREATION', null, 'VTE', 'Création du journal initial'],
-        ['TVA', 'REMAPPAGE', a.id, b.id, 'Changement du compte TVA'],
-        ['REGLE', 'REMAPPAGE', 'VTE', 'NOUV', 'Changement du journal'],
-        ['TVA', 'RETRAIT', b.id, null, 'Retrait du taux TVA'],
-      ]);
-      await assert.rejects(prisma.journalRegleComptable.update({ where: { id: journal.body[0].id }, data: { motif: 'Falsifié' } }), /immuable/);
-      await assert.rejects(prisma.journalRegleComptable.delete({ where: { id: journal.body[0].id } }), /immuable/);
-      await retirerRegleFixture('JOURNAL_VENTES');
     });
 
     test('#95 : suppression de l’auteur d’une règle journalisée refuse 409 avant la FK', async () => {
@@ -11231,9 +11243,15 @@ if (!TEST_DATABASE_URL) {
       await assert.rejects(prisma.$executeRaw`UPDATE "TransitionRegleComptable" SET "avant" = ${a.id} WHERE "type" = 'REGLE' AND "cible" = 'VENTE_ARTICLE'`, /Preuve de transition immuable/);
       await assert.rejects(prisma.$executeRaw`DELETE FROM "TransitionRegleComptable" WHERE "type" = 'REGLE' AND "cible" = 'VENTE_ARTICLE'`, /Preuve de transition immuable/);
       const tva = await prisma.compteComptable.create({ data: { code: '445891', libelle: 'TVA identité', nature: 'TVA' } });
-      assert.equal((await request(app).put('/api/comptabilite/tva/9.5').set('Authorization', auth).send({ motif: "Création de règle de test",  compteId: tva.id })).status, 200);
-      await assert.rejects(prisma.regleTvaComptable.update({ where: { taux: 9.5 }, data: { taux: 9.6 } }), /[Ii]dentité|[Ii]dentite/);
-      await retirerTvaFixture(9.5);
+      // #656 : taux dédié 0 % (T2 du cadrage du lot « TVA aux taux réels »), retiré au début et à la fin ; l'identité est
+      // changée vers 0,5 %, taux qu'aucune règle ne porte.
+      await retirerTvaFixture(0);
+      try {
+        assert.equal((await request(app).put('/api/comptabilite/tva/0').set('Authorization', auth).send({ motif: "Création de règle de test",  compteId: tva.id })).status, 200);
+        await assert.rejects(prisma.regleTvaComptable.update({ where: { taux: 0 }, data: { taux: 0.5 } }), /[Ii]dentité|[Ii]dentite/);
+      } finally {
+        await retirerTvaFixture(0);
+      }
       await retirerRegleFixture('VENTE_ARTICLE');
     });
 
@@ -11259,18 +11277,23 @@ if (!TEST_DATABASE_URL) {
       const a = await prisma.compteComptable.create({ data: { code: '445881', libelle: 'TVA périmée A', nature: 'TVA' } });
       const b = await prisma.compteComptable.create({ data: { code: '445882', libelle: 'TVA périmée B', nature: 'TVA' } });
       const c = await prisma.compteComptable.create({ data: { code: '445883', libelle: 'TVA périmée C', nature: 'TVA' } });
-      const url = '/api/comptabilite/tva/9.5';
+      const url = '/api/comptabilite/tva/0';
       const auth = `Bearer ${session}`;
-      const initial = await request(app).put(url).set('Authorization', auth).send({ compteId: a.id, motif: 'Création TVA concurrente' });
-      assert.equal(initial.status, 200, JSON.stringify(initial.body));
-      const attendu = { expectedCompteId: a.id, expectedUpdatedAt: initial.body.updatedAt };
-      assert.equal((await request(app).put(url).set('Authorization', auth).send({ compteId: b.id, ...attendu, motif: 'Premier changement TVA' })).status, 200);
-      const tracesAvant = await prisma.journalRegleComptable.count({ where: { type: 'TVA', cible: '9.5' } });
-      const perime = await request(app).put(url).set('Authorization', auth).send({ compteId: c.id, ...attendu, motif: 'Tentative TVA périmée' });
-      assert.equal(perime.status, 409, JSON.stringify(perime.body));
-      assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 9.5 } })).compteId, b.id);
-      assert.equal(await prisma.journalRegleComptable.count({ where: { type: 'TVA', cible: '9.5' } }), tracesAvant);
-      await retirerTvaFixture(9.5);
+      // #656 : taux dédié 0 % (T2 du cadrage du lot « TVA aux taux réels »), retiré au début et à la fin.
+      await retirerTvaFixture(0);
+      try {
+        const initial = await request(app).put(url).set('Authorization', auth).send({ compteId: a.id, motif: 'Création TVA concurrente' });
+        assert.equal(initial.status, 200, JSON.stringify(initial.body));
+        const attendu = { expectedCompteId: a.id, expectedUpdatedAt: initial.body.updatedAt };
+        assert.equal((await request(app).put(url).set('Authorization', auth).send({ compteId: b.id, ...attendu, motif: 'Premier changement TVA' })).status, 200);
+        const tracesAvant = await prisma.journalRegleComptable.count({ where: { type: 'TVA', cible: '0' } });
+        const perime = await request(app).put(url).set('Authorization', auth).send({ compteId: c.id, ...attendu, motif: 'Tentative TVA périmée' });
+        assert.equal(perime.status, 409, JSON.stringify(perime.body));
+        assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } })).compteId, b.id);
+        assert.equal(await prisma.journalRegleComptable.count({ where: { type: 'TVA', cible: '0' } }), tracesAvant);
+      } finally {
+        await retirerTvaFixture(0);
+      }
     });
 
     test('#95 : retrait standard périmé refuse 409 sans suppression ni trace', async () => {
@@ -11366,42 +11389,53 @@ if (!TEST_DATABASE_URL) {
       const auth = `Bearer ${session}`;
       const cible = await prisma.compteComptable.create({ data: { code: '445792', libelle: 'TVA #92', nature: 'TVA' } });
       const autre = await prisma.compteComptable.create({ data: { code: '445793', libelle: 'Autre TVA #92', nature: 'TVA' } });
-      for (const [taux, compteId] of [[7.7, cible.id], [10, autre.id]]) {
-        const r = await request(app).put(`/api/comptabilite/tva/${taux}`).set('Authorization', auth).send({ motif: "Création de règle de test",  compteId });
-        assert.equal(r.status, 200, JSON.stringify(r.body));
+      // #656 : la règle ciblée prend le taux dédié 0 % et l'autre règle emprunte 10 %, photographiée puis rétablie à la fin (T2 du
+      // cadrage du lot « TVA aux taux réels » : le paramétrage comptable est commun à toute la base de test).
+      const avant10 = await prisma.regleTvaComptable.findUnique({ where: { taux: 10 } });
+      await retirerTvaFixture(0);
+      await retirerTvaFixture(10);
+      try {
+        for (const [taux, compteId] of [[0, cible.id], [10, autre.id]]) {
+          const r = await request(app).put(`/api/comptabilite/tva/${taux}`).set('Authorization', auth).send({ motif: "Création de règle de test",  compteId });
+          assert.equal(r.status, 200, JSON.stringify(r.body));
+        }
+        const conducteur = await prisma.user.upsert({ where: { email: 'tva92.conducteur@iris.test' }, create: { email: 'tva92.conducteur@iris.test', name: 'TEST TVA #92', role: 'CONDUCTEUR_TRAVAUX' }, update: {} });
+        const nonAdmin = `Bearer ${jwt.sign({ id: conducteur.id }, process.env.JWT_SECRET)}`;
+        const url = '/api/comptabilite/tva/0';
+        const snapshot = (await request(app).get('/api/comptabilite').set('Authorization', auth)).body.reglesTva;
+        const attendu = taux => {
+          const regle = snapshot.find(r => r.taux === taux);
+          return { confirmation: String(taux), expectedCompteId: regle.compteId, expectedUpdatedAt: regle.updatedAt, motif: 'Retrait du taux comptable' };
+        };
+        assert.equal((await request(app).delete(url)).status, 401);
+        assert.equal((await request(app).delete(url).set('Authorization', nonAdmin).send(attendu(0))).status, 403);
+        const valide = attendu(0);
+        for (const [chemin, body] of [
+          ['/api/comptabilite/tva/invalide', valide],
+          [url, {}],
+          [url, { ...valide, confirmation: '10' }],
+          [url, { ...valide, confirmation: 0 }],
+          [url, { ...valide, champImprevu: true }],
+          ['/api/comptabilite/tva/100.01', { ...valide, confirmation: '100.01' }],
+        ]) {
+          const refus = await request(app).delete(chemin).set('Authorization', auth).send(body);
+          assert.equal(refus.status, 400, `${chemin} ${JSON.stringify(body)} → ${JSON.stringify(refus.body)}`);
+          assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 0 } }), 1, 'un corps invalide ne retire pas le taux ciblé');
+          assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 10 } }), 1, 'un corps invalide ne retire pas les autres taux');
+        }
+        assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 0 } }), 1);
+        assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 10 } }), 1);
+        assert.equal((await request(app).delete(url).set('Authorization', auth).send(attendu(0))).status, 204);
+        assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 0 } }), null);
+        assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 10 } })).compteId, autre.id);
+        assert.equal((await prisma.compteComptable.findUniqueOrThrow({ where: { id: cible.id } })).actif, true);
+        assert.equal((await request(app).delete(url).set('Authorization', auth).send(attendu(0))).status, 404);
+        assert.equal((await request(app).delete('/api/comptabilite/tva/10').set('Authorization', auth).send(attendu(10))).status, 204);
+      } finally {
+        await retirerTvaFixture(0);
+        await retirerTvaFixture(10);
+        if (avant10) await tvaFixture(10, avant10.compteId);
       }
-      const conducteur = await prisma.user.upsert({ where: { email: 'tva92.conducteur@iris.test' }, create: { email: 'tva92.conducteur@iris.test', name: 'TEST TVA #92', role: 'CONDUCTEUR_TRAVAUX' }, update: {} });
-      const nonAdmin = `Bearer ${jwt.sign({ id: conducteur.id }, process.env.JWT_SECRET)}`;
-      const url = '/api/comptabilite/tva/7.7';
-      const snapshot = (await request(app).get('/api/comptabilite').set('Authorization', auth)).body.reglesTva;
-      const attendu = taux => {
-        const regle = snapshot.find(r => r.taux === taux);
-        return { confirmation: String(taux), expectedCompteId: regle.compteId, expectedUpdatedAt: regle.updatedAt, motif: 'Retrait du taux comptable' };
-      };
-      assert.equal((await request(app).delete(url)).status, 401);
-      assert.equal((await request(app).delete(url).set('Authorization', nonAdmin).send(attendu(7.7))).status, 403);
-      const valide = attendu(7.7);
-      for (const [chemin, body] of [
-        ['/api/comptabilite/tva/invalide', valide],
-        [url, {}],
-        [url, { ...valide, confirmation: '10' }],
-        [url, { ...valide, confirmation: 7.7 }],
-        [url, { ...valide, champImprevu: true }],
-        ['/api/comptabilite/tva/100.01', { ...valide, confirmation: '100.01' }],
-      ]) {
-        const refus = await request(app).delete(chemin).set('Authorization', auth).send(body);
-        assert.equal(refus.status, 400, `${chemin} ${JSON.stringify(body)} → ${JSON.stringify(refus.body)}`);
-        assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 7.7 } }), 1, 'un corps invalide ne retire pas le taux ciblé');
-        assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 10 } }), 1, 'un corps invalide ne retire pas les autres taux');
-      }
-      assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 7.7 } }), 1);
-      assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 10 } }), 1);
-      assert.equal((await request(app).delete(url).set('Authorization', auth).send(attendu(7.7))).status, 204);
-      assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 7.7 } }), null);
-      assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 10 } })).compteId, autre.id);
-      assert.equal((await prisma.compteComptable.findUniqueOrThrow({ where: { id: cible.id } })).actif, true);
-      assert.equal((await request(app).delete(url).set('Authorization', auth).send(attendu(7.7))).status, 404);
-      assert.equal((await request(app).delete('/api/comptabilite/tva/10').set('Authorization', auth).send(attendu(10))).status, 204);
     });
 
     test('TVA #92 : confirmation décimale française exacte 5,5 retire la règle sans accepter un autre taux', async () => {
@@ -11422,52 +11456,64 @@ if (!TEST_DATABASE_URL) {
       const auth = `Bearer ${session}`;
       const ancien = await prisma.compteComptable.create({ data: { code: '445795', libelle: 'TVA initiale #92', nature: 'TVA' } });
       const nouveau = await prisma.compteComptable.create({ data: { code: '445796', libelle: 'TVA nouvelle #92', nature: 'TVA' } });
-      const url = '/api/comptabilite/tva/8.8';
-      assert.equal((await request(app).put(url).set('Authorization', auth).send({ motif: "Création de règle de test", compteId: ancien.id })).status, 200);
-      const photographie = (await request(app).get('/api/comptabilite').set('Authorization', auth)).body.reglesTva.find(r => r.taux === 8.8);
-      assert.equal(photographie.compteId, ancien.id);
-      const versionAvant = await versionTva(8.8);
-      assert.equal(versionAvant.expectedCompteId, ancien.id);
-      const remappage = await request(app).put(url).set('Authorization', auth).send({ compteId: nouveau.id, ...versionAvant, motif: 'Remappage avant retrait' });
-      assert.equal(remappage.status, 200, JSON.stringify(remappage.body));
-      const refus = await request(app).delete(url).set('Authorization', auth).send({ confirmation: '8.8', expectedCompteId: photographie.compteId, expectedUpdatedAt: photographie.updatedAt, motif: 'Retrait périmé' });
-      assert.equal(refus.status, 409, JSON.stringify(refus.body));
-      assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { id: photographie.id } })).compteId, nouveau.id);
-      assert.equal((await request(app).delete(url).set('Authorization', auth).send({ confirmation: '8.8', expectedCompteId: nouveau.id, expectedUpdatedAt: photographie.updatedAt, motif: 'Retrait périmé' })).status, 409, 'la version périmée est aussi refusée');
-      const actuelle = (await request(app).get('/api/comptabilite').set('Authorization', auth)).body.reglesTva.find(r => r.taux === 8.8);
-      const mauvaisCompte = await request(app).delete(url).set('Authorization', auth).send({ confirmation: '8.8', expectedCompteId: ancien.id, expectedUpdatedAt: actuelle.updatedAt, motif: 'Retrait périmé' });
-      assert.equal(mauvaisCompte.status, 409, JSON.stringify(mauvaisCompte.body));
-      assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { id: photographie.id } })).compteId, nouveau.id);
-      assert.equal((await request(app).delete(url).set('Authorization', auth).send({ confirmation: '8.8', expectedCompteId: actuelle.compteId, expectedUpdatedAt: actuelle.updatedAt, motif: 'Retrait du mapping' })).status, 204);
+      const url = '/api/comptabilite/tva/0';
+      // #656 : taux dédié 0 % (T2 du cadrage du lot « TVA aux taux réels »), retiré au début et à la fin.
+      await retirerTvaFixture(0);
+      try {
+        assert.equal((await request(app).put(url).set('Authorization', auth).send({ motif: "Création de règle de test", compteId: ancien.id })).status, 200);
+        const photographie = (await request(app).get('/api/comptabilite').set('Authorization', auth)).body.reglesTva.find(r => r.taux === 0);
+        assert.equal(photographie.compteId, ancien.id);
+        const versionAvant = await versionTva(0);
+        assert.equal(versionAvant.expectedCompteId, ancien.id);
+        const remappage = await request(app).put(url).set('Authorization', auth).send({ compteId: nouveau.id, ...versionAvant, motif: 'Remappage avant retrait' });
+        assert.equal(remappage.status, 200, JSON.stringify(remappage.body));
+        const refus = await request(app).delete(url).set('Authorization', auth).send({ confirmation: '0', expectedCompteId: photographie.compteId, expectedUpdatedAt: photographie.updatedAt, motif: 'Retrait périmé' });
+        assert.equal(refus.status, 409, JSON.stringify(refus.body));
+        assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { id: photographie.id } })).compteId, nouveau.id);
+        assert.equal((await request(app).delete(url).set('Authorization', auth).send({ confirmation: '0', expectedCompteId: nouveau.id, expectedUpdatedAt: photographie.updatedAt, motif: 'Retrait périmé' })).status, 409, 'la version périmée est aussi refusée');
+        const actuelle = (await request(app).get('/api/comptabilite').set('Authorization', auth)).body.reglesTva.find(r => r.taux === 0);
+        const mauvaisCompte = await request(app).delete(url).set('Authorization', auth).send({ confirmation: '0', expectedCompteId: ancien.id, expectedUpdatedAt: actuelle.updatedAt, motif: 'Retrait périmé' });
+        assert.equal(mauvaisCompte.status, 409, JSON.stringify(mauvaisCompte.body));
+        assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { id: photographie.id } })).compteId, nouveau.id);
+        assert.equal((await request(app).delete(url).set('Authorization', auth).send({ confirmation: '0', expectedCompteId: actuelle.compteId, expectedUpdatedAt: actuelle.updatedAt, motif: 'Retrait du mapping' })).status, 204);
+      } finally {
+        await retirerTvaFixture(0);
+      }
     });
 
     test('TVA #92 : le retrait attend le verrou global comptable puis ne retire que la règle', async () => {
       const compte = await prisma.compteComptable.create({ data: { code: '445794', libelle: 'TVA verrou #92', nature: 'TVA' } });
-      assert.equal((await request(app).put('/api/comptabilite/tva/6.6').set('Authorization', `Bearer ${session}`).send({ motif: "Création de règle de test",  compteId: compte.id })).status, 200);
-      const snapshot = (await request(app).get('/api/comptabilite').set('Authorization', `Bearer ${session}`)).body.reglesTva.find(r => r.taux === 6.6);
-      let liberer;
-      let annoncer;
-      const pose = new Promise(resolve => { annoncer = resolve; });
-      const attente = new Promise(resolve => { liberer = resolve; });
-      const transaction = prisma.$transaction(async tx => {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(814086)::text`;
-        annoncer();
-        await attente;
-      }, { timeout: 10_000 });
-      await pose;
-      const retrait = request(app).delete('/api/comptabilite/tva/6.6').set('Authorization', `Bearer ${session}`).send({ confirmation: '6.6', expectedCompteId: snapshot.compteId, expectedUpdatedAt: snapshot.updatedAt, motif: 'Retrait sous verrou' }).then(r => r);
-      let bloquee = false;
+      // #656 : taux dédié 0 % (T2 du cadrage du lot « TVA aux taux réels »), retiré au début et à la fin.
+      await retirerTvaFixture(0);
       try {
-        for (let i = 0; i < 60; i++) {
-          const [etat] = await prisma.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%pg_advisory_xact_lock(814086)%') AS attente`;
-          if (etat.attente) { bloquee = true; break; }
-          await new Promise(resolve => setTimeout(resolve, 50));
-        }
-        assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 6.6 } }), 1);
-      } finally { liberer(); await transaction; }
-      assert.equal(bloquee, true, 'le retrait doit attendre le verrou partagé avec les émissions');
-      assert.equal((await retrait).status, 204);
-      assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 6.6 } }), 0);
+        assert.equal((await request(app).put('/api/comptabilite/tva/0').set('Authorization', `Bearer ${session}`).send({ motif: "Création de règle de test",  compteId: compte.id })).status, 200);
+        const snapshot = (await request(app).get('/api/comptabilite').set('Authorization', `Bearer ${session}`)).body.reglesTva.find(r => r.taux === 0);
+        let liberer;
+        let annoncer;
+        const pose = new Promise(resolve => { annoncer = resolve; });
+        const attente = new Promise(resolve => { liberer = resolve; });
+        const transaction = prisma.$transaction(async tx => {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(814086)::text`;
+          annoncer();
+          await attente;
+        }, { timeout: 10_000 });
+        await pose;
+        const retrait = request(app).delete('/api/comptabilite/tva/0').set('Authorization', `Bearer ${session}`).send({ confirmation: '0', expectedCompteId: snapshot.compteId, expectedUpdatedAt: snapshot.updatedAt, motif: 'Retrait sous verrou' }).then(r => r);
+        let bloquee = false;
+        try {
+          for (let i = 0; i < 60; i++) {
+            const [etat] = await prisma.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%pg_advisory_xact_lock(814086)%') AS attente`;
+            if (etat.attente) { bloquee = true; break; }
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 0 } }), 1);
+        } finally { liberer(); await transaction; }
+        assert.equal(bloquee, true, 'le retrait doit attendre le verrou partagé avec les émissions');
+        assert.equal((await retrait).status, 204);
+        assert.equal(await prisma.regleTvaComptable.count({ where: { taux: 0 } }), 0);
+      } finally {
+        await retirerTvaFixture(0);
+      }
     });
 
     test('chronologie #101 : lecture admin seule, nulle sans numéro et filtrée sur FACTURE numérotée quel que soit le statut', async () => {
@@ -11797,41 +11843,48 @@ if (!TEST_DATABASE_URL) {
     });
 
     test('une règle attend le verrou du compte puis refuse un compte désactivé entre-temps', async () => {
-      for (const { nature, chemin, lire } of [
-        { nature: 'PRODUIT', chemin: '/api/comptabilite/regles/VENTE_ARTICLE', lire: () => prisma.regleComptable.findUnique({ where: { cle: 'VENTE_ARTICLE' } }) },
-        { nature: 'TVA', chemin: '/api/comptabilite/tva/7.7', lire: () => prisma.regleTvaComptable.findUnique({ where: { taux: 7.7 } }) },
-      ]) {
-        const compte = await prisma.compteComptable.create({ data: { code: `${nature === 'TVA' ? '890' : '891'}${String(Date.now()).slice(-9)}`, libelle: 'Course activation', nature } });
-        const source = await prisma.compteComptable.create({ data: { code: `${nature === 'TVA' ? '888' : '889'}${String(Date.now()).slice(-9)}`, libelle: 'Source du remappage', nature } });
-        if (nature === 'TVA') await tvaFixture(7.7, source.id);
-        else await regleFixture('VENTE_ARTICLE', source.id);
-        let liberer;
-        let annoncer;
-        const verrouPose = new Promise(resolve => { annoncer = resolve; });
-        const libere = new Promise(resolve => { liberer = resolve; });
-        const transaction = prisma.$transaction(async tx => {
-          await tx.$queryRaw`SELECT "id" FROM "CompteComptable" WHERE "id" = ${compte.id} FOR UPDATE`;
-          annoncer();
-          await libere;
-          await tx.compteComptable.update({ where: { id: compte.id }, data: { actif: false } });
-        }, { timeout: 10_000 });
-        await verrouPose;
-        const requete = request(app).put(chemin).set('Authorization', `Bearer ${session}`).send({ motif: "Création de règle de test", compteId: compte.id });
-        // Le serveur doit réellement attendre le verrou SQL, pas simplement être lent à démarrer.
-        const reponsePromise = requete.then(reponse => reponse);
-        let attenteObservee = false;
-        try {
-          for (let tentative = 0; tentative < 60; tentative++) {
-            const [etat] = await prisma.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%CompteComptable%' AND query LIKE '%FOR UPDATE%') AS attente`;
-            if (etat.attente) { attenteObservee = true; break; }
-            await new Promise(resolve => setTimeout(resolve, 50));
-          }
-        } finally { liberer(); await transaction; }
-        const reponse = await reponsePromise;
-        assert.equal(attenteObservee, true, `${chemin} doit attendre le verrou du compte`);
-        assert.equal(reponse.status, 404, JSON.stringify(reponse.body));
-        assert.equal((await lire())?.compteId, source.id, 'le remappage refusé conserve le compte source actif');
-        assert.equal((await prisma.compteComptable.findUnique({ where: { id: source.id } })).actif, true);
+      // #656 : la règle TVA prend le taux dédié 0 % (7,7 % n'est plus accepté au PUT), retiré au début et à la fin (T2 du cadrage
+      // du lot « TVA aux taux réels »).
+      await retirerTvaFixture(0);
+      try {
+        for (const { nature, chemin, lire } of [
+          { nature: 'PRODUIT', chemin: '/api/comptabilite/regles/VENTE_ARTICLE', lire: () => prisma.regleComptable.findUnique({ where: { cle: 'VENTE_ARTICLE' } }) },
+          { nature: 'TVA', chemin: '/api/comptabilite/tva/0', lire: () => prisma.regleTvaComptable.findUnique({ where: { taux: 0 } }) },
+        ]) {
+          const compte = await prisma.compteComptable.create({ data: { code: `${nature === 'TVA' ? '890' : '891'}${String(Date.now()).slice(-9)}`, libelle: 'Course activation', nature } });
+          const source = await prisma.compteComptable.create({ data: { code: `${nature === 'TVA' ? '888' : '889'}${String(Date.now()).slice(-9)}`, libelle: 'Source du remappage', nature } });
+          if (nature === 'TVA') await tvaFixture(0, source.id);
+          else await regleFixture('VENTE_ARTICLE', source.id);
+          let liberer;
+          let annoncer;
+          const verrouPose = new Promise(resolve => { annoncer = resolve; });
+          const libere = new Promise(resolve => { liberer = resolve; });
+          const transaction = prisma.$transaction(async tx => {
+            await tx.$queryRaw`SELECT "id" FROM "CompteComptable" WHERE "id" = ${compte.id} FOR UPDATE`;
+            annoncer();
+            await libere;
+            await tx.compteComptable.update({ where: { id: compte.id }, data: { actif: false } });
+          }, { timeout: 10_000 });
+          await verrouPose;
+          const requete = request(app).put(chemin).set('Authorization', `Bearer ${session}`).send({ motif: "Création de règle de test", compteId: compte.id });
+          // Le serveur doit réellement attendre le verrou SQL, pas simplement être lent à démarrer.
+          const reponsePromise = requete.then(reponse => reponse);
+          let attenteObservee = false;
+          try {
+            for (let tentative = 0; tentative < 60; tentative++) {
+              const [etat] = await prisma.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%CompteComptable%' AND query LIKE '%FOR UPDATE%') AS attente`;
+              if (etat.attente) { attenteObservee = true; break; }
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+          } finally { liberer(); await transaction; }
+          const reponse = await reponsePromise;
+          assert.equal(attenteObservee, true, `${chemin} doit attendre le verrou du compte`);
+          assert.equal(reponse.status, 404, JSON.stringify(reponse.body));
+          assert.equal((await lire())?.compteId, source.id, 'le remappage refusé conserve le compte source actif');
+          assert.equal((await prisma.compteComptable.findUnique({ where: { id: source.id } })).actif, true);
+        }
+      } finally {
+        await retirerTvaFixture(0);
       }
     });
 
@@ -12002,12 +12055,18 @@ if (!TEST_DATABASE_URL) {
       for (const [cle, compteId] of [['CLIENT', client.id], ['VENTE_PRESTATION', vente.id], ['VENTE_ARTICLE', vente.id]]) {
         assert.equal((await request(app).put(`/api/comptabilite/regles/${cle}`).set('Authorization', `Bearer ${session}`).send({ ...await versionRegle(cle), motif: 'Révision de règle comptable testée', compteId })).status, 200);
       }
-      assert.equal((await request(app).put('/api/comptabilite/tva/17').set('Authorization', `Bearer ${session}`).send({ ...(await versionTva(17)),  motif: 'Révision de règle comptable testée', compteId: tva.id })).status, 200);
-      for (const compte of [client, vente, tva]) {
-        const r = await request(app).patch(`/api/comptabilite/comptes/${compte.id}`).set('Authorization', `Bearer ${session}`).send({ libelle: 'Tentative', nature: 'CHARGE', motif: 'Changement de nature', expectedUpdatedAt: compte.updatedAt.toISOString() });
-        assert.equal(r.status, 409, JSON.stringify(r.body));
-        assert.equal((await prisma.compteComptable.findUniqueOrThrow({ where: { id: compte.id } })).libelle, compte.libelle);
-        assert.equal(await prisma.journalCompteComptable.count({ where: { compteId: compte.id } }), 0);
+      // #656 : la règle TVA prend le taux dédié 0 % (T2 du cadrage du lot « TVA aux taux réels »), retiré au début et à la fin.
+      await retirerTvaFixture(0);
+      try {
+        assert.equal((await request(app).put('/api/comptabilite/tva/0').set('Authorization', `Bearer ${session}`).send({ ...(await versionTva(0)),  motif: 'Révision de règle comptable testée', compteId: tva.id })).status, 200);
+        for (const compte of [client, vente, tva]) {
+          const r = await request(app).patch(`/api/comptabilite/comptes/${compte.id}`).set('Authorization', `Bearer ${session}`).send({ libelle: 'Tentative', nature: 'CHARGE', motif: 'Changement de nature', expectedUpdatedAt: compte.updatedAt.toISOString() });
+          assert.equal(r.status, 409, JSON.stringify(r.body));
+          assert.equal((await prisma.compteComptable.findUniqueOrThrow({ where: { id: compte.id } })).libelle, compte.libelle);
+          assert.equal(await prisma.journalCompteComptable.count({ where: { compteId: compte.id } }), 0);
+        }
+      } finally {
+        await retirerTvaFixture(0);
       }
     });
 
@@ -15328,6 +15387,9 @@ if (!TEST_DATABASE_URL) {
       assert.equal(brouillon.status, 201, JSON.stringify(brouillon.body));
       const emise = await emettrePourReglement(client, 'différé émise', 100);
       const compteTva = await prisma.compteComptable.findUniqueOrThrow({ where: { code: '445710' } });
+      // #656 : la règle TVA prend le taux dédié 0 % (3,3 % est refusé avant toute transaction et ne prouverait plus rien ici),
+      // libéré avant de poser le déclencheur de test et retiré à la fin (T2 du cadrage du lot « TVA aux taux réels »).
+      await retirerTvaFixture(0);
       await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION test_echec_differe() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'TEST échec différé'; END $$`);
       try {
         await prisma.$executeRawUnsafe('CREATE CONSTRAINT TRIGGER test_echec_differe_facture AFTER INSERT ON "JournalFacture" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION test_echec_differe()');
@@ -15342,13 +15404,14 @@ if (!TEST_DATABASE_URL) {
         const annulation = await request(app).post(`/api/factures/${emise.id}/annuler`).set('Authorization', `Bearer ${session}`);
         assert.equal(annulation.status, 500, JSON.stringify(annulation.body));
         assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: emise.id } })).statut, 'EMISE');
-        const tva = await request(app).put('/api/comptabilite/tva/3.3').set('Authorization', `Bearer ${session}`).send({ compteId: compteTva.id, motif: 'TEST différé' });
+        const tva = await request(app).put('/api/comptabilite/tva/0').set('Authorization', `Bearer ${session}`).send({ compteId: compteTva.id, motif: 'TEST différé' });
         assert.equal(tva.status, 500, JSON.stringify(tva.body));
-        assert.equal((await prisma.regleTvaComptable.findMany()).filter((regle) => Number(regle.taux) === 3.3).length, 0, 'taux inutilisé ailleurs dans les tests');
+        assert.equal((await prisma.regleTvaComptable.findMany()).filter((regle) => Number(regle.taux) === 0).length, 0, 'taux dédié 0 %, libéré avant le test');
       } finally {
         await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_echec_differe_facture ON "JournalFacture"');
         await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_echec_differe_regle ON "JournalRegleComptable"');
         await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_echec_differe()');
+        await retirerTvaFixture(0);
       }
       // Sans le trigger de test, la même émission réussit : l'échec venait bien de lui.
       assert.equal((await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`)).status, 200);
@@ -31903,9 +31966,10 @@ if (!TEST_DATABASE_URL) {
     const POSTDATEE = '2099-12-31T23:59:59.999Z';
     const MARGE_MS = 1;
     // Règle et taux de TVA propres au bloc : libérés au départ, puis remis dans leur état d'origine (le paramétrage
-    // comptable est commun à toute la base de test).
+    // comptable est commun à toute la base de test). #656 : le taux du bloc est le taux dédié 0 %, l'un des quatre taux
+    // auxquels une règle se crée encore (T2 du cadrage du lot « TVA aux taux réels »).
     const CLE = 'VENTE_ARTICLE';
-    const TAUX = '8.5';
+    const TAUX = '0';
     let auth = {};
     let admin = null;
     const encadre = (date, bornes, contexte) => {
@@ -34918,8 +34982,9 @@ if (!TEST_DATABASE_URL) {
   //   PUT /api/parametres/remuneration. Le test structurel est dans messages-erreur-serveur.test.mjs.
   // - #656 N3, volet serveur (C1) : l'écran encode le taux (encodeURIComponent) ; le serveur lit un taux encodé comme le texte saisi,
   //   refuse « 5,5/ » et « 5,5?x » (400 « Taux de TVA invalide. ») sans rien écrire, et lit « 5,5 » encodé (5%2C5) comme 5,5. Le refus
-  //   des taux hors des quatre taux légaux est retiré du lot (C1) : il n'est pas testé ici. Le parcours de l'écran est dans
-  //   client/tests/e2e/comptabilite-tva-taux-encode.spec.ts.
+  //   des taux hors des quatre taux légaux, retiré de ce lot (C1), est venu avec le lot « TVA aux taux réels » (#656, réponse de
+  //   Nelson du 04-12-2026) : « 6,4 » encodé est lu 6,4 % et refusé au message des taux légaux ; ce refus est éprouvé par le bloc
+  //   « TVA aux taux réels », à la fin de ce fichier. Le parcours de l'écran est dans client/tests/e2e/comptabilite-tva-taux-encode.spec.ts.
   // Chaque refus : statut et corps exacts, et l'empreinte des tables que la route peut écrire (nombre de lignes et condensat de leur
   // contenu) inchangée. Seul ce fichier écrit dans la base partagée, et ses tests se suivent : l'empreinte des tables entières est sûre.
   describe('Lot 5, administration, référentiels et intervenants (#426, #414, #656 N3) : identifiant inexistant en 404 au message exact après les gardes, corps absent lu comme un corps vide, nom et fonction d’un intervenant exigés, échec imprévu sans le détail de l’exception, taux de TVA encodé lu tel que saisi', () => {
@@ -35346,9 +35411,12 @@ if (!TEST_DATABASE_URL) {
     // #656 N3, volet serveur (C1 : « Reste : encodeURIComponent du taux au PUT […] ; E2E « 5,5/ » refusé (400 « Taux de TVA invalide. »),
     // rien d'écrit »). L'écran envoie le taux saisi encodé : « 5,5/ » devient 5%2C5%2F et « 5,5?x » 5%2C5%3Fx, qu'Express décode en un
     // paramètre refusé, sans règle ni journal ; non encodés, « /tva/5,5/ » et « /tva/5,5?x » étaient lus comme 5,5 et créaient la
-    // règle. Un taux à la virgule encodé (6%2C4) reste lu comme 6,4 : l'encodage ne casse pas la saisie française. Le refus des taux
-    // hors des quatre taux légaux est retiré du lot (C1) : 6,4 % est admis comme avant.
-    test('#656 N3 : PUT /api/comptabilite/tva/:taux refuse un taux encodé qui porte un caractère de plus (« 5,5/ », « 5,5?x », « 5,5 % », « 5.5.5 ») en 400 « Taux de TVA invalide. », sans règle ni journal, pour chaque compte de l’administration ; « 6,4 » encodé est lu comme 6,4 %', async () => {
+    // règle. Un taux à la virgule encodé reste lu par sa valeur. Depuis le lot « TVA aux taux réels » (#656, réponse de Nelson du
+    // 04-12-2026, option A ; amendement C1 de son contrôle de cohérence), « 6,4 » encodé (6%2C4) est lu 6,4 % et refusé au message des
+    // taux légaux, et non « Taux de TVA invalide. » (lecture écartée : l'encodage rendrait le taux illisible) ; « 5,5 » encodé (5%2C5)
+    // est lu 5,5 % et crée la règle : l'encodage ne casse pas la saisie française. Le taux 5,5 % est emprunté : sa règle est
+    // photographiée, retirée, puis rétablie à la fin (T2 du même cadrage : le paramétrage comptable est commun à toute la base).
+    test('#656 N3 : PUT /api/comptabilite/tva/:taux refuse un taux encodé qui porte un caractère de plus (« 5,5/ », « 5,5?x », « 5,5 % », « 5.5.5 ») en 400 « Taux de TVA invalide. », sans règle ni journal, pour chaque compte de l’administration ; « 6,4 » encodé est lu comme 6,4 % et refusé au message des taux légaux (#656) ; « 5,5 » encodé est lu comme 5,5 %', async () => {
       const TABLES = ['RegleTvaComptable', 'JournalRegleComptable', 'TransitionRegleComptable'];
       const compte = await prisma.compteComptable.upsert({ where: { code: '445656' }, create: { code: '445656', nature: 'TVA', libelle: 'TEST TVA du lot 5' }, update: { actif: true, nature: 'TVA' } });
       const corps = { compteId: compte.id, motif: 'TEST création du lot 5' };
@@ -35358,18 +35426,438 @@ if (!TEST_DATABASE_URL) {
           const res = await sansEcriture(quoi, () => request(app).put(`/api/comptabilite/tva/${encodeURIComponent(saisi)}`).set(auth(cle)).send(corps), TABLES);
           attendu(res, 400, { error: 'Taux de TVA invalide.' }, quoi);
         }
+        const quoi = `${cle}, « 6,4 » encodé`;
+        const res = await sansEcriture(quoi, () => request(app).put(`/api/comptabilite/tva/${encodeURIComponent('6,4')}`).set(auth(cle)).send(corps), TABLES);
+        attendu(res, 400, { error: 'Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %.' }, quoi);
       }
       assert.equal(await prisma.regleTvaComptable.count({ where: { compteId: compte.id } }), 0, 'aucune règle au compte du test');
-      await retirerTvaFixture(6.4);
+      const avant55 = await prisma.regleTvaComptable.findUnique({ where: { taux: 5.5 } });
+      await retirerTvaFixture(5.5);
       try {
         // Par le super administrateur : le journal des règles, en ajout seul, retient son auteur, et les comptes du bloc sont supprimés à sa fin.
-        const res = await request(app).put(`/api/comptabilite/tva/${encodeURIComponent('6,4')}`).set(sa).send(corps);
+        const res = await request(app).put(`/api/comptabilite/tva/${encodeURIComponent('5,5')}`).set(sa).send(corps);
         assert.equal(res.status, 200, JSON.stringify(res.body));
-        assert.deepEqual([Number(res.body.taux), res.body.compteId], [6.4, compte.id]);
-        const regle = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 6.4 } });
-        assert.deepEqual([Number(regle.taux), regle.compteId], [6.4, compte.id]);
+        assert.deepEqual([Number(res.body.taux), res.body.compteId], [5.5, compte.id]);
+        const regle = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 5.5 } });
+        assert.deepEqual([Number(regle.taux), regle.compteId], [5.5, compte.id]);
       } finally {
-        await retirerTvaFixture(6.4);
+        await retirerTvaFixture(5.5);
+        if (avant55) await tvaFixture(5.5, avant55.compteId);
+      }
+    });
+  });
+
+  // Lot « TVA aux taux réels » (#656). Réponse de Nelson du 04-12-2026, 05:33:43 UTC, mot pour mot : « #656 : oui, il ne fait se fier
+  // qu'au TVA qui existe reellement. » (question du 30-11-2026 : refuser une règle de TVA du Plan comptable pour un taux autre que 0,
+  // 5,5, 10 ou 20 % ; lecture retenue, option A). Cadrage du lot, amendements du contrôle de cohérence compris :
+  // - PUT /api/comptabilite/tva/:taux refuse en 400 REFUS_TAUX_TVA (« Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %. ») un taux
+  //   hors de ces quatre taux, lu par sa valeur, après la lecture du taux (« Taux de TVA invalide. » inchangé pour une saisie illisible
+  //   ou supérieure à 100) et avant toute transaction, écriture ou journal ; création comme remappage d'une règle existante ;
+  // - le retrait (DELETE) est inchangé : une règle enregistrée avant le lot à un autre taux se retire toujours ;
+  // - droits inchangés (requireAdmin : super administrateur, administrateur, administrateur aussi commercial, directeur), aucune route
+  //   /api/v1 ;
+  // - C2 : un brouillon antérieur à un autre taux ne s'émet plus s'il n'existe aucune règle à ce taux (409 « Paramétrage comptable
+  //   incomplet (TVA x %) »), et s'émet encore si une règle à ce taux existait avant le lot (témoin : test « factures : lignes aux seuls
+  //   quatre taux » du bloc « TVA française », brouillon à 2,1 % avec une règle posée par tvaFixture).
+  // T2 (interférences) : le paramétrage comptable est commun à toute la base de test ; chaque taux emprunté (0, 5,5, 10, 20, 2,1) est
+  // photographié, libéré, puis rétabli dans un `finally` (même compte), et 19,6 % (règle « enregistrée avant le lot ») est retiré à la
+  // fin. Les écritures réussies sont faites par le super administrateur : le journal des règles, en ajout seul, retient son auteur, et
+  // les comptes du bloc sont supprimés à sa fin. Chaque refus : statut et corps exacts, et l'empreinte des tables que la route peut
+  // écrire (règles TVA, journal des règles, preuves de transition) inchangée. Le seul montant attendu est celui de l'écriture de TVA
+  // du témoin C2 (2,10 € au compte de la règle à 2,1 %) : la règle choisit le compte, pas le montant, que le lot ne change pas.
+  describe('TVA aux taux réels (#656, réponse de Nelson du 04-12-2026, option A) : une règle de TVA du plan comptable ne se crée ni ne change de compte qu’à 0 %, 5,5 %, 10 % ou 20 %, taux lus par leur valeur ; refus en 400 avant toute écriture, pour chaque compte de l’administration ; retrait toujours possible ; un brouillon antérieur à un autre taux ne s’émet que si une règle à ce taux existait avant le lot', () => {
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const PREFIXE = 'tva-taux-reels.';
+    const REFUS = 'Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %.';
+    const ILLISIBLE = 'Taux de TVA invalide.';
+    const TABLES = ['RegleTvaComptable', 'JournalRegleComptable', 'TransitionRegleComptable'];
+    const TYPES = {
+      AD: ['ADMIN'], 'AD-COM': ['ADMIN', { estCommercial: true }], DIR: ['DIRECTEUR'], RESP: ['RESPONSABLE'], CT: ['CONDUCTEUR_TRAVAUX'], AT: ['ASSISTANTE_TECHNIQUE'],
+      TECH: ['TECHNICIEN'], COM: ['COMMERCIAL'], DC: ['DIRECTEUR_COMMERCIAL'], AC: ['ASSISTANTE_COMMERCIALE'], CPT: ['COMPTABLE'],
+    };
+    // Comptes admis à la route (requireAdmin, matrice-droits/entrees.txt, inchangée) et comptes refusés.
+    const ADMIS = ['SA', 'AD', 'AD-COM', 'DIR'];
+    const REFUSES = ['RESP', 'CT', 'AT', 'TECH', 'COM', 'DC', 'AC', 'CPT'];
+    // Taux hors des quatre taux légaux, chacun lisible (trois chiffres, deux décimales au plus, au plus 100). Lectures écartées, une
+    // par valeur au moins : taux arrondi à l'entier (5,49 ; 9,99 ; 19,99 ; 0,01), tronqué à l'entier (10,5 ; 10,01 ; 20,01), comparé à
+    // une tolérance (5,49 ; 5,51), comparé au texte sans le séparateur (55) ou à un facteur dix près (0,55), liste élargie aux taux
+    // abandonnés ou d'outre-mer (2,1 ; 19,6 ; 7 ; 8,5 ; et, audit des montants de #772, chacun des autres taux de Corse et des
+    // DOM : 0,9 ; 1,05 ; 1,75 ; 13, qu'une liste élargie d'un seul d'entre eux admettrait sans autre témoin), borne haute de la lecture prise pour un taux admis (100) ; 6,4, 7,7, 8,9 sont
+    // les taux qu'acceptaient les tests avant le lot.
+    const HORS_LISTE = ['2.1', '2,1', '19,6', '7', '5,49', '5.51', '5,6', '10,5', '10.01', '19,99', '20,01', '0,01', '9.99', '0,55', '55', '8.5', '0,9', '1,05', '1.75', '13', '6,4', '7,7', '8,9', '100'];
+    const comptes = {};
+    let sa = {};
+    let saId = '';
+    let cleIntegration = '';
+    let tvaA = null;
+    let tvaB = null;
+    let produit = null;
+    const auth = (cle) => (cle === 'SA' ? sa : { Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    const empreinte = async (tables) => Object.fromEntries(await Promise.all(tables.map(async (table) => [table,
+      (await prisma.$queryRawUnsafe(`SELECT count(*)::text || ':' || coalesce(md5(string_agg(row_to_json(t)::text, '|' ORDER BY row_to_json(t)::text)), '') AS e FROM "${table}" t`))[0].e])));
+    const sansEcriture = async (quoi, appel, tables = TABLES) => {
+      const avant = await empreinte(tables);
+      const res = await appel();
+      const apres = await empreinte(tables);
+      assert.deepEqual(tables.filter((table) => avant[table] !== apres[table]), [], `${quoi} : rien ne doit être écrit (${res.status} ${JSON.stringify(res.body)})`);
+      return res;
+    };
+    // Statut et corps exacts, puis le message comparé au caractère près.
+    const attendu = (res, statut, corps, quoi) => {
+      assert.deepEqual([res.status, res.body], [statut, corps], quoi);
+      if (corps?.error) assert.equal(res.body.error, corps.error, `${quoi} : au caractère près`);
+    };
+    // Le taux saisi part encodé dans le chemin, comme depuis l'écran (#656 N3).
+    const mettre = (cle, taux, corps) => request(app).put(`/api/comptabilite/tva/${encodeURIComponent(taux)}`).set(auth(cle)).send(corps);
+    // Taux emprunté : règle photographiée puis retirée (aides du harnais, qui journalisent chaque transition) ; rendue à son compte à la fin.
+    const emprunter = async (taux) => {
+      const avant = await prisma.regleTvaComptable.findUnique({ where: { taux } });
+      await retirerTvaFixture(taux);
+      return avant;
+    };
+    const rendre = async (taux, avant) => {
+      await retirerTvaFixture(taux);
+      if (avant) await tvaFixture(taux, avant.compteId);
+    };
+    const idsJournal = async () => (await prisma.journalRegleComptable.findMany({ select: { id: true } })).map((trace) => trace.id);
+    // Traces écrites depuis `ids`, comparées comme un ensemble (deux écritures du même instant n'ont pas d'ordre promis, #615 N2).
+    const tracesDepuis = async (ids) => (await prisma.journalRegleComptable.findMany({ where: { id: { notIn: ids } } }))
+      .map((t) => JSON.stringify([t.type, t.cible, t.action, t.avant, t.apres, t.motif, t.auteurId])).sort();
+    const trace = (...champs) => JSON.stringify(champs);
+    const codeLibre = async (prefixe) => {
+      for (;;) {
+        const code = `${prefixe}${String(randomInt(0, 100_000_000)).padStart(8, '0')}`;
+        if (!await prisma.compteComptable.findUnique({ where: { code }, select: { id: true } })) return code;
+      }
+    };
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200, JSON.stringify(secours.body));
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      saId = secours.body.user.id;
+      for (const [cle, [role, extra]] of Object.entries(TYPES)) {
+        comptes[cle] = await prisma.user.create({ data: { email: `${PREFIXE}${cle}.${suffixe}@iris.test`, name: `TEST TVA taux réels ${cle} ${suffixe}`, role, ...(extra ?? {}) } });
+      }
+      const cle = await request(app).post('/api/admin/api-keys').set(sa).send({ nom: `TEST TVA taux réels clé ${suffixe}`, scopes: ['clients:read'] });
+      assert.equal(cle.status, 201, JSON.stringify(cle.body));
+      cleIntegration = cle.body.apiKey;
+      tvaA = await prisma.compteComptable.create({ data: { code: await codeLibre('4457'), libelle: `TEST TVA taux réels A ${suffixe}`, nature: 'TVA' } });
+      tvaB = await prisma.compteComptable.create({ data: { code: await codeLibre('4458'), libelle: `TEST TVA taux réels B ${suffixe}`, nature: 'TVA' } });
+      produit = await prisma.compteComptable.create({ data: { code: await codeLibre('7065'), libelle: `TEST Produit taux réels ${suffixe}`, nature: 'PRODUIT' } });
+    });
+
+    after(async () => {
+      await prisma.user.deleteMany({ where: { email: { startsWith: PREFIXE } } });
+    });
+
+    // Cadrage, T1 : « PUT hors liste 400 sans écriture (RegleTvaComptable, JournalRegleComptable, TransitionRegleComptable) pour AD,
+    // AD-COM, DIR, SA ». Le corps est complet et valide (compte de TVA actif, motif) : sans le refus du lot, un appel à un taux sans
+    // règle créerait la règle (200). Mutants tués : refus retiré ; refus posé après la transaction (la règle et sa trace seraient écrites) ; liste
+    // comparée au texte du chemin, arrondie, tronquée ou à tolérance (voir HORS_LISTE). Les gardes répondent avant le refus du taux :
+    // un compte refusé reçoit 403, sans session ou par une clé d'intégration 401, sans rien apprendre du taux ni rien écrire.
+    test('un taux hors des quatre taux légaux (2,1, 19,6, 7, 5,49, 5,51, 5,6, 10,5, 10,01, 19,99, 20,01, 0,01, 9,99, 0,55, 55, 8,5, 0,9, 1,05, 1,75, 13, 6,4, 7,7, 8,9, 100) est refusé en 400 « Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %. », sans règle, journal ni preuve de transition, pour le super administrateur, l’administrateur, l’administrateur aussi commercial et le directeur ; les autres comptes reçoivent 403, sans session ou par une clé d’intégration 401, sans rien écrire', async () => {
+      const corps = { compteId: tvaA.id, motif: 'TEST création refusée #656' };
+      // 2,1 % (règle laissée par le bloc « TVA française ») est emprunté et 19,6 % libéré : sans le refus du lot, ces appels
+      // créeraient la règle (200) ; à un taux qui a déjà une règle (7,7 %, laissée par un test des comptes), l'appel sans version
+      // rendrait un autre refus, au message distinct.
+      const avant21 = await emprunter(2.1);
+      await retirerTvaFixture(19.6);
+      try {
+        for (const cle of ADMIS) {
+          for (const taux of HORS_LISTE) {
+            const quoi = `${cle}, « ${taux} »`;
+            attendu(await sansEcriture(quoi, () => mettre(cle, taux, corps)), 400, { error: REFUS }, quoi);
+          }
+        }
+      } finally {
+        await retirerTvaFixture(19.6);
+        await rendre(2.1, avant21);
+      }
+      for (const cle of REFUSES) {
+        for (const taux of ['2,1', '20']) {
+          const quoi = `${cle}, « ${taux} »`;
+          attendu(await sansEcriture(quoi, () => mettre(cle, taux, corps)), 403, { error: 'Accès réservé aux administrateurs' }, quoi);
+        }
+      }
+      attendu(await sansEcriture('sans session', () => request(app).put('/api/comptabilite/tva/2.1').send(corps)), 401, { error: 'Authentification requise' }, 'sans session');
+      attendu(await sansEcriture('clé d’intégration', () => request(app).put('/api/comptabilite/tva/2.1').set({ Authorization: `Bearer ${cleIntegration}` }).send(corps)), 401,
+        { error: 'Session expirée ou invalide' }, 'clé d’intégration');
+      assert.equal(await prisma.regleTvaComptable.count({ where: { compteId: tvaA.id } }), 0, 'aucune règle au compte du test');
+    });
+
+    // Cadrage, périmètre 1 et T1 : le refus « vaut pour la création et pour le remappage d'une règle existante à un autre taux » ; « le
+    // retrait reste possible » ; hors périmètre : « les règles déjà enregistrées à un taux hors liste ne sont ni retirées ni migrées ;
+    // elles se retirent à l'écran ». La règle à 19,6 % est écrite par les aides du harnais, comme une règle enregistrée avant le lot.
+    // Version et motif sont fournis et valides : sans le refus, le remappage aboutirait (200). Mutant tué : refus limité à la création.
+    test('une règle enregistrée avant le lot à 19,6 % ne change plus de compte : 400 au message des taux légaux, version et motif fournis, règle intacte, pour chaque compte de l’administration et sous les formes « 19.6 », « 19,6 », « 19,60 » ; elle reste listée et se retire toujours (204, « RETRAIT » au journal des règles, au nom du super administrateur)', async () => {
+      await retirerTvaFixture(19.6);
+      try {
+        await tvaFixture(19.6, tvaA.id);
+        const avant = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 19.6 } });
+        const version = { expectedCompteId: avant.compteId, expectedUpdatedAt: avant.updatedAt.toISOString() };
+        for (const cle of ADMIS) {
+          for (const saisi of ['19.6', '19,6', '19,60']) {
+            const quoi = `${cle}, remappage de « ${saisi} »`;
+            attendu(await sansEcriture(quoi, () => mettre(cle, saisi, { compteId: tvaB.id, motif: 'TEST remappage refusé #656', ...version })), 400, { error: REFUS }, quoi);
+          }
+        }
+        assert.deepEqual(await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 19.6 } }), avant, 'règle intacte : même compte, même version');
+        const plan = await request(app).get('/api/comptabilite').set(sa);
+        assert.equal(plan.status, 200, JSON.stringify(plan.body));
+        assert.deepEqual(plan.body.reglesTva.filter((r) => r.taux === 19.6).map((r) => r.compteId), [tvaA.id], 'la règle reste listée, pour être retirée');
+        const ids = await idsJournal();
+        const retrait = await request(app).delete('/api/comptabilite/tva/19.6').set(sa).send({ confirmation: '19,6', ...version, motif: 'TEST retrait d’un taux non accepté #656' });
+        assert.equal(retrait.status, 204, JSON.stringify(retrait.body));
+        assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 19.6 } }), null);
+        assert.deepEqual(await tracesDepuis(ids), [trace('TVA', '19.6', 'RETRAIT', tvaA.id, null, 'TEST retrait d’un taux non accepté #656', saId)]);
+      } finally {
+        await retirerTvaFixture(19.6);
+      }
+    });
+
+    // Cadrage, N5 du contrôle de #739 et T1 : « « 5,50 », « 05,5 », « 5.50 » lus 5,5 ; 0 accepté ». Chaque taux légal se crée sous une
+    // écriture qui n'est pas son texte canonique (« 0,00 », « 5,50 », « 010 », « 20,0 ») : mutant tué, liste comparée au texte du
+    // chemin. « 05,5 » et « 5.50 » remappent la règle créée par « 5,50 » (une seule règle à 5,5 %, trois traces au taux « 5.5 ») :
+    // lecture écartée, une saisie lue comme un autre taux (elle créerait une règle, sans version). 0 % se crée, se remappe et se
+    // retire : mutant tué, 0 retiré de la liste (ou lu comme une absence de taux).
+    test('les quatre taux légaux restent acceptés, lus par leur valeur : 0 % se crée (« 0 »), se remappe (« 0,00 ») et se retire ; « 5,50 » crée la règle à 5,5 %, que « 05,5 » puis « 5.50 » remappent (une seule règle, trois traces au taux 5.5) ; « 010 » et « 20,0 » créent les règles à 10 % et 20 %', async () => {
+      const avant0 = await emprunter(0);
+      try {
+        const ids = await idsJournal();
+        const creee = await mettre('SA', '0', { compteId: tvaA.id, motif: 'TEST création à 0 % #656' });
+        assert.equal(creee.status, 200, JSON.stringify(creee.body));
+        assert.deepEqual([Number(creee.body.taux), creee.body.compteId], [0, tvaA.id]);
+        const r0 = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } });
+        const remap = await mettre('SA', '0,00', { compteId: tvaB.id, motif: 'TEST remappage à 0 % #656', expectedCompteId: tvaA.id, expectedUpdatedAt: r0.updatedAt.toISOString() });
+        assert.equal(remap.status, 200, JSON.stringify(remap.body));
+        const r0b = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } });
+        assert.deepEqual([r0b.id, r0b.compteId], [r0.id, tvaB.id], 'même règle, nouveau compte');
+        const retrait = await request(app).delete('/api/comptabilite/tva/0').set(sa).send({ confirmation: '0', expectedCompteId: tvaB.id, expectedUpdatedAt: r0b.updatedAt.toISOString(), motif: 'TEST retrait à 0 % #656' });
+        assert.equal(retrait.status, 204, JSON.stringify(retrait.body));
+        assert.deepEqual(await tracesDepuis(ids), [
+          trace('TVA', '0', 'CREATION', null, tvaA.id, 'TEST création à 0 % #656', saId),
+          trace('TVA', '0', 'REMAPPAGE', tvaA.id, tvaB.id, 'TEST remappage à 0 % #656', saId),
+          trace('TVA', '0', 'RETRAIT', tvaB.id, null, 'TEST retrait à 0 % #656', saId),
+        ].sort());
+      } finally {
+        await rendre(0, avant0);
+      }
+
+      const avant55 = await emprunter(5.5);
+      try {
+        const ids = await idsJournal();
+        const creee = await mettre('SA', '5,50', { compteId: tvaA.id, motif: 'TEST création à 5,50 #656' });
+        assert.equal(creee.status, 200, JSON.stringify(creee.body));
+        assert.deepEqual([Number(creee.body.taux), creee.body.compteId], [5.5, tvaA.id]);
+        let regle = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 5.5 } });
+        const premier = await mettre('SA', '05,5', { compteId: tvaB.id, motif: 'TEST remappage à 05,5 #656', expectedCompteId: tvaA.id, expectedUpdatedAt: regle.updatedAt.toISOString() });
+        assert.equal(premier.status, 200, JSON.stringify(premier.body));
+        regle = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 5.5 } });
+        assert.equal(regle.compteId, tvaB.id);
+        const second = await mettre('SA', '5.50', { compteId: tvaA.id, motif: 'TEST remappage à 5.50 #656', expectedCompteId: tvaB.id, expectedUpdatedAt: regle.updatedAt.toISOString() });
+        assert.equal(second.status, 200, JSON.stringify(second.body));
+        assert.deepEqual((await prisma.regleTvaComptable.findMany()).filter((r) => Number(r.taux) === 5.5).map((r) => [Number(r.taux), r.compteId]), [[5.5, tvaA.id]], 'une seule règle à 5,5 %');
+        assert.deepEqual(await tracesDepuis(ids), [
+          trace('TVA', '5.5', 'CREATION', null, tvaA.id, 'TEST création à 5,50 #656', saId),
+          trace('TVA', '5.5', 'REMAPPAGE', tvaA.id, tvaB.id, 'TEST remappage à 05,5 #656', saId),
+          trace('TVA', '5.5', 'REMAPPAGE', tvaB.id, tvaA.id, 'TEST remappage à 5.50 #656', saId),
+        ].sort());
+      } finally {
+        await rendre(5.5, avant55);
+      }
+
+      for (const [saisi, taux] of [['010', 10], ['20,0', 20]]) {
+        const avant = await emprunter(taux);
+        try {
+          const res = await mettre('SA', saisi, { compteId: tvaA.id, motif: `TEST création à ${saisi} #656` });
+          assert.equal(res.status, 200, `« ${saisi} » : ${JSON.stringify(res.body)}`);
+          assert.deepEqual([Number(res.body.taux), res.body.compteId], [taux, tvaA.id], `« ${saisi} »`);
+          assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux } })).compteId, tvaA.id, `« ${saisi} »`);
+        } finally {
+          await rendre(taux, avant);
+        }
+      }
+    });
+
+    // Cadrage, périmètre 1 et T1 : refus « après la lecture du taux (400 « Taux de TVA invalide. » inchangé pour une saisie illisible) »,
+    // « « 100 » refus des taux, « 101 » et « 5,5/ » « Taux de TVA invalide. » », « compte inexistant + taux hors liste : 400 (et non
+    // 404, ordre des contrôles) ». Chaque cas est joué au taux légal (témoin : la route rend le refus du cas, ce qui prouve qu'il est
+    // atteint) puis à un taux hors liste, qui rend le refus du lot. Mutants tués : refus posé avant la lecture du taux (« 101 » rendrait
+    // le refus des taux) ; refus posé après la lecture du compte (404, nature), du motif, de la version, de la règle inchangée ou de la
+    // version périmée (chacun rendrait son propre message). Rien n'est écrit, pour aucun cas.
+    test('ordre des contrôles : une saisie illisible ou supérieure à 100 garde « Taux de TVA invalide. » (« 101 », « 5,5/ », « 5,555 », « -5,5 », « abc », « 1e1 », « 1000 ») ; pour un taux hors liste, le refus des taux précède le compte inexistant (404), le compte d’une autre nature, le motif absent, la version absente, la règle inchangée et la version périmée, chacun témoigné à un taux légal, pour chaque compte de l’administration', async () => {
+      for (const cle of ADMIS) {
+        for (const saisi of ['101', '5,5/', '5,555', '-5,5', 'abc', '1e1', '1000']) {
+          const quoi = `${cle}, « ${saisi} »`;
+          attendu(await sansEcriture(quoi, () => mettre(cle, saisi, { compteId: tvaA.id, motif: 'TEST saisie illisible #656' })), 400, { error: ILLISIBLE }, quoi);
+        }
+      }
+      const avant0 = await emprunter(0);
+      const avant20 = await emprunter(20);
+      await retirerTvaFixture(2.1);
+      await retirerTvaFixture(19.6);
+      try {
+        // Sans règle au taux : 0 % (légal) et 2,1 % (hors liste). Avec une règle au compte A : 20 % (légal) et 19,6 % (enregistrée avant le lot).
+        await tvaFixture(20, tvaA.id);
+        await tvaFixture(19.6, tvaA.id);
+        const versionDe = async (taux) => {
+          const regle = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux } });
+          return { expectedCompteId: regle.compteId, expectedUpdatedAt: regle.updatedAt.toISOString() };
+        };
+        const motif = 'TEST ordre des contrôles #656';
+        const CAS = [
+          ['compte inexistant', 'sans', async () => ({ compteId: `TEST-inexistant-${suffixe}`, motif }), 404, 'Compte TVA actif introuvable.'],
+          ['compte d’une autre nature', 'sans', async () => ({ compteId: produit.id, motif }), 400, 'Une règle TVA attend un compte de nature TVA.'],
+          ['motif absent', 'sans', async () => ({ compteId: tvaA.id }), 400, 'Motif de 3 à 500 caractères sans caractère de contrôle requis.'],
+          ['version absente', 'avec', async () => ({ compteId: tvaB.id, motif }), 400, 'Version de la règle TVA requise.'],
+          ['règle inchangée', 'avec', async (taux) => ({ compteId: tvaA.id, motif, ...(await versionDe(taux)) }), 409, 'Règle inchangée.'],
+          ['version périmée', 'avec', async () => ({ compteId: tvaB.id, motif, expectedCompteId: tvaA.id, expectedUpdatedAt: '2020-01-01T00:00:00.000Z' }), 409,
+            'La règle TVA a changé depuis son affichage. Actualisez avant de remapper.'],
+        ];
+        for (const cle of ADMIS) {
+          for (const [nom, regle, corps, statut, message] of CAS) {
+            const [legal, horsListe] = regle === 'sans' ? [0, 2.1] : [20, 19.6];
+            const temoin = `${cle}, ${nom}, témoin à ${legal} %`;
+            attendu(await sansEcriture(temoin, async () => mettre(cle, String(legal), await corps(legal))), statut, { error: message }, temoin);
+            const quoi = `${cle}, ${nom}, à ${horsListe} %`;
+            attendu(await sansEcriture(quoi, async () => mettre(cle, String(horsListe), await corps(horsListe))), 400, { error: REFUS }, quoi);
+          }
+        }
+      } finally {
+        await retirerTvaFixture(19.6);
+        await rendre(20, avant20);
+        await rendre(0, avant0);
+      }
+    });
+
+    // Cadrage, périmètre 1 : refus « avant toute transaction ni écriture ni journal ». Le verrou du paramétrage comptable (verrou
+    // consultatif 814086, pris en tête de la transaction de la route) est tenu par une autre connexion : le refus d'un taux hors liste
+    // répond sans l'attendre. Témoin : au même moment, la création d'une règle à 0 % attend ce verrou (attente constatée dans
+    // pg_stat_activity), puis aboutit une fois le verrou libéré ; le témoin prouve que le verrou est effectif. Mutant tué : refus déplacé
+    // dans la transaction, après le verrou (l'appel attendrait la libération et dépasserait son délai de 5 s).
+    test('le refus d’un taux hors liste répond sans attendre le verrou du paramétrage comptable, tenu par une autre connexion, et n’écrit rien ; témoin : une création à 0 % attend ce verrou, puis aboutit', async () => {
+      const avant0 = await emprunter(0);
+      let liberer;
+      let annoncer;
+      const pose = new Promise((resoudre) => { annoncer = resoudre; });
+      const libere = new Promise((resoudre) => { liberer = resoudre; });
+      const verrou = prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(814086)::text`;
+        annoncer();
+        await libere;
+      }, { timeout: 30_000 });
+      try {
+        await pose;
+        const hors = await sansEcriture('2,1 sous le verrou', () => mettre('SA', '2,1', { compteId: tvaA.id, motif: 'TEST refus sous verrou #656' })
+          .timeout({ deadline: 5_000 }).then((r) => r, (e) => ({ status: 0, body: { error: String(e) } })));
+        attendu(hors, 400, { error: REFUS }, 'refus sous le verrou');
+        const temoin = mettre('SA', '0', { compteId: tvaA.id, motif: 'TEST création sous verrou #656' })
+          .timeout({ deadline: 20_000 }).then((r) => r, (e) => ({ status: 0, body: { error: String(e) } }));
+        let attente = false;
+        for (let essai = 0; essai < 100 && !attente; essai += 1) {
+          const [etat] = await prisma.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%pg_advisory_xact_lock(814086)%') AS attente`;
+          attente = etat.attente;
+          if (!attente) await new Promise((resoudre) => setTimeout(resoudre, 50));
+        }
+        assert.equal(attente, true, 'témoin : la création à 0 % attend le verrou du paramétrage comptable');
+        assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 0 } }), null, 'témoin : rien d’écrit tant que le verrou est tenu');
+        liberer();
+        await verrou;
+        const fin = await temoin;
+        assert.equal(fin.status, 200, JSON.stringify(fin.body));
+        assert.equal((await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 0 } })).compteId, tvaA.id);
+      } finally {
+        liberer();
+        await verrou.catch(() => {});
+        await rendre(0, avant0);
+      }
+    });
+
+    // Cadrage, C2 et T1 : « émission : brouillon à 2,1 % sans règle 409 et PUT /tva/2.1 400 » ; témoin C2 : le même brouillon s'émet
+    // une fois posée une règle à 2,1 % écrite comme avant le lot (aides du harnais). Le brouillon est créé à 20 % (seuls taux saisis),
+    // puis réécrit en base à 2,1 %, comme une pièce enregistrée avant le lot TVA française (même procédé que le test témoin du bloc
+    // « TVA française »). Les autres règles de l'émission sont posées si elles manquent : le refus nomme la seule TVA 2,1 %. Mutants
+    // tués : refus du lot retiré (le PUT créerait la règle et la seconde émission aboutirait) ; refus posé après la transaction (la règle
+    // serait écrite). Montant attendu : l'écriture de TVA du témoin, 2,10 € au crédit du compte de la règle (le compte vient de la règle).
+    // Copie figée : le retrait de la règle après l'émission ne change aucune écriture de la facture émise.
+    test('émission : un brouillon à 2,1 %, enregistré avant le lot, sans règle à ce taux, ne s’émet pas (409 « Paramétrage comptable incomplet (TVA 2,1 %) ») sans rien écrire ; la règle à 2,1 % ne peut plus être créée (400, rien d’écrit) et le brouillon reste refusé ; témoin C2 : avec une règle à 2,1 % enregistrée avant le lot, il s’émet, sa TVA imputée au compte de cette règle ; la règle se retire ensuite sans changer les écritures émises', async () => {
+      const compteDe = async (code, nature) => (await prisma.compteComptable.upsert({ where: { code }, create: { code, nature, libelle: `TEST ${code} taux réels` }, update: { actif: true } })).id;
+      const regles = await prisma.regleComptable.findMany({ include: { compte: true } });
+      for (const [cleRegle, code, nature] of [['CLIENT', '411656', 'ACTIF'], ['VENTE_PRESTATION', '706656', 'PRODUIT'], ['VENTE_ARTICLE', '707656', 'PRODUIT']]) {
+        const actuelle = regles.find((r) => r.cle === cleRegle);
+        if (!actuelle?.compte?.actif || actuelle.compte.nature !== nature) await regleFixture(cleRegle, await compteDe(code, nature));
+      }
+      if (!regles.find((r) => r.cle === 'JOURNAL_VENTES')?.journal) await regleFixture('JOURNAL_VENTES', 'VTE');
+      const client = await request(app).post('/api/clients').set(sa).send({ raisonSociale: `TEST Client TVA taux réels ${suffixe}`, siren: await sirenLibre() });
+      assert.equal(client.status, 201, JSON.stringify(client.body));
+      const site = await request(app).post(`/api/clients/${client.body.id}/sites`).set(sa).send({ nom: 'TEST Facturation taux réels', adresse: '6 rue des Taux', codePostal: '14000', ville: 'Caen', estSiteFacturation: true });
+      assert.equal(site.status, 201, JSON.stringify(site.body));
+      const fuseau = (await prisma.companySettings.findUnique({ where: { id: 'singleton' } }))?.fuseauHoraire || 'Europe/Paris';
+      const jour = jourCivilEntreprise(new Date(), fuseau).split('-').reverse().join('-');
+      const brouillon = await request(app).post('/api/factures').set(sa).send({ clientId: client.body.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST TVA aux taux réels', dateEmission: jour, dateEcheance: jour,
+        lignes: [{ designation: 'TEST Prestation à 2,1 %', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] });
+      assert.equal(brouillon.status, 201, JSON.stringify(brouillon.body));
+      const id = brouillon.body.id;
+      await prisma.$transaction([
+        prisma.factureLigne.updateMany({ where: { factureId: id }, data: { tauxTva: 2.1, totalTtc: 102.1 } }),
+        prisma.factureVentilationTva.updateMany({ where: { factureId: id }, data: { tauxTva: 2.1, totalTva: 2.1, totalTtc: 102.1 } }),
+        prisma.facture.update({ where: { id }, data: { totalTva: 2.1, totalTtc: 102.1 } }),
+      ]);
+      const MANQUE = 'Paramétrage comptable incomplet (TVA 2,1 %) : l’administration doit le compléter (écran Plan comptable) avant d’émettre.';
+      const emettre = () => request(app).post(`/api/factures/${id}/emettre`).set(sa);
+      const avant21 = await emprunter(2.1);
+      try {
+        const piece = await prisma.facture.findUniqueOrThrow({ where: { id } });
+        assert.deepEqual([piece.statut, piece.numero], ['BROUILLON', null]);
+        const refusEmission = async (quoi) => {
+          attendu(await emettre(), 409, { error: MANQUE }, quoi);
+          assert.deepEqual(await prisma.facture.findUniqueOrThrow({ where: { id } }), piece, `${quoi} : brouillon inchangé, sans numéro`);
+          assert.equal(await prisma.ecritureFacture.count({ where: { factureId: id } }), 0, `${quoi} : aucune écriture comptable`);
+        };
+        await refusEmission('émission sans règle à 2,1 %');
+        for (const saisi of ['2.1', '2,1', '2,10']) {
+          const quoi = `règle à « ${saisi} »`;
+          attendu(await sansEcriture(quoi, () => mettre('SA', saisi, { compteId: tvaA.id, motif: 'TEST règle à 2,1 % refusée #656' })), 400, { error: REFUS }, quoi);
+        }
+        assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 2.1 } }), null, 'aucune règle à 2,1 %');
+        await refusEmission('émission après le refus de la règle');
+        // Témoin C2 : règle à 2,1 % enregistrée avant le lot.
+        await tvaFixture(2.1, tvaA.id);
+        const emise = await emettre();
+        assert.equal(emise.status, 200, JSON.stringify(emise.body));
+        const relue = await prisma.facture.findUniqueOrThrow({ where: { id } });
+        assert.equal(relue.statut, 'EMISE');
+        assert.ok(relue.numero, 'numéro attribué');
+        const tva = await prisma.ecritureFacture.findMany({ where: { factureId: id, cle: 'TVA:2.1' } });
+        assert.deepEqual(tva.map((e) => [e.compteNum, Number(e.credit), Number(e.debit)]), [[tvaA.code, 2.1, 0]], 'TVA de 2,10 € au crédit du compte de la règle à 2,1 %');
+        // Copie figée : la règle à 2,1 % se retire toujours, et les écritures de la facture émise restent celles de son émission.
+        const ecrituresEmises = await prisma.ecritureFacture.findMany({ where: { factureId: id }, orderBy: { ordre: 'asc' } });
+        const regle21 = await prisma.regleTvaComptable.findUniqueOrThrow({ where: { taux: 2.1 } });
+        const retrait = await request(app).delete('/api/comptabilite/tva/2.1').set(sa).send({ confirmation: '2,1', expectedCompteId: regle21.compteId, expectedUpdatedAt: regle21.updatedAt.toISOString(), motif: 'TEST retrait après émission #656' });
+        assert.equal(retrait.status, 204, JSON.stringify(retrait.body));
+        assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 2.1 } }), null);
+        assert.deepEqual(await prisma.ecritureFacture.findMany({ where: { factureId: id }, orderBy: { ordre: 'asc' } }), ecrituresEmises, 'écritures figées après le retrait de la règle');
+        assert.deepEqual([(await prisma.facture.findUniqueOrThrow({ where: { id } })).statut, Number((await prisma.facture.findUniqueOrThrow({ where: { id } })).totalTva)], ['EMISE', 2.1]);
+        // Croisement retrait puis annulation (audit des montants de #772) : depuis le lot, la règle à 2,1 % ne peut plus être
+        // recréée ; la facture émise à ce taux s'annule toujours, et son avoir d'annulation reprend l'imputation figée de la
+        // facture (journal, comptes, dont celui de l'ancienne règle à 2,1 %), montants inversés : 2,10 € de TVA au débit du compte
+        // de la règle retirée. Lecture écartée : un avoir exige une règle actuelle à chacun de ses taux (refus « Paramétrage
+        // comptable incomplet ») ; la facture ne pourrait plus être annulée, ni corrigée par avoir.
+        const annulation = await request(app).post(`/api/factures/${id}/annuler`).set(sa);
+        assert.equal(annulation.status, 200, JSON.stringify(annulation.body));
+        assert.equal(annulation.body.statut, 'ANNULEE');
+        const avoir = await prisma.facture.findFirstOrThrow({ where: { factureOrigineId: id, estAvoirAnnulation: true } });
+        assert.deepEqual([avoir.type, avoir.statut, Number(avoir.totalHt), Number(avoir.totalTva), Number(avoir.totalTtc)], ['AVOIR', 'EMISE', 100, 2.1, 102.1]);
+        const parCle = (ecritures) => Object.fromEntries(ecritures.map((e) => [e.cle, [e.journalCode, e.compteNum, Number(e.debit), Number(e.credit)]]));
+        const emises = parCle(ecrituresEmises);
+        const avoirEcritures = parCle(await prisma.ecritureFacture.findMany({ where: { factureId: avoir.id }, orderBy: { ordre: 'asc' } }));
+        assert.deepEqual(avoirEcritures, Object.fromEntries(Object.entries(emises).map(([cle, [journal, compte, debit, credit]]) => [cle, [journal, compte, credit, debit]])),
+          'avoir d’annulation : écritures de la facture, inversées, aux comptes figés à son émission');
+        assert.deepEqual(avoirEcritures['TVA:2.1'], [emises['TVA:2.1'][0], tvaA.code, 2.1, 0], 'TVA de 2,10 € au débit du compte de la règle retirée');
+        assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 2.1 } }), null, 'aucune règle à 2,1 % recréée par l’annulation');
+      } finally {
+        await rendre(2.1, avant21);
       }
     });
   });

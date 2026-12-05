@@ -137,10 +137,15 @@ export function getInterventionFilterForUser(authUser: { id: string; role: strin
     // décision de Nelson du 24-10-2026, point 16) : il reste rattaché aux suites qu'il a créées, comme le
     // conducteur créateur (choix par défaut, à confirmer). Il ne crée aucune autre intervention : une
     // intervention ordinaire qu'il aurait créée sous un autre type de compte ne lui revient pas, une suite si.
+    // #167, réponse de Nelson du 04-12-2026 (« #167 : oui ») : une curative sans chantier (hors contrat, sans affaire)
+    // créée par un compte de sa branche (`equipeIds`, branche hiérarchique complète, sans lui) entre dans son périmètre
+    // SAV comme une intervention d'un chantier de sa branche, avec les mêmes actions. Le type actuel du créateur n'est
+    // pas relu, comme le titulaire d'un chantier de la branche (choix par défaut, à confirmer).
     return { OR: [
       parAffectation,
       { createdById: authUser.id, interventionInitialeId: { not: null } },
       { chantier: { responsableId: { in: [authUser.id, ...(authUser.equipeIds || [])] }, annuleLe: null } },
+      { chantierId: null, contratMaintenanceId: null, createdById: { in: authUser.equipeIds || [] } },
     ] };
   }
   return parAffectation;

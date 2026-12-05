@@ -178,6 +178,7 @@ AC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive-
 AC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+AC | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -189,6 +190,7 @@ AC | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | d
 AC | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+AC | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -206,6 +208,7 @@ AC | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statut=ENVOYE 
 AC | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé
 AC | PUT /api/devis/:id/statut | devis-signe | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Ce devis n’exige pas d’acompte. » inchangé
 AC | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 AC | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 AC | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 AC | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -456,6 +459,7 @@ AD | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive-
 AD | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AD | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « Cette intervention ne peut pas recevoir de coûts. » inchangé
@@ -467,6 +471,7 @@ AD | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | d
 AD | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « L’affaire de cette suite est annulée : plus aucun coût ne peut y être saisi. » inchangé
 AD | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AD | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
@@ -524,6 +529,7 @@ AD | PUT /api/intervenants/:id | fiche-tech | défaut, corps nom et taux horaire
 AD | PUT /api/intervenants/:id/main-oeuvre | fiche-libre | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 AD | PUT /api/intervenants/:id/main-oeuvre | fiche-tech | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 AD | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 200 écrit (Intervention,JournalSaisieChantier)
+AD | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 AD | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 AD | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
@@ -777,6 +783,7 @@ AD-COM | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-arch
 AD-COM | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD-COM | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD-COM | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD-COM | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD-COM | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD-COM | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « Cette intervention ne peut pas recevoir de coûts. » inchangé
@@ -788,6 +795,7 @@ AD-COM | POST /api/interventions/:id/couts/achats | intervention-terminee-signee
 AD-COM | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « L’affaire de cette suite est annulée : plus aucun coût ne peut y être saisi. » inchangé
 AD-COM | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD-COM | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD-COM | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD-COM | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD-COM | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
@@ -845,6 +853,7 @@ AD-COM | PUT /api/intervenants/:id | fiche-tech | défaut, corps nom et taux hor
 AD-COM | PUT /api/intervenants/:id/main-oeuvre | fiche-libre | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 AD-COM | PUT /api/intervenants/:id/main-oeuvre | fiche-tech | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 AD-COM | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD-COM | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 AD-COM | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 AD-COM | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
@@ -1047,6 +1056,7 @@ AT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive-
 AT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 403 « Le chantier de cette suite est clôturé : ses coûts ne peuvent plus être saisis ni modifiés. » inchangé
+AT | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AT | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AT | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AT | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « Cette intervention ne peut pas recevoir de coûts. » inchangé
@@ -1058,6 +1068,7 @@ AT | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | d
 AT | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « L’affaire de cette suite est annulée : plus aucun coût ne peut y être saisi. » inchangé
 AT | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 403 « Le chantier de cette suite est clôturé : ses coûts ne peuvent plus être saisis ni modifiés. » inchangé
 AT | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AT | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AT | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AT | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AT | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
@@ -1099,6 +1110,7 @@ AT | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTEN
 AT | PUT /api/devis/:id/statut | devis-signe | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Ce devis n’exige pas d’acompte. » inchangé
 AT | PUT /api/fournisseurs/:id | fournisseur | défaut, corps nom | 200 écrit (Fournisseur)
 AT | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 200 écrit (Intervention,JournalSaisieChantier)
+AT | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AT | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 AT | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 AT | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
@@ -1381,6 +1393,7 @@ CPT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive
 CPT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+CPT | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -1392,6 +1405,7 @@ CPT | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | 
 CPT | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+CPT | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -1409,6 +1423,7 @@ CPT | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statut=ENVOYE
 CPT | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé
 CPT | PUT /api/devis/:id/statut | devis-signe | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Ce devis n’exige pas d’acompte. » inchangé
 CPT | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CPT | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CPT | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CPT | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -1528,6 +1543,7 @@ CPT-FINANCE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel
 CPT-FINANCE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+CPT-FINANCE | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -1539,6 +1555,7 @@ CPT-FINANCE | POST /api/interventions/:id/couts/achats | intervention-terminee-s
 CPT-FINANCE | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+CPT-FINANCE | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -1556,6 +1573,7 @@ CPT-FINANCE | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statu
 CPT-FINANCE | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé
 CPT-FINANCE | PUT /api/devis/:id/statut | devis-signe | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Ce devis n’exige pas d’acompte. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -1765,6 +1783,7 @@ CT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive-
 CT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 CT | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 403 « Le chantier de cette suite est clôturé : ses coûts ne peuvent plus être saisis ni modifiés. » inchangé
+CT | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -1776,6 +1795,7 @@ CT | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | d
 CT | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 403 « Le chantier de cette suite est clôturé : ses coûts ne peuvent plus être saisis ni modifiés. » inchangé
 CT | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -1813,6 +1833,7 @@ CT | PUT /api/devis/:id/statut | devis-signe | droit devis, corps statut=EN_ATTE
 CT | PUT /api/devis/:id/statut | devis-signe | droit devis:write, corps statut=EN_ATTENTE_ACOMPTE | 400 « Ce devis n’exige pas d’acompte. » inchangé
 CT | PUT /api/fournisseurs/:id | fournisseur | défaut, corps nom | 200 écrit (Fournisseur)
 CT | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+CT | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CT | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CT | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CT | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -1963,6 +1984,7 @@ CT-N1 | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archi
 CT-N1 | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -1974,6 +1996,7 @@ CT-N1 | POST /api/interventions/:id/couts/achats | intervention-terminee-signee 
 CT-N1 | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -2005,6 +2028,7 @@ CT-N1 | POST /api/planning/types | — | défaut, corps libellé et couleur | 20
 CT-N1 | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 CT-N1 | PUT /api/fournisseurs/:id | fournisseur | défaut, corps nom | 200 écrit (Fournisseur)
 CT-N1 | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+CT-N1 | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -2195,6 +2219,7 @@ DC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive-
 DC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+DC | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -2206,6 +2231,7 @@ DC | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | d
 DC | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+DC | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -2223,6 +2249,7 @@ DC | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statut=ENVOYE 
 DC | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé
 DC | PUT /api/devis/:id/statut | devis-signe | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Ce devis n’exige pas d’acompte. » inchangé
 DC | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 DC | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 DC | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 DC | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -2473,6 +2500,7 @@ DIR | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive
 DIR | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 DIR | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 DIR | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 DIR | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 DIR | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 DIR | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « Cette intervention ne peut pas recevoir de coûts. » inchangé
@@ -2484,6 +2512,7 @@ DIR | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | 
 DIR | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « L’affaire de cette suite est annulée : plus aucun coût ne peut y être saisi. » inchangé
 DIR | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 DIR | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 DIR | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 DIR | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 DIR | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
@@ -2541,6 +2570,7 @@ DIR | PUT /api/intervenants/:id | fiche-tech | défaut, corps nom et taux horair
 DIR | PUT /api/intervenants/:id/main-oeuvre | fiche-libre | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 DIR | PUT /api/intervenants/:id/main-oeuvre | fiche-tech | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 DIR | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 DIR | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 DIR | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 DIR | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
@@ -2737,6 +2767,7 @@ RESP | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archiv
 RESP | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 403 « Accès non autorisé. » inchangé
 RESP | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+RESP | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 403 « Saisie de matériel réservée à l’encadrement. » inchangé
 RESP | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 403 « Saisie de matériel réservée à l’encadrement. » inchangé
 RESP | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -2748,6 +2779,7 @@ RESP | POST /api/interventions/:id/couts/achats | intervention-terminee-signee |
 RESP | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+RESP | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 RESP | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 RESP | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -2759,6 +2791,8 @@ RESP | POST /api/interventions/:id/couts/heures | intervention-terminee-signee |
 RESP | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
+RESP | POST /api/interventions/:id/envois | curative-creee-ct-branche | droit clients:read, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
+RESP | POST /api/interventions/:id/envois | curative-creee-ct-branche | droit devis, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 RESP | POST /api/interventions/:id/envois | curative-sans-chantier-branche | droit clients:read, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/envois | curative-sans-chantier-branche | droit devis, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/envois | intervention-affectee-tech | droit clients:read, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
@@ -2803,6 +2837,7 @@ RESP | PUT /api/devis/:id/statut | devis-signe | droit devis, corps statut=EN_AT
 RESP | PUT /api/devis/:id/statut | devis-signe | droit devis:write, corps statut=EN_ATTENTE_ACOMPTE | 400 « Ce devis n’exige pas d’acompte. » inchangé
 RESP | PUT /api/fournisseurs/:id | fournisseur | défaut, corps nom | 200 écrit (Fournisseur)
 RESP | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+RESP | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 RESP | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 RESP | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 RESP | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -2957,6 +2992,7 @@ RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/:type/:coutId/:action | ma
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -2968,6 +3004,7 @@ RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | intervention-term
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -2999,6 +3036,7 @@ RESP-SANS-BRANCHE | POST /api/planning/types | — | défaut, corps libellé et 
 RESP-SANS-BRANCHE | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 RESP-SANS-BRANCHE | PUT /api/fournisseurs/:id | fournisseur | défaut, corps nom | 200 écrit (Fournisseur)
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 404 « Intervention introuvable. » inchangé
@@ -3251,6 +3289,7 @@ SA | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archive-
 SA | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+SA | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « Cette intervention ne peut pas recevoir de coûts. » inchangé
@@ -3262,6 +3301,7 @@ SA | POST /api/interventions/:id/couts/achats | intervention-terminee-signee | d
 SA | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 409 « L’affaire de cette suite est annulée : plus aucun coût ne peut y être saisi. » inchangé
 SA | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 201 écrit (CoutInterventionAchat,JournalSaisieChantier)
+SA | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 SA | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 SA | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 SA | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
@@ -3321,6 +3361,7 @@ SA | PUT /api/intervenants/:id | fiche-tech | défaut, corps nom et taux horaire
 SA | PUT /api/intervenants/:id/main-oeuvre | fiche-libre | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 SA | PUT /api/intervenants/:id/main-oeuvre | fiche-tech | défaut, corps mainOeuvreId=main-oeuvre-matrice | 200 écrit (IntervenantMainOeuvre,JournalAdministration)
 SA | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 200 écrit (Intervention,JournalSaisieChantier)
+SA | PUT /api/interventions/:id/planning | curative-creee-ct-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 SA | PUT /api/interventions/:id/planning | curative-sans-chantier-branche | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 SA | PUT /api/interventions/:id/planning | intervention-affectee-tech | défaut, corps jour, créneau et fiche libre | 200 écrit (InterventionAffectation,PlanningEvent,_PlanningEventIntervenants)
 SA | PUT /api/interventions/:id/planning | intervention-annulee | défaut, corps jour, créneau et fiche libre | 409 « Cette intervention ne peut plus être planifiée. » inchangé
@@ -3448,6 +3489,7 @@ TECH | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-archiv
 TECH | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 403 « Accès non autorisé. » inchangé
 TECH | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 TECH | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 403 « Accès non autorisé. » inchangé
+TECH | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 TECH | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 403 « Saisie de matériel réservée à l’encadrement. » inchangé
 TECH | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 403 « Saisie de matériel réservée à l’encadrement. » inchangé
 TECH | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -3459,6 +3501,7 @@ TECH | POST /api/interventions/:id/couts/achats | intervention-terminee-signee |
 TECH | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 403 « Saisie de matériel réservée à l’encadrement. » inchangé
 TECH | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 403 « Saisie de matériel réservée à l’encadrement. » inchangé
 TECH | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+TECH | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 TECH | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 201 écrit (CoutInterventionHeure,JournalSaisieChantier)
 TECH | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 201 écrit (CoutInterventionHeure,JournalSaisieChantier)
 TECH | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
@@ -3574,6 +3617,7 @@ TECH-SANS-FICHE | POST /api/interventions/:id/couts/:type/:coutId/:action | mate
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-affectee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-intervention-chantier-ct | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/:type/:coutId/:action | materiel-suite-affaire-close | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | curative-creee-ct-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | curative-sans-chantier-branche | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | intervention-affectee-tech | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | intervention-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
@@ -3585,6 +3629,7 @@ TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | intervention-termin
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | suite-affaire-annulee | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | suite-affaire-close | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/achats | visite-contrat | défaut, corps date, description, montantHT et fournisseur | 404 « Intervention introuvable. » inchangé
+TECH-SANS-FICHE | POST /api/interventions/:id/couts/heures | curative-creee-ct-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/heures | curative-sans-chantier-branche | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/heures | intervention-affectee-tech | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/couts/heures | intervention-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé

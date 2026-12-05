@@ -35,6 +35,8 @@ AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+AC | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+AC | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -158,6 +160,7 @@ AC | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 403 «
 AC | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 AC | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 AC | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
+AC | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
@@ -167,6 +170,7 @@ AC | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corps
 AC | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
+AC | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -176,6 +180,7 @@ AC | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, cor
 AC | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 AC | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+AC | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
@@ -185,6 +190,7 @@ AC | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d�
 AC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/interventions/:id/suites | intervention-annulee | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
@@ -201,6 +207,8 @@ AC | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 AC | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 AC | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+AC | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
@@ -223,7 +231,7 @@ AD | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 é
 AD | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AD | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 AD | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
-AD | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+AD | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AD | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 AD | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 1 coût(s) d'heures SAV dans l'historique. » inchangé
 AD | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -256,6 +264,8 @@ AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AD | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,JournalSaisieChantier)
+AD | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 200 écrit (Intervention,JournalSaisieChantier)
 AD | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 200 écrit (Intervention,JournalSaisieChantier)
 AD | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
@@ -379,6 +389,7 @@ AD | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 200 é
 AD | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
+AD | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 AD | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 AD | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 409 « Une intervention annulée ne s’envoie pas. » inchangé
@@ -388,6 +399,7 @@ AD | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corps
 AD | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
+AD | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 201 écrit (InterventionRapport,JournalSaisieChantier)
 AD | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
@@ -397,6 +409,7 @@ AD | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, cor
 AD | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
+AD | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
 AD | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est en cours. » inchangé
 AD | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est annulée. » inchangé
@@ -406,6 +419,7 @@ AD | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d�
 AD | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 AD | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 AD | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
+AD | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD | POST /api/interventions/:id/suites | intervention-annulee | défaut | 409 « Une intervention annulée n’a pas de suite. » inchangé
@@ -422,6 +436,8 @@ AD | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 AD | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 AD | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 AD | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
+AD | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+AD | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
@@ -444,7 +460,7 @@ AD-COM | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 20
 AD-COM | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AD-COM | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 AD-COM | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
-AD-COM | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+AD-COM | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AD-COM | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 AD-COM | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 1 coût(s) d'heures SAV dans l'historique. » inchangé
 AD-COM | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -477,6 +493,8 @@ AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-interven
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AD-COM | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 200 écrit (Intervention,JournalSaisieChantier)
 AD-COM | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD-COM | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 200 écrit (Intervention,JournalSaisieChantier)
 AD-COM | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
@@ -600,6 +618,7 @@ AD-COM | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 20
 AD-COM | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD-COM | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD-COM | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
+AD-COM | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 AD-COM | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 AD-COM | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD-COM | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 409 « Une intervention annulée ne s’envoie pas. » inchangé
@@ -609,6 +628,7 @@ AD-COM | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, c
 AD-COM | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD-COM | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD-COM | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
+AD-COM | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD-COM | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD-COM | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 201 écrit (InterventionRapport,JournalSaisieChantier)
 AD-COM | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
@@ -618,6 +638,7 @@ AD-COM | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut,
 AD-COM | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD-COM | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AD-COM | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
+AD-COM | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
 AD-COM | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD-COM | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est en cours. » inchangé
 AD-COM | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est annulée. » inchangé
@@ -627,6 +648,7 @@ AD-COM | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct 
 AD-COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 AD-COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 AD-COM | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
+AD-COM | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD-COM | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD-COM | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD-COM | POST /api/interventions/:id/suites | intervention-annulee | défaut | 409 « Une intervention annulée n’a pas de suite. » inchangé
@@ -643,6 +665,8 @@ AD-COM | POST /api/mentions-legales/:version/publier | version-brouillon | défa
 AD-COM | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 AD-COM | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 AD-COM | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
+AD-COM | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+AD-COM | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD-COM | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD-COM | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD-COM | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
@@ -665,7 +689,7 @@ AT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 «
 AT | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AT | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 AT | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
-AT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+AT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AT | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -698,6 +722,8 @@ AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+AT | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,JournalSaisieChantier)
+AT | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 200 écrit (Intervention,JournalSaisieChantier)
 AT | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AT | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 200 écrit (Intervention,JournalSaisieChantier)
 AT | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
@@ -821,6 +847,7 @@ AT | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 200 é
 AT | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AT | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AT | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+AT | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 AT | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 AT | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AT | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 409 « Une intervention annulée ne s’envoie pas. » inchangé
@@ -830,6 +857,7 @@ AT | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corps
 AT | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AT | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AT | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
+AT | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AT | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AT | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 201 écrit (InterventionRapport,JournalSaisieChantier)
 AT | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
@@ -839,6 +867,7 @@ AT | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, cor
 AT | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AT | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 AT | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
+AT | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
 AT | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AT | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est en cours. » inchangé
 AT | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est annulée. » inchangé
@@ -848,6 +877,7 @@ AT | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d�
 AT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 AT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 AT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
+AT | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AT | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AT | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AT | POST /api/interventions/:id/suites | intervention-annulee | défaut | 409 « Une intervention annulée n’a pas de suite. » inchangé
@@ -864,6 +894,8 @@ AT | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 AT | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 AT | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+AT | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+AT | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AT | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AT | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AT | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
@@ -919,6 +951,8 @@ COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-interventio
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1042,6 +1076,7 @@ COM | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 403 �
 COM | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 COM | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 COM | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
+COM | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1051,6 +1086,7 @@ COM | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corp
 COM | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1060,6 +1096,7 @@ COM | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, co
 COM | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1069,6 +1106,7 @@ COM | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d
 COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/interventions/:id/suites | intervention-annulee | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1085,6 +1123,8 @@ COM | POST /api/mentions-legales/:version/publier | version-brouillon | défaut 
 COM | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 COM | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+COM | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1140,6 +1180,8 @@ CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-interventio
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+CPT | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+CPT | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -1263,6 +1305,7 @@ CPT | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 403 �
 CPT | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
+CPT | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
@@ -1272,6 +1315,7 @@ CPT | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corp
 CPT | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
+CPT | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -1281,6 +1325,7 @@ CPT | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, co
 CPT | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+CPT | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
@@ -1290,6 +1335,7 @@ CPT | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d
 CPT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/interventions/:id/suites | intervention-annulee | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
@@ -1306,6 +1352,8 @@ CPT | POST /api/mentions-legales/:version/publier | version-brouillon | défaut 
 CPT | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 CPT | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+CPT | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
@@ -1361,6 +1409,8 @@ CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-int
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+CPT-FINANCE | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+CPT-FINANCE | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -1484,6 +1534,7 @@ CPT-FINANCE | POST /api/heures | chantierId=chantier-dir | défaut, corps heures
 CPT-FINANCE | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT-FINANCE | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT-FINANCE | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
+CPT-FINANCE | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
@@ -1493,6 +1544,7 @@ CPT-FINANCE | POST /api/interventions/:id/envois | intervention-creee-ct | défa
 CPT-FINANCE | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
+CPT-FINANCE | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -1502,6 +1554,7 @@ CPT-FINANCE | POST /api/interventions/:id/rapports | intervention-creee-ct | dé
 CPT-FINANCE | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
@@ -1511,6 +1564,7 @@ CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | intervention-cree
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/interventions/:id/suites | intervention-annulee | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
@@ -1527,6 +1581,8 @@ CPT-FINANCE | POST /api/mentions-legales/:version/publier | version-brouillon | 
 CPT-FINANCE | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+CPT-FINANCE | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
@@ -1549,7 +1605,7 @@ CT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 «
 CT | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 CT | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
-CT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+CT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 CT | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -1582,6 +1638,8 @@ CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+CT | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+CT | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -1705,6 +1763,7 @@ CT | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 404 «
 CT | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+CT | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
@@ -1714,6 +1773,7 @@ CT | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corps
 CT | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 CT | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -1723,6 +1783,7 @@ CT | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, cor
 CT | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 CT | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
@@ -1732,6 +1793,7 @@ CT | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d�
 CT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 CT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/suites | intervention-annulee | défaut | 404 « Intervention introuvable. » inchangé
@@ -1748,6 +1810,8 @@ CT | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 CT | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 CT | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+CT | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+CT | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 CT | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 CT | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 CT | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
@@ -1770,7 +1834,7 @@ CT-N1 | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403
 CT-N1 | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 CT-N1 | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
-CT-N1 | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+CT-N1 | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 CT-N1 | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -1803,6 +1867,8 @@ CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervent
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+CT-N1 | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+CT-N1 | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -1926,6 +1992,7 @@ CT-N1 | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 404
 CT-N1 | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT-N1 | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT-N1 | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 404 « Chantier introuvable » inchangé
+CT-N1 | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
@@ -1935,6 +2002,7 @@ CT-N1 | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, co
 CT-N1 | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -1944,6 +2012,7 @@ CT-N1 | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, 
 CT-N1 | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
@@ -1953,6 +2022,7 @@ CT-N1 | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct |
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/suites | intervention-annulee | défaut | 404 « Intervention introuvable. » inchangé
@@ -1969,6 +2039,8 @@ CT-N1 | POST /api/mentions-legales/:version/publier | version-brouillon | défau
 CT-N1 | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+CT-N1 | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+CT-N1 | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
@@ -2024,6 +2096,8 @@ DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+DC | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+DC | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -2147,6 +2221,7 @@ DC | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 403 «
 DC | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 DC | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 DC | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
+DC | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
@@ -2156,6 +2231,7 @@ DC | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corps
 DC | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 404 « Intervention introuvable. » inchangé
+DC | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -2165,6 +2241,7 @@ DC | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, cor
 DC | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 DC | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+DC | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
@@ -2174,6 +2251,7 @@ DC | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d�
 DC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/interventions/:id/suites | intervention-annulee | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
@@ -2190,6 +2268,8 @@ DC | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 DC | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 DC | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+DC | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
@@ -2212,7 +2292,7 @@ DIR | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 �
 DIR | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 DIR | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 DIR | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
-DIR | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+DIR | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 DIR | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 DIR | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 1 coût(s) d'heures SAV dans l'historique. » inchangé
 DIR | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2245,6 +2325,8 @@ DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-interventio
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+DIR | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 200 écrit (Intervention,JournalSaisieChantier)
 DIR | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 DIR | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 200 écrit (Intervention,JournalSaisieChantier)
 DIR | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
@@ -2368,6 +2450,7 @@ DIR | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 200 �
 DIR | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 DIR | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 DIR | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
+DIR | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 DIR | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 DIR | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 DIR | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 409 « Une intervention annulée ne s’envoie pas. » inchangé
@@ -2377,6 +2460,7 @@ DIR | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corp
 DIR | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 DIR | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 DIR | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
+DIR | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 DIR | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 DIR | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 201 écrit (InterventionRapport,JournalSaisieChantier)
 DIR | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
@@ -2386,6 +2470,7 @@ DIR | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, co
 DIR | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 DIR | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 DIR | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
+DIR | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
 DIR | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 DIR | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est en cours. » inchangé
 DIR | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est annulée. » inchangé
@@ -2395,6 +2480,7 @@ DIR | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d
 DIR | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 DIR | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 DIR | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
+DIR | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 DIR | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 DIR | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 DIR | POST /api/interventions/:id/suites | intervention-annulee | défaut | 409 « Une intervention annulée n’a pas de suite. » inchangé
@@ -2411,6 +2497,8 @@ DIR | POST /api/mentions-legales/:version/publier | version-brouillon | défaut 
 DIR | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 DIR | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 DIR | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
+DIR | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+DIR | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 DIR | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 DIR | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 DIR | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
@@ -2433,7 +2521,7 @@ RESP | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 
 RESP | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 RESP | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
-RESP | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+RESP | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 RESP | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2466,6 +2554,8 @@ RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-interventi
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 403 « Accès non autorisé. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+RESP | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,JournalSaisieChantier)
+RESP | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 200 écrit (Intervention,JournalSaisieChantier)
 RESP | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 RESP | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 RESP | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
@@ -2589,6 +2679,7 @@ RESP | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 404 
 RESP | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 RESP | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 RESP | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 404 « Chantier introuvable » inchangé
+RESP | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
@@ -2598,6 +2689,7 @@ RESP | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, cor
 RESP | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
+RESP | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 RESP | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 201 écrit (InterventionRapport,JournalSaisieChantier)
 RESP | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -2607,6 +2699,7 @@ RESP | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, c
 RESP | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+RESP | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
 RESP | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est en cours. » inchangé
 RESP | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
@@ -2616,6 +2709,7 @@ RESP | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | 
 RESP | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+RESP | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 RESP | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 404 « Intervention introuvable. » inchangé
 RESP | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 RESP | POST /api/interventions/:id/suites | intervention-annulee | défaut | 404 « Intervention introuvable. » inchangé
@@ -2632,6 +2726,8 @@ RESP | POST /api/mentions-legales/:version/publier | version-brouillon | défaut
 RESP | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 RESP | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+RESP | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+RESP | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 RESP | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 RESP | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 RESP | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
@@ -2654,7 +2750,7 @@ RESP-SANS-BRANCHE | DELETE /api/catalogue/:family/:id | prestation-catalogue | d
 RESP-SANS-BRANCHE | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
-RESP-SANS-BRANCHE | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+RESP-SANS-BRANCHE | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2687,6 +2783,8 @@ RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-te
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -2810,6 +2908,7 @@ RESP-SANS-BRANCHE | POST /api/heures | chantierId=chantier-dir | défaut, corps 
 RESP-SANS-BRANCHE | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 404 « Chantier introuvable » inchangé
+RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
@@ -2819,6 +2918,7 @@ RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | intervention-creee-ct |
 RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 403 « Permission requise : clients:read » inchangé
+RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -2828,6 +2928,7 @@ RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | intervention-creee-ct
 RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
@@ -2837,6 +2938,7 @@ RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | interventio
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | POST /api/interventions/:id/suites | intervention-annulee | défaut | 404 « Intervention introuvable. » inchangé
@@ -2853,6 +2955,8 @@ RESP-SANS-BRANCHE | POST /api/mentions-legales/:version/publier | version-brouil
 RESP-SANS-BRANCHE | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
@@ -2875,7 +2979,7 @@ SA | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 é
 SA | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 SA | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 SA | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
-SA | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 7 écriture(s) sont rattachées à ce fournisseur. » inchangé
+SA | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 8 écriture(s) sont rattachées à ce fournisseur. » inchangé
 SA | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 SA | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 1 coût(s) d'heures SAV dans l'historique. » inchangé
 SA | DELETE /api/planning/events/:id | affectation-chantier-ct | défaut | 200 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2908,6 +3012,8 @@ SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
+SA | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,JournalSaisieChantier)
+SA | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 200 écrit (Intervention,JournalSaisieChantier)
 SA | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 SA | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 200 écrit (Intervention,JournalSaisieChantier)
 SA | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
@@ -3031,6 +3137,7 @@ SA | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 200 é
 SA | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 SA | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 SA | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
+SA | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 SA | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
 SA | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 SA | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 409 « Une intervention annulée ne s’envoie pas. » inchangé
@@ -3040,6 +3147,7 @@ SA | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, corps
 SA | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 SA | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 SA | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 409 « Aucun compte rendu à envoyer. » inchangé
+SA | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 SA | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 SA | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 201 écrit (InterventionRapport,JournalSaisieChantier)
 SA | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
@@ -3049,6 +3157,7 @@ SA | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, cor
 SA | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 SA | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 SA | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
+SA | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
 SA | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est en cours. » inchangé
 SA | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est annulée. » inchangé
@@ -3058,6 +3167,7 @@ SA | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | d�
 SA | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 SA | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est terminée. » inchangé
 SA | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 409 « Seule une intervention planifiée se remet « à planifier » : celle-ci est déjà à planifier. » inchangé
+SA | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 SA | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 SA | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 SA | POST /api/interventions/:id/suites | intervention-annulee | défaut | 409 « Une intervention annulée n’a pas de suite. » inchangé
@@ -3074,6 +3184,8 @@ SA | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 SA | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 SA | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 SA | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
+SA | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+SA | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 SA | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 SA | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 SA | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
@@ -3129,6 +3241,8 @@ TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-interventi
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 403 « Accès non autorisé. » inchangé
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+TECH | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+TECH | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 TECH | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 403 « Un technicien peut uniquement démarrer ou terminer son intervention. » inchangé
 TECH | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 200 écrit (Intervention,JournalSaisieChantier)
 TECH | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 403 « Un technicien peut uniquement démarrer ou terminer son intervention. » inchangé
@@ -3252,6 +3366,7 @@ TECH | POST /api/heures | chantierId=chantier-dir | défaut, corps heures | 403 
 TECH | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
+TECH | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
@@ -3261,6 +3376,7 @@ TECH | POST /api/interventions/:id/envois | intervention-creee-ct | défaut, cor
 TECH | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
+TECH | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 TECH | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 TECH | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 201 écrit (InterventionRapport,JournalSaisieChantier)
 TECH | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -3270,6 +3386,7 @@ TECH | POST /api/interventions/:id/rapports | intervention-creee-ct | défaut, c
 TECH | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 TECH | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 409 « Un compte rendu s’ajoute pendant que l’intervention est en cours. » inchangé
 TECH | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+TECH | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
@@ -3279,6 +3396,7 @@ TECH | POST /api/interventions/:id/remise-a-planifier | intervention-creee-ct | 
 TECH | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
 TECH | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
 TECH | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
 TECH | POST /api/interventions/:id/suites | intervention-annulee | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
@@ -3295,6 +3413,8 @@ TECH | POST /api/mentions-legales/:version/publier | version-brouillon | défaut
 TECH | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 TECH | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+TECH | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+TECH | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 403 « Le technicien marque son intervention « à suivre » en la terminant ; il peut seulement retirer la marque ensuite. » inchangé
 TECH | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 TECH | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 403 « Le technicien marque son intervention « à suivre » en la terminant ; il peut seulement retirer la marque ensuite. » inchangé
 TECH | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
@@ -3350,6 +3470,8 @@ TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-affectee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-intervention-chantier-ct | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+TECH-SANS-FICHE | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
+TECH-SANS-FICHE | PATCH /api/interventions/:id/statut | curative-creee-ct-branche | défaut, corps statut=PLANIFIEE | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/statut | curative-sans-chantier-branche | défaut, corps statut=EN_COURS | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/statut | intervention-affectee-tech | défaut, corps statut=ANNULEE et motif | 404 « Intervention introuvable. » inchangé
@@ -3473,6 +3595,7 @@ TECH-SANS-FICHE | POST /api/heures | chantierId=chantier-dir | défaut, corps he
 TECH-SANS-FICHE | POST /api/heures | chantierId=chantier-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH-SANS-FICHE | POST /api/heures | chantierId=chantier-tech-branche-resp | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH-SANS-FICHE | POST /api/heures | chantierId=chantier-termine | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
+TECH-SANS-FICHE | POST /api/interventions/:id/envois | curative-creee-ct-branche | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/envois | curative-sans-chantier-branche | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/envois | intervention-affectee-tech | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/envois | intervention-annulee | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
@@ -3482,6 +3605,7 @@ TECH-SANS-FICHE | POST /api/interventions/:id/envois | intervention-creee-ct | d
 TECH-SANS-FICHE | POST /api/interventions/:id/envois | intervention-terminee-motif | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/envois | visite-contrat | défaut, corps destinataire, messagerie | 403 « L’envoi du compte rendu n’est pas ouvert au technicien. » inchangé
+TECH-SANS-FICHE | POST /api/interventions/:id/rapports | curative-creee-ct-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/rapports | curative-sans-chantier-branche | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/rapports | intervention-annulee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
@@ -3491,6 +3615,7 @@ TECH-SANS-FICHE | POST /api/interventions/:id/rapports | intervention-creee-ct |
 TECH-SANS-FICHE | POST /api/interventions/:id/rapports | intervention-terminee-motif | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/rapports | intervention-terminee-signee | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/rapports | visite-contrat | défaut, corps contenu et clé d’envoi | 404 « Intervention introuvable. » inchangé
+TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | curative-creee-ct-branche | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | intervention-affectee-tech | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | intervention-annulee | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
@@ -3500,6 +3625,7 @@ TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | intervention-
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-motif | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut, corps motif | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH-SANS-FICHE | POST /api/interventions/:id/suites | curative-creee-ct-branche | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/suites | curative-sans-chantier-branche | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/suites | intervention-affectee-tech | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
 TECH-SANS-FICHE | POST /api/interventions/:id/suites | intervention-annulee | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. » inchangé
@@ -3516,6 +3642,8 @@ TECH-SANS-FICHE | POST /api/mentions-legales/:version/publier | version-brouillo
 TECH-SANS-FICHE | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 403 « Accès réservé aux administrateurs » inchangé
+TECH-SANS-FICHE | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
+TECH-SANS-FICHE | PUT /api/interventions/:id/a-suivre | curative-creee-ct-branche | défaut, corps aSuivre=oui | 403 « Le technicien marque son intervention « à suivre » en la terminant ; il peut seulement retirer la marque ensuite. » inchangé
 TECH-SANS-FICHE | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PUT /api/interventions/:id/a-suivre | curative-sans-chantier-branche | défaut, corps aSuivre=oui | 403 « Le technicien marque son intervention « à suivre » en la terminant ; il peut seulement retirer la marque ensuite. » inchangé
 TECH-SANS-FICHE | PUT /api/interventions/:id/a-suivre | intervention-affectee-tech | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
