@@ -9836,7 +9836,7 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
   - la réponse de Nelson sur QK-01 du 30-11-2026 à 18:29:01 UTC et son option A du 04-12-2026 (dernière facture de l'année réduite, avec la mention « régularisation de fin d'année » ; un avoir seulement si la réduction dépasse le montant de cette facture) ne sont pas citées comme remplacées ([historique](#réponses-de-nelson-du-30-11-2026-182901-utc-issues-ouvertes)). Ce que le message en dit : pour les abonnements, « plus de facture de régularisation » ; pour la maintenance, la dernière facture de l'année porte l'écart « avec une mention de régularisation » ; pour les deux, « Il ne doit plus exister de montant négatif. Si tu en trouves encore un cas, montre-le-moi avant de coder un avoir. » : aucun avoir ne se code sans que le cas soit montré à Nelson. Le reste est à lire au cadrage du correctif ;
   - où se règlent les trois taux de remise (réglages de société, journalisés comme les autres réglages d'après la règle permanente 1 ; écran et droits non décidés) et le sort des lignes d'abonnement déjà saisies « par an » (aucune donnée réelle n'existe : règle 4 de la méthode) ;
   - la proposition de texte de la mention de régularisation, due par Claude Code avec K-1b ; le texte de QK-01 pour le cabinet, dû avec K-1b ; le tableau d'exemples chiffrés, dû avant la fusion du correctif.
-- **Passation.** Point de reprise (nouvelle puce « Ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC) » ; puce « Prochaine action » remplacée) ; notes « remplacée par la décision de Nelson du 05-12-2026 » ajoutées aux passages qui présentaient comme en vigueur une règle remplacée (point de reprise, sections 1, 2, 3, 4 et 5), mentions de N-01 et N-09 mises à jour, et mentions de la PR [#784](https://github.com/OrizonLab/iris/pull/784), ouverte, mises à jour (point de reprise, sections 1 et 2). `README.md` : ligne « Contrats », note de la décision du 05-12-2026, ajoutée par Claude Code dans la même PR. Les textes remplacés sont archivés : [état au commit `9334871`](#en-tête-de-la-passation-au-05-12-2026-commit-9334871).
+- **Passation.** Point de reprise (nouvelle puce « Ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC) » ; puce « Prochaine action » remplacée) ; notes « remplacée par la décision de Nelson du 05-12-2026 » ajoutées aux passages qui présentaient comme en vigueur une règle remplacée (point de reprise, sections 1, 2, 3, 4 et 5), mentions de N-01 et N-09 mises à jour, et mentions de la PR [#784](https://github.com/OrizonLab/iris/pull/784), ouverte, mises à jour (point de reprise, sections 1, 2 et 3). `README.md` : ligne « Contrats », note de la décision du 05-12-2026, ajoutée par Claude Code dans la même PR. Les textes remplacés sont archivés : [état au commit `9334871`](#en-tête-de-la-passation-au-05-12-2026-commit-9334871).
 
 ## En-tête de la passation au 30-10-2026
 
@@ -12395,6 +12395,18 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 2, « Ordre de travail », bloc « Suivis des issues ouvertes » (fragment remplacé)** :
 
 > (PR pas encore ouverte)
+
+- **Section 3, bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) », en-tête (fragment remplacé)** :
+
+> la réponse 4 est **en cours** (PR pas encore ouverte)).
+
+- **Section 3, même bloc, lecture 4 « Intervention d'une affaire annulée » (fragment remplacé)** :
+
+> Lot « Intervention d'une affaire annulée » **en cours**, PR pas encore ouverte ;
+
+- **Section 3, bloc « Questions nées de #764 », question 4 (fragment remplacé)** :
+
+> lot « Intervention d'une affaire annulée » **en cours**, PR pas encore ouverte.
 
 Ajouts purs, non listés : puce « Ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC) » du point de reprise ; notes « Note du 05-12-2026 » ajoutées en fin de passages du point de reprise et des sections 1, 2, 3, 4 et 5 ; insertions « blocage levé pour le code » après les mentions de QK-01 ; sous-bloc « Décision du 05-12-2026 (13:51:13 UTC), règle des montants et QK-01 » de la section 3.
 
