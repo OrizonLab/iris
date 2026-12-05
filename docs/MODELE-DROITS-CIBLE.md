@@ -131,7 +131,7 @@ Une permission = **un domaine et une action**, écrite en langage clair. Une seu
 | Journal | `journal.consulter` | Consulter et exporter le journal des paramètres et des droits |
 | | `journal.conservation` | Régler la durée de conservation |
 
-La lecture de l'identité de la société, des modules actifs, des listes de commerciaux et de conducteurs, des catégories, des fournisseurs et des intervenants sans leur taux reste ouverte à tout compte connecté, comme aujourd'hui. De même, `GET /api/me` (le compte connecté et ses permissions effectives) et `PUT /api/me/theme` (son thème d'affichage) s'ouvrent à tous les types de compte. Toute nouvelle route déclare sa permission, comme le demande déjà `MODELE-DROITS-COMPTES.md`.
+La lecture de l'identité de la société, des modules actifs, des listes de commerciaux et de conducteurs, des catégories, des fournisseurs et des intervenants sans leur taux reste ouverte à tout compte connecté, comme aujourd'hui. Dérogation du lot FE-1a (choix par défaut, à confirmer ; [`MODELE-DROITS-COMPTES.md`](MODELE-DROITS-COMPTES.md), bloc « Identité fiscale de la société ») : l'IBAN et le BIC de la société ne sont lus que par l'administration (`TYPES_ADMINISTRATION`), et jamais par une clé d'intégration ; les autres données de l'identité fiscale (SIREN, catégorie, date d'obligation, option pour les débits, adresses de réception, moyen de paiement attendu) suivent la règle de cette phrase. De même, `GET /api/me` (le compte connecté et ses permissions effectives) et `PUT /api/me/theme` (son thème d'affichage) s'ouvrent à tous les types de compte. Toute nouvelle route déclare sa permission, comme le demande déjà `MODELE-DROITS-COMPTES.md`.
 
 Pour une TPE, l'écran regroupe ces permissions en une quinzaine de **groupes** : « Devis », « Chantiers », « Montants », « SAV »… Une case par groupe ; le détail ne s'ouvre qu'à la demande (section 6).
 
@@ -307,7 +307,7 @@ Correspondance des **clés d'intégration** (portée toujours « toute l'entrepr
 | `equipements:read`, `equipements:write` | `parc.consulter`, `parc.gerer` |
 | `devis:read` | `devis.consulter` |
 | `devis:write` | `devis.modifier`, `devis.convertir`, sans `devis.signer` ni `devis.ouvrirChantier` |
-| `company:read` | lecture de l'identité de la société |
+| `company:read` | lecture de l'identité de la société, sans l'IBAN ni le BIC (dérogation du lot FE-1a, section 3.1 ; choix par défaut, à confirmer) |
 | `chantiers:read` | `chantiers.consulter`, `saisies.consulter`, `montants.voir`, et **`mainOeuvre.voir`** (passation, section 4 : à retirer aux clés, à appliquer) |
 | `chantiers:write`, `chantiers:archive` | aucune route ne les utilise |
 | `finances:read` | `rentabilite.voir`, `prixAchat.voir` ; jamais `prixAchat.saisir` |

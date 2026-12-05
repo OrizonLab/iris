@@ -516,6 +516,19 @@ model CompanySettings {
   // Fuseau civil de la société exploitant l'instance. Les dates-seules restent à minuit
   // UTC ; ce réglage sert uniquement aux instants et aux jours dérivés d'un instant.
   fuseauHoraire     String?  @default("Europe/Paris")
+  // Identité fiscale de la société (lot FE-1a, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md) : réglages de
+  // l'installation, tous facultatifs et sans valeur par défaut, exigés seulement à l'activation du connecteur (FE-4).
+  // Contrôles et lecture : src/domaines/administration/identiteFiscale.ts. L'IBAN et le BIC ne sont lus que par
+  // l'administration, jamais par une clé d'intégration. Le régime de TVA attend sa liste de valeurs (question Q2).
+  siren                    String?
+  categorieEntreprise      String?
+  dateObligation           DateTime? @db.Date
+  optionDebits             Boolean?
+  adresseReceptionStatuts  String?
+  adresseReceptionFactures String?
+  iban                     String?
+  bic                      String?
+  moyenPaiementAttendu     String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

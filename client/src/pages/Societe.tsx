@@ -3,6 +3,10 @@ import { Building2, Search, Save, Palette } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useSociete } from '../companyTimezoneContext';
 import LogoDocuments from '../components/LogoDocuments';
+import IdentiteFiscaleSociete from '../components/IdentiteFiscaleSociete';
+import {
+  avecCoordonneesBancaires, corpsIdentiteFiscale, saisieIdentiteFiscale, type IdentiteFiscaleLue, type SaisieIdentiteFiscale,
+} from '../lib/identiteFiscale';
 
 /**
  * Identité de la société exploitant cette instance Iris.
@@ -10,22 +14,24 @@ import LogoDocuments from '../components/LogoDocuments';
  * Une installation = une société (cf. docs/ARCHITECTURE-INSTANCE-DEDIEE.md) : ces valeurs
  * alimenteront l'en-tête des devis et factures, les mentions légales et le branding.
  * Lecture ouverte à tout compte connecté (l'application en a besoin pour s'afficher),
- * écriture réservée au super administrateur.
+ * écriture réservée au super administrateur. L'identité fiscale (lot FE-1a) a sa section,
+ * IdentiteFiscaleSociete, enregistrée avec le reste de la fiche.
  */
-type Societe = {
+type SocieteBase = {
   raisonSociale: string | null; nomCommercial: string | null; siret: string | null; tvaIntra: string | null;
   adresse: string | null; codePostal: string | null; ville: string | null; pays: string | null;
   telephone: string | null; email: string | null; siteWeb: string | null; logoUrl: string | null; logoDocumentId: string | null;
   couleurPrimaire: string | null; couleurSecondaire: string | null;
   prefixeFacture: string | null; prefixeAvoir: string | null; piedFacture: string | null;
 };
+type Societe = SocieteBase & IdentiteFiscaleLue;
 
 type ResultatRegistre = {
   siren: string | null; siret: string | null; raisonSociale: string | null; nomCommercial: string | null;
   adresse: string | null; codePostal: string | null; ville: string | null; etatAdministratif: string | null;
 };
 
-const CHAMPS_TEXTE: Array<{ cle: keyof Societe; libelle: string; type?: string; placeholder?: string }> = [
+const CHAMPS_TEXTE: Array<{ cle: keyof SocieteBase; libelle: string; type?: string; placeholder?: string }> = [
   { cle: 'raisonSociale', libelle: 'Raison sociale' },
   { cle: 'nomCommercial', libelle: 'Nom commercial' },
   { cle: 'siret', libelle: 'SIRET' },
@@ -45,6 +51,7 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
   // Le menu affiche le nom de la société : il est relu après chaque enregistrement.
   const { rafraichir: rafraichirSociete } = useSociete();
   const [societe, setSociete] = useState<Societe | null>(null);
+  const [fiscal, setFiscal] = useState<SaisieIdentiteFiscale | null>(null);
   const [recherche, setRecherche] = useState('');
   const [resultats, setResultats] = useState<ResultatRegistre[]>([]);
   const [message, setMessage] = useState('');
@@ -54,12 +61,12 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
   const charger = async () => {
     const res = await apiFetch('/company');
     const data = await res.json();
-    if (res.ok) setSociete(data);
+    if (res.ok) { setSociete(data); setFiscal(saisieIdentiteFiscale(data)); }
     else setErreur(data.error || 'Chargement impossible.');
   };
   useEffect(() => { void charger(); }, []);
 
-  const majChamp = (cle: keyof Societe, valeur: string) =>
+  const majChamp = (cle: keyof SocieteBase, valeur: string) =>
     setSociete((s) => (s ? { ...s, [cle]: valeur } : s));
 
   // Recherche au registre national des entreprises (API publique, appelée par le backend).
@@ -84,18 +91,20 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
       codePostal: r.codePostal ?? s.codePostal,
       ville: r.ville ?? s.ville,
     } : s));
+    // Le SIREN lu au registre rejoint l'identité fiscale (lot FE-1a).
+    setFiscal((f) => (f ? { ...f, siren: r.siren ?? f.siren } : f));
     setResultats([]);
     setMessage('Fiche préremplie depuis le registre. Vérifiez puis enregistrez.');
   };
 
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!societe) return;
+    if (!societe || !fiscal) return;
     setErreur(''); setMessage(''); setEnCours(true);
     try {
-      // Le serveur refuse `null` sur ses champs texte : on envoie des chaînes, qu'il
-      // reconvertit en null quand elles sont vides.
-      const corps: Record<string, string> = {};
+      // Le serveur refuse `null` sur ses champs texte d'avant FE-1a : on envoie des chaînes, qu'il
+      // reconvertit en null quand elles sont vides. L'identité fiscale a son propre corps.
+      const corps: Record<string, string | boolean | null> = corpsIdentiteFiscale(fiscal, avecCoordonneesBancaires(societe));
       for (const { cle } of CHAMPS_TEXTE) corps[cle] = societe[cle] ?? '';
       corps.piedFacture = societe.piedFacture ?? '';
       corps.couleurPrimaire = societe.couleurPrimaire || '#1e3a8a';
@@ -104,6 +113,7 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
       const data = await res.json();
       if (!res.ok) { setErreur(data.error || 'Enregistrement impossible.'); return; }
       setSociete(data);
+      setFiscal(saisieIdentiteFiscale(data));
       rafraichirSociete();
       setMessage('Identité de la société enregistrée.');
     } catch {
@@ -113,7 +123,7 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
     }
   };
 
-  if (!societe) return <p className="text-muted">Chargement…</p>;
+  if (!societe || !fiscal) return <p className="text-muted">Chargement…</p>;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -189,6 +199,13 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
             </div>
           ))}
         </div>
+
+        <IdentiteFiscaleSociete
+          valeurs={fiscal}
+          onChange={setFiscal}
+          modifiable={modifiable}
+          coordonneesBancaires={avecCoordonneesBancaires(societe)}
+        />
 
         <div className="form-group">
           <label className="form-label">Pied de page des documents (mentions légales, conditions de règlement)</label>
