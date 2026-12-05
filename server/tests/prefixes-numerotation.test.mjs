@@ -24,14 +24,17 @@
 // Lectures retenues par le code du lot, au-delà du cadrage (choix par défaut, à confirmer, server/src/domaines/administration/
 // prefixesNumerotation.ts), chacune isolée dans un test qui le dit : une séquence de l'année déjà entamée verrouille comme une
 // pièce numérotée ; une pièce ou une séquence d'une année postérieure à l'année en cours verrouille aussi ; un fuseau changé dans
-// la même requête fait retenir la plus ancienne des deux années.
+// la même requête fait retenir la plus ancienne des deux années ; une pièce compte pour l'année de son numéro, et non pour le jour
+// de son émission (corps de la PR : « Ambiguïté liée à Q3, non tranchée : une facture datée de décembre et émise en janvier compte
+// pour l'année de son numéro (lecture du code) »).
 //
 // Horloge : les scénarios du garde-fou figent l'horloge du processus (`mock.timers`, `Date` seulement : ni les minuteries, ni la
 // base) à des instants passés, chacun dans une année encore vierge de pièce de la base du fichier, pour que le test ne dépende pas
 // du jour où la suite tourne. L'horloge ne part jamais dans le futur : la session de secours, valable une heure, y serait expirée.
 // Les années sont relatives à l'année réelle R (au fuseau Europe/Paris), parcourues dans l'ordre croissant (les dates d'émission
 // des factures sont chronologiques) : R-8 (séquences), R-7 et R-6 (garde-fou par type et par année), R-6 et R-5 (fuseau), R-5 à
-// R-3 (lectures du code), R-2 et R-1 (concurrence), puis R, à l'heure réelle, en dernier.
+// R-3 (lectures du code), R-3 et R-2 (Q3), R-2 et R-1 (concurrence, avec l'émission puis avec les avoirs), puis R, à l'heure
+// réelle, en dernier.
 //
 // Chaque refus est prouvé sans aucune écriture : statut, message exact, empreinte de toute la base (chaque table du schéma public,
 // contenu compris : ni la société, ni le journal, ni `updatedAt` ne changent).
@@ -49,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import test, { after, before, describe, mock } from 'node:test';
 import pg from 'pg';
 
-const TITRE = 'FE-1b : préfixes et numérotation des factures et des avoirs (saisie, 20 caractères, préfixes effectifs différents, garde-fou de l’année civile au fuseau de la société, concurrence avec l’émission)';
+const TITRE = 'FE-1b : préfixes et numérotation des factures et des avoirs (saisie, 20 caractères, préfixes effectifs différents, garde-fou de l’année civile au fuseau de la société, Q3, concurrence avec l’émission et les avoirs)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -747,6 +750,39 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual({ ...(await prefixesEnBase()), fuseauHoraire: (await societeEnBase()).fuseauHoraire }, { prefixeFacture: 'FG', prefixeAvoir: null, fuseauHoraire: 'Europe/Paris' });
     });
 
+    // Question Q3 de FE-1, sans réponse (cadrage, règle 5 et Q3 : « Une facture datée de décembre prend ensuite la séquence de
+    // l'année précédente, avec le nouveau préfixe » ; « Sans réponse : B » ; corps de la PR : « Sans réponse : B, le garde-fou de la
+    // décision 1 à la lettre ; le cas reste possible »), et ambiguïté liée, non tranchée (corps de la PR : « une facture datée de
+    // décembre et émise en janvier compte pour l'année de son numéro (lecture du code) »). En janvier R-2, aucune facture n'est
+    // numérotée dans l'année : le préfixe de facture change ; un brouillon daté du 31-12-(R-3) est ensuite émis le 05-01-(R-2)
+    // (emisLe relu en base : c'est ce qui sépare les deux lectures de « numérotée dans l'année »). Chaque étape écarte une lecture :
+    //  - réponse A (refus à l'émission quand le préfixe diffère de celui des factures déjà numérotées dans l'année de la facture) :
+    //    la facture est émise, sous le nouveau préfixe ;
+    //  - numéro pris dans l'année du jour (R-2) au lieu de l'année de la date de la facture : il continue la séquence de R-3 ;
+    //  - « numérotée dans l'année en cours » lu au jour de l'émission (emisLe) au lieu de l'année du numéro : la facture émise le
+    //    05-01-(R-2) ne verrouille pas le préfixe de R-2, qui change encore.
+    // Années R-3 et R-2 : aucune facture n'y est numérotée avant ce test, et la facture du 31-12-(R-3) précède celles du
+    // 15-06-(R-2) (chronologie). Une réponse A de Nelson à Q3 changera ce test avec le calcul de l'émission.
+    test('Q3 sans réponse (réponse B) et lecture du code, à confirmer : une facture datée de décembre et émise en janvier, après un changement de préfixe, prend le nouveau préfixe et la séquence de l’année de sa date, et ne verrouille pas le préfixe de l’année en cours', async () => {
+      const decembre = R - 3;
+      const janvier = R - 2;
+      await remettre({ prefixeFacture: 'QA', fuseauHoraire: 'Europe/Paris' });
+      const premiere = await sousHorloge(`${decembre}-12-15T10:00:00.000Z`, () => emettre(`15-12-${decembre}`));
+      assert.deepEqual([premiere.numero, premiere.annee], [numero('QA', decembre, 1), decembre]);
+      const projet = await sousHorloge(`${decembre}-12-31T10:00:00.000Z`, () => brouillon(`31-12-${decembre}`));
+      await sousHorloge(`${janvier}-01-05T10:00:00.000Z`, async () => {
+        await accepte({ prefixeFacture: 'QB' }, 'janvier, aucune facture numérotée dans l’année');
+        const emise = await ok(appeler('post', `/factures/${projet.id}/emettre`, {}));
+        assert.deepEqual([emise.statut, emise.numero, emise.annee], ['EMISE', numero('QB', decembre, 2), decembre]);
+        const { emisLe } = await prisma.facture.findUniqueOrThrow({ where: { id: projet.id }, select: { emisLe: true } });
+        assert.equal(emisLe?.toISOString(), `${janvier}-01-05T10:00:00.000Z`, 'la facture de décembre est numérotée en janvier');
+        assert.deepEqual(await numerosDeLAnnee('FACTURE', decembre), [numero('QA', decembre, 1), numero('QB', decembre, 2)], 'Q3 : l’année de la date porte deux préfixes');
+        assert.deepEqual(await numerosDeLAnnee('FACTURE', janvier), [], 'aucune facture numérotée dans la séquence de l’année en cours');
+        await accepte({ prefixeFacture: 'QC' }, 'facture de décembre émise en janvier : le préfixe de l’année en cours change encore');
+        assert.equal((await prefixesEnBase()).prefixeFacture, 'QC');
+      });
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Concurrence : critère 6
     // ------------------------------------------------------------------------------------------------------------------
@@ -819,6 +855,64 @@ if (!TEST_DATABASE_URL) {
         assert.equal(suivante.numero, numero('CD', annee, 2));
         assert.deepEqual(await numerosDeLAnnee('FACTURE', annee), [numero('CD', annee, 1), numero('CD', annee, 2)], 'un seul préfixe dans l’année');
         await verrouille({ prefixeFacture: 'CE' }, 'prefixeFacture', annee, 'préfixe changé après les deux factures');
+      });
+    });
+
+    // Critère 6, pour les avoirs. Cadrage, règle 4 : « L'émission lit le préfixe après le FOR SHARE de figerIdentiteEmetteur
+    // (factures/routes.ts:412/420, 482/485, 616/619) : les deux opérations sont sérialisées » ; corps de la PR : « l'émission et les
+    // deux routes d'avoir prennent le FOR SHARE de figerIdentiteEmetteur avant la séquence et la lecture du préfixe ». Même ordre
+    // forcé que le test précédent : le changement du préfixe d'avoir tient la société puis attend le journal, que la transaction de
+    // test tient en mode SHARE ; l'avoir attend la société (pg_blocking_pids) ; la transaction de test se termine. Le changement est
+    // validé, puis l'avoir est numéroté sous le nouveau préfixe. Écarte une route d'avoir qui lirait la société (préfixe et fuseau)
+    // avant son verrou : l'avoir porterait l'ancien préfixe, dans une année dont les avoirs suivants porteraient le nouveau.
+    const changementPuisAvoir = async (prefixeAvoir, creerAvoir) => {
+      let avoir; let changement;
+      await prisma.$transaction(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+        await tx.$executeRawUnsafe('LOCK TABLE "JournalAdministration" IN SHARE MODE');
+        changement = enregistrer({ prefixeAvoir }).then((r) => r);
+        const [pidChangement] = await bloquesPar(pid);
+        assert.ok(pidChangement, 'le changement de préfixe attend le journal');
+        avoir = creerAvoir().then((r) => r);
+        assert.ok((await bloquesPar(pidChangement)).length > 0, 'l’avoir attend le changement de préfixe');
+      }, { timeout: 30_000, maxWait: 10_000 });
+      const [resChangement, resAvoir] = await Promise.all([changement, avoir]);
+      assert.equal(resChangement.status, 200, JSON.stringify(resChangement.body));
+      return resAvoir;
+    };
+
+    // Avoir partiel (POST /api/factures/:id/avoirs : figerIdentiteEmetteur, puis lecture de la société et séquence) : année R-2,
+    // horloge au 15-09, sur la dernière facture émise de l'année, celle du test « émission puis changement » (la chronologie des
+    // factures, derniereDateFactureNumerotee, interdit d'en émettre une nouvelle datée de R-2 après celles de R-1) ; aucun avoir
+    // n'est encore numéroté en R-2. Une fois l'avoir numéroté, le préfixe d'avoir de l'année ne change plus.
+    test('changement du préfixe d’avoir puis avoir partiel concurrents : l’avoir partiel attend la société, puis il est numéroté sous le nouveau préfixe', async () => {
+      const annee = R - 2;
+      await remettre({ prefixeFacture: 'CA', prefixeAvoir: 'VA' });
+      await sousHorloge(`${annee}-09-15T10:00:00.000Z`, async () => {
+        const source = await prisma.facture.findFirst({ where: { type: 'FACTURE', annee, statut: 'EMISE' }, orderBy: { numero: 'desc' }, select: { id: true } });
+        assert.ok(source, 'une facture émise de l’année');
+        const res = await changementPuisAvoir('VB', () => appeler('post', `/factures/${source.id}/avoirs`, {
+          lignes: [{ designation: 'TEST FE-1b avoir partiel', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }],
+        }));
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        assert.equal(res.body.numero, numero('VB', annee, 1));
+        assert.deepEqual(await numerosDeLAnnee('AVOIR', annee), [numero('VB', annee, 1)], 'un seul préfixe d’avoir dans l’année');
+        await verrouille({ prefixeAvoir: 'VE' }, 'prefixeAvoir', annee, 'préfixe d’avoir changé après l’avoir partiel');
+      });
+    });
+
+    // Annulation (POST /api/factures/:id/annuler, avoir total : figerIdentiteEmetteur, puis lecture de la société et séquence) :
+    // année R-1, horloge au 15-09, sur une facture émise le jour même ; aucun avoir n'est encore numéroté en R-1.
+    test('changement du préfixe d’avoir puis annulation concurrents : l’annulation attend la société, puis l’avoir total est numéroté sous le nouveau préfixe', async () => {
+      const annee = R - 1;
+      await remettre({ prefixeFacture: 'CD', prefixeAvoir: 'VC' });
+      await sousHorloge(`${annee}-09-15T10:00:00.000Z`, async () => {
+        const facture = await emettre(`15-09-${annee}`);
+        const res = await changementPuisAvoir('VD', () => appeler('post', `/factures/${facture.id}/annuler`, {}));
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.body.avoir?.numero, numero('VD', annee, 1));
+        assert.deepEqual(await numerosDeLAnnee('AVOIR', annee), [numero('VD', annee, 1)], 'un seul préfixe d’avoir dans l’année');
+        await verrouille({ prefixeAvoir: 'VE' }, 'prefixeAvoir', annee, 'préfixe d’avoir changé après l’avoir total');
       });
     });
 

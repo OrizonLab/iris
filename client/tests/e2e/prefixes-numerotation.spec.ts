@@ -119,4 +119,27 @@ test.describe('Préfixes de numérotation sur l’écran Société (FE-1b)', () 
       expect(await lirePrefixes(request, session.token)).toEqual(avant);
     });
   });
+
+  // Audit des droits de #798 (T1) : l'écran Société reste en lecture seule hors super administrateur (cadrage FE-1b, « Routes et
+  // droits » : « PUT /api/company, SUPERADMIN seul, inchangé »). Les préfixes ont quitté CHAMPS_TEXTE pour leur propre bloc
+  // (Societe.tsx) : rien d'autre ne vérifie que ce bloc garde `disabled={!modifiable}`. Un administrateur voit les deux préfixes,
+  // désactivés, et aucun bouton « Enregistrer » ; la société est inchangée.
+  test('un administrateur voit les préfixes en lecture seule, sans bouton pour les enregistrer', async ({ connexion, request, session }) => {
+    const suffixe = Date.now();
+    const creation = await request.post(`${api}/users`, { headers: { Authorization: `Bearer ${session.token}` }, data: { email: `fe1b.admin.${suffixe}@iris.test`, name: `Administrateur FE-1b ${suffixe}`, role: 'ADMIN' } });
+    expect(creation.ok(), await creation.text()).toBeTruthy();
+    const administrateur = await creation.json() as { id: string };
+    const avant = await lirePrefixes(request, session.token);
+    const page = await connexion(administrateur);
+    await page.goto('/societe', { waitUntil: 'networkidle' });
+    for (const [libelle, valeur] of [['Préfixe de facture', avant.prefixeFacture], ['Préfixe d’avoir', avant.prefixeAvoir]] as const) {
+      const champ = page.getByLabel(libelle, { exact: true });
+      await expect(champ).toHaveValue(valeur ?? '');
+      await expect(champ).toBeDisabled();
+    }
+    await expect(page.getByText(AIDE)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Enregistrer' })).toHaveCount(0);
+    await expect(page.getByText('Seul un super administrateur peut modifier ces informations.')).toBeVisible();
+    expect(await lirePrefixes(request, session.token)).toEqual(avant);
+  });
 });
