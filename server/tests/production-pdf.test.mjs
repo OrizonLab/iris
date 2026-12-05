@@ -774,8 +774,10 @@ if (!TEST_DATABASE_URL) {
         ['ADMIN commercial', parCompte(c.adminCommercial), toutVu],
         // Titulaire du chantier et créateur du SAV.
         ['CONDUCTEUR_TRAVAUX titulaire', parCompte(c.conducteur), toutVu],
-        // Responsable du titulaire : le chantier de sa branche, pas le SAV créé par le conducteur.
-        ['RESPONSABLE du titulaire', parCompte(c.responsable), [200, [409, AUCUN_COMPTE_RENDU], introuvable, introuvable, introuvable, introuvable]],
+        // Responsable du titulaire : le chantier de sa branche et, depuis le lot « Périmètre des curatives » (#167 ; réponse de
+        // Nelson du 04-12-2026, « #167 : oui »), le SAV sans chantier créé par le conducteur de sa branche (modifié : il était
+        // introuvable).
+        ['RESPONSABLE du titulaire', parCompte(c.responsable), [200, [409, AUCUN_COMPTE_RENDU], introuvable, 200, introuvable, introuvable]],
         ['CONDUCTEUR_TRAVAUX tiers', parCompte(c.conducteurTiers), rien],
         ['RESPONSABLE tiers', parCompte(c.responsableTiers), rien],
         ['DIRECTEUR_COMMERCIAL', parCompte(c.directeurCommercial), rien],

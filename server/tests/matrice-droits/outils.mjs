@@ -69,6 +69,14 @@ export function baseJetable(urlSource, partie) {
 // (mêmes valeurs de test, toutes documentées dans docs/CONFIGURATION-ENVIRONNEMENT.md).
 export const JETON_SECOURS = 'jeton-de-secours-de-test-au-moins-32-caracteres';
 export const EMAIL_SECOURS = 'secours@iris.test';
+// Adresse de l'application chargée par ce fichier de tests (chaque fichier tourne dans son propre processus, `node --test`) :
+// le jeu de données (donnees.mjs) y appelle l'API par la session d'un compte de données, que l'aide `api` des fichiers, qui
+// ne joue que les comptes joués, ne connaît pas (lot « Périmètre des curatives », #167, T1 du contrôle de cohérence).
+let adresseChargee = null;
+export function adresseDeLApplication() {
+  assert.ok(adresseChargee, 'application non chargée : chargerApplication doit précéder la construction du jeu de données');
+  return adresseChargee;
+}
 export async function chargerApplication(base) {
   process.env.DATABASE_URL = base.urlApplication;
   process.env.NODE_ENV = 'test';
@@ -96,6 +104,7 @@ export async function chargerApplication(base) {
   serveur.reglerDelaisConnexion(http);
   assert.ok(http.keepAliveTimeout > 5_000 && http.headersTimeout > http.keepAliveTimeout, 'délais de connexion du serveur de test : ceux du serveur réel (src/demarrage.ts)');
   const adresse = `http://127.0.0.1:${http.address().port}`;
+  adresseChargee = adresse;
   return {
     serveur, app: serveur.app, prisma, jwt, adresse,
     signer: (id, options) => jwt.sign({ id }, process.env.JWT_SECRET, options),

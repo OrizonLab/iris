@@ -8,7 +8,8 @@
 // Rattachements hiérarchiques (cadrage §2.2 et jeu de données §7.1, « une branche de techniciens et une branche de
 // conducteurs ») :
 //   RESP ─┬─ TECH (technicien, fiche intervenant reliée)
-//         └─ CT-BRANCHE (conducteur, donnée seulement, titulaire de chantier-ct-branche-resp)
+//         └─ CT-BRANCHE (conducteur, donnée seulement, titulaire de chantier-ct-branche-resp, créateur de
+//            curative-creee-ct-branche depuis le lot « Périmètre des curatives », #167)
 //   CT-N1 ── CT (le conducteur N+1 n'est pas un responsable : sa « branche » ne lui ouvre rien, à prouver)
 //   RESP-SANS-BRANCHE : aucun collaborateur.
 import assert from 'node:assert/strict';
