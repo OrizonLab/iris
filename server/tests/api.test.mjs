@@ -35471,9 +35471,10 @@ if (!TEST_DATABASE_URL) {
     // Taux hors des quatre taux légaux, chacun lisible (trois chiffres, deux décimales au plus, au plus 100). Lectures écartées, une
     // par valeur au moins : taux arrondi à l'entier (5,49 ; 9,99 ; 19,99 ; 0,01), tronqué à l'entier (10,5 ; 10,01 ; 20,01), comparé à
     // une tolérance (5,49 ; 5,51), comparé au texte sans le séparateur (55) ou à un facteur dix près (0,55), liste élargie aux taux
-    // abandonnés ou d'outre-mer (2,1 ; 19,6 ; 7 ; 8,5), borne haute de la lecture prise pour un taux admis (100) ; 6,4, 7,7, 8,9 sont
+    // abandonnés ou d'outre-mer (2,1 ; 19,6 ; 7 ; 8,5 ; et, audit des montants de #772, chacun des autres taux de Corse et des
+    // DOM : 0,9 ; 1,05 ; 1,75 ; 13, qu'une liste élargie d'un seul d'entre eux admettrait sans autre témoin), borne haute de la lecture prise pour un taux admis (100) ; 6,4, 7,7, 8,9 sont
     // les taux qu'acceptaient les tests avant le lot.
-    const HORS_LISTE = ['2.1', '2,1', '19,6', '7', '5,49', '5.51', '5,6', '10,5', '10.01', '19,99', '20,01', '0,01', '9.99', '0,55', '55', '8.5', '6,4', '7,7', '8,9', '100'];
+    const HORS_LISTE = ['2.1', '2,1', '19,6', '7', '5,49', '5.51', '5,6', '10,5', '10.01', '19,99', '20,01', '0,01', '9.99', '0,55', '55', '8.5', '0,9', '1,05', '1.75', '13', '6,4', '7,7', '8,9', '100'];
     const comptes = {};
     let sa = {};
     let saId = '';
@@ -35545,7 +35546,7 @@ if (!TEST_DATABASE_URL) {
     // règle créerait la règle (200). Mutants tués : refus retiré ; refus posé après la transaction (la règle et sa trace seraient écrites) ; liste
     // comparée au texte du chemin, arrondie, tronquée ou à tolérance (voir HORS_LISTE). Les gardes répondent avant le refus du taux :
     // un compte refusé reçoit 403, sans session ou par une clé d'intégration 401, sans rien apprendre du taux ni rien écrire.
-    test('un taux hors des quatre taux légaux (2,1, 19,6, 7, 5,49, 5,51, 5,6, 10,5, 10,01, 19,99, 20,01, 0,01, 9,99, 0,55, 55, 8,5, 6,4, 7,7, 8,9, 100) est refusé en 400 « Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %. », sans règle, journal ni preuve de transition, pour le super administrateur, l’administrateur, l’administrateur aussi commercial et le directeur ; les autres comptes reçoivent 403, sans session ou par une clé d’intégration 401, sans rien écrire', async () => {
+    test('un taux hors des quatre taux légaux (2,1, 19,6, 7, 5,49, 5,51, 5,6, 10,5, 10,01, 19,99, 20,01, 0,01, 9,99, 0,55, 55, 8,5, 0,9, 1,05, 1,75, 13, 6,4, 7,7, 8,9, 100) est refusé en 400 « Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %. », sans règle, journal ni preuve de transition, pour le super administrateur, l’administrateur, l’administrateur aussi commercial et le directeur ; les autres comptes reçoivent 403, sans session ou par une clé d’intégration 401, sans rien écrire', async () => {
       const corps = { compteId: tvaA.id, motif: 'TEST création refusée #656' };
       // 2,1 % (règle laissée par le bloc « TVA française ») est emprunté et 19,6 % libéré : sans le refus du lot, ces appels
       // créeraient la règle (200) ; à un taux qui a déjà une règle (7,7 %, laissée par un test des comptes), l'appel sans version
@@ -35828,6 +35829,23 @@ if (!TEST_DATABASE_URL) {
         assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 2.1 } }), null);
         assert.deepEqual(await prisma.ecritureFacture.findMany({ where: { factureId: id }, orderBy: { ordre: 'asc' } }), ecrituresEmises, 'écritures figées après le retrait de la règle');
         assert.deepEqual([(await prisma.facture.findUniqueOrThrow({ where: { id } })).statut, Number((await prisma.facture.findUniqueOrThrow({ where: { id } })).totalTva)], ['EMISE', 2.1]);
+        // Croisement retrait puis annulation (audit des montants de #772) : depuis le lot, la règle à 2,1 % ne peut plus être
+        // recréée ; la facture émise à ce taux s'annule toujours, et son avoir d'annulation reprend l'imputation figée de la
+        // facture (journal, comptes, dont celui de l'ancienne règle à 2,1 %), montants inversés : 2,10 € de TVA au débit du compte
+        // de la règle retirée. Lecture écartée : un avoir exige une règle actuelle à chacun de ses taux (refus « Paramétrage
+        // comptable incomplet ») ; la facture ne pourrait plus être annulée, ni corrigée par avoir.
+        const annulation = await request(app).post(`/api/factures/${id}/annuler`).set(sa);
+        assert.equal(annulation.status, 200, JSON.stringify(annulation.body));
+        assert.equal(annulation.body.statut, 'ANNULEE');
+        const avoir = await prisma.facture.findFirstOrThrow({ where: { factureOrigineId: id, estAvoirAnnulation: true } });
+        assert.deepEqual([avoir.type, avoir.statut, Number(avoir.totalHt), Number(avoir.totalTva), Number(avoir.totalTtc)], ['AVOIR', 'EMISE', 100, 2.1, 102.1]);
+        const parCle = (ecritures) => Object.fromEntries(ecritures.map((e) => [e.cle, [e.journalCode, e.compteNum, Number(e.debit), Number(e.credit)]]));
+        const emises = parCle(ecrituresEmises);
+        const avoirEcritures = parCle(await prisma.ecritureFacture.findMany({ where: { factureId: avoir.id }, orderBy: { ordre: 'asc' } }));
+        assert.deepEqual(avoirEcritures, Object.fromEntries(Object.entries(emises).map(([cle, [journal, compte, debit, credit]]) => [cle, [journal, compte, credit, debit]])),
+          'avoir d’annulation : écritures de la facture, inversées, aux comptes figés à son émission');
+        assert.deepEqual(avoirEcritures['TVA:2.1'], [emises['TVA:2.1'][0], tvaA.code, 2.1, 0], 'TVA de 2,10 € au débit du compte de la règle retirée');
+        assert.equal(await prisma.regleTvaComptable.findUnique({ where: { taux: 2.1 } }), null, 'aucune règle à 2,1 % recréée par l’annulation');
       } finally {
         await rendre(2.1, avant21);
       }
