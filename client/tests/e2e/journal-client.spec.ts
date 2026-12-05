@@ -17,7 +17,8 @@ type Compte = { id: string; name: string };
 type Entree = { id: string; action: string; auteurId: string; auteurNom: string; createdAt: string; cible: string; clientId: string };
 
 const REFUS_GESTION = 'Accès réservé à l’administration et à l’assistante technique.';
-const VIDE = 'Aucune désactivation ni réactivation de cette fiche.';
+// Lot FE-1c : le texte vide nomme aussi les modifications de l'identité fiscale.
+const VIDE = 'Aucune désactivation, réactivation ni modification de l’identité fiscale de cette fiche.';
 const ECHEC = 'Le journal du client n’a pas pu être chargé. Rechargez la page pour réessayer.';
 
 // « JJ-MM-AAAA HH:MM » d'un instant au fuseau donné, calculé ici indépendamment du code de l'écran.
