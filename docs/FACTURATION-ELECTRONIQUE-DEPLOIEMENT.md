@@ -41,9 +41,9 @@
 
 | # | Point (cadrage de Nelson, mot pour mot) | État | Fait le (JJ-MM-AAAA) |
 |---|---|---|---|
-| 1 | identité fiscale de la société (SIREN, TVA, option débits, catégorie et date d'obligation) | À faire ; prévu dans Iris (lot FE-1) | |
+| 1 | identité fiscale de la société (SIREN, TVA, option débits, catégorie et date d'obligation) | À faire ; saisie implémentée dans Iris par FE-1a, non validée pour mise en service, sauf le régime de TVA, prévu (question Q2 de FE-1) | |
 | 2 | PA choisie et contrat signé | À faire | |
-| 3 | inscription à l'annuaire vérifiée | À faire ; prévu dans Iris (lots FE-1, FE-4) | |
+| 3 | inscription à l'annuaire vérifiée | À faire ; adresses de réception implémentées dans Iris par FE-1a, non validées pour mise en service ; consultation de l'annuaire prévue (lot FE-4) | |
 | 4 | identifiants configurés | Prévu dans Iris (lot FE-4) | |
 | 5 | SIREN et type de chaque client professionnel | À faire ; prévu dans Iris (lots FE-1, FE-4) | |
 | 6 | catégorie d'opération par article, validée par le cabinet | À faire ; prévu dans Iris (lot FE-2) | |
@@ -64,7 +64,7 @@
 - **Qui.** Nelson donne les faits de la société pilote (N-01, répondue en partie). Le cabinet confirme la catégorie, le régime de TVA et l'option pour les débits (Q-09). L'administrateur de l'installation saisit.
 - **Où dans Iris.**
   - Écran Société : raison sociale, SIRET et TVA intracommunautaire : **implémentés** ; depuis le sous-lot FE-1a, SIRET contrôlé (14 chiffres, SIREN en tête) et TVA contrôlée sur son format seul. SIREN distinct, catégorie, date d'obligation, option pour les débits, adresses de réception des statuts (BT-34) et des factures, IBAN, BIC et moyen de paiement attendu : **implémentés** par FE-1a, non validés pour mise en service ; régime de TVA : **prévu**, en attente de la question Q2 de FE-1. Préremplissage depuis le registre national des entreprises (raison sociale, SIRET du siège, SIREN, adresse) : **implémenté**.
-  - Aucune de ces données n'a de valeur par défaut ; elles ne seront exigées qu'à l'activation du connecteur (FE-4).
+  - Les données nouvelles de FE-1a n'ont aucune valeur par défaut ; elles ne seront exigées qu'à l'activation du connecteur (FE-4). Raison sociale, SIRET, adresse, code postal et ville restent exigés pour émettre une facture.
   - Écran « Prêt à facturer » : **implémenté** ; le signalement de ces nouvelles données manquantes est **implémenté** par FE-1a (contrôle non bloquant « Identité fiscale (facturation électronique) »), sans le régime de TVA, en attente de la question Q2 de FE-1.
 - **Preuve.** Réponse écrite du cabinet à Q-09 ; écran Société complet, sans manque signalé par « Prêt à facturer » ; journal des changements (FE-1).
 - **Questions liées.** N-01, Q-09, Q-10 ; Q-06 pour l'option pour les débits dans les travaux.
@@ -88,11 +88,11 @@
 - **Qui.** La PA inscrit les adresses de réception de la société (EX-44). L'administrateur de l'installation vérifie.
 - **Où dans Iris.**
   - Aujourd'hui, hors d'Iris : portail public de l'annuaire, cité par l'annexe (EX-43 : portail.chorus-pro.gouv.fr).
-  - Adresses électroniques de réception dans l'écran Société : **prévues** (FE-1).
+  - Adresses de réception des statuts (BT-34) et des factures dans l'écran Société : **implémentées** par FE-1a, non validées pour mise en service ; texte sans contrôle de format, en attente de la relecture de la norme (BR-FR-22 à 25).
   - Consultation de l'annuaire par le connecteur, résultat conservé avec sa date : **prévue** (FE-4).
 - **Preuve.** Pour chaque adresse de réception de la société : sa ligne d'annuaire, au statut `PA_ACTIVE`, rattachée à la PA choisie, avec la date de consultation.
 - **Questions liées.** N-01.
-- **État.** À faire ; prévu dans Iris (lots FE-1, FE-4).
+- **État.** À faire ; adresses de réception implémentées dans Iris par FE-1a, non validées pour mise en service ; consultation de l'annuaire prévue (lot FE-4).
 
 ### 4.4 Identifiants configurés
 
