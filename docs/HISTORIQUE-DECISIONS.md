@@ -9619,7 +9619,7 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 
 ## Réponses de Nelson du 05-12-2026 (08:31:24 UTC)
 
-*Rédigé le 05-12-2026, `main` à `d37c670` (après la fusion de #777).* Nelson répond, le 05-12-2026 à 08:31:24 UTC, aux trois questions que Claude Code lui a posées le 04-12-2026 à 11:40:16 UTC (texte mot pour mot ci-dessous, déjà consigné dans les [notes du contrôle de #764](#lot-du-04-12-2026-764)), puis précise sa réponse 4 à 09:20:36 UTC. Lots qui en découlent : réponses 1 et 2 → [#777](#lot-du-05-12-2026-777) (fusionnée, `d37c670`) ; réponse 3 → lot « Journal des clients », PR [#780](https://github.com/OrizonLab/iris/pull/780) (**ouverte, en audit**, non fusionnée) ; réponse 4 → lot « Intervention d'une affaire annulée » (**en cours**, PR pas encore ouverte). Pour les lots en cours, la passation n'écrit que l'état et les décisions ; leur contenu livré sera consigné après leur fusion.
+*Rédigé le 05-12-2026, `main` à `d37c670` (après la fusion de #777).* Nelson répond, le 05-12-2026 à 08:31:24 UTC, aux trois questions que Claude Code lui a posées le 04-12-2026 à 11:40:16 UTC (texte mot pour mot ci-dessous, déjà consigné dans les [notes du contrôle de #764](#lot-du-04-12-2026-764)), puis précise sa réponse 4 à 09:20:36 UTC. Lots qui en découlent : réponses 1 et 2 → [#777](#lot-du-05-12-2026-777) (fusionnée, `d37c670`) ; réponse 3 → lot « Journal des clients », [#780](#lot-du-05-12-2026-780) (fusionnée, `851dbb4`) ; réponse 4 → lot « Intervention d'une affaire annulée » (**en cours**, PR pas encore ouverte). Pour les lots en cours, la passation n'écrit que l'état et les décisions ; leur contenu livré sera consigné après leur fusion.
 
 - **Message de Nelson du 05-12-2026 à 08:31:24 UTC, mot pour mot** (message de la session de travail ; horodatage du journal de la session : `2026-12-05T08:31:24.997Z` ; coquilles comprises, citées telles quelles) :
 
@@ -9645,7 +9645,7 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Lectures retenues par Claude Code, à corriger par Nelson si besoin** (dans l'ordre des réponses) :
   1. **Acompte, permis** : la constatation de l'acompte d'un devis dont le client est désactivé (`POST /api/devis/:id/acompte`, administration) est permise, avec ses autres refus (devis annulé, sans acompte exigé, déjà constaté, saisies invalides, compte hors administration). C'est un acte unique : elle repasse « accepté » un devis « en attente d'acompte » (écrire l'acompte sans changer le statut laisserait bloqué un devis déjà converti en intervention, piège de #578) et laisse les autres statuts. Le statut « accepté » n'ouvre rien tant que le client reste désactivé. Le choix existant « Les règlements, réservés à l'administration (lot pilote 1), restent possibles pour un client désactivé » est aussi dit par Nelson (« les règlements restent déjà permis pour ces clients ») ; il n'avait pas été posé comme question. **Appliqué par #777.**
   2. **Annulation, permise** : confirmée (« elle reste permise, c'est logique ») ; ce n'est plus un choix par défaut. **« Refuser » et « Repasser en brouillon » restent refusés** : la réponse 2 ne parle que de l'annulation, et ce refus découle de la réponse du 04-12-2026 (« les changement de status du devis »), lecture retenue (N1 du contrôle de #777). **Appliquée par #777.**
-  3. **Journal des clients, oui** : seules la désactivation et la réactivation d'une fiche entrent au journal ; les autres modifications de la fiche n'y entrent pas (lecture du corps de [#780](https://github.com/OrizonLab/iris/pull/780)). Lot en cours.
+  3. **Journal des clients, oui** : seules la désactivation et la réactivation d'une fiche entrent au journal ; les autres modifications de la fiche n'y entrent pas (lecture du corps de [#780](https://github.com/OrizonLab/iris/pull/780)). **Appliqué par [#780](#lot-du-05-12-2026-780).**
   4. **Intervention d'une affaire annulée** : Nelson bloque aussi les passages à « planifiée », « en cours » et « terminée » par la liste, et veut « annulé » au planning et « la possibilité de supprimer uniquement » ; précisions de 09:20:36 UTC : l'annulation de l'intervention (statut « annulée », avec un motif) reste permise ; son compte rendu, sa signature, la saisie de ses heures et de ses achats sont refusés aussi ; sur le planning, elle s'affiche « Annulée » et « Supprimer » retire l'événement (« L'événement disparaît du planning et la suppression est journalisée ; l'intervention elle-même reste dans la liste. »). Lot en cours.
 - **Statut.** Ces réponses ne changent en elles-mêmes aucun code, aucun montant calculé (l'acompte constaté est un montant saisi, jamais calculé) ni aucune variable d'environnement ; elles ne valent ni validation comptable ni validation pour mise en service.
 - **Passation.** Point de reprise ; section 3 (bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; le bloc « Questions nées de #764… » est gardé, réduit à l'état de chaque question) ; section 4 (blocs « Planning et devis, suites (#764) » et « Devis d'un client désactivé : acompte permis (#777) »). Les textes remplacés sont archivés : [état au commit `afdbcdf`](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf).
@@ -9722,6 +9722,33 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
   - **N4 du contrôle** (le commentaire de `devis/routes.ts`, l. 64-66, dit « restent permises » : inexact pour l'acompte) : [#779](https://github.com/OrizonLab/iris/issues/779) (`suivi-audit`) ; pas de push pour un commentaire. **N5** (statut du devis en code brut : #540 N8, #444, déjà suivi), **N6** (citation des réponses 1 et 2 en une seule citation dans un commentaire de test : blancs différents, caractères identiques) et **N7** (pas d'E2E de la constatation pour un client désactivé : il ne rejouerait que le serveur) : aucune action.
 - **Issues.** [#438](https://github.com/OrizonLab/iris/issues/438) reste **ouverte** (commentaire d'état du 05-12-2026 : constatation permise, annulation confirmée, refus gardés ; reste le complément de #468) ; [#770](https://github.com/OrizonLab/iris/issues/770) : commentaire d'état du 05-12-2026 (N8 traitée, point 3 caduc en partie, point 2 complété, point 1 traité par le lot « Intervention d'une affaire annulée », en cours). Suivi ouvert : [#779](https://github.com/OrizonLab/iris/issues/779).
 - **Passation.** Point de reprise, sections 1, 3 (bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; le bloc « Questions nées de #764… » est gardé, réduit à l'état de chaque question) et 4 (« Clients désactivés », blocs « Planning et devis, suites (#764) » et « Devis d'un client désactivé : acompte permis (#777) »). Les textes remplacés sont archivés : [état au commit `afdbcdf`](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf).
+
+## Lot du 05-12-2026 (#780)
+
+*Rédigé le 05-12-2026, `main` à `851dbb4` (après la fusion de #780).*
+
+- **PR fusionnée** : [#780](https://github.com/OrizonLab/iris/pull/780), « Journal des clients : désactivation et réactivation d'une fiche tracées (réponse du 05-12-2026) », fusionnée le 05-12-2026 (13:04:21 UTC, date de la fusion sur GitHub) par commit de fusion `851dbb4` (tête `aa9eebf`), sans conflit avec `main` (`561f147`, après #781). Commits de la branche `feat/journal-clients` : `c832a23` (le lot), `8fa9237` (tests du lot), `6887995` (fusion de `main`, `280d7c7`), `a572ec4` (fusion de `main`, `d37c670`, fusion pure), `b4f88ec` (suites de l'audit des droits), `aa9eebf` (suites du contrôle de cohérence). Message de fusion personnalisé (« Fusion de #780 : journal des clients, désactivation et réactivation d'une fiche tracées (réponse du 05-12-2026) »).
+- **Ordre de travail.** Lot « Journal des clients », qui applique la réponse 3 de Nelson du 05-12-2026 à 08:31:24 UTC, citée mot pour mot [ci-dessus](#réponses-de-nelson-du-05-12-2026-083124-utc) avec la question posée par Claude Code le 04-12-2026 à 11:40:16 UTC (texte de Claude Code, et non parole de Nelson). **Lecture retenue par Claude Code, à corriger par Nelson si besoin** : seules la désactivation et la réactivation d'une fiche entrent au journal ; les autres modifications de la fiche n'y entrent pas. Contrôle de cohérence avant le code (mode 1, 05-12-2026, `main` = `74367a4`) : lot dans le périmètre du pilote (clients, journal d'audit, règle 2), sans doublon ; ses remarques C1 à C4 (horodatage par `clock_timestamp()`, refus des clés, création désactivée refusée, documentation des droits, `server/tests/README.md` et commentaire de `ClientDetail.tsx`) et sa recommandation N1 (journal existant plutôt qu'une table nouvelle) sont reprises.
+- **Statut.** **Implémenté**, non validé pour mise en service. **Droits et journal d'audit (règle 2)** : lecture nouvelle du journal et refus nouveau fait aux clés d'intégration (choix par défaut, ci-dessous). **Aucun montant**, aucune variable d'environnement ; une migration ; aucune reprise de données existantes (règle 4). La fusion ne vaut ni validation comptable ni validation pour mise en service.
+- **Périmètre livré** (corps de la PR ; tests écrits par le `redacteur-tests`).
+  - **Modèle de données** (migration `20261205120000_journal_clients`) : le journal des saisies (`JournalSaisieChantier` : ajout seul par déclencheur, horodaté par la base par `clock_timestamp()` depuis #582, compte auteur obligatoire, sans purge) gagne un cinquième parent, `clientId`, comme K-1a-1 lui avait ajouté `contratRecurrentId` : toujours exactement un parent (`JournalSaisieChantier_parent_unique_check` réécrite) ; `JournalSaisieChantier_client_check` (cible `CLIENT`, `cibleId` = `clientId`, actions `DESACTIVATION` ou `REACTIVATION` seulement) ; `clientId` sans clé étrangère, comme les autres parents (aucune cascade ; un client n'est jamais supprimé) ; index `(clientId, createdAt)`.
+  - **Écriture** (`server/src/domaines/clients/journal.ts`, `routes.ts`) : `DELETE /api/clients/:id`, sous le verrou de la fiche (`FOR UPDATE`), dans une transaction vérifiée : une fiche active passe désactivée et l'entrée `DESACTIVATION` s'écrit dans la même transaction ; une fiche déjà désactivée est renvoyée telle quelle (200, sans écriture) ; `PUT /api/clients/:id` : `actif` relu sous le verrou, une entrée `DESACTIVATION` ou `REACTIVATION` ne s'écrit que si `actif` change ; auteur : le compte en session, nom figé ; `avant` et `apres` : `{ actif }`. Ce sont les seuls chemins qui écrivent `Client.actif`.
+  - **Lecture** : `GET /api/clients/:id/journal-saisies`, la plus récente d'abord ; 404 « Client introuvable. » pour une fiche inconnue ; pas de porte `/api/v1`. **Écran** : bloc « Journal » de la fiche (`client/src/components/JournalClient.tsx`) : « Désactivation » ou « Réactivation », date `JJ-MM-AAAA` et heure au fuseau de la société, auteur ; un échec de lecture reste dans le bloc.
+  - **Choix par défaut, à confirmer** (règle 5, le plus restrictif ; section 4 de la passation, bloc « Journal des clients (#780) ») : (a) `DELETE /api/v1/clients/:id`, et `PUT /api/v1/clients/:id` dont le corps porte `actif` (quelle qu'en soit la valeur), répondent 403 à une clé, avant toute validation et toute lecture, sans écriture (le journal exige un compte auteur, décision de Nelson du 22-10-2026 ; l'identité d'une clé n'est montrée qu'au super administrateur, note 14 de `MODELE-DROITS-CIBLE.md`) ; (b) une création avec `actif: false` répond 400 « Un client se crée actif : désactivez sa fiche ensuite, depuis la fiche. » ; (c) la lecture est réservée à qui gère les clients (`requireGestionClients`). **Conséquence du (a)** (N5 du contrôle de cohérence) : une intégration qui renvoie la fiche entière, `actif` compris, reçoit 403 même sans changement d'`actif` ; le refus ne dit ni si la fiche existe ni son état. Le (a) ne tranche pas le complément de #468.
+  - **Choix d'affichage, à confirmer** (N2 du contrôle) : titre « Journal » du bloc, texte du bloc vide et texte d'un échec de lecture, non déclarés dans la PR (consignés dans la passation).
+  - **Documentation des droits** : `docs/MODELE-DROITS-COMPTES.md` (puce AT-2a, nouvelle puce « Journal des clients »), `docs/MODELE-DROITS-CIBLE.md` (`clients.gerer`, correspondance de `clients:write`), `docs/ACCES-SANS-MICROSOFT.md` (table des scopes, « Réponses possibles »).
+  - **Hors périmètre** : journal des autres modifications de la fiche, des contacts, des sites et du parc (non demandé) ; conservation (aucune purge, comme le reste du journal des saisies ; durée minimale au cabinet, C-15 de `PARAMETRAGE-INVENTAIRE.md`) ; données existantes (aucune reprise).
+- **Tests et preuves** (corps de la PR et commentaires du 05-12-2026).
+  - **API** : `server/tests/journal-clients.test.mjs` (20 tests sur une base jetable propre au fichier), complété par l'audit (T1 et T2, ci-dessous) et par le nouveau `server/tests/journal-clients-migration.test.mjs` (T3) ; **client** : 3 tests de rendu du bloc dans `client/tests/journalChantier.test.ts` ; **E2E** : `client/tests/e2e/journal-client.spec.ts` (navigateur à `Pacific/Gambier`). Tests existants et références des matrices adaptés au lot (route de session de plus, nouveau parent du journal, refus des clés ; chaque écart des références vient du lot).
+  - **Mutants** : 32 joués par le `redacteur-tests`, tous tués (21 serveur, 7 composant, 4 E2E) ; 20 joués par l'auditeur : 18 tués et 2 survivants (M06, M20), tués ensuite par les tests de T1 et T2 (M21, M22 et M17 aussi).
+  - **Exécutions** : sur `6887995`, série backend complète 2 138/2 138 deux fois sur une même base conservée, client 310/310 ; sur `b4f88ec`, 2 144/2 144 deux fois ; `journal-clients` et `journal-clients-migration` 23/23 deux fois (auditeur).
+  - **CI** : « CI — synthèse » `success` sur `6887995` (11:36:41 UTC), sur `b4f88ec` (12:26:46 UTC ; tests backend environ 6 minutes, parcours E2E environ 32 minutes) et sur `aa9eebf` (13:02:01 UTC), travaux lourds exécutés, non sautés.
+- **Audits.**
+  - **`auditeur-droits-securite` sur `6887995` : non fusionnable pour la seule C1** (R 0, C 1, T 3, N 4) : la table des scopes de `docs/ACCES-SANS-MICROSOFT.md` (l. 134) disait encore qu'une clé `clients:write` désactive un client ; patch repris à l'identique dans `b4f88ec`. **T1** (écriture de l'entrée dans la même transaction que la fiche, mutant M06), **T2** (aucune clé étrangère du journal vers la fiche, mutant M20) et **T3** (migration sur une base existante, sans reprise, mutants M21 et M22) : tests proposés appliqués tels quels dans `b4f88ec`, avec la marge d'une milliseconde de **N1** (horodatage, comme pour #582). **N3** (puce AT-2a de `MODELE-DROITS-COMPTES.md`, liste des comptes qui ne lisent pas le journal) : patch appliqué. **N2** (passation) : reprise par la PR documentaire qui consigne ce lot. **N4** (trois détails) : [#782](https://github.com/OrizonLab/iris/issues/782). **Passages de vérification sur `b4f88ec` et sur `aa9eebf` : fusionnable** (R 0, C 0).
+  - **`controleur-coherence`, mode 2, sur `b4f88ec` : non fusionnable pour la seule C1** (R 0, C 1, T 0, N 6) : la table « Réponses possibles » de `docs/ACCES-SANS-MICROSOFT.md` (l. 197) omettait le refus propre aux clés ; patch repris à l'identique dans `aa9eebf`. **N1** (`MODELE-DROITS-CIBLE.md`, l. 56 : lecture du journal à déclarer « choix par défaut, à confirmer ») : appliquée dans `aa9eebf`. **N2** (titres du journal à l'écran) et **N3** (commentaires de `gereLesClients`) : [#782](https://github.com/OrizonLab/iris/issues/782). **N4** (tenue des issues) : commentaires d'état sur #513 et #438 à la fusion. **N5** (conséquence du refus des clés pour un intégrateur) et **N6** (liste des passages de la passation et de l'historique à reprendre, aux numéros de ligne de `main` à `561f147`) : reprises par la PR documentaire. **Passage de vérification sur `aa9eebf` : fusionnable** (R 0, C 0), la CI y étant verte.
+  - **Écarts de procédure** : `main` a bougé pendant l'audit (`280d7c7` puis `d37c670`, fusion de #777) : fusion sans conflit vérifiée par `merge-tree`, `routes.mjs --verifier` identique à la référence et `api.test.mjs` avec `journal-clients.test.mjs` passés sur l'arbre fusionné ; série ciblée de l'auditeur (23 fichiers, 1 284 tests) plutôt que complète, la CI jouant la série complète.
+- **Issues.** [#782](https://github.com/OrizonLab/iris/issues/782) (`suivi-audit`, ouverte) : N4 de l'audit (message « journal SAV » d'`auteurJournalSav`, inatteignable ici ; forme de la ligne lue ; message du refus du vidage non vérifié), puis N2 et N3 du contrôle (titres, commentaires). Commentaires d'état du 05-12-2026 (13:04:23 UTC), sans fermeture : [#513](https://github.com/OrizonLab/iris/issues/513) (point 1 en partie fait : la désactivation et la réactivation sont journalisées ; restent sans journal la création d'une fiche, ses autres champs, les contacts et les sites, la création et la modification d'un devis, la conversion d'un devis en chantier avec ses attributions) et [#438](https://github.com/OrizonLab/iris/issues/438) (contexte du complément de #468 : en session, une seconde désactivation répond 200 sans écriture ; par clé, `DELETE` et `PUT` portant `actif` répondent 403 ; création désactivée refusée ; la question n'est pas tranchée par #780). Aucune issue n'est fermée par ce lot.
+- **Passation.** Point de reprise, sections 1 (bloc « Clients, sites, contacts »), 2, 3 (question du complément de #468 ; bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; bloc « Questions nées de #764… ») et 4 (nouveau bloc « Journal des clients (#780) » ; blocs « Droits et comptes », AT-2a, « Planning et devis, suites (#764) »), et « Défauts connus ». Les textes remplacés sont archivés : [état au commit `d37c670`](#en-tête-de-la-passation-au-05-12-2026-commit-d37c670).
 
 ## En-tête de la passation au 30-10-2026
 
@@ -12124,6 +12151,122 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 4, bloc « Planning et devis, suites (#764) » (ligne 1994) : N8** :
 
 > versée à [#770](https://github.com/OrizonLab/iris/issues/770) le 05-12-2026.
+
+## En-tête de la passation au 05-12-2026 (commit `d37c670`)
+
+*Archivé le 05-12-2026.* La passation tenait en tête le résumé de l'état de `main` écrit à l'état « au commit `d37c670` » par la PR documentaire qui consignait les fusions de #772, #775 et #777 (#781, fusionnée en `561f147`) ; la PR documentaire qui consigne la fusion de #780 en remplace des passages. Textes copiés mot pour mot (seuls les renvois à l'historique pointent désormais dans ce fichier) : passages retirés ou réécrits du point de reprise et des sections 1, 2, 3 et 4 ; chaque passage est précédé de son emplacement. Les statuts de ces textes s'entendent à leur date : « ouverte, en audit », « en cours » et « son contenu sera consigné après sa fusion » pour le lot « Journal des clients », et « aucun journal des clients n'existe », ne valent plus après la fusion de [#780](#lot-du-05-12-2026-780). L'entrée de #772 du point de reprise, retirée pour garder la passation courte, décrit un lot **implémenté** : son historique est dans [#772](#lot-du-05-12-2026-772).
+
+- **Point de reprise, ligne « État » (début)** :
+
+> `main` au commit `d37c670` (05-12-2026, fusion de #777) ; dernier commit de code : `d37c670`. **Trois PR de code fusionnées le 05-12-2026**, toutes **implémentées**, **non validées pour mise en service** : [#772](https://github.com/OrizonLab/iris/pull/772) (`96046e3`), lot « TVA aux taux réels » ([historique](#lot-du-05-12-2026-772)) ; [#775](https://github.com/OrizonLab/iris/pull/775) (`280d7c7`), lot « Périmètre des curatives » ([historique](#lot-du-05-12-2026-775)) ; [#777](https://github.com/OrizonLab/iris/pull/777) (`d37c670`), « Devis d'un client désactivé : acompte constaté permis » ([historique](#lot-du-05-12-2026-777)). **Aucun montant calculé ne change** (#772 refuse seulement la création ou le changement de compte d'une règle de TVA du plan comptable hors des quatre taux retenus, ce qui conditionne l'émission ; #777 laisse l'acompte constaté s'écrire tel que saisi) ; #775 élargit le périmètre SAV du responsable (droits, règle 2) : ses actions existantes s'étendent à ces curatives, aucune action nouvelle n'est créée ; **aucune validation comptable nouvelle** : la fusion n'en vaut pas.
+
+- **Point de reprise, ligne « État » (réponse 3)** :
+
+> réponse 3 (journal des clients) : PR [#780](https://github.com/OrizonLab/iris/pull/780) **ouverte, en audit, non fusionnée** ;
+
+- **Point de reprise, ligne « État » (suivis ouverts)** :
+
+> [#779](https://github.com/OrizonLab/iris/issues/779) (#777) ; fermées par les fusions du 05-12-2026
+
+- **Point de reprise, ligne « État » (PR ouverte de code, états précédents)** :
+
+> **PR ouverte de code** : [#780](https://github.com/OrizonLab/iris/pull/780) (lot « Journal des clients », en audit) ; le lot « Intervention d'une affaire annulée » est en cours, sans PR ; hors la PR documentaire de ce point de reprise. L'état précédent (écrit au commit `afdbcdf`) est archivé : [historique](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf) ; ceux d'avant aussi (
+
+- **Point de reprise, puce « PR ouvertes »** :
+
+> - **PR ouvertes** (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #777) : [#780](https://github.com/OrizonLab/iris/pull/780) (lot « Journal des clients », réponse 3 de Nelson du 05-12-2026 ; droits, journal d'audit ; **ouverte, en audit**, non fusionnée) ; le lot « Intervention d'une affaire annulée » (réponse 4) est **en cours**, sans PR ; hors la PR documentaire de ce point de reprise ;
+
+- **Point de reprise, puce « Derniers lots de code fusionnés », entrée de #772 (texte complet)** :
+
+>   - **#772** (lot « TVA aux taux réels », `96046e3`, tête `9718adc`, 05-12-2026, [historique](#lot-du-05-12-2026-772)) : **implémenté**, non validé pour mise en service ; **touche l'émission des factures (montants) sans changer aucun montant calculé** : aucune validation comptable nouvelle, la fusion n'en vaut pas ; réponse de Nelson du 04-12-2026, « #656 : oui, il ne fait se fier qu'au TVA qui existe reellement. » (lecture retenue, option A, à corriger par Nelson si besoin) : `PUT /api/comptabilite/tva/:taux` refuse (400) la création et le changement de compte d'une règle de TVA du plan comptable à un taux autre que 0, 5,5, 10 ou 20 %, avant toute transaction ; le retrait reste possible ; l'écran lit le taux par sa valeur (« 5,50 » remappe la règle à 5,5 %) ; aucune migration, aucune variable d'environnement ; [#656](https://github.com/OrizonLab/iris/issues/656) reste ouverte (N5 à N8) ; suite : [#778](https://github.com/OrizonLab/iris/issues/778) (`suivi-audit`) ; section 4, bloc « TVA aux taux réels (#772) ».
+
+- **Point de reprise, puce « Lots précédents, du 04 au 05-12-2026 »** :
+
+>   - **Lots précédents, du 04 au 05-12-2026** : #771 (correctif bloquant #768, `afdbcdf`), #764
+
+- **Point de reprise, puce « Lots précédents, du 04 au 05-12-2026 » (liens)** :
+
+> tous **implémentés**, non validés pour mise en service (#771 : aucun montant ne change ; #761 et #762 : tests seuls) ; leur texte détaillé est archivé ([état au commit `afdbcdf`](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf) ; historique : [#771]
+
+- **Point de reprise, puce « Lots précédents, du 04 au 05-12-2026 » (suivis)** :
+
+> [#773](https://github.com/OrizonLab/iris/issues/773) (#771), [#763]
+
+- **Point de reprise, puce « Prochaine action » (dernières fusions)** :
+
+> dernière PR de code fusionnée : #777 ; le lot « journal des clients » (PR #780, en audit) et le lot « intervention d'une affaire annulée » sont en cours ;
+
+- **Point de reprise, puce « Prochaine action » (réponses du 05-12-2026)** :
+
+> faits par #777**, journal des clients **en cours** (PR #780), intervention d'une affaire annulée **en cours** (ordre de Claude Code, non soumis à Nelson) ; puis K-1b
+
+- **Point de reprise, puce « Prochaine action » (PR ouvertes)** :
+
+> **Vérifier d'abord les PR ouvertes** (#780 au 05-12-2026, après la fusion de #777, hors la PR documentaire de ce point de reprise).
+
+- **Citation de tête, « État de `main` » (début)** :
+
+> > **État de `main` au commit `d37c670` (05-12-2026), après la PR [#777](https://github.com/OrizonLab/iris/pull/777) (acompte d'un devis d'un client désactivé) ; dernier commit de code : `d37c670`.** Depuis le commit `afdbcdf` (05-12-2026, fusion de #771) : **#774** (documentaire, `74367a4`) ; **#772, lot « TVA aux taux réels »** (`96046e3`, [historique](#lot-du-05-12-2026-772)), **#775, lot « Périmètre des curatives »** (`280d7c7`, [historique](#lot-du-05-12-2026-775)) et **#777, « Devis d'un client désactivé : acompte constaté permis »** (`d37c670`, [historique](#lot-du-05-12-2026-777)), tous **implémentés**, **non validés pour mise en service**. **Statut** : #726, #727, #732, #735, #738, #739, #743, #744, #745, #753, #757, #761, #762, #764, #769, #771, #772, #775 et #777 sont **implémentés**
+
+- **Citation de tête, « État de `main` » (montants)** :
+
+> **#771, #772 et #777 ne changent aucun montant calculé et n'appellent aucune validation comptable nouvelle**
+
+- **Citation de tête, « État de `main` » (états précédents)** :
+
+> L'état précédent (écrit au commit `afdbcdf`) est archivé : [historique](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf) ; ceux d'avant aussi ([`b2c1e29`]
+
+- **Citation de tête, liste des PR fusionnées et PR ouverte** :
+
+> > - **#780** (lot « Journal des clients » ; droits, journal d'audit) : ouverte, en audit, non fusionnée ; le lot « Intervention d'une affaire annulée » est en cours, sans PR ; hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #777). Les PR #777 (acompte
+
+- **Section 1, bloc « Clients, sites, contacts — livré » (liste « Livré »)** :
+
+>     - drapeaux uniques des sites (siège social, site de facturation, site principal) et du contact principal retirés aux autres fiches et écrits dans une seule transaction, sous le verrou du client (#581, #306 ; **implémenté**, non validé pour mise en service ; [historique](#lots-du-17-11-2026-581-et-583)).
+
+- **Défauts connus, puce « Désactivation et réactivation d'un client non journalisées »** :
+
+> - Désactivation et réactivation d'un client non journalisées (N3 de #764, N2 de son audit des droits ; **aucun journal des clients n'existe**) : depuis #764, ces deux actions se font à l'écran (comptes qui gèrent les clients) et décident de ce qu'on peut faire des devis (refus de la conversion, de la signature, de l'envoi et du statut), sans laisser de trace ; #747 proposait une réactivation journalisée (« droit de gestion des clients, journalisée », dans un correctif « à cadrer ») ; question posée à Nelson le 04-12-2026 (11:40:16 UTC), **réponse 3 du 05-12-2026 : « Je dit oui à un journal. »** (lecture retenue, à corriger par Nelson si besoin : seules la désactivation et la réactivation entrent au journal) ; lot « Journal des clients » : PR [#780](https://github.com/OrizonLab/iris/pull/780) **ouverte, en audit, non fusionnée**, donc rien n'est encore journalisé (section 3, bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) ») ; [historique](#lot-du-04-12-2026-764).
+
+- **Défauts connus, puce des suivis, #513** :
+
+> écritures des clients et des devis et conversion en chantier avec attributions non journalisées pour tous les comptes, l'assistante technique en devenant une autrice possible ;
+
+- **Section 2, « Suivis des issues ouvertes » (fin)** :
+
+> faits par #777**, **en cours** : « Journal des clients » (PR #780, en audit) et « Intervention d'une affaire annulée » (PR pas encore ouverte) (ordre de Claude Code, non soumis à Nelson)
+
+- **Section 3, question du complément de #468 (contexte)** :
+
+> et un équipement (201), et se « désactive » de nouveau (`DELETE`, 200, `updatedAt` réécrit), par l'administration en session (`ecritures-modifications.txt`, `ecritures-actions.txt`) comme par une clé `clients:write` ou `equipements:write` (`cles-montants.txt`). En regard du choix « Clients désactivés » (section 4, « Droits et comptes »), qui ferme le client désactivé aux clés **en lecture** (liste, recherche, fiche) : une clé l'écrit sans pouvoir le lire. Non touché par #744 ni par #764 ; la question reste posée, rien n'est tranché.
+
+- **Section 3, bloc « Réponses de Nelson du 05-12-2026 », en-tête** :
+
+> la réponse 3 est **en cours** (PR [#780](https://github.com/OrizonLab/iris/pull/780), en audit), la réponse 4
+
+- **Section 3, bloc « Réponses de Nelson du 05-12-2026 », lecture 3** :
+
+> (lot « Journal des clients », PR [#780](https://github.com/OrizonLab/iris/pull/780), en audit ; son contenu sera consigné après sa fusion).
+
+- **Section 3, bloc « Questions nées de #764 », point 3** :
+
+> lot « Journal des clients » : PR [#780](https://github.com/OrizonLab/iris/pull/780), **ouverte, en audit, non fusionnée**.
+
+- **Section 4, « Droits et comptes » (clés : aucune entrée de journal par clé)** :
+
+> clients, parc et catalogue ordinaire non journalisés en session non plus)
+
+- **Section 4, AT-2a (écritures des clients sans journal)** :
+
+>   - les écritures des clients, la création et la modification d'un devis et la conversion en chantier avec ses attributions n'écrivent aucun journal, pour tous les comptes : défaut existant, dont elle devient une autrice possible (#513, point 1) ;
+
+- **Section 4, case « pas de SIRET » (clé, `PUT /api/v1/clients/:id`)** :
+
+> par une clé d'intégration, avec le scope `clients:write` (`POST /api/v1/clients`, `PUT /api/v1/clients/:id`). Aucun droit nouveau.
+
+- **Section 4, bloc « Planning et devis, suites (#764) » (puce « Désactivation et réactivation non journalisées »)** :
+
+>   - **Désactivation et réactivation non journalisées** (jusqu'à la fusion de [#780](https://github.com/OrizonLab/iris/pull/780)) : aucun journal des clients ; **réponse 3 de Nelson du 05-12-2026 : « Je dit oui à un journal. »** (section 3, bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) »).
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
