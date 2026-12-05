@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { CalendarX2, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../api';
 import { messageRefus } from '../lib/appelServeur';
-import type { Intervenant, ChantierLite, PlanningType, PlanningEvent } from '../planningUtils';
+import { projectionDAffaireAnnulee, libelleEvent, type Intervenant, type ChantierLite, type PlanningType, type PlanningEvent } from '../planningUtils';
 import { jourFrancais } from '../lib/dateFormatting';
 import { interventionRemettable } from '../lib/remiseAPlanifier';
 import { RemiseAPlanifier } from './RemiseAPlanifier';
@@ -147,6 +147,40 @@ export const EventModal = ({
       setSaving(false);
     }
   };
+
+  // Intervention d'une affaire annulée (réponse 4 de Nelson du 05-12-2026 : « mettrai annulé sur le planning et la
+  // possibilité de supprimer uniquement » ; précision du même jour : « Supprimer » retire l'événement, journalisé, et
+  // l'intervention reste dans la liste) : ni modification ni remise « à planifier », seulement la suppression, confirmée
+  // par onDelete. Une intervention terminée garde son affectation, sans action (choix par défaut, à confirmer : elle
+  // nomme ses intervenants sur son compte rendu ; le serveur refuse sa suppression).
+  if (event && projectionDAffaireAnnulee(event)) {
+    const jour = jourFrancais(event.dateDebut.slice(0, 10));
+    const terminee = event.intervention?.statut === 'TERMINEE';
+    return (
+      <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+        <div role="dialog" aria-modal="true" aria-labelledby={titreId} className="bg-white rounded-xl shadow-lg w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="flex justify-between items-start mb-4">
+            <h2 id={titreId} className="text-lg font-bold text-primary-dark m-0">Affectation d’une affaire annulée</h2>
+            <button onClick={onClose} className="p-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors" title="Fermer">
+              <X size={16} />
+            </button>
+          </div>
+          <p className="text-sm text-gray-700 m-0">
+            {libelleEvent(event)}{event.intervention?.reference ? ` (${event.intervention.reference})` : ''}, le {jour} : l’affaire de cette intervention est annulée.
+            {terminee
+              ? ' L’intervention étant terminée, son affectation reste au planning, sans action : elle nomme ses intervenants sur son compte rendu.'
+              : ' L’affectation ne se modifie plus. « Supprimer » la retire du planning ; l’intervention reste dans la liste des interventions, où seule son annulation reste possible.'}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-4">
+            <button type="button" onClick={onClose} className="btn bg-white border">Fermer</button>
+            {!terminee && <button type="button" onClick={() => onDelete(event)} className="btn ml-auto flex items-center gap-1.5 bg-red-100 hover:bg-red-200 text-red-700">
+              <Trash2 size={15} /> Supprimer
+            </button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

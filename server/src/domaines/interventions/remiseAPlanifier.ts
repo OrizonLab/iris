@@ -7,6 +7,7 @@ import { decimalToNumber } from '../../commun/montants';
 import { requirePlanningActif } from '../planning/metier';
 import { INSTANTANE_CRENEAU, estConflitTransactionCout, exposerIntervention, getInterventionFilterForUser, journaliserIntervention, retirerCreneauIntervention } from './metier';
 import { interventionDansPerimetre, motifInterventionValide, verrouillerIntervention } from './comptesRendus';
+import { interventionDAffaireAnnulee, refusAffaireAnnulee } from './affaireAnnulee';
 
 // --- Remise « à planifier » d'une intervention planifiée (visite de contrat ou curative) ---
 // Décision de Nelson du 23-10-2026 (nuit), réponse 2 (docs/HISTORIQUE-DECISIONS.md, « Décisions du
@@ -73,6 +74,9 @@ export function enregistrerRemiseAPlanifier(app: Express): void {
           tx.coutInterventionAchat.count({ where: { interventionId: id, archivedAt: null } }),
         ]);
         if (heures > 0 || achats > 0) throw new RefusRemise(refusRemiseSaisies(heures, achats));
+        // Affaire annulée (réponse de Nelson du 05-12-2026, lecture retenue, à corriger par Nelson si besoin) : la remise
+        // la rendrait de nouveau plaçable ; seules son annulation et la suppression de sa projection restent possibles.
+        if (await interventionDAffaireAnnulee(tx, id)) throw new RefusRemise(refusAffaireAnnulee('elle ne se remet plus « à planifier » ; seule son annulation reste possible'));
         // Une intervention planifiée sans créneau (passée « planifiée » depuis sa fiche) n'a rien à libérer.
         await retirerCreneauIntervention(tx, id);
         const apres = await tx.intervention.update({ where: { id }, data: { statut: 'A_PLANIFIER' }, include: INSTANTANE_CRENEAU });

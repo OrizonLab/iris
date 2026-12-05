@@ -66,7 +66,9 @@ export function enregistrerLecturesInterventions(app: Express): void {
   // « Ma journée » : les interventions du périmètre dont la projection au planning couvre le jour, au
   // jour civil de la société calculé ici. Choix par défaut de #253, à confirmer : en cours et à faire
   // triées par créneau, terminées à part, annulées exclues ; pour aujourd'hui seulement, celles restées
-  // ouvertes après leur dernier jour planifié. Une intervention sans projection n'y figure pas.
+  // ouvertes après leur dernier jour planifié. Une intervention sans projection n'y figure pas. Une intervention
+  // d'une affaire annulée n'y figure pas non plus : elle n'y offre plus aucune action, et le planning la signale
+  // (réponse de Nelson du 05-12-2026 ; choix par défaut, à confirmer).
   app.get('/api/interventions/journee', requireAuth, blockCommercial, async (req: AuthRequest, res) => {
     try {
       const fuseauHoraire = (await getCompanySettings()).fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT;
@@ -79,7 +81,7 @@ export function enregistrerLecturesInterventions(app: Express): void {
       }
       // Les jours du planning sont des dates-seules, stockées à minuit UTC.
       const minuit = new Date(`${jour}T00:00:00.000Z`);
-      const filtre = getInterventionFilterForUser(req.user!);
+      const filtre = { AND: [getInterventionFilterForUser(req.user!), { OR: [{ chantierId: null }, { chantier: { is: { statut: { not: 'ANNULE' as const } } } }] }] };
       const [duJour, resteesOuvertes] = await Promise.all([
         prisma.intervention.findMany({
           where: { AND: [filtre, { statut: { not: 'ANNULEE' } }, { planningEvent: { is: { dateDebut: { lte: minuit }, dateFin: { gte: minuit } } } }] },

@@ -28,6 +28,7 @@ import { enregistrerEnvoisCompteRendu } from './envois';
 import { margeDevisIntervention } from './margeDevis';
 import { margeSavHorsContrat, prixVenteHoraireAFiger } from './margeSav';
 import { RefusAffaireSuite, verifierAffaireDeLaSuite } from './affaireSuite';
+import { interventionDAffaireAnnulee, refusAffaireAnnulee } from './affaireAnnulee';
 
 class ChantierInterventionIntrouvable extends Error {}
 // Refus métier relevé sous verrou, dans la transaction : il l'annule et devient un 409.
@@ -47,6 +48,12 @@ export const REFUS_HEURES_INTERVENTION = 'Le nombre d’heures se saisit au quar
 // Instantané du journal SAV d'un changement de statut qui laisse le créneau en place.
 const AVEC_CLIENT = { client: { select: { id: true, raisonSociale: true } } } as const;
 const MOTIF_ANNULATION_INVALIDE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire pour annuler l’intervention.';
+// Intervention d'une affaire annulée (affaireAnnulee.ts) : seule son annulation reste possible.
+const CONSEQUENCE_STATUT_AFFAIRE_ANNULEE: Record<string, string> = {
+  PLANIFIEE: 'elle ne peut plus être planifiée ; seule son annulation reste possible',
+  EN_COURS: 'elle ne peut plus être démarrée ; seule son annulation reste possible',
+  TERMINEE: 'elle ne peut plus être terminée ; seule son annulation reste possible',
+};
 
 export function enregistrerRoutesInterventions(app: Express): void {
   app.post('/api/interventions', requireAuth, blockCommercial, (req: AuthRequest, res, next) => {
@@ -319,6 +326,8 @@ export function enregistrerRoutesInterventions(app: Express): void {
         const existant = await lireParCle(tx);
         if (existant) return { existant };
         if (statut !== 'EN_COURS') throw new RefusIntervention('Un compte rendu s’ajoute pendant que l’intervention est en cours.');
+        // Affaire annulée (précision de Nelson du 05-12-2026 : « Refusés aussi ») ; un renvoi de la même clé relit le compte rendu déjà enregistré.
+        if (await interventionDAffaireAnnulee(tx, intervention.id)) throw new RefusIntervention(refusAffaireAnnulee('aucun compte rendu ne peut plus y être ajouté'));
         const rapport = await tx.interventionRapport.create({ data: { interventionId: intervention.id, auteurId: req.user!.id, contenu, cleEnvoi }, select: RAPPORT_SELECT });
         await journaliserCompteRendu(tx, req, 'INTERVENTION_RAPPORT', rapport.id, intervention.id, { id: rapport.id, contenu: rapport.contenu, auteur: rapport.auteur.name });
         return { rapport };
@@ -342,7 +351,7 @@ export function enregistrerRoutesInterventions(app: Express): void {
   // Attestation électronique : le signataire confirme le texte figé du rapport et le signe au doigt.
   // L'empreinte SHA-256 couvre le texte, le signataire et le tracé ; le compte qui enregistre est
   // conservé. Elle reste possible après la clôture (choix par défaut, #253), jamais sur une
-  // intervention annulée.
+  // intervention annulée ni sur une intervention d'une affaire annulée (affaireAnnulee.ts).
   app.post('/api/interventions/rapports/:rapportId/signature', requireAuth, blockCommercial, async (req: AuthRequest, res) => {
     try {
       const signataire = typeof req.body?.signataire === 'string' ? req.body.signataire.trim() : '';
@@ -358,6 +367,8 @@ export function enregistrerRoutesInterventions(app: Express): void {
         if (statut === 'ANNULEE') throw new RefusIntervention('La signature est impossible sur une intervention annulée.');
         const actuel = await tx.interventionRapport.findUniqueOrThrow({ where: { id: rapport.id }, select: { id: true, contenu: true, signature: { select: { id: true } } } });
         if (actuel.signature) throw new RefusIntervention('Ce compte rendu est déjà signé.');
+        // Affaire annulée (précision de Nelson du 05-12-2026 : « Refusés aussi »).
+        if (await interventionDAffaireAnnulee(tx, rapport.interventionId)) throw new RefusIntervention(refusAffaireAnnulee('aucun compte rendu ne peut plus y être signé'));
         const empreinte = empreinteSignature(actuel, signataire, trace);
         const cree = await tx.interventionSignature.create({ data: { rapportId: actuel.id, signataire, trace, enregistreParId: req.user!.id, empreinte }, select: SIGNATURE_SELECT });
         await journaliserCompteRendu(tx, req, 'INTERVENTION_SIGNATURE', cree.id, rapport.interventionId, { id: cree.id, rapportId: actuel.id, signataire, empreinte, enregistrePar: cree.enregistrePar.name });
@@ -381,7 +392,8 @@ export function enregistrerRoutesInterventions(app: Express): void {
   // au journal, pour tous les comptes (décisions de Nelson des 19 et 20-10-2026). La transition et
   // cette règle se vérifient sous le verrou exclusif de l'intervention. Annuler exige un motif et retire
   // le créneau du planning (décisions de Nelson du 24-10-2026 : « Oui un motif pour une annulation depuis
-  // sa fiche », « Retirer du planning »).
+  // sa fiche », « Retirer du planning »). Une intervention d'une affaire annulée ne peut plus que s'annuler
+  // (réponses de Nelson du 05-12-2026, affaireAnnulee.ts).
   app.patch('/api/interventions/:id/statut', requireAuth, blockCommercial, async (req: AuthRequest, res) => {
     try {
       const statut = String(req.body?.statut || '');
@@ -423,6 +435,8 @@ export function enregistrerRoutesInterventions(app: Express): void {
         const statutActuel = await verrouillerIntervention(tx, intervention.id, 'FOR UPDATE');
         if (!await interventionDansPerimetre(tx, intervention.id, req.user!)) throw new InterventionHorsPerimetre();
         if (!statutActuel || !transitions[statutActuel]?.includes(statut)) throw new RefusIntervention(`Transition impossible : ${statutActuel} vers ${statut}.`);
+        // Affaire annulée (réponse de Nelson du 05-12-2026) : ni planifiée, ni en cours, ni terminée ; l'annulation reste permise.
+        if (!annulation && await interventionDAffaireAnnulee(tx, intervention.id)) throw new RefusIntervention(refusAffaireAnnulee(CONSEQUENCE_STATUT_AFFAIRE_ANNULEE[statut]));
         if (statut === 'TERMINEE') {
           const rapports = await tx.interventionRapport.findMany({ where: { interventionId: intervention.id }, select: { signature: { select: { id: true } } } });
           if (!rapports.length) throw new RefusIntervention('Un compte rendu est obligatoire pour terminer l’intervention.');
@@ -468,12 +482,13 @@ export function enregistrerRoutesInterventions(app: Express): void {
             { AND: [
               { statut: { in: ['A_PLANIFIER', 'PLANIFIEE'] }, planningEvent: { is: null } },
               { OR: [{ contratMaintenanceId: null }, { contratMaintenance: { is: { statut: 'ACTIF' } } }] },
-              // Une intervention d'une affaire annulée ne se place plus (décision du 04-12-2026) : elle quitte la file
-              // (choix d'affichage déclaré). Une intervention terminée « à suivre » y reste : la suite dit son refus.
-              { OR: [{ chantierId: null }, { chantier: { is: { statut: { not: 'ANNULE' } } } }] },
             ] },
             { statut: 'TERMINEE', aSuivre: true },
           ] },
+          // Une intervention d'une affaire annulée ne se place plus (décision du 04-12-2026) : elle quitte la file
+          // (choix d'affichage déclaré). Terminée « à suivre », elle la quitte aussi : sa suite est refusée (#770, N3 ;
+          // réponse de Nelson du 05-12-2026, affaireAnnulee.ts).
+          { OR: [{ chantierId: null }, { chantier: { is: { statut: { not: 'ANNULE' } } } }] },
           getInterventionFilterForUser(req.user!),
         ] },
         select: { id: true, reference: true, titre: true, statut: true, aSuivre: true, echeanceContrat: true, dateSouhaitee: true, priorite: true,

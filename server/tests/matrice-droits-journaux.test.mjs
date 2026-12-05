@@ -633,6 +633,12 @@ if (!TEST_DATABASE_URL) {
       }
       // L'assistante technique remet à planifier une curative hors de toute relation (SAV de toute la société, lot AT-1).
       for (const compte of [SA, 'AD', 'DIR', 'AT']) ajouter(compte, 'POST /api/interventions/:id/remise-a-planifier', 'curative-sans-chantier-branche', 'défaut, corps motif', () => ({ motif: motif('remise à planifier') }));
+      // Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026, « la possibilité de supprimer
+      // uniquement » ; précision du même jour : « la suppression est journalisée ») : la suppression de la projection d'une
+      // intervention d'une affaire annulée s'écrit au journal SAV de l'intervention (RETRAIT_PLANNING), au nom de son auteur ;
+      // l'assistante technique, hors de toute relation (SAV de toute la société, lot AT-1). Couple qui journalise : test de
+      // couverture.
+      for (const compte of [SA, 'AD', 'DIR', 'AT']) ajouter(compte, 'DELETE /api/planning/events/:id', 'projection-intervention-affaire-annulee', 'défaut', corpsVide);
 
       // Coûts SAV (montants relus en base, §2.4) : matériel de l'encadrement, heures du technicien affecté.
       const cout = (nom) => cibleDe('cout-sav', nom).ids;

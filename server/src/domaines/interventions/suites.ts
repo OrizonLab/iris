@@ -14,6 +14,7 @@ import {
   journaliserIntervention, lireDetailsIntervention,
 } from './metier';
 import { interventionDansPerimetre, verrouillerIntervention } from './comptesRendus';
+import { interventionDAffaireAnnulee, refusAffaireAnnulee } from './affaireAnnulee';
 
 // --- Intervention de suivi liée, première PR : « À suivre » et la suite liée, sans montants ---
 // Décisions de Nelson du 24-10-2026 (docs/HISTORIQUE-DECISIONS.md, « Décisions du 24-10-2026 sur la
@@ -97,6 +98,9 @@ export function enregistrerSuites(app: Express): void {
         if (!statut || !await interventionDansPerimetre(tx, id, req.user!)) throw new InterventionHorsPerimetre();
         const avant = await tx.intervention.findUniqueOrThrow({ where: { id }, include: INSTANTANE_MARQUE });
         if (avant.statut !== 'TERMINEE') throw new RefusSuivi('Seule une intervention terminée porte la marque « à suivre ».');
+        // Affaire annulée (réponse de Nelson du 05-12-2026, lecture retenue, à corriger par Nelson si besoin) : sa suite est
+        // refusée, et la marque ne change plus, ni posée ni retirée.
+        if (await interventionDAffaireAnnulee(tx, id)) throw new RefusSuivi(refusAffaireAnnulee('sa marque « à suivre » ne change plus'));
         // Un enregistrement à l'identique ne change rien et n'écrit rien au journal.
         if (avant.aSuivre === aSuivre) return avant;
         const apres = await tx.intervention.update({ where: { id }, data: { aSuivre }, include: INSTANTANE_MARQUE });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adresseIntervention, joursPlanifies, libelleCreneau, lienTelephone, nomContact } from '../src/lib/intervention.ts';
+import { actionsDeStatut, adresseIntervention, interventionDAffaireAnnulee, joursPlanifies, libelleCreneau, lienTelephone, nomContact, noteAffaireAnnulee } from '../src/lib/intervention.ts';
 
 // Coordonnées d'une intervention (lot pilote 3b-4) : adresse du site, à défaut celle de l'affaire.
 test('l’adresse affichée est celle du site, à défaut celle de l’affaire', () => {
@@ -43,4 +43,44 @@ test('créneau et jours planifiés se lisent en dates-seules, sans fuseau', () =
   // Sous TZ=Pacific/Gambier (UTC-9), une lecture locale afficherait le 19.
   assert.equal(joursPlanifies(planif), 'mar. 20-10-2026');
   assert.equal(joursPlanifies({ ...planif, dateFin: '2026-10-22T00:00:00.000Z' }), 'du 20-10-2026 au 22-10-2026');
+});
+
+// Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026 et précisions du même jour ; cadrage v2,
+// section « Écrans ») : l'intervention dont l'affaire est annulée porte la mention « Affaire annulée » et sa note ; seule son
+// annulation reste offerte (sauf terminée, aucune action) ; le serveur refuse le reste (409).
+test('interventionDAffaireAnnulee : seule une affaire au statut ANNULE la désigne', () => {
+  assert.equal(interventionDAffaireAnnulee({ chantier: { statut: 'ANNULE' } }), true);
+  // Lectures écartées : un chantier clôturé ou en cours, et une intervention sans affaire, ne sont pas « annulés ».
+  assert.equal(interventionDAffaireAnnulee({ chantier: { statut: 'TERMINE' } }), false);
+  assert.equal(interventionDAffaireAnnulee({ chantier: { statut: 'EN_COURS' } }), false);
+  assert.equal(interventionDAffaireAnnulee({ chantier: { statut: null } }), false);
+  assert.equal(interventionDAffaireAnnulee({ chantier: null }), false);
+  assert.equal(interventionDAffaireAnnulee({}), false);
+});
+
+test('actionsDeStatut : pour une intervention d’une affaire annulée, la seule annulation ; sinon, les actions inchangées', () => {
+  const planifier = { statut: 'PLANIFIEE', libelle: 'Planifier' };
+  const demarrer = { statut: 'EN_COURS', libelle: 'Démarrer' };
+  const terminer = { statut: 'TERMINEE', libelle: 'Terminer' };
+  const annuler = { statut: 'ANNULEE', libelle: 'Annuler' };
+  // Ni « Planifier », ni « Démarrer », ni « Terminer » : « Annuler » seul.
+  assert.deepEqual(actionsDeStatut([planifier, annuler], true), [annuler]);
+  assert.deepEqual(actionsDeStatut([demarrer, annuler], true), [annuler]);
+  assert.deepEqual(actionsDeStatut([terminer, annuler], true), [annuler]);
+  // Le technicien n'annule pas : ses seules actions (démarrer, terminer) disparaissent toutes.
+  assert.deepEqual(actionsDeStatut([demarrer], true), []);
+  // Terminée : aucune transition, donc aucune action.
+  assert.deepEqual(actionsDeStatut([], true), []);
+  // Affaire non annulée : toutes les actions, dans leur ordre.
+  assert.deepEqual(actionsDeStatut([planifier, annuler], false), [planifier, annuler]);
+  assert.deepEqual(actionsDeStatut([terminer, annuler], false), [terminer, annuler]);
+});
+
+test('noteAffaireAnnulee : la note dit ce qui reste possible, l’annulation pour une intervention ouverte, rien pour une intervention terminée', () => {
+  const ouverte = 'L’affaire de cette intervention est annulée : elle ne se planifie, ne se démarre ni ne se termine plus, et ne reçoit plus ni compte rendu, ni signature, ni heures, ni matériel. Seule son annulation reste possible.';
+  const terminee = 'L’affaire de cette intervention est annulée : elle ne reçoit plus ni compte rendu, ni signature, ni heures, ni matériel, ni marque « à suivre », ni envoi.';
+  for (const statut of ['A_PLANIFIER', 'PLANIFIEE', 'EN_COURS']) assert.equal(noteAffaireAnnulee(statut), ouverte, statut);
+  assert.equal(noteAffaireAnnulee('TERMINEE'), terminee);
+  // Une intervention terminée ne s'annule plus : sa note ne propose pas l'annulation.
+  assert.equal(noteAffaireAnnulee('TERMINEE').includes('annulation'), false);
 });

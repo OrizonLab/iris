@@ -12,7 +12,9 @@ import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, ajouterJoursCivils } f
 import { journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
 import { booleenStrict } from '../../commun/validation';
 import { getCompanySettings } from '../administration/metier';
-import { getInterventionFilterForUser, synchroniserAffectationsIntervention } from '../interventions/metier';
+import { getInterventionFilterForUser, synchroniserAffectationsIntervention, INSTANTANE_CRENEAU, journaliserIntervention, retirerCreneauIntervention } from '../interventions/metier';
+import { interventionDansPerimetre, verrouillerIntervention } from '../interventions/comptesRendus';
+import { interventionDAffaireAnnulee, refusAffaireAnnulee } from '../interventions/affaireAnnulee';
 import { requirePlanningActif, parsePlanningJour, parsePlanningCouleur, PLANNING_EVENT_INCLUDE, validatePlanningEvent, affaireAnnulee, REFUS_INTERVENTION_AFFAIRE_ANNULEE } from './metier';
 
 // --- Partage public du planning (lien type "OneDrive", sans authentification) ---
@@ -86,7 +88,9 @@ export function enregistrerRoutesPlanning(app: Express): void {
         where: { dateDebut: { lte: end }, dateFin: { gte: start }, OR: [
           { interventionId: null }, { intervention: { is: getInterventionFilterForUser(req.user!) } },
         ], AND: chargeDe },
-        include: { ...PLANNING_EVENT_INCLUDE, intervention: { select: { reference: true, statut: true, contratMaintenanceId: true, aSuivre: true } } },
+        // Le statut de l'affaire de l'intervention fait signaler « Affaire annulée » sa projection, dont seule la
+        // suppression reste offerte (réponse de Nelson du 05-12-2026, interventions/affaireAnnulee.ts).
+        include: { ...PLANNING_EVENT_INCLUDE, intervention: { select: { reference: true, statut: true, contratMaintenanceId: true, aSuivre: true, chantier: { select: { statut: true } } } } },
         orderBy: [{ dateDebut: 'asc' }, { createdAt: 'asc' }],
       });
       res.json(events);
@@ -181,14 +185,41 @@ export function enregistrerRoutesPlanning(app: Express): void {
     }
   });
 
+  // La projection d'une intervention SAV ne se supprime pas : on modifie ou on annule le dossier. Seule exception, la
+  // projection d'une intervention d'une affaire annulée (réponse de Nelson du 05-12-2026 : « la possibilité de supprimer
+  // uniquement » ; précision du même jour, « Retire l'événement », option décrite ainsi (texte de l'option, écrit par
+  // Claude Code) : « L'événement disparaît du planning et la suppression est journalisée ; l'intervention elle-même reste
+  // dans la liste ») : sous le verrou exclusif de l'intervention, son
+  // périmètre et son affaire relus, l'événement et les affectations SAV sont retirés comme à l'annulation et à la remise
+  // (retirerCreneauIntervention), et le journal SAV garde le créneau retiré dans l'« avant ». Le statut ne change pas
+  // (lecture retenue, à corriger par Nelson si besoin) : seule son annulation reste possible.
   app.delete('/api/planning/events/:id', requireAuth, blockCommercialEtAssimiles, blockTechnicien, requirePlanningActif, async (req: AuthRequest, res) => {
     try {
       const existing = await prisma.planningEvent.findUnique({ where: { id: paramId(req) } });
       if (!existing) return res.status(404).json({ error: 'Affectation introuvable.' });
       if (existing.interventionId) {
-        const autorisee = await prisma.intervention.findFirst({ where: { id: existing.interventionId, ...getInterventionFilterForUser(req.user!) }, select: { id: true } });
+        const interventionId = existing.interventionId;
+        const autorisee = await prisma.intervention.findFirst({ where: { id: interventionId, ...getInterventionFilterForUser(req.user!) }, select: { id: true } });
         if (!autorisee) return res.status(404).json({ error: 'Affectation introuvable.' });
-        return res.status(409).json({ error: 'Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV.' });
+        const retrait = await transactionVerifiee(async (tx) => {
+          const statut = await verrouillerIntervention(tx, interventionId, 'FOR UPDATE');
+          if (!statut || !await interventionDansPerimetre(tx, interventionId, req.user!)) return 'INTROUVABLE' as const;
+          const avant = await tx.intervention.findUniqueOrThrow({ where: { id: interventionId }, include: INSTANTANE_CRENEAU });
+          if (avant.planningEvent?.id !== existing.id) return 'INTROUVABLE' as const;
+          if (!await interventionDAffaireAnnulee(tx, interventionId)) return 'LIEE' as const;
+          // Intervention terminée (C-C du contrôle de cohérence ; choix par défaut, le plus restrictif, à confirmer) : ses
+          // affectations restent, car elles nomment ses intervenants sur son compte rendu, peut-être déjà envoyé au client,
+          // et gardent son dossier au technicien. Rien ne modifie au planning une intervention terminée.
+          if (statut === 'TERMINEE') return 'TERMINEE' as const;
+          await retirerCreneauIntervention(tx, interventionId);
+          const apres = await tx.intervention.findUniqueOrThrow({ where: { id: interventionId }, include: INSTANTANE_CRENEAU });
+          await journaliserIntervention(tx, req, 'RETRAIT_PLANNING', apres, avant, 'Événement retiré du planning : affaire annulée');
+          return 'RETIRE' as const;
+        });
+        if (retrait === 'INTROUVABLE') return res.status(404).json({ error: 'Affectation introuvable.' });
+        if (retrait === 'LIEE') return res.status(409).json({ error: 'Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV.' });
+        if (retrait === 'TERMINEE') return res.status(409).json({ error: refusAffaireAnnulee('l’affectation d’une intervention terminée reste au planning') });
+        return res.json({ success: true });
       }
       await prisma.planningEvent.delete({ where: { id: existing.id } });
       res.json({ success: true });

@@ -111,6 +111,13 @@ export const FAMILLES = {
       // journal SAV, lisible de RESP par la règle D2), pour que le changement de droit se lise au diff des références.
       C('curative-creee-ct-branche', 'à planifier, sans chantier ni contrat, créée par CT-BRANCHE (conducteur de la branche de RESP), matériel saisi par l’administration', { RESP: 'créateur dans sa branche, sans chantier (#167)' }),
       C('intervention-chantier-ct', 'planifiée, chantier chantier-ct, affectée à la fiche libre, projection du lendemain', { CT: 'titulaire du chantier lié' }),
+      // Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026 et précisions du même jour ; T du
+      // contrôle de cohérence) : deux interventions ajoutées à chantier-annule pendant qu'il était en cours, puis laissées
+      // dans leur état par l'annulation de son devis (lot 4). La planifiée montre le refus du démarrage et de la remise
+      // « à planifier » ; l'en cours, celui de la clôture, du compte rendu, de l'envoi et des coûts ; l'annulation reste
+      // permise. Le titulaire du chantier annulé n'y a plus de périmètre (getInterventionFilterForUser).
+      C('intervention-affaire-annulee', 'planifiée, ajoutée à chantier-annule avant l’annulation de son devis, affectée à TECH, projection du jour', { TECH: 'affecté', CT: 'titulaire du chantier lié, annulé (hors périmètre)' }),
+      C('intervention-affaire-annulee-en-cours', 'en cours, ajoutée à chantier-annule avant l’annulation de son devis, affectée à TECH, projection du jour, heures du technicien, matériel, compte rendu non signé', { TECH: 'affecté, auteur du compte rendu', CT: 'titulaire du chantier lié, annulé (hors périmètre)' }),
       C('intervention-terminee-signee', 'terminée, chantier chantier-ct, affectée à TECH, compte rendu signé', { TECH: 'affecté', CT: 'titulaire du chantier lié' }),
       C('intervention-terminee-motif', 'terminée sans signature (motif « client absent »), sans chantier, affectée à TECH', { TECH: 'affecté', RESP: 'affectée à un membre de sa branche, sans chantier (hors périmètre)' }),
       C('intervention-annulee', 'annulée (motif), sans chantier, affectée à TECH avant l’annulation', { TECH: 'affecté avant l’annulation (affectation retirée)' }),
@@ -125,6 +132,7 @@ export const FAMILLES = {
       C('rapport-non-signe', 'compte rendu non signé de intervention-affectee-tech', { TECH: 'auteur, affecté', RESP: 'chantier lié dans sa branche' }),
       C('rapport-signe', 'compte rendu signé de intervention-terminee-signee', { TECH: 'affecté', CT: 'titulaire du chantier lié' }),
       C('rapport-cloture-motif', 'compte rendu de intervention-terminee-motif (clôture avec motif)', { TECH: 'affecté' }),
+      C('rapport-affaire-annulee', 'compte rendu non signé de intervention-affaire-annulee-en-cours (affaire annulée)', { TECH: 'auteur, affecté', CT: 'titulaire du chantier lié, annulé (hors périmètre)' }),
       C(INEXISTANT, 'identifiant absent'),
     ],
   },
@@ -245,6 +253,9 @@ export const FAMILLES = {
       C('affectation-evenement', 'événement libre (type type-planning), fiche libre'),
       C('affectation-chantier-ct', 'affectation de chantier-ct, fiche libre', { CT: 'titulaire du chantier' }),
       C('projection-intervention-chantier-ct', 'projection au planning de intervention-chantier-ct', { CT: 'titulaire du chantier lié' }),
+      // Seule projection SAV dont la suppression est permise (lot « Intervention d'une affaire annulée ») : elle retire
+      // l'événement et les affectations, et s'écrit au journal SAV.
+      C('projection-intervention-affaire-annulee', 'projection au planning de intervention-affaire-annulee (affaire annulée)', { TECH: 'affecté', CT: 'titulaire du chantier lié, annulé (hors périmètre)' }),
       C(INEXISTANT, 'identifiant absent'),
     ],
   },
@@ -294,6 +305,10 @@ export const FAMILLES = {
       // affecté (interventions/routes.ts) ; la cible porte son type de coût, qui remplace la valeur fixe.
       C('materiel-intervention-chantier-ct', 'matériel de intervention-chantier-ct (type achats)', { CT: 'titulaire du chantier lié' }),
       C('materiel-intervention-affectee', 'matériel de intervention-affectee-tech (type achats)', { TECH: 'affecté', RESP: 'chantier lié dans sa branche' }),
+      // Coûts saisis avant l'annulation de l'affaire : leur correction, leur archivage et leur restauration sont refusés
+      // (lot « Intervention d'une affaire annulée », règle 4 du cadrage : coût SAV figé).
+      C('heures-tech-intervention-affaire-annulee', 'heures de TECH sur intervention-affaire-annulee-en-cours (affaire annulée)', { TECH: 'auteur, affecté', CT: 'titulaire du chantier lié, annulé (hors périmètre)' }),
+      C('materiel-intervention-affaire-annulee', 'matériel de intervention-affaire-annulee-en-cours (type achats, affaire annulée)', { TECH: 'affecté', CT: 'titulaire du chantier lié, annulé (hors périmètre)' }),
       C(INEXISTANT, 'intervention-affectee-tech et coût absent', { TECH: 'affecté' }),
     ],
   },
@@ -472,10 +487,8 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   await api(SA, 'DELETE', `/api/heures/${heureArchivee.id}`, { motifArchivage: 'TEST archivage pour la matrice' });
   fixer('heure', 'heure-archivee-chantier-ct', { id: heureArchivee.id });
 
-  // Statuts des chantiers : terminé (clôture par l'administration), annulé (avec son devis, motif obligatoire ;
-  // refusée si le chantier porte des heures ou des achats : il n'en porte aucun).
+  // Statuts des chantiers : terminé (clôture par l'administration) ; annulé plus bas, après l'ajout de ses interventions.
   await api(SA, 'PATCH', `/api/chantiers/${chantiers['chantier-termine']}/statut`, { statut: 'TERMINE' });
-  await api(SA, 'POST', `/api/devis/${devisDuChantier['chantier-annule'].id}/annulation`, { motif: 'TEST annulation pour la matrice' });
 
   // Interventions. Placement au planning : projection et affectation de la fiche (PUT …/planning).
   const creerIntervention = (titre, extra = {}, compte = SA) => api(compte, 'POST', '/api/interventions', { clientId: clientActif.id, titre, ...extra }, 201);
@@ -529,6 +542,21 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
 
   const autre = await creerIntervention('TEST Intervention hors de tout périmètre');
 
+  // Interventions d'une affaire annulée (lot « Intervention d'une affaire annulée ») : ajoutées à chantier-annule pendant
+  // qu'il est en cours, affectées à TECH et placées aujourd'hui ; l'en cours reçoit les heures du technicien, le matériel
+  // de l'administration et un compte rendu. Puis chantier-annule est annulé avec son devis (motif obligatoire ; refusée si
+  // le chantier porte des heures ou des achats : il n'en porte aucun ; les coûts d'une intervention ajoutée ensuite au
+  // chantier, hors de sa marge, ne la bloquent pas), ce qui les laisse dans leur état (lot 4).
+  const affaireAnnulee = await creerIntervention('TEST Intervention planifiée d’une affaire annulée', { chantierId: chantiers['chantier-annule'] });
+  const projectionAffaireAnnulee = await placer(affaireAnnulee.id, aujourdhui, ficheTech.id);
+  const affaireAnnuleeEnCours = await creerIntervention('TEST Intervention en cours d’une affaire annulée', { chantierId: chantiers['chantier-annule'] });
+  await placer(affaireAnnuleeEnCours.id, aujourdhui, ficheTech.id);
+  await demarrer(affaireAnnuleeEnCours.id);
+  const heuresAffaireAnnulee = await api('TECH', 'POST', `/api/interventions/${affaireAnnuleeEnCours.id}/couts/heures`, { date: aujourdhui, nbrHeures: 1.25 }, 201);
+  const materielAffaireAnnulee = await api(SA, 'POST', `/api/interventions/${affaireAnnuleeEnCours.id}/couts/achats`, { date: aujourdhui, montantHT: 15, description: 'TEST Matériel SAV d’une affaire annulée', fournisseurId: fournisseur.id }, 201);
+  const rapportAffaireAnnulee = await compteRendu(affaireAnnuleeEnCours.id, 'TEST Compte rendu d’une affaire annulée.', 'TECH');
+  await api(SA, 'POST', `/api/devis/${devisDuChantier['chantier-annule'].id}/annulation`, { motif: 'TEST annulation pour la matrice' });
+
   // Contrat et sa visite.
   const contrat = await api(SA, 'POST', '/api/contrats-maintenance', { clientId: clientActif.id, titre: 'TEST Contrat matrice', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: ilYADeuxMois }, 201);
   const visite = await api(SA, 'POST', `/api/contrats-maintenance/${contrat.id}/generer-intervention`, {}, 201);
@@ -561,7 +589,11 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
     ['curative-creee-ct-branche', creeeCtBranche],
     ['intervention-chantier-ct', chantierCt], ['intervention-terminee-signee', termineeSignee], ['intervention-terminee-motif', termineeMotif],
     ['intervention-annulee', annulee], ['intervention-autre', autre], ['visite-contrat', visite],
+    ['intervention-affaire-annulee', affaireAnnulee], ['intervention-affaire-annulee-en-cours', affaireAnnuleeEnCours],
   ]) fixer('intervention', nom, { id: intervention.id });
+  fixer('compte-rendu', 'rapport-affaire-annulee', { id: rapportAffaireAnnulee.id });
+  fixer('cout-sav', 'heures-tech-intervention-affaire-annulee', { id: affaireAnnuleeEnCours.id, coutId: heuresAffaireAnnulee.id });
+  fixer('cout-sav', 'materiel-intervention-affaire-annulee', { id: affaireAnnuleeEnCours.id, coutId: materielAffaireAnnulee.id, type: 'achats' });
   fixer('compte-rendu', 'rapport-non-signe', { id: rapportNonSigne.id });
   fixer('compte-rendu', 'rapport-signe', { id: rapportSigne.id });
   fixer('compte-rendu', 'rapport-cloture-motif', { id: rapportMotif.id });
@@ -579,6 +611,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('affectation', 'affectation-evenement', { id: evenement.id });
   fixer('affectation', 'affectation-chantier-ct', { id: affectationChantier.id });
   fixer('affectation', 'projection-intervention-chantier-ct', { id: projectionId });
+  fixer('affectation', 'projection-intervention-affaire-annulee', { id: projectionAffaireAnnulee?.id ?? (await prisma.planningEvent.findFirstOrThrow({ where: { interventionId: affaireAnnulee.id }, select: { id: true } })).id });
   // Lien public du planning, publié (table à part du cadrage §2.1).
   const partage = await api(SA, 'POST', '/api/planning/share', {});
 
@@ -689,12 +722,28 @@ async function verifierFaits({ prisma, comptes, donnees, ids, intervenants }) {
     'intervention-terminee-motif': ['TERMINEE', null, [intervenants.ficheTech]],
     'intervention-annulee': ['ANNULEE', null, []],
     'intervention-autre': ['A_PLANIFIER', null, []],
+    'intervention-affaire-annulee': ['PLANIFIEE', ids('chantier', 'chantier-annule').id, [intervenants.ficheTech]],
+    'intervention-affaire-annulee-en-cours': ['EN_COURS', ids('chantier', 'chantier-annule').id, [intervenants.ficheTech]],
   };
   for (const [nom, [statut, chantierId, affectes]] of Object.entries(faitsIntervention)) {
     const lue = await intervention(nom);
     assert.deepEqual({ statut: lue.statut, chantierId: lue.chantierId, affectes: lue.affectations.map((a) => a.intervenantId).sort() }, { statut, chantierId, affectes: [...affectes].sort() }, `faits de ${nom}`);
   }
   assert.equal((await intervention('intervention-creee-ct')).createdById, comptes.CT.id, 'intervention-creee-ct créée par CT');
+  // Lot « Intervention d'une affaire annulée » : la projection, le compte rendu non signé et les coûts vivants des deux
+  // interventions de chantier-annule (annulé, vérifié plus haut), créées par l'administration (CT n'en est ni créateur
+  // ni affecté : son seul lien, le titulaire du chantier, ne vaut plus une fois l'affaire annulée).
+  for (const nom of ['intervention-affaire-annulee', 'intervention-affaire-annulee-en-cours']) {
+    assert.equal((await intervention(nom)).createdById, comptes.SA.id, `${nom} créée par l’administration`);
+  }
+  assert.equal((await prisma.planningEvent.findUniqueOrThrow({ where: { id: ids('affectation', 'projection-intervention-affaire-annulee').id }, select: { interventionId: true } })).interventionId, ids('intervention', 'intervention-affaire-annulee').id, 'projection de intervention-affaire-annulee');
+  const rapportAnnulee = await prisma.interventionRapport.findUniqueOrThrow({ where: { id: ids('compte-rendu', 'rapport-affaire-annulee').id }, select: { interventionId: true, signature: { select: { id: true } } } });
+  assert.deepEqual([rapportAnnulee.interventionId, rapportAnnulee.signature], [ids('intervention', 'intervention-affaire-annulee-en-cours').id, null], 'rapport-affaire-annulee non signé, de l’intervention en cours');
+  const enCoursAnnulee = ids('intervention', 'intervention-affaire-annulee-en-cours').id;
+  assert.deepEqual([
+    await prisma.coutInterventionHeure.count({ where: { id: ids('cout-sav', 'heures-tech-intervention-affaire-annulee').coutId, interventionId: enCoursAnnulee, archivedAt: null } }),
+    await prisma.coutInterventionAchat.count({ where: { id: ids('cout-sav', 'materiel-intervention-affaire-annulee').coutId, interventionId: enCoursAnnulee, archivedAt: null } }),
+  ], [1, 1], 'coûts vivants de intervention-affaire-annulee-en-cours');
   // #167 (T1) : créée par CT-BRANCHE, conducteur de la branche de RESP, sans contrat (le chantier nul est vérifié ci-dessus),
   // avec un seul achat de matériel non archivé.
   const creeeBranche = await intervention('curative-creee-ct-branche');
