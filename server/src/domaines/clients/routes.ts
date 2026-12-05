@@ -10,9 +10,15 @@ import type { ApiRequest } from '../../http/cles-api';
 import { paramId } from '../../http/requete';
 import { routeMixte } from '../../http/routes-mixtes';
 import { requireGestionClients } from '../../http/gardes';
-import { ClientSaisieError, MESSAGE_SANS_SIRET_AVEC_SIREN, clientPayload, contactPayload, sitePayload, verifierSansSiret } from './metier';
+import {
+  ClientSaisieError, type IdentiteFiscaleClient, changementIdentiteFiscale, clientPayload, contactPayload, etatFinalIdentite,
+  messageContrainteClient, sitePayload, toucheEtatFinalIdentite, verifierIdentiteFiscaleClient,
+} from './metier';
 import { listerEquipementsClient, creerEquipementClient, archiverEquipementClient } from './equipements';
-import { REFUS_CLE_ACTIVATION_CLIENT, REFUS_CREATION_CLIENT_DESACTIVE, estCleIntegration, journaliserActivationClient } from './journal';
+import {
+  REFUS_CLE_ACTIVATION_CLIENT, REFUS_CREATION_CLIENT_DESACTIVE, RefusCleIdentiteFiscale, estCleIntegration, journaliserActivationClient,
+  journaliserIdentiteFiscaleClient,
+} from './journal';
 
 // --- Référentiel Clients natif Iris ---
 // Les handlers sont écrits UNE fois puis montés sur deux portes d'entrée (cf. routeMixte
@@ -33,8 +39,11 @@ function clientApiError(res: express.Response, error: unknown) {
     return res.status(404).json({ error: 'Enregistrement introuvable.' });
   }
   if (error instanceof ClientSaisieError) return res.status(400).json({ error: error.message });
-  // Filet de la contrainte de la base, si une écriture concurrente passait le contrôle de l'API.
-  if (error instanceof Error && error.message.includes('Client_sansSiret_siren_check')) return res.status(400).json({ error: MESSAGE_SANS_SIRET_AVEC_SIREN });
+  if (error instanceof RefusCleIdentiteFiscale) return res.status(403).json({ error: error.message });
+  // Filet des contraintes de la base (identité fiscale du client, code pays d'un site), si une écriture passait le
+  // contrôle de l'API : le refus garde un message clair.
+  const contrainte = error instanceof Error ? messageContrainteClient(error.message) : null;
+  if (contrainte) return res.status(400).json({ error: contrainte });
   const message = error instanceof Error ? error.message : 'Erreur client.';
   const saisie = message.startsWith('Champ client invalide') || message.includes('obligatoire') || message.includes('SIREN');
   return res.status(saisie ? 400 : 500).json({ error: saisie ? message : 'Erreur client.' });
@@ -107,13 +116,17 @@ const modifierClient: express.RequestHandler = async (req, res) => {
     const data = clientPayload(body);
     const id = paramId(req);
     const client = await transactionVerifiee(async tx => {
-      // Fiche verrouillée : la case « pas de SIRET » et le SIREN se contrôlent sur l'état final,
-      // requête et fiche réunies, sans qu'une modification concurrente s'intercale ; `actif` est relu sous ce
-      // même verrou pour le journal des clients.
-      const [actuel] = await tx.$queryRaw<Array<{ siren: string | null; sansSiret: boolean; actif: boolean }>>`SELECT "siren", "sansSiret", "actif" FROM "Client" WHERE "id" = ${id} FOR UPDATE`;
+      // Fiche verrouillée : l'identité fiscale (type, SIREN, SIRET, adresse électronique de facturation) se contrôle sur
+      // l'état final, requête et fiche réunies, sans qu'une modification concurrente s'intercale ; l'identité et `actif`
+      // sont relus sous ce même verrou pour le journal des clients.
+      const [actuel] = await tx.$queryRaw<Array<IdentiteFiscaleClient & { actif: boolean }>>`SELECT "typeClient", "siren", "siret", "tvaIntra", "adresseFacturationElectronique", "actif" FROM "Client" WHERE "id" = ${id} FOR UPDATE`;
       if (!actuel) return null;
-      verifierSansSiret((data.sansSiret as boolean | undefined) ?? actuel.sansSiret, 'siren' in data ? (data.siren as string | null) : actuel.siren);
+      // Une clé d'intégration ne change pas l'identité fiscale (./journal) ; un renvoi des mêmes valeurs ne la change pas.
+      const changement = changementIdentiteFiscale(data, actuel);
+      if (changement && estCleIntegration(req)) throw new RefusCleIdentiteFiscale();
+      if (toucheEtatFinalIdentite(data)) verifierIdentiteFiscaleClient(etatFinalIdentite(data, actuel));
       const maj = await tx.client.update({ where: { id }, data: data as never, include: clientDetailInclude });
+      if (changement) await journaliserIdentiteFiscaleClient(tx, req as AuthRequest, id, changement.avant, changement.apres);
       if (typeof data.actif === 'boolean' && data.actif !== actuel.actif) await journaliserActivationClient(tx, req as AuthRequest, id, data.actif);
       return maj;
     });
@@ -232,12 +245,18 @@ const modifierSite: express.RequestHandler = async (req, res) => {
     const data = sitePayload((req.body ?? {}) as Record<string, unknown>);
     const site = await transactionVerifiee(async tx => {
       await verrouillerClient(tx, clientId);
-      // Existence vérifiée avant de retirer les drapeaux aux autres sites (même filtre par client).
-      if (!await tx.clientSite.findFirst({ where: { id, clientId }, select: { id: true } })) return null;
+      // Existence vérifiée avant de retirer les drapeaux aux autres sites (même filtre par client) ; le code pays est relu
+      // sous le verrou du client pour le journal des clients.
+      const actuel = await tx.clientSite.findFirst({ where: { id, clientId }, select: { codePays: true } });
+      if (!actuel) return null;
+      // Le code pays fait partie de l'identité fiscale : une clé d'intégration ne le change pas (./journal).
+      const changementPays = typeof data.codePays === 'string' && data.codePays !== actuel.codePays;
+      if (changementPays && estCleIntegration(req)) throw new RefusCleIdentiteFiscale();
       await libererDrapeauxSite(tx, clientId, data, id);
       // Un corps sans champ modifiable n'écrit rien (count à 0) : 404, comme avant (#426).
       const maj = await tx.clientSite.updateMany({ where: { id, clientId }, data: data as never });
       if (!maj.count) return null;
+      if (changementPays) await journaliserIdentiteFiscaleClient(tx, req as AuthRequest, clientId, { siteId: id, codePays: actuel.codePays }, { siteId: id, codePays: data.codePays as string });
       return tx.clientSite.findUnique({ where: { id } });
     }, ISOLATION_CLIENT);
     if (!site) return res.status(404).json({ error: 'Site introuvable.' });
@@ -286,9 +305,10 @@ export function enregistrerRoutesClients(app: Express): void {
     }
   });
 
-  // Journal des clients (./journal) : désactivations et réactivations de la fiche, la plus récente d'abord. Lu par
-  // les comptes qui gèrent les clients (requireGestionClients : administration et assistante technique ; choix par
-  // défaut, le plus restrictif, à confirmer, règle 5), comme le journal d'un contrat par qui gère les contrats.
+  // Journal des clients (./journal) : désactivations, réactivations et changements d'identité fiscale de la fiche, la plus
+  // récente d'abord. Lu par les comptes qui gèrent les clients (requireGestionClients : administration et assistante
+  // technique ; choix par défaut, le plus restrictif, à confirmer, règle 5), comme le journal d'un contrat par qui gère
+  // les contrats.
   // Réservé à l'interface (pas de porte /api/v1).
   app.get('/api/clients/:id/journal-saisies', requireAuth, requireGestionClients, async (req, res) => {
     try {

@@ -32,7 +32,7 @@ import { lireFacturePdf, rendreFichierFacturePdf } from './productionPdf';
 import { envoiFacture } from './envois';
 import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
-import { controleIdentiteFiscale } from './controlesIdentiteFiscale';
+import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 
 // Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
 const REFUS_AVOIR_PARTIEL = {
@@ -323,6 +323,7 @@ export function enregistrerRoutesFactures(app: Express): void {
         { cle: 'ADRESSES_CLIENTS', bloquant: false, pret: clientsSansSite === 0, libelle: 'Adresses de facturation', detail: clientsSansSite === 0 ? 'Tous les clients actifs portent au moins un site.' : `${clientsSansSite} client(s) actif(s) sans aucun site : l’émission de leurs factures sera refusée.`, route: '/clients' },
         // Identité fiscale de la société (lot FE-1a) : non bloquante, elle ne change pas `pret`.
         controleIdentiteFiscale(settings),
+        await controleIdentiteClients(prisma),
       ];
       res.json({ pret: controles.every(controle => !controle.bloquant || controle.pret), controles });
     } catch { res.status(500).json({ error: 'Lecture des prérequis de facturation impossible.' }); }
