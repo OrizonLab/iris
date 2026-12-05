@@ -129,7 +129,9 @@ export async function validatePlanningEvent(body: Record<string, unknown>, optio
 // Intervention rattachée à une affaire annulée (décision de Nelson du 04-12-2026, question facultative : « oui on
 // refuse au planing, dans la logique si une affaire annulé hors devis il ne peut y avoir d'intervention ») : son
 // placement au planning est refusé, au premier placement comme au déplacement de sa projection (lecture retenue, la
-// plus restrictive, à corriger par Nelson si besoin).
+// plus restrictive, à corriger par Nelson si besoin). Depuis la réponse 4 de Nelson du 05-12-2026 (lot « Intervention
+// d'une affaire annulée »), sa projection déjà posée porte la pastille « Affaire annulée » et se supprime seulement
+// (DELETE /api/planning/events/:id, journalisé) ; ses autres actions sont refusées par interventions/affaireAnnulee.ts.
 export const REFUS_INTERVENTION_AFFAIRE_ANNULEE = 'L’affaire de cette intervention est annulée : elle ne peut plus être planifiée.';
 
 // Vrai si l'intervention est rattachée à une affaire annulée. Dans une transaction, l'affaire est lue FOR SHARE, après

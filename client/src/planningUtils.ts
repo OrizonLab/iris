@@ -29,7 +29,16 @@ export interface PlanningEvent {
   // son statut et son contrat, pour proposer la remise « à planifier » d'une visite planifiée ; sa marque
   // « à suivre », affichée sur l'affectation (intervention de suivi liée).
   interventionId?: string | null;
-  intervention?: { reference: string; statut: string; contratMaintenanceId: string | null; aSuivre?: boolean } | null;
+  // Statut de son affaire (chantier), pour signaler l'intervention d'une affaire annulée (réponse 4 de Nelson du 05-12-2026).
+  intervention?: { reference: string; statut: string; contratMaintenanceId: string | null; aSuivre?: boolean; chantier?: { statut: string } | null } | null;
+}
+
+// Projection d'une intervention dont l'affaire est annulée (réponse 4 de Nelson du 05-12-2026 : « mettrai annulé sur le
+// planning et la possibilité de supprimer uniquement » ; précision du même jour : « Supprimer » retire l'événement, et
+// l'intervention reste dans la liste). Elle porte la pastille « Affaire annulée », ne se déplace plus, et sa fenêtre
+// n'offre que la suppression de l'événement ; le serveur refuse le reste (409).
+export function projectionDAffaireAnnulee(ev: Pick<PlanningEvent, 'interventionId' | 'intervention'>): boolean {
+  return !!ev.interventionId && ev.intervention?.chantier?.statut === 'ANNULE';
 }
 
 // Lignes de la grille. Le technicien voit d'abord la sienne, celle de la fiche intervenant reliée à

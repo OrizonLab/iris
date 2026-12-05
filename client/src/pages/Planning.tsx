@@ -6,7 +6,7 @@ import { messageRefus } from '../lib/appelServeur';
 import {
   type Intervenant, type ChantierLite, type PlanningType, type PlanningEvent,
   lundiDe, joursDeLaSemaine, estWeekEnd, numeroSemaineIso, shiftDateStr, diffJours, lignesDuPlanning,
-  couleurEvent, texteSurCouleur, libelleEvent, badgeCreneau, tooltipEvent,
+  couleurEvent, texteSurCouleur, libelleEvent, badgeCreneau, tooltipEvent, projectionDAffaireAnnulee,
 } from '../planningUtils';
 import ShareModal, { type PlanningShareState } from '../components/PlanningShareModal';
 import { isAdminRole, roleDuCompte, useCurrentUser } from '../roles';
@@ -393,11 +393,14 @@ const Planning = () => {
                           {cellEvents.map((ev) => {
                             const bg = couleurEvent(ev);
                             const badge = badgeCreneau(ev);
+                            // Intervention d'une affaire annulée (réponse 4 de Nelson du 05-12-2026) : elle ne se déplace plus.
+                            const affaireAnnulee = projectionDAffaireAnnulee(ev);
+                            const deplacable = !lectureSeule && !affaireAnnulee;
                             return (
                               <div
                                 key={ev.id}
-                                draggable={!lectureSeule}
-                                onDragStart={lectureSeule ? undefined : (e) => {
+                                draggable={deplacable}
+                                onDragStart={!deplacable ? undefined : (e) => {
                                   dragRef.current = { eventId: ev.id, fromIntervenantId: interv.id, fromDate: jStr };
                                   e.dataTransfer.effectAllowed = 'move';
                                 }}
@@ -409,7 +412,8 @@ const Planning = () => {
                                 {badge && <span className="block font-bold opacity-90" style={{ fontSize: '10px' }}>{badge}</span>}
                                 <span className="block truncate">{libelleEvent(ev)}</span>
                                 {/* Affaire annulée (#441) : l'affectation déjà posée reste, signalée comme sur la fiche de l'affaire (#483). */}
-                                {ev.categorie === 'CHANTIER' && ev.chantier?.statut === 'ANNULE' && <span className="inline-block rounded-full bg-gray-100 px-1.5 text-gray-600" style={{ fontSize: '10px' }}>Affaire annulée</span>}
+                                {/* Intervention d'une affaire annulée (réponse 4 de Nelson du 05-12-2026) : même pastille, seule « Supprimer » reste offerte. */}
+                                {((ev.categorie === 'CHANTIER' && ev.chantier?.statut === 'ANNULE') || affaireAnnulee) && <span className="inline-block rounded-full bg-gray-100 px-1.5 text-gray-600" style={{ fontSize: '10px' }}>Affaire annulée</span>}
                                 {/* Intervention terminée « à suivre » : la marque se voit aussi au planning (point 29). */}
                                 {ev.intervention?.aSuivre && <span className="inline-block rounded-full bg-violet-100 px-1.5 text-violet-800" style={{ fontSize: '10px' }}>À suivre</span>}
                                 {ev.intervenants.length > 1 && (

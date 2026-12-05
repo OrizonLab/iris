@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { isAdminRole } from '../../droits/roles';
 
-// --- Coûts d'une suite rattachée à une affaire close ou annulée ---
+// --- Coûts d'une suite rattachée à une affaire close ou annulée, et d'une intervention d'une affaire annulée ---
 // Les coûts d'une suite rattachée à une affaire entrent dans la marge de son chantier (#339). Décision de
 // Nelson du 27-10-2026 à 15:50 UTC, en réponse à la question des coûts saisis sur un chantier clos : « oui,
 // il faut egalement refusé aussi ces saisies ». Lecture retenue, à confirmer (docs/ROADMAP-PASSATION.md,
@@ -9,7 +9,9 @@ import { isAdminRole } from '../../droits/roles';
 // n'accepte plus rien de personne, une affaire clôturée plus rien hors administration. Elle vaut pour la
 // création, la correction, l'archivage et la restauration des heures et du matériel de la suite.
 // L'intervention initiale et les autres interventions de l'affaire, dont les coûts restent hors de la
-// marge du chantier, ne sont pas concernées.
+// marge du chantier, ne suivent pas la règle de la clôture. Elles suivent celle de l'annulation : une
+// intervention d'une affaire annulée ne reçoit plus aucun coût, de personne (réponse de Nelson du
+// 05-12-2026 sur les heures et les achats : « Refusés aussi » ; affaireAnnulee.ts). Leur coût SAV est figé.
 //
 // Même règle pour l'intervention issue du devis qui a aussi ouvert le chantier, rattachée à lui (décision
 // de Nelson du 27-10-2026 à 21:41 UTC, devis/rattachement.ts) : ses coûts entrent dans sa marge (choix par
@@ -31,16 +33,18 @@ type SuiteAffaire = { id: string };
 type LecteurSql = { $queryRaw: Prisma.TransactionClient['$queryRaw'] };
 
 export async function verifierAffaireDeLaSuite(client: LecteurSql, intervention: SuiteAffaire, role: string | undefined, verrouiller: boolean): Promise<void> {
-  const lignes = await client.$queryRaw<Array<{ statut: string; suite: boolean }>>(Prisma.sql`
-    SELECT c."statut", i."interventionInitialeId" IS NOT NULL AS "suite"
+  const lignes = await client.$queryRaw<Array<{ statut: string; suite: boolean; margeChantier: boolean }>>(Prisma.sql`
+    SELECT c."statut", i."interventionInitialeId" IS NOT NULL AS "suite",
+      (i."interventionInitialeId" IS NOT NULL OR EXISTS (
+        SELECT 1 FROM "DevisConversion" di JOIN "DevisConversion" dc ON dc."devisId" = di."devisId"
+        WHERE di."cibleType" = 'INTERVENTION' AND di."cibleId" = i."id" AND dc."cibleType" = 'CHANTIER' AND dc."cibleId" = c."id")) AS "margeChantier"
     FROM "Intervention" i JOIN "Chantier" c ON c."id" = i."chantierId"
-    WHERE i."id" = ${intervention.id} AND (i."interventionInitialeId" IS NOT NULL OR EXISTS (
-      SELECT 1 FROM "DevisConversion" di JOIN "DevisConversion" dc ON dc."devisId" = di."devisId"
-      WHERE di."cibleType" = 'INTERVENTION' AND di."cibleId" = i."id" AND dc."cibleType" = 'CHANTIER' AND dc."cibleId" = c."id"))
+    WHERE i."id" = ${intervention.id}
     ${Prisma.raw(verrouiller ? 'FOR SHARE OF c' : '')}`);
   const ligne = lignes[0];
   if (!ligne) return;
   const objet = ligne.suite ? 'cette suite' : 'cette intervention';
   if (ligne.statut === 'ANNULE') throw new RefusAffaireSuite(409, `L’affaire de ${objet} est annulée : plus aucun coût ne peut y être saisi.`);
+  if (!ligne.margeChantier) return;
   if (ligne.statut !== 'EN_COURS' && !isAdminRole(role)) throw new RefusAffaireSuite(403, `Le chantier de ${objet} est clôturé : ses coûts ne peuvent plus être saisis ni modifiés.`);
 }

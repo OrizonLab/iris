@@ -13,6 +13,7 @@ import {
 import { envoyerDocument, propositionMicrosoft365 } from '../documents/envoiMicrosoft365';
 import { getInterventionFilterForUser } from './metier';
 import { interventionDansPerimetre, verrouillerIntervention } from './comptesRendus';
+import { interventionDAffaireAnnulee, refusAffaireAnnulee } from './affaireAnnulee';
 import { lireCompteRenduPdf, rendreFichierCompteRenduPdf } from './productionPdf';
 
 // --- Envoi du compte rendu d'intervention par la messagerie de l'utilisateur (lot 6a-4d) ---
@@ -92,6 +93,9 @@ export async function preparerEnvoiCompteRendu(tx: Prisma.TransactionClient, id:
   if (!statut || !await interventionDansPerimetre(tx, trouvee.id, auteur)) return refusEnvoi(404, INTROUVABLE);
   if (statut === 'ANNULEE') return refusEnvoi(409, 'Une intervention annulée ne s’envoie pas.');
   if (!await tx.interventionRapport.count({ where: { interventionId: trouvee.id } })) return refusEnvoi(409, SANS_COMPTE_RENDU);
+  // Affaire annulée (réponse de Nelson du 05-12-2026) : refusée comme une intervention annulée (lecture retenue, à corriger
+  // par Nelson si besoin). La lecture des envois reste permise.
+  if (await interventionDAffaireAnnulee(tx, trouvee.id)) return refusEnvoi(409, refusAffaireAnnulee('son compte rendu ne s’envoie plus'));
   const intervention = await tx.intervention.findUniqueOrThrow({ where: { id: trouvee.id }, select: { reference: true } });
   const { objet, corps } = await texteEnvoiCompteRendu(tx, intervention);
   return { journal: { interventionId: trouvee.id }, objet, corps };

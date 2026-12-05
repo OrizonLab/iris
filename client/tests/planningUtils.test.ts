@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { estWeekEnd, formatFr, joursDeLaSemaine, lignesDuPlanning, lundiDe, numeroSemaineIso } from '../src/planningUtils.ts';
+import { estWeekEnd, formatFr, joursDeLaSemaine, lignesDuPlanning, lundiDe, numeroSemaineIso, projectionDAffaireAnnulee } from '../src/planningUtils.ts';
 
 // Le planning raisonne en jours AAAA-MM-JJ, sans l'horloge ni le fuseau du navigateur (les tests
 // tournent sous TZ=Pacific/Gambier, UTC-9, où une date locale glisserait d'un jour).
@@ -64,4 +64,26 @@ test('lignesDuPlanning ajoute au technicien les intervenants des affectations re
   // Un intervenant absent de l'équipe lue n'invente pas de ligne.
   assert.deepEqual(lignesDuPlanning(equipe, { id: 'u9' }, [{ intervenants: [{ id: 'f9', nom: 'Inconnu' }] }]), []);
   assert.deepEqual(lignesDuPlanning(equipe, null, [surSonChantier]).map((i) => i.id), ['f1', 'f2', 'f3', 'f4'], 'encadrement : toute l’équipe, quelles que soient les affectations');
+});
+
+// Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026 : « mettrai annulé sur le planning et la
+// possibilité de supprimer uniquement » ; cadrage v2, « Écrans », C-B) : la projection d'une intervention dont l'affaire est
+// annulée porte la pastille « Affaire annulée », ne se déplace plus, et sa fenêtre n'offre que « Supprimer ».
+test('projectionDAffaireAnnulee : la projection d’une intervention dont l’affaire est au statut ANNULE, et elle seule', () => {
+  const projection = (statut: string | null, interventionId: string | null = 'int-1') => ({
+    interventionId,
+    intervention: { reference: 'SAV-2026-0001', statut: 'PLANIFIEE', contratMaintenanceId: null, chantier: statut === null ? null : { statut } },
+  });
+  assert.equal(projectionDAffaireAnnulee(projection('ANNULE')), true);
+  // Lectures écartées : affaire en cours ou clôturée, intervention sans affaire, intervention sans son affaire lue.
+  assert.equal(projectionDAffaireAnnulee(projection('EN_COURS')), false);
+  assert.equal(projectionDAffaireAnnulee(projection('TERMINE')), false);
+  assert.equal(projectionDAffaireAnnulee(projection(null)), false);
+  assert.equal(projectionDAffaireAnnulee({ interventionId: 'int-1', intervention: { reference: 'SAV-2026-0002', statut: 'PLANIFIEE', contratMaintenanceId: null } }), false);
+  // Une affectation sans intervention n'est pas une projection SAV, même avec un statut d'affaire annulée lu (#441 la signale
+  // par son propre chantier).
+  assert.equal(projectionDAffaireAnnulee(projection('ANNULE', null)), false);
+  assert.equal(projectionDAffaireAnnulee({ interventionId: null, intervention: null }), false);
+  // Le statut de l'intervention elle-même ne compte pas : terminée, elle reste signalée (sa fenêtre n'offre alors rien).
+  assert.equal(projectionDAffaireAnnulee({ interventionId: 'int-3', intervention: { reference: 'SAV-2026-0003', statut: 'TERMINEE', contratMaintenanceId: null, chantier: { statut: 'ANNULE' } } }), true);
 });
