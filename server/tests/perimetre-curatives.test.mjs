@@ -535,6 +535,16 @@ if (!TEST_DATABASE_URL) {
       // Suite créée par SR (responsable de la branche de R) : sans chantier ni contrat, créée dans la branche de R.
       const suiteSR = await ok(appeler('post', `/interventions/${cur.id}/suites`, {}, c.SR.auth), 201);
       assert.equal((await fiche(suiteSR.id, 'R')).status, 200, 'R : la suite créée par SR');
+      // Liens du suivi (liensSuivi, même filtre que la fiche ; audit des droits de #775, T1). Une suite créée par l'administration,
+      // hors de la branche de R, lui reste introuvable (N4 du contrôle) et n'est pas citée sur la fiche de la curative ; ses deux
+      // autres suites, la sienne et celle de SR, le sont, et la fiche de la suite de SR cite l'intervention initiale de C.
+      // Lectures écartées : des liens lus par l'ancien filtre (suite de SR et curative de C absentes), ou sans filtre (suite de
+      // l'administration citée).
+      const suiteAD = await ok(appeler('post', `/interventions/${cur.id}/suites`, {}), 201);
+      assert.equal((await fiche(suiteAD.id, 'R')).status, 404, 'R : la suite créée par l’administration');
+      const ficheCurR = await ok(fiche(cur.id, 'R'));
+      assert.deepEqual(ficheCurR.suites.map((s) => s.id).sort(), [suite.id, suiteSR.id].sort(), 'R : les suites citées sur la fiche de la curative de C');
+      assert.equal((await ok(fiche(suiteSR.id, 'R'))).interventionInitiale?.id, cur.id, 'R : l’intervention initiale citée sur la fiche de la suite de SR');
       assert.equal((await fiche(suiteSR.id, 'R2')).status, 404, 'R2 : la suite créée par SR');
       assert.equal((await fiche(suite.id, 'R2')).status, 404, 'R2 : la suite créée par R');
     });
