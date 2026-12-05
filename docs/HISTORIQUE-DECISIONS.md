@@ -9725,6 +9725,8 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Issues.** [#438](https://github.com/OrizonLab/iris/issues/438) reste **ouverte** (commentaire d'état du 05-12-2026 : constatation permise, annulation confirmée, refus gardés ; reste le complément de #468) ; [#770](https://github.com/OrizonLab/iris/issues/770) : commentaire d'état du 05-12-2026 (N8 traitée, point 3 caduc en partie, point 2 complété, point 1 traité par le lot « Intervention d'une affaire annulée », en cours). Suivi ouvert : [#779](https://github.com/OrizonLab/iris/issues/779).
 - **Passation.** Point de reprise, sections 1, 3 (bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; le bloc « Questions nées de #764… » est gardé, réduit à l'état de chaque question) et 4 (« Clients désactivés », blocs « Planning et devis, suites (#764) » et « Devis d'un client désactivé : acompte permis (#777) »). Les textes remplacés sont archivés : [état au commit `afdbcdf`](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf).
 
+*Mis à jour après la fusion de #784 (`909db84`) : la réponse 4 était « lot « Intervention d'une affaire annulée » (**en cours**, PR pas encore ouverte) » dans l'introduction (puis PR #784 ouverte, en audit) et « Lot en cours. » dans les lectures retenues ; elle est appliquée par [#784](#lot-du-05-12-2026-784).*
+
 ## Lot du 05-12-2026 (#780)
 
 *Rédigé le 05-12-2026, `main` à `851dbb4` (après la fusion de #780).*
@@ -9837,6 +9839,40 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
   - où se règlent les trois taux de remise (réglages de société, journalisés comme les autres réglages d'après la règle permanente 1 ; écran et droits non décidés) et le sort des lignes d'abonnement déjà saisies « par an » (aucune donnée réelle n'existe : règle 4 de la méthode) ;
   - la proposition de texte de la mention de régularisation, due par Claude Code avec K-1b ; le texte de QK-01 pour le cabinet, dû avec K-1b ; le tableau d'exemples chiffrés, dû avant la fusion du correctif.
 - **Passation.** Point de reprise (nouvelle puce « Ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC) » ; puce « Prochaine action » remplacée) ; notes « remplacée par la décision de Nelson du 05-12-2026 » ajoutées aux passages qui présentaient comme en vigueur une règle remplacée (point de reprise, sections 1, 2, 3, 4 et 5), mentions de N-01 et N-09 mises à jour, et mentions de la PR [#784](https://github.com/OrizonLab/iris/pull/784), ouverte, mises à jour (point de reprise, sections 1, 2 et 3). `README.md` : ligne « Contrats », note de la décision du 05-12-2026, ajoutée par Claude Code dans la même PR. Les textes remplacés sont archivés : [état au commit `9334871`](#en-tête-de-la-passation-au-05-12-2026-commit-9334871).
+
+## Lot du 05-12-2026 (#784)
+
+*Rédigé le 05-12-2026, `main` à `909db84` (après la fusion de #784).*
+
+- **PR fusionnée** : [#784](https://github.com/OrizonLab/iris/pull/784), « Intervention d'une affaire annulée : seules son annulation et la suppression de sa projection restent (réponse du 05-12-2026) », fusionnée le 05-12-2026 (15:37:43 UTC, date de la fusion sur GitHub) par commit de fusion `909db84` (tête `dd18d17`), sans conflit avec `main` (`660b708`, après #785). Commits de la branche `feat/intervention-affaire-annulee` : `1c46bb5` (le lot), `08179d4` (tests du lot, `redacteur-tests`), `7805c36` (ordre des refus : commentaire et documentation), `c0170c1` (fusion de `main`, `851dbb4`), `b2ae907` (référence des routes réécrite), `9fe20cb` (ordre des refus des coûts dit action par action, citation attribuée), `84f7289` (tests proposés par les audits), `dd18d17` (fusion de `main`, `660b708`, documentation seule). Message de fusion : « Fusion de #784 : intervention d'une affaire annulée ».
+- **Ordre de travail.** Lot « Intervention d'une affaire annulée », qui applique la réponse 4 de Nelson du 05-12-2026 à 08:31:24 UTC et ses précisions de 09:20:36 UTC, citées mot pour mot [ci-dessus](#réponses-de-nelson-du-05-12-2026-083124-utc) (la question de Claude Code qui décrit l'option « Retire l'événement » est un texte de Claude Code, et non une parole de Nelson). Réponse 4, mot pour mot : « 4. Intervention d'une affaire annulée : refusée au planning, mais on peut encore la passer « planifiée », « en cours » puis « terminée » par la liste. Je bloquerais aussi ces changements et mettrai annulé sur le planning et la possibilité de supprimer uniquement. » C'est le lot 1 de l'[ordre de travail du 05-12-2026 (13:51:13 UTC)](#ordre-de-travail-et-règle-des-montants-de-nelson-du-05-12-2026-135113-utc). Contrôle de cohérence avant le code (mode 1, puis vérification du cadrage v2, `main` = `280d7c7`) : lot dans le périmètre du pilote (interventions, planning, journal SAV, règle 2), sans doublon ; ses remarques C1 à C5, C-A, C-B et C-C et ses notes N1 à N7 sont reprises dans le corps de la PR (N7 : le code avait été écrit avant la vérification du cadrage v2 ; il suit ce cadrage).
+- **Statut.** **Implémenté**, non validé pour mise en service. **Droits et journal SAV (règle 2)** ; **aucun calcul de montant ne change** : le refus des saisies fige le coût SAV d'une intervention d'une affaire annulée. Aucune migration (l'action `RETRAIT_PLANNING` du journal est un texte), aucune variable d'environnement, aucune reprise de données existantes (règle 4). La fusion ne vaut ni validation comptable ni validation pour mise en service (audit des montants : « le lot reste implémenté, non validé pour mise en service »).
+- **Lectures retenues par Claude Code, à corriger par Nelson si besoin.** Une « intervention d'une affaire annulée » est toute intervention dont l'affaire (`chantierId`) est au statut `ANNULE` (issue du devis, suite, ou ajoutée ensuite) ; celles annulées avec le devis (cascade du lot 4) sont déjà `ANNULEE`. « Mettrai annulé » est lu comme un signalement au planning, et non comme le statut « annulée » : la cascade de l'annulation d'un devis ne change pas. Le statut de l'intervention ne change pas à la suppression de sa projection (« l'intervention elle-même reste dans la liste »).
+- **Périmètre livré** (corps de la PR ; tests écrits par le `redacteur-tests`). Garde commune `server/src/domaines/interventions/affaireAnnulee.ts` : elle relit l'affaire en base, sous verrou partagé, après le verrou de l'intervention (et celui du contrat, s'il est pris) et le contrôle du périmètre, dans le même ordre que `devis/annulation.ts` ; message unique de la forme « L’affaire de cette intervention est annulée : <conséquence>. ».
+  - **Refusés (409), pour tous les comptes** : les passages vers « planifiée », « en cours » et « terminée » (`PATCH /api/interventions/:id/statut`) ; la remise « à planifier » ; le compte rendu et la signature, pendant comme après l'intervention (le renvoi d'un compte rendu déjà enregistré sous la même clé d'envoi le relit encore) ; les heures et le matériel (création, correction, archivage, restauration), pour toute intervention de l'affaire ; la marque « à suivre » (pose et retrait) ; l'envoi du compte rendu (la lecture des envois reste permise). **L'annulation de l'intervention reste permise** (motif obligatoire, créneau et affectations retirés), sauf pour une intervention terminée, d'où ne part aucune transition.
+  - **Planning** : placement et modification de la projection, déjà refusés depuis #764, inchangés ; **suppression de la projection** (`DELETE /api/planning/events/:id`) permise pour une intervention d'une affaire annulée, au lieu du 409 d'avant, aux comptes qui gèrent déjà le planning (gardes inchangées) et dans le périmètre SAV du dossier, relu sous le verrou exclusif de l'intervention ; elle retire l'événement et les affectations SAV et s'écrit au journal SAV (action `RETRAIT_PLANNING`, créneau retiré dans l'« avant », motif « Événement retiré du planning : affaire annulée ») ; pour une affaire non annulée, le 409 d'avant est inchangé, hors périmètre la réponse reste 404. `GET /api/planning/events` porte le statut de l'affaire (`intervention.chantier.statut`, ou `chantier: null`).
+  - **Listes** : la file « à planifier » (une intervention terminée « à suivre » comprise, #770, N3) et « Ma journée » n'affichent plus ces interventions.
+  - **Écrans** : sur le planning, la projection porte la pastille « Affaire annulée », n'est pas déplaçable, et sa fenêtre (« Affectation d’une affaire annulée ») n'offre que « Supprimer » (avec confirmation) et « Fermer » ; pour une intervention terminée, elle n'informe que. Liste et fiche des interventions : mention « Affaire annulée » et note sur ce qui reste possible ; « Planifier », « Démarrer », « Terminer », le compte rendu, la signature, les formulaires d'heures et de matériel, « Remettre à planifier », la suite, la marque « à suivre » et « Envoyer » sont retirés ; « Annuler » reste offert, sauf pour une intervention terminée. Le coût réel (87,65 € HT dans le parcours de test) reste lisible.
+  - **Documentation** : `docs/MODELE-DROITS-COMPTES.md` (nouvelle puce « Intervention d'une affaire annulée » ; puces de la remise, de l'annulation, de la marque « à suivre », du périmètre des curatives, de l'envoi, du journal des envois et des coûts d'une suite mises à jour) ; commentaires de `affaireAnnulee.ts`, `affaireSuite.ts`, `planning/metier.ts` et du champ `action` du journal dans `schema.prisma`.
+  - **Hors périmètre** : aucun changement automatique du statut d'une intervention (pas de nouvelle cascade) ; aucun droit élargi ; données existantes (aucune reprise).
+- **Choix par défaut, à confirmer** (règle 5 de la méthode ; déclarés dans le corps de la PR ; passation, section 4, bloc « Intervention d'une affaire annulée (#784) ») :
+  - **Remise « à planifier », marque « à suivre » et envoi du compte rendu refusés** (lectures retenues) ; **heures et matériel refusés pour toute intervention de l'affaire**, au-delà de la seule saisie que nomme la précision de Nelson, selon la lecture retenue du 27-10-2026 pour les suites.
+  - **Intervention terminée** (C-C du contrôle, option (a), la plus restrictive) : suppression de la projection refusée (409 « L’affaire de cette intervention est annulée : l’affectation d’une intervention terminée reste au planning. »), car ses affectations nomment ses intervenants sur son compte rendu PDF, peut-être déjà envoyé au client.
+  - **Intervention en cours qui porte un compte rendu** (N1 de l'audit des droits, [#786](https://github.com/OrizonLab/iris/issues/786)) : suppression permise, selon la lettre de la réponse 4 ; elle retire les intervenants du compte rendu PDF, qui reste lisible. **Question posée à Nelson**, avec l'option plus restrictive (refus).
+  - **« Ma journée »** sans ces interventions ; **planning public inchangé, sans signalement** (choix de #744, gardé) : **question posée à Nelson** (faut-il signaler l'affaire annulée sur le lien public ?), principale tension avec « mettrai annulé sur le planning ».
+  - **Libellé de la pastille du planning : « Affaire annulée »** (C-B du contrôle). La question posée disait « s'affiche « Annulée » » ; or « Annulée » est déjà le libellé du statut `ANNULEE` de l'intervention, et « Affaire annulée » celui des affectations d'une affaire annulée ([#441](https://github.com/OrizonLab/iris/issues/441)).
+  - **Ordre des refus** : saisie (400), rôle (403) et périmètre (404), ce dernier passant avant le rôle sur certaines routes (statut pour le technicien, coûts), puis état propre à l'action (409), enfin le refus de l'affaire ; deux exceptions relevées par le rédacteur des tests : la clôture (« terminée ») donne le refus de l'affaire avant d'exiger un compte rendu ou un motif ; les heures et le matériel suivent l'ordre de la garde des suites (création : avant la saisie, 400 ; archivage et restauration : avant le coût, 404, et le motif, 400 ; correction : après la saisie, 400, et avant le coût, 404).
+- **Tests et preuves** (corps de la PR et commentaires du 05-12-2026).
+  - **API** : `server/tests/intervention-affaire-annulee.test.mjs`, 22 tests sur une base jetable propre au fichier (17 du `redacteur-tests`, 2 proposés par l'audit des droits, 3 par l'audit des montants) ; chaque refus est prouvé sans écriture, par une empreinte de toutes les tables. **Client** : 4 tests unitaires et `client/tests/e2e/intervention-affaire-annulee.spec.ts` (4 parcours, dont le technicien sur téléphone à 375 px et le coût réel lisible sur la fiche, proposé par l'audit des montants). Tests existants adaptés au lot (`api.test.mjs`, matrices des droits : six cibles d'une affaire annulée, cas du journal, règle de l'assistante technique ; références régénérées par leurs outils, chaque écart venant du lot).
+  - **Mutants** : 21 serveur et 16 client, tous tués sauf deux mutants serveur sans effet sur le comportement (M03 et M15, doublés par une autre garde) ; ceux de l'auditeur des droits (M05, M12b) et de l'auditeur des montants (M5, M6, M9, M10, M12, MC1), survivants au premier passage, sont tués par les tests versés.
+  - **Exécutions** sur `84f7289`, avant la fusion de `main` : référence des routes identique ; série backend complète deux fois sur une même base conservée, 2 166/2 166 puis 2 166/2 166 ; client : build et lint sans erreur, 314/314 tests unitaires ; E2E : le parcours du lot et neuf parcours voisins, 41/41 deux fois. Exécutions précédentes sur `c0170c1` : 2 161/2 161 deux fois ; la CI y était rouge (référence des routes non réécrite, corrigée par `b2ae907`).
+  - **CI** : « CI — synthèse » `failure` sur `c0170c1` (13:58:31 UTC, « Backend — compilation » en échec), puis `success` sur `dd18d17` (15:30:13 UTC).
+- **Audits.**
+  - **`auditeur-droits-securite` sur `c0170c1` : non fusionnable pour C1 et C2** (R 0, C 2, T 2, N 3), aucune fuite ni écriture non autorisée. **C1** : référence des routes non réécrite, CI rouge ; corrigée par `b2ae907`, identique au patch de l'auditeur. **C2** : l'ordre des refus de la correction d'un coût était mal dit (documentation, commentaire de `affaireAnnulee.ts`, corps de la PR) ; corrigé. **T1** (deux suppressions simultanées d'une projection, mutant M05) et **T2** (renvoi d'un compte rendu sous la même clé, mutant M12b) : tests proposés ajoutés. **N1** : suppression de la projection d'une intervention en cours, PDF sans « Intervenants » : [#786](https://github.com/OrizonLab/iris/issues/786), question à Nelson, choix par défaut gardé. **N2** (ordre des refus du corps) : corps reformulé. **N3** (`main` a bougé, #783 documentaire) : sans conflit. **Passage de vérification sur `dd18d17` : fusionnable** (R 0, C 0 ; série backend complète 2 166/2 166 deux fois).
+  - **`auditeur-montants` sur `c0170c1` : non fusionnable** (aucun calcul de montant ne change, le gel du coût SAV est juste dans le code) : **C1** (ordre des refus des coûts faux pour la correction : corrigé par `9fe20cb`), **C2** (CI rouge : `b2ae907`), **C3 à C5** (tests de montants manquants, mutants M5, M6 et MC1 survivants : tests 18 à 20 et parcours E2E de l'auditeur versés par `84f7289`). **N6** (citation de l'option attribuée à Claude Code) corrigée ; **N5** versée à [#788](https://github.com/OrizonLab/iris/issues/788) ; N1, N2, N3, N4, N7 et N8 sans suite à donner. **Passage de vérification sur `dd18d17` : fusionnable** (fichier du lot 22/22 deux fois, E2E du lot 4/4 ; « la fusion ne vaudra pas validation comptable »).
+  - **`controleur-coherence`, mode 2, sur `dd18d17` : fusionnable** (R 0, C 0, T 0, N 5) : parcours de bout en bout cohérent (liste, fiche, planning, file, « Ma journée », journal SAV), mêmes noms et statuts partout, écrans en français, quatorze citations de Nelson exactes. **N1** (note de la fiche pour qui ne peut pas annuler, suppression au planning non citée) et **N4** (fenêtre : seul le premier jour d'une projection sur plusieurs jours) : [#788](https://github.com/OrizonLab/iris/issues/788). **N2** (le corps annonçait une puce « planning public » mise à jour qui n'existe pas) : corrigée dans le corps. **N3** : passages de la passation à reprendre, repris par la PR documentaire qui consigne ce lot. **N5** (vocabulaire « affectation », « événement », « projection ») : déjà suivie par [#741](https://github.com/OrizonLab/iris/issues/741).
+- **Issues.** [#786](https://github.com/OrizonLab/iris/issues/786) (`suivi-audit`, ouverte) : N1 de l'audit des droits (question à Nelson). [#788](https://github.com/OrizonLab/iris/issues/788) (`suivi-audit`, ouverte) : N5 de l'audit des montants (la note d'une intervention non terminée ne cite pas l'envoi), complétée par N1 et N4 du contrôle. Commentaire d'état sur [#770](https://github.com/OrizonLab/iris/issues/770) (05-12-2026, 15:37:55 UTC) : **point 1 fait** (les interventions d'une affaire annulée, terminées « à suivre » comprises, sortent de la file et de « Ma journée »), points 2, 3 et 4 restants ; l'issue reste ouverte.
+- **Passation.** Point de reprise (état, PR ouvertes, ordre de travail, prochaine action, question prioritaire 12), sections 1 (bloc des droits, « Défauts connus »), 2, 3 (questions nées de #784 ; bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; point 5, liste des actions de la curative : la suppression de la projection d'une curative reste refusée) et 4 (nouveau bloc « Intervention d'une affaire annulée (#784) »). Les textes remplacés sont archivés : [état au commit `909db84`](#en-tête-de-la-passation-au-05-12-2026-commit-909db84).
 
 ## En-tête de la passation au 30-10-2026
 
@@ -12410,6 +12446,108 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 
 Ajouts purs, non listés : puce « Ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC) » du point de reprise ; notes « Note du 05-12-2026 » ajoutées en fin de passages du point de reprise et des sections 1, 2, 3, 4 et 5 ; insertions « blocage levé pour le code » après les mentions de QK-01 ; sous-bloc « Décision du 05-12-2026 (13:51:13 UTC), règle des montants et QK-01 » de la section 3.
 
+
+## En-tête de la passation au 05-12-2026 (commit `909db84`)
+
+*Archivé le 05-12-2026.* La passation tenait en tête, dans le point de reprise, les sections 1 à 4 et leurs mentions « en cours » ou « ouverte, en audit », l'état du lot « Intervention d'une affaire annulée » (PR [#784](https://github.com/OrizonLab/iris/pull/784)) avant sa fusion (`909db84`), ainsi qu'une liste des derniers lots où #775, #777 et #780 étaient détaillés ; la PR documentaire qui suit cette fusion les remplace (le détail de #775, #777 et #780 reste dans leurs sections « Lot du 05-12-2026 » et dans les blocs de la section 4). Textes copiés mot pour mot (seuls les renvois à l'historique pointent désormais dans ce fichier) ; chaque passage est précédé de son emplacement. Les renvois « ci-dessous », « plus bas » et « section » s'entendent dans l'ancienne passation, et les statuts à leur date.
+
+- **Point de reprise, ligne « État » (début)** :
+
+> `main` au commit `9334871` (05-12-2026, fusion de [#783](https://github.com/OrizonLab/iris/pull/783), PR documentaire qui consigne #780) ; dernier commit de code : `851dbb4` (fusion de #780). **Quatre PR de code fusionnées le 05-12-2026 après #771**, toutes
+
+- **Point de reprise, ligne « État », liste des PR fusionnées (fragment complété)** :
+
+> lot « Journal des clients » ([historique](#lot-du-05-12-2026-780)). **Aucun montant calculé ne change** (
+
+- **Point de reprise, ligne « État », montants (fragment complété)** :
+
+> #780 ne touche aucun montant) ;
+
+- **Point de reprise, ligne « État », droits (fragment complété)** :
+
+> bloc « Journal des clients (#780) ») ; **aucune validation comptable nouvelle**
+
+- **Point de reprise, ligne « État », réponse 4 du 05-12-2026 (fragment remplacé)** :
+
+> réponse 4 (intervention d'une affaire annulée, précisions de 09:20:36 UTC comprises) : lot « Intervention d'une affaire annulée » **en cours**, PR [#784](https://github.com/OrizonLab/iris/pull/784) **ouverte, en audit**, non fusionnée (section 3, bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) »).
+
+- **Point de reprise, ligne « État », PR ouverte de code (fragment remplacé)** :
+
+> **PR ouverte de code** : [#784](https://github.com/OrizonLab/iris/pull/784) (lot « Intervention d'une affaire annulée », ouverte, en audit, non fusionnée ; vérifié par l'API de GitHub le 05-12-2026, après la fusion de #783), hors la PR documentaire de ce point de reprise.
+
+- **Point de reprise, puce « PR ouvertes » (début, fragment remplacé)** :
+
+> - **PR ouvertes** (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #783) : [#784](https://github.com/OrizonLab/iris/pull/784) (lot « Intervention d'une affaire annulée », réponse 4 de Nelson du 05-12-2026 ; droits ; **ouverte, en audit**, non fusionnée) ; hors la PR documentaire de ce point de reprise ; AG-b
+
+- **Point de reprise, liste des derniers lots, entrée #780 (condensée)** :
+
+>   - **#780** (lot « Journal des clients », `851dbb4`, tête `aa9eebf`, 05-12-2026, [historique](#lot-du-05-12-2026-780)) : **implémenté**, non validé pour mise en service ; **droits et journal d'audit (règle 2), aucun montant**, une migration (cinquième parent du journal des saisies), aucune variable d'environnement ; réponse 3 de Nelson du 05-12-2026, « Je dit oui à un journal. » (lecture retenue, à corriger par Nelson si besoin) : la désactivation et la réactivation d'une fiche client s'écrivent au journal des saisies (cible `CLIENT`, dans la transaction de la fiche), lues par le bloc « Journal » de la fiche pour les comptes qui gèrent les clients ; **choix par défaut, à confirmer** : les clés d'intégration ne désactivent ni ne réactivent plus (403), une création désactivée est refusée (400), la lecture est réservée à qui gère les clients ; ni validation comptable ni validation pour mise en service ; suivi : [#782](https://github.com/OrizonLab/iris/issues/782) (`suivi-audit`) ; section 4, bloc « Journal des clients (#780) ».
+
+- **Point de reprise, liste des derniers lots, entrée #777 (condensée)** :
+
+>   - **#777** (« Devis d'un client désactivé : acompte constaté permis », `d37c670`, tête `f56d485`, 05-12-2026, [historique](#lot-du-05-12-2026-777)) : **implémenté**, non validé pour mise en service ; **aucun montant calculé** (l'acompte est saisi, jamais calculé), aucun droit élargi, aucune migration, aucune variable d'environnement ; applique les réponses 1 et 2 de Nelson du 05-12-2026 (lectures retenues, à corriger par Nelson si besoin) : la constatation de l'acompte (`POST /api/devis/:id/acompte`, administration) est permise pour un devis dont le client est désactivé, et repasse « accepté » un devis « en attente d'acompte » (les autres statuts sont gardés) ; l'annulation du devis reste permise (réponse 2 : ce n'est plus un choix par défaut) ; « Refuser » et « Repasser en brouillon » restent refusés (lecture retenue : la réponse 2 ne parle que de l'annulation) ; la conversion (chantier compris), la signature, l'envoi et le changement de statut restent refusés (409) tant que le client est désactivé ; ni validation comptable ni validation pour mise en service ; suivi : [#779](https://github.com/OrizonLab/iris/issues/779) (`suivi-audit`) ; [#438](https://github.com/OrizonLab/iris/issues/438) reste ouverte (complément de #468) ; section 4, bloc « Devis d'un client désactivé : acompte permis (#777) ».
+
+- **Point de reprise, liste des derniers lots, entrée #775 (condensée)** :
+
+>   - **#775** (lot « Périmètre des curatives », `280d7c7`, tête `4dabd2f`, 05-12-2026, [historique](#lot-du-05-12-2026-775)) : **implémenté**, non validé pour mise en service ; **droits (règle 2), aucun montant calculé**, aucune migration, aucune variable d'environnement ; réponse de Nelson du 04-12-2026, « #167 : oui » (lecture retenue, option A, à corriger par Nelson si besoin) : un responsable voit, et peut placer au planning, les interventions curatives sans chantier ni contrat créées par un compte de sa branche ; **choix par défaut, à confirmer** (section 3, point 5) ; ferme [#167](https://github.com/OrizonLab/iris/issues/167) ; suite : [#776](https://github.com/OrizonLab/iris/issues/776) (`suivi-audit`, question de règle pour Nelson, non posée).
+
+- **Point de reprise, puce « Ordre de travail du 05-12-2026 », lot 1 (fragment remplacé)** :
+
+> 1. terminer le lot « Intervention d'une affaire annulée » (en cours, PR [#784](https://github.com/OrizonLab/iris/pull/784) en audit) ; 2. **corriger le registre (K-1a-2, #712) et l'échéancier (K-1a-4, #718) des contrats récurrents** selon la règle des montants du 05-12-2026 : correctif **prévu**, qui touche un montant
+
+- **Point de reprise, puce « Ordre de travail du 05-12-2026 », tableau (fragment remplacé)** :
+
+> le tableau viendra avec ce lot)
+
+- **Point de reprise, puce « Ordre de travail du 05-12-2026 », statut (fragment remplacé)** :
+
+> **Statut** : ces décisions ne changent **encore aucun code** ;
+
+- **Point de reprise, puce « Ordre de travail du 05-12-2026 », statut du correctif (fragment remplacé)** :
+
+> la règle du 05-12-2026 et son correctif sont **prévus**, non implémentés.
+
+- **Point de reprise, puce « Prochaine action » (fragment remplacé)** :
+
+> 1. terminer le lot « Intervention d'une affaire annulée » (en cours, PR [#784](https://github.com/OrizonLab/iris/pull/784) en audit) ; 2. corriger le registre et l'échéancier des contrats récurrents selon la règle des montants du 05-12-2026 (correctif **prévu**, qui touche un montant ; tableau d'exemples chiffrés à soumettre à Nelson avant la fusion) ; 3. FE-1 ; 4. K-1b.
+
+- **Section « État de `main` » (en-tête en citation), début (fragment remplacé)** :
+
+> **État de `main` au commit `851dbb4` (05-12-2026), après la PR [#780](https://github.com/OrizonLab/iris/pull/780) (journal des clients) ; dernier commit de code : `851dbb4`.**
+
+- **Section « État de `main` » (en-tête en citation), puce « Aucune PR de code ouverte » (fragment remplacé)** :
+
+> - Aucune PR de code ouverte ; le lot « Intervention d'une affaire annulée » est en cours, sans PR ; hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #780). **Note du 05-12-2026** : depuis, la PR [#784](https://github.com/OrizonLab/iris/pull/784) (lot « Intervention d'une affaire annulée ») est **ouverte, en audit**, non fusionnée (point de reprise, puce « PR ouvertes »). Les PR #780 (
+
+- **Section 1, « Défauts connus », affectation d'une affaire annulée, intervention d'une affaire annulée (fragment remplacé)** :
+
+> son démarrage, son compte rendu, ses heures et son changement de statut restent admis, et la tuile d'une projection ne porte pas « Affaire annulée » (question posée à Nelson le 04-12-2026, **réponse 4 du 05-12-2026** : Nelson bloque aussi ces changements ; lot « Intervention d'une affaire annulée », **en cours**, PR [#784](https://github.com/OrizonLab/iris/pull/784) ouverte, en audit ; section 3, bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) ») ; le planning public n'affiche aucun signalement (choix d'affichage déclaré, section 4).
+
+- **Section 2, « Suivis des issues ouvertes », lot 1 (fragment remplacé)** :
+
+> **en cours** : « Intervention d'une affaire annulée » (PR [#784](https://github.com/OrizonLab/iris/pull/784) ouverte, en audit ; lot 1 de l'ordre de travail de Nelson du 05-12-2026)
+
+- **Section 3, point 5 (#167), liste des actions de la curative (fragment remplacé)** :
+
+> fiche, journal, file, placement, déplacement et suppression de la projection, remise « à planifier »
+
+- **Section 3, bloc « Réponses de Nelson du 05-12-2026 », en-tête (fragment remplacé)** :
+
+> la réponse 4 est **en cours** (PR [#784](https://github.com/OrizonLab/iris/pull/784) ouverte, en audit))
+
+- **Section 3, même bloc, lecture 4 (fragment remplacé)** :
+
+> Lot « Intervention d'une affaire annulée » **en cours**, PR [#784](https://github.com/OrizonLab/iris/pull/784) ouverte, en audit ; son contenu sera consigné après sa fusion.
+
+- **Section 3, bloc « Questions nées de #764 », question 4 (fragment remplacé)** :
+
+> lot « Intervention d'une affaire annulée » **en cours**, PR [#784](https://github.com/OrizonLab/iris/pull/784) ouverte, en audit.
+
+- **Section 4, bloc « Planning et devis, suites (#764) », hors périmètre (fragment remplacé)** :
+
+> lot « Intervention d'une affaire annulée », en cours) ; retrait automatique
+
+Ajouts purs, non listés : entrées « Intervention d'une affaire annulée (#784) » du point de reprise et de la section 1, bloc de la section 4 « Intervention d'une affaire annulée (#784) », puce « Questions nées de #784 » de la section 3, question prioritaire 12, liens vers cette archive.
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 
