@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api';
 import { SelecteurClient } from './SelecteurClient';
 import { SaisieLigneContrat } from './SaisieLigneContrat';
-import { MOTIF_ENTIER_POSITIF, TITRE_ENTIER_POSITIF } from '../lib/saisiesDecimales';
+import { MOTIF_ENTIER_POSITIF, MOTIF_TAUX_REMISE, TITRE_ENTIER_POSITIF, TITRE_TAUX_REMISE } from '../lib/saisiesDecimales';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
+import { valeurSaisie } from '../lib/mainOeuvre';
 import {
-  corpsCreation, corpsModification, LIBELLES_PERIODICITE, LIBELLES_TERME, LIBELLES_TYPE, ligneVide, optionsDe, optionsVides,
-  type ContratRecurrent, type LigneSaisie, type OptionsSaisies, type TypeContratRecurrent,
+  contratRemisable, corpsCreation, corpsModification, LIBELLE_REMISE, LIBELLES_PERIODICITE, LIBELLES_TERME, LIBELLES_TYPE, ligneVide, optionsDe,
+  optionsVides, tauxRemiseSociete, type ContexteLigne, type ContratRecurrent, type LigneSaisie, type OptionsSaisies, type RemisesSociete,
+  type TypeContratRecurrent,
 } from '../lib/contratsRecurrents';
 
 // ---------------------------------------------------------------------------
@@ -17,6 +19,11 @@ import {
 // version lue (un autre poste a pu modifier le contrat entre-temps). La reconduction tacite ne se propose qu'avec
 // un engagement. Les bornes de l'engagement sont des paramètres de la société : l'écran ne les écrit pas, le
 // serveur les rappelle dans son refus.
+// Remise pour paiement d'avance (correctif des montants du 05-12-2026) : montrée pour un abonnement à échoir trimestriel,
+// semestriel ou annuel, préremplie depuis les taux de la société (GET /api/contrats-recurrents/remises, ouverte à
+// l'assistante technique) et re-proposée quand la périodicité, le terme ou le type changent ; en modification, revenir à
+// la périodicité et au terme en place rend le taux en place. Elle est toujours envoyée à la création, et à la
+// modification quand la périodicité ou le terme changent (le serveur l'exige alors) ; vide : aucune remise.
 // ---------------------------------------------------------------------------
 export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   contrat?: ContratRecurrent; onFait: (contrat: ContratRecurrent) => void; onAnnuler: () => void;
@@ -35,7 +42,55 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   const [motif, setMotif] = useState('');
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  const [remises, setRemises] = useState<RemisesSociete | null>(null);
+  const [erreurRemises, setErreurRemises] = useState('');
+  // Vrai dès que l'utilisateur a saisi la remise : l'arrivée tardive des taux de la société ne l'écrase pas.
+  const remiseSaisie = useRef(false);
   const option = <K extends keyof OptionsSaisies>(cle: K, valeur: OptionsSaisies[K]) => setOptions((o) => ({ ...o, [cle]: valeur }));
+  const typeContrat: TypeContratRecurrent | '' = contrat ? contrat.type : type;
+  const remisable = contratRemisable({ type: typeContrat, terme: options.terme, periodiciteFacturationMois: options.periodiciteFacturationMois });
+  const contexteLignes: ContexteLigne = { type: typeContrat, terme: options.terme, periodiciteFacturationMois: options.periodiciteFacturationMois, tauxRemise: options.tauxRemise };
+
+  // Remise proposée pour des options et un type : le taux en place si l'on revient à la périodicité et au terme en place
+  // (modification), sinon le taux de la société pour la périodicité d'un contrat remisable, vide ailleurs.
+  const proposer = (o: OptionsSaisies, t: TypeContratRecurrent | '', taux: RemisesSociete | null): OptionsSaisies => {
+    if (contrat && o.periodiciteFacturationMois === initiales.periodiciteFacturationMois && o.terme === initiales.terme) return { ...o, tauxRemise: initiales.tauxRemise };
+    const remisableApres = contratRemisable({ type: t, terme: o.terme, periodiciteFacturationMois: o.periodiciteFacturationMois });
+    return { ...o, tauxRemise: remisableApres ? valeurSaisie(tauxRemiseSociete(taux, o.periodiciteFacturationMois)) : '' };
+  };
+  const changerFacturation = (cle: 'periodiciteFacturationMois' | 'terme', valeur: string) => {
+    remiseSaisie.current = false;
+    setOptions((o) => proposer({ ...o, [cle]: valeur }, typeContrat, remises));
+  };
+  const changerType = (t: TypeContratRecurrent | '') => {
+    setType(t);
+    remiseSaisie.current = false;
+    setOptions((o) => proposer(o, t, remises));
+  };
+
+  // À l'arrivée des taux de la société, à la création comme à la modification, une périodicité déjà choisie reçoit le taux, sauf
+  // remise déjà saisie ; en modification, la périodicité et le terme en place gardent le taux en place (`proposer`). Sans cela, une
+  // périodicité changée avant leur arrivée laisserait la remise vide, que l'aide dit pourtant proposée (audit des montants de
+  // #790). Référence relue à chaque rendu : l'effet, lancé une fois, appelle la version courante.
+  const aLArriveeDesRemises = useRef((_taux: RemisesSociete) => {});
+  aLArriveeDesRemises.current = (taux) => { if (!remiseSaisie.current) setOptions((o) => proposer(o, typeContrat, taux)); };
+
+  useEffect(() => {
+    let actif = true;
+    (async () => {
+      try {
+        const reponse = await apiFetch('/contrats-recurrents/remises');
+        const data = await reponse.json().catch(() => null);
+        if (!actif) return;
+        if (!reponse.ok) { setErreurRemises(data?.error || 'Lecture des remises de la société impossible.'); return; }
+        setRemises(data as RemisesSociete);
+        aLArriveeDesRemises.current(data as RemisesSociete);
+      } catch {
+        if (actif) setErreurRemises('Lecture des remises de la société impossible.');
+      }
+    })();
+    return () => { actif = false; };
+  }, []); // lecture unique à l'ouverture du formulaire
 
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +99,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
     let methode = 'POST';
     let corps: Record<string, unknown>;
     if (contrat) {
-      corps = corpsModification(initiales, options);
+      corps = corpsModification(initiales, options, contrat.type);
       if (Object.keys(corps).length === 0) { setErreur('Aucune modification à enregistrer.'); return; }
       const motifValide = motifInterventionValide(motif);
       if (!motifValide) { setErreur(`Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`); return; }
@@ -74,7 +129,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
         <SelecteurClient id="client-contrat-recurrent" name="clientId" label="Client du contrat" required valeur={clientId} onChange={(c) => setClientId(c?.id ?? '')} />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm text-gray-700">Type
-            <select required className="form-input mt-1" value={type} onChange={(e) => setType(e.target.value as TypeContratRecurrent | '')}>
+            <select required className="form-input mt-1" value={type} onChange={(e) => changerType(e.target.value as TypeContratRecurrent | '')}>
               <option value="">Choisir…</option>
               {Object.entries(LIBELLES_TYPE).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
             </select>
@@ -92,17 +147,24 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
           <input inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={options.dateSignature} onChange={(e) => option('dateSignature', e.target.value)} />
         </label>
         <label className="text-sm text-gray-700">Périodicité de facturation
-          <select required className="form-input mt-1" value={options.periodiciteFacturationMois} onChange={(e) => option('periodiciteFacturationMois', e.target.value)}>
+          <select required className="form-input mt-1" value={options.periodiciteFacturationMois} onChange={(e) => changerFacturation('periodiciteFacturationMois', e.target.value)}>
             <option value="">Choisir…</option>
             {Object.entries(LIBELLES_PERIODICITE).map(([mois, libelle]) => <option key={mois} value={mois}>{libelle}</option>)}
           </select>
         </label>
         <label className="text-sm text-gray-700">Terme
-          <select required className="form-input mt-1" value={options.terme} onChange={(e) => option('terme', e.target.value as OptionsSaisies['terme'])}>
+          <select required className="form-input mt-1" value={options.terme} onChange={(e) => changerFacturation('terme', e.target.value)}>
             <option value="">Choisir…</option>
             {Object.entries(LIBELLES_TERME).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
           </select>
         </label>
+        {remisable && <label className="text-sm text-gray-700">{LIBELLE_REMISE} (%)
+          <input inputMode="decimal" pattern={MOTIF_TAUX_REMISE} title={TITRE_TAUX_REMISE} className="form-input mt-1" value={options.tauxRemise}
+            onChange={(e) => { remiseSaisie.current = true; option('tauxRemise', e.target.value); }} />
+          <span className="block text-xs text-gray-500 mt-1">
+            {erreurRemises ? `${erreurRemises} Saisissez la remise, ou laissez vide pour aucune remise.` : 'Proposée depuis les réglages de la société pour cette périodicité ; vide : aucune remise.'}
+          </span>
+        </label>}
         <label className="text-sm text-gray-700">Engagement
           <select required className="form-input mt-1" value={options.engagement} onChange={(e) => option('engagement', e.target.value as OptionsSaisies['engagement'])}>
             <option value="">Choisir…</option>
@@ -126,7 +188,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
       {!modification && <div className="space-y-2">
         <h3 className="font-medium text-gray-800 m-0">Lignes de prix (facultatives)</h3>
         {lignes.map((ligne, i) => (
-          <SaisieLigneContrat key={i} ligne={ligne} onChange={(l) => setLignes((ls) => ls.map((x, j) => (j === i ? l : x)))} onRetirer={() => setLignes((ls) => ls.filter((_, j) => j !== i))} />
+          <SaisieLigneContrat key={i} ligne={ligne} contexte={contexteLignes} onChange={(l) => setLignes((ls) => ls.map((x, j) => (j === i ? l : x)))} onRetirer={() => setLignes((ls) => ls.filter((_, j) => j !== i))} />
         ))}
         <button type="button" className="btn btn-secondary" onClick={() => setLignes((ls) => [...ls, ligneVide()])}>Ajouter une ligne de prix</button>
       </div>}

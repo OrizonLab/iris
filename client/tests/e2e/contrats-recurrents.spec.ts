@@ -26,6 +26,12 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Lot K-1a-4 (réponse de Nelson du 29-11-2026 à la question 4, « C » ; #716, N5) : la clôture du contrat attend le dernier jour
 // facturé, et une ligne sans date de fin qui n'a pas commencé s'affiche « À venir » ; le premier parcours est donc daté en 2025
 // (dates déjà atteintes, « En cours » et clôture admise quel que soit le jour), et l'aide du dialogue de clôture suit le lot.
+// Correctif des montants des contrats récurrents (règle des montants de Nelson du 05-12-2026, A : « Le prix de base d'une ligne
+// est toujours mensuel. Le choix « par an » disparaît pour les abonnements. » ; B : la maintenance garde le prix par mois ou par
+// an) : le premier parcours crée désormais un contrat de MAINTENANCE, seul type où la ligne « par an » (« 1 234,56 € par an »)
+// existe encore ; le corps de la création porte toujours la clé `tauxRemise`, vide (null) hors d'un abonnement remisable. La
+// remise pour paiement d'avance, le prix de la période et les trois chiffres d'un abonnement sont prouvés par
+// contrats-recurrents-remises.spec.ts.
 
 const NBSP = ' ';
 const NNBSP = ' ';
@@ -174,7 +180,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   // En-tête du contrat.
   await choisirClient(page, client);
   const libelle = `Télésurveillance du siège K1A3 ${suffixe}`;
-  await liste(formulaire, 'Type').selectOption({ label: 'Abonnement' });
+  await liste(formulaire, 'Type').selectOption({ label: 'Maintenance' });
   await zone(formulaire, 'Date de début (JJ-MM-AAAA)').first().fill('15-01-2025');
   await zone(formulaire, 'Libellé').fill(libelle);
   await zone(formulaire, 'Date de signature (facultative, JJ-MM-AAAA)').fill('20-12-2024');
@@ -188,7 +194,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect(reponseCreation.status(), await reponseCreation.text()).toBe(201);
   // Corps envoyé : les saisies telles que tapées ; la ligne reprise porte la trace du catalogue, sans référence ni prix de la fiche.
   expect(reponseCreation.request().postDataJSON()).toEqual({
-    clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: '15-01-2025', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
+    clientId: client.id, type: 'MAINTENANCE', libelle, dateDebut: '15-01-2025', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', tauxRemise: null,
     dateSignature: '20-12-2024', dureeEngagementMois: '24', reconductionTacite: true,
     lignes: [
       { designation: prestation.nom, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '49,90', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-01-2025', unite: 'mois', catalogueFamille: 'prestations', catalogueId: prestation.id },
@@ -204,7 +210,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await expect(page.getByRole('heading', { level: 1, name: libelle })).toBeVisible();
   const enTete = async () => Object.fromEntries(await page.locator('main dl > div').evaluateAll((blocs) => blocs.map((b) => [b.querySelector('dt')?.textContent ?? '', b.querySelector('dd')?.textContent ?? ''])));
   expect(await enTete()).toEqual({
-    Client: client.raisonSociale, Type: 'Abonnement', Statut: 'Actif', 'Date de début': '15-01-2025', 'Date de signature': '20-12-2024',
+    Client: client.raisonSociale, Type: 'Maintenance', Statut: 'Actif', 'Date de début': '15-01-2025', 'Date de signature': '20-12-2024',
     'Périodicité de facturation': 'Trimestrielle', Terme: 'À échoir', Engagement: '24 mois', 'Reconduction tacite': 'Oui',
   });
   const sectionLignes = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Lignes de prix', exact: true }) });
@@ -437,7 +443,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await expect(filtre).toHaveValue('');
   expect(await options(filtre)).toEqual(['Tous les statuts', 'Actif', 'Terminé', 'Annulé']);
   const carte = page.locator('article').filter({ has: page.getByRole('link', { name: libelle, exact: true }) });
-  await expect(carte).toContainText(`${client.raisonSociale} · Abonnement`);
+  await expect(carte).toContainText(`${client.raisonSociale} · Maintenance`);
   await expect(carte).toContainText('Début : 15-01-2025 · Facturation annuelle · Sans engagement');
   await expect(carte).toContainText('Terminé');
   await filtre.selectOption({ label: 'Actif' });

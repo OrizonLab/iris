@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { apiFetch } from '../api';
 import { SaisieLigneContrat } from './SaisieLigneContrat';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
+import { fmtEuroCentime } from '../lib/formats';
 import {
-  corpsLigne, finDeLigne, jourDe, LIBELLES_NATURE, ligneVide, prixUnitaireLisible, quantiteLisible, tvaLisible,
-  type LigneContratRecurrent, type LigneSaisie,
+  corpsLigne, finDeLigne, jourDe, LIBELLES_NATURE, libellePeriodicite, ligneVide, prixUnitaireLisible, quantiteLisible, remiseLisible, tvaLisible,
+  type ContexteLigne, type LigneContratRecurrent, type LigneSaisie,
 } from '../lib/contratsRecurrents';
 
 const REFUS_MOTIF = `Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`;
@@ -27,9 +28,15 @@ async function envoyer(chemin: string, corps: Record<string, unknown>): Promise<
 // clôture d'une ligne, chacun avec un motif. On ne réécrit jamais une ligne : un changement de prix se fait en
 // clôturant la ligne la veille et en en ajoutant une nouvelle. La date de fin est le dernier jour couvert,
 // inclus ; la veille du début retire une ligne saisie par erreur.
+// Abonnement (correctif des montants du 05-12-2026, « L'écran montre toujours trois chiffres ») : pour chaque ligne, le prix
+// mensuel de base, le prix de la période, l'équivalent par mois et la remise affichée, tels que les rend la fiche du
+// serveur ; montrés aussi quand ils sont égaux (mensuel ou non remisable), par ligne et non pour le total (choix
+// d'affichage par défaut, à confirmer) ; remise « — » quand la base est nulle. Une ligne « par an » d'abonnement déjà en
+// base (données de test) n'en a pas : « — ».
 // ---------------------------------------------------------------------------
-export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifie, aujourdhui, contratAnnule = false }: {
+export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifie, aujourdhui, contratAnnule = false, contexte }: {
   contratId: string; lignes: LigneContratRecurrent[]; modifiable: boolean; onModifie: () => void; aujourdhui?: string; contratAnnule?: boolean;
+  contexte?: ContexteLigne;
 }) {
   const [ajout, setAjout] = useState<LigneSaisie | null>(null);
   const [motifAjout, setMotifAjout] = useState('');
@@ -44,7 +51,7 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
     const motif = motifInterventionValide(motifAjout);
     if (!motif) { setErreur(REFUS_MOTIF); return; }
     setEnvoi(true);
-    const refus = await envoyer(base, { ...corpsLigne(ajout), motif });
+    const refus = await envoyer(base, { ...corpsLigne(ajout, contexte), motif });
     setEnvoi(false);
     if (refus) { setErreur(refus); return; }
     setAjout(null); setMotifAjout(''); setErreur(''); onModifie();
@@ -62,13 +69,18 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
     setCloture(null); setErreur(''); onModifie();
   };
 
+  const abonnement = contexte?.type === 'ABONNEMENT';
+  const periode = contexte ? libellePeriodicite(Number(contexte.periodiciteFacturationMois)).toLowerCase() : '';
+  const montant = (v: number | null | undefined) => (v === null || v === undefined ? '—' : fmtEuroCentime(v));
+
   return <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
     <h2 className="font-semibold text-gray-900 m-0">Lignes de prix</h2>
     {lignes.length === 0 ? <p className="text-sm text-gray-500 m-0">Aucune ligne.</p> : <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead><tr className="text-left text-gray-600 border-b">
           <th className="py-2 pr-3">Désignation</th><th className="py-2 pr-3">Nature</th><th className="py-2 pr-3">Quantité</th>
-          <th className="py-2 pr-3">Prix unitaire HT</th><th className="py-2 pr-3">TVA</th><th className="py-2 pr-3">Début</th><th className="py-2 pr-3">Fin</th>
+          <th className="py-2 pr-3">Prix unitaire HT</th>{abonnement && <th className="py-2 pr-3">Prix de la ligne HT</th>}
+          <th className="py-2 pr-3">TVA</th><th className="py-2 pr-3">Début</th><th className="py-2 pr-3">Fin</th>
           {modifiable && <th className="py-2"><span className="sr-only">Actions</span></th>}
         </tr></thead>
         <tbody>{lignes.map((l) => (
@@ -77,6 +89,12 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
             <td className="py-2 pr-3">{LIBELLES_NATURE[l.nature]}</td>
             <td className="py-2 pr-3 whitespace-nowrap">{quantiteLisible(l)}</td>
             <td className="py-2 pr-3 whitespace-nowrap">{prixUnitaireLisible(l)}</td>
+            {abonnement && <td className="py-2 pr-3"><dl className="m-0 space-y-0.5">
+              <div><dt className="inline text-gray-500">Prix mensuel de base : </dt><dd className="inline m-0 whitespace-nowrap">{montant(l.prixMensuelBase)}</dd></div>
+              <div><dt className="inline text-gray-500">Prix de la période ({periode}) : </dt><dd className="inline m-0 whitespace-nowrap">{montant(l.prixPeriode)}{l.prixPeriodeHt !== null && <span className="text-gray-500"> (prix saisi : {fmtEuroCentime(l.prixPeriodeHt)} par unité)</span>}</dd></div>
+              <div><dt className="inline text-gray-500">Équivalent par mois : </dt><dd className="inline m-0 whitespace-nowrap">{montant(l.equivalentMensuel)}</dd></div>
+              <div><dt className="inline text-gray-500">Remise : </dt><dd className="inline m-0 whitespace-nowrap">{remiseLisible(l.remiseAffichee)}</dd></div>
+            </dl></td>}
             <td className="py-2 pr-3 whitespace-nowrap">{tvaLisible(l.tauxTva)}</td>
             <td className="py-2 pr-3 whitespace-nowrap">{jourDe(l.dateDebut)}</td>
             <td className="py-2 pr-3">{finDeLigne(l, { aujourdhui, contratAnnule })}</td>
@@ -101,7 +119,7 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
     </form>}
     {modifiable && (ajout
       ? <form onSubmit={ajouter} className="space-y-2">
-        <SaisieLigneContrat ligne={ajout} onChange={setAjout} />
+        <SaisieLigneContrat ligne={ajout} onChange={setAjout} contexte={contexte} />
         <label className="text-sm text-gray-700 block">Motif de l’ajout (obligatoire)
           <input className="form-input mt-1" value={motifAjout} onChange={(e) => setMotifAjout(e.target.value)} />
         </label>

@@ -2,19 +2,30 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { apiFetch } from '../api';
 import type { FicheCatalogueDevis } from '../lib/catalogueDevis';
 import { LIBELLES_FAMILLES, MOTIF_PRIX_DEVIS, MOTIF_QUANTITE_DEVIS, MOTIF_TVA_DEVIS, TITRE_PRIX_DEVIS, TITRE_QUANTITE_DEVIS, TITRE_TVA_DEVIS } from '../lib/catalogueDevis';
-import { fichesProposables, ligneDepuisFiche, LIBELLES_NATURE, LIBELLES_PERIODE_PRIX, type LigneSaisie } from '../lib/contratsRecurrents';
+import { fmtEuroCentime } from '../lib/formats';
+import {
+  apercuPrixLigne, contratRemisable, fichesProposables, ligneDepuisFiche, LIBELLES_NATURE, LIBELLES_PERIODE_PRIX, prixPeriodePrerempli, remiseLisible,
+  type ContexteLigne, type LigneSaisie,
+} from '../lib/contratsRecurrents';
 
 // ---------------------------------------------------------------------------
 // Saisie d'une ligne de prix d'un contrat récurrent (lot (k), écran K-1a-3), à la création du contrat comme à
-// l'ajout d'une ligne. Aucun champ n'est prérempli (lecture retenue de « pas de valeurs par defaut ») : nature, quantité, prix unitaire
+// l'ajout d'une ligne. Aucun champ n'est prérempli (lecture retenue de « pas de valeurs par defaut »), hors le prix de la
+// période d'un contrat remisable (ci-dessous, décision de Nelson du 05-12-2026) : nature, quantité, prix unitaire
 // HT, base du prix (par mois ou par an), taux de TVA et date de début se saisissent. La reprise d'une fiche du
 // catalogue (par la recherche des devis) ne copie que la désignation, l'unité et la nature (déduite de la famille,
 // verrouillée tant que la ligne y reste liée) ; la référence, recopiée par le serveur, est seulement affichée. Une
 // main d'œuvre n'est pas proposée. Le prix de vente d'une fiche n'est pas repris : ce n'est pas un prix
 // d'abonnement. Si la recherche est refusée (droit des devis), la saisie libre reste possible.
+// Correctif des montants (05-12-2026), selon le contrat (`contexte`) : une ligne d'abonnement est « par mois », sans choix ;
+// sur un contrat remisable (abonnement à échoir, trimestriel, semestriel ou annuel), le prix de la période d'une unité est
+// prérempli (prix mensuel × nombre de mois × (1 − remise)) et reste modifiable pour tomber sur un prix rond, la remise
+// étant recalculée ; il n'est envoyé que s'il a été changé. Pour un abonnement, un aperçu montre les trois chiffres de la
+// ligne (prix mensuel de base, prix de la période, équivalent par mois) et sa remise : affichage seul, le serveur
+// recalcule à l'enregistrement et fait foi.
 // ---------------------------------------------------------------------------
-export function SaisieLigneContrat({ ligne, onChange, onRetirer }: {
-  ligne: LigneSaisie; onChange: (ligne: LigneSaisie) => void; onRetirer?: () => void;
+export function SaisieLigneContrat({ ligne, onChange, onRetirer, contexte }: {
+  ligne: LigneSaisie; onChange: (ligne: LigneSaisie) => void; onRetirer?: () => void; contexte?: ContexteLigne;
 }) {
   const idBase = useId();
   const [recherche, setRecherche] = useState('');
@@ -45,6 +56,10 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer }: {
   }, [recherche]);
 
   const reprendre = (fiche: FicheCatalogueDevis) => { onChange(ligneDepuisFiche(ligne, fiche)); setRecherche(''); setFiches(null); };
+  const abonnement = contexte?.type === 'ABONNEMENT';
+  const remisable = !!contexte && contratRemisable(contexte);
+  const prerempli = remisable ? prixPeriodePrerempli(ligne.prixUnitaireHt, contexte!.periodiciteFacturationMois, contexte!.tauxRemise) : '';
+  const apercu = abonnement && contexte ? apercuPrixLigne(ligne, contexte) : null;
 
   return (
     <fieldset className="rounded-lg border border-gray-200 bg-white p-3 space-y-2 min-w-0">
@@ -81,12 +96,19 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer }: {
         <label className="text-sm text-gray-700">Prix unitaire HT (€)
           <input required inputMode="decimal" pattern={MOTIF_PRIX_DEVIS} title={TITRE_PRIX_DEVIS} className="form-input mt-1" value={ligne.prixUnitaireHt} onChange={(e) => champ('prixUnitaireHt', e.target.value)} />
         </label>
-        <label className="text-sm text-gray-700">Base du prix
-          <select required className="form-input mt-1" value={ligne.periodePrix} onChange={(e) => champ('periodePrix', e.target.value)}>
-            <option value="">Choisir…</option>
-            {Object.entries(LIBELLES_PERIODE_PRIX).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
-          </select>
-        </label>
+        {abonnement
+          ? <p className="text-sm text-gray-700 m-0">Base du prix<span className="block mt-1 py-2">{LIBELLES_PERIODE_PRIX.MOIS} (abonnement)</span></p>
+          : <label className="text-sm text-gray-700">Base du prix
+            <select required className="form-input mt-1" value={ligne.periodePrix} onChange={(e) => champ('periodePrix', e.target.value)}>
+              <option value="">Choisir…</option>
+              {Object.entries(LIBELLES_PERIODE_PRIX).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+            </select>
+          </label>}
+        {remisable && <label className="text-sm text-gray-700">Prix de la période (par unité, € HT)
+          <input inputMode="decimal" pattern={MOTIF_PRIX_DEVIS} title={TITRE_PRIX_DEVIS} className="form-input mt-1"
+            value={ligne.prixPeriodeHt ?? prerempli} onChange={(e) => onChange({ ...ligne, prixPeriodeHt: e.target.value })} />
+          {ligne.prixPeriodeHt !== null && <button type="button" className="underline text-xs mt-1" onClick={() => onChange({ ...ligne, prixPeriodeHt: null })}>Reprendre le prix calculé avec la remise</button>}
+        </label>}
         <label className="text-sm text-gray-700">Taux de TVA (%)
           <input required inputMode="decimal" pattern={MOTIF_TVA_DEVIS} title={TITRE_TVA_DEVIS} className="form-input mt-1" value={ligne.tauxTva} onChange={(e) => champ('tauxTva', e.target.value)} />
         </label>
@@ -94,6 +116,11 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer }: {
           <input required inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={ligne.dateDebut} onChange={(e) => champ('dateDebut', e.target.value)} />
         </label>
       </div>
+      {apercu && <div className="rounded border border-gray-100 bg-gray-50 p-2 text-sm text-gray-700" aria-live="polite">
+        <p className="m-0">Prix mensuel de base : {fmtEuroCentime(apercu.prixMensuelBase)} · Prix de la période : {fmtEuroCentime(apercu.prixPeriode)} · Équivalent par mois : {fmtEuroCentime(apercu.equivalentMensuel)} · Remise : {remiseLisible(apercu.remiseAffichee)}</p>
+        {apercu.horsBornes && <p className="m-0 text-amber-700">Le prix de la période dépasse le prix mensuel multiplié par le nombre de mois : il sera refusé.</p>}
+        <p className="m-0 text-xs text-gray-500">Aperçu : les montants sont recalculés par le serveur à l’enregistrement.</p>
+      </div>}
       {onRetirer && <button type="button" className="btn btn-secondary" onClick={onRetirer}>Retirer cette ligne</button>}
     </fieldset>
   );

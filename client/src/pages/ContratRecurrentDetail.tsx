@@ -8,8 +8,8 @@ import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecur
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
 import {
-  contratActif, jourDe, libelleEngagement, libellePeriodicite, libelleReconduction, LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE,
-  type ContratRecurrent, type Echeancier, type EntreeJournalContrat,
+  contratActif, contratRemisable, jourDe, LIBELLE_REMISE, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat,
+  LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE, type ContratRecurrent, type Echeancier, type EntreeJournalContrat,
 } from '../lib/contratsRecurrents';
 
 // ---------------------------------------------------------------------------
@@ -68,7 +68,10 @@ export default function ContratRecurrentDetail() {
     ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
     ['Périodicité de facturation', libellePeriodicite(contrat.periodiciteFacturationMois)], ['Terme', LIBELLES_TERME[contrat.terme]],
     ['Engagement', libelleEngagement(contrat)], ['Reconduction tacite', libelleReconduction(contrat)],
+    // Remise pour paiement d'avance : abonnement seulement (« — » s'il n'est pas à échoir et trimestriel, semestriel ou annuel).
+    ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_REMISE, libelleRemiseContrat(contrat)] as [string, string]] : []),
   ];
+  const contexte = { type: contrat.type, terme: contrat.terme, periodiciteFacturationMois: contrat.periodiciteFacturationMois, tauxRemise: contrat.tauxRemise };
 
   return <div className="space-y-6 min-w-0">
     <div className="space-y-1">
@@ -87,8 +90,8 @@ export default function ContratRecurrentDetail() {
     </section>
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
-      aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} />
-    <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} />
+      aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
+    <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif

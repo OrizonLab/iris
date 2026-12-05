@@ -11,6 +11,7 @@ import { AdminReferentiels } from '../components/AdminReferentiels';
 import { AdminMarges } from '../components/AdminMarges';
 import { AdminUtilisateurs } from '../components/AdminUtilisateurs';
 import { AdminModules } from '../components/AdminModules';
+import { ReglageContratsRecurrents } from '../components/ReglageContratsRecurrents';
 import type { MainOeuvreResumee } from '../lib/mainOeuvre';
 import { fmtEuro, fmtHeures } from '../lib/formats';
 import { libelleStatutChantier } from '../lib/statutsChantier';
@@ -715,6 +716,9 @@ const Admin = () => {
           enregistrerRemuneration={enregistrerRemuneration}
           handleParamsSubmit={handleParamsSubmit}
         />
+      )}
+      {activeTab === 'marges' && isAdmin && parametres && (
+        <ReglageContratsRecurrents remises={parametres} onEnregistre={(remises) => setParametres((actuels: any) => ({ ...actuels, ...remises }))} />
       )}
 
       {activeTab === 'utilisateurs' && isAdmin && (
