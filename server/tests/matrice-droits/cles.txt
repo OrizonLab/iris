@@ -407,7 +407,7 @@ CLE clients:read | PUT /api/v1/devis/:id/statut | devis-converti | défaut | 403
 CLE clients:read | PUT /api/v1/devis/:id/statut | devis-signe | défaut | 403 « Scope requis : devis:write »
 CLE clients:read | PUT /api/v1/devis/:id/statut | inexistant | défaut | 403 « Scope requis : devis:write »
 CLE clients:write | DELETE /api/v1/catalogue/:family/:id | inexistant | défaut | 403 « Scope requis : catalogue:write »
-CLE clients:write | DELETE /api/v1/clients/:id | inexistant | défaut | 404 « Enregistrement introuvable. »
+CLE clients:write | DELETE /api/v1/clients/:id | inexistant | défaut | 403 « Une clé d’intégration ne désactive ni ne réactive une fiche client : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session. »
 CLE clients:write | GET /api/v1/achats | — | défaut | 403 « Scope requis : chantiers:read »
 CLE clients:write | GET /api/v1/catalogue/:family | family=prestations | défaut | 403 « Scope requis : catalogue:read »
 CLE clients:write | GET /api/v1/catalogue/categories | — | défaut | 403 « Scope requis : catalogue:read »
@@ -1037,6 +1037,7 @@ CLE-TOUS-SCOPES | GET /api/clients | — | défaut | 401 « Session expirée ou 
 CLE-TOUS-SCOPES | GET /api/clients/:clientId/equipements | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/clients/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commerciaux | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company/logo | — | défaut | 401 « Session expirée ou invalide »

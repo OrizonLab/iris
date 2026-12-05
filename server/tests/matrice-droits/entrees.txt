@@ -115,6 +115,9 @@ AC | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. »
 AC | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 AC | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 AC | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+AC | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/commerciaux | — | défaut | 200
 AC | GET /api/company | — | défaut | 200
 AC | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -907,6 +910,9 @@ AD | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. »
 AD | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 AD | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 AD | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+AD | GET /api/clients/:id/journal-saisies | client-actif | défaut | 200
+AD | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
+AD | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 AD | GET /api/commerciaux | — | défaut | 200
 AD | GET /api/company | — | défaut | 200
 AD | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -1699,6 +1705,9 @@ AD-COM | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable
 AD-COM | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 AD-COM | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 AD-COM | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+AD-COM | GET /api/clients/:id/journal-saisies | client-actif | défaut | 200
+AD-COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
+AD-COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 AD-COM | GET /api/commerciaux | — | défaut | 200
 AD-COM | GET /api/company | — | défaut | 200
 AD-COM | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -2403,6 +2412,7 @@ ANONYME | GET /api/clients | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/clients/:clientId/equipements | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/clients/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Authentification requise »
+ANONYME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commerciaux | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company/logo | — | défaut | 401 « Authentification requise »
@@ -2696,6 +2706,9 @@ AT | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. »
 AT | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 AT | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 AT | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+AT | GET /api/clients/:id/journal-saisies | client-actif | défaut | 200
+AT | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
+AT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 AT | GET /api/commerciaux | — | défaut | 200
 AT | GET /api/company | — | défaut | 200
 AT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -3488,6 +3501,9 @@ COM | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. �
 COM | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 COM | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 COM | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+COM | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/commerciaux | — | défaut | 200
 COM | GET /api/company | — | défaut | 200
 COM | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -4280,6 +4296,9 @@ CPT | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. �
 CPT | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 CPT | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 CPT | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+CPT | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/commerciaux | — | défaut | 200
 CPT | GET /api/company | — | défaut | 200
 CPT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -5072,6 +5091,9 @@ CPT-FINANCE | GET /api/clients/:id | inexistant | défaut | 404 « Client introu
 CPT-FINANCE | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 CPT-FINANCE | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 CPT-FINANCE | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+CPT-FINANCE | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/commerciaux | — | défaut | 200
 CPT-FINANCE | GET /api/company | — | défaut | 200
 CPT-FINANCE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -5864,6 +5886,9 @@ CT | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. »
 CT | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 CT | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 CT | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+CT | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/commerciaux | — | défaut | 200
 CT | GET /api/company | — | défaut | 200
 CT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -6656,6 +6681,9 @@ CT-N1 | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable.
 CT-N1 | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 CT-N1 | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 CT-N1 | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+CT-N1 | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/commerciaux | — | défaut | 200
 CT-N1 | GET /api/company | — | défaut | 200
 CT-N1 | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -7448,6 +7476,9 @@ DC | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. »
 DC | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 DC | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 DC | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+DC | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/commerciaux | — | défaut | 200
 DC | GET /api/company | — | défaut | 200
 DC | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -8152,6 +8183,7 @@ DESACTIVE | GET /api/clients | — | défaut | 401 COMPTE_DESACTIVE « Ce compte
 DESACTIVE | GET /api/clients/:clientId/equipements | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/clients/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/clients/:id/chantiers | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commerciaux | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company/logo | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8445,6 +8477,9 @@ DIR | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. �
 DIR | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 DIR | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 DIR | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+DIR | GET /api/clients/:id/journal-saisies | client-actif | défaut | 200
+DIR | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
+DIR | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 DIR | GET /api/commerciaux | — | défaut | 200
 DIR | GET /api/company | — | défaut | 200
 DIR | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -9149,6 +9184,7 @@ JETON-INVALIDE | GET /api/clients | — | défaut | 401 « Session expirée ou i
 JETON-INVALIDE | GET /api/clients/:clientId/equipements | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/clients/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commerciaux | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
@@ -9446,6 +9482,9 @@ RESP | GET /api/clients/:id | inexistant | défaut | 403 « Permission requise :
 RESP | GET /api/clients/:id/chantiers | client-actif | défaut | 403 « Permission requise : clients:read »
 RESP | GET /api/clients/:id/chantiers | client-desactive | défaut | 403 « Permission requise : clients:read »
 RESP | GET /api/clients/:id/chantiers | inexistant | défaut | 403 « Permission requise : clients:read »
+RESP | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/commerciaux | — | défaut | 200
 RESP | GET /api/company | — | défaut | 200
 RESP | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -10238,6 +10277,9 @@ RESP-SANS-BRANCHE | GET /api/clients/:id | inexistant | défaut | 403 « Permiss
 RESP-SANS-BRANCHE | GET /api/clients/:id/chantiers | client-actif | défaut | 403 « Permission requise : clients:read »
 RESP-SANS-BRANCHE | GET /api/clients/:id/chantiers | client-desactive | défaut | 403 « Permission requise : clients:read »
 RESP-SANS-BRANCHE | GET /api/clients/:id/chantiers | inexistant | défaut | 403 « Permission requise : clients:read »
+RESP-SANS-BRANCHE | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/commerciaux | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -11030,6 +11072,9 @@ SA | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. »
 SA | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 SA | GET /api/clients/:id/chantiers | client-desactive | défaut | 200
 SA | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+SA | GET /api/clients/:id/journal-saisies | client-actif | défaut | 200
+SA | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
+SA | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 SA | GET /api/commerciaux | — | défaut | 200
 SA | GET /api/company | — | défaut | 200
 SA | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -11734,6 +11779,7 @@ SUPPRIME | GET /api/clients | — | défaut | 401 « Compte introuvable ou révo
 SUPPRIME | GET /api/clients/:clientId/equipements | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/clients/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -11939,6 +11985,7 @@ SYSTEME | GET /api/clients | — | défaut | 401 « Compte introuvable ou révoq
 SYSTEME | GET /api/clients/:clientId/equipements | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/clients/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12232,6 +12279,9 @@ TECH | GET /api/clients/:id | inexistant | défaut | 404 « Client introuvable. 
 TECH | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 TECH | GET /api/clients/:id/chantiers | client-desactive | défaut | 404 « Client introuvable. »
 TECH | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+TECH | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/commerciaux | — | défaut | 200
 TECH | GET /api/company | — | défaut | 200
 TECH | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
@@ -13024,6 +13074,9 @@ TECH-SANS-FICHE | GET /api/clients/:id | inexistant | défaut | 404 « Client in
 TECH-SANS-FICHE | GET /api/clients/:id/chantiers | client-actif | défaut | 200
 TECH-SANS-FICHE | GET /api/clients/:id/chantiers | client-desactive | défaut | 404 « Client introuvable. »
 TECH-SANS-FICHE | GET /api/clients/:id/chantiers | inexistant | défaut | 404 « Client introuvable. »
+TECH-SANS-FICHE | GET /api/clients/:id/journal-saisies | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/commerciaux | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »

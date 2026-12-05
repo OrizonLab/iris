@@ -152,6 +152,10 @@ for (const route of ROUTES_COMME_AD_K1A2) ROUTES_COMME_AD.add(route);
 // garde, avec les mêmes montants que l'administration (aucun montant masqué pour l'assistante technique).
 const ROUTES_COMME_AD_K1A4 = ['GET /api/contrats-recurrents/:id/echeancier'];
 for (const route of ROUTES_COMME_AD_K1A4) ROUTES_COMME_AD.add(route);
+// Journal des clients (réponse 3 de Nelson du 05-12-2026) : le journal des désactivations et réactivations d'une fiche client,
+// lu sous la garde de la gestion des clients (requireGestionClients), donc par AT comme par l'administration.
+const ROUTES_COMME_AD_JOURNAL_CLIENTS = ['GET /api/clients/:id/journal-saisies'];
+for (const route of ROUTES_COMME_AD_JOURNAL_CLIENTS) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];
@@ -734,6 +738,36 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     assert.equal(donneesAt.length, 3, donneesAt.map(([cle]) => cle).join(' / '));
     assert.deepEqual(donneesAt, donneesAd, 'AT comme AD');
     assert.ok(donneesAt.some(([, valeur]) => /\bmontantHt\b/.test(valeur)) && donneesAt.some(([, valeur]) => /\btotalHt\b/.test(valeur)), 'montants présents');
+    // Aucune clé n'ouvre la route (session seulement).
+    assert.equal(lignesDe('cles.txt', 'CLE-TOUS-SCOPES').get([route, 'inexistant', 'défaut'].join(SEPARATEUR)), '401 « Session expirée ou invalide »');
+  });
+
+  // Journal des clients (réponse 3 de Nelson du 05-12-2026) : le journal d'une fiche client, lu dans les références des entrées
+  // et des données visibles. AT le lit comme l'administration (200, 404 « Client introuvable. » sur une fiche inexistante), avec
+  // les mêmes clés et la même entrée ; chaque autre compte hors administration reçoit le refus de la garde, au message exact,
+  // avant toute recherche de la fiche (403 aussi sur une fiche inexistante) ; aucune clé ne l'ouvre.
+  test('entrees.txt, donnees.txt et cles.txt : journal d’une fiche client lu par AT comme par l’administration, refusé aux autres comptes au message de la garde, même sur une fiche inexistante, fermé aux clés', () => {
+    const [route] = ROUTES_COMME_AD_JOURNAL_CLIENTS;
+    const at = lignesDe('entrees.txt', 'AT');
+    assert.equal(at.get([route, 'client-actif', 'défaut'].join(SEPARATEUR)), '200');
+    assert.equal(at.get([route, 'client-desactive', 'défaut'].join(SEPARATEUR)), '200');
+    assert.equal(at.get([route, 'inexistant', 'défaut'].join(SEPARATEUR)), '404 « Client introuvable. »');
+    const vues = new Set();
+    for (const [compte, routeLue, cible, contexte, reponse] of lire('entrees.txt').map((l) => l.split(SEPARATEUR))) {
+      if (routeLue !== route || contexte !== 'défaut') continue;
+      vues.add(compte);
+      if (['SA', 'AD', 'AD-COM', 'DIR', 'AT'].includes(compte)) assert.equal(reponse, cible === 'inexistant' ? '404 « Client introuvable. »' : '200', `${compte} ${cible}`);
+      else if (['CT', 'CT-N1', 'RESP', 'RESP-SANS-BRANCHE', 'TECH', 'TECH-SANS-FICHE', 'COM', 'DC', 'AC', 'CPT', 'CPT-FINANCE'].includes(compte)) assert.equal(reponse, `403 « ${REFUS_GESTION} »`, `${compte} ${cible}`);
+      else assert.match(reponse, /^401 /, `${compte} : refus à l’authentification`);
+    }
+    for (const compte of ['SA', 'AD', 'AD-COM', 'DIR', 'AT', 'CT', 'RESP', 'DC', 'AC', 'CPT', 'TECH', 'COM', 'ANONYME']) assert.ok(vues.has(compte), `${compte} : joué`);
+    // Données visibles : AT voit les mêmes clés et la même entrée que l'administration (journal vide sur la fiche active,
+    // entrée CLIENT DESACTIVATION sur la fiche désactivée, avant et après réduits à actif).
+    const donneesAt = [...lignesDe('donnees.txt', 'AT')].filter(([cle]) => cle.startsWith(`${route}${SEPARATEUR}`));
+    const donneesAd = [...lignesDe('donnees.txt', 'AD')].filter(([cle]) => cle.startsWith(`${route}${SEPARATEUR}`));
+    assert.ok(donneesAt.length >= 2, donneesAt.map(([cle]) => cle).join(' / '));
+    assert.deepEqual(donneesAt, donneesAd, 'AT comme AD');
+    assert.ok(donneesAt.some(([, valeur]) => valeur === 'CLIENT DESACTIVATION client-desactive'), 'entrée de la fiche désactivée présente');
     // Aucune clé n'ouvre la route (session seulement).
     assert.equal(lignesDe('cles.txt', 'CLE-TOUS-SCOPES').get([route, 'inexistant', 'défaut'].join(SEPARATEUR)), '401 « Session expirée ou invalide »');
   });

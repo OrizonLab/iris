@@ -360,6 +360,11 @@ if (!TEST_DATABASE_URL) {
     // chaque exécution en laisserait un derrière elle. Elle vient APRÈS les achats et les
     // heures, qui référencent le chantier.
     await prisma.chantier.deleteMany({ where: { client: { startsWith: 'TEST ' } } });
+    // Journal des clients (réponse 3 de Nelson du 05-12-2026) : les désactivations et réactivations des fiches de test
+    // s'écrivent au journal des saisies, sous le parent `clientId`, sans clé étrangère vers la fiche ; elles partent avant
+    // elle, pour ne pas rester orphelines d'une exécution à l'autre sur une base conservée.
+    const clientIds = (await prisma.client.findMany({ where: { raisonSociale: { startsWith: 'TEST ' } }, select: { id: true } })).map((client) => client.id);
+    await purgerJournalSaisie({ clientId: { in: clientIds } });
     await prisma.client.deleteMany({ where: { raisonSociale: { startsWith: 'TEST ' } } });
     await prisma.intervenant.deleteMany({ where: { nom: { startsWith: 'TEST ' } } });
     await prisma.categorie.deleteMany({ where: { nom: { startsWith: 'TEST ' } } });
@@ -622,9 +627,11 @@ if (!TEST_DATABASE_URL) {
     // #747 et N4 du cadrage « Planning et devis, suites » (décision de Nelson du 04-12-2026 : réactiver le client avant de
     // passer son devis en chantier) : la fiche se désactive (DELETE) et se réactive (PUT { actif: true }) par l'API existante,
     // aux droits existants de la gestion des clients (requireGestionClients : administration, directeur et assistante
-    // technique ; clé clients:write sur /api/v1), sans droit élargi. Les autres types de compte reçoivent 403, la clé
-    // clients:read aussi, sans rien écrire. Aucun journal des clients n'existe (N3, déclaré) : aucun n'est attendu ici.
-    test('désactivation (DELETE) et réactivation (PUT actif) d’un client : admises pour l’administration, le directeur, l’assistante technique et une clé clients:write, relues en base et dans les listes ; refusées (403, rien d’écrit) aux autres types de compte et à une clé clients:read', async () => {
+    // technique), sans droit élargi. Les autres types de compte reçoivent 403, la clé clients:read aussi, sans rien écrire.
+    // Depuis le lot « Journal des clients » (réponse 3 de Nelson du 05-12-2026 ; C2 de son contrôle, option (a), choix par
+    // défaut, à confirmer), une clé clients:write ne désactive ni ne réactive une fiche : 403, sans rien écrire. Le journal
+    // lui-même est prouvé par journal-clients.test.mjs.
+    test('désactivation (DELETE) et réactivation (PUT actif) d’un client : admises pour l’administration, le directeur et l’assistante technique, relues en base et dans les listes ; refusées (403, rien d’écrit) aux autres types de compte, à une clé clients:read et, depuis le journal des clients, à une clé clients:write', async () => {
       const auth = { Authorization: `Bearer ${session}` };
       const suffixe = `${Date.now()}${randomInt(1000, 10000)}`;
       const compte = async (role) => {
@@ -638,12 +645,13 @@ if (!TEST_DATABASE_URL) {
       };
       const admis = [
         ['administration (secours)', '/api', auth], ['administrateur', '/api', await compte('ADMIN')], ['directeur', '/api', await compte('DIRECTEUR')],
-        ['assistante technique', '/api', await compte('ASSISTANTE_TECHNIQUE')], ['clé clients:write', '/api/v1', await cle(['clients:write'])],
+        ['assistante technique', '/api', await compte('ASSISTANTE_TECHNIQUE')],
       ];
       const REFUS_GESTION = { error: 'Accès réservé à l’administration et à l’assistante technique.' };
       const refuses = [];
       for (const role of ['CONDUCTEUR_TRAVAUX', 'RESPONSABLE', 'COMMERCIAL', 'ASSISTANTE_COMMERCIALE', 'DIRECTEUR_COMMERCIAL', 'COMPTABLE', 'TECHNICIEN']) refuses.push([role, '/api', await compte(role), REFUS_GESTION]);
       refuses.push(['clé clients:read', '/api/v1', await cle(['clients:read']), { error: 'Scope requis : clients:write' }]);
+      refuses.push(['clé clients:write', '/api/v1', await cle(['clients:write']), { error: 'Une clé d’intégration ne désactive ni ne réactive une fiche client : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session.' }]);
       const raisonSociale = `TEST 747 client réactivable ${suffixe}`;
       const client = await prisma.client.create({ data: { raisonSociale } });
       const etat = async () => JSON.stringify(await prisma.client.findUniqueOrThrow({ where: { id: client.id } }));
@@ -4686,8 +4694,9 @@ if (!TEST_DATABASE_URL) {
     // client desactivé : A refusé il faudrzit alors reactivé le client avant de pouvoir passer en chantier, idem pour l'envoi,
     // la signature et les changement de status du devis. » Lecture retenue (option A, à corriger par Nelson si besoin) et
     // amendements du contrôle de cohérence : refus 409 de la conversion en chantier, de la signature, de l'envoi (deux
-    // canaux), du changement de statut et (C2, lecture littérale) de la constatation de l'acompte ; l'annulation reste
-    // permise ; R3 : « à convertir » exclut les clients désactivés. N1 : « Le client de ce devis est désactivé :
+    // canaux) et du changement de statut ; l'annulation reste permise ; R3 : « à convertir » exclut les clients
+    // désactivés. La constatation de l'acompte, refusée d'abord (C2, lecture littérale), est permise depuis la réponse 1
+    // de Nelson du 05-12-2026 ; sa réponse 2 confirme l'annulation. N1 : « Le client de ce devis est désactivé :
     // <conséquence>. Réactivez d’abord sa fiche. ». Ordre : gardes, refus de saisie, 404 du verrou, refus d'état existants,
     // 409 client désactivé, refus d'identité, écriture. Chaque refus est relu en base : devis entier (lignes, signature,
     // conversions, envois), chantiers et interventions de son client, numéros d'affaire ; la réactivation passe par
@@ -4697,7 +4706,6 @@ if (!TEST_DATABASE_URL) {
     const REFUS_SIGNATURE = refusDevisDesactive('il ne peut pas être signé');
     const REFUS_ENVOI = refusDevisDesactive('il ne peut pas être envoyé');
     const REFUS_STATUT = refusDevisDesactive('son statut ne peut pas changer');
-    const REFUS_ACOMPTE = refusDevisDesactive('son acompte ne peut pas être constaté');
     const etatAction = async (devisId) => {
       const devis = await prisma.devis.findUniqueOrThrow({ where: { id: devisId }, include: { lignes: { orderBy: { ordre: 'asc' } }, signature: true, conversions: true, envois: true } });
       return JSON.stringify({
@@ -4866,33 +4874,242 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
-    // C2 (lecture littérale, à corriger par Nelson) : la constatation de l'acompte change le statut du devis (attente
-    // d'acompte → accepté) ; elle est refusée elle aussi. Réservée à l'administration (requireAdmin) : seul ce porteur joue.
-    test('client désactivé (#438, 04-12-2026, C2) : la constatation de l’acompte est refusée (409), devis accepté ou en attente d’acompte, sans rien écrire ; refus de saisie et d’état avant ; réactivé, l’acompte se constate et le devis repasse accepté', async () => {
+    // Lot « Devis d'un client désactivé : acompte permis ». Réponses de Nelson du 05-12-2026, 08:31:24 UTC, mot pour mot :
+    // « 1. Acompte d'un devis dont le client est désactivé : l'agent le refuse par défaut. Je l'autorise : un argent déjà
+    // reçu doit pouvoir s'enregistrer, et les règlements restent déjà permis pour ces clients. 2. Annulation d'un devis
+    // d'un client désactivé : elle reste permise, c'est logique. » Lecture retenue (cadrage du lot) : la constatation
+    // (POST /api/devis/:id/acompte, administrateurs) n'est plus refusée pour un client désactivé et garde ses autres refus
+    // (devis annulé, sans acompte exigé, déjà constaté, saisies) ; elle repasse donc « accepté » un devis « en attente
+    // d'acompte », mais la conversion en chantier reste refusée tant que le client est désactivé (réponse A du 04-12-2026,
+    // inchangée) ; la signature, l'envoi et le changement de statut restent refusés. Ces tests remplacent celui qui
+    // attendait le refus (C2 de #764, lecture littérale). Comptes : les trois types de l'administration (requireAdmin :
+    // super administrateur, administrateur, directeur) constatent ; un commercial, porteur du droit devis, et une clé
+    // devis:write (la route n'a pas de porte /api/v1) restent refusés. Montant constaté saisi « 37,45 » : il diffère du
+    // montant qu'un recalcul tirerait du taux (30 % de 120,00 € TTC = 36,00 €) et de son arrondi à l'euro (37), lectures
+    // qu'il écarte : la constatation écrit la saisie, au centime.
+    const REFUS_ADMINISTRATION_ACOMPTE = { error: 'Accès réservé aux administrateurs' };
+    const REFUS_SESSION_ACOMPTE = { error: 'Session expirée ou invalide' };
+    const EMAILS_ADMINISTRATION_ACOMPTE = { ADMIN: 'devis438.acompte.admin@iris.test', DIRECTEUR: 'devis438.acompte.directeur@iris.test' };
+    const CORPS_ACOMPTE_438 = (reference) => ({ recuLe: '01-12-2026', montant: '37,45', reference });
+    // Devis du client, acompte exigé à 30 %, signé (donc « accepté ») ; passé « en attente d'acompte » si demandé.
+    const devisAcompte438 = async (c, nom, objet, enAttente = false) => {
+      const cree = await request(app).post('/api/devis').set(c.auth).send({ clientId: c.clients[nom], objet, acompteExige: true, tauxAcompte: 30, lignes: lignes438() });
+      assert.equal(cree.status, 201, JSON.stringify(cree.body));
+      await c.signer(cree.body.id);
+      if (enAttente) {
+        const attente = await request(app).put(`/api/devis/${cree.body.id}/statut`).set(c.auth).send({ statut: 'EN_ATTENTE_ACOMPTE' });
+        assert.equal(attente.status, 200, JSON.stringify(attente.body));
+      }
+      assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: cree.body.id } })).statut, enAttente ? 'EN_ATTENTE_ACOMPTE' : 'ACCEPTE');
+      return cree.body;
+    };
+    const constaterAcompte438 = (id, enTete, corps) => () => request(app).post(`/api/devis/${id}/acompte`).set(enTete).send(corps);
+    // Statut et champs de l'acompte relus en base : date, montant, référence, auteur.
+    const acompteRelu438 = async (id) => {
+      const d = await prisma.devis.findUniqueOrThrow({ where: { id } });
+      return [d.statut, d.acompteRecuLe?.toISOString() ?? null, d.acompteMontant?.toString() ?? null, d.acompteReference, d.acompteConstateParId];
+    };
+    // Fiche du client entière (updatedAt compris) : la constatation n'y écrit rien, et ne la réactive donc pas.
+    const ficheClient438 = async (clientId) => JSON.stringify(await prisma.client.findUniqueOrThrow({ where: { id: clientId } }));
+    const idSecours438 = async () => (await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' } })).id;
+
+    test('client désactivé (#438 ; réponse 1 de Nelson du 05-12-2026) : la constatation de l’acompte est permise (200) au super administrateur, à un administrateur et à un directeur, date, montant, référence et auteur écrits, le devis en attente d’acompte repassé accepté et le devis accepté resté accepté, sans réactiver le client ; la conversion en chantier reste refusée (409) tant qu’il est désactivé, le devis hors de « à convertir » ; réactivé, le chantier s’ouvre', async () => {
       const c = await contexte438(['acompte']);
       try {
+        const comptes = [['super administrateur', c.auth, await idSecours438()]];
+        for (const [role, email] of Object.entries(EMAILS_ADMINISTRATION_ACOMPTE)) {
+          const compte = await prisma.user.upsert({ where: { email }, update: { role, actif: true, permissions: [] }, create: { email, name: `TEST Devis 438 acompte ${role}`, role } });
+          comptes.push([role === 'ADMIN' ? 'administrateur' : 'directeur', { Authorization: `Bearer ${jwt.sign({ id: compte.id }, process.env.JWT_SECRET)}` }, compte.id]);
+        }
+        const enAttente = [];
+        for (const [qui] of comptes) enAttente.push(await devisAcompte438(c, 'acompte', `TEST Devis 438 acompte en attente (${qui})`, true));
+        const accepte = await devisAcompte438(c, 'acompte', 'TEST Devis 438 acompte, accepté');
+        await c.desactiver('acompte');
+        const fiche = await ficheClient438(c.clients.acompte);
+        // Chaque type de l'administration constate l'acompte d'un devis en attente, client désactivé : le devis repasse
+        // « accepté », la saisie est écrite telle quelle, l'auteur est le compte de la session.
+        for (const [i, [qui, enTete, auteurId]] of comptes.entries()) {
+          const reference = `TEST-VIR-438-${i + 1}`;
+          const res = await constaterAcompte438(enAttente[i].id, enTete, CORPS_ACOMPTE_438(reference))();
+          assert.equal(res.status, 200, `${qui} : ${JSON.stringify(res.body)}`);
+          assert.deepEqual([res.body.id, res.body.statut, res.body.acompteMontant, res.body.acompteReference, res.body.acompteConstateParId], [enAttente[i].id, 'ACCEPTE', 37.45, reference, auteurId], qui);
+          assert.deepEqual(await acompteRelu438(enAttente[i].id), ['ACCEPTE', '2026-12-01T00:00:00.000Z', '37.45', reference, auteurId], `${qui} : relu en base`);
+          assert.equal(await ficheClient438(c.clients.acompte), fiche, `${qui} : fiche du client inchangée`);
+        }
+        // Devis accepté, sans attente : l'acompte se constate, le statut ne change pas.
+        const surAccepte = await constaterAcompte438(accepte.id, c.auth, CORPS_ACOMPTE_438('TEST-VIR-438-ACCEPTE'))();
+        assert.equal(surAccepte.status, 200, JSON.stringify(surAccepte.body));
+        assert.deepEqual(await acompteRelu438(accepte.id), ['ACCEPTE', '2026-12-01T00:00:00.000Z', '37.45', 'TEST-VIR-438-ACCEPTE', comptes[0][2]]);
+        // T2 du contrôle de cohérence : la constatation ne réactive pas le client.
+        assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: c.clients.acompte } })).actif, false, 'le client reste désactivé');
+        assert.equal(await ficheClient438(c.clients.acompte), fiche);
+        // Accepté et acompte constaté, le devis n'ouvre pas son chantier tant que le client est désactivé (réponse A du
+        // 04-12-2026, inchangée), et reste hors de « à convertir » (R3).
+        const debloque = enAttente[0];
+        for (const [qui, chemin, enTete] of c.porteurs) {
+          await refusSansEcriture(debloque.id, () => request(app).post(`${chemin}/${debloque.id}/convertir`).set(enTete).send({ cible: 'CHANTIER' }), 409, REFUS_CONVERSION_CHANTIER, `${qui}, conversion en chantier après la constatation`);
+        }
+        const aConvertir = async () => {
+          const res = await request(app).get('/api/devis/a-convertir').set(c.auth);
+          assert.equal(res.status, 200, JSON.stringify(res.body));
+          return res.body.map((d) => d.id);
+        };
+        assert.equal((await aConvertir()).includes(debloque.id), false, 'client désactivé : hors de « à convertir », acompte constaté ou non');
+        assert.equal(await prisma.chantier.count({ where: { numeroDevis: debloque.numero } }), 0, 'aucun chantier pour l’affaire');
+        // « Réactivez d'abord sa fiche » : réactivé, le devis entre dans « à convertir » et ouvre son chantier, par la clé.
+        await c.reactiver('acompte');
+        assert.ok((await aConvertir()).includes(debloque.id), 'réactivé : à convertir');
+        const chantier = await request(app).post(`/api/v1/devis/${debloque.id}/convertir`).set(c.cleApi).send({ cible: 'CHANTIER' });
+        assert.equal(chantier.status, 201, JSON.stringify(chantier.body));
+        assert.deepEqual([chantier.body.clientId, chantier.body.numeroDevis], [c.clients.acompte, debloque.numero]);
+        assert.deepEqual((await prisma.devisConversion.findMany({ where: { devisId: debloque.id } })).map((v) => [v.cibleType, v.cibleId]), [['CHANTIER', chantier.body.id]]);
+      } finally {
+        await prisma.user.deleteMany({ where: { email: { in: [EMAIL_COMMERCIAL_438, ...Object.values(EMAILS_ADMINISTRATION_ACOMPTE)] } } });
+      }
+    });
+
+    // T1 du contrôle de cohérence (chemin de #578) : converti en intervention depuis l'attente d'acompte, le devis a son
+    // statut figé ; seule la constatation le repasse « accepté » pour l'ouverture de son chantier. Refusée pour un client
+    // désactivé, elle laissait ce devis bloqué ; permise, elle le débloque, et le chantier attend la réactivation du client.
+    test('client désactivé (#438 ; réponse 1 de Nelson du 05-12-2026, chemin de #578) : le devis converti en intervention depuis l’attente d’acompte, statut figé, voit son acompte constaté (200) et repasse accepté, sans réactiver le client ; l’ouverture du chantier reste refusée (409) à l’administration, à un commercial et à une clé, puis réussit (201) après la réactivation, l’intervention rattachée au chantier', async () => {
+      const c = await contexte438(['chemin 578']);
+      const nom = 'chemin 578';
+      try {
+        const devis = await devisAcompte438(c, nom, 'TEST Devis 438 acompte, converti en intervention', true);
+        const intervention = await request(app).post(`/api/devis/${devis.id}/convertir`).set(c.auth).send({ cible: 'INTERVENTION' });
+        assert.equal(intervention.status, 201, JSON.stringify(intervention.body));
+        const conversions = async () => (await prisma.devisConversion.findMany({ where: { devisId: devis.id }, orderBy: { rang: 'asc' } })).map((v) => [v.cibleType, v.rang]);
+        assert.deepEqual(await conversions(), [['INTERVENTION', 1]]);
+        assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: devis.id } })).statut, 'EN_ATTENTE_ACOMPTE', 'l’intervention laisse le devis en attente d’acompte');
+        await c.desactiver(nom);
+        const fiche = await ficheClient438(c.clients[nom]);
+        // Témoins d'état, refusés avant le client : la route de statut ne débloque pas le devis converti, et le chantier
+        // attend toujours l'acompte.
+        await refusSansEcriture(devis.id, () => request(app).put(`/api/devis/${devis.id}/statut`).set(c.auth).send({ statut: 'ACCEPTE' }), 400, { error: 'Ce devis est déjà converti : son statut ne change plus.' }, 'statut accepté demandé à la route de statut');
+        await refusSansEcriture(devis.id, () => request(app).post(`/api/devis/${devis.id}/convertir`).set(c.auth).send({ cible: 'CHANTIER' }), 400, { error: 'Ce devis attend son acompte : le chantier ne peut pas encore être ouvert.' }, 'chantier avant la constatation');
+        // La constatation, client désactivé, débloque le devis.
+        const constate = await constaterAcompte438(devis.id, c.auth, CORPS_ACOMPTE_438('TEST-VIR-438-578'))();
+        assert.equal(constate.status, 200, JSON.stringify(constate.body));
+        assert.equal(constate.body.statut, 'ACCEPTE');
+        assert.deepEqual(await acompteRelu438(devis.id), ['ACCEPTE', '2026-12-01T00:00:00.000Z', '37.45', 'TEST-VIR-438-578', await idSecours438()]);
+        assert.deepEqual(await conversions(), [['INTERVENTION', 1]], 'la constatation ne convertit rien');
+        // T2 : le client reste désactivé, sa fiche inchangée.
+        assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: c.clients[nom] } })).actif, false, 'la constatation ne réactive pas le client');
+        assert.equal(await ficheClient438(c.clients[nom]), fiche);
+        for (const [qui, chemin, enTete] of c.porteurs) {
+          await refusSansEcriture(devis.id, () => request(app).post(`${chemin}/${devis.id}/convertir`).set(enTete).send({ cible: 'CHANTIER' }), 409, REFUS_CONVERSION_CHANTIER, `${qui}, chantier après la constatation`);
+        }
+        assert.equal(await prisma.chantier.count({ where: { numeroDevis: devis.numero } }), 0, 'aucun chantier pour l’affaire');
+        await c.reactiver(nom);
+        const chantier = await request(app).post(`/api/devis/${devis.id}/convertir`).set(c.auth).send({ cible: 'CHANTIER' });
+        assert.equal(chantier.status, 201, JSON.stringify(chantier.body));
+        assert.deepEqual([chantier.body.clientId, chantier.body.numeroDevis], [c.clients[nom], devis.numero]);
+        assert.deepEqual(await conversions(), [['INTERVENTION', 1], ['CHANTIER', 2]]);
+        assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: intervention.body.id } })).chantierId, chantier.body.id, 'l’intervention du devis est rattachée au chantier ouvert');
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
+    // Témoins du lot : la réponse 1 ne lève que le refus du client désactivé. Les refus de la constatation (état, saisie,
+    // droits) restent, joués pour un client désactivé ; la signature, l'envoi, le changement de statut et la conversion
+    // restent refusés (réponse A du 04-12-2026, que la réponse 2 ne change pas) ; l'annulation reste permise (réponse 2).
+    test('client désactivé (#438 ; réponses 1 et 2 de Nelson du 05-12-2026) : la constatation garde ses refus (devis annulé, sans acompte exigé, déjà constaté, date, montant et référence invalides : 400 ; commercial : 403 ; clé : 401), chacun sans écriture ; la signature, l’envoi, le changement de statut et la conversion en chantier restent refusés (409) ; l’annulation reste permise, sans réactiver le client', async () => {
+      const nom = 'témoins acompte';
+      const c = await contexte438([nom]);
+      try {
+        const annule = await devisAcompte438(c, nom, 'TEST Devis 438 acompte, annulé');
+        const dejaConstate = await devisAcompte438(c, nom, 'TEST Devis 438 acompte, déjà constaté', true);
+        const premiere = await constaterAcompte438(dejaConstate.id, c.auth, CORPS_ACOMPTE_438('TEST-VIR-438-AVANT'))();
+        assert.equal(premiere.status, 200, JSON.stringify(premiere.body));
+        const enAttente = await devisAcompte438(c, nom, 'TEST Devis 438 acompte, refus de saisie', true);
+        const accepte = await devisAcompte438(c, nom, 'TEST Devis 438 acompte, statut');
+        const sansAcompte = await c.creerDevis(nom, 'TEST Devis 438 acompte, sans acompte');
+        await c.signer(sansAcompte.id);
+        const envoye = await c.creerDevis(nom, 'TEST Devis 438 acompte, à signer');
+        assert.equal((await request(app).put(`/api/devis/${envoye.id}/statut`).set(c.auth).send({ statut: 'ENVOYE' })).status, 200);
+        const brouillon = await c.creerDevis(nom, 'TEST Devis 438 acompte, brouillon');
+        await c.desactiver(nom);
+        // Réponse 2 : l'annulation reste permise, et ne réactive pas le client.
+        const annulation = await request(app).post(`/api/devis/${annule.id}/annulation`).set(c.auth).send({ motif: 'TEST annulation 438, acompte' });
+        assert.equal(annulation.status, 200, JSON.stringify(annulation.body));
+        assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: annule.id } })).statut, 'ANNULE');
+        assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: c.clients[nom] } })).actif, false, 'l’annulation ne réactive pas le client');
+        const fiche = await ficheClient438(c.clients[nom]);
+        const corps = CORPS_ACOMPTE_438('TEST-VIR-438-TEMOIN');
+        const MONTANT_INVALIDE = { error: 'Le montant de l’acompte doit être un nombre strictement positif.' };
+        for (const [quoi, id, enTete, envoi, statut, attendu] of [
+          ['devis annulé', annule.id, c.auth, corps, 400, { error: 'Ce devis est annulé.' }],
+          ['sans acompte exigé', sansAcompte.id, c.auth, corps, 400, { error: 'Ce devis n’exige pas d’acompte.' }],
+          ['acompte déjà constaté', dejaConstate.id, c.auth, corps, 400, { error: 'L’acompte de ce devis a déjà été constaté.' }],
+          ['date impossible', enAttente.id, c.auth, { ...corps, recuLe: '31-02-2026' }, 400, { error: 'La date de réception doit être valide au format JJ-MM-AAAA.' }],
+          ['montant absent', enAttente.id, c.auth, { recuLe: corps.recuLe, reference: corps.reference }, 400, MONTANT_INVALIDE],
+          ['montant nul', enAttente.id, c.auth, { ...corps, montant: '0' }, 400, MONTANT_INVALIDE],
+          ['référence vide', enAttente.id, c.auth, { ...corps, reference: '   ' }, 400, { error: 'La référence du règlement est requise.' }],
+          ['commercial, porteur du droit devis', enAttente.id, c.jetonCommercial, corps, 403, REFUS_ADMINISTRATION_ACOMPTE],
+          ['clé devis:write sur la route de session', enAttente.id, c.cleApi, corps, 401, REFUS_SESSION_ACOMPTE],
+        ]) await refusSansEcriture(id, constaterAcompte438(id, enTete, envoi), statut, attendu, `constatation, ${quoi}`);
+        assert.deepEqual(await acompteRelu438(dejaConstate.id), ['ACCEPTE', '2026-12-01T00:00:00.000Z', '37.45', 'TEST-VIR-438-AVANT', await idSecours438()], 'la première constatation reste seule');
+        // Signature, envoi, changement de statut et conversion en chantier : toujours refusés (409), sans écriture.
+        await refusSansEcriture(envoye.id, () => request(app).post(`/api/devis/${envoye.id}/signature`).set(c.auth).send({ signataire: 'TEST Signataire 438', confirme: true }), 409, REFUS_SIGNATURE, 'signature');
+        await refusSansEcriture(brouillon.id, () => request(app).post(`/api/devis/${brouillon.id}/envois`).set(c.auth).send({ destinataire: 'client438@iris.test', canal: 'MESSAGERIE' }), 409, REFUS_ENVOI, 'envoi');
+        for (const [qui, chemin, enTete] of c.porteurs) {
+          await refusSansEcriture(brouillon.id, () => request(app).put(`${chemin}/${brouillon.id}/statut`).set(enTete).send({ statut: 'ENVOYE' }), 409, REFUS_STATUT, `${qui}, brouillon → envoyé`);
+          await refusSansEcriture(accepte.id, () => request(app).put(`${chemin}/${accepte.id}/statut`).set(enTete).send({ statut: 'EN_ATTENTE_ACOMPTE' }), 409, REFUS_STATUT, `${qui}, accepté → en attente d’acompte`);
+          await refusSansEcriture(sansAcompte.id, () => request(app).post(`${chemin}/${sansAcompte.id}/convertir`).set(enTete).send({ cible: 'CHANTIER' }), 409, REFUS_CONVERSION_CHANTIER, `${qui}, conversion en chantier`);
+        }
+        assert.equal(await ficheClient438(c.clients[nom]), fiche, 'aucun refus n’a touché la fiche du client');
+        // Témoin, même corps, même compte, devis en attente : la constatation passe, le client restant désactivé.
+        const constate = await constaterAcompte438(enAttente.id, c.auth, corps)();
+        assert.equal(constate.status, 200, JSON.stringify(constate.body));
+        assert.deepEqual(await acompteRelu438(enAttente.id), ['ACCEPTE', '2026-12-01T00:00:00.000Z', '37.45', 'TEST-VIR-438-TEMOIN', await idSecours438()]);
+        assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: c.clients[nom] } })).actif, false);
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
+    // Proposition de l'audit des montants de #777 (remarques T1 et N2, non bloquantes). Client désactivé : la
+    // constatation garde le statut d'un devis qui n'attend pas son acompte (brouillon, envoyé, refusé ; seule l'attente
+    // d'acompte repasse « accepté », devis/routes.ts), le changement de statut lui restant refusé (décision de Nelson du
+    // 04-12-2026) ; et le montant saisi s'écrit tel quel au-delà du total TTC du devis (120,00 €), aucune règle décidée ne
+    // le plafonnant (passation, section 3, « Acompte constaté au-delà du devis », question sans réponse : ce témoin
+    // changera avec elle).
+    test('client désactivé (#438 ; réponse 1 de Nelson du 05-12-2026) : la constatation garde le statut d’un devis brouillon, envoyé ou refusé, et écrit le montant saisi tel quel, au-delà du total TTC du devis', async () => {
+      const nom = 'statut gardé';
+      const c = await contexte438([nom]);
+      try {
         const avecAcompte = async (objet) => {
-          const cree = await request(app).post('/api/devis').set(c.auth).send({ clientId: c.clients.acompte, objet, acompteExige: true, tauxAcompte: 30, lignes: lignes438() });
+          const cree = await request(app).post('/api/devis').set(c.auth).send({ clientId: c.clients[nom], objet, acompteExige: true, tauxAcompte: 30, lignes: lignes438() });
           assert.equal(cree.status, 201, JSON.stringify(cree.body));
-          await c.signer(cree.body.id);
           return cree.body;
         };
-        const accepte = await avecAcompte('TEST Devis 438 acompte, accepté');
-        const enAttente = await avecAcompte('TEST Devis 438 acompte, en attente');
-        assert.equal((await request(app).put(`/api/devis/${enAttente.id}/statut`).set(c.auth).send({ statut: 'EN_ATTENTE_ACOMPTE' })).status, 200);
-        const sansAcompte = await c.creerDevis('acompte', 'TEST Devis 438 sans acompte');
-        await c.signer(sansAcompte.id);
-        await c.desactiver('acompte');
-        const constater = (id, corps = { recuLe: '01-12-2026', montant: 36, reference: 'TEST-VIR-438' }) => () => request(app).post(`/api/devis/${id}/acompte`).set(c.auth).send(corps);
-        await refusSansEcriture(accepte.id, constater(accepte.id), 409, REFUS_ACOMPTE, 'devis accepté');
-        await refusSansEcriture(enAttente.id, constater(enAttente.id), 409, REFUS_ACOMPTE, 'devis en attente d’acompte');
-        await refusSansEcriture(enAttente.id, constater(enAttente.id, { recuLe: '01-12-2026', reference: 'TEST-VIR-438' }), 400, { error: 'Le montant de l’acompte doit être un nombre strictement positif.' }, 'montant absent');
-        await refusSansEcriture(sansAcompte.id, constater(sansAcompte.id), 400, { error: 'Ce devis n’exige pas d’acompte.' }, 'sans acompte exigé');
-        await c.reactiver('acompte');
-        const constate = await constater(enAttente.id)();
-        assert.equal(constate.status, 200, JSON.stringify(constate.body));
-        const relu = await prisma.devis.findUniqueOrThrow({ where: { id: enAttente.id } });
-        assert.deepEqual([relu.statut, relu.acompteRecuLe?.toISOString(), Number(relu.acompteMontant), relu.acompteReference], ['ACCEPTE', '2026-12-01T00:00:00.000Z', 36, 'TEST-VIR-438']);
+        const changer = async (id, statut) => {
+          const res = await request(app).put(`/api/devis/${id}/statut`).set(c.auth).send({ statut });
+          assert.equal(res.status, 200, JSON.stringify(res.body));
+        };
+        const brouillon = await avecAcompte('TEST Devis 438 acompte, brouillon');
+        const envoye = await avecAcompte('TEST Devis 438 acompte, envoyé');
+        await changer(envoye.id, 'ENVOYE');
+        const refuse = await avecAcompte('TEST Devis 438 acompte, refusé');
+        await changer(refuse.id, 'ENVOYE');
+        await changer(refuse.id, 'REFUSE');
+        await c.desactiver(nom);
+        const fiche = await ficheClient438(c.clients[nom]);
+        const auteurId = await idSecours438();
+        for (const [quoi, devis, statut, montant, relu] of [
+          ['brouillon', brouillon, 'BROUILLON', '37,45', '37.45'],
+          ['envoyé', envoye, 'ENVOYE', '37,45', '37.45'],
+          // 150,05 € constatés sur un devis de 120,00 € TTC : un plafond au total TTC écrirait 120,00 €.
+          ['refusé, montant au-delà du TTC', refuse, 'REFUSE', '150,05', '150.05'],
+        ]) {
+          const reference = `TEST-VIR-438-${statut}`;
+          const res = await constaterAcompte438(devis.id, c.auth, { recuLe: '01-12-2026', montant, reference })();
+          assert.equal(res.status, 200, `${quoi} : ${JSON.stringify(res.body)}`);
+          assert.deepEqual([res.body.statut, res.body.acompteMontant], [statut, Number(relu)], quoi);
+          assert.deepEqual(await acompteRelu438(devis.id), [statut, '2026-12-01T00:00:00.000Z', relu, reference, auteurId], `${quoi} : relu en base`);
+        }
+        assert.equal(await ficheClient438(c.clients[nom]), fiche, 'fiche du client inchangée, toujours désactivée');
       } finally {
         await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
       }

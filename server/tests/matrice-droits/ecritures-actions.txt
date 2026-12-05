@@ -250,8 +250,8 @@ AC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuiv
 AC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AD | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 AD | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
-AD | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client)
-AD | DELETE /api/clients/:id | client-desactive | défaut | 200 écrit (Client)
+AD | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
+AD | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
 AD | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AD | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 AD | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé
@@ -500,8 +500,8 @@ AD | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuiv
 AD | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD-COM | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 AD-COM | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
-AD-COM | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client)
-AD-COM | DELETE /api/clients/:id | client-desactive | défaut | 200 écrit (Client)
+AD-COM | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
+AD-COM | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
 AD-COM | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AD-COM | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 AD-COM | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé
@@ -750,8 +750,8 @@ AD-COM | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps a
 AD-COM | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
-AT | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client)
-AT | DELETE /api/clients/:id | client-desactive | défaut | 200 écrit (Client)
+AT | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
+AT | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
 AT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AT | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2500,8 +2500,8 @@ DC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuiv
 DC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DIR | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 DIR | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
-DIR | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client)
-DIR | DELETE /api/clients/:id | client-desactive | défaut | 200 écrit (Client)
+DIR | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
+DIR | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
 DIR | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 DIR | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 DIR | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé
@@ -3250,8 +3250,8 @@ RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | visite-contrat | défa
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 SA | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 SA | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
-SA | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client)
-SA | DELETE /api/clients/:id | client-desactive | défaut | 200 écrit (Client)
+SA | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
+SA | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
 SA | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 SA | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 SA | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé

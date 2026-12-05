@@ -231,16 +231,18 @@ model AchatReel {
 
 model JournalSaisieChantier {
   id             String   @id @default(uuid())
-  // Un journal couvre les écritures Travaux, les dossiers SAV, les contrats de maintenance et les
-  // contrats récurrents (lot (k), K-1a-1) : un seul objet append-only, mais une cible métier explicite
-  // et un seul parent renseigné à la fois (contrainte JournalSaisieChantier_parent_unique_check).
+  // Un journal couvre les écritures Travaux, les dossiers SAV, les contrats de maintenance, les
+  // contrats récurrents (lot (k), K-1a-1) et la désactivation et la réactivation d'une fiche client
+  // (journal des clients, réponse 3 de Nelson du 05-12-2026) : un seul objet append-only, mais une cible
+  // métier explicite et un seul parent renseigné à la fois (contrainte JournalSaisieChantier_parent_unique_check).
   chantierId     String?
   interventionId String?
   contratMaintenanceId String?
   contratRecurrentId String?
-  cible          String   // ACHAT | HEURE | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis)
+  clientId       String?
+  cible          String   // ACHAT | HEURE | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CLIENT (désactivation et réactivation de la fiche) | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis)
   cibleId        String
-  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
+  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | DESACTIVATION | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
   // Toute nouvelle écriture a un compte auteur (contrainte CHECK en base, décision de Nelson du
   // 22-10-2026) : la génération automatique des visites écrit au nom du compte système, et seulement
   // la création de la visite d'un contrat ou l'avancement de son échéance. Vide pour les seules
@@ -260,6 +262,7 @@ model JournalSaisieChantier {
   @@index([interventionId, createdAt])
   @@index([contratMaintenanceId, createdAt])
   @@index([contratRecurrentId, createdAt])
+  @@index([clientId, createdAt])
   @@index([cible, cibleId, createdAt])
 }
 

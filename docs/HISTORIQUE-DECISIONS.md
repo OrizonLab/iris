@@ -9617,6 +9617,112 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Notes (N, aucune ne touche un montant ; reprises par #773).** **N1** : le commentaire du test d'émission dit « précédent : #733 T2, plus haut » alors que ce test est plus bas dans le même bloc (renvoi inexact ; patch d'un mot proposé). **N3 de l'audit** : dans le `finally` du test d'annulation, la remise de la ventilation par taux croissant garde un `assert.fail` de précondition inutile, qui masquerait la cause réelle d'un échec ; risque faible, jamais observé. **N4** (information) : `factureInclude.avoirs[].ventilationTva` n'a pas d'`orderBy` et la copie de la ventilation dans l'avoir d'annulation garde l'ordre de lecture ; sans effet, le seul lecteur (`client/src/lib/apercuAvoir.ts`) cumule par taux. **N2 du contrôle (coordination avec #772)** : #771 et #772 réécrivent la même ligne 10 du tableau de `server/tests/README.md` (ligne `api.test.mjs`) ; la PR fusionnée en second est rafraîchie sur `main` en gardant les deux ajouts, sa résolution vérifiée par ses auditeurs, avec une CI verte sur la nouvelle tête ; aucune interaction de comportement (arbre réunissant les deux PR : tests #768 et test d'imputation 3/3). N2 de l'audit des montants (citation du corps de la PR non à l'identique) : corps corrigé.
 - **Passation.** Point de reprise, section 1 (facturation et comptabilité).
 
+## Réponses de Nelson du 05-12-2026 (08:31:24 UTC)
+
+*Rédigé le 05-12-2026, `main` à `d37c670` (après la fusion de #777).* Nelson répond, le 05-12-2026 à 08:31:24 UTC, aux trois questions que Claude Code lui a posées le 04-12-2026 à 11:40:16 UTC (texte mot pour mot ci-dessous, déjà consigné dans les [notes du contrôle de #764](#lot-du-04-12-2026-764)), puis précise sa réponse 4 à 09:20:36 UTC. Lots qui en découlent : réponses 1 et 2 → [#777](#lot-du-05-12-2026-777) (fusionnée, `d37c670`) ; réponse 3 → lot « Journal des clients », PR [#780](https://github.com/OrizonLab/iris/pull/780) (**ouverte, en audit**, non fusionnée) ; réponse 4 → lot « Intervention d'une affaire annulée » (**en cours**, PR pas encore ouverte). Pour les lots en cours, la passation n'écrit que l'état et les décisions ; leur contenu livré sera consigné après leur fusion.
+
+- **Message de Nelson du 05-12-2026 à 08:31:24 UTC, mot pour mot** (message de la session de travail ; horodatage du journal de la session : `2026-12-05T08:31:24.997Z` ; coquilles comprises, citées telles quelles) :
+
+> « 1. Acompte d'un devis dont le client est désactivé : l'agent le refuse par défaut. Je l'autorise : un argent déjà reçu doit pouvoir s'enregistrer, et les règlements restent déjà permis pour ces clients.
+> 2. Annulation d'un devis d'un client désactivé : elle reste permise, c'est logique.
+> 3. Journal des clients : la désactivation et la réactivation ne sont tracées nulle part. Je dit oui à un journal.
+> 4. Intervention d'une affaire annulée : refusée au planning, mais on peut encore la passer « planifiée », « en cours » puis « terminée » par la liste. Je bloquerais aussi ces changements et mettrai annulé sur le planning et la possibilité de supprimer uniquement. »
+
+- **Précisions sur la réponse 4**, questions de Claude Code (posées à 08:34:50 UTC) et choix de Nelson du 05-12-2026 à 09:20:36 UTC (fenêtre de questions de la session de travail), mot pour mot :
+
+  - « Intervention rattachée à une affaire annulée : son annulation (statut « annulée », avec un motif) reste-t-elle possible, en plus de la suppression au planning ? (…) » → « Oui, annulation permise (Recommandé) » ;
+  - « Intervention rattachée à une affaire annulée : faut-il aussi refuser son compte rendu, sa signature, et la saisie de ses heures et de ses achats ? (…) » → « Refusés aussi (Recommandé) » ;
+  - « Sur le planning, l'intervention d'une affaire annulée s'affiche « Annulée ». Que fait le bouton « Supprimer », seule action possible ? » → « Retire l'événement (Recommandé) », option décrite ainsi (texte de Claude Code) : « L'événement disparaît du planning et la suppression est journalisée ; l'intervention elle-même reste dans la liste. (…) »
+
+- **Questions auxquelles il répond** (texte posé par Claude Code le 04-12-2026 à 11:40:16 UTC, message de la session de travail, mot pour mot ; ce n'est pas une parole de Nelson) :
+
+> « Pour être cohérent avec ce que disent les PR, voici les questions qui vous reviennent, Nelson. J'ai appliqué par défaut la réponse la plus restrictive, à confirmer. » ;
+> « 1. **Devis d'un client désactivé : acompte et annulation.** L'acompte ne peut plus être constaté. Est-ce voulu ? Cela tranche avec un choix existant : les règlements d'un client désactivé restent permis. L'annulation reste permise, mais « Refuser » et « Repasser en brouillon » sont refusés. Faut-il garder cette différence ? » ;
+> « 2. **Journal des clients.** La désactivation et la réactivation d'un client ne laissent aucune trace aujourd'hui, car il n'existe pas de journal des clients. Faut-il en créer un ? » ;
+> « 3. **Intervention d'une affaire annulée.** Elle ne se place plus au planning. Faut-il aussi refuser son démarrage, son compte rendu, ses heures et ses changements de statut ? Cela comprend le bouton « Planifier » de la liste des interventions, qui fonctionne encore. »
+
+  La réponse 1 de Nelson répond à la première question (acompte), la réponse 2 à sa seconde partie (annulation), la réponse 3 à la deuxième question (journal des clients) et la réponse 4 à la troisième (intervention d'une affaire annulée).
+- **Lectures retenues par Claude Code, à corriger par Nelson si besoin** (dans l'ordre des réponses) :
+  1. **Acompte, permis** : la constatation de l'acompte d'un devis dont le client est désactivé (`POST /api/devis/:id/acompte`, administration) est permise, avec ses autres refus (devis annulé, sans acompte exigé, déjà constaté, saisies invalides, compte hors administration). C'est un acte unique : elle repasse « accepté » un devis « en attente d'acompte » (écrire l'acompte sans changer le statut laisserait bloqué un devis déjà converti en intervention, piège de #578) et laisse les autres statuts. Le statut « accepté » n'ouvre rien tant que le client reste désactivé. Le choix existant « Les règlements, réservés à l'administration (lot pilote 1), restent possibles pour un client désactivé » est aussi dit par Nelson (« les règlements restent déjà permis pour ces clients ») ; il n'avait pas été posé comme question. **Appliqué par #777.**
+  2. **Annulation, permise** : confirmée (« elle reste permise, c'est logique ») ; ce n'est plus un choix par défaut. **« Refuser » et « Repasser en brouillon » restent refusés** : la réponse 2 ne parle que de l'annulation, et ce refus découle de la réponse du 04-12-2026 (« les changement de status du devis »), lecture retenue (N1 du contrôle de #777). **Appliquée par #777.**
+  3. **Journal des clients, oui** : seules la désactivation et la réactivation d'une fiche entrent au journal ; les autres modifications de la fiche n'y entrent pas (lecture du corps de [#780](https://github.com/OrizonLab/iris/pull/780)). Lot en cours.
+  4. **Intervention d'une affaire annulée** : Nelson bloque aussi les passages à « planifiée », « en cours » et « terminée » par la liste, et veut « annulé » au planning et « la possibilité de supprimer uniquement » ; précisions de 09:20:36 UTC : l'annulation de l'intervention (statut « annulée », avec un motif) reste permise ; son compte rendu, sa signature, la saisie de ses heures et de ses achats sont refusés aussi ; sur le planning, elle s'affiche « Annulée » et « Supprimer » retire l'événement (« L'événement disparaît du planning et la suppression est journalisée ; l'intervention elle-même reste dans la liste. »). Lot en cours.
+- **Statut.** Ces réponses ne changent en elles-mêmes aucun code, aucun montant calculé (l'acompte constaté est un montant saisi, jamais calculé) ni aucune variable d'environnement ; elles ne valent ni validation comptable ni validation pour mise en service.
+- **Passation.** Point de reprise ; section 3 (bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; le bloc « Questions nées de #764… » est gardé, réduit à l'état de chaque question) ; section 4 (blocs « Planning et devis, suites (#764) » et « Devis d'un client désactivé : acompte permis (#777) »). Les textes remplacés sont archivés : [état au commit `afdbcdf`](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf).
+
+## Lot du 05-12-2026 (#772)
+
+*Rédigé le 05-12-2026, `main` à `d37c670` (après la fusion de #777).*
+
+- **PR fusionnée** : [#772](https://github.com/OrizonLab/iris/pull/772), « fix(comptabilite) : une règle de TVA ne se crée ni ne se remappe qu'à un taux légal (#656) », fusionnée le 05-12-2026 (10:14:09 UTC, date de la fusion sur GitHub) par commit de fusion `96046e3` (tête `9718adc`), sans conflit avec `main` (`74367a4`). Commits de la branche `fix/tva-taux-reels` : `c33cc80` (le lot), `6387961` (fusion de `main`, `25b2163`), `ca53e9b` (fusion de `main`, `74367a4`, pour le conflit de `server/tests/README.md`), `9718adc` (patch N2 de l'audit). Message de fusion personnalisé (« Fusion de #772 : la règle de TVA du plan comptable n'accepte que l'un des quatre taux retenus (#656) »), parce que le titre dit « taux légal » (N1 du contrôle).
+- **Ordre de travail.** Lot « TVA aux taux réels », prévu par les [réponses de Nelson du 04-12-2026](#réponses-de-nelson-du-04-12-2026-053343-utc) (**ordre de Claude Code, non soumis à Nelson**). Réponse de Nelson du 04-12-2026 à 05:33:43 UTC, mot pour mot : « #656 : oui, il ne fait se fier qu'au TVA qui existe reellement. » Question posée par Claude Code le 30-11-2026 à 15:59:47 UTC (texte de Claude Code, et non parole de Nelson) : « faut-il refuser une règle de TVA du Plan comptable pour un taux autre que 0, 5,5, 10 ou 20 % (#656) ? » (A refuser, B laisser, C laisser et signaler). **Lecture retenue par Claude Code, à corriger par Nelson si besoin** : option A, une règle de TVA du plan comptable ne se crée et ne change de compte qu'à l'un des quatre taux retenus (0, 5,5, 10 ou 20 %) ; le retrait reste possible. Contrôle de cohérence avant le code (mode 1, 04-12-2026) : dans le périmètre du pilote (paramétrage comptable, préalable à l'émission), sans contradiction ni doublon ; tous ses amendements sont retenus.
+- **Statut.** **Implémenté**, non validé pour mise en service. **La règle conditionne l'émission des factures (montants), mais aucun montant calculé ne change** ; aucune validation comptable nouvelle n'est requise ; la fusion ne vaut ni validation comptable ni validation pour mise en service. Aucun droit changé (`requireAdmin`), aucune migration, aucune variable d'environnement ; `server/scripts/routes-reference.txt` : seule la ligne de la route change ; `routes.mjs --verifier` identique à la référence (239 routes).
+- **Périmètre livré** (corps de la PR ; tests écrits par le `redacteur-tests`).
+  - **Serveur** : `PUT /api/comptabilite/tva/:taux` (`server/src/domaines/comptabilite/routes.ts`) refuse en 400 « Taux de TVA non accepté : 0 %, 5,5 %, 10 % ou 20 %. » (`estTauxTvaFrancais`, `REFUS_TAUX_TVA` de `commun/tva.ts`, le message des lignes de devis et de factures) un taux lisible hors liste, à la création comme au changement de compte ; le refus vient avant toute transaction (ni écriture, ni journal, ni preuve de transition) et n'attend pas le verrou du paramétrage comptable ; « Taux de TVA invalide. » reste réservé à une saisie illisible ou supérieure à 100 ; `DELETE` est inchangé (une règle enregistrée avant le lot à un autre taux reste listée et se retire, 204, « RETRAIT » au journal) ; la liste reste dans le code (règle permanente 1 : règle fiscale). C'est le seul chemin qui crée ou remappe une règle : l'import CSV et les comptes n'en écrivent aucune, une restauration rétablit les règles de la sauvegarde sans en créer (N4 de l'audit), et il n'existe pas de route `/api/v1` de comptabilité.
+  - **Écran Plan comptable** (`client/src/pages/Comptabilite.tsx`, nouvelle aide `client/src/lib/reglesTva.ts`) : la règle courante d'un taux saisi est cherchée par sa valeur (`regleTvaDuTaux` : « 5,50 », « 5.5 » et « 5,5 » se valent), de sorte qu'une saisie « 5,50 » face à une règle à 5,5 % est un remappage (motif, version envoyée) et non une création refusée en 400 « Version de la règle TVA requise. » (N5 du contrôle de #739) ; le refus du serveur s'affiche tel quel ; le champ reste libre (choix de #364).
+  - **Hors périmètre** : règles déjà enregistrées à un taux hors liste (ni retirées ni migrées, règle 4) ; « Prête à facturer », l'export et les messages qui renvoient au remappage pour un taux hors liste (cas théoriques, N6 du contrôle) ; « Remapper » qui préremplit « 5.5 » et le taux renvoyé en chaîne par le `PUT` ; notes N5 à N8 de #656 (`fmtNombreHeures`, `montantAlerte`, `fmtEuro(null)`, couleur des objectifs) ; taux des DOM, de la Corse et 2,1 % (non retenus : point 13 des réponses des 26 et 27-10-2026).
+  - **Effet sur la réponse « Rien » du 29-10-2026** (C2 du contrôle ; N1 de l'audit des montants) : un brouillon antérieur à #364, à un taux hors liste, ne s'émet plus s'il n'existe aucune règle à ce taux (409 « Paramétrage comptable incomplet (TVA x %) », et la règle ne peut plus être créée) ; **il s'émet encore si une règle à ce taux a été enregistrée avant le lot** ; les deux cas sont testés (2,1 %). L'option A posée le 30-11-2026 se terminait par « Un tel brouillon ne pourrait plus s'émettre. » : la différence est écrite ici, sans la présenter comme décidée par Nelson.
+- **Tests et preuves** (corps de la PR et commentaires du 04 et du 05-12-2026). Tests existants réécrits sur des taux légaux (ceux qui posaient une règle à 9,5, 7,7, 8,8, 6,6, 17, 3,3, 8,5 ou 6,4 % prennent le taux dédié 0 % ou empruntent 5,5, 10 ou 20 %, photographiés puis rétablis dans un `finally` ; `comptabilite.spec.ts`, `comptabilite-tva-taux-encode.spec.ts`) ; nouveau bloc « TVA aux taux réels » de `server/tests/api.test.mjs` (refus 400 sans règle, journal ni preuve de transition pour 2,1, 19,6, 7, 5,49, 5,51, 10,01, 20,01, 0,01 et 100 %, selon le compte ; 403 et 401 ; remappage refusé pour une règle d'avant le lot ; taux lus par leur valeur ; ordre des contrôles ; le refus n'attend pas le verrou ; émission à 2,1 % refusée sans règle et acceptée avec une règle d'avant le lot) ; tests unitaires de `regleTvaDuTaux` ; E2E `comptabilite-tva-taux-reels.spec.ts`. Sur `6387961` : suite backend complète 2 104/2 104 deux fois, unitaires du client 307/307, E2E des trois fichiers 22/22 deux fois. Sur `9718adc` : suite backend complète 2 106/2 106 deux fois sur la même base conservée ; `api.test.mjs` 1 026/1 026 deux fois (passage de vérification). CI : « CI — synthèse » `success` sur `9718adc` (05-12-2026, 10:13:23 UTC).
+- **Audits.**
+  - **`auditeur-montants` sur `6387961` : non fusionnable pour la seule C1** (procédure : conflit de `server/tests/README.md` avec `main`, #771 et le lot ajoutant chacun une phrase à la ligne de `api.test.mjs`) ; aucune remarque R, aucun montant ne change ; **C1 résolue** par `ca53e9b` (fusion pure, les deux ajouts gardés). **N2** (patch de tests facultatif, éprouvé : annulation après le retrait de la règle à 2,1 %, qui tue le mutant M18 ; taux refusés 0,9, 1,05, 1,75 et 13, qui tue M19) appliqué tel quel dans `9718adc`. N1, N4 : versées à la passation (ci-dessous) ; N3 (mutants de l'écran vérifiés à la lecture, E2E passés 22/22 deux fois), N5 (#771 sans effet sur les tests du lot), N6 (bases présentes qui n'étaient pas à l'auditeur) : aucune action. **Passage de vérification sur `9718adc` : fusionnable** (R 0, C 0, T 0, N 2) : fusion pure et README complet, patch N2 identique octet pour octet, mutants M18 et M19 tués, `api.test.mjs` 1 026/1 026 deux fois.
+  - **`controleur-coherence`, mode 2, sur `9718adc` : cohérent, fusionnable** (R 0, C 0, T 0, N 7) ; parcours de bout en bout cohérent (paramétrage, émission, annulation et avoir, export), même message que les devis, factures, catalogue et contrats, fusion sans conflit avec `main` (`74367a4`).
+- **Notes versées.**
+  - **N1** de l'audit (la phrase de l'option A et le comportement du code) et **N4** de l'audit (« une restauration rétablit les règles de la sauvegarde sans en créer ») : reprises par la passation (section 4, bloc « TVA aux taux réels (#772) »).
+  - **N1, N3, N4, N5 du contrôle** (« taux légaux » pour une liste qui n'est pas complète, « option A » sans « lecture retenue » dans trois commentaires de tests, README des tests sans le test de l'annulation après retrait, en-tête de `server/src/commun/tva.ts`) : commentaires seulement, versées à [#778](https://github.com/OrizonLab/iris/issues/778) (`suivi-audit`).
+  - **N6 du contrôle** : limites théoriques de la PR confirmées (« Prête à facturer », message d'émission, textes et bouton « Remapper » de l'écran), reprises par la passation. **N7** : le corps de la PR parle encore du rejeu sur `25b2163` ; les commentaires priment, mise à jour facultative.
+  - **N2 du contrôle** : liste des passages de la passation à reprendre, aux numéros de ligne de `main` au 05-12-2026 : l. 1278, 1281, 1282 et 1952 (section 4, bloc « TVA française » et bloc de #739), l. 1957 (« 5,50 » face à une règle existante), l. 234 (section 1, « TVA française »), l. 741, 743 et 775 (section 3), l. 5, 12, 13 et 48 (point de reprise) : reprises par la PR documentaire qui consigne ces lots ; `docs/PARAMETRAGE-INVENTAIRE.md`, lignes 117 et 316, complétées par une note de suite.
+- **Issues.** [#656](https://github.com/OrizonLab/iris/issues/656) : la fusion l'a **fermée par erreur** (10:14 UTC) : le corps de la PR disait « d'où l'absence de « Closes #656 » » (la liste des notes N5 à N8 restant ouverte), et GitHub a pris ces mots pour une consigne de fermeture. L'issue a été **rouverte** le 05-12-2026 (10:14:32 UTC), avec un commentaire d'état à 10:14:34 UTC : fait (refus serveur ; défaut voisin de « 5,50 ») ; reste N5 à N8. **Un corps de PR n'écrit donc ni « Closes », ni « Fixes », ni « Resolves » suivis du numéro d'une issue qui doit rester ouverte, même à la forme négative** ; une issue entièrement traitée se ferme toujours par « Closes #N » (puce « Tenue des issues » de `CLAUDE.md`). Suivi ouvert : [#778](https://github.com/OrizonLab/iris/issues/778).
+- **Passation.** Point de reprise, sections 1 (« TVA française », facturation), 3 (question de TVA de #656) et 4 (nouveau bloc « TVA aux taux réels (#772) »).
+
+## Lot du 05-12-2026 (#775)
+
+*Rédigé le 05-12-2026, `main` à `d37c670` (après la fusion de #777).*
+
+- **PR fusionnée** : [#775](https://github.com/OrizonLab/iris/pull/775), « fix(interventions) : le responsable voit les curatives sans chantier créées dans sa branche (#167) », fusionnée le 05-12-2026 (10:25:27 UTC, date de la fusion sur GitHub) par commit de fusion `280d7c7` (tête `4dabd2f`), sans conflit avec `main` (`96046e3`). Commits de la branche `fix/perimetre-curatives` : `85457ec` (le lot), `29fb356` (fusion de `main`, `afdbcdf`), `393535c` (fusion de `main`, `74367a4`, pour le conflit de `docs/ROADMAP-PASSATION.md` : les points 3 et 4 de `main` et le point 5 de la PR sont gardés), `8935368` (C1 de l'audit), `4dabd2f` (T1 de l'audit). Message de fusion personnalisé (« Fusion de #775 : un responsable voit et place la curative sans chantier créée dans sa branche (#167) »).
+- **Ordre de travail.** Lot « Périmètre des curatives », prévu par les [réponses de Nelson du 04-12-2026](#réponses-de-nelson-du-04-12-2026-053343-utc) (**ordre de Claude Code, non soumis à Nelson**). Question 5 posée par Claude Code à Nelson le 30-11-2026 à 10:07:58 UTC (texte de Claude Code, et non parole de Nelson ; [ci-dessus](#questions-posées-à-nelson-le-30-11-2026-100758-utc-issues-ouvertes)), mot pour mot : « Un responsable ne voit pas une curative sans chantier créée par un conducteur de sa branche, et ne peut donc pas la placer au planning. A. Il la voit et peut la placer. Je le recommande, pour que la file « à planifier » soit complète. B. On garde la règle actuelle : seuls le créateur, l'administration et les techniciens affectés la voient. » Réponse de Nelson du 04-12-2026 à 05:33:43 UTC, mot pour mot : « #167 : oui ». **Lecture retenue par Claude Code, à corriger par Nelson si besoin** : option A, périmètre hiérarchique, droits (règle 2). Contrôle de cohérence avant le code (mode 1, 04-12-2026, `main` = `25b2163`) : dans le périmètre du pilote, sans contradiction ni doublon ; 0 R, 6 C, 2 T, 11 N, toutes les C et les T reprises dans le cadrage.
+- **Statut.** **Implémenté**, non validé pour mise en service. **Droits (règle 2) : le périmètre SAV du responsable s'élargit ; ses actions existantes s'étendent à ces curatives (placement compris), aucune action nouvelle n'est créée** ; aucun calcul de montant ne change (le montant HT du matériel au journal SAV s'étend à ces curatives par la règle D2 existante) ; aucune migration, aucune route nouvelle (`routes.mjs --verifier` identique à la référence), aucune variable d'environnement. La fusion ne vaut ni validation comptable ni validation pour mise en service.
+- **Périmètre livré** (corps de la PR ; tests écrits par le `redacteur-tests`).
+  - **Serveur** : `getInterventionFilterForUser` (`server/src/domaines/interventions/metier.ts`) : le filtre du `RESPONSABLE` gagne une branche, `{ chantierId: null, contratMaintenanceId: null, createdById: { in: equipeIds } }` : une intervention curative sans chantier ni contrat dont le créateur est un compte de sa branche hiérarchique (à tout niveau, lui exclu) entre dans son périmètre SAV. Ce filtre gouverne toutes les routes des interventions (liste, fiche, PDF du compte rendu, journal SAV, file « à planifier », placement, projections du planning, statut, comptes rendus et signature, remise « à planifier », marque « à suivre » et suites, envois).
+  - **Choix par défaut, à confirmer** (règle 5) : le type du créateur n'est pas relu (comme pour le titulaire d'un chantier de la branche) ; la curative y entre comme une intervention d'un chantier de sa branche, avec toutes ses actions (**lecture retenue, à corriger par Nelson si besoin** : la question ne portait que sur « Il la voit et peut la placer »). Restent refusés : la saisie d'heures, les coûts et le matériel (403), l'envoi du compte rendu sans `clients:read`. Le taux horaire et le prix de vente horaire restent masqués.
+  - **Lectures déclarées** : un sous-responsable ancien conducteur ne voit plus les curatives qu'il a créées (son chef les voit) ; une curative rattachée ensuite à un chantier dont le titulaire est hors de la branche sort du périmètre du responsable.
+  - **Documentation des droits** : `docs/MODELE-DROITS-COMPTES.md` (puce « Périmètre des curatives »), `docs/MODELE-DROITS-CIBLE.md` (relation « B cr » de la colonne RESP, note 8), passation (section 3, point 5).
+  - **Hors périmètre** : visites de contrat créées par un membre de la branche ; interventions sur un chantier d'un responsable hors de la branche ; `equipeIds` non relu sous le verrou (N6 du cadrage) ; `Intervention.createdById` sans index (N7 ; règle 4) ; trous du dossier d'une suite (N4 du cadrage : [#776](https://github.com/OrizonLab/iris/issues/776)).
+- **Tests et preuves.** Nouveau `server/tests/perimetre-curatives.test.mjs` (11 tests ; comptes R, SR, R2, C, C2, N+1, technicien, administration, assistantes technique rattachée et libre, directeur rattaché) ; tests existants mis à jour (`api.test.mjs`, `production-pdf.test.mjs`) ; matrice des droits D1a (donnée `curative-creee-ct-branche`, références régénérées) ; E2E `perimetre-curatives.spec.ts`. Sur `85457ec` : suite backend complète 2 109/2 109 deux fois sur la même base conservée, E2E 18/18 deux fois. Sur `4dabd2f` : suite backend complète 2 111/2 111 deux fois, `perimetre-curatives.test.mjs` 11/11 deux fois, `routes.mjs --verifier` identique (239 routes). CI : « CI — synthèse » `success` sur `4dabd2f` (05-12-2026, 10:22:59 UTC).
+- **Audits.**
+  - **`auditeur-droits-securite` sur `29fb356` : non fusionnable**, pour **C1** (`docs/MODELE-DROITS-COMPTES.md`, ligne `ASSISTANTE_TECHNIQUE` : « Ses curatives ne sont visibles des conducteurs et responsables que s'ils y sont affectés ou titulaires de l'affaire. » contredisait la nouvelle règle ; corrigée par `8935368`, patch repris à l'identique) et le conflit avec `main` apparu pendant l'audit (#774, résolu par `393535c`). Aucune remarque R (ni fuite ni écriture non autorisée). **T1** (`liensSuivi` non testé pour la nouvelle règle : mutants M12 et M16) : tests proposés appliqués tels quels dans `4dabd2f`, mutants tués. N1 à N6 ci-dessous. **Passage de vérification sur `4dabd2f` : fusionnable** (R 0, C 0, T 0), note N-a.
+  - **`controleur-coherence`, mode 2, sur `4dabd2f` : cohérent, fusionnable** (R 0, C 0, T 0, N 6) ; toutes les routes des interventions passent par le seul filtre modifié.
+- **Notes.**
+  - **N1 de l'audit** (blocs de la passation devenus faux) et **N1 du contrôle** (liste complète : l. 5, 12, 13, 48, 313, 512, 734, 739, 743 et 774 de `main` au 05-12-2026) : reprises par la passation. **N-a de la vérification** : l'en-tête de la ligne 734 (« les points 1, 2, 3 et 6 sont implémentés, le point 4 en partie ») ne citait pas le point 5 : complété.
+  - **N2 de l'audit** (citation) : la question attribuée au 30-11-2026 à 10:07:58 UTC reprenait en réalité une reformulation de Claude Code du même jour à 18:30:17 UTC ; le texte exact de 10:07:58 UTC est repris ci-dessus et en section 3, point 5, et la reformulation sans guillemets est remplacée.
+  - **N3 de l'audit et N3 du contrôle** : une suite créée par R, par un sous-responsable ou par un compte rattaché d'un autre type (administrateur, directeur, assistante technique) sur une curative hors de la branche entre dans le périmètre de R sans son intervention initiale ; versées en commentaires de [#776](https://github.com/OrizonLab/iris/issues/776), à joindre à la question de règle à poser à Nelson (non posée ; aucun code avant sa réponse).
+  - **N4 de l'audit** (si le créateur change de branche, ses curatives le suivent et le responsable perd même celles qu'il a placées), **N5** (le responsable lit le contact du client, courriel et téléphone, sans `clients:read`, pour ces curatives : extension voulue, schéma de #273), **N6 du contrôle** (« équipe » et « branche » désignent la même notion, `equipeIds`, dans des lignes de la passation antérieures au lot : non harmonisée) : reprises en section 3, point 5. **N2 du contrôle** (« avec les mêmes actions » non marqué comme lecture retenue dans les deux modèles de droits) : marqué par la présente PR documentaire. **N6 de l'audit** (note 8 du modèle cible : « sauf si son créateur est de sa branche ») : ajouté. **N4 et N5 du contrôle** : aucune action.
+- **Issues.** [#167](https://github.com/OrizonLab/iris/issues/167) fermée par la fusion (« Closes #167 », 10:25:28 UTC). Suivi ouvert : [#776](https://github.com/OrizonLab/iris/issues/776) (`suivi-audit`, avec les compléments du 05-12-2026).
+- **Passation et modèles de droits.** Point de reprise, sections 1, 2, 3 (point 5, nouvelle question #776) et 4 (bloc « Périmètre des curatives (#775) ») ; `docs/MODELE-DROITS-COMPTES.md` (puce « Périmètre des curatives » : « implémenté par #775 », lecture retenue, changement de branche) ; `docs/MODELE-DROITS-CIBLE.md` (note 8).
+
+## Lot du 05-12-2026 (#777)
+
+*Rédigé le 05-12-2026, `main` à `d37c670` (après la fusion de #777).*
+
+- **PR fusionnée** : [#777](https://github.com/OrizonLab/iris/pull/777), « Devis d'un client désactivé : acompte constaté permis (réponses du 05-12-2026) », fusionnée le 05-12-2026 (11:19:43 UTC, date de la fusion sur GitHub) par commit de fusion `d37c670` (tête `f56d485`), sans conflit avec `main` (`280d7c7`). Commits de la branche `fix/acompte-client-desactive` : `3a347ce` (le lot), `578498f` (fusion de `main`, `280d7c7`, pour le conflit de `server/tests/README.md`), `2f140a0` (T1 et N2 de l'audit), `f56d485` (N1 de l'audit). Message de fusion personnalisé (« Fusion de #777 : l'acompte d'un devis dont le client est désactivé se constate (réponses du 05-12-2026) »).
+- **Ordre de travail.** Lot « Devis d'un client désactivé : acompte permis », qui applique les réponses 1 et 2 de Nelson du 05-12-2026 ([ci-dessus](#réponses-de-nelson-du-05-12-2026-083124-utc)), citées mot pour mot dans le corps de la PR. Contrôle de cohérence avant le code (mode 1, 05-12-2026, `main` = `74367a4`) : dans le périmètre du pilote (devis), sans contradiction ni doublon ; T1, T2 et N1 à N6 reprises.
+- **Statut.** **Implémenté**, non validé pour mise en service. **Aucun montant calculé** (le montant de l'acompte est saisi, jamais calculé ; le test saisit 37,45 € pour écarter un montant tiré du taux ou arrondi), **aucun droit élargi** (`requireAdmin` correspond à `devis.acompte` de la matrice cible : super administrateur, administrateur, directeur), aucune migration, aucune variable d'environnement ; `server/scripts/routes-reference.txt` : l'empreinte du gestionnaire de `POST /api/devis/:id/acompte` change. La fusion ne vaut ni validation comptable ni validation pour mise en service.
+- **Périmètre livré** (corps de la PR ; tests écrits par le `redacteur-tests`).
+  - **Serveur** : `server/src/domaines/devis/routes.ts`, route de l'acompte : le refus `refusClientDesactive('son acompte ne peut pas être constaté')` posé par #764 est retiré ; commentaires de `devis/routes.ts` et `devis/metier.ts` mis à jour (bloc de `refusClientDesactive`, qui cite les réponses du 05-12-2026 ; N8 de #764). **Lectures retenues, à corriger par Nelson si besoin** : la constatation garde ses autres refus (devis annulé, sans acompte exigé, déjà constaté, saisies invalides, compte hors administration) ; c'est un acte unique : elle repasse « accepté » un devis « en attente d'acompte » (piège de #578 : un devis déjà converti en intervention resterait bloqué) et laisse les autres statuts ; le statut « accepté » n'ouvre rien tant que le client reste désactivé (conversion en chantier refusée en 409, devis hors de « à convertir », route de statut refusée) ; l'annulation reste permise (confirmée) ; « Refuser » et « Repasser en brouillon » restent refusés (la réponse 2 ne parle que de l'annulation ; N1 du contrôle).
+  - **Écran** : rien à changer ; « Constater l'acompte » s'affichait déjà sans condition sur le client, il aboutissait au 409 et fonctionne désormais. Aucun autre chemin ne constate un acompte (ni porte `/api/v1`, ni facture d'acompte) ; les règlements restaient déjà permis.
+  - **Hors périmètre** : la constatation reste admise sur un devis brouillon, envoyé ou refusé (N5 du cadrage, préexistant).
+- **Tests et preuves.** L'ancien test « … refusée (409) » (C2 de #764) est remplacé par trois tests de `server/tests/api.test.mjs` (bloc « Devis versionnés ») : constatation permise pour le super administrateur, un administrateur et un directeur (date, montant saisi, référence et auteur relus en base ; devis « en attente d'acompte » repassé « accepté » ; fiche du client inchangée, `updatedAt` compris ; conversion refusée pour l'administration, un commercial et une clé `devis:write`) ; chemin de #578 ; témoins (annulation permise, refus propres à la constatation inchangés, signature, envoi, statuts et conversion refusés). Quinze mutants tués par le `redacteur-tests`. Sur `3a347ce` : `api.test.mjs` 1 022/1 022 deux fois, suite backend complète 2 102/2 102 deux fois. Sur `f56d485` : suite backend complète 2 120/2 120 deux fois sur la même base conservée ; `api.test.mjs` 1 029/1 029 deux fois (passage de vérification), mutants A1, A4 et A13 tués. CI : « CI — synthèse » `success` sur `f56d485` (05-12-2026, 11:18:06 UTC).
+- **Audits.**
+  - **`auditeur-montants` sur `3a347ce` : non fusionnable pour la seule C1** (procédure : conflit de `server/tests/README.md` avec `main`, #772 puis #775) ; aucune remarque R ni C dans le code, les tests ou les commentaires ; **C1 résolue** par `578498f` (fusion pure). **T1** (test manquant, hors montants : statut gardé d'un devis brouillon, envoyé ou refusé pour un client désactivé, mutant A4) et **N2** (témoin du plafond de l'acompte : 150,05 € constatés sur un devis de 120,00 € TTC, écrits tels quels, mutant A13) : test appliqué dans `2f140a0`. **N1** (le sujet de la phrase du commentaire de `devis/metier.ts` faisait lire « elle ferme l'affaire » de la constatation) : réécrit dans `f56d485`. **Passage de vérification sur `f56d485` : fusionnable** (aucune remarque R, C ni T).
+  - **`controleur-coherence`, mode 2, sur `f56d485` : cohérent, fusionnable** (R 0, C 0, T 0, N 7), pendant que la CI de cette SHA tournait ; la CI y est ensuite verte.
+- **Notes.**
+  - **N4 de l'audit** (passages de la passation rendus faux : l. 306, 309, 685, 687, 786 à 788, 800 et 1986 de `main` au 05-12-2026) et **N1 du contrôle** (qui y ajoute l. 83 et l. 1987) : reprises par la passation (sections 1, 3 et 4) ; l'historique consigne le message de 08:31:24 UTC ([ci-dessus](#réponses-de-nelson-du-05-12-2026-083124-utc)).
+  - **N5 de l'audit** (préexistant) : un acompte constaté puis le devis annulé reste noté sur le devis annulé, sans chemin de remboursement ni de rattachement, comme pour un client actif ; rattaché à la question ouverte « Acompte et encaissé » (section 3 de la passation).
+  - **N2 de l'audit** (plafond de l'acompte, préexistant) : la question « Acompte constaté au-delà du devis » reste sans réponse ; le témoin de 150,05 € est ajouté et se lira au prochain changement de la règle.
+  - **N3 de l'audit et N2 du contrôle** (l'écran propose « Ouvrir le chantier » pour un devis accepté d'un client désactivé, le serveur répond 409 ; parcours voulu et testé par #764 ; depuis #777 un devis en attente d'acompte l'affiche aussi après la constatation) et **N3 du contrôle** (le point 3 de #770, « ni l'acompte », ne vaut plus ; N8 de #764 traitée) : commentaire d'état de [#770](https://github.com/OrizonLab/iris/issues/770) du 05-12-2026.
+  - **N4 du contrôle** (le commentaire de `devis/routes.ts`, l. 64-66, dit « restent permises » : inexact pour l'acompte) : [#779](https://github.com/OrizonLab/iris/issues/779) (`suivi-audit`) ; pas de push pour un commentaire. **N5** (statut du devis en code brut : #540 N8, #444, déjà suivi), **N6** (citation des réponses 1 et 2 en une seule citation dans un commentaire de test : blancs différents, caractères identiques) et **N7** (pas d'E2E de la constatation pour un client désactivé : il ne rejouerait que le serveur) : aucune action.
+- **Issues.** [#438](https://github.com/OrizonLab/iris/issues/438) reste **ouverte** (commentaire d'état du 05-12-2026 : constatation permise, annulation confirmée, refus gardés ; reste le complément de #468) ; [#770](https://github.com/OrizonLab/iris/issues/770) : commentaire d'état du 05-12-2026 (N8 traitée, point 3 caduc en partie, point 2 complété, point 1 traité par le lot « Intervention d'une affaire annulée », en cours). Suivi ouvert : [#779](https://github.com/OrizonLab/iris/issues/779).
+- **Passation.** Point de reprise, sections 1, 3 (bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; le bloc « Questions nées de #764… » est gardé, réduit à l'état de chaque question) et 4 (« Clients désactivés », blocs « Planning et devis, suites (#764) » et « Devis d'un client désactivé : acompte permis (#777) »). Les textes remplacés sont archivés : [état au commit `afdbcdf`](#en-tête-de-la-passation-au-05-12-2026-commit-afdbcdf).
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
@@ -11790,6 +11896,234 @@ Les fragments des puces de statut du lot (k) ci-dessus sont cités tels qu'ils �
 - **Section 4, bloc « Planning et devis (#744) », message « Réactivez d’abord sa fiche »** :
 
 > La réponse du 04-12-2026 sur le devis d'un client désactivé (« il faudrzit alors reactivé le client ») suppose une réactivation possible à l'écran : lot « Planning et devis, suites ».
+
+## En-tête de la passation au 05-12-2026 (commit `afdbcdf`)
+
+*Archivé le 05-12-2026.* La passation tenait en tête le résumé de l'état de `main` écrit à l'état « au commit `afdbcdf` » par la PR documentaire qui consignait les fusions de #761, #762, #769, #764 et #771 (#774, fusionnée en `74367a4`) ; la PR documentaire qui consigne les fusions de #772, #775 et #777 et les réponses de Nelson du 05-12-2026 en remplace des passages. Textes copiés mot pour mot (seuls les renvois à l'historique pointent désormais dans ce fichier) : passages retirés du point de reprise, des sections 1, 2, 3 et 4 ; chaque passage est précédé de son emplacement. Les statuts de ces textes s'entendent à leur date : « en cours », « prévu » ou « sans réponse » pour les lots « Périmètre des curatives » et « TVA aux taux réels », l'acompte et l'annulation d'un devis d'un client désactivé et le journal des clients ne valent plus après les fusions de [#775](#lot-du-05-12-2026-775), [#772](#lot-du-05-12-2026-772) et [#777](#lot-du-05-12-2026-777) et les [réponses de Nelson du 05-12-2026](#réponses-de-nelson-du-05-12-2026-083124-utc). Les entrées de #771, #764, #769, #762 et #761 du point de reprise, retirées pour garder la passation courte, décrivent des lots **implémentés** : leur historique est dans [#771](#lot-du-05-12-2026-771), [#764](#lot-du-04-12-2026-764), [#769](#lot-du-04-12-2026-769) et [#761 et #762](#lot-du-04-12-2026-761-et-762).
+
+- **Point de reprise, ligne « État » (début, jusqu'à « Le lot (k) est partiel »)** :
+
+> - **État** : `main` au commit `afdbcdf` (05-12-2026, fusion de #771) ; dernier commit de code : `afdbcdf`. **Cinq PR de code fusionnées du 04 au 05-12-2026**, toutes **implémentées**, **non validées pour mise en service** : [#762](https://github.com/OrizonLab/iris/pull/762) (`13201c8`) et [#761](https://github.com/OrizonLab/iris/pull/761) (`d2da620`), lot « Tests instables et tests de suivi » (tests seuls ; [historique](#lot-du-04-12-2026-761-et-762)) ; [#769](https://github.com/OrizonLab/iris/pull/769) (`20ed8d7`), dépendances du client, dompurify 3.5.0 ([historique](#lot-du-04-12-2026-769)) ; [#764](https://github.com/OrizonLab/iris/pull/764) (`25b2163`), lot « Planning et devis, suites » ([historique](#lot-du-04-12-2026-764)) ; [#771](https://github.com/OrizonLab/iris/pull/771) (`afdbcdf`), correctif bloquant [#768](https://github.com/OrizonLab/iris/issues/768), ventilation de TVA rendue par taux croissant à l'émission et à l'annulation ([historique](#lot-du-05-12-2026-771)) : **aucun montant ne change**, aucune validation comptable nouvelle. **Aucune de ces fusions ne vaut validation pour mise en service**. **Réponses de Nelson du 04-12-2026 (05:33:43 UTC)** : message cité mot pour mot dans l'[historique](#réponses-de-nelson-du-04-12-2026-053343-utc) ; **lectures retenues par Claude Code, à corriger par Nelson si besoin** ; elles sont **appliquées par #764** pour les affectations d'une affaire annulée, le devis d'un client désactivé et l'intervention d'une affaire annulée au planning ; **restent prévus** (section 3, bloc « Réponses de Nelson du 04-12-2026 (05:33:43 UTC) ») : le lot « Périmètre des curatives » (#167, droits) et le lot « TVA aux taux réels » (#656, montants ; PR [#772](https://github.com/OrizonLab/iris/pull/772)), **en cours**, non fusionnés, puis K-1b (lot (k), hors pilote).
+
+- **Point de reprise, ligne « État » (suivis ouverts, jusqu'à « Aucune PR ouverte de code »)** :
+
+> **Suivis ouverts** (`suivi-audit`) : [#728](https://github.com/OrizonLab/iris/issues/728) (#726), [#730](https://github.com/OrizonLab/iris/issues/730) (#727), [#733](https://github.com/OrizonLab/iris/issues/733) (#732), [#741](https://github.com/OrizonLab/iris/issues/741) (#739), [#749](https://github.com/OrizonLab/iris/issues/749) (#745), [#751](https://github.com/OrizonLab/iris/issues/751) et [#752](https://github.com/OrizonLab/iris/issues/752) (#753), [#758](https://github.com/OrizonLab/iris/issues/758) (#757), [#763](https://github.com/OrizonLab/iris/issues/763), [#765](https://github.com/OrizonLab/iris/issues/765) et [#766](https://github.com/OrizonLab/iris/issues/766) (#761 et #762), [#770](https://github.com/OrizonLab/iris/issues/770) (#764) et [#773](https://github.com/OrizonLab/iris/issues/773) (#771) ; fermées par ces fusions : #768 (par #771), #767 (par #769), #746 et #747 (par #764), #754, #535, #284, #287 et #494 (par #762), #447 et #291 (par #761), #505 (à la main, 04-12-2026). **Aucune PR ouverte de code** hors #772 et le lot « Périmètre des curatives », en cours, et hors la PR documentaire de ce point de reprise.
+
+- **Point de reprise, puce « Réponses de Nelson du 04-12-2026 » (fin)** :
+
+> **Restent prévus** (ordre de Claude Code, non soumis à Nelson) : « périmètre des curatives » (#167, droits) et « TVA aux taux réels » (#656, montants ; PR [#772](https://github.com/OrizonLab/iris/pull/772)), **en cours**, non fusionnés, puis K-1b (lot (k), hors pilote). Le lot « tests instables et tests de suivi » est **fait par #761 et #762**.
+
+- **Point de reprise, puce « PR ouvertes »** :
+
+> - **PR ouvertes** (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #771) : [#772](https://github.com/OrizonLab/iris/pull/772) (lot « TVA aux taux réels », #656 ; montants ; **en cours**, non fusionnée) ; [#775](https://github.com/OrizonLab/iris/pull/775) (lot « Périmètre des curatives », #167 ; droits ; **en cours**, non fusionnée) ; hors la PR documentaire de ce point de reprise ;
+
+- **Point de reprise, puce « Derniers lots de code fusionnés », entrée de la ligne 14 (texte complet)** :
+
+>   - **#771** (correctif bloquant #768, `afdbcdf`, tête `7e4276e`, 05-12-2026, [historique](#lot-du-05-12-2026-771)) : **implémenté**, non validé pour mise en service, **sans validation comptable nouvelle : aucun montant ne change** ; la ventilation de TVA figée d'une facture est rendue par taux croissant à l'émission et à l'annulation, donc dans l'ordre des écritures de TVA et dans l'export comptable : **une pièce émise après le lot porte ses lignes de TVA par taux croissant, dans ses écritures comme dans l'export ; les pièces déjà émises ne changent pas (écritures scellées)** ; aucune migration, aucune variable d'environnement ; ferme [#768](https://github.com/OrizonLab/iris/issues/768) ; suivi : [#773](https://github.com/OrizonLab/iris/issues/773) (`suivi-audit`) ; section 1, « Facturation et comptabilité ».
+
+- **Point de reprise, puce « Derniers lots de code fusionnés », entrée de la ligne 15 (texte complet)** :
+
+>   - **#764** (lot « Planning et devis, suites », `25b2163`, tête `81e47bb`, 04-12-2026, [historique](#lot-du-04-12-2026-764)) : **implémenté**, non validé pour mise en service ; aucun droit élargi, aucun montant, aucune migration, aucune variable d'environnement ; applique les réponses de Nelson du 04-12-2026 (lectures retenues, à corriger par Nelson si besoin) : une affectation déjà posée sur une affaire annulée se garde, se modifie ou se supprime ; l'intervention d'une affaire annulée ne se place plus au planning ; un devis d'un client désactivé ne se convertit plus (chantier compris), ne se signe plus, ne s'envoie plus et ne change plus de statut ; réactivation d'un client à l'écran ; ferme [#746](https://github.com/OrizonLab/iris/issues/746) et [#747](https://github.com/OrizonLab/iris/issues/747) ; [#438](https://github.com/OrizonLab/iris/issues/438) reste ouverte (complément de #468) ; suivi : [#770](https://github.com/OrizonLab/iris/issues/770) (`suivi-audit`) ; **choix par défaut, à confirmer** (section 4, bloc « Planning et devis, suites (#764) ») ; **questions posées à Nelson le 04-12-2026 à 11:40:16 UTC, sans réponse** (section 3, bloc « Questions nées de #764, posées à Nelson le 04-12-2026 (11:40:16 UTC) »).
+
+- **Point de reprise, puce « Derniers lots de code fusionnés », entrée de la ligne 16 (texte complet)** :
+
+>   - **#769** (dépendances du client, dompurify 3.5.0, `20ed8d7`, tête `2dda2a1`, 04-12-2026, [historique](#lot-du-04-12-2026-769)) : **implémenté**, non validé pour mise en service ; seul `client/package-lock.json` change ; `npm audit` à 0 des deux côtés ; règle des 7 jours respectée (confirmée par Nelson le 15-11-2026) ; ferme [#767](https://github.com/OrizonLab/iris/issues/767) ; **place du lot : choix de Claude Code, non soumis à Nelson** ; lot sans cadrage préalable (écart de procédure régularisé par un contrôle a posteriori, [historique](#lot-du-04-12-2026-769)).
+
+- **Point de reprise, puce « Derniers lots de code fusionnés », entrée de la ligne 17 (texte complet)** :
+
+>   - **#762** et **#761** (lot « Tests instables et tests de suivi », volets E2E et serveur, `13201c8` et `d2da620`, têtes `756d3a7` et `eedd969`, 04-12-2026, [historique](#lot-du-04-12-2026-761-et-762)) : **implémentés** (tests seuls), non validés pour mise en service ; aucun code applicatif, aucun montant, aucune migration, aucune variable d'environnement ; ferment [#535](https://github.com/OrizonLab/iris/issues/535), [#284](https://github.com/OrizonLab/iris/issues/284), [#287](https://github.com/OrizonLab/iris/issues/287), [#494](https://github.com/OrizonLab/iris/issues/494), [#754](https://github.com/OrizonLab/iris/issues/754) (#762), [#447](https://github.com/OrizonLab/iris/issues/447) et [#291](https://github.com/OrizonLab/iris/issues/291) (#761) ; [#505](https://github.com/OrizonLab/iris/issues/505) fermée à la main ; [#316](https://github.com/OrizonLab/iris/issues/316), [#733](https://github.com/OrizonLab/iris/issues/733), [#584](https://github.com/OrizonLab/iris/issues/584), [#305](https://github.com/OrizonLab/iris/issues/305), [#758](https://github.com/OrizonLab/iris/issues/758) et [#328](https://github.com/OrizonLab/iris/issues/328) restent ouvertes (commentaires d'état) ; suivis : [#763](https://github.com/OrizonLab/iris/issues/763), [#765](https://github.com/OrizonLab/iris/issues/765), [#766](https://github.com/OrizonLab/iris/issues/766) (`suivi-audit`) ; **ajouts de Claude Code au lot, non soumis à Nelson** : #733 T1 et T2, #758 N6, #584 points 1 et 4 ; **place du lot dans le tri : ordre de Claude Code, non soumis à Nelson**.
+
+- **Point de reprise, puce « Prochaine action » (dernières fusions)** :
+
+> dernière PR de code fusionnée : #771 ; #772 (TVA aux taux réels) et le lot « périmètre des curatives » sont en cours ;
+
+- **Point de reprise, puce « Prochaine action » (lots prévus, en cours)** :
+
+> lots prévus, **en cours** (ordre de Claude Code, non soumis à Nelson) : « périmètre des curatives » (#167, droits) et « TVA aux taux réels » (#656, montants ; PR #772), puis K-1b (lot (k), hors pilote) ;
+
+- **Point de reprise, puce « Prochaine action » (PR ouvertes)** :
+
+> **Vérifier d'abord les PR ouvertes** (#772 au 05-12-2026, après la fusion de #771, hors la PR documentaire de ce point de reprise)
+
+- **Point de reprise, question prioritaire 11 (lots #167 et #656)** :
+
+> les lots #167 et #656 sont **prévus**, en cours
+
+- **Point de reprise, bloc « État de `main » (début, texte complet jusqu'à « Choix par défaut en vigueur »)** :
+
+> > **État de `main` au commit `afdbcdf` (05-12-2026), après la PR [#771](https://github.com/OrizonLab/iris/pull/771) (correctif bloquant #768) ; dernier commit de code : `afdbcdf`.** Depuis le commit `b2c1e29` (01-12-2026, fusion de #759) : **#760** (documentaire, `4a678fe`, réponses de Nelson du 04-12-2026) ; **#762** et **#761, lot « Tests instables et tests de suivi »** (`13201c8`, `d2da620`, [historique](#lot-du-04-12-2026-761-et-762)), **implémentés** (tests seuls) ; **#769, dompurify 3.5.0** (`20ed8d7`, [historique](#lot-du-04-12-2026-769)), **implémenté** ; **#764, lot « Planning et devis, suites »** (`25b2163`, [historique](#lot-du-04-12-2026-764)), **implémenté** ; **#771, correctif bloquant #768** (`afdbcdf`, [historique](#lot-du-05-12-2026-771)), **implémenté**, aucun montant ne change ; tous **non validés pour mise en service**. **Statut** : #726, #727, #732, #735, #738, #739, #743, #744, #745, #753, #757, #761, #762, #764, #769 et #771 sont **implémentés**, non validés pour mise en service (le détail des lots plus anciens est tenu en section 1 et dans l'historique) ; **#745 touche un montant** (garde en base de la règle du surplus, confirmée) et **#743 une donnée de montant** (sans calcul changé) : aucune validation comptable n'est donnée ; **#771 ne change aucun montant et n'appelle aucune validation comptable nouvelle** ; la fusion d'aucun de ces lots ne vaut validation comptable ni validation pour mise en service ; #718 reste implémenté, non validé comptablement ni pour mise en service ; le lot (k) est **partiel** (K-1a-1 à K-1a-4 **implémentés**, K-1b **prévu**, en attente de QK-01) ; la facturation électronique reste **prévue**. L'état précédent (écrit au commit `b2c1e29`) est archivé : [historique](#en-tête-de-la-passation-au-04-12-2026-commit-b2c1e29) ; ceux d'avant aussi ([`4d27b47`](#en-tête-de-la-passation-au-01-12-2026-commit-4d27b47), [`2d4d677`](#en-tête-de-la-passation-au-01-12-2026-commit-2d4d677), [`4cb7468`](#en-tête-de-la-passation-au-30-11-2026-commit-4cb7468), [`792f7b2`](#en-tête-de-la-passation-au-30-11-2026-commit-792f7b2), [`d6a20cf`](#en-tête-de-la-passation-au-30-11-2026-commit-d6a20cf), [`459fda8`](#en-tête-de-la-passation-au-30-11-2026-commit-459fda8), [`a2b9a72`](#en-tête-de-la-passation-au-30-11-2026-commit-a2b9a72), [`0c4d72b`](#en-tête-de-la-passation-au-30-11-2026-commit-0c4d72b), [`bb8bfc9`](#en-tête-de-la-passation-au-30-11-2026-commit-bb8bfc9), [`25ba7dc`](#en-tête-de-la-passation-au-30-11-2026-commit-25ba7dc), [`56f2421`](#en-tête-de-la-passation-au-29-11-2026-commit-56f2421), [`d1965b3`](#en-tête-de-la-passation-au-29-11-2026-commit-d1965b3) et les en-têtes qu'ils renvoient).
+
+- **Point de reprise, bloc « PR ouvertes au 05-12-2026 » (début)** :
+
+> > - **#772** (lot « TVA aux taux réels », #656 ; montants) : en cours, non fusionnée ; le lot « Périmètre des curatives » (#167 ; droits) est en cours ; hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #771). Les PR #771 (
+
+- **Section 1, entrée #764 (ligne 83) : refus de l'acompte** :
+
+> le changement de statut (session et clé) et la constatation de l'acompte répondent 409
+
+- **Section 1, entrée #764 (ligne 83) : annulation et permissions** :
+
+> ; l'annulation du devis, la lecture, le PDF et la liste des envois restent permis (choix par défaut, à confirmer) ;
+
+- **Section 1, défauts connus (affectation du planning sur une affaire annulée, ligne 308) : mention de la question sans réponse** :
+
+> (questions posées à Nelson le 04-12-2026, sans réponse, section 3)
+
+- **Section 1, entrée #764 (ligne 83) : questions sans réponse** :
+
+> questions posées à Nelson, sans réponse : section 3, bloc « Questions nées de #764, posées à Nelson le 04-12-2026 (11:40:16 UTC) ».
+
+- **Section 1, « TVA française » (ligne 234) : saisies concernées** :
+
+> lignes d'une facture saisie ligne par ligne. Un autre taux est refusé
+
+- **Section 1, « TVA française » (ligne 234) : brouillon antérieur** :
+
+> un devis se signe, un brouillon s'émet ;
+
+- **Section 1, défauts connus (ligne 306) : acompte** :
+
+> le changement de statut (session et clé) et la constatation de l'acompte d'un devis dont le client est désactivé répondent 409
+
+- **Section 1, défauts connus (ligne 306) : annulation et permissions** :
+
+> ; l'annulation du devis, la lecture, le PDF et la liste des envois restent permis (choix par défaut, à confirmer, section 4, bloc « Planning et devis, suites (#764) »).
+
+- **Section 1, défauts connus (ligne 309) : refus** :
+
+> (refus de la conversion, de la signature, de l'envoi, du statut et de l'acompte), sans laisser de trace
+
+- **Section 1, défauts connus (ligne 309) : question sans réponse** :
+
+> question posée à Nelson le 04-12-2026, sans réponse (section 3, bloc « Questions nées de #764, posées à Nelson le 04-12-2026 (11:40:16 UTC) »), rien n'est décidé ;
+
+- **Section 1, défauts connus (ligne 313), liste « règle 2 » : entrée #167** :
+
+> #167 (périmètre SAV du Responsable : curatives sans chantier ouvertes par un conducteur de sa branche ; réponse « oui » de Nelson du 04-12-2026, lot « Périmètre des curatives » implémenté par la PR du lot, non validé pour mise en service),
+
+- **Section 2, « Suivis des issues ouvertes » (ligne 512) : lots prévus, en cours** :
+
+> **lots prévus, en cours** (ordre de Claude Code, non soumis à Nelson) : **« Périmètre des curatives »** (#167 ; droits, `auditeur-droits-securite`) et **« TVA aux taux réels »** (#656 ; montants, `auditeur-montants` ; PR #772) ;
+
+- **Section 3, « TVA française » (ligne 644)** :
+
+> La liste décidée ne retient pas d'autres taux légaux (2,1 %, taux des départements d'outre-mer) : à évoquer avec le cabinet si la société en a besoin.
+
+- **Section 3, #438 (ligne 685) : acompte** :
+
+> la conversion en chantier, la signature, l'envoi, le changement de statut et la constatation de l'acompte d'un devis dont le client est désactivé sont **refusés depuis
+
+- **Section 3, #438 (ligne 685) : fin de ligne, avant l'ajout** :
+
+> ; réponse du 04-12-2026, option A, lecture retenue, à corriger par Nelson si besoin ; question 1 du bloc « Questions nées de #744 »).
+
+- **Section 3, client désactivé (ligne 687)** :
+
+> la conversion en chantier, la signature, l'envoi, le changement de statut et l'acompte le sont aussi : question 1 du bloc « Questions nées de #744 »)
+
+- **Section 3, en-tête des questions du 30-11-2026 à 10:07:58 UTC (ligne 734)** :
+
+> les points 1, 2, 3 et 6 sont implémentés, le point 4 en partie
+
+- **Section 3, point 4 de #438 (ligne 738) : acompte** :
+
+> conversion en chantier, signature, envoi, changement de statut et acompte (question 1
+
+- **Section 3, point 5 (ligne 739) : état du lot** :
+
+> lot « Périmètre des curatives » **implémenté** par la PR du lot, non validé pour mise en service (bloc
+
+- **Section 3, point 5 (ligne 739) : question posée (reformulation)** :
+
+> La question posée était : un responsable voit-il, et peut-il placer au planning, une curative sans chantier créée par un conducteur de sa branche ? (A, il la voit et la place ; B, règle actuelle.)
+
+- **Section 3, question de TVA de #656 (ligne 741)** :
+
+> lot « TVA aux taux réels » **prévu**, rien n'est codé ; il touche l'émission des factures (montants, `auditeur-montants`) ;
+
+- **Section 3, bloc « Réponses de Nelson du 04-12-2026 » (ligne 743)** :
+
+> les autres lots qui en naissent sont **prévus**, en cours pour #167 et #656)
+
+- **Section 3, suites du 04-12-2026 (ligne 774)** :
+
+> droits, `auditeur-droits-securite`.
+
+- **Section 3, suites du 04-12-2026 (ligne 775)** :
+
+> montants, `auditeur-montants`.
+
+- **Section 3, bloc « Questions nées de #764… » (ligne 786, texte complet)** :
+
+> - **Questions nées de #764, posées à Nelson le 04-12-2026 (11:40:16 UTC)** ([historique](#lot-du-04-12-2026-764) ; message de la session de travail, avant la fusion de #764, en trois questions : la première réunit l'acompte et l'annulation, points 1 et 2 ci-dessous ; **sans réponse**, aucune réponse n'est présumée) :
+
+- **Section 3, bloc « Questions nées de #764… » (ligne 787, texte complet)** :
+
+>   1. **Acompte constaté pour un devis d'un client désactivé** : #764 le refuse, par lecture littérale de la réponse du 04-12-2026 (« idem pour l'envoi, la signature et les changement de status du devis »), **choix par défaut, à confirmer**. Deux précisions relevées par le contrôle : tension avec le choix existant « Les règlements, réservés à l'administration (lot pilote 1), restent possibles pour un client désactivé » (section 4, « Clients désactivés ») ; et la justification du commentaire de `devis/metier.ts` (« qui change le statut ») ne vaut pas toujours, puisque la constatation ne change le statut que depuis « en attente d'acompte ».
+
+- **Section 3, bloc « Questions nées de #764… » (ligne 788, texte complet)** :
+
+>   2. **Annulation d'un devis d'un client désactivé** : elle reste permise (elle ne crée rien pour le client), alors qu'elle change le statut du devis, que la réponse range dans « les changement de status du devis » : **choix par défaut de Claude Code, à confirmer**. Asymétrie qui en découle : un devis envoyé d'un tel client s'annule (« Annuler »), mais ne se marque ni refusé (« Refuser ») ni de nouveau brouillon (« Repasser en brouillon »). À joindre à la question de l'acompte.
+
+- **Section 3, bloc « Questions nées de #764… » (ligne 789, texte complet)** :
+
+>   3. **Journal des clients** : la désactivation et la réactivation d'un client, désormais à l'écran, ne sont journalisées pour personne, et aucun journal des clients n'existe ; faut-il en créer un (#747 proposait une réactivation journalisée (« droit de gestion des clients, journalisée », dans un correctif « à cadrer »)) ? Rien n'est décidé.
+
+- **Section 3, bloc « Questions nées de #764… » (ligne 790, texte complet)** :
+
+>   4. **Intervention d'une affaire annulée : démarrage, compte rendu, heures et changement de statut** (N6 et N3 du contrôle et de l'audit des droits) : la réponse du 04-12-2026 ne parle que du planning ; `PATCH /api/interventions/:id/statut` admet encore « À planifier » vers « Planifiée », puis « En cours » et « Terminée », sans créneau, et le bouton « Planifier » de la liste des interventions (« À planifier » vers « Planifiée ») marche encore pour une telle intervention, alors que le planning répond « elle ne peut plus être planifiée » (N2 du contrôle : nommer ce bouton dans la question). Rien n'est déduit.
+
+- **Section 4, « Clients désactivés » (ligne 800)** :
+
+> la conversion en chantier, la signature, l'envoi, les changements de statut et la constatation de l'acompte d'un devis sont refusés tant que le client est désactivé (409) ; l'annulation du devis reste permise (choix par défaut, à confirmer) ;
+
+- **Section 4, « Clients désactivés » (ligne 803)** :
+
+> - Les règlements, réservés à l'administration (lot pilote 1), restent possibles pour un client désactivé.
+
+- **Section 4, « TVA française » (ligne 1278)** :
+
+> Un brouillon enregistré avant le lot à un autre taux s'émet (réponse « Rien »), avec le compte de TVA de ce taux.
+
+- **Section 4, « TVA française » (ligne 1281)** :
+
+> (choix par défaut, le plus simple, à confirmer ; une liste des quatre taux à l'écran reste possible dans un lot d'écran).
+
+- **Section 4, « TVA française » (ligne 1282)** :
+
+> comptabilité (comptes de TVA par taux, inchangés)
+
+- **Section 4, bloc #739 (ligne 1952) : refus de la TVA hors des quatre taux** :
+
+> le serveur accepte toujours une règle à un autre taux ;
+
+- **Section 4, bloc #739 (ligne 1957)** :
+
+> « 5,50 » face à une règle existante.
+
+- **Section 4, bloc « Planning et devis, suites (#764) » (ligne 1986, texte complet)** :
+
+>   - **Acompte d'un devis d'un client désactivé refusé** : lecture littérale de « idem pour l'envoi, la signature et les changement de status du devis » ; tension avec le choix « Les règlements, réservés à l'administration (lot pilote 1), restent possibles pour un client désactivé » (section 4, « Clients désactivés ») ; question posée à Nelson le 04-12-2026, sans réponse (section 3, bloc « Questions nées de #764, posées à Nelson le 04-12-2026 (11:40:16 UTC) »).
+
+- **Section 4, bloc « Planning et devis, suites (#764) » (ligne 1987, texte complet)** :
+
+>   - **Annulation d'un devis d'un client désactivé permise** (elle ne crée rien pour le client ; **choix par défaut de Claude Code, à confirmer**) : elle change pourtant le statut du devis, que la réponse range dans « les changement de status du devis ». **Asymétrie déclarée** : un devis envoyé s'annule, mais ne se marque ni refusé ni de nouveau brouillon (refus de `PUT /api/devis/:id/statut`). La lecture, le PDF et la liste des envois restent permis ; le PDF se télécharge donc avant le refus de l'envoi (N8). Le commentaire de code de `devis/metier.ts` (« L'annulation reste permise … ») ne porte pas « à confirmer » (N8 du contrôle) : à aligner avec ce bloc, hors de `docs/`.
+
+- **Section 4, bloc « Planning et devis, suites (#764) » (ligne 1991, texte complet)** :
+
+>   - **Désactivation et réactivation non journalisées** : aucun journal des clients (section 3, bloc « Questions nées de #764, posées à Nelson le 04-12-2026 (11:40:16 UTC) »).
+
+- **Section 4, bloc « Planning et devis, suites (#764) » (ligne 1992, texte complet)** :
+
+> - **Droits, montants, données** : aucun droit élargi ; aucun montant ni calcul touché (le refus de la signature, de la conversion et de l'acompte ne change aucun calcul) ; aucune migration ; aucune variable d'environnement ; `server/scripts/routes-reference.txt` : seules les empreintes de dix routes (huit gestionnaires) changent, chaînes de gardes identiques.
+
+- **Section 4, bloc « Planning et devis, suites (#764) » (ligne 1993, texte complet)** :
+
+> - **Hors périmètre** : démarrage, compte rendu, heures et changement de statut d'une intervention d'une affaire annulée (question posée à Nelson le 04-12-2026, sans réponse) ; retrait automatique des affectations ; complément de #468 (une clé `clients:write` renomme un client désactivé et lui crée contact et site, une clé `equipements:write` lui installe un équipement : non touché, #438 reste ouverte) ; planning public ; tuile d'une projection sans « Affaire annulée » (facultatif, N5).
+
+- **Section 4, bloc « Planning et devis, suites (#764) » (ligne 1994) : N8** :
+
+> versée à [#770](https://github.com/OrizonLab/iris/issues/770) le 05-12-2026.
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 

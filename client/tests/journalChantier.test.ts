@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changementAffaire, clientLisible, titreEntreeJournal } from '../src/lib/journalChantier.ts';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { JournalClient, LIBELLES_ACTION_CLIENT, type EntreeJournalClient } from '../src/components/JournalClient.tsx';
+import { CompanyTimezoneContext } from '../src/companyTimezoneContext.ts';
 
 test('titre des entrées : saisies Travaux et changement de client', () => {
   assert.equal(titreEntreeJournal({ cible: 'ACHAT', action: 'CORRECTION' }), 'Achat — correction');
@@ -98,4 +102,50 @@ test('l’annulation par le devis se lit des deux côtés : « En cours » ou «
   assert.deepEqual(changementAffaire(annulation({ statut: 'TERMINE', dateFin: null }, { statut: 'ANNULE', dateFin: null })), { avant: 'Terminé', apres: 'Annulé' });
   // Un 1er janvier à minuit UTC reste le 01-01-2026 sous UTC−9.
   assert.equal(changementAffaire(annulation({ statut: 'TERMINE', dateFin: '2026-01-01T00:00:00.000Z' }, { statut: 'ANNULE', dateFin: '2026-01-01T00:00:00.000Z' }))?.apres, 'Annulé, date de fin 01-01-2026');
+});
+
+// ---------------------------------------------------------------------------
+// Journal des clients (réponse 3 de Nelson du 05-12-2026) : bloc « Journal » de la fiche client, ses libellés, la date
+// (JJ-MM-AAAA) et l'heure au fuseau de la société, l'auteur ; texte vide et message d'échec. Rendu statique du composant
+// (react-dom/server), sous TZ=Pacific/Gambier (UTC−9) : une date lue au fuseau du poste ou en UTC serait fausse.
+// ---------------------------------------------------------------------------
+// tsx lit tsconfig.json, qui ne renvoie qu'à tsconfig.app.json (jsx react-jsx) : il compile le JSX du composant en mode classique
+// (React.createElement), d'où React exposé en global pour ce seul rendu ; Vite, lui, garde le mode automatique.
+(globalThis as { React?: typeof React }).React = React;
+const rendreJournalClient = (fuseau: string, props: { entrees: EntreeJournalClient[]; erreur: boolean }) =>
+  renderToStaticMarkup(React.createElement(CompanyTimezoneContext.Provider, { value: fuseau }, React.createElement(JournalClient, props)));
+const lignesDuJournal = (html: string) => [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+
+test('journal du client : « Désactivation » et « Réactivation », seules actions nommées, toute autre action lue « Écriture »', () => {
+  assert.deepEqual(LIBELLES_ACTION_CLIENT, { DESACTIVATION: 'Désactivation', REACTIVATION: 'Réactivation' });
+  const html = rendreJournalClient('Europe/Paris', { erreur: false, entrees: [{ id: 'e1', action: 'MODIFICATION', auteurNom: 'Alice Martin', createdAt: '2026-03-10T09:00:00.000Z' }] });
+  assert.deepEqual(lignesDuJournal(html), ['Écriture · 10-03-2026 10:00 · Alice Martin']);
+});
+
+test('journal du client : chaque ligne donne l’action, la date JJ-MM-AAAA et l’heure au fuseau de la société, puis l’auteur, dans l’ordre reçu du serveur', () => {
+  const entrees: EntreeJournalClient[] = [
+    // 31-12-2026 23:30 UTC : 01-01-2027 00:30 à Paris (UTC+1 en hiver) ; une lecture en UTC donnerait 31-12-2026 23:30,
+    // une lecture au fuseau du poste (UTC−9) 31-12-2026 14:30.
+    { id: 'e2', action: 'REACTIVATION', auteurNom: 'Bruno Lefèvre', createdAt: '2026-12-31T23:30:00.000Z' },
+    // 30-06-2026 22:05 UTC : 01-07-2026 00:05 à Paris (UTC+2 en été) ; un décalage fixe d'une heure donnerait 30-06-2026 23:05.
+    { id: 'e1', action: 'DESACTIVATION', auteurNom: 'Alice Martin', createdAt: '2026-06-30T22:05:00.000Z' },
+  ];
+  const paris = rendreJournalClient('Europe/Paris', { erreur: false, entrees });
+  assert.match(paris, /<h2[^>]*>Journal<\/h2>/);
+  assert.deepEqual(lignesDuJournal(paris), ['Réactivation · 01-01-2027 00:30 · Bruno Lefèvre', 'Désactivation · 01-07-2026 00:05 · Alice Martin']);
+  // Le fuseau est celui de la société (contexte), et non une valeur fixe : à Cayenne (UTC−3), les mêmes instants.
+  assert.deepEqual(lignesDuJournal(rendreJournalClient('America/Cayenne', { erreur: false, entrees })), ['Réactivation · 31-12-2026 20:30 · Bruno Lefèvre', 'Désactivation · 30-06-2026 19:05 · Alice Martin']);
+  assert.doesNotMatch(paris, /Aucune désactivation ni réactivation/);
+  assert.doesNotMatch(paris, /role="alert"/);
+});
+
+test('journal du client : sans entrée, « Aucune désactivation ni réactivation de cette fiche. » ; en échec de lecture, l’alerte seule, même si des entrées sont connues', () => {
+  const vide = rendreJournalClient('Europe/Paris', { erreur: false, entrees: [] });
+  assert.match(vide, /<h2[^>]*>Journal<\/h2>/);
+  assert.match(vide, /<p[^>]*>Aucune désactivation ni réactivation de cette fiche\.<\/p>/);
+  assert.doesNotMatch(vide, /<ol|<li|role="alert"/);
+  const echec = rendreJournalClient('Europe/Paris', { erreur: true, entrees: [{ id: 'e1', action: 'DESACTIVATION', auteurNom: 'Alice Martin', createdAt: '2026-06-30T22:05:00.000Z' }] });
+  assert.match(echec, /<h2[^>]*>Journal<\/h2>/);
+  assert.match(echec, /<p role="alert"[^>]*>Le journal du client n’a pas pu être chargé\. Rechargez la page pour réessayer\.<\/p>/);
+  assert.doesNotMatch(echec, /<ol|<li|Aucune désactivation/);
 });

@@ -722,6 +722,15 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture', 'ligne-contrat-recurrent-ouverte', 'défaut, corps date de fin et motif', () => ({ dateFin: d.aujourdhui, motif: motif('clôture d’une ligne') }));
       }
 
+      // Journal des clients (réponse 3 de Nelson du 05-12-2026) : la désactivation d'une fiche active (DELETE) et sa
+      // réactivation (PUT { actif: true }, jamais vue écrire en 5a ni en 5b) s'écrivent au journal des saisies (parent
+      // clientId, cible CLIENT), au nom de leur auteur ; jouées par l'administration et l'assistante technique (gestion des
+      // clients), lues par elles, refusées au conducteur (403). Une fiche déjà désactivée n'écrit rien (ecritures-actions.txt).
+      for (const compte of [SA, 'AD', 'DIR', 'AT']) {
+        ajouter(compte, 'DELETE /api/clients/:id', 'client-actif', 'défaut', corpsVide);
+        ajouter(compte, 'PUT /api/clients/:id', 'client-desactive', 'défaut, corps actif=oui', () => ({ actif: true }), { source: 'nouvelle' });
+      }
+
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est
       // rattachée au chantier, avec son entrée), envoi.
       for (const compte of [SA, 'AD', 'DIR']) {

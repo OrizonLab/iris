@@ -61,8 +61,9 @@ function exigerLigneAuPas(payload: ReturnType<typeof devisPayload>, reglages: Re
 }
 
 // Client désactivé (#438) : création, duplication, révision et changement de client refusés (choix par défaut de #744).
-// Les actions sur un devis existant (conversion, signature, envoi, statut, acompte) ont leur propre message
-// (refusClientDesactive, ./metier, décision de Nelson du 04-12-2026).
+// Les actions sur un devis existant (conversion, signature, envoi, statut) ont leur propre message
+// (refusClientDesactive, ./metier, décision de Nelson du 04-12-2026) ; la constatation de l'acompte et l'annulation
+// restent permises (réponses de Nelson du 05-12-2026).
 const REFUS_DEVIS_CLIENT_DESACTIVE = 'Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche.';
 
 // Un devis au temps passé (décisions de Nelson des 24 et 25-10-2026) fige le pas du réglage de la
@@ -576,6 +577,9 @@ export function enregistrerRoutesDevis(app: Express): void {
   // Le rapprochement bancaire alimentera ces mêmes champs plus tard sans changer la règle.
   // Réservée aux administrateurs : constater un encaissement débloque l'ouverture d'un
   // chantier, ce n'est pas un geste que celui qui a vendu l'affaire se rend à lui-même.
+  // Permise pour un client désactivé (réponse 1 de Nelson du 05-12-2026 : « un argent déjà reçu doit pouvoir
+  // s'enregistrer ») : elle peut repasser « accepté » un devis en attente d'acompte, mais la conversion reste refusée
+  // tant que le client est désactivé (refusClientDesactive, ./metier).
   app.post('/api/devis/:id/acompte', requireAuth, requireAdmin, async (req, res) => { try {
     // Sous le verrou du devis, comme son statut, qu'il peut faire passer à « accepté ».
     const maj = await transactionVerifiee(async tx => {
@@ -591,7 +595,6 @@ export function enregistrerRoutesDevis(app: Express): void {
       if (montant === null) throw new DevisSaisieError('Le montant de l’acompte doit être un nombre strictement positif.');
       const reference = String((req.body ?? {}).reference ?? '').trim();
       if (!reference) throw new DevisSaisieError('La référence du règlement est requise.');
-      if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('son acompte ne peut pas être constaté'));
 
       return tx.devis.update({
         where: { id: devis.id },

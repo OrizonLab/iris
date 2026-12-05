@@ -1,5 +1,6 @@
 AC | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 AD | DELETE /api/achats/:id | achat-chantier-ct | défaut, corps motif d’archivage | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT ARCHIVAGE par AD ; montant écrit relu en base ; montant journalisé identique
+AD | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par AD
 AD | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps version et motif | 204 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE RETRAIT par AD
 AD | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut, corps confirmation, version et motif | 204 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA RETRAIT par AD
 AD | DELETE /api/heures/:id | heure-chantier-ct | défaut, corps motif d’archivage | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE ARCHIVAGE par AD ; montant écrit relu en base ; montant journalisé identique
@@ -81,6 +82,14 @@ AD | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CREATI
 AD | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE RESTAURATION par AD ← AD POST /api/heures/:id/restaurer sur heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 visible
 AD | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE RESTAURATION par DIR ← DIR POST /api/heures/:id/restaurer sur heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 visible
 AD | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE RESTAURATION par SA ← SA POST /api/heures/:id/restaurer sur heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par AD ← AD DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par AT ← AT DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par DIR ← DIR DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par SA ← SA DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par AD ← AD PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par AT ← AT PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par DIR ← DIR PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
+AD | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par SA ← SA PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
 AD | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par AD ← AD PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 200 visible
 AD | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par DIR ← DIR PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 200 visible
 AD | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par SA ← SA PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 200 visible
@@ -505,6 +514,7 @@ AD | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 AD | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministration,PlanningPublicShare) ; entrées : JournalAdministration PARTAGE_PLANNING NOUVEAU_LIEN par AD
 AD | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par AD
 AD | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par AD
+AD | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par AD
 AD | PUT /api/commerciaux/:id/prime-mensuelle | compte-commercial | défaut, corps période et suivi administratif | 200 écrit (JournalAdministration,PrimeMensuelleCommercial) ; entrées : JournalAdministration PRIME_COMMERCIAL MODIFICATION par AD
 AD | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE REMAPPAGE par AD
 AD | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA REMAPPAGE par AD
@@ -518,6 +528,7 @@ AD | PUT /api/parametres | — | défaut, corps anticipationVisitesJours=trente 
 AD | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserrées | 200 écrit (JournalAdministration,Parametres) ; entrées : JournalAdministration PARAMETRES MODIFICATION par AD
 AD | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres) ; entrées : JournalAdministration PARAMETRES MODIFICATION par AD
 AD-COM | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 201 écrit (ContratMaintenance,ExecutionGenerationVisites,Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : ExecutionGenerationVisites MANUEL REUSSIE par AD-COM + JournalSaisieChantier CONTRAT AVANCEMENT_ECHEANCE par AD-COM + JournalSaisieChantier INTERVENTION CREATION_CONTRAT par AD-COM
+AT | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par AT
 AT | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 200 écrit (InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION RETRAIT_PLANNING par AT
 AT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier ACHAT CORRECTION par AT ← AT PATCH /api/achats/:id sur achat-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 visible
 AT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier ACHAT CORRECTION par AT ← AT PATCH /api/achats/:id sur achat-chantier-ct | défaut, corps description, montantHT et motif | 200 visible
@@ -528,6 +539,8 @@ AT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier CHANTIER CHA
 AT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CORRECTION par AT ← AT PATCH /api/heures/:id sur heure-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 visible
 AT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CORRECTION par AT ← AT PATCH /api/heures/:id sur heure-chantier-ct | défaut, corps commentaire, heures et motif | 200 visible
 AT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CREATION par AT ← AT POST /api/heures sur chantierId=chantier-ct | défaut, corps heures | 200 visible
+AT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par AT ← AT DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+AT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par AT ← AT PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
 AT | GET /api/contrats-maintenance/:id/envois | EnvoiDocument CONTRAT MESSAGERIE par AT ← AT POST /api/contrats-maintenance/:id/envois sur contrat-actif | défaut, corps destinataire, messagerie | 200 visible
 AT | GET /api/contrats-maintenance/:id/journal-saisies | JournalSaisieChantier CONTRAT AVANCEMENT_ECHEANCE par AT ← AT POST /api/contrats-maintenance/:id/avancer-echeance sur contrat-visite-terminee | défaut, corps sans corps | 200 visible
 AT | GET /api/contrats-maintenance/:id/journal-saisies | JournalSaisieChantier CONTRAT AVANCEMENT_ECHEANCE par AT ← AT POST /api/contrats-maintenance/generation-visites sur — | anticipation de trente jours réglée par AD | 200 visible
@@ -604,6 +617,7 @@ AT | POST /api/interventions/:id/couts/achats | intervention-chantier-ct | défa
 AT | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument) ; entrées : EnvoiDocument INTERVENTION MESSAGERIE par AT
 AT | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par AT
 AT | POST /api/interventions/:id/suites | intervention-chantier-ct | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par AT + JournalSaisieChantier INTERVENTION SUITE_CREEE par AT
+AT | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par AT
 AT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION MARQUE_A_SUIVRE par AT
 AT | PUT /api/interventions/:id/planning | intervention-creee-ct | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par AT
 COM | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier ACHAT ARCHIVAGE par AD ← AD DELETE /api/achats/:id sur achat-chantier-ct | défaut, corps motif d’archivage | 404 « Chantier introuvable »
@@ -797,6 +811,14 @@ CT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier CHANTIER CHA
 CT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CORRECTION par CT ← CT PATCH /api/heures/:id sur heure-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 visible
 CT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CORRECTION par CT ← CT PATCH /api/heures/:id sur heure-chantier-ct | défaut, corps commentaire, heures et motif | 200 visible
 CT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CREATION par CT ← CT POST /api/heures sur chantierId=chantier-ct | défaut, corps heures | 200 visible
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par AD ← AD DELETE /api/clients/:id sur client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par AT ← AT DELETE /api/clients/:id sur client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par DIR ← DIR DELETE /api/clients/:id sur client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par SA ← SA DELETE /api/clients/:id sur client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par AD ← AD PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par AT ← AT PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par DIR ← DIR PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par SA ← SA PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par AD ← AD PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 403 « Accès réservé aux administrateurs »
 CT | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par DIR ← DIR PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 403 « Accès réservé aux administrateurs »
 CT | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par SA ← SA PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 403 « Accès réservé aux administrateurs »
@@ -1007,6 +1029,7 @@ CT | PUT /api/interventions/:id/planning | intervention-creee-ct | défaut, corp
 CT-N1 | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 DC | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 DIR | DELETE /api/achats/:id | achat-chantier-ct | défaut, corps motif d’archivage | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT ARCHIVAGE par DIR ; montant écrit relu en base ; montant journalisé identique
+DIR | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par DIR
 DIR | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps version et motif | 204 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE RETRAIT par DIR
 DIR | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut, corps confirmation, version et motif | 204 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA RETRAIT par DIR
 DIR | DELETE /api/heures/:id | heure-chantier-ct | défaut, corps motif d’archivage | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE ARCHIVAGE par DIR ; montant écrit relu en base ; montant journalisé identique
@@ -1079,6 +1102,7 @@ DIR | POST /api/mentions-legales/:version/publier | version-brouillon | défaut 
 DIR | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministration,PlanningPublicShare) ; entrées : JournalAdministration PARTAGE_PLANNING NOUVEAU_LIEN par DIR
 DIR | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par DIR
 DIR | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par DIR
+DIR | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par DIR
 DIR | PUT /api/commerciaux/:id/prime-mensuelle | compte-commercial | défaut, corps période et suivi administratif | 200 écrit (JournalAdministration,PrimeMensuelleCommercial) ; entrées : JournalAdministration PRIME_COMMERCIAL MODIFICATION par DIR
 DIR | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE REMAPPAGE par DIR
 DIR | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA REMAPPAGE par DIR
@@ -1098,6 +1122,7 @@ RESP | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE ARCH
 RESP | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 SA | DELETE /api/achats/:id | achat-chantier-ct | défaut, corps motif d’archivage | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT ARCHIVAGE par SA ; montant écrit relu en base ; montant journalisé identique
+SA | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par SA
 SA | DELETE /api/company/logo | — | défaut, logo posé | 200 écrit (CompanySettings,JournalAdministration) ; entrées : JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA
 SA | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps version et motif | 204 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE RETRAIT par SA
 SA | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut, corps confirmation, version et motif | 204 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA RETRAIT par SA
@@ -1180,6 +1205,14 @@ SA | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE CREATI
 SA | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE RESTAURATION par AD ← AD POST /api/heures/:id/restaurer sur heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 visible
 SA | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE RESTAURATION par DIR ← DIR POST /api/heures/:id/restaurer sur heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 visible
 SA | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE RESTAURATION par SA ← SA POST /api/heures/:id/restaurer sur heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par AD ← AD DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par AT ← AT DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par DIR ← DIR DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT DESACTIVATION par SA ← SA DELETE /api/clients/:id sur client-actif | défaut | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par AD ← AD PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par AT ← AT PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par DIR ← DIR PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
+SA | GET /api/clients/:id/journal-saisies | JournalSaisieChantier CLIENT REACTIVATION par SA ← SA PUT /api/clients/:id sur client-desactive | défaut, corps actif=oui | 200 visible
 SA | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par AD ← AD PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 200 visible
 SA | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par DIR ← DIR PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 200 visible
 SA | GET /api/comptabilite/comptes/:id/journal | JournalCompteComptable MODIFICATION par SA ← SA PATCH /api/comptabilite/comptes/:id sur compte-comptable-clients | défaut, corps libellé, motif et version | 200 visible
@@ -1613,6 +1646,7 @@ SA | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministratio
 SA | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA
 SA | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA
 SA | POST /api/users | — | défaut, corps role=SUPERADMIN | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA, concerne un SA
+SA | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par SA
 SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-commercial | défaut, corps période et suivi administratif | 200 écrit (JournalAdministration,PrimeMensuelleCommercial) ; entrées : JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA
 SA | PUT /api/company | — | défaut, corps identité, téléphone changé | 200 écrit (CompanySettings,JournalAdministration) ; entrées : JournalAdministration SOCIETE MODIFICATION par SA
 SA | PUT /api/company/logo | — | défaut, corps logo JPEG | 200 écrit (CompanySettings,JournalAdministration,LogoDocument) ; entrées : JournalAdministration SOCIETE LOGO_DOCUMENTS par SA

@@ -146,6 +146,9 @@ const PARENTS_SAISIE = [
   ['contratMaintenanceId', 'contrats-maintenance', 'CT'],
   // Journal du contrat récurrent (lot (k), K-1a-1) : administration et assistante technique (403 pour le conducteur).
   ['contratRecurrentId', 'contrats-recurrents', 'CT'],
+  // Journal des clients (réponse 3 de Nelson du 05-12-2026) : désactivation et réactivation d'une fiche, lues par les comptes
+  // qui gèrent les clients (requireGestionClients : administration et assistante technique ; 403 pour le conducteur).
+  ['clientId', 'clients', 'CT'],
 ];
 const etatIdentique = (ligne, champs) => (res) => elementsDe(res.body).some((e) => e?.id === ligne.id && champs.every(([champ, egal]) => egal(e[champ], ligne[champ])));
 const memeBooleen = (a, b) => !!a === !!b;
@@ -163,7 +166,7 @@ export const TABLES_DE_JOURNAL = {
       { route: 'GET /api/journal-administration/export.csv', chemin: '/api/journal-administration/export.csv', refuse: null, administrationSeule: true, finCsv: finDeLigneCsv(l) },
     ],
   },
-  // Journal des saisies : chantier, intervention ou contrat, selon le parent renseigné (un seul à la fois).
+  // Journal des saisies : chantier, intervention, contrat ou fiche client, selon le parent renseigné (un seul à la fois).
   JournalSaisieChantier: {
     auteur: 'auteurId', ajoutSeul: true,
     nature: (l) => l.cible, action: (l) => l.action,
