@@ -5061,6 +5061,52 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // Proposition de l'audit des montants de #777 (remarques T1 et N2, non bloquantes). Client désactivé : la
+    // constatation garde le statut d'un devis qui n'attend pas son acompte (brouillon, envoyé, refusé ; seule l'attente
+    // d'acompte repasse « accepté », devis/routes.ts), le changement de statut lui restant refusé (décision de Nelson du
+    // 04-12-2026) ; et le montant saisi s'écrit tel quel au-delà du total TTC du devis (120,00 €), aucune règle décidée ne
+    // le plafonnant (passation, section 3, « Acompte constaté au-delà du devis », question sans réponse : ce témoin
+    // changera avec elle).
+    test('client désactivé (#438 ; réponse 1 de Nelson du 05-12-2026) : la constatation garde le statut d’un devis brouillon, envoyé ou refusé, et écrit le montant saisi tel quel, au-delà du total TTC du devis', async () => {
+      const nom = 'statut gardé';
+      const c = await contexte438([nom]);
+      try {
+        const avecAcompte = async (objet) => {
+          const cree = await request(app).post('/api/devis').set(c.auth).send({ clientId: c.clients[nom], objet, acompteExige: true, tauxAcompte: 30, lignes: lignes438() });
+          assert.equal(cree.status, 201, JSON.stringify(cree.body));
+          return cree.body;
+        };
+        const changer = async (id, statut) => {
+          const res = await request(app).put(`/api/devis/${id}/statut`).set(c.auth).send({ statut });
+          assert.equal(res.status, 200, JSON.stringify(res.body));
+        };
+        const brouillon = await avecAcompte('TEST Devis 438 acompte, brouillon');
+        const envoye = await avecAcompte('TEST Devis 438 acompte, envoyé');
+        await changer(envoye.id, 'ENVOYE');
+        const refuse = await avecAcompte('TEST Devis 438 acompte, refusé');
+        await changer(refuse.id, 'ENVOYE');
+        await changer(refuse.id, 'REFUSE');
+        await c.desactiver(nom);
+        const fiche = await ficheClient438(c.clients[nom]);
+        const auteurId = await idSecours438();
+        for (const [quoi, devis, statut, montant, relu] of [
+          ['brouillon', brouillon, 'BROUILLON', '37,45', '37.45'],
+          ['envoyé', envoye, 'ENVOYE', '37,45', '37.45'],
+          // 150,05 € constatés sur un devis de 120,00 € TTC : un plafond au total TTC écrirait 120,00 €.
+          ['refusé, montant au-delà du TTC', refuse, 'REFUSE', '150,05', '150.05'],
+        ]) {
+          const reference = `TEST-VIR-438-${statut}`;
+          const res = await constaterAcompte438(devis.id, c.auth, { recuLe: '01-12-2026', montant, reference })();
+          assert.equal(res.status, 200, `${quoi} : ${JSON.stringify(res.body)}`);
+          assert.deepEqual([res.body.statut, res.body.acompteMontant], [statut, Number(relu)], quoi);
+          assert.deepEqual(await acompteRelu438(devis.id), [statut, '2026-12-01T00:00:00.000Z', relu, reference, auteurId], `${quoi} : relu en base`);
+        }
+        assert.equal(await ficheClient438(c.clients[nom]), fiche, 'fiche du client inchangée, toujours désactivée');
+      } finally {
+        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+      }
+    });
+
     test('client désactivé (#438, 04-12-2026) : l’annulation d’un devis reste permise, brouillon comme devis passé en chantier, son chantier annulé avec lui', async () => {
       const c = await contexte438(['annulation']);
       try {
