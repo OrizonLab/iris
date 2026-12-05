@@ -1644,3 +1644,70 @@ describe('Identité fiscale de la société (FE-1a)', async () => {
     assert.deepEqual([controles.controleIdentiteFiscale(complet).pret, controles.controleIdentiteFiscale(null).pret], [true, false]);
   });
 });
+
+// Lot FE-1b, préfixes et numérotation des factures et des avoirs (cadrage FE-1, version 2 du 05-12-2026, section 2, « FE-1b »,
+// règles 1 à 4 ; choix par défaut 10, à confirmer). Lecture des préfixes et contrôle sur l'état final appelés directement, depuis
+// leur module compilé. Le comportement HTTP, droits, journal, base, horloge et concurrence compris, est prouvé par
+// prefixes-numerotation.test.mjs.
+describe('Préfixes de numérotation (FE-1b)', async () => {
+  const prefixes = await import('../dist/src/domaines/administration/prefixesNumerotation.js');
+  const { SaisieSocieteInvalide } = await import('../dist/src/domaines/administration/identiteFiscale.js');
+  const refus = (message) => (erreur) => erreur instanceof SaisieSocieteInvalide && erreur.message === message;
+  const P20 = 'ABCDEFGHIJ0123456789';
+
+  // Règle 1 : « majuscules, espaces de bord retirés ; [...] Vide → null, soit F ou A, comme aujourd'hui » ; règle 2 : « Longueur
+  // ≤ 20 ». Choix de mise en œuvre du lot (à confirmer) : null est admis et vaut vide. Écarte une saisie gardée telle quelle, une
+  // longueur mesurée avant le retrait des espaces, une chaîne vide gardée au lieu de null, un champ absent écrit.
+  test('companySettingsPayload met les préfixes en majuscules sans espaces de bord, admet 20 caractères et ramène une saisie vide ou null à null', () => {
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: '  fa-2026 ', prefixeAvoir: '\tAv ' }), { prefixeFacture: 'FA-2026', prefixeAvoir: 'AV' });
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: `  ${P20.toLowerCase()} ` }), { prefixeFacture: P20 });
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: '', prefixeAvoir: '   ' }), { prefixeFacture: null, prefixeAvoir: null });
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: null, prefixeAvoir: null }), { prefixeFacture: null, prefixeAvoir: null });
+    assert.deepEqual(companySettingsPayload({ telephone: '02 31 00 00 00' }), { telephone: '02 31 00 00 00' }, 'préfixes absents, non lus');
+    assert.deepEqual([prefixes.LONGUEUR_MAX_PREFIXE, prefixes.PREFIXES_PAR_DEFAUT], [20, { prefixeFacture: 'F', prefixeAvoir: 'A' }]);
+  });
+
+  // Règle 1 : « Un caractère hors A-Z 0-9 - est refusé, et non retiré en silence » ; critère 1 : « Un préfixe de 21 caractères est
+  // refusé avec un message clair » ; messages du cadrage et du lot. Écarte une mise en majuscules avant le contrôle (« ß » → « SS »,
+  // « ı » → « I »), le nettoyage de l'émission appliqué à la saisie, une borne à 21.
+  test('un préfixe de 21 caractères ou portant un caractère hors A-Z 0-9 - lève SaisieSocieteInvalide avec un message qui nomme le préfixe', () => {
+    assert.equal(prefixes.refusPrefixeTropLong('prefixeFacture'), 'Préfixe de facture trop long : 20 caractères au plus.');
+    assert.equal(prefixes.refusPrefixeTropLong('prefixeAvoir'), 'Préfixe d’avoir trop long : 20 caractères au plus.');
+    assert.equal(prefixes.refusPrefixeInvalide('prefixeFacture'), 'Préfixe de facture invalide : lettres sans accent, chiffres et tirets seulement, sans espace.');
+    assert.equal(prefixes.refusPrefixeInvalide('prefixeAvoir'), 'Préfixe d’avoir invalide : lettres sans accent, chiffres et tirets seulement, sans espace.');
+    for (const champ of ['prefixeFacture', 'prefixeAvoir']) {
+      assert.throws(() => companySettingsPayload({ [champ]: `${P20}K` }), refus(prefixes.refusPrefixeTropLong(champ)), `${champ} de 21 caractères`);
+      for (const valeur of ['F A', 'F_A', 'F/A', 'F.A', 'FÉ', 'ß', 'ı', 'Ｆ', 'F\tA', 42, true, ['FA']]) {
+        assert.throws(() => companySettingsPayload({ [champ]: valeur }), refus(prefixes.refusPrefixeInvalide(champ)), `${champ} ${JSON.stringify(valeur)}`);
+      }
+    }
+  });
+
+  // Règles 3 et 4 sur l'état final, requête et ligne réunies. La différence se contrôle avant toute lecture des pièces, et un
+  // renvoi de la même valeur effective est admis sans lecture des pièces (choix de mise en œuvre du lot) : la transaction factice
+  // échoue si elle est lue. Le garde-fou rend PrefixeInchangeable, avec l'année trouvée. Écarte une comparaison des valeurs brutes
+  // (« A » face à null, « F » face à null) et une différence contrôlée seulement quand les deux préfixes sont envoyés.
+  test('verifierPrefixes refuse deux préfixes effectifs égaux sur l’état final, admet sans lecture la même valeur effective, et rend PrefixeInchangeable avec l’année trouvée', async () => {
+    const interdite = new Proxy({}, { get: () => { throw new Error('transaction lue'); } });
+    const identiques = refus(prefixes.REFUS_PREFIXES_IDENTIQUES);
+    assert.equal(prefixes.REFUS_PREFIXES_IDENTIQUES, 'Les préfixes des factures et des avoirs doivent être différents.');
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeFacture: 'A', prefixeAvoir: null }, null), identiques);
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeFacture: 'A' }, { prefixeFacture: null, prefixeAvoir: null }), identiques);
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeAvoir: 'F' }, { prefixeFacture: null, prefixeAvoir: null }), identiques);
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeFacture: 'AV' }, { prefixeFacture: 'FA', prefixeAvoir: 'AV' }), identiques);
+    for (const [data, avant] of [
+      [{ prefixeFacture: 'F' }, { prefixeFacture: null, prefixeAvoir: null }],
+      [{ prefixeFacture: null }, { prefixeFacture: 'F', prefixeAvoir: null }],
+      [{ prefixeFacture: 'FA', prefixeAvoir: 'AV' }, { prefixeFacture: 'FA', prefixeAvoir: 'AV' }],
+      [{ telephone: '02' }, { prefixeFacture: 'FA', prefixeAvoir: 'AV' }],
+    ]) await assert.doesNotReject(prefixes.verifierPrefixes(interdite, data, avant), JSON.stringify(data));
+    const pieceDe = (annee) => ({ facture: { findFirst: async () => ({ annee }) }, sequenceFacture: { findFirst: async () => null }, sequenceAvoir: { findFirst: async () => null } });
+    await assert.rejects(prefixes.verifierPrefixes(pieceDe(2031), { prefixeFacture: 'FB' }, { prefixeFacture: 'FA', prefixeAvoir: null, fuseauHoraire: 'Europe/Paris' }),
+      (erreur) => erreur instanceof prefixes.PrefixeInchangeable && erreur.message === prefixes.refusPrefixeInchangeable('prefixeFacture', 2031)
+        && erreur.message === 'Préfixe de facture inchangeable : des factures ont déjà été numérotées en 2031. Il pourra changer pour l’année suivante, avant la première facture.');
+    await assert.rejects(prefixes.verifierPrefixes(pieceDe(2031), { prefixeAvoir: '' }, { prefixeFacture: null, prefixeAvoir: 'AV', fuseauHoraire: 'Europe/Paris' }),
+      (erreur) => erreur instanceof prefixes.PrefixeInchangeable && erreur.message === 'Préfixe d’avoir inchangeable : des avoirs ont déjà été numérotés en 2031. Il pourra changer pour l’année suivante, avant le premier avoir.');
+    const rien = { facture: { findFirst: async () => null }, sequenceFacture: { findFirst: async () => null }, sequenceAvoir: { findFirst: async () => null } };
+    await assert.doesNotReject(prefixes.verifierPrefixes(rien, { prefixeFacture: 'FB', prefixeAvoir: 'AB' }, { prefixeFacture: 'FA', prefixeAvoir: null, fuseauHoraire: 'Europe/Paris' }));
+  });
+});
