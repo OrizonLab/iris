@@ -7,8 +7,8 @@
 //    et mettrai annulé sur le planning et la possibilité de supprimer uniquement. » ;
 //  - précisions du même jour à 09:20:36 UTC : annulation de l'intervention « Oui, annulation permise (Recommandé) » ; compte
 //    rendu, signature, heures et achats « Refusés aussi (Recommandé) » ; « Supprimer » au planning « Retire l'événement
-//    (Recommandé) » : « L'événement disparaît du planning et la suppression est journalisée ; l'intervention elle-même reste
-//    dans la liste. »
+//    (Recommandé) », option décrite ainsi (texte de l'option, écrit par Claude Code) : « L'événement disparaît du planning
+//    et la suppression est journalisée ; l'intervention elle-même reste dans la liste. »
 //
 // Lectures retenues du cadrage, éprouvées ici (à corriger par Nelson si besoin) : remise « à planifier » refusée (C1) ;
 // heures et achats refusés en création, correction, archivage et restauration (N5, C5) ; marque « à suivre » refusée, pose
@@ -566,8 +566,8 @@ if (!TEST_DATABASE_URL) {
 
     // ------------------------------------------------------------------------------------------------------------------
     // Règle 7 : suppression de la projection permise (réponse 4 : « la possibilité de supprimer uniquement » ; précision :
-    // « L'événement disparaît du planning et la suppression est journalisée ; l'intervention elle-même reste dans la
-    // liste »). Statut inchangé (C4) ; le technicien affecté la perd de son périmètre (N4).
+    // « Retire l'événement », dont l'option disait, texte écrit par Claude Code : « L'événement disparaît du planning et la
+    // suppression est journalisée ; l'intervention elle-même reste dans la liste »). Statut inchangé (C4) ; le technicien affecté la perd de son périmètre (N4).
     // ------------------------------------------------------------------------------------------------------------------
     test('suppression de la projection : permise à chaque compte qui gère le planning pour une intervention planifiée ou en cours (200) ; événement et affectations retirés, statut inchangé, entrée RETRAIT_PLANNING au journal SAV ; elle reste dans la liste, sans créneau, hors de la file et du périmètre du technicien ; seule son annulation reste possible', async () => {
       const specs = {};
@@ -856,6 +856,52 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await fiche(id, 'RESP')).status, 404, 'RESP ne voit plus l’intervention');
     });
 
+    // Audit des droits de #784 (T1) : la projection se relit sous le verrou de l'intervention (planning/routes.ts,
+    // « avant.planningEvent?.id !== existing.id »). Deux suppressions simultanées de la même projection : la seconde attend
+    // le verrou exclusif de l'intervention, puis la trouve déjà retirée et répond 404, sans seconde entrée RETRAIT_PLANNING.
+    // Lecture écartée : une projection lue une seule fois, avant le verrou, qui journaliserait un second retrait de rien.
+    test('suppression de la projection : deux suppressions simultanées, la seconde attend le verrou de l’intervention puis répond 404, sans seconde entrée au journal', async () => {
+      const { it } = await preparer({ planifiee: { etat: 'PLANIFIEE' } });
+      const { id, projectionId } = it.planifiee;
+      const journalAvant = (await journal(id)).length;
+      // La première suppression est jouée dans une transaction tenue ouverte, comme la route : verrou exclusif de
+      // l'intervention, puis retrait de l'événement et des affectations.
+      const tenue = await tenirVerrou(prisma, async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Intervention" WHERE "id" = ${id} FOR UPDATE`;
+        await tx.planningEvent.deleteMany({ where: { interventionId: id } });
+        await tx.interventionAffectation.deleteMany({ where: { interventionId: id } });
+      }, { contexte: 'première suppression de la projection' });
+      let reponse;
+      let finie = false;
+      try {
+        reponse = supprimer(projectionId, 'SA').then((r) => { finie = true; return r; });
+        const bloquee = await attendreArbre(prisma, tenue.pid, { fini: () => finie, requete: '"Intervention".*FOR UPDATE' });
+        assert.equal(bloquee, true, 'la seconde suppression doit attendre le verrou de l’intervention');
+      } finally {
+        tenue.liberer();
+        await tenue.fin;
+      }
+      const refus = await reponse;
+      assert.deepEqual([refus.status, refus.body], [404, { error: REFUS.affectation }], JSON.stringify(refus.body));
+      assert.equal((await journal(id)).length, journalAvant, 'aucune entrée RETRAIT_PLANNING pour un retrait de rien');
+      assert.equal((await etat(id)).statut, 'PLANIFIEE', 'statut inchangé');
+    });
+
+    // Audit des droits de #784 (T2) : le renvoi, sous la même clé d'envoi, d'un compte rendu enregistré avant l'annulation de
+    // l'affaire relit ce compte rendu (200, dejaEnregistre), sans rien écrire (corps de la PR : « Le renvoi d'un compte rendu
+    // déjà enregistré sous la même clé d'envoi le relit encore ») ; une clé neuve reste refusée (409).
+    test('compte rendu : le renvoi sous la même clé d’un compte rendu enregistré avant l’annulation de l’affaire le relit (200), sans écriture ; une clé neuve est refusée (409)', async () => {
+      const cleEnvoi = randomUUID();
+      const contenu = 'TEST Compte rendu renvoyé après l’annulation';
+      const { devis, it } = await preparer({ enCours: { etat: 'EN_COURS' } }, { annuler: false });
+      const { id } = it.enCours;
+      const premier = await ok(appeler('post', `/interventions/${id}/rapports`, { contenu, cleEnvoi }, c.TECH.auth), 201);
+      await ok(appeler('post', `/devis/${devis.id}/annulation`, { motif: 'TEST le client renonce à l’affaire' }));
+      const relu = await sansEcriture(() => appeler('post', `/interventions/${id}/rapports`, { contenu, cleEnvoi }, c.TECH.auth), 200, undefined, 'renvoi sous la même clé');
+      assert.deepEqual([relu.body.id, relu.body.dejaEnregistre], [premier.id, true], 'le compte rendu déjà enregistré est relu');
+      await sansEcriture(() => appeler('post', `/interventions/${id}/rapports`, { contenu, cleEnvoi: randomUUID() }, c.TECH.auth), 409, MSG.rapport, 'clé neuve');
+    });
+
     // N6 du contrôle : placement et modification de la projection, déjà refusés par #764, inchangés.
     test('déjà refusés, inchangés (#764) : placement et modification de la projection d’une intervention d’une affaire annulée (409, sans écriture)', async () => {
       const { A } = await jeuCommun();
@@ -866,6 +912,119 @@ if (!TEST_DATABASE_URL) {
       }
       // Terminée : son propre refus passe avant celui de l'affaire (#764).
       await sansEcriture(() => appeler('patch', `/planning/events/${A.it.terminee.projectionId}`, { dateDebut: jourSociete(1), dateFin: jourSociete(1) }), 409, REFUS.projectionNonPlanifiable, 'terminée : déplacement de la projection');
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Audit des montants de #784 (auditeur-montants), tests proposés. Règle 4 du cadrage : le coût SAV d'une intervention
+    // de l'affaire annulée est figé (N4). Trois lectures plausibles en sont séparées ici :
+    //  (a) une affaire relue sans verrou pour une intervention hors de la marge du chantier (portée du verrou d'avant le
+    //      lot, réservé aux suites et à l'intervention rattachée) : une saisie engagée pendant l'annulation du devis
+    //      passerait et changerait le coût après l'annulation ;
+    //  (b) une intervention déjà au statut « annulée » laissée hors de la garde (« Les interventions annulées avec le devis
+    //      […] ne changent pas ») : l'archivage et la restauration de ses coûts, qu'aucune autre garde ne ferme, resteraient
+    //      admis ;
+    //  (c) la suppression de la projection ou l'annulation de l'intervention qui toucheraient ses coûts (heures et matériel,
+    //      archivés ou non) : elles n'écrivent ni dans les coûts ni dans le coût lu.
+    // ------------------------------------------------------------------------------------------------------------------
+    const lireCoutsDe = async (id) => {
+      const lu = await ok(appeler('get', `/interventions/${id}/couts`));
+      return {
+        heures: lu.heures.map((h) => [h.id, h.nbrHeures, h.tauxHoraireApplique, h.archivedAt !== null]).sort(),
+        achats: lu.achats.map((a) => [a.id, a.montantHT, a.archivedAt !== null]).sort(),
+        totalMainOeuvreHT: lu.totalMainOeuvreHT, totalMaterielHT: lu.totalMaterielHT, totalCoutsHT: lu.totalCoutsHT,
+      };
+    };
+    const lignesCouts = async (id) => JSON.stringify({
+      heures: await prisma.coutInterventionHeure.findMany({ where: { interventionId: id }, orderBy: { id: 'asc' } }),
+      achats: await prisma.coutInterventionAchat.findMany({ where: { interventionId: id }, orderBy: { id: 'asc' } }),
+    });
+
+    test('coût SAV figé (audit des montants) : une saisie, une correction, un archivage ou une restauration engagés pendant l’annulation du devis attendent le verrou de l’affaire, puis sont refusés (409), sans écriture', async () => {
+      const auteur = { user: { id: c.SA.id, name: c.SA.name, role: c.SA.role, accesFinance: false, permissions: [], equipeIds: [] } };
+      const cas = [
+        ['heures du technicien', (id) => appeler('post', `/interventions/${id}/couts/heures`, { date: jourSociete(0), nbrHeures: 0.75 }, c.TECH.auth), 'Conflit concurrent : la saisie des heures n’a pas été enregistrée.'],
+        ['matériel', (id) => appeler('post', `/interventions/${id}/couts/achats`, { date: jourSociete(0), description: 'TEST Matériel pendant l’annulation', montantHT: 10, fournisseurId: fournisseur.id }), 'Conflit concurrent : l’achat n’a pas été enregistré.'],
+        ['correction du matériel', (id, couts) => appeler('patch', `/interventions/${id}/couts/achats/${couts.achat.id}`, { montantHT: 90.1, motifCorrection: 'TEST correction pendant l’annulation' }), 'Conflit concurrent : la correction n’a pas été enregistrée.'],
+        ['archivage du matériel', (id, couts) => appeler('post', `/interventions/${id}/couts/achats/${couts.achat.id}/archiver`, { motif: 'TEST archivage pendant l’annulation' }), MSG.couts],
+        ['restauration des heures', (id, couts) => appeler('post', `/interventions/${id}/couts/heures/${couts.heureArchivee.id}/restaurer`, { motif: 'TEST restauration pendant l’annulation' }), MSG.couts],
+      ];
+      for (const [quoi, appel, message] of cas) {
+        // Intervention ajoutée à l'affaire (ni suite, ni issue du devis : hors de la marge du chantier), avec ses coûts.
+        const { devis, chantier, it } = await preparer({ couts: { etat: 'EN_COURS', couts: true } }, { annuler: false });
+        const { id, couts } = it.couts;
+        const avant = await lignesCouts(id);
+        const journalAvant = (await journal(id)).length;
+        const tenue = await tenirVerrou(prisma, (tx) => annulerDevisEnCascade(tx, devis.id, `TEST annulation pendant ${quoi}`, auteur), { contexte: `annulation du devis (${quoi})` });
+        let reponse;
+        let finie = false;
+        try {
+          reponse = appel(id, couts).then((r) => { finie = true; return r; });
+          const bloquee = await attendreArbre(prisma, tenue.pid, { fini: () => finie, requete: '"Chantier".*FOR SHARE' });
+          assert.equal(bloquee, true, `${quoi} : l’affaire doit être relue sous son verrou partagé, après l’annulation engagée`);
+        } finally {
+          tenue.liberer();
+          await tenue.fin;
+        }
+        const refus = await reponse;
+        assert.deepEqual([refus.status, refus.body], [409, { error: message }], `${quoi} : ${JSON.stringify(refus.body)}`);
+        assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).statut, 'ANNULE', `${quoi} : l’annulation est passée`);
+        assert.equal(await lignesCouts(id), avant, `${quoi} : coûts inchangés`);
+        assert.equal((await journal(id)).length, journalAvant, `${quoi} : rien au journal SAV`);
+      }
+    });
+
+    test('coût SAV figé (audit des montants) : la suppression de la projection et l’annulation de l’intervention gardent ses heures et son matériel, archivés ou non ; annulée, ses coûts ne s’archivent ni ne se restaurent (409, sans écriture)', async () => {
+      const { it } = await preparer({ couts: { etat: 'EN_COURS', couts: true } });
+      const { id, projectionId, couts } = it.couts;
+      const coutAvant = await lireCoutsDe(id);
+      // Valeurs relues, non recalculées : 1,25 h au taux figé de 41,37 € (51,7125 €, 51,71 € au centime), 0,5 h archivée ;
+      // 87,65 € de matériel, 12,40 € archivés.
+      assert.deepEqual([coutAvant.totalMainOeuvreHT, coutAvant.totalMaterielHT, coutAvant.totalCoutsHT], [51.71, MATERIEL_HT, 139.36], 'coût SAV avant');
+      assert.deepEqual(coutAvant.heures.map((h) => [h[1], h[3]]).sort(), [[0.5, true], [HEURES, false]], 'heures avant');
+      assert.deepEqual(coutAvant.achats.map((a) => [a[1], a[2]]).sort(), [[12.4, true], [MATERIEL_HT, false]], 'matériel avant');
+      const lignesAvant = await lignesCouts(id);
+      // Suppression de la projection : aucune table des coûts écrite, coût lu inchangé.
+      let empreinteAvant = await empreinte();
+      assert.deepEqual(await ok(supprimer(projectionId, 'SA')), { success: true });
+      assert.deepEqual(tablesChangees(empreinteAvant, await empreinte()), ['InterventionAffectation', 'JournalSaisieChantier', 'PlanningEvent', '_PlanningEventIntervenants'], 'suppression : tables écrites');
+      assert.equal(await lignesCouts(id), lignesAvant, 'suppression : lignes de coûts inchangées');
+      assert.deepEqual(await lireCoutsDe(id), coutAvant, 'suppression : coût SAV relu à l’identique');
+      // Annulation de l'intervention (seule action de statut qui reste) : ni ses coûts ni le coût lu ne changent.
+      empreinteAvant = await empreinte();
+      assert.equal((await ok(statut(id, { statut: 'ANNULEE', motif: 'TEST annulation, coûts gardés' }, 'SA'))).statut, 'ANNULEE');
+      assert.deepEqual(tablesChangees(empreinteAvant, await empreinte()), ['Intervention', 'JournalSaisieChantier'], 'annulation : tables écrites');
+      assert.equal(await lignesCouts(id), lignesAvant, 'annulation : lignes de coûts inchangées');
+      assert.deepEqual(await lireCoutsDe(id), coutAvant, 'annulation : coût SAV relu à l’identique');
+      // Annulée, l'intervention de l'affaire annulée garde son coût figé : archivage et restauration (actes de conservation
+      // qu'aucune autre garde ne ferme sur une intervention annulée) refusés à l'encadrement, sans écriture.
+      for (const cle of ENCADREMENT_COUTS) {
+        await sansEcriture(() => appeler('post', `/interventions/${id}/couts/heures/${couts.heure.id}/archiver`, { motif: 'TEST archivage refusé' }, c[cle].auth), 409, MSG.couts, `${cle} : heures d’une intervention annulée, archivage`);
+        await sansEcriture(() => appeler('post', `/interventions/${id}/couts/heures/${couts.heureArchivee.id}/restaurer`, { motif: 'TEST restauration refusée' }, c[cle].auth), 409, MSG.couts, `${cle} : heures d’une intervention annulée, restauration`);
+        await sansEcriture(() => appeler('post', `/interventions/${id}/couts/achats/${couts.achat.id}/archiver`, { motif: 'TEST archivage refusé' }, c[cle].auth), 409, MSG.couts, `${cle} : matériel d’une intervention annulée, archivage`);
+        await sansEcriture(() => appeler('post', `/interventions/${id}/couts/achats/${couts.achatArchive.id}/restaurer`, { motif: 'TEST restauration refusée' }, c[cle].auth), 409, MSG.couts, `${cle} : matériel d’une intervention annulée, restauration`);
+      }
+      assert.deepEqual(await lireCoutsDe(id), coutAvant, 'coût SAV relu à l’identique à la fin');
+    });
+
+    // Ordre des refus sur les routes des coûts (choix par défaut, à confirmer, déclaré dans affaireAnnulee.ts et
+    // MODELE-DROITS-COMPTES.md) : la garde de l'affaire (affaireSuite.ts) passe à la création avant la saisie, à
+    // l'archivage et à la restauration avant le coût et le motif, et à la correction après la saisie, avant le coût.
+    test('ordre des refus des coûts (audit des montants) : l’affaire avant la saisie à la création, avant le coût et le motif à l’archivage, après la saisie et avant le coût à la correction, sans écriture', async () => {
+      const { A } = await jeuCommun();
+      const { id, couts } = A.it.couts;
+      const absent = randomUUID();
+      const cas = [
+        ['création d’heures, nombre hors quart d’heure', () => appeler('post', `/interventions/${id}/couts/heures`, { date: jourSociete(0), nbrHeures: 1.1 }, c.TECH.auth), 409, MSG.couts],
+        ['création de matériel, montant invalide', () => appeler('post', `/interventions/${id}/couts/achats`, { date: jourSociete(0), description: 'TEST', montantHT: 'abc', fournisseurId: fournisseur.id }), 409, MSG.couts],
+        ['création de matériel, fournisseur absent', () => appeler('post', `/interventions/${id}/couts/achats`, { date: jourSociete(0), description: 'TEST', montantHT: 1, fournisseurId: absent }), 409, MSG.couts],
+        ['archivage d’un coût absent', () => appeler('post', `/interventions/${id}/couts/achats/${absent}/archiver`, { motif: 'TEST archivage' }), 409, MSG.couts],
+        ['archivage sans motif', () => appeler('post', `/interventions/${id}/couts/achats/${couts.achat.id}/archiver`, {}), 409, MSG.couts],
+        ['archivage d’un coût déjà archivé', () => appeler('post', `/interventions/${id}/couts/achats/${couts.achatArchive.id}/archiver`, { motif: 'TEST archivage' }), 409, MSG.couts],
+        ['correction au montant invalide', () => appeler('patch', `/interventions/${id}/couts/achats/${couts.achat.id}`, { montantHT: 'abc', motifCorrection: 'TEST correction' }), 400, 'Montant invalide.'],
+        ['correction sans champ', () => appeler('patch', `/interventions/${id}/couts/achats/${couts.achat.id}`, { motifCorrection: 'TEST correction' }), 400, 'Aucun champ à corriger.'],
+        ['correction d’un coût absent', () => appeler('patch', `/interventions/${id}/couts/achats/${absent}`, { montantHT: 2, motifCorrection: 'TEST correction' }), 409, MSG.couts],
+      ];
+      for (const [quoi, appel, code, message] of cas) await sansEcriture(appel, code, message, quoi);
     });
 
     // Garde de minuit (« Ma journée » se lit au jour de la société) : à moins de deux minutes de minuit, attendre le jour

@@ -319,3 +319,45 @@ test('sur téléphone, le technicien affecté voit ses interventions d’une aff
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   expect(fenetres).toEqual([]);
 });
+
+// Audit des montants de #784 : le coût SAV figé d'une intervention d'une affaire annulée se lit encore à l'écran, comme par
+// l'API (fichier serveur, test des heures et achats). Seuls les formulaires de saisie sont retirés (cadrage, « Écrans ») ;
+// lecture écartée : le cadre des coûts masqué avec eux, qui ôterait le coût réel de la fiche. Valeurs relues, non
+// recalculées : 87,65 € de matériel saisi avant l'annulation, 12,40 € archivés hors du total.
+test('coût SAV figé à l’écran (audit des montants) : la fiche d’une intervention d’une affaire annulée montre encore « Coût réel cumulé : 87,65 € HT », sans formulaire de matériel ; le témoin d’une affaire en cours garde le formulaire', async ({ request, session, creerClient, allerSurPageAdmin }) => {
+  const headers = { Authorization: `Bearer ${session.token}` };
+  const envoyer = async <T>(methode: 'get' | 'post' | 'put' | 'patch', path: string, data?: object): Promise<T> => {
+    const reponse = await request[methode](`${api}${path}`, { headers, ...(data ? { data } : {}) });
+    expect(reponse.ok(), `${methode.toUpperCase()} ${path} : ${reponse.status()} ${await reponse.text()}`).toBeTruthy();
+    return reponse.json() as Promise<T>;
+  };
+  const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+  const client = await creerClient(`cout-affaire-annulee-${suffixe}`);
+  const fournisseur = await envoyer<{ id: string }>('post', '/fournisseurs', { nom: `Fournisseur E2E coût affaire annulée ${suffixe}` });
+  const jour = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date()).replaceAll('/', '-');
+  const ouvrir = async (libelle: string) => {
+    const devis = await envoyer<{ id: string }>('post', '/devis', { clientId: client.id, objet: `E2E coût ${libelle} ${suffixe}`, lignes: [{ designation: 'Pose', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] });
+    await envoyer('put', `/devis/${devis.id}/statut`, { statut: 'ENVOYE' });
+    await envoyer('post', `/devis/${devis.id}/signature`, { signataire: 'Client E2E', confirme: true });
+    const chantier = await envoyer<{ id: string }>('post', `/devis/${devis.id}/convertir`, { cible: 'CHANTIER' });
+    const intervention = await envoyer<Intervention>('post', '/interventions', { clientId: client.id, chantierId: chantier.id, titre: `E2E coût ${libelle} ${suffixe}` });
+    await envoyer('post', `/interventions/${intervention.id}/couts/achats`, { date: jour, description: 'Matériel E2E', montantHT: 87.65, fournisseurId: fournisseur.id });
+    const archive = await envoyer<{ id: string }>('post', `/interventions/${intervention.id}/couts/achats`, { date: jour, description: 'Matériel E2E archivé', montantHT: 12.4, fournisseurId: fournisseur.id });
+    await envoyer('post', `/interventions/${intervention.id}/couts/achats/${archive.id}/archiver`, { motif: 'Archivage E2E' });
+    return { devisId: devis.id, intervention };
+  };
+  const annulee = await ouvrir('affaire annulée');
+  const temoin = await ouvrir('affaire en cours');
+  await envoyer('post', `/devis/${annulee.devisId}/annulation`, { motif: 'Annulation E2E, coût figé' });
+  const couts = await envoyer<{ totalMaterielHT: number; totalCoutsHT: number }>('get', `/interventions/${annulee.intervention.id}/couts`);
+  expect([couts.totalMaterielHT, couts.totalCoutsHT], 'coût lu par l’API').toEqual([87.65, 87.65]);
+
+  for (const [quoi, { intervention }, formulaire] of [['affaire annulée', annulee, 0], ['témoin', temoin, 1]] as const) {
+    const page = await allerSurPageAdmin(`/interventions/${intervention.id}`);
+    const fiche = page.locator('article', { hasText: intervention.titre });
+    await expect(fiche, quoi).toHaveCount(1);
+    await expect(fiche.getByText(/Coût réel cumulé : 87,65\s€ HT/), `${quoi} : coût réel lu à l’écran`).toBeVisible();
+    await expect(fiche.getByText(MENTION, { exact: true }), `${quoi} : mention`).toHaveCount(formulaire ? 0 : 1);
+    await expect(bouton(fiche, 'Enregistrer l’achat matériel'), `${quoi} : formulaire de matériel`).toHaveCount(formulaire);
+  }
+});
