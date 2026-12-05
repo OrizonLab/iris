@@ -10,10 +10,11 @@ import { getParametres } from '../parametres/metier';
 import { journaliserContrat, motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import {
   CHAMPS_FIGES, CONTRAT_RECURRENT_FICHE_INCLUDE, CONTRAT_RECURRENT_INCLUDE, SaisieContratRecurrentInvalide, journaliserContratRecurrent,
-  lireModification, lireSaisieCreation, modificationSansEffet, verrouillerContratRecurrent,
+  lireModification, lireSaisieCreation, modificationSansEffet, periodiciteOuTermeChange, verrouillerContratRecurrent,
 } from './metier';
 import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
 import { EcheancierHorsLimites, calculerEcheancier, dernierJourFacture } from './echeancier';
+import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -22,13 +23,18 @@ import { EcheancierHorsLimites, calculerEcheancier, dernierJourFacture } from '.
 // autres types de compte reçoivent 403. Lignes de prix depuis le sous-lot K-1a-2, sous la même garde : saisies à la
 // création (ici), ajoutées et clôturées par lignes.ts ; seules la fiche et la création les rendent. Échéancier de
 // facturation prévisionnel depuis le sous-lot K-1a-4 (echeancier.ts), calculé à chaque lecture, sans rien stocker. Aucune
-// facture.
+// facture. Remise pour paiement d'avance d'un abonnement et prix de période saisi depuis le correctif des montants du
+// 05-12-2026 (remise.ts) : la fiche rend, pour chaque ligne d'abonnement, ses trois chiffres et sa remise affichée.
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
 const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
 const REFUS_FIGES = 'Le client, le type et la date de début d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.';
-const CHAMPS_MODIFIABLES = ['libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite'];
+const CHAMPS_MODIFIABLES = ['libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite', 'tauxRemise'];
+const REFUS_PRIX_SAISI = 'Une ligne du contrat porte un prix de période saisi à la main : la périodicité et le terme ne changent plus. Pour les changer, annulez le contrat et créez-en un autre.';
+const REGLAGES_CREATION = {
+  engagementMinMois: true, engagementMaxMois: true, tauxRemiseTrimestrielle: true, tauxRemiseSemestrielle: true, tauxRemiseAnnuelle: true,
+} as const;
 
 // Réponse d'une écriture refusée sous verrou : statut HTTP et message.
 type Refus = { statut: number; message: string };
@@ -50,11 +56,30 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     }
   });
 
+  // Taux de remise pour paiement d'avance de la société, qui préremplissent le formulaire d'un abonnement remisable (C5 du
+  // contrôle de cohérence ; choix par défaut de droits, à confirmer) : l'assistante technique, qui crée les contrats, ne
+  // lit pas les paramètres (GET /api/parametres est réservé à l'administration). Lecture seule, sous la garde du registre,
+  // en session seulement ; ne rend que les trois taux. Déclarée avant /:id, qu'elle masquerait sinon.
+  app.get('/api/contrats-recurrents/remises', requireAuth, requireGestionContratsRecurrents, async (_req, res) => {
+    try {
+      const parametres = await getParametres();
+      res.json({
+        tauxRemiseTrimestrielle: parametres.tauxRemiseTrimestrielle ?? null,
+        tauxRemiseSemestrielle: parametres.tauxRemiseSemestrielle ?? null,
+        tauxRemiseAnnuelle: parametres.tauxRemiseAnnuelle ?? null,
+      });
+    } catch (error) {
+      res.status(500).json({ error: 'Lecture des remises de la société impossible.' });
+    }
+  });
+
+  // Fiche : pour chaque ligne d'abonnement « par mois », le prix mensuel de base, le prix d'une période entière,
+  // l'équivalent par mois et la remise affichée, calculés par le serveur (remise.ts, `prixAffichesLigne`).
   app.get('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
     try {
       const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
       if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
-      res.json(decimalToNumber(contrat));
+      res.json(decimalToNumber(ficheAvecPrixAffiches(contrat)));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
     }
@@ -96,8 +121,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const body = (req.body || {}) as Record<string, unknown>;
       await getParametres();
       const resultat = await transactionVerifiee(async (tx) => {
-        const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
-        const saisie = lireSaisieCreation(body, bornes);
+        const reglages = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: REGLAGES_CREATION });
+        const saisie = lireSaisieCreation(body, decimalToNumber(reglages));
         const lignes = lireLignesCreation(body.lignes);
         const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true } });
         if (!client) return refus(404, 'Client introuvable.');
@@ -110,7 +135,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         return { contrat: fiche };
       });
       if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
-      res.status(201).json(decimalToNumber(resultat.contrat));
+      res.status(201).json(decimalToNumber(ficheAvecPrixAffiches(resultat.contrat)));
     } catch (error) {
       if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
       res.status(500).json({ error: 'Création du contrat récurrent impossible.' });
@@ -121,7 +146,11 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // reconduction), avec un motif, tant qu'aucune facture n'est émise sur le contrat (réponse de Nelson du
   // 28-11-2026 à la question 12, « A » ; aucune facture n'existe dans ce sous-lot : la condition viendra avec
   // la facture d'une échéance). Le client, le type et la date de début sont figés. La durée d'engagement est
-  // bornée par les paramètres en place. Une demande identique à l'existant est refusée.
+  // bornée par les paramètres en place. Une demande identique à l'existant est refusée. Remise pour paiement d'avance :
+  // metier.ts (`lireModification`). Correctif des montants : la périodicité et le terme ne changent plus tant qu'une ligne
+  // non retirée porte un prix de période saisi à la main (R1, 409 ; même garde en base) ; un changement de périodicité qui
+  // rendrait négative la régularisation de fin d'année d'une ligne à prix annuel est refusé (Q6, option B, 400). Les
+  // lignes sont lues sous le verrou du contrat, que leur ajout prend aussi.
   app.patch('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
@@ -146,6 +175,19 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
         const donnees = lireModification(body, contrat, bornes);
         if (modificationSansEffet(donnees, contrat)) return refus(409, 'Le contrat est inchangé.');
+        if (periodiciteOuTermeChange(donnees, contrat)) {
+          const lignes = await tx.contratRecurrentLigne.findMany({
+            where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'asc' },
+            select: { designation: true, quantite: true, prixUnitaireHt: true, periodePrix: true, prixPeriodeHt: true, dateDebut: true, dateFin: true },
+          });
+          // Une ligne retirée sans aucun jour couvert (date de fin la veille de sa date de début) ne compte pas.
+          const nonRetirees = lignes.filter((l) => !l.dateFin || l.dateFin.getTime() >= l.dateDebut.getTime());
+          if (nonRetirees.some((l) => l.prixPeriodeHt !== null)) return refus(409, REFUS_PRIX_SAISI);
+          const periodicite = donnees.periodiciteFacturationMois ?? contrat.periodiciteFacturationMois;
+          const enCause = periodicite === contrat.periodiciteFacturationMois ? undefined
+            : nonRetirees.find((l) => l.periodePrix === 'AN' && regularisationAnnuelleNegative(l.quantite, l.prixUnitaireHt, periodicite));
+          if (enCause) return refus(400, `Ligne « ${enCause.designation} » : ${messageRegularisationNegative(enCause.quantite, enCause.prixUnitaireHt, periodicite)}`);
+        }
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: donnees, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, 'MODIFICATION', contrat.id, contrat, maj, motif);
         return { contrat: maj };

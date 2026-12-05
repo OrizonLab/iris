@@ -7,8 +7,13 @@ import { jourDe, periodeLisible, tvaLisible, type Echeancier } from '../lib/cont
 // calcule tout (server/src/domaines/contratsRecurrents/echeancier.ts) ; l'écran n'additionne rien. Rien n'est facturé :
 // la facture d'une échéance viendra avec K-1b. « Échéancier de facturation » et « date de facturation prévue » plutôt
 // que « échéance », qui désigne déjà les visites d'un contrat de maintenance et l'échéance de paiement d'une facture.
+// Correctif des montants (05-12-2026) : la période qui porte l'écart d'arrondi d'une année entière à prix annuel est
+// signalée « régularisation de fin d'année » (mots de QK-01 A ; maintenance) ; pour un abonnement remisable, la base et
+// la remise de chaque ligne de la période sont montrées, telles que les rend le serveur.
 // ---------------------------------------------------------------------------
-export function EcheancierContrat({ echeancier, erreur, contratAnnule }: { echeancier: Echeancier | null; erreur: string; contratAnnule: boolean }) {
+export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false }: {
+  echeancier: Echeancier | null; erreur: string; contratAnnule: boolean; remisable?: boolean;
+}) {
   return <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0" aria-labelledby="titre-echeancier">
     <h2 id="titre-echeancier" className="text-lg font-semibold m-0">Échéancier de facturation (prévisionnel)</h2>
     {erreur ? <p role="alert" className="text-red-700 m-0">{erreur}</p> : !echeancier ? null : <>
@@ -33,7 +38,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule }: { echea
                 <td className="py-2 pr-3"><ul className="m-0 p-0 list-none space-y-0.5">{p.lignes.map((l) => (
                   <li key={l.ligneId}>
                     {l.designation} : <span className="whitespace-nowrap">{fmtMontantDocument(l.montantHt)}</span>
-                    <span className="text-gray-500"> (TVA {tvaLisible(l.tauxTva)}{l.debut !== p.debut || l.fin !== p.fin ? `, ${periodeLisible(l.debut, l.fin)}` : ''}{l.rattrapage ? ', rattrapage de l’année' : ''})</span>
+                    <span className="text-gray-500"> (TVA {tvaLisible(l.tauxTva)}{l.debut !== p.debut || l.fin !== p.fin ? `, ${periodeLisible(l.debut, l.fin)}` : ''}{l.regularisation ? ', régularisation de fin d’année' : ''}{remisable ? `, base ${fmtMontantDocument(l.montantBaseHt)}, remise ${fmtMontantDocument(l.remiseHt)}` : ''})</span>
                   </li>))}</ul></td>
                 <td className="py-2 text-right whitespace-nowrap font-medium">{fmtMontantDocument(p.totalHt)}</td>
               </tr>))}</tbody>

@@ -1,10 +1,15 @@
 // Registre des contrats récurrents (lot (k), écran K-1a-3) : types, libellés français, formats et règles
 // d'affichage. Le serveur (server/src/domaines/contratsRecurrents/) reste la source de toutes les règles : l'écran
-// n'en duplique aucune, il affiche ses refus. Aucun montant n'est calculé ici : un prix est affiché tel que saisi,
-// « par mois » ou « par an », sans total ni équivalent ; l'échéancier de facturation prévisionnel (K-1a-4) est calculé
-// par le serveur et affiché tel qu'il le rend.
+// affiche ses refus. Un prix unitaire est affiché tel que saisi, « par mois » ou « par an » ; l'échéancier de facturation
+// prévisionnel (K-1a-4) et, sur la fiche, les trois chiffres d'une ligne d'abonnement (prix mensuel de base, prix de la
+// période, équivalent par mois) et sa remise sont calculés par le serveur et affichés tels qu'il les rend (correctif des
+// montants du 05-12-2026 : « L'écran montre toujours trois chiffres »). Seule exception, pendant la saisie d'une ligne
+// d'abonnement : un aperçu de ces trois chiffres et du prix de la période prérempli, calculé ici (`apercuPrixLigne`)
+// avec le même arrondi que le serveur, pour l'affichage seul ; le serveur recalcule à l'enregistrement et fait foi
+// (choix par défaut, à confirmer).
 import { fmtEuroCentime, fmtPourcentage, fmtQuantite, toDateFrancaise } from './formats';
 import { formatCompanyDateTime, jourCivilEntrepriseIso, jourFrancais } from './dateFormatting';
+import { valeurSaisie } from './mainOeuvre';
 import type { FamilleCatalogue, FicheCatalogueDevis } from './catalogueDevis';
 
 export type TypeContratRecurrent = 'ABONNEMENT' | 'MAINTENANCE';
@@ -15,8 +20,10 @@ export type NatureLigneContrat = 'PRESTATION' | 'ARTICLE';
 
 export type LigneContratRecurrent = {
   id: string; ordre: number; designation: string; nature: NatureLigneContrat; quantite: number; prixUnitaireHt: number;
-  periodePrix: PeriodePrix; tauxTva: number; unite: string | null; reference: string | null;
+  periodePrix: PeriodePrix; prixPeriodeHt: number | null; tauxTva: number; unite: string | null; reference: string | null;
   catalogueFamille: FamilleCatalogue | null; catalogueId: string | null; dateDebut: string; dateFin: string | null;
+  // Rendus par la fiche du serveur pour une ligne d'abonnement « par mois » (null sinon) : les trois chiffres et la remise.
+  prixMensuelBase?: number | null; prixPeriode?: number | null; equivalentMensuel?: number | null; remiseAffichee?: number | null;
 };
 
 export type MaintenanceRattachee = { id: string; titre: string; statut: string };
@@ -25,12 +32,17 @@ export type ContratRecurrent = {
   id: string; clientId: string; client: { id: string; raisonSociale: string }; type: TypeContratRecurrent;
   statut: StatutContratRecurrent; libelle: string; dateSignature: string | null; dateDebut: string;
   periodiciteFacturationMois: number; terme: TermeContrat; dureeEngagementMois: number | null;
-  reconductionTacite: boolean | null; contratMaintenance: MaintenanceRattachee | null; lignes?: LigneContratRecurrent[];
-  updatedAt: string;
+  reconductionTacite: boolean | null; tauxRemise: number | null; contratMaintenance: MaintenanceRattachee | null;
+  lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
 
-// Échéancier de facturation prévisionnel rendu par le serveur (lot K-1a-4) : montants HT au centime, dates seules.
-export type LigneEcheance = { ligneId: string; ordre: number; designation: string; debut: string; fin: string; montantHt: number; tauxTva: number; rattrapage: boolean };
+// Échéancier de facturation prévisionnel rendu par le serveur (lot K-1a-4) : montants HT au centime, dates seules. Base et
+// remise de chaque ligne d'échéance depuis le correctif des montants (base = montant hors d'un abonnement remisable) ;
+// `regularisation` : la période qui finit le 31-12 d'une année entière d'un prix annuel porte l'écart d'arrondi.
+export type LigneEcheance = {
+  ligneId: string; ordre: number; designation: string; debut: string; fin: string; montantHt: number; montantBaseHt: number; remiseHt: number;
+  tauxTva: number; regularisation: boolean;
+};
 export type PeriodeEcheancier = { debut: string; fin: string; dateFacturationPrevue: string; lignes: LigneEcheance[]; totalHt: number };
 export type Echeancier = {
   aujourdhui: string; finEngagement: string | null; finFacturation: string | null; calculeJusquAu: string | null;
@@ -48,6 +60,9 @@ export const LIBELLES_STATUT: Record<StatutContratRecurrent, string> = { ACTIF: 
 export const LIBELLES_PERIODICITE: Record<number, string> = { 1: 'Mensuelle', 3: 'Trimestrielle', 6: 'Semestrielle', 12: 'Annuelle' };
 export const LIBELLES_TERME: Record<TermeContrat, string> = { A_ECHOIR: 'À échoir', ECHU: 'Échu' };
 export const LIBELLES_PERIODE_PRIX: Record<PeriodePrix, string> = { MOIS: 'par mois', AN: 'par an' };
+// Remise pour paiement d'avance (mot de Nelson, 05-12-2026 ; « escompte » proscrit : c'est la mention légale de paiement
+// anticipé d'une facture).
+export const LIBELLE_REMISE = 'Remise pour paiement d’avance';
 export const LIBELLES_NATURE: Record<NatureLigneContrat, string> = { PRESTATION: 'Prestation', ARTICLE: 'Article' };
 export const LIBELLES_ACTION: Record<string, string> = {
   CREATION: 'Création', MODIFICATION: 'Modification', CLOTURE: 'Clôture', ANNULATION: 'Annulation',
@@ -95,6 +110,87 @@ export function finDeLigne(l: Pick<LigneContratRecurrent, 'dateDebut' | 'dateFin
 export const periodeLisible = (debut: string, fin: string) =>
   (debut === fin ? `le ${jourDe(debut)}` : `du ${jourDe(debut)} au ${jourDe(fin)}`);
 
+// --- Remise pour paiement d'avance et prix de la période (correctif des montants du 05-12-2026) ---
+// Contrat remisable : abonnement à échoir facturé par trimestre, semestre ou année (même règle que le serveur, remise.ts).
+export const PERIODICITES_REMISABLES = [3, 6, 12] as const;
+export type ContexteRemise = { type: TypeContratRecurrent | ''; terme: TermeContrat | ''; periodiciteFacturationMois: number | string };
+export const contratRemisable = (c: ContexteRemise) =>
+  c.type === 'ABONNEMENT' && c.terme === 'A_ECHOIR' && (PERIODICITES_REMISABLES as readonly number[]).includes(Number(c.periodiciteFacturationMois));
+// Taux de la société (GET /api/contrats-recurrents/remises), proposés au formulaire selon la périodicité.
+export type RemisesSociete = { tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null };
+export function tauxRemiseSociete(remises: RemisesSociete | null, periodicite: number | string): number | null {
+  if (!remises) return null;
+  const mois = Number(periodicite);
+  return mois === 3 ? remises.tauxRemiseTrimestrielle : mois === 6 ? remises.tauxRemiseSemestrielle : mois === 12 ? remises.tauxRemiseAnnuelle : null;
+}
+// Remise affichée : « 16,67 % », ou « — » sans valeur (base nulle, ou contrat sans remise).
+export const remiseLisible = (taux: number | null | undefined) => (taux === null || taux === undefined ? '—' : fmtPourcentage(taux, 2));
+// Remise du contrat sur sa fiche : son taux, « Aucune » vide sur un contrat remisable, « — » ailleurs.
+export const libelleRemiseContrat = (c: Pick<ContratRecurrent, 'type' | 'terme' | 'periodiciteFacturationMois' | 'tauxRemise'>) =>
+  (!contratRemisable(c) ? '—' : c.tauxRemise === null ? 'Aucune' : fmtPourcentage(c.tauxRemise, 2));
+
+// Entier exact d'une saisie décimale (virgule ou point) à l'échelle donnée ; null si la saisie n'est pas un nombre positif
+// à `decimales` décimales au plus.
+function entierSaisi(valeur: string | number | null | undefined, decimales: number): bigint | null {
+  const texte = typeof valeur === 'number' ? String(valeur) : (valeur ?? '').trim();
+  const m = new RegExp(`^(\\d{1,12})(?:[,.](\\d{1,${decimales}}))?$`).exec(texte);
+  if (!m) return null;
+  return BigInt(m[1]) * 10n ** BigInt(decimales) + BigInt((m[2] ?? '').padEnd(decimales, '0') || '0');
+}
+// Arrondi au centime le plus proche, demi au-dessus, d'une fraction positive de centimes (même arrondi que le serveur).
+const arrondiCentimes = (n: bigint, d: bigint) => (2n * n + d) / (2n * d);
+const enEuros = (centimes: bigint) => Number(centimes) / 100;
+// Texte prêt à saisir d'un montant positif en centimes (« 291,00 »), écrit en entiers, sans passer par un flottant.
+const saisieCentimes = (centimes: bigint) => `${centimes / 100n},${String(centimes % 100n).padStart(2, '0')}`;
+
+// Prix d'une période entière pour une unité, prérempli sur une ligne d'un contrat remisable : prix mensuel × nombre de mois
+// × (1 − remise / 100), arrondi au centime ; texte prêt à saisir (« 291,00 »), ou '' si une saisie est invalide.
+export function prixPeriodePrerempli(prixUnitaireHt: string, periodicite: number | string, tauxRemise: string | number | null): string {
+  const u = entierSaisi(prixUnitaireHt, 2);
+  const t = tauxRemise === null || String(tauxRemise).trim() === '' ? 0n : entierSaisi(tauxRemise, 2);
+  if (u === null || t === null || t >= 10000n || !Number(periodicite)) return '';
+  return saisieCentimes(arrondiCentimes(u * BigInt(Number(periodicite)) * (10000n - t), 10000n));
+}
+
+// Contexte d'une ligne en cours de saisie : le contrat auquel elle appartient (à la création, ses options en cours).
+export type ContexteLigne = ContexteRemise & { tauxRemise: string | number | null };
+// Prix de la période saisi à la main, à envoyer : seulement sur un contrat remisable, et seulement si l'utilisateur a
+// changé la valeur préremplie (C7 du contrôle de cohérence) ; sinon la ligne suit la remise du contrat. Une saisie
+// illisible est envoyée telle quelle : le serveur dit ce qui ne va pas.
+export function prixPeriodeAEnvoyer(l: Pick<LigneSaisie, 'prixUnitaireHt' | 'prixPeriodeHt'>, contexte: ContexteLigne): string | null {
+  if (!contratRemisable(contexte) || l.prixPeriodeHt === null || l.prixPeriodeHt.trim() === '') return null;
+  const saisi = entierSaisi(l.prixPeriodeHt, 2);
+  const prerempli = entierSaisi(prixPeriodePrerempli(l.prixUnitaireHt, contexte.periodiciteFacturationMois, contexte.tauxRemise), 2);
+  return saisi !== null && prerempli !== null && saisi === prerempli ? null : l.prixPeriodeHt;
+}
+
+// Aperçu des trois chiffres d'une ligne d'abonnement « par mois » en cours de saisie, et de sa remise : même calcul et même
+// arrondi que le serveur (remise.ts, `prixAffichesLigne`), affichage seul ; le serveur recalcule et fait foi. null tant
+// qu'une saisie manque ou est invalide. `horsBornes` : le prix saisi dépasse le prix mensuel × le nombre de mois (le
+// serveur le refusera).
+export type ApercuPrixLigne = { prixMensuelBase: number; prixPeriode: number; equivalentMensuel: number; remiseAffichee: number | null; horsBornes: boolean };
+export function apercuPrixLigne(l: Pick<LigneSaisie, 'quantite' | 'prixUnitaireHt' | 'prixPeriodeHt'>, contexte: ContexteLigne): ApercuPrixLigne | null {
+  const q = entierSaisi(l.quantite, 3);
+  const u = entierSaisi(l.prixUnitaireHt, 2);
+  const mois = Number(contexte.periodiciteFacturationMois);
+  if (q === null || u === null || !(PERIODICITES_REMISABLES as readonly number[]).concat(1).includes(mois)) return null;
+  const p = BigInt(mois);
+  const remisable = contratRemisable(contexte);
+  const t = !remisable || contexte.tauxRemise === null || String(contexte.tauxRemise).trim() === '' ? 0n : entierSaisi(contexte.tauxRemise, 2);
+  if (t === null || t >= 10000n) return null;
+  const envoye = prixPeriodeAEnvoyer(l, contexte);
+  const saisi = envoye === null ? null : entierSaisi(envoye, 2);
+  if (envoye !== null && saisi === null) return null;
+  const prixPeriode = saisi !== null ? arrondiCentimes(q * saisi, 1000n)
+    : arrondiCentimes(q * u * p * (10000n - t), 1000n * 10000n);
+  const base = arrondiCentimes(q * u * p, 1000n);
+  const horsBornes = saisi !== null && saisi > u * p;
+  return {
+    prixMensuelBase: enEuros(arrondiCentimes(q * u, 1000n)), prixPeriode: enEuros(prixPeriode), equivalentMensuel: enEuros(arrondiCentimes(prixPeriode, p)),
+    remiseAffichee: base === 0n || horsBornes ? null : Number(arrondiCentimes((base - prixPeriode) * 10000n, base)) / 100, horsBornes,
+  };
+}
+
 export const contratActif = (c: Pick<ContratRecurrent, 'statut'>) => c.statut === 'ACTIF';
 // Un contrat de maintenance annulé avec son devis ne se modifie plus : le serveur refuse son détachement.
 export const detachementPossible = (c: Pick<ContratRecurrent, 'statut' | 'contratMaintenance'>) =>
@@ -107,40 +203,53 @@ export const detachementPossible = (c: Pick<ContratRecurrent, 'statut' | 'contra
 export const natureDeFamille = (famille: FamilleCatalogue): NatureLigneContrat => (famille === 'prestations' ? 'PRESTATION' : 'ARTICLE');
 export const fichesProposables = (fiches: FicheCatalogueDevis[]) => fiches.filter((f) => !f.estMainOeuvre);
 
-// Ligne en cours de saisie : chaque champ part vide (lecture retenue de « pas de valeurs par defaut »).
+// Ligne en cours de saisie : chaque champ part vide (lecture retenue de « pas de valeurs par defaut »). `prixPeriodeHt` :
+// null tant que l'utilisateur n'a pas touché au prix de la période prérempli (contrat remisable seulement).
 export type LigneSaisie = {
   designation: string; nature: NatureLigneContrat | ''; quantite: string; prixUnitaireHt: string; periodePrix: PeriodePrix | '';
-  tauxTva: string; unite: string; dateDebut: string; catalogue: { famille: FamilleCatalogue; id: string; reference: string } | null;
+  prixPeriodeHt: string | null; tauxTva: string; unite: string; dateDebut: string;
+  catalogue: { famille: FamilleCatalogue; id: string; reference: string } | null;
 };
-export const ligneVide = (): LigneSaisie => ({ designation: '', nature: '', quantite: '', prixUnitaireHt: '', periodePrix: '', tauxTva: '', unite: '', dateDebut: '', catalogue: null });
+export const ligneVide = (): LigneSaisie => ({
+  designation: '', nature: '', quantite: '', prixUnitaireHt: '', periodePrix: '', prixPeriodeHt: null, tauxTva: '', unite: '', dateDebut: '', catalogue: null,
+});
 export const ligneDepuisFiche = (ligne: LigneSaisie, fiche: FicheCatalogueDevis): LigneSaisie => ({
   ...ligne, designation: fiche.nom, unite: fiche.unite ?? '', nature: natureDeFamille(fiche.famille),
   catalogue: { famille: fiche.famille, id: fiche.id, reference: fiche.reference },
 });
 // Corps envoyé pour une ligne : les saisies telles que tapées (le serveur lit la virgule) ; la référence n'est pas
-// envoyée, le serveur la recopie de la fiche.
-export function corpsLigne(l: LigneSaisie): Record<string, unknown> {
+// envoyée, le serveur la recopie de la fiche. Avec le contexte du contrat : une ligne d'abonnement est « par mois » (le
+// choix « par an » n'est pas proposé), et le prix de la période n'est envoyé que s'il a été changé (`prixPeriodeAEnvoyer`).
+export function corpsLigne(l: LigneSaisie, contexte?: ContexteLigne): Record<string, unknown> {
   const corps: Record<string, unknown> = {
     designation: l.designation, nature: l.nature, quantite: l.quantite, prixUnitaireHt: l.prixUnitaireHt,
-    periodePrix: l.periodePrix, tauxTva: l.tauxTva, dateDebut: l.dateDebut,
+    periodePrix: contexte?.type === 'ABONNEMENT' ? 'MOIS' : l.periodePrix, tauxTva: l.tauxTva, dateDebut: l.dateDebut,
   };
+  const prixPeriode = contexte ? prixPeriodeAEnvoyer(l, contexte) : null;
+  if (prixPeriode !== null) corps.prixPeriodeHt = prixPeriode;
   if (l.unite.trim()) corps.unite = l.unite;
   if (l.catalogue) { corps.catalogueFamille = l.catalogue.famille; corps.catalogueId = l.catalogue.id; }
   return corps;
 }
 
-// Options du contrat en cours de saisie : vides à la création ; en modification, les valeurs en place.
+// Options du contrat en cours de saisie : vides à la création ; en modification, les valeurs en place. La remise pour
+// paiement d'avance est préremplie par le formulaire depuis les taux de la société (`tauxRemiseSociete`).
 export type OptionsSaisies = {
   libelle: string; dateSignature: string; periodiciteFacturationMois: string; terme: TermeContrat | '';
-  engagement: 'SANS' | 'AVEC' | ''; dureeEngagementMois: string; reconductionTacite: 'OUI' | 'NON' | '';
+  engagement: 'SANS' | 'AVEC' | ''; dureeEngagementMois: string; reconductionTacite: 'OUI' | 'NON' | ''; tauxRemise: string;
 };
-export const optionsVides = (): OptionsSaisies => ({ libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '' });
+export const optionsVides = (): OptionsSaisies => ({
+  libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
+});
 export const optionsDe = (c: ContratRecurrent): OptionsSaisies => ({
   libelle: c.libelle, dateSignature: saisieDe(c.dateSignature), periodiciteFacturationMois: String(c.periodiciteFacturationMois),
   terme: c.terme, engagement: c.dureeEngagementMois === null ? 'SANS' : 'AVEC',
   dureeEngagementMois: c.dureeEngagementMois === null ? '' : String(c.dureeEngagementMois),
-  reconductionTacite: c.reconductionTacite === null ? '' : c.reconductionTacite ? 'OUI' : 'NON',
+  reconductionTacite: c.reconductionTacite === null ? '' : c.reconductionTacite ? 'OUI' : 'NON', tauxRemise: valeurSaisie(c.tauxRemise),
 });
+// Remise envoyée : la saisie telle que tapée, ou null (vide : sans remise) ; null hors d'un contrat remisable.
+const remiseEnvoyee = (o: OptionsSaisies, type: TypeContratRecurrent | '') =>
+  (contratRemisable({ type, terme: o.terme, periodiciteFacturationMois: o.periodiciteFacturationMois }) && (o.tauxRemise ?? '').trim() ? o.tauxRemise : null);
 
 // Valeurs envoyées pour l'engagement et la reconduction : null pour « sans engagement ».
 function engagementEnvoye(o: OptionsSaisies): { dureeEngagementMois: string | null; reconductionTacite: boolean | null } {
@@ -149,25 +258,28 @@ function engagementEnvoye(o: OptionsSaisies): { dureeEngagementMois: string | nu
 }
 
 // Corps de la création : la durée d'engagement est toujours écrite (null pour sans engagement), comme l'exige le
-// serveur ; un champ non choisi part vide et le serveur dit lequel manque.
+// serveur ; un champ non choisi part vide et le serveur dit lequel manque. La clé `tauxRemise` est toujours envoyée (null :
+// sans remise, ou contrat non remisable) : le serveur ne prend le taux de la société que si elle manque.
 export function corpsCreation(entete: { clientId: string; type: TypeContratRecurrent | ''; dateDebut: string }, o: OptionsSaisies, lignes: LigneSaisie[]) {
   const corps: Record<string, unknown> = {
     clientId: entete.clientId, type: entete.type, libelle: o.libelle, dateDebut: entete.dateDebut,
-    periodiciteFacturationMois: o.periodiciteFacturationMois, terme: o.terme,
+    periodiciteFacturationMois: o.periodiciteFacturationMois, terme: o.terme, tauxRemise: remiseEnvoyee(o, entete.type),
   };
+  const contexte: ContexteLigne = { type: entete.type, terme: o.terme, periodiciteFacturationMois: o.periodiciteFacturationMois, tauxRemise: o.tauxRemise };
   if (o.dateSignature.trim()) corps.dateSignature = o.dateSignature;
   if (o.engagement === 'SANS') corps.dureeEngagementMois = null;
   else if (o.engagement === 'AVEC') {
     corps.dureeEngagementMois = o.dureeEngagementMois;
     if (o.reconductionTacite) corps.reconductionTacite = o.reconductionTacite === 'OUI';
   }
-  if (lignes.length) corps.lignes = lignes.map(corpsLigne);
+  if (lignes.length) corps.lignes = lignes.map((l) => corpsLigne(l, contexte));
   return corps;
 }
 
 // Corps de la modification : seuls les champs changés sont envoyés (le serveur revérifie une durée d'engagement
-// envoyée, même inchangée, contre les bornes en vigueur).
-export function corpsModification(avant: OptionsSaisies, apres: OptionsSaisies): Record<string, unknown> {
+// envoyée, même inchangée, contre les bornes en vigueur). Quand la périodicité ou le terme d'un abonnement changent, la
+// remise est toujours envoyée (le serveur l'exige si le contrat est remisable, et la vide sinon).
+export function corpsModification(avant: OptionsSaisies, apres: OptionsSaisies, type: TypeContratRecurrent | '' = ''): Record<string, unknown> {
   const corps: Record<string, unknown> = {};
   if (apres.libelle !== avant.libelle) corps.libelle = apres.libelle;
   if (apres.dateSignature !== avant.dateSignature) corps.dateSignature = apres.dateSignature.trim() ? apres.dateSignature : null;
@@ -179,6 +291,8 @@ export function corpsModification(avant: OptionsSaisies, apres: OptionsSaisies):
   if (apres.engagement === 'AVEC' && (e2.reconductionTacite !== e1.reconductionTacite || apres.engagement !== avant.engagement) && e2.reconductionTacite !== null) {
     corps.reconductionTacite = e2.reconductionTacite;
   }
+  const periodiciteOuTerme = apres.periodiciteFacturationMois !== avant.periodiciteFacturationMois || apres.terme !== avant.terme;
+  if ((periodiciteOuTerme && type === 'ABONNEMENT') || (apres.tauxRemise ?? '').trim() !== (avant.tauxRemise ?? '').trim()) corps.tauxRemise = remiseEnvoyee(apres, type);
   return corps;
 }
 
@@ -195,12 +309,13 @@ function valeurOption(cle: string, v: unknown): string {
     case 'terme': return LIBELLES_TERME[v as TermeContrat] ?? String(v);
     case 'dureeEngagementMois': return `${Number(v)} mois`;
     case 'reconductionTacite': return v === true ? 'Oui' : 'Non';
+    case 'tauxRemise': return fmtPourcentage(Number(v), 2);
     default: return String(v);
   }
 }
 const LIBELLES_OPTION: Record<string, string> = {
   libelle: 'Libellé', dateSignature: 'Date de signature', periodiciteFacturationMois: 'Périodicité de facturation',
-  terme: 'Terme', dureeEngagementMois: 'Engagement', reconductionTacite: 'Reconduction tacite',
+  terme: 'Terme', dureeEngagementMois: 'Engagement', reconductionTacite: 'Reconduction tacite', tauxRemise: LIBELLE_REMISE,
 };
 
 function ligneLisible(l: Instantane): string {
@@ -209,9 +324,11 @@ function ligneLisible(l: Instantane): string {
   const prix = typeof l.prixUnitaireHt === 'number' && (l.periodePrix === 'MOIS' || l.periodePrix === 'AN')
     ? prixUnitaireLisible({ prixUnitaireHt: l.prixUnitaireHt, periodePrix: l.periodePrix }) : '';
   const quantite = typeof l.quantite === 'number' ? fmtQuantite(l.quantite) : '';
+  const prixPeriode = typeof l.prixPeriodeHt === 'number' ? `${fmtEuroCentime(l.prixPeriodeHt)} par unité` : '';
   const tva = typeof l.tauxTva === 'number' ? tvaLisible(l.tauxTva) : '';
   const debut = jourDe(texte(l.dateDebut));
-  return [texte(l.designation), nature, quantite && `quantité ${quantite}`, prix && `prix unitaire HT ${prix}`, tva && `TVA ${tva}`, debut && `à partir du ${debut}`]
+  return [texte(l.designation), nature, quantite && `quantité ${quantite}`, prix && `prix unitaire HT ${prix}`,
+    prixPeriode && `prix de la période HT saisi ${prixPeriode}`, tva && `TVA ${tva}`, debut && `à partir du ${debut}`]
     .filter(Boolean).join(' · ');
 }
 

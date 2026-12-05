@@ -25,6 +25,11 @@ export const TITRE_QUART_HEURE_INTERVENTION = 'Un nombre d’heures au quart d�
 export const MOTIF_POURCENTAGE = String.raw`100(?:[.,]0{1,2})?|0?\d{1,2}(?:[.,]\d{1,2})?`;
 export const TITRE_POURCENTAGE = 'Taux de 0 à 100 %, deux décimales au plus (par exemple 5,5)';
 
+// Remise pour paiement d'avance d'un abonnement (réglages de la société, contrat) : d'au moins 0 et de moins de 100 %, deux
+// décimales au plus, aux bornes du serveur (deux chiffres avant la virgule) ; vide, aucune remise.
+export const MOTIF_TAUX_REMISE = String.raw`\d{1,2}(?:[.,]\d{1,2})?`;
+export const TITRE_TAUX_REMISE = 'Remise d’au moins 0 et de moins de 100 %, deux décimales au plus (par exemple 5,5), ou vide pour aucune remise';
+
 // Plafond d'une tranche de barème : un montant strictement positif, au centime, dix chiffres avant la virgule ; vide
 // pour la dernière tranche, sans plafond.
 export const MOTIF_PLAFOND = String.raw`(?!0+(?:[.,]0+)?$)\d{1,10}(?:[.,]\d{1,2})?`;

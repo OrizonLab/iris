@@ -9,6 +9,7 @@ export interface Parametres {
   rentabiliteConducteur: boolean; rentabiliteHierarchie: boolean; rentabiliteDirecteurs: boolean; rentabiliteAssistantesTechniques: boolean;
   journalConservationJours: number; anticipationVisitesJours: number | null; pasTempsPasseMinutes: number | null;
   tempsMinimumMinutes: number; modeEnvoi: string; engagementMinMois: number; engagementMaxMois: number;
+  tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null;
 }
 
 // Réglage unique (singleton) créé à sa première lecture. Avec un `update` vide, Prisma
