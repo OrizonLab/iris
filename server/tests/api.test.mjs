@@ -19932,7 +19932,9 @@ if (!TEST_DATABASE_URL) {
       // Le planning porte de quoi proposer l'action : référence, statut et contrat de la visite.
       const semaine = await request(app).get('/api/planning/events?start=2099-03-02&end=2099-03-08').set(admin());
       assert.equal(semaine.status, 200, JSON.stringify(semaine.body));
-      assert.deepEqual(semaine.body.find((ev) => ev.id === projection.id)?.intervention, { reference: visite.reference, statut: 'PLANIFIEE', contratMaintenanceId: visite.contratMaintenanceId, aSuivre: false });
+      // Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026 ; cadrage : « L'API des événements du
+      // planning porte le statut de l'affaire de l'intervention ») : `chantier`, nul pour une intervention sans affaire.
+      assert.deepEqual(semaine.body.find((ev) => ev.id === projection.id)?.intervention, { reference: visite.reference, statut: 'PLANIFIEE', contratMaintenanceId: visite.contratMaintenanceId, aSuivre: false, chantier: null });
       assert.equal(await prisma.interventionAffectation.count({ where: { interventionId: visite.id } }), 1);
 
       const res = await remettre(visite.id, jeton('admin'), { motif: `  ${MOTIF}  ` });
@@ -20025,7 +20027,9 @@ if (!TEST_DATABASE_URL) {
       const { curative, projection } = await curativePlanifiee('TEST Remise curative nominale');
       assert.equal(await dansLaFile(curative.id), false);
       // Le planning porte de quoi proposer l'action : la référence, le statut, et aucun contrat.
-      assert.deepEqual((await semaineAuPlanning(admin())).find((ev) => ev.id === projection.id)?.intervention, { reference: curative.reference, statut: 'PLANIFIEE', contratMaintenanceId: null, aSuivre: false });
+      // Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026 ; cadrage : « L'API des événements du
+      // planning porte le statut de l'affaire de l'intervention ») : `chantier`, nul pour une intervention sans affaire.
+      assert.deepEqual((await semaineAuPlanning(admin())).find((ev) => ev.id === projection.id)?.intervention, { reference: curative.reference, statut: 'PLANIFIEE', contratMaintenanceId: null, aSuivre: false, chantier: null });
       // Le technicien affecté la voit à son planning et l'ouvre.
       assert.equal(await voitAuPlanning(jeton('technicien'), curative.id), true);
       assert.equal((await request(app).get(`/api/interventions/${curative.id}`).set(jeton('technicien'))).status, 200);
@@ -22214,7 +22218,9 @@ if (!TEST_DATABASE_URL) {
         assert.equal(semaine.status, 200, JSON.stringify(semaine.body));
         return semaine.body.find((evenement) => evenement.interventionId === marquee.id);
       };
-      assert.deepEqual((await projection()).intervention, { reference: marquee.reference, statut: 'TERMINEE', contratMaintenanceId: null, aSuivre: true });
+      // Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026 ; cadrage : « L'API des événements du
+      // planning porte le statut de l'affaire de l'intervention ») : `chantier`, nul pour une intervention sans affaire.
+      assert.deepEqual((await projection()).intervention, { reference: marquee.reference, statut: 'TERMINEE', contratMaintenanceId: null, aSuivre: true, chantier: null });
       // Le technicien affecté la voit aussi sur son affectation.
       assert.equal((await projection(jeton('technicien'))).intervention.aSuivre, true);
       assert.equal((await creerSuite(marquee.id)).status, 201);

@@ -246,6 +246,12 @@ const elementsDeSonPoste = (ligneAd) => ligneAd.split(', ')
   .join(', ') || '(aucun)';
 // Suites d'une affaire clôturée : AT reçoit le refus de CT (verifierAffaireDeLaSuite), et non l'écriture d'AD.
 const CIBLES_AFFAIRE_CLOSE = ['suite-affaire-close', 'materiel-suite-affaire-close', 'heures-suite-affaire-close'];
+// Lot « Intervention d'une affaire annulée » (réponse 4 de Nelson du 05-12-2026 et précisions du même jour) : la projection
+// d'une intervention d'une affaire annulée (donnees.mjs) n'est plus dans le périmètre de CT, titulaire du chantier annulé
+// (404), et reste dans celui de l'encadrement SAV de toute la société (voitToutLeSav) : sur la suppression et la
+// modification d'une affectation (routes où AT suit CT par défaut), la ligne d'AT y est celle d'AD (suppression admise et
+// journalisée à son nom, modification refusée par l'affaire).
+const PROJECTIONS_SAV_COMME_AD = ['DELETE /api/planning/events/:id', 'PATCH /api/planning/events/:id'].map((route) => `${route}${SEPARATEUR}projection-intervention-affaire-annulee`);
 // Droit devis par son type depuis AT-2a (réponse 3 du 06-11-2026), saisies Travaux (chantiers:write) depuis AT-2b (réponse 10) ;
 // jamais chantiers:archive (choix par défaut, à confirmer).
 const VALEURS_ME = 'role=ASSISTANTE_TECHNIQUE ; accesFinance=non ; permissions=chantiers:read+chantiers:write+clients:read+devis:read+devis:write';
@@ -468,6 +474,11 @@ function regle(fichier, cle, lignes) {
     if (fichier === 'factures.txt' && ROUTES_COMME_AD_AT2A.includes(route)) return { modele: 'AD', attendu: ad, absentAdmis: true };
     if (ECHANTILLONS.includes(fichier)) return { modele: 'AD', verifier: verifierReponseCommeAd(ad, contexte), absentAdmis: true };
     if (fichier === 'donnees.txt') return { modele: 'AD', ...attenduDonneesCommeAd(objet, ad, contexte) };
+    return { modele: 'AD', attendu: ad };
+  }
+  if (PROJECTIONS_SAV_COMME_AD.includes(`${route}${SEPARATEUR}${cible}`)) {
+    const ad = commeAt(lignes.AD.get(cle), 'AD');
+    if (ECHANTILLONS.includes(fichier)) return { modele: 'AD', verifier: verifierReponseCommeAd(ad, contexte), absentAdmis: true };
     return { modele: 'AD', attendu: ad };
   }
   return { modele: 'CT', attendu: commeAt(lignes.CT.get(cle), 'CT') };
