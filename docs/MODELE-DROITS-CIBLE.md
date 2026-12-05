@@ -53,7 +53,7 @@ Une permission = **un domaine et une action**, écrite en langage clair. Une seu
 |---|---|---|
 | Clients | `clients.consulter` | Consulter l'annuaire (clients, contacts, sites) et l'historique d'un client |
 | | `clients.desactives` | Voir aussi les clients désactivés dans l'annuaire |
-| | `clients.gerer` | Créer, modifier et désactiver clients, contacts et sites |
+| | `clients.gerer` | Créer, modifier et désactiver clients, contacts et sites ; lire le journal d'une fiche (désactivations et réactivations, réponse 3 de Nelson du 05-12-2026) |
 | Parc d'équipements | `parc.consulter` | Consulter le parc d'un client |
 | | `parc.gerer` | Créer, modifier et archiver un équipement |
 | Catalogue | `catalogue.consulter` | Ouvrir le catalogue |
@@ -302,7 +302,7 @@ Correspondance des **clés d'intégration** (portée toujours « toute l'entrepr
 | Scope actuel | Permissions |
 |---|---|
 | `clients:read` | `clients.consulter`, `clients.desactives` |
-| `clients:write` | `clients.gerer` |
+| `clients:write` | `clients.gerer`, sans la désactivation ni la réactivation d'une fiche (journal des clients, réponse 3 de Nelson du 05-12-2026 ; choix par défaut, à confirmer) |
 | `catalogue:read`, `catalogue:write` | `catalogue.consulter`, `catalogue.gerer` |
 | `equipements:read`, `equipements:write` | `parc.consulter`, `parc.gerer` |
 | `devis:read` | `devis.consulter` |
