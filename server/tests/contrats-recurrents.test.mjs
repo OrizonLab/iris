@@ -99,7 +99,10 @@ const REFUS = {
 const FUSEAU = 'Europe/Paris';
 const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // Clés exactes d'un contrat rendu par les routes du registre (ni prix, ni échéance, ni commercial, ni site).
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'terme', 'type', 'updatedAt'];
+// Correctif des montants (ordre de Nelson du 05-12-2026 : « Les trois taux de remise sont des réglages de la société, vides par
+// défaut (pas de valeur inventée). Ils préremplissent le contrat à sa création. ») : remise pour paiement d'avance du contrat
+// (`tauxRemise`), éprouvée par contrats-recurrents-remises.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix.
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
@@ -419,12 +422,13 @@ if (!TEST_DATABASE_URL) {
         { type: 'MAINTENANCE', dateDebut: '31-12-2026', periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: '36', reconductionTacite: true },
         { type: 'ABONNEMENT', dateDebut: '29-02-2028', periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null },
       ];
+      // Correctif du 05-12-2026 : aucune de ces variantes n'est remisable (mensuel, échu ou maintenance) ; leur remise reste vide.
       const attendus = [
-        { type: 'ABONNEMENT', dateDebut: '2027-01-15T00:00:00.000Z', dateSignature: '2026-12-20T00:00:00.000Z', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true },
-        { type: 'MAINTENANCE', dateDebut: '2027-02-28T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 6, terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false },
-        { type: 'ABONNEMENT', dateDebut: '2027-03-01T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null },
-        { type: 'MAINTENANCE', dateDebut: '2026-12-31T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: true },
-        { type: 'ABONNEMENT', dateDebut: '2028-02-29T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null },
+        { type: 'ABONNEMENT', dateDebut: '2027-01-15T00:00:00.000Z', dateSignature: '2026-12-20T00:00:00.000Z', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, tauxRemise: null },
+        { type: 'MAINTENANCE', dateDebut: '2027-02-28T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 6, terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false, tauxRemise: null },
+        { type: 'ABONNEMENT', dateDebut: '2027-03-01T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null },
+        { type: 'MAINTENANCE', dateDebut: '2026-12-31T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: true, tauxRemise: null },
+        { type: 'ABONNEMENT', dateDebut: '2028-02-29T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null },
       ];
       const admis = ADMIS();
       for (let i = 0; i < admis.length; i += 1) {
@@ -633,7 +637,10 @@ if (!TEST_DATABASE_URL) {
       const changements = [
         ['SA', { libelle: '  TEST Libellé corrigé par SA  ' }, { libelle: 'TEST Libellé corrigé par SA' }],
         ['AD', { dateSignature: '20-12-2026' }, { dateSignature: '2026-12-20T00:00:00.000Z' }],
-        ['AD-COM', { periodiciteFacturationMois: '12' }, { periodiciteFacturationMois: 12 }],
+        // Correctif du 05-12-2026 (règle 6 du cadrage v2) : un abonnement à échoir qui reste remisable (trimestre → année) exige
+        // la remise du contrat, envoyée ici vide (sans remise) ; passé à terme échu ensuite, il n'est plus remisable et la remise
+        // reste vide.
+        ['AD-COM', { periodiciteFacturationMois: '12', tauxRemise: '' }, { periodiciteFacturationMois: 12 }],
         ['DIR', { terme: 'ECHU' }, { terme: 'ECHU' }],
         ['AT', { dureeEngagementMois: 48 }, { dureeEngagementMois: 48 }],
         ['AT', { reconductionTacite: false }, { reconductionTacite: false }],

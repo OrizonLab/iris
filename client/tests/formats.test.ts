@@ -628,6 +628,11 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // deux décimales, une espace ordinaire avant « € »), qui sera celle de la facture d'une échéance (K-1b). Lecture écartée : le
   // centime en devise des prix de la même fiche (une espace insécable avant « € »).
   ['components/EcheancierContrat.tsx', 'forme des documents'],
+  // Correctif des montants des contrats récurrents (ordre de Nelson du 05-12-2026 : « L'écran montre toujours trois chiffres :
+  // le prix mensuel de base, le prix de la période, et l'équivalent par mois. ») : l'aperçu de ces trois chiffres pendant la
+  // saisie d'une ligne d'abonnement (SaisieLigneContrat.tsx), au centime en devise comme les prix des lignes de la même fiche.
+  // Lecture écartée : la forme des documents, réservée à l'échéancier (et à la facture d'une échéance, K-1b).
+  ['components/SaisieLigneContrat.tsx', 'centime en devise'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

@@ -547,7 +547,9 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   const contratALigne = await api(SA, 'POST', '/api/contrats-recurrents', {
     clientId: clientActif.id, type: 'ABONNEMENT', libelle: 'TEST Abonnement à ligne matrice', dateDebut: ilYAUnMois,
     periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
-    lignes: [{ designation: 'TEST Ligne ouverte matrice', nature: 'ARTICLE', quantite: 2, prixUnitaireHt: 12.5, periodePrix: 'AN', tauxTva: 10, unite: 'licence', dateDebut: ilYAUnMois }],
+    // Correctif des montants (ordre de Nelson du 05-12-2026 : « Le choix « par an » disparaît pour les abonnements. ») : la
+    // ligne ouverte de cet abonnement passe de « par an » à « par mois » (une ligne « par an » d'abonnement est refusée, 400).
+    lignes: [{ designation: 'TEST Ligne ouverte matrice', nature: 'ARTICLE', quantite: 2, prixUnitaireHt: 12.5, periodePrix: 'MOIS', tauxTva: 10, unite: 'licence', dateDebut: ilYAUnMois }],
   }, 201);
   const ligneOuverte = contratALigne.lignes[0];
   fixer('ligne-contrat-recurrent', 'ligne-contrat-recurrent-ouverte', { id: contratALigne.id, ligneId: ligneOuverte.id });
