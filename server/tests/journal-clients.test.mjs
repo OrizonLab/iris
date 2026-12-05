@@ -139,7 +139,11 @@ if (!TEST_DATABASE_URL) {
     const tablesChangees = (avant, apres) => Object.keys({ ...avant, ...apres }).filter((t) => avant[t] !== apres[t]).sort();
     const journal = (clientId) => prisma.journalSaisieChantier.findMany({ where: { clientId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
     const fiche = (id) => prisma.client.findUniqueOrThrow({ where: { id } });
-    // Instant de l'horloge de la base, en millisecondes, tronqué (horodatage par la base, #582).
+    // Instant de l'horloge de la base, en millisecondes, tronqué (horodatage par la base, #582). La colonne TIMESTAMP(3)
+    // arrondit l'instant de l'insertion à la milliseconde (jusqu'à 0,5 ms plus tard), quand la borne relevée après l'appel
+    // est tronquée : 1 ms de marge en haut de l'encadrement, comme journal-saisie-horodatage-migration.test.mjs (C3 de #582 ;
+    // N1 de l'audit des droits de #780).
+    const MARGE_MS = 1;
     const instantBase = async () => Number((await prisma.$queryRaw`SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS ms`)[0].ms);
 
     // Une entrée telle que le lot l'écrit : tous ses champs hors identifiant et horodatage (imposé par la base, #582).
@@ -179,7 +183,7 @@ if (!TEST_DATABASE_URL) {
       const anciens = new Set(journalAvant.map((e) => e.id));
       const [entree] = entrees.filter((e) => !anciens.has(e.id));
       const horodatage = entree.createdAt.getTime();
-      assert.ok(horodatage >= debut && horodatage <= fin, `${quoi} : horodatée par la base pendant l’appel (${horodatage} hors de [${debut}, ${fin}])`);
+      assert.ok(horodatage >= debut && horodatage <= fin + MARGE_MS, `${quoi} : horodatée par la base pendant l’appel (${horodatage} hors de [${debut}, ${fin} + ${MARGE_MS}])`);
       return { res, entree, relue: await fiche(clientId) };
     };
     // Une écriture admise qui ne touche pas `actif` (ou le laisse inchangé) : 200, aucune entrée de journal, et aucune autre
@@ -641,6 +645,37 @@ if (!TEST_DATABASE_URL) {
       await ecrit(() => modifier(desactivee.id, { actif: true }, comptes.DIR.auth), 'témoin, PUT réactivation', desactivee.id);
     });
 
+    // T1 de l'audit des droits de #780 : l'entrée et le changement d'`actif` ne se valident qu'ensemble. Un déclencheur de
+    // contrainte différé (DEFERRABLE INITIALLY DEFERRED) sur la fiche refuse la transaction au moment où transactionVerifiee
+    // joue SET CONSTRAINTS ALL IMMEDIATE, donc après l'écriture de l'entrée. Écarte : une entrée écrite par une autre
+    // connexion que celle de la transaction (validée seule, elle resterait sans le changement), que le test précédent ne
+    // voit pas, l'entrée y étant écrite après la mise à jour de la fiche.
+    test('l’entrée ne survit pas à une transaction refusée à sa validation (déclencheur différé sur la fiche, joué après l’écriture de l’entrée) : 500, rien d’écrit', async () => {
+      const active = await creerClient();
+      const desactivee = await creerClient({ actif: false });
+      const ids = [active.id, desactivee.id].map((id) => `'${id}'`).join(', ');
+      await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION "test_refuser_validation_journal_clients"()
+        RETURNS TRIGGER AS $$ BEGIN
+          IF NEW."id" IN (${ids}) THEN RAISE EXCEPTION 'validation refusée pour le test du journal des clients'; END IF;
+          RETURN NULL;
+        END; $$ LANGUAGE plpgsql;`);
+      await prisma.$executeRawUnsafe(`CREATE CONSTRAINT TRIGGER "test_refuser_validation_journal_clients" AFTER UPDATE ON "Client"
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "test_refuser_validation_journal_clients"()`);
+      try {
+        await sansEcriture(() => desactiver(active.id, comptes.AD.auth), 500, undefined, 'DELETE refusé à la validation');
+        await sansEcriture(() => modifier(active.id, { actif: false }, comptes.AT.auth), 500, undefined, 'PUT désactivation refusé à la validation');
+        await sansEcriture(() => modifier(desactivee.id, { actif: true }, comptes.DIR.auth), 500, undefined, 'PUT réactivation refusé à la validation');
+      } finally {
+        await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS "test_refuser_validation_journal_clients" ON "Client"');
+        await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS "test_refuser_validation_journal_clients"()');
+      }
+      assert.deepEqual([(await fiche(active.id)).actif, (await fiche(desactivee.id)).actif], [true, false]);
+      assert.equal(await prisma.journalSaisieChantier.count({ where: { clientId: { in: [active.id, desactivee.id] } } }), 0);
+      // Témoins : sans le déclencheur, les mêmes appels passent et s'écrivent au journal.
+      await ecrit(() => desactiver(active.id, comptes.AD.auth), 'témoin, DELETE', active.id);
+      await ecrit(() => modifier(desactivee.id, { actif: true }, comptes.DIR.auth), 'témoin, PUT réactivation', desactivee.id);
+    });
+
     // La requête attend la fiche pendant qu'une transaction la change. Écarte : `actif` lu hors du verrou, ou avant lui
     // (désactivée pendant l'attente, la fiche recevrait une seconde entrée DESACTIVATION, avant { actif: true } faux ;
     // réactivée pendant l'attente, la désactivation serait prise pour inutile et ne laisserait aucune trace).
@@ -724,8 +759,19 @@ if (!TEST_DATABASE_URL) {
         assert.equal(await inserer({ ...valide, id, action, createdAt: new Date('2020-01-01T00:00:00.000Z') }), 1, `témoin ${action}`);
         const fin = await instantBase();
         const ecrite = await prisma.journalSaisieChantier.findUniqueOrThrow({ where: { id } });
-        assert.ok(ecrite.createdAt.getTime() >= debut && ecrite.createdAt.getTime() <= fin, `témoin ${action} : horodaté par la base, et non au 01-01-2020`);
+        assert.ok(ecrite.createdAt.getTime() >= debut && ecrite.createdAt.getTime() <= fin + MARGE_MS, `témoin ${action} : horodaté par la base, et non au 01-01-2020`);
       }
+    });
+
+    // T2 de l'audit des droits de #780 ; cadrage : « `clientId` sans clé étrangère, comme les autres parents (aucune
+    // cascade) ». Écarte : une clé étrangère vers la fiche, a fortiori en cascade, qui lierait la trace au sort de la fiche.
+    test('le parent clientId n’a ni clé étrangère ni cascade : la seule clé étrangère du journal est celle de son auteur, en RESTRICT', async () => {
+      const etrangeres = await prisma.$queryRaw`SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
+        WHERE conrelid = '"JournalSaisieChantier"'::regclass AND contype = 'f' ORDER BY conname`;
+      assert.deepEqual(etrangeres.map((c) => c.conname), ['JournalSaisieChantier_auteurId_fkey']);
+      assert.match(etrangeres[0].def, /^FOREIGN KEY \("auteurId"\) REFERENCES "User"\(id\) .*ON DELETE RESTRICT/);
+      const versLaFiche = await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE confrelid = '"Client"'::regclass AND conrelid = '"JournalSaisieChantier"'::regclass`;
+      assert.deepEqual(versLaFiche, []);
     });
 
     // Cadrage : journal « ajout seul par déclencheur ». Écarte : une entrée de client modifiable ou supprimable (déclencheur

@@ -131,7 +131,7 @@ retrouve pas.
 | Scope | Donne accès à |
 |---|---|
 | `clients:read` | lire les clients, leurs contacts et leurs sites |
-| `clients:write` | créer et modifier clients, contacts et sites, et désactiver un client (`DELETE /api/v1/clients/:id`) |
+| `clients:write` | créer et modifier clients, contacts et sites ; la désactivation et la réactivation d'un client (`DELETE /api/v1/clients/:id`, et `PUT /api/v1/clients/:id` dont le corps porte `actif`) sont refusées à une clé (403), le journal des clients exigeant un compte auteur, et un client se crée actif (`actif: false` refusé, 400) : choix par défaut, à confirmer ([droits](MODELE-DROITS-COMPTES.md)) |
 | `equipements:read` | lire le parc d'équipements d'un client |
 | `equipements:write` | installer un équipement chez un client et l'archiver |
 | `catalogue:read` | lire les prestations, articles, équipements et catégories |
