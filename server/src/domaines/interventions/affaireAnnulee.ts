@@ -16,8 +16,11 @@ import { affaireAnnulee } from '../planning/metier';
 //
 // L'affaire se relit en base sous verrou partagé (affaireAnnulee de planning/metier.ts, la lecture commune), après le
 // verrou de l'intervention et, s'il est pris, celui du contrat, puis le contrôle du périmètre (ordre de
-// devis/annulation.ts) : une annulation concurrente du devis est attendue. Son refus vient en dernier, après ceux de la
-// saisie, du rôle, du périmètre et de l'état propre à l'action.
+// devis/annulation.ts) : une annulation concurrente du devis est attendue. Son refus vient après ceux du rôle et du
+// périmètre, et après celui de l'état propre à l'action (transition, statut, compte rendu existant), avec deux
+// exceptions (choix par défaut, à confirmer) : la clôture (« terminée ») le donne avant d'exiger un compte rendu ou un
+// motif, et les heures et le matériel suivent l'ordre de la garde des suites (affaireSuite.ts), qui le donne avant de
+// lire la saisie et le coût.
 export function refusAffaireAnnulee(consequence: string): string {
   return `L’affaire de cette intervention est annulée : ${consequence}.`;
 }
