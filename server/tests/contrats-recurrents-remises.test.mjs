@@ -22,8 +22,8 @@
 // sans remise, N2), 6 (modification des options, R1 : choix par défaut, confirmé), 7 (prix de période saisi par unité [Q9],
 // borné [Q3]), 8 (quatre chiffres de la fiche ; choix d'affichage, à confirmer, N12), 9 (ligne « par an » d'abonnement déjà en
 // base, N10). Les points rattachés à une question (Qn) suivent son option recommandée, retenue par Nelson le 06-12-2026
-// (« Q3: A », « Q6: B », « Q7: A », « Q9: A » ; Q6-N : « je suis ta recommandation pour l'admettre ») ; les choix par défaut des
-// règles 4 et 6 sont confirmés par lui le même jour (« 4. Confirme les deux »).
+// (« Q3: A », « Q6: B », « Q7: A », « Q9: A » ; Q6-N : « je suis ta recommandation pour l'admettre ») ; les choix par défaut de
+// la règle 4 (lecture des taux) et de la règle 6 (R1) sont confirmés par lui le même jour (« 4. Confirme les deux »).
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier, chaque refus sans
 // aucune écriture (empreinte de toute la base) :
@@ -863,8 +863,8 @@ if (!TEST_DATABASE_URL) {
     // ------------------------------------------------------------------------------------------------------------------
     // Montant négatif (règle 2, Q6 option B, retenue par Nelson le 06-12-2026, « Q6: B ») : refus d'une ligne à prix annuel, ou
     // d'un changement de périodicité, qui rendrait négative la régularisation d'une année entièrement couverte ; une dernière
-    // période à 0,00 € reste admise (Q6-N, « je suis ta recommandation pour l'admettre » : 0,11 €, 0,22 €, 0,33 €, 0,44 € ou
-    // 0,55 € par an au mois).
+    // période à 0,00 € reste admise (Q6-N, « je suis ta recommandation pour l'admettre » : 0,11 €, 0,22 €, 0,33 €, 0,44 €, 0,55 €
+    // ou 0,66 € par an au mois, 0,03 € ou 0,06 € au trimestre, 0,01 € au semestre).
     // ------------------------------------------------------------------------------------------------------------------
 
     // Contrat de maintenance du 15-01-2027 avec reconduction tacite, ligne « par an » ouverte du 01-02-2027 : l'année 2028 est
