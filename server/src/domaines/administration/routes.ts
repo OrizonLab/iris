@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import crypto from 'crypto';
 import { prisma, transactionVerifiee } from '../../db';
-import { isSuperAdminRole } from '../../droits/roles';
+import { isAdminRole, isSuperAdminRole } from '../../droits/roles';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireSuperAdmin } from '../../http/gardes';
 import { paramId } from '../../http/requete';
@@ -10,6 +10,8 @@ import { changementsJournal, journaliserAdministration, verrouillerReglage } fro
 import { getParametres, getReglesRemuneration } from '../parametres/metier';
 import { MODES_ENVOI } from '../documents/envoiMicrosoft365';
 import { companySettingsPayload, getCompanySettings } from './metier';
+import { SaisieSocieteInvalide, societeLisible, verifierSiretSirenSociete } from './identiteFiscale';
+import { PrefixeInchangeable, verifierPrefixes } from './prefixesNumerotation';
 
 function publicApiKey(key: { id: string; nom: string; prefixe: string; scopes: string[]; actif: boolean; expireLe: Date | null; dernierUsageLe: Date | null; creeLe: Date; revoqueLe: Date | null }) {
   return { id: key.id, nom: key.nom, prefixe: key.prefixe, scopes: key.scopes, actif: key.actif, expireLe: key.expireLe, dernierUsageLe: key.dernierUsageLe, creeLe: key.creeLe, revoqueLe: key.revoqueLe };
@@ -86,9 +88,10 @@ export function enregistrerRoutesClesIntegration(app: Express): void {
 
   // Identité de la société : lecture seule pour un agent (en-tête de devis, mentions
   // légales d'un document qu'il rédige). L'écriture reste réservée à un superadmin humain.
+  // L'IBAN et le BIC n'y sont jamais rendus (lot FE-1a, choix par défaut 2, à confirmer).
   app.get('/api/v1/company', requireApiKey('company:read'), async (_req, res) => {
     try {
-      res.json(await getCompanySettings());
+      res.json(societeLisible(await getCompanySettings(), false));
     } catch {
       res.status(500).json({ error: 'Lecture des réglages de la société impossible.' });
     }
@@ -97,9 +100,11 @@ export function enregistrerRoutesClesIntegration(app: Express): void {
 
 export function enregistrerRoutesSociete(app: Express): void {
   // --- Société de l'instance (singleton, hors paramètres métier) ---
-  app.get('/api/company', requireAuth, async (_req, res) => {
+  // Lecture ouverte à tout compte connecté, sauf l'IBAN et le BIC, rendus à la seule administration (TYPES_ADMINISTRATION ;
+  // lot FE-1a, choix par défaut 2, à confirmer).
+  app.get('/api/company', requireAuth, async (req, res) => {
     try {
-      res.json(await getCompanySettings());
+      res.json(societeLisible(await getCompanySettings(), isAdminRole((req as AuthRequest).user?.role)));
     } catch {
       res.status(500).json({ error: 'Lecture des réglages de la société impossible.' });
     }
@@ -111,6 +116,11 @@ export function enregistrerRoutesSociete(app: Express): void {
       const company = await transactionVerifiee(async (tx) => {
         await verrouillerReglage(tx, 'CompanySettings');
         const avant = await tx.companySettings.findUnique({ where: { id: 'singleton' } });
+        // SIRET et SIREN sur l'état final, sous le verrou (lot FE-1a, BR-FR-09).
+        verifierSiretSirenSociete(data, avant);
+        // Préfixes différents et garde-fou de l'année, sur l'état final, sous le verrou (lot FE-1b, décision 1 du paramétrage
+        // cible) : l'émission lit le préfixe après son FOR SHARE sur la société, et les deux opérations sont sérialisées.
+        await verifierPrefixes(tx, data, avant);
         const apres = await tx.companySettings.upsert({
           where: { id: 'singleton' },
           update: data,
@@ -122,10 +132,13 @@ export function enregistrerRoutesSociete(app: Express): void {
       });
       res.json(company);
     } catch (error) {
-      // Seuls les refus de saisie (préfixes connus de companySettingsPayload) rendent leur message ; toute autre erreur répond un
-      // message générique, sans le détail interne de l'exception (#414).
-      const message = error instanceof Error ? error.message : '';
-      if (message.startsWith('Champ société invalide') || message.startsWith('Couleur invalide') || message.startsWith('Fuseau horaire invalide')) return res.status(400).json({ error: message });
+      // Seuls les refus de saisie (SaisieSocieteInvalide, levée par companySettingsPayload et par les contrôles du SIRET et des
+      // préfixes sous le verrou) et le refus du garde-fou des préfixes (PrefixeInchangeable, 409) rendent leur message ; toute
+      // autre erreur répond un message générique, sans le détail interne de l'exception (#414). Une erreur de la base dont le
+      // texte reprendrait un message de refus reste donc un 500. Un refus annule la transaction : rien n'est écrit, ni la
+      // société ni le journal.
+      if (error instanceof SaisieSocieteInvalide) return res.status(400).json({ error: error.message });
+      if (error instanceof PrefixeInchangeable) return res.status(409).json({ error: error.message });
       res.status(500).json({ error: 'Modification des réglages de la société impossible.' });
     }
   });

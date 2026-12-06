@@ -32,6 +32,7 @@ Claude Code répartit son travail entre les sous-agents de [`.claude/agents/`](.
 - le contrôle de cohérence, avant le lot et avant la fusion ;
 - la rédaction des tests, en parallèle du code ;
 - les audits spécialisés, sur les montants d'une part, sur les droits et la sécurité d'autre part ;
+- la validation comptable des lots de montants, par l'`expert-comptable` (décision de Nelson du 06-12-2026) ;
 - la documentation, après la fusion.
 
 Ces sous-agents ne fusionnent rien et ne poussent rien. Chaque auditeur rend toutes ses remarques en un seul passage, classées bloquantes ou non, qui suivent la règle 3 de la méthode ci-dessous.
@@ -46,7 +47,7 @@ Mêmes règles que dans [`CLAUDE.md`](../CLAUDE.md#méthode-de-travail-décision
 4. **Rien d'historique ni de théorique sans données réelles.** Tant qu'aucune donnée réelle n'existe, ne traiter ni données historiques, ni migration de données existantes, ni déductions théoriques. Les signaler en une ligne dans la PR.
 5. **Micro-arbitrages.** Sur un micro-arbitrage de droits ou d'affichage, ne pas solliciter Nelson : choisir l'option la plus simple et, en cas de doute, la plus restrictive ; la documenter dans la PR et dans `docs/ROADMAP-PASSATION.md` avec la mention « choix par défaut, à confirmer ». Ne lui remonter que ce qui touche les montants, les règles métier, le modèle de données ou un lot entier.
 
-Ce qui ne change pas : une PR par lot, jamais de push direct sur `main`, l'audit interne, et l'audit indépendant à la demande de Nelson ; une CI verte seule n'autorise aucune fusion : Nelson a confié à Claude Code la fusion des PR de Claude Code, dans les conditions de sa décision du 20-10-2026 ([`CLAUDE.md`](../CLAUDE.md#mode-de-livraison)) ; Nelson valide les montants avec le cabinet et décide de la mise en production ; Iris reste sa propre source de vérité, et aucune règle de prix, de commission ou de conformité n'est inventée.
+Ce qui ne change pas : une PR par lot, jamais de push direct sur `main`, l'audit interne, et l'audit indépendant à la demande de Nelson ; une CI verte seule n'autorise aucune fusion : Nelson a confié à Claude Code la fusion des PR de Claude Code, dans les conditions de sa décision du 20-10-2026 ([`CLAUDE.md`](../CLAUDE.md#mode-de-livraison)) ; la validation comptable des montants est rendue par l'agent `expert-comptable`, qui tient le rôle du cabinet ([`CLAUDE.md`](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026)), et Nelson décide de la mise en production ; Iris reste sa propre source de vérité, et aucune règle de prix, de commission ou de conformité n'est inventée.
 
 **Ordre pendant le pilote** (décision de Nelson du 19-10-2026) : « La prochaine PR fonctionnelle est le lot 3b. Jusqu'à la fin du pilote, un correctif ne passe avant un lot que s'il est bloquant ou s'il touche un montant. Tout le reste devient une issue, traitée après le pilote. » Le 21-10-2026, le lot 3 étant implémenté, Nelson a placé les lots pilotes 4 à 6 avant le premier jour, et #179, #181 et le lot P0 du paramétrage avant la fin du pilote ; pour P0, la lecture retenue est avant le premier jour ([historique](../docs/HISTORIQUE-DECISIONS.md#décisions-du-21-10-2026)).
 

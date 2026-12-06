@@ -148,7 +148,10 @@ if (!adminUrl) {
       ids.identite = randomUUID();
       await db.query(`INSERT INTO "IdentiteEmetteur" ("id", "empreinte", "raisonSociale", "siret", "adresse", "codePostal", "ville", "couleurPrimaire")
         VALUES ($1, 'TEST-IDENTITE-MIGRATION-REGLEE', 'TEST Société émettrice', '12345678900011', '1 rue des Tests', '14000', 'Caen', '#1e3a8a')`, [ids.identite]);
-      ids.client = (await prisma.client.create({ data: { raisonSociale: 'TEST Client migration réglée par avoirs' } })).id;
+      // Lot FE-1c : le client Prisma porte les colonnes ajoutées après cette migration (typeClient, siret…), absentes de la
+      // base d'avant : la fiche s'insère en SQL, avec les seules colonnes de l'époque.
+      ids.client = randomUUID();
+      await db.query(`INSERT INTO "Client" ("id", "raisonSociale", "updatedAt") VALUES ($1, $2, now())`, [ids.client, 'TEST Client migration réglée par avoirs']);
       // Facture F soldée par son avoir A (1 × 100,00 € HT, TTC 120,00 € chacun) ; facture témoin G, avoir partiel B de 20,00 €.
       ids.f = (await transaction((tx) => piece(tx, { type: 'FACTURE', numero: 'TEST-F-ANCIENNE', ht: 100 }))).id;
       ids.a = (await transaction((tx) => piece(tx, { type: 'AVOIR', numero: 'TEST-A-ANCIEN', factureOrigineId: ids.f, ht: 100 }))).id;

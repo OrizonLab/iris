@@ -9874,6 +9874,622 @@ Textes de la passation et de la proposition remplacés par la PR documentaire qu
 - **Issues.** [#786](https://github.com/OrizonLab/iris/issues/786) (`suivi-audit`, ouverte) : N1 de l'audit des droits (question à Nelson). [#788](https://github.com/OrizonLab/iris/issues/788) (`suivi-audit`, ouverte) : N5 de l'audit des montants (la note d'une intervention non terminée ne cite pas l'envoi), complétée par N1 et N4 du contrôle. Commentaire d'état sur [#770](https://github.com/OrizonLab/iris/issues/770) (05-12-2026, 15:37:55 UTC) : **point 1 fait** (les interventions d'une affaire annulée, terminées « à suivre » comprises, sortent de la file et de « Ma journée »), points 2, 3 et 4 restants ; l'issue reste ouverte.
 - **Passation.** En-tête « État de `main` » et point de reprise (état, PR ouvertes, ordre de travail, prochaine action, question prioritaire 12), sections 1 (bloc des droits, « Défauts connus »), 2, 3 (questions nées de #784 ; bloc « Réponses de Nelson du 05-12-2026 (08:31:24 UTC) » ; question 4 du bloc « Questions nées de #764 » ; point 5, liste des actions de la curative : la suppression de la projection d'une curative reste refusée) et 4 (nouveau bloc « Intervention d'une affaire annulée (#784) » ; « hors périmètre » du bloc #764). Les textes remplacés sont archivés : [état au commit `909db84`](#en-tête-de-la-passation-au-05-12-2026-commit-909db84).
 
+## Lot du 05-12-2026 (#793)
+
+*Rédigé le 05-12-2026, `main` à `45998be` (après la fusion de #793).*
+
+- **PR fusionnée** : [#793](https://github.com/OrizonLab/iris/pull/793), « FE-1a : identité fiscale de la société (SIREN, catégorie, option pour les débits, adresses, IBAN, BIC) », fusionnée le 05-12-2026 (20:10:11 UTC, date de la fusion sur GitHub) par commit de fusion `45998be` (tête `115bc6b`), sans conflit avec `main` (`94b049f`, après #789). Commits de la branche : `5a86225` (le lot), `e73dbbb` (tests du lot, `redacteur-tests`), `068feea` (suites de l'audit des droits : documentation de l'état), `115bc6b` (suites des contrôles : états du document de déploiement). Message de fusion : « Fusion de #793 : FE-1a, identité fiscale de la société ».
+- **Ordre de travail.** Lot 3 de l'[ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC)](#ordre-de-travail-et-règle-des-montants-de-nelson-du-05-12-2026-135113-utc), premier sous-lot. Consignes de Nelson, mot pour mot : « Périmètre : la fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md, sans ajout. » et « Découpe en sous-lots si besoin, comme pour K-1a. » ; N-01 et N-09 confirmées ; N-02 ouverte, non bloquante. Cadrage FE-1 (v2), contrôlé par le `controleur-coherence` (mode 1 : à reprendre, C1 à C6 ; passage de vérification : prêt à coder). Découpe retenue : FE-1a (société), FE-1b (préfixes et numérotation), FE-1c (clients et sites).
+- **Statut.** **Implémenté**, non validé pour mise en service. **Droits et données de la société (règle 2)** ; **aucun montant calculé ne change**, l'émission d'une facture est inchangée. Aucune variable d'environnement, aucune reprise de données existantes (règle 4). La fusion ne vaut ni validation comptable ni validation pour mise en service.
+- **Périmètre livré** (corps de la PR).
+  - **Données de la société**, migration `20261205170000_identite_fiscale_societe`, neuf colonnes facultatives de `CompanySettings`, sans valeur par défaut : SIREN (`CHECK` 9 chiffres) ; catégorie d'entreprise (`CHECK` GE, ETI, PME, MICRO) ; date d'obligation d'émission électronique (date seule) ; option pour les débits (non renseignée, oui, non) ; adresses de réception des statuts (BT-34) et des factures ; IBAN ; BIC ; moyen de paiement attendu (contrôlé par l'API contre la liste des moyens de règlement).
+  - **Contrôles de saisie** (`PUT /api/company`, super administrateur seul, inchangé ; refus 400 qui nomment le champ) : SIREN de 9 chiffres ; SIRET de la société de 14 chiffres, normalisé, dont les 9 premiers égalent le SIREN connu, vérifiés sur l'état final sous le verrou, seulement quand la requête envoie le SIRET ou le SIREN ; TVA au format d'un État membre (`EL` et `XI` compris), pour la France `FR` + 2 caractères + 9 chiffres ; catégorie et moyen de paiement dans leur liste ; date d'obligation valide ; une saisie vide vaut « non renseigné ».
+  - **Lecture** : les champs nouveaux se lisent comme l'identité actuelle (tout compte connecté, clé `company:read`), **sauf l'IBAN et le BIC**, rendus par `GET /api/company` à la seule administration (`TYPES_ADMINISTRATION`) et jamais par `GET /api/v1/company`.
+  - **Journal** : l'entrée `SOCIETE`/`MODIFICATION` couvre les champs nouveaux ; un envoi identique n'écrit rien ; libellés français dans l'écran du journal.
+  - **« Prêt à facturer »** : contrôle `IDENTITE_FISCALE`, non bloquant (« Identité fiscale (facturation électronique) »), qui liste les champs manquants ; `pret` ne change pas ; module `factures/controlesIdentiteFiscale.ts` ; `societePretePourConnecteur()` exportée pour FE-4.
+  - **Écran Société** : section « Identité fiscale » (`IdentiteFiscaleSociete.tsx`), en lecture seule hors super administrateur ; listes avec « Non renseigné » ; date en `JJ-MM-AAAA` ; le préremplissage depuis le registre copie aussi le SIREN.
+  - **Documentation** : `MODELE-DROITS-COMPTES.md` et `MODELE-DROITS-CIBLE.md` (dérogation), `ACCES-SANS-MICROSOFT.md` (la clé `company:read` sans l'IBAN ni le BIC), `FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md` (sections 3, 4.1 et 4.3).
+  - **Hors périmètre** : préfixes de numérotation (FE-1b) ; clients et sites (FE-1c) ; copie sur l'identité de l'émetteur et sur la facture (FE-2) ; code pays de la société (Q5) ; connecteur et annuaire (FE-4) ; contrôles hors fiche (Q4) ; régime de TVA (Q2) ; calcul de la date d'obligation (ce serait une règle fiscale). Le critère « société prête pour le connecteur » reste partiel jusqu'à FE-4.
+- **Questions de FE-1 sans réponse** : Q1 à Q5, posées à Nelson le 05-12-2026 ([texte](#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b)). Ce que le code livre sans réponse : **Q2** : le champ « régime de TVA » n'est pas créé ; **Q4** : la fiche à la lettre (IBAN et BIC en texte normalisé sans contrôle de format ; TVA contrôlée sur son format seul, sans rapprochement avec le SIREN) ; **Q5** : hors de ce sous-lot ; sans réponse, le code pays (BT-40) va au cadrage de FE-2 ; Q1 et Q3 portent sur FE-1c et FE-1b.
+  - *Formulation corrigée le 05-12-2026 par la PR documentaire qui suit #798 (fin de N2 du contrôle de #797 ; N2 du contrôle de cette PR). Formulation d'origine :* « **Q5** : hors de ce sous-lot, le code pays (BT-40) va au cadrage de FE-2 ».
+- **Lecture du 23-10-2026 devenue inexacte quant au format.** La lecture retenue de la [décision du 23-10-2026](#décisions-du-23-10-2026) sur le SIRET de la société (« le SIRET reste exigé, mais son format n'est pas contrôlé, si bien qu'un SIREN y est accepté ») n'est plus exacte quant au format : FE-1a applique la fiche FE-1 (« SIRET contrôlé (14 chiffres, SIREN en tête, BR-FR-09) »), demandée par Nelson « sans ajout » ; le SIRET de la société est contrôlé (14 chiffres, dont les 9 premiers sont le SIREN connu). Le texte de cette décision, plus haut dans ce fichier, est gardé tel quel (historique) ; la passation (section 3) est mise à jour.
+  - *Formulation corrigée le 05-12-2026 par la PR documentaire qui suit #798 (N1 du contrôle de #797 ; N2 du contrôle de cette PR). Formulation d'origine :* « **Lecture du 23-10-2026 devenue caduque pour la société.** La lecture retenue de la [décision du 23-10-2026](#décisions-du-23-10-2026) sur le SIRET de la société (« le SIRET reste exigé, mais son format n'est pas contrôlé, si bien qu'un SIREN y est accepté ») ne vaut plus : le SIRET de la société est contrôlé (14 chiffres, dont les 9 premiers sont le SIREN connu). »
+- **Choix par défaut, à confirmer** (règle 5 de la méthode ; dix choix, tous listés dans le corps final de la PR : les cinq de sa première version, plus les choix 5, 6, 9, 14 et 18 du cadrage, que `server/tests/README.md` nomme et que N1 du contrôle de cohérence a relevés ; s'y ajoutent les choix 1 et 8 du cadrage, appliqués par le code : données dans `CompanySettings`, une seule adresse de réception des factures ; passation, section 4, bloc « Identité fiscale de la société (#793, FE-1a) ») : IBAN et BIC réservés à l'administration, par dérogation au modèle de droits (le plus restrictif) ; IBAN et BIC en clair dans le journal d'administration ; catégorie d'entreprise en liste fermée ; écran à bouton unique ; date d'obligation lue aussi en `AAAA-MM-JJ` ; SIRET stocké en chiffres seuls ; ni clé de Luhn ni clé de TVA française ; option pour les débits à trois états ; contrôle de « Prêt à facturer » non bloquant ; moyen de paiement contrôlé contre la liste des moyens de règlement, sans `CHECK` en base.
+- **À relire dans S2** (annexe A de la norme XP Z12-012, absente du dépôt) : les règles BR-FR-22 à 25 s'appliquent-elles aux adresses de réception de la société ? la liste des préfixes de TVA des États membres est à confronter à ses sources.
+- **Tests et preuves** (corps de la PR ; tests écrits par le `redacteur-tests`).
+  - **Nouveaux** : `server/tests/identite-fiscale-societe.test.mjs` (28 tests sur une base jetable propre au fichier, la société étant une ligne unique partagée ; chaque refus prouvé par une empreinte de toute la base) ; `client/tests/identiteFiscale.test.ts` (5 tests) ; E2E `client/tests/e2e/identite-fiscale-societe.spec.ts` (4 parcours). **Repris** : `validation.test.mjs`, `journalAdministration.test.ts`, `messages-erreur-serveur.test.mjs` (l'entrée de `PUT /api/company` est retirée : la route ne rend plus que le message d'un refus typé), matrice des droits régénérée (sept clés de plus pour `GET /api/company` et `GET /api/v1/company`, plus `iban` et `bic` pour la seule administration), `server/tests/README.md`.
+  - **Résultats** : fichier du lot 28/28 deux fois ; suite backend complète deux fois sur la même base jetable conservée, 2 200/2 200, 0 ignoré ; client : build, lint, `test:unit` 321/321 ; E2E du lot et `documents-emetteur` 6/6 deux fois, cinq autres parcours de la société 74/74 deux fois ; `node scripts/routes.mjs --verifier` identique à la référence (240 routes, 4 empreintes mises à jour) ; 16 mutants, tous tués ; `git diff --check` propre.
+  - **CI** : « CI — synthèse » `success` sur `e73dbbb` (18:55:34 UTC, d'après l'audit des droits) et verte sur `115bc6b` (d'après les passages de vérification).
+- **Audits** (rapports publiés en commentaires de la PR).
+  - **`auditeur-droits-securite`** (IBAN, données de la société, lecture, journal ; fiche FE-1). Sur `e73dbbb` : non fusionnable pour la seule **C1** (documentation contredite, section 4.1 du document de déploiement) ; aucune erreur de droits ni de sécurité ; 11 mutants, 9 tués, 2 survivants (**T1**, issue #795). Sur `068feea` : non fusionnable pour **C1-bis** (le correctif de C1, appliqué tel quel, étendait à la raison sociale et au SIRET la phrase « exigées seulement à l'activation du connecteur », alors qu'ils sont exigés pour émettre une facture). C1, N2 et C1-bis corrigées par `068feea` et `115bc6b`. **Fusionnable sur `115bc6b`.** Notes : **N1** (passation, historique et lecture du 23-10-2026 : repris par la présente PR documentaire) ; **N2** (`ACCES-SANS-MICROSOFT.md`, appliquée) ; **N3** (IBAN et BIC en clair au journal : accepté ; la preuve ne résiste pas à la purge du journal ni à un super administrateur compromis, sujet de FE-10) ; **N4** (FE-2 et l'IBAN imprimé : ci-dessous) ; **N5** (cas limites du contrôle SIRET/SIREN sans donnée réelle : un SIRET d'avant le lot écrit avec des séparateurs ; première écriture sans ligne) ; **N6** (conflit mécanique avec #790 dans `client/tests/journalAdministration.test.ts`) ; **N7** (préfixes de TVA et sources citées de mémoire, conformes à la connaissance de l'auditeur, sans consultation en ligne).
+  - **`controleur-coherence`, mode 2** : sur `068feea`, non fusionnable pour la seule **C1** (vue d'ensemble et section 4.3 du document de déploiement encore « prévues » ; parcours, vocabulaire, « sans ajout » et citations conformes) ; C1 corrigée par `115bc6b`. **Fusionnable sur `115bc6b`.** Notes **N1** (choix par défaut absents de la liste du corps de la PR : ajoutée au corps), **N2**, **N3** et **N6** (versées à #796), **N4** (passation et historique : la présente PR), **N5** (forme du corps).
+- **Note pour FE-2** (N4 de l'audit des droits) : quand FE-2 copiera l'IBAN sur la facture (BT-84), il deviendra lisible par l'assistante technique, qui émet les factures de son poste (AT-3), et par les clients destinataires. La dérogation « lecture réservée à l'administration » sera **à revoir** dans le cadrage de FE-2 : elle ne protège que l'écran et l'API, pas le document émis.
+- **Issues.** [#795](https://github.com/OrizonLab/iris/issues/795) (`suivi-audit`, ouverte) : T1 de l'audit des droits, test du type et de la longueur (2 000 caractères) des textes nouveaux, avec le test proposé, à verser par une PR de suivi. [#796](https://github.com/OrizonLab/iris/issues/796) (`suivi-audit`, ouverte) : N2 (une date d'obligation faite d'espaces et `optionDebits: ''` sont refusés en 400 par l'API, alors que « une saisie vide vaut « non renseigné » »), N3 (clé technique affichée pour un texte trop long ; message de refus de la TVA qui cite les 9 chiffres du SIREN sans les comparer) et N6 (section 2 du document de déploiement) du contrôle de cohérence. Aucune issue fermée par cette PR.
+- **Passation.** En-tête « État de `main` » et point de reprise (état, PR ouvertes, ordre de travail, prochaine action, questions prioritaires 13 et 14), sections 1 et 2 (facturation électronique), 3 (blocs « FE-1 : questions Q1 à Q5 » et « K-1b : questions K-1b Q1 à K-1b Q7 » ; lecture du 23-10-2026 sur le SIRET de la société ; texte de QK-01) et 4 (bloc « Identité fiscale de la société (#793, FE-1a) » ; refus typés de la société). Les textes remplacés sont archivés : [état au commit `94b049f`](#en-tête-de-la-passation-au-05-12-2026-commit-94b049f).
+
+## Lot du 05-12-2026 (#798)
+
+*Rédigé le 05-12-2026, `main` à `9c2356d` (après la fusion de #798).*
+
+- **PR fusionnée** : [#798](https://github.com/OrizonLab/iris/pull/798), « FE-1b : préfixes et numérotation des factures et des avoirs », fusionnée le 05-12-2026 (23:34:26 UTC, date de la fusion sur GitHub) par commit de fusion `9c2356d` (tête `3e29063`), sans conflit avec `main` (`23e4aac`, après #797). Commits de la branche : `118d9fe` (le lot), `ee19349` (tests du lot, `redacteur-tests`), `e980b84` (fusion de `main`, `23e4aac`), `aef8b24` (exemples des préfixes de l'écran Société), `3e29063` (suites des audits). Message de fusion : « Fusion de #798 : FE-1b, préfixes et numérotation des factures et des avoirs ».
+- **Ordre de travail.** Lot 3 de l'[ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC)](#ordre-de-travail-et-règle-des-montants-de-nelson-du-05-12-2026-135113-utc), deuxième sous-lot de FE-1, après FE-1a ([#793](#lot-du-05-12-2026-793)). Consigne de Nelson, mot pour mot : « Périmètre : la fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md, sans ajout. » Cadrage FE-1 (v2), section FE-1b, contrôlé par le `controleur-coherence` (prêt à coder).
+- **Statut.** **Implémenté**, non validé pour mise en service. **Droits et numérotation (règle 2)** ; **aucun montant calculé ne change**, le calcul du numéro à l'émission est inchangé. Aucune variable d'environnement, aucune reprise de données existantes (règle 4). La fusion ne vaut ni validation comptable ni validation pour mise en service.
+- **Périmètre livré** (corps de la PR).
+  - **Migration** `20261205210000_prefixes_numerotation`, sans colonne ni reprise de données : `CompanySettings_prefixeFacture_check` et `CompanySettings_prefixeAvoir_check` (`^[A-Z0-9-]{1,20}$` ou NULL) ; `CompanySettings_prefixes_differents_check` (`COALESCE("prefixeFacture",'F') <> COALESCE("prefixeAvoir",'A')`).
+  - **`PUT /api/company`** (super administrateur seul, inchangé) : saisie normalisée (espaces de bord retirés, majuscules ; vide : non renseigné, donc `F` ou `A` à l'émission, comme avant) ; refus 400 pour un caractère hors `A-Z 0-9 -` (refusé, et non retiré en silence), pour plus de 20 caractères (préfixe 20 + année 4 + tiret + séquence 10 = 35, BR-FR-01) et pour des préfixes effectifs égaux ; **garde-fou de la décision 1** de [`PARAMETRAGE-CIBLE.md`](PARAMETRAGE-CIBLE.md#6-décisions-sur-les-questions-ouvertes-arbitrées-le-18-10-2026-par-délégation), sous le `FOR UPDATE` existant : la valeur effective d'un préfixe ne change plus dès qu'une pièce de ce type est numérotée dans l'année civile en cours, au fuseau de la société (409), un renvoi de la même valeur effective étant accepté ; un refus n'écrit rien ; un changement accepté est journalisé (`SOCIETE`/`MODIFICATION`).
+  - **Écran Société** : 20 caractères au plus, aide « Lettres, chiffres et tirets ; 20 caractères au plus ; facture et avoir différents ; inchangeable dans l’année après le premier numéro. », refus du serveur affiché, lecture seule hors super administrateur. Le contrôle `PREFIXE_FACTURE` de « Prêt à facturer » est inchangé.
+  - **Concurrence** : le `PUT` tient le `FOR UPDATE` de la société avant de lire les pièces ; l'émission et les deux routes d'avoir prennent le `FOR SHARE` de `figerIdentiteEmetteur` avant la séquence et la lecture du préfixe. Aucun changement de préfixe ne s'intercale entre la lecture du préfixe et l'attribution du numéro ; seul le cas de Q3 et ses variantes peut faire porter deux préfixes à une même année.
+  - **Hors périmètre** : préfixes des devis et des interventions ; séries et remise à zéro (Q-20, issue #540 N7 : commentaire d'état posté) ; unicité « numéro, année, SIREN » (CO-02, avec FE-2) ; calcul du numéro à l'émission (sauf réponse A à Q3).
+- **Question Q3 de FE-1, sans réponse : ce que livre le code.** Q3 (préfixe changé en janvier, puis facture datée de décembre), posée à Nelson le 05-12-2026 ([texte](#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b)), reste sans réponse. Le code livre **B** : le garde-fou de la décision 1 à la lettre ; le cas reste possible. Le complément (A : refus à l'émission quand le préfixe diffère de celui des pièces déjà numérotées dans l'année de la facture) attend la réponse. Relevés par les audits et le contrôle de cohérence, et versés à la passation sous Q3 (section 3, bloc « FE-1 : questions Q1 à Q5 »), **sans réponse présumée** :
+  - **Sous-question** (N4 du contrôle de cohérence) : une pièce compte-t-elle pour l'année de son numéro, ou pour son jour d'émission ? Le code lit « une pièce numérotée dans l'année civile en cours » comme « une pièce qui porte un numéro de cette année » (lecture du code, choix par défaut, à confirmer) ; une facture datée de décembre et émise en janvier compte donc pour l'année de son numéro.
+  - **Variante 1, fuseau pour une facture** (audit des droits, N2) : passage temporaire à un fuseau où le 1er janvier est déjà arrivé, changement du préfixe, retour au fuseau d'origine : trois enregistrements journalisés du super administrateur, le 31 décembre. La réponse A la fermerait.
+  - **Variante 2, nouveau préfixe de facture égal à l'ancien préfixe d'avoir** (audit des montants, N1) : une facture datée de l'année précédente peut tomber sur un numéro déjà attribué à un avoir ; l'index unique refuse le doublon (409, rien n'est écrit), la facture ne s'émet plus à cette date tant que le préfixe n'est pas rechangé ou que le brouillon n'est pas redaté, et le refus invite à réessayer en vain. La réponse A la fermerait aussi.
+  - **Variante 3, même manœuvre du fuseau pour un avoir** (audit des montants, N2 ; contrôle de cohérence, N1) : un avoir prend le jour civil au fuseau de la société, donc le nouveau préfixe d'avoir dans l'année déjà numérotée ; éprouvé par le contrôle de cohérence : `KA2023-0001`, puis `KB2023-0002`. La réponse A, telle que posée (« dans l'année de la facture »), ne la fermerait que si elle s'étendait aux avoirs.
+  - Descriptions : [`PARAMETRAGE-CIBLE.md`](PARAMETRAGE-CIBLE.md#6-décisions-sur-les-questions-ouvertes-arbitrées-le-18-10-2026-par-délégation), décision 1, « Suite, 05-12-2026 ».
+- **Choix par défaut, à confirmer** (règle 5 de la méthode ; huit choix, tous listés dans le corps de la PR ; passation, section 4, bloc « Préfixes de numérotation (#798, FE-1b) ») : caractères (choix 10 du cadrage : ceux que garde l'émission, contrôlés avant la mise en majuscules) ; « pièce numérotée dans l'année civile en cours » (année du numéro au moins égale à l'année en cours, ou séquence entamée) ; année postérieure qui verrouille aussi ; fuseau changé dans la même requête (l'année la plus ancienne) ; message du 409 qui cite l'année trouvée ; `null` admis ; ordre des contrôles (forme, SIRET/SIREN, différence des préfixes, garde-fou) ; exemples « F » et « A » des champs.
+- **Tests et preuves** (corps de la PR ; tests écrits par le `redacteur-tests`).
+  - **Nouveaux** : `server/tests/prefixes-numerotation.test.mjs` (20 tests, base jetable propre au fichier ; chaque refus prouvé par une empreinte de toute la base ; concurrence dans les deux sens, y compris pour l'annulation et l'avoir partiel ; cas de Q3 sous la réponse B) ; E2E `client/tests/e2e/prefixes-numerotation.spec.ts` (3 parcours, dont la lecture seule pour un administrateur). **Repris** : `validation.test.mjs`, `identite-fiscale-societe.test.mjs`, `server/tests/README.md`.
+  - **Résultats après les corrections d'audit** (`3e29063`) : fichier du lot 20/20 deux fois ; suite backend complète 2223/2223 ; E2E du lot 3/3 deux fois ; `test:unit` 321/321 ; mutants M30 à M34 et le mutant client de l'écran tués (28 mutants tués avant les audits). Sur `aef8b24`, la CI a échoué une première fois sur un `SIGSEGV` de `rapport-chantier-pdf.test.mjs`, fichier que la PR ne touche pas ; la relance des travaux en échec, sans commit, a été verte. **CI verte sur `3e29063`** (« CI — synthèse » `success`, première tentative).
+- **Audits** (rapports publiés en commentaires de la PR).
+  - **`auditeur-montants`** (préfixes et numérotation, EX-09). Sur `aef8b24` : non fusionnable pour trois tests de numérotation manquants, **C1** à **C3** (concurrence des deux routes d'avoir, réponse B de Q3 séparée de la réponse A, année du numéro séparée du jour d'émission), sans erreur dans le code ni remarque R ; tests repris par le `redacteur-tests` dans `3e29063`. **Fusionnable sur `3e29063`**. Notes : **N1** (variante 2 de Q3) ; **N2** (manœuvre du fuseau, décrite pour le préfixe d'avoir : variante 3 de Q3, éprouvée ensuite par le contrôle de cohérence ; la variante 1, pour la facture, vient de l'audit des droits) ; **N3** (année postérieure et fuseau changé dans la même requête, reportés dans `PARAMETRAGE-CIBLE.md`) ; **N4** (mutant équivalent) ; **N5** (corps de la PR) ; **N6** (les contraintes en base sont posées sans `NOT VALID` : la migration échouerait sur une société dont le préfixe aurait été saisi, avant le lot, en minuscules ou avec un caractère hors liste ; la règle 4 s'applique, aucune donnée réelle, à garder en tête pour la mise en service) ; **N7** (le `SIGSEGV` de la CI).
+  - **`auditeur-droits-securite`** (fiche FE-1). Sur `aef8b24` : aucune remarque R ni C ; **T1** (lecture seule des préfixes à l'écran) reprise dans `3e29063`. **Fusionnable sur `3e29063`.** Notes : **N1** (le message du 409 révèle l'année des pièces numérotées : acceptable) ; **N2** (variante 1 de Q3) ; **N3** (le `SIGSEGV`) ; **N4** (lectures du code reportées dans `PARAMETRAGE-CIBLE.md`) ; **N5** (la migration ne reprend aucune donnée) ; **N6** (mutant équivalent).
+  - **`controleur-coherence`, mode 2**, sur `3e29063` : **fusionnable**, sans remarque R ni C (R 0, C 0, T 1, N 7). **T1** (exemples « F » et « A » des champs non testés) et **N5** (aide « Lettres » et refus « lettres sans accent ») vont à l'issue [#800](https://github.com/OrizonLab/iris/issues/800). **N1** (variante 3 de Q3 : la manœuvre du fuseau vaut aussi pour l'avoir) : versée à la question Q3 et à `PARAMETRAGE-CIBLE.md` par la présente PR documentaire. **N2** (« la facture ne s'émet plus » : trop absolu) : `PARAMETRAGE-CIBLE.md` corrigé par la présente PR. **N3** (la note d'EX-09 énonce le choix 10 comme un fait) : « choix par défaut, à confirmer » ajouté, et les huit choix reportés dans la passation. **N4** (l'ambiguïté « année du numéro ou jour d'émission ») : rattachée à Q3 dans la passation, comme sous-question et non comme choix réglé. **N6** (EX-13 et constat 13 de `FACTURATION-ELECTRONIQUE-CIBLE.md` non mis à jour après FE-1a) : notes datées ajoutées par la présente PR. **N7** : état des conditions de fusion relevé pendant le contrôle.
+  - Passages de vérification sur `3e29063` : `auditeur-montants` **fusionnable** (C1 à C3 corrigées, mutants tués) ; `auditeur-droits-securite` **fusionnable** (T1 reprise, mutant client tué).
+- **Issues.** [#800](https://github.com/OrizonLab/iris/issues/800) (`suivi-audit`, ouverte) : T1 (test des attributs `placeholder` « F » et « A » dans le premier parcours de `prefixes-numerotation.spec.ts`) et N5 (aide de l'écran Société : « Lettres sans accent, chiffres et tirets ; … » alignerait l'aide sur le refus, micro-arbitrage d'affichage). Commentaire d'état posté sur [#540](https://github.com/OrizonLab/iris/issues/540) (N7 : devis `A26-0001` et avoir `A2026-0001`). Aucune issue fermée par cette PR.
+- **Passation.** En-tête « État de `main` » et point de reprise (état, PR ouvertes, puces #798 et #793 condensée, ordre de travail, prochaine action, question prioritaire 13), sections 1 et 2 (facturation électronique), 3 (bloc « FE-1 : questions Q1 à Q5 », Q3 ; lecture du 23-10-2026 sur le SIRET de la société) et 4 (bloc « Préfixes de numérotation (#798, FE-1b) »). Les textes remplacés sont archivés : [état au commit `45998be`](#en-tête-de-la-passation-au-05-12-2026-commit-45998be).
+
+## Lot du 06-12-2026 (#799)
+
+*Rédigé le 06-12-2026, `main` à `bf71e95` (après la fusion de #799).*
+
+- **PR fusionnée** : [#799](https://github.com/OrizonLab/iris/pull/799), « FE-1c : identité fiscale des clients et des sites (type de client, SIRET, adresse électronique de facturation, code pays) », fusionnée le 06-12-2026 (01:10:23 UTC, date de la fusion sur GitHub) par commit de fusion `bf71e95` (tête `7c86865`), sans conflit avec `main` (`e83da3a`, après #803). Commits de la branche : `3485879` (le lot), `18a6bd7` (tests du lot, `redacteur-tests`), `3d961da` (fusion de `main`, `9c2356d`, conflit résolu), `822bd6a` (corrections des audits), `7c86865` (fusion de `main`, `e83da3a`). Message de fusion : « Fusion de #799 : FE-1c, identité fiscale des clients et des sites ».
+- **Ordre de travail.** Lot 3 de l'[ordre de travail de Nelson du 05-12-2026 (13:51:13 UTC)](#ordre-de-travail-et-règle-des-montants-de-nelson-du-05-12-2026-135113-utc), troisième et dernier sous-lot de FE-1, après FE-1a ([#793](#lot-du-05-12-2026-793)) et FE-1b ([#798](#lot-du-05-12-2026-798)). Consigne de Nelson, mot pour mot : « Périmètre : la fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md, sans ajout. » Cadrage FE-1 (v2), section FE-1c, contrôlé par le `controleur-coherence` (prêt à coder). FE-1c est parti de `main` à `23e4aac`, en parallèle de FE-1b, comme le permet le cadrage tant que Q3 n'a pas la réponse A.
+- **Statut.** **Implémenté**, non validé pour mise en service. **Droits (clés d'intégration) et données des clients (règle 2)** ; **aucun montant calculé ne change**, aucune TVA, aucun arrondi ni aucun numéro. Une migration (`20261205220000_identite_fiscale_clients`) ; aucune variable d'environnement, aucune dépendance nouvelle ; aucune reprise de données existantes (règle 4). La fusion ne vaut ni validation comptable ni validation pour mise en service. Avec FE-1c, **FE-1 est implémenté** (par #793, #798 et #799), non validé pour mise en service, **hors le régime de TVA de la société, qui reste prévu** (Q2 sans réponse) ; le code pays de la société va au cadrage de FE-2 (Q5 sans réponse).
+- **Périmètre livré** (corps de la PR ; fiche FE-1, ligne 446).
+  - **Migration** `20261205220000_identite_fiscale_clients` : `Client.typeClient`, six valeurs, `B2B_FRANCE` par défaut (`Client_typeClient_check`) ; un particulier n'a pas de SIREN (`Client_typeClient_siren_check`), règle de l'ancienne case portée par le type ; `Client.siret`, facultatif, 14 chiffres qui commencent par le SIREN du client (`Client_siret_check`, BR-FR-09) ; `Client.adresseFacturationElectronique` (BT-49), 125 caractères au plus en `A-Z a-z 0-9 . _ -` (`Client_adresseFacturationElectronique_check`, BR-FR-23 et 25 ; l'API exige en plus `SIREN` ou `SIREN_…`, BR-FR-21) ; `ClientSite.codePays`, `FR` par défaut (`ClientSite_codePays_check`), `pays` restant, dérivé du code par le serveur, jusqu'à FE-2 ; la case « pas de SIRET » transposée en « Particulier », puis retirée avec sa contrainte ; la contrainte du journal des clients admet `MODIFICATION_IDENTITE_FISCALE`.
+  - **API** : routes existantes, en session et par clé `clients:write`, sans route nouvelle ; saisie normalisée ; contrôle sur l'état final de la fiche, sous `FOR UPDATE` ; refus 400 qui nomment le champ (type inconnu ; particulier avec SIREN ; SIRET mal formé, sans SIREN ou d'un autre SIREN ; TVA mal formée, même contrôle de format que la société ; adresse BT-49 mal formée, sans SIREN ou qui ne commence pas par le SIREN ; code pays inconnu ; `pays` envoyé seul ou incohérent ; `sansSiret`, avec le message « Le champ sansSiret n’existe plus : choisissez le type de client (typeClient). ») ; un filet traduit en message clair une contrainte de la base qui refuserait en cas de course.
+  - **Journal** : un changement du type, du SIREN, du SIRET, de la TVA ou de l'adresse BT-49 d'un client, ou du code pays d'un site, s'inscrit au journal des clients (cible `CLIENT`, action `MODIFICATION_IDENTITE_FISCALE`, avant et après limités aux clés changées), dans la transaction, avec son auteur ; un appel sans changement n'écrit rien ; la création n'est pas journalisée, comme avant.
+  - **« Prêt à facturer »** : contrôle `IDENTITE_CLIENTS`, **non bloquant** (« Identité des clients (facturation électronique) »), qui compte les clients actifs sans SIREN, hors « Particulier », et les clients « B2B France » sans adresse électronique de facturation.
+  - **Écrans** : liste « Type de client » à la place de la case ; « Nom complet », sans SIREN, SIRET ni adresse BT-49, pour un particulier ; aide qui précise que l'adresse électronique de facturation est un identifiant d'adressage, et non un courriel ; type en clair dans la liste et sur la fiche ; liste des pays sur le formulaire de site, « France » présélectionnée, l'écran n'envoyant que le code ; libellés français dans le journal de la fiche.
+  - **Liste des pays** (`server/src/domaines/clients/pays.ts`, copie dans `client/src/lib/pays.ts`, comparée par un test) : artefacts EN16931 (S6), étiquette `validation-1.3.17`, commit `d0dea73`, règle BR-CL-14 (251 codes), filtrés ISO 3166-1 (249 codes) ; libellés français figés depuis `Intl.DisplayNames` (Node 22.23.4, ICU 78.3, CLDR 48.0) ; `ZZ`, `EU`, `QO` et `XK` refusés.
+  - **Documentation du lot** : `MODELE-DROITS-COMPTES.md`, `MODELE-DROITS-CIBLE.md` (ligne `clients:write`), `ACCES-SANS-MICROSOFT.md` (clés), `FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md` (point 5 et section 4.5). Référence des routes : empreintes de `GET /api/facturation/prete-a-facturer`, `modifierClient` et `modifierSite` mises à jour, toujours 240 routes.
+  - **Hors périmètre** : copie sur la facture et pays dans l'adresse copiée (FE-2) ; annuaire (FE-4) ; clients publics (FE-11) ; contrôles hors fiche (Q4) ; client sans site de facturation désigné ; deux commentaires de code qui citent encore la case « pas de SIRET » (`server/src/domaines/devis/routes.ts:182` et `server/src/domaines/factures/routes.ts:418`), reportés pour ne pas changer l'empreinte de deux routes ; règle 4 de la méthode : seules la transposition de la case (fiche, ligne 453) et la mise à `FR` des sites existants (fiche, ligne 452) sont faites.
+- **Questions de FE-1 sans réponse : ce que livre le code.** Posées à Nelson le 05-12-2026 ([texte](#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b)) ; une question sans réponse ne bloque que ce qu'elle touche. **Q1** (identité minimale par type) : le code livre **C**, la règle du 23-10-2026 : le SIREN est exigé pour tout type sauf « Particulier », à l'émission d'une facture comme à la signature d'un devis, les messages réécrits en termes de type. **Q4** (contrôles hors fiche) : la fiche à la lettre : TVA contrôlée sur son format seul, sans rapprochement avec le SIREN ; une TVA admise pour un particulier ; « Prêt à facturer » ne contrôle ni la TVA d'un client B2B UE ni l'adresse d'une entité publique. Q2, Q3 et Q5 ne concernent pas ce sous-lot.
+- **Changement de comportement des clés d'intégration** (corps de la PR ; écrit dans `MODELE-DROITS-COMPTES.md`, `MODELE-DROITS-CIBLE.md` et `ACCES-SANS-MICROSOFT.md`). Une clé `clients:write` modifiait jusqu'ici le SIREN, la TVA et la case « pas de SIRET » d'une fiche, et le pays d'un site. Elle reçoit désormais 403 si elle change le type, le SIREN, le SIRET, la TVA ou l'adresse électronique de facturation d'une fiche, ou le code pays d'un site : le journal exige un compte auteur. Un renvoi des mêmes valeurs reste accepté ; la création, avec son identité fiscale complète et chacun des six types, reste permise.
+- **Choix par défaut, à confirmer** (règle 5 de la méthode ; tous listés dans le corps final de la PR ; passation, section 4, bloc « Identité fiscale des clients et des sites (#799, FE-1c) ») : **choix 11** du cadrage (`sansSiret` retiré et refusé en 400 ; les clients sans SIREN qui ne sont pas des particuliers deviennent « B2B France ») ; **choix 12** (`pays` d'un site dérivé de `codePays` ; un pays libre ou incohérent est refusé ; FE-2 retirera `pays`) ; **choix 13** (une clé ne modifie plus l'identité fiscale d'un client) ; **choix 15** (`B2B_FRANCE` pour un client créé sans type) ; **choix 16** (champs nouveaux lisibles par `clients:read`) ; **choix 17** (« Prêt à facturer » limité au SIREN, selon la règle en vigueur, et à l'adresse BT-49 des clients « B2B France ») ; **liste des pays** (`1A` et `XI`, codes de BR-CL-14 non attribués par ISO 3166-1, écartés ; la fiche dit « code pays ISO 3166-1 ») ; **sites existants** mis à `FR` et « France » ; **particulier** : choisir ce type vide le SIREN, le SIRET et l'adresse BT-49, pas la TVA (Q4) ; **saisies** : `codePays` n'est pas mis en majuscules (`fr` est refusé), un `pays: null` compte comme envoyé ; **renvoi identique** : la requête normalisée est comparée à la valeur stockée.
+- **Tests et preuves** (corps de la PR ; tests écrits par le `redacteur-tests`, en parallèle du code, sur un contrat commun fixé avant le code).
+  - **Nouveaux** : `server/tests/identite-fiscale-clients.test.mjs`, **34 tests** (32 sur `18a6bd7`, plus C1 des montants et T1 des droits, versés par `822bd6a`), sur une base jetable propre au fichier : modèle et transposition ; chaque refus du contrat, sans écriture ; `sansSiret` en session et par clé, création par clé avec les six types, 403 par clé champ par champ ; état final sous verrou ; `pays` dérivé ; journal ; émission et signature selon le type ; « Prêt à facturer » ; adresse copiée d'un site français inchangée. `client/tests/identiteClient.test.ts` : 11 tests, dont l'égalité des deux listes de pays. E2E `identite-client.spec.ts`, réécrit : 5 parcours (fiche à 375 px, création, site, signature, émission). **Repris** : `api.test.mjs` (bloc « Lot 6a-2 bis », site belge en `codePays: 'BE'`), `validation.test.mjs`, `journal-clients.test.mjs`, `journalChantier.test.ts`, `journal-client.spec.ts`, `server/tests/README.md`, matrice `donnees.txt` régénérée (seules les clés des clients et des sites changent), `avoir-non-nul-migration.test.mjs` et `reglee-par-avoirs-migration.test.mjs` (fiche client insérée en SQL avec les colonnes de l'époque ; aucun attendu ne change).
+  - **Résultats sur `18a6bd7`** : fichier du lot 32/32, deux fois sur la même base ; suite backend complète, deux fois sur la même base conservée, 2235/2235 ; client : build, lint sans erreur, `test:unit` 333/333 ; E2E (17 fichiers : le lot et les parcours qui créent des clients ou des sites) 80/80 deux fois ; `node scripts/routes.mjs` identique ; `prisma migrate diff` sans écart ; 50 mutants (type, SIRET, BT-49, code pays, garde de la clé, journal, verrou, Q1, « Prêt à facturer », migration), tous tués.
+  - **Après la reprise sur `main`** (tête `7c86865`, arbre fusionné avec `9c2356d`, corrections comprises) : `prisma generate`, build, `routes.mjs --verifier` identique (240 routes), `prisma migrate diff` sans écart ; fichier du lot 34/34 ; suite backend complète, deux fois sur la même base, 2 260/2 260 ; client : build, lint sans erreur, `test:unit` 333/333 ; E2E 19 parcours, 88/88 deux fois ; mutants MA8 et M04 tués ; la seconde fusion de `main` (`e83da3a`) n'apporte que `README.md` et `docs/`. **CI** : « CI — synthèse » `success` sur `7c86865`, travaux lourds réellement joués (d'après les passages de vérification).
+- **Audits** (rapports publiés en commentaires de la PR).
+  - **`auditeur-droits-securite`**, sur `18a6bd7` : **non fusionnable**, pour la seule **C1** (rafraîchir la branche sur `main` à `9c2356d`, après #798 : conflit dans `server/tests/README.md` et test de migration devenu faux) ; aucune R, aucune autre C ; **T1** (ordre des refus d'une clé en modification, mutant M04 survivant) : test versé par `822bd6a` ; aucun défaut de droits ni de sécurité (clé d'intégration : 403 champ par champ, renvoi identique accepté, création avec les six types ; journal dans la transaction ; migration, matrices et référence des routes vérifiées ; liste des pays vérifiée sur le fichier public d'EN16931). Notes : **N1** (une clé peut créer un site étranger et le désigner site de facturation, sans trace au journal : conforme au contrat, mais contourne le motif du choix 13 ; issue [#801](https://github.com/OrizonLab/iris/issues/801), à trancher avec FE-2) ; **N2** (une clé `devis:read` lit la fiche client complète, avant ce lot déjà : issue [#802](https://github.com/OrizonLab/iris/issues/802)) ; **N3 à N5** (rien à corriger) ; **N6** (passation : bloc « Identité du client », choix par défaut 11 à 17 : la présente PR documentaire). **Passage de vérification sur `7c86865` : fusionnable**, sans remarque nouvelle (README de `3d961da` identique à la résolution proposée ; fichier du lot 34/34 ; suite backend 2 260/2 260 deux fois ; mutant M04 tué ; les 7 travaux de la CI en `success`).
+  - **`auditeur-montants`** (`exigerIdentiteClient`, appelé à l'émission d'une facture et à la signature d'un devis), sur `18a6bd7` : **non fusionnable**, pour **C1** et **C2**, deux remarques sur des tests, sans R ; aucun montant, aucune TVA, aucun arrondi ni aucun numéro ne change. **C1** : aucun test n'émet ni ne signe pour un particulier qui a une TVA (mutant MA8 survivant) ; **C2** : le test de transposition échoue après la reprise sur `main`. 31 mutants joués : 29 tués, MC2 équivalent, MA8 survivant (tué par le test proposé). Notes **N1 à N9** : N2 (commentaire de `identiteClient.ts`) et N4 (« non validé pour mise en service » dans le document de déploiement) corrigées par `822bd6a` ; les autres versées à [#804](https://github.com/OrizonLab/iris/issues/804). **Passage de vérification sur `7c86865` : fusionnable** (C1 et C2 corrigées ; fichier du lot 34/34 deux fois ; MA8 tué par le seul test C1 ; les fusions de `main` n'apportent que `main` ; `822bd6a`, hors tests, ne change que des commentaires et une ligne de documentation).
+  - **`controleur-coherence`, mode 2**, sur `7c86865` : **non fusionnable en l'état**, pour la seule **C1** (le corps de la PR annonçait 32 tests pour le fichier du lot, qui en compte 34 sur la tête) ; aucune R ni T ; le produit est cohérent (parcours vérifiés dans un vrai navigateur, 8/8 ; vocabulaire identique partout ; « sans ajout » respecté ; citations exactes ; statuts justes). C1 et **N3** (capacités retirées aux clés, à décrire comme dans `MODELE-DROITS-COMPTES.md`) corrigées dans le corps de la PR, sans push. **N1** (coupure de l'adresse électronique de facturation sur la fiche, `break-all`) versée à [#804](https://github.com/OrizonLab/iris/issues/804). **N2** (suites de FE-1c dans `FACTURATION-ELECTRONIQUE-CIBLE.md`, la passation et le README) : la présente PR documentaire. **Passage de vérification sur `7c86865` : fusionnable** (C1 et N3 corrigées ; il ne reste ni R ni C ; CI verte sur la même SHA) ; **N4** (ligne des passages de vérification, périmée) et **N5** (description de #804) : le commentaire du passage (7448957377) les disait corrigées dans le corps, mais l'édition avait échoué sans bruit : à la fusion, le corps gardait « Passages de vérification des deux auditeurs sur `7c86865` : en cours. » et une description de #804 sans N1 du contrôle, que #804 porte pourtant (commentaire 7448914921). Le corps a été corrigé le 06-12-2026, après la fusion, avec une note qui le dit, et le commentaire porte une rectification du même jour (C2 du contrôle de la PR documentaire qui suit #799).
+  - **Corrections** : `3d961da` (fusion de `main`, `9c2356d`, conflit résolu, C2 des montants et C1 des droits) ; `822bd6a` (C1 et T1, plus les notes N2 et N4 des montants) ; `7c86865` (fusion de `main`, `e83da3a`, PR documentaire #803).
+- **Issues.** [#801](https://github.com/OrizonLab/iris/issues/801) (`suivi-audit`, ouverte) : site de facturation désigné par une clé, pays changé sans journal (N1 des droits) ; à trancher avec FE-2. [#802](https://github.com/OrizonLab/iris/issues/802) (`suivi-audit`, ouverte) : la clé `devis:read` lit le client complet (N2 des droits). [#804](https://github.com/OrizonLab/iris/issues/804) (`suivi-audit`, ouverte) : commentaires « pas de SIRET », pays affiché, données d'avant le lot (notes des montants, N5 des droits), coupure de l'adresse électronique de facturation sur la fiche (N1 du contrôle). [#314](https://github.com/OrizonLab/iris/issues/314) (tests manquants de l'identité minimale, écrits pour la case) : commentaire d'état posté, elle reste ouverte, ses tests T1, T2 et T4 à T7 n'étant pas repris par ce lot. Aucune issue fermée par cette PR.
+- **Questions posées à Nelson le 06-12-2026 et complément de Q3.** La présente PR documentaire consigne aussi les treize questions de FE-2, posées à Nelson le 06-12-2026, d'abord sous une forme condensée puis dans leur texte complet ([texte](#questions-posées-à-nelson-le-06-12-2026-fe-2)), sans réponse, et le complément de Q3 de FE-1, posé à Nelson le 06-12-2026 ([texte](#complément-de-q3-de-fe-1-posé-à-nelson-le-06-12-2026)) ; aucune réponse n'est présumée.
+- **Passation et documents liés.** Passation : en-tête « État de `main` » et point de reprise (état, PR ouvertes, puce #799, puce #798 condensée, ordre de travail, prochaine action, questions prioritaires 7, 13 et 15), sections 1 et 2 (facturation électronique), 3 (blocs « Identité du client » et « Journal des clients », « FE-1 : questions Q1 à Q5 », nouveau bloc « FE-2 : questions Q1 à Q13 ») et 4 (nouveaux blocs « Identité fiscale des clients et des sites (#799, FE-1c) » et « FE-2 : points tranchés sans solliciter Nelson (cadrage du 06-12-2026) », suite du bloc « Journal des clients (#780) »). Suites datées de `FACTURATION-ELECTRONIQUE-CIBLE.md` (N2 du contrôle) et description du lot 6a-2 bis et de la phase 8 du `README.md`. Les textes remplacés de la passation sont archivés : [état au commit `9c2356d`](#en-tête-de-la-passation-au-06-12-2026-commit-9c2356d).
+
+## Questions posées à Nelson le 05-12-2026 (FE-1 et K-1b)
+
+*Rédigé le 05-12-2026, `main` à `45998be`.* Texte de Claude Code, tel que posé à Nelson le 05-12-2026 : ce sont des questions de Claude Code, et non des paroles de Nelson. **Aucune réponse n'a été donnée** à la date de cette section ; aucune n'est présumée. La passation en tient la liste, avec l'option recommandée et le comportement sans réponse (section 3, blocs « FE-1 : questions Q1 à Q5 » et « K-1b : questions K-1b Q1 à K-1b Q7 »). Le texte de QK-01 pour le cabinet, préparé avec ces questions, sera porté par la PR K-1b-0 et n'est pas recopié ici.
+
+### FE-1, questions Q1 à Q5 (cadrage FE-1 v2)
+
+Elles concernent FE-1. FE-1a (#793) a été livré sans ces réponses : sans le régime de TVA (Q2), avec la fiche à la lettre (Q4), et sans le code pays de la société, laissé hors de son périmètre et qui, sans réponse à Q5, va au cadrage de FE-2 ([lot du 05-12-2026 (#793)](#lot-du-05-12-2026-793)).
+
+> **Q1. Identité minimale d'un client pour signer un devis ou émettre une facture, selon son type.**
+> Votre règle du 23-10-2026 : « un SIREN suffit » ; « L’identité minimal d’un client sans siret, avoir le nom du client complet et de son adresse ». Un client professionnel doit donc avoir un SIREN, et un client étranger ne peut être facturé qu'en le déclarant particulier.
+> - **A (recommandée)** : SIREN exigé pour « B2B France » et « Entité publique » ; interdit pour « Particulier » ; facultatif pour « B2B UE », « B2B hors UE » et « Association ». Une association peut ne pas avoir de SIREN ; N-09 n'en a tranché que le type, « Association ».
+> - **B** : comme A, avec le SIREN exigé aussi pour « Association ».
+> - **C** : SIREN exigé pour tout type sauf « Particulier » (règle actuelle).
+>
+> A et B modifient votre règle du 23-10-2026 ; C la garde. Sans réponse : C.
+>
+> **Q2. Liste des régimes de TVA de la société.**
+> La fiche demande un réglage « régime de TVA », sans valeur par défaut. La seule liste connue est un tableau de l'exigence EX-41, tiré de sources « non vérifiées » : « Réel normal mensuel », « Réel normal trimestriel », « Simplifié », « Franchise en base ». EX-41 note, à valider : « Suppression annoncée du régime simplifié au 01-01-2027 (une seule source) ».
+> - **A (recommandée)** : ces quatre valeurs en liste fermée, sans valeur par défaut, à confirmer par le cabinet (Q-10). Une valeur ajoutée ou retirée passe par une petite PR.
+> - **B** : texte libre jusqu'au lot FE-8.
+>
+> Sans réponse : FE-1 se livre sans ce seul champ.
+>
+> **Q3. Préfixe changé en janvier, puis facture datée de décembre.**
+> Décision 1 du paramétrage cible : « Un préfixe de facture ou d'avoir ne se change que tant qu'aucun document de ce type n'a été numéroté dans l'année en cours », « pour qu'aucune séquence de l'année ne change de préfixe en cours de route ». En janvier, avant la première facture, le préfixe peut changer. Une facture datée de décembre prend ensuite la séquence de l'année précédente, avec le nouveau préfixe. La question Q-20, prévue pour le cabinet, porte aussi sur ce garde-fou.
+> - **A (recommandée)** : garde-fou à la lettre, plus un refus à l'émission quand le préfixe diffère de celui des pièces déjà numérotées dans l'année de la facture. Le message invite à la dater dans l'année en cours. Aucun changement du modèle de données.
+> - **B** : garde-fou à la lettre seulement ; le cas reste possible.
+> - **C** : préfixe figé par année dans les séquences (colonne nouvelle).
+>
+> Sans réponse : B ; le complément attend.
+>
+> **Q4. Contrôles que la fiche FE-1 ne demande pas.**
+> Vous avez demandé : « la fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md, sans ajout ». Ces contrôles seraient donc des ajouts : (1) IBAN au format ISO 13616, avec sa clé de contrôle ; (2) BIC au format ISO 9362 ; (3) TVA française dont les 9 derniers chiffres sont le SIREN ; (4) pas de TVA pour un particulier ; (5) dans « Prêt à facturer », la TVA d'un client B2B UE et l'adresse électronique d'une entité publique ; (6) règles de l'adresse électronique du client appliquées à celles de la société, si la norme ne le prévoit pas.
+> - **A (recommandée)** : ajouter 1 à 4. Ils repèrent une faute de frappe dans l'IBAN ou le BIC, et une identité incohérente : une TVA d'un autre SIREN, une TVA pour un particulier. Ils n'arrêtent pas un IBAN frauduleux mais valide. Ils ne cassent aucun test existant : aucun ne pose d'IBAN, de BIC, de SIREN de la société ni de TVA d'un client. Le 5 attend FE-2 et FE-11 ; le 6, la relecture de la norme.
+> - **B** : ajouter 1 à 6.
+> - **C** : la fiche à la lettre, sans ces contrôles.
+>
+> Sans réponse : C. Un contrôle accepté plus tard s'ajoute par une petite PR.
+>
+> **Q5. Code pays de la société (BT-40).**
+> L'exigence EX-19, citée par la fiche FE-1, range parmi les données obligatoires du vendeur « BG-5 et BT-40 pays ». La fiche FE-1 ne nomme que le « code pays ISO 3166-1 des sites », et la fiche FE-2 ne le nomme pas non plus. Aujourd'hui, le pays de la société est un texte libre, « France » par défaut.
+> - **A (recommandée)** : l'ajouter à FE-1, avec la liste des pays des sites et la valeur actuelle, « France », soit `FR`.
+> - **B** : le confier à FE-2.
+>
+> Sans réponse : B ; BT-40 est inscrit au cadrage de FE-2.
+
+### K-1b, questions K-1b Q1 à K-1b Q7 (cadrage K-1b v3, jugé « prêt à coder » par le contrôle de cohérence)
+
+> Cadrage K-1b v3, jugé « prêt à coder » par le contrôle de cohérence.
+>
+> **K-1b, facture d'une échéance d'un contrat récurrent : sept questions (K-1b Q1 à K-1b Q7) et une lecture retenue.**
+>
+> Le code avance sans attendre vos réponses. Sans réponse, il livre l'option indiquée « sans réponse » : elle est prudente, et elle se change tant qu'aucune facture réelle n'existe.
+>
+> Les questions portent le préfixe « K-1b », pour ne pas se confondre avec celles de #790 et de FE-1, encore ouvertes. Vous pouvez répondre par exemple « K-1b Q1 A ».
+>
+> **Lecture retenue, à corriger si besoin : NK-04.** NK-04 est répondue ; la passation la résume ainsi : « à échoir : facture au début de la période ; échu : à sa fin ». Lecture retenue : une facture d'échéance est datée au plus tôt de la date prévue par l'échéancier, soit le premier jour de la période à échoir et le dernier jour à terme échu. Une date future reste refusée, comme pour toute facture.
+>
+> **K-1b Q1. « Option pour les débits » non renseignée.**
+> FE-1 laisse ce réglage vide à l'installation : oui, non ou non renseigné. Que fait l'émission d'une facture d'échéance quand il est vide ?
+> - **A** : émission refusée tant que le réglage n'est pas renseigné. Le super administrateur le renseigne une fois, dans Société.
+> - **B** : facture émise sans mention, avec un avertissement. Elle garde « non renseigné ».
+> - **C** : vide vaut « non ». Facture émise sans mention.
+>
+> Recommandation : A.
+> - Une facture émise est figée ; seul un avoir la corrige.
+> - B et C peuvent figer des factures sans la mention, alors que la société a peut-être opté. C revient en outre à poser une valeur fiscale par défaut, ce que vous avez exclu.
+> - A ne demande qu'un réglage, une fois. Ce réglage, que FE-1 n'exige qu'au connecteur (FE-4), deviendrait nécessaire plus tôt, pour ces seules factures.
+>
+> Sans réponse : A.
+>
+> **K-1b Q2. Texte par défaut de la mention de régularisation** (maintenance au prix annuel facturée par mois, trimestre ou semestre).
+> La dernière facture d'une année entièrement couverte porte l'écart d'arrondi : 11 × 83,33 € HT, puis 83,37 € HT. Le texte est un paramètre, modifiable par l'administration et journalisé.
+> - **A (recommandée), ma proposition** : « Régularisation de fin d'année : ce montant ajuste les arrondis au centime des échéances de l'année, pour que leur total soit égal au prix annuel du contrat. »
+> - **B** : « Régularisation de fin d'année » seul : les mots de l'option A que vous avez choisie le 04-12-2026.
+>
+> A explique l'écart au client. Il reste juste que la dernière facture soit plus élevée (83,37 € dans votre exemple du 05-12) ou plus basse.
+>
+> Sans réponse : B, le plus proche de ce que vous avez déjà accepté.
+>
+> **K-1b Q3. Ligne ajoutée en cours de période déjà facturée** (N5 de #719).
+> Exemple : le trimestre est facturé le 01-04-2027, puis une ligne est ajoutée le 10-04-2027.
+> - **A (recommandée)** : facture complémentaire pour cette seule ligne, du 10-04 au 30-06, datée au plus tôt du 10-04. Le client est facturé du service ajouté sans attendre. La règle devient « une ligne et une période, une seule facture », au lieu de « une période, une facture » (principe 6, à confirmer au cadrage).
+> - **B** : report sur la facture du trimestre suivant, qui porte alors deux périodes pour cette ligne.
+> - **C** : refus. Une ligne commence au plus tôt le lendemain de la dernière période facturée du contrat, ici le 01-07-2027.
+>
+> Une ligne qui commence après la dernière période facturée du contrat entre simplement dans les factures suivantes, au prorata.
+>
+> Sans réponse : C.
+>
+> **K-1b Q4. Date de la prestation préremplie** (modifiable sur le brouillon).
+> - **A (recommandée)** : le dernier jour de la période. C'est la « date de livraison ou de fin d'exécution » que nomme notre documentation de la facture électronique (EX-17).
+> - **B** : le premier jour de la période.
+> - **C** : la date de la facture.
+>
+> C'est la seule valeur préremplie sur une mention légale : votre ordre demande le préremplissage, la valeur reste modifiable, et le cabinet est interrogé (QK-01, point 1).
+>
+> Sans réponse : A.
+>
+> **K-1b Q5. Texte de la mention de l'option pour les débits, quand la société a opté.**
+> Ce texte n'est pas vérifié dans notre documentation (question Q-14 de la facturation électronique). Les mentions légales versionnées, imprimées sur toutes les factures, peuvent déjà le porter.
+> - **A** : un réglage de la société, sans valeur par défaut, renseigné par le super administrateur et journalisé. Il est imprimé sur les factures d'échéance quand l'option vaut « oui », et l'émission est refusée tant qu'il est vide. Les autres factures attendent FE-2 et FE-3.
+> - **B** : comme A, mais l'émission se fait sans mention tant que le texte est vide.
+> - **C (recommandée)** : pas de réglage nouveau. La mention s'écrit dans les mentions légales versionnées, déjà imprimées et figées sur toutes les factures. La facture d'échéance copie seulement le réglage oui ou non, et l'aperçu rappelle de vérifier les mentions légales quand il vaut « oui ».
+>
+> Recommandation : C.
+> - Un seul texte pour toutes les factures, comme l'option elle-même, qui vaut pour toutes (EX-15).
+> - Aucune double impression, aucun réglage fiscal nouveau.
+> - Avec A ou B, une société qui a aussi écrit la mention dans ses mentions légales la verrait deux fois sur une facture d'échéance.
+> - Dans tous les cas, les factures du pilote ne changent pas.
+>
+> Sans réponse : la facture d'échéance copie le réglage, et son émission est refusée tant que l'option vaut « oui ». Rien d'autre n'est codé.
+>
+> **K-1b Q6. Modèle et cycle de la facture d'une échéance.**
+> Ce sont des points de la proposition du lot (k) « à confirmer au cadrage ». Pour chacun : l'option recommandée, ce qu'entraîne « non », et le comportement sans réponse.
+>
+> **a) Modèle.**
+> - Recommandé :
+>   - origine nouvelle, « Contrat récurrent » ;
+>   - une table des échéances facturées : une ligne par ligne de contrat et par période, montant figé dès le brouillon. L'échéancier reste calculé, alors que le modèle cible stockait toutes les échéances à l'avance ;
+>   - période et date de prestation en champs de la facture, réutilisés par FE-2, au lieu de la période écrite dans la désignation (choix 9).
+> - « Non » : retour au modèle cible (échéances stockées à l'avance, à régénérer à chaque changement de ligne) et à la période dans la désignation. K-1b est à recadrer.
+> - Sans réponse : la recommandation.
+>
+> **b) Modification du contrat, et clôture d'une ligne, une fois une échéance facturée.**
+> Votre réponse « 12. A » (28-11-2026) admettait la modification « tant qu'aucune facture n'a été émise sur le contrat ». Votre réponse du 30-11-2026 (#724) admettait la correction de la date de fin « tant qu'aucune facture n'a été émise pour la période concernée ».
+> - **A (recommandée)** : « 12. A » à la lettre pour les options, plus les brouillons.
+>   - Périodicité, terme, engagement, reconduction et remise se figent dès qu'une facture d'échéance a été émise sur le contrat, même annulée depuis par un avoir.
+>   - Le libellé et la date de signature suivent la même règle. C'est ma proposition, et non votre réponse : la question 12 ne portait que sur les options, et le choix prudent du 28-11-2026 laissait ces deux champs modifiables. La règle suit l'annonce du commentaire de K-1a-1 (`contratsRecurrents/routes.ts:145-147`), et c'est le choix le plus restrictif.
+>   - Tous ces champs se figent aussi tant qu'un brouillon d'échéance existe, car un brouillon ne se supprime pas dans Iris (voir e).
+> - **B** : ne compter que les échéances facturées non annulées, brouillons compris. C'est plus strict que « 12. A » pour un brouillon, et plus souple après un avoir total : le contrat redevient modifiable.
+> - Dans les deux cas, une ligne ne se clôt pas avant la fin de sa dernière période facturée non annulée.
+>   - **Cas de montant négatif, que vous avez demandé à voir** : une ligne mensuelle de 100,00 € HT, facturée pour juin le 01-06-2027 et close le 15-06-2027, vaudrait 50,00 € au prorata (15 jours sur 30), soit −50,00 €.
+>   - Sans avoir, Iris refuse de clore la ligne avant le 30-06-2027. L'avoir éventuel se cadre avec la résiliation (K-3).
+>   - Après l'avoir total de la facture de juin, la clôture au 15-06 est admise, et juin se refacture 50,00 €.
+> - « Non » (ni A ni B) : le contrat changerait malgré une facture émise, et le montant d'une période facturée changerait après coup.
+> - Sans réponse : A.
+>
+> **c) Annulation d'un contrat.**
+> - Recommandé : refusée tant qu'il a une échéance facturée non annulée. C'est la proposition : « annulé seulement sans facture vivante ». Un avoir total libère l'échéance, qui se refacture.
+> - « Non » : un contrat annulé garderait des factures non annulées, et ses brouillons ne pourraient plus être émis.
+> - Sans réponse : la recommandation.
+>
+> **d) Contrat terminé.**
+> - Recommandé : une échéance d'un contrat terminé se facture encore. La dernière période à terme échu se facture à son dernier jour, jour où le contrat peut déjà être clos. La clôture garde sa règle de date (4 « C »).
+> - « Non » : la dernière période à terme échu d'un contrat clos ne se facture plus ; il faut la facturer avant de clore.
+> - Sans réponse : la recommandation.
+>
+> **e) Brouillon qui ne peut plus être émis.**
+> Un brouillon daté avant une facture émise ensuite ne peut plus être numéroté. L'abandon d'un brouillon est déjà une question ouverte, pour le brouillon au temps passé (#352 : abandon, ou nouvelle date à son émission).
+> - **A (recommandée)** : les dates d'un brouillon d'échéance (date de la facture, échéance de paiement) se corrigent sur le brouillon. Rien ne change au cycle des pièces.
+> - **B** : abandon d'un brouillon d'échéance, jamais numéroté, avec un motif journalisé.
+>   - L'échéance est libérée.
+>   - Il faut un état nouveau dans le cycle des pièces, fixé par votre décision du 19-10-2026 (#221).
+>   - Avec B, un brouillon ne bloque plus rien durablement, et la part « brouillons » de b) devient inutile.
+> - A et B peuvent se cumuler. Votre réponse pourra valoir pour #352.
+> - « Non » (ni A ni B) : un brouillon dépassé par la numérotation bloquerait son échéance pour toujours.
+> - Sans réponse : A.
+>
+> **f) Facture d'échéance à 0,00 €** (prix saisi à 0).
+> Votre choix du 16-11-2026 (#529, « Ne bloque pas ») ne compte plus une facture émise à 0,00 € comme facture vivante.
+> - **A (recommandée)** : pour une échéance, elle compte : l'échéance est facturée une fois pour toutes. Comme une facture à 0,00 € ne s'annule pas, le contrat ne pourra plus être annulé.
+> - **B** : elle ne compte pas, comme votre choix du 16-11-2026. L'échéance redevient « à facturer », et peut recevoir une autre facture, à 0,00 € si rien n'a changé.
+> - Sans réponse : A.
+>
+> **K-1b Q7. Contrat de maintenance rattaché à un contrat récurrent.**
+> Une facture manuelle d'origine « Contrat de maintenance » reste possible sur ce contrat de maintenance, par exemple pour des travaux hors forfait.
+> - **A (recommandée)** : possible, avec un avertissement : « Ce contrat est facturé par les échéances du contrat récurrent. »
+> - **B** : refusée.
+>
+> Sans réponse : A.
+
+### Complément de Q3 de FE-1 (posé à Nelson le 06-12-2026)
+
+*Ajouté le 06-12-2026, `main` à `bf71e95`.* Texte de Claude Code, posé à Nelson dans la session de travail le 06-12-2026 à 01:47:46 UTC, mot pour mot ci-dessous : complément de la question Q3 de FE-1, issu des audits de #798 (sous-question et variantes versées à la passation par la PR documentaire qui suit #798). Ce sont des questions de Claude Code, et non des paroles de Nelson. Le message à Nelson du 06-12-2026 (01:12:05 UTC) le disait à tort « envoyé hier soir » : le journal de la session ne montrait aucun message qui le lui ait porté (C1 du contrôle de la PR documentaire qui suit #799). Le message de 01:47:46 UTC le lui pose, avec cette rectification. **Aucune réponse n'a été donnée** à la date de cette section ; aucune n'est présumée. La passation en tient la liste (section 3, bloc « FE-1 : questions Q1 à Q5 », sous Q3).
+
+> **Q3, sous-question : pour quelle année compte une pièce ?**
+> - **A (recommandée, déjà livrée)** : pour l'année de son numéro. Une facture datée de décembre mais émise en janvier compte pour l'année qui se termine.
+> - **B** : pour son jour d'émission.
+> - Sans réponse : A.
+>
+> **Q3, extension aux avoirs** (ne compte que si vous répondez A à Q3). Les audits ont relevé trois cas où une même année peut aujourd'hui porter deux préfixes :
+> 1. le super administrateur change trois fois de suite le fuseau et le préfixe le 31 décembre ;
+> 2. un nouveau préfixe de facture est identique à l'ancien préfixe d'avoir, et la facture est refusée en boucle ;
+> 3. le cas 1 appliqué à un avoir.
+>
+> La réponse A ferme les cas 1 et 2. Le cas 3 n'est fermé que si la règle s'applique aussi aux avoirs.
+> - **A (recommandée)** : la règle A vaut pour les factures et pour les avoirs.
+> - **B** : elle ne vaut que pour les factures.
+> - Sans réponse : B. Les trois cas restent possibles tant que Q3 n'a pas de réponse.
+
+## Questions posées à Nelson le 06-12-2026 (FE-2)
+
+*Rédigé le 06-12-2026, `main` à `bf71e95`.* Texte de Claude Code, tel que posé à Nelson dans la session de travail le 06-12-2026 à 01:47:46 UTC : rédaction légèrement revue du texte de référence du cadrage v2, sans changement d'option ni de sens. Seul écart avec le message : la citation de Nelson sous Q6 y avait perdu l'apostrophe typographique de l'original (« l’autoliquidation »), rétablie ici. Une première forme condensée, envoyée à 01:12:05 UTC, en différait sur le fond en six endroits : Q4 A (sans « L'écran Société garde sa restriction »), Q5 A (sans « réglée par l'administration »), Q10 A et B (sans l'ajout d'un champ « indemnité forfaitaire » aux mentions, ni « la version publiée ne change pas »), Q12 B (sans la TVA du client ni l'unité), Q13 (sans l'effet sur ce que lisent les clés d'intégration et, pour A, sans l'impression du nom du pays tiré de la liste) et les points tranchés (trois puces sous « Choisi par défaut, à confirmer », sans la copie structurée du code, sans le journal en session de #801 et sans la correction de la date sur le brouillon). Le message de 01:47:46 UTC dit à Nelson que le texte complet remplace la forme condensée, et qu'une réponse déjà donnée sur celle-ci sera lue sur ce qu'il avait sous les yeux (lecture retenue, choix par défaut, à confirmer). Elles suivent le cadrage de FE-2 demandé par l'[ordre de travail du 05-12-2026](#ordre-de-travail-et-règle-des-montants-de-nelson-du-05-12-2026-135113-utc) (message de Nelson, cité mot pour mot dans cette section : « Ne reviens pas aux issues ouvertes faute de réponse de ma part. Si ces lots sont finis ou bloqués, cadre FE-2 et envoie-moi la liste des questions qui le bloquent. ») : ce sont des questions de Claude Code, et non des paroles de Nelson. **Aucune réponse n'a été donnée** à la date de cette section ; aucune n'est présumée. La passation en tient la liste, avec l'option recommandée et le comportement sans réponse (section 3, bloc « FE-2 : questions Q1 à Q13 »), et les trois points tranchés sans solliciter Nelson (le deuxième, #801, en deux voies) en section 4, « choix par défaut, à confirmer ».
+
+Cadrage FE-2 (v2), rédigé le 06-12-2026 en lecture seule du dépôt, contrôlé par le `controleur-coherence` (verdict : « à reprendre » ; les patchs ont été appliqués avant l'envoi). **Statut : prévu**, rien de FE-2 n'est implémenté. **Découpage proposé, à confirmer** : quatre sous-lots en série, parce que tous touchent le domaine des factures et les montants d'un même document : **FE-2a** (copies figées des identités, pays codés, option pour les débits ; société : code pays BT-40 ; copies du client à l'émission ; option pour les débits copiée à l'émission ; #801 ; commentaires de #804), **FE-2b** (lignes : unité, catégorie et motif de TVA, ventilation), **FE-2c** (en-tête : catégorie d'opération, notes, date ou période, référence d'achat, adresse de livraison), **FE-2d** (modèle canonique et contrôle avant le numéro). Ordre recommandé du cadrage : fusion de FE-1c, K-1b (après la fusion de #790), découpage de `Factures.tsx` sans changement de comportement avant FE-2b, puis FE-2a à FE-2d. Statut visé de chaque sous-lot : implémenté, non validé pour mise en service. Les autres choix du cadrage v2 (section 4 du cadrage) seront repris par la PR de chaque sous-lot, avec la mention « choix par défaut, à confirmer ». Les questions du cabinet qui touchent FE-2 (Q-04, Q-05, Q-06, Q-14, Q-19, Q-22, Q-23 et Q-24 ; section 3.2 du cadrage) ne bloquent pas le code si Q3 reçoit la réponse A, les paramètres étant livrés vides ; elles bloquent la mise en service et restent à porter par Nelson.
+
+> Treize questions sur FE-2 (données de la facture et modèle canonique). Une question sans réponse ne bloque que ce qu'elle touche : le code livre alors l'option marquée « sans réponse ». Les paramètres qui dépendent du cabinet sont livrés vides, et aucune valeur fiscale n'est inventée.
+>
+> **Portée et calendrier**
+>
+> **Q1. Quand les nouveaux contrôles refusent-ils l'émission ?**
+> La fiche FE-2 dit ce qui est contrôlé : « une ligne à 0 % sans catégorie » est « refusée avant le numéro ». La même proposition dit quand, dans un choix par défaut à confirmer : « Données nouvelles exigées seulement à l'activation du connecteur : jusque-là, Iris se comporte comme aujourd'hui. » Votre cadrage du 19-11-2026 lie ce contrôle aux rejets : « Validation complète (données obligatoires et schematrons) avant l'attribution du numéro et le figement, pour éviter les rejets. » Il s'agit de confirmer ce moment. Le comportement après votre date d'obligation relève de la question N-14.
+> - **A (recommandée)** : les données se saisissent et se copient dès FE-2. Les manques sont signalés sur le brouillon et dans « Prêt à facturer ». Le refus avant le numéro n'agit que si un réglage de la société est activé (désactivé par défaut, journalisé) ; le connecteur (FE-4) l'activera. Point lié : une fois le réglage activé, l'avoir d'une facture émise avant l'activation n'est refusé que pour un manque qui lui est propre, pour que cette facture reste corrigeable.
+> - **B** : refus dès FE-2 pour toute facture. Il faudrait renseigner unités, cas de 0 %, notes et catégorie avant toute émission, alors que le cabinet n'a pas répondu.
+> - **C** : refus dès FE-2 pour les seules données sans question ouverte (copies d'identité, adresse structurée).
+>
+> Sans réponse : A.
+>
+> **Q2. Données obligatoires que la fiche ne nomme pas.**
+> La fiche cite l'exigence EX-19 sans nommer les données suivantes : le SIREN, l'adresse électronique et le code pays de la société, l'adresse électronique du client, la devise et le profil. Le code pays de la société est votre question Q5 de FE-1, toujours sans réponse.
+> - **A (recommandée)** : les inclure dans FE-2.
+> - **B** : s'en tenir à la lettre de la fiche ; ces données attendent un autre lot.
+>
+> Sans réponse : A.
+>
+> **Q3. Ordre de FE-2, et cabinet.**
+> Votre ordre du 05-12-2026 place K-1b après FE-1, et FE-2 réutilise des champs de K-1b. Pour K-1b, vous avez écrit : « Je ne veux plus attendre le cabinet pour coder, seulement pour mettre en service. »
+> - **A (recommandée)** : FE-2 se code après K-1b, sans attendre le cabinet, avec des paramètres vides. Si K-1b reste bloqué, la première partie de FE-2 (copies d'identité) passe avant.
+> - **B** : FE-2 attend K-1b dans tous les cas.
+> - **C** : FE-2 attend aussi les réponses du cabinet, comme le prévoit aujourd'hui le découpage de la proposition (FE-2 dépend de Q-05, Q-22 et Q-23).
+>
+> Sans réponse : B pour l'ordre. Pour le cabinet, je lis vos règles du 05-12-2026 comme permettant de coder avec des paramètres vides : « Une question sans réponse ne bloque que ce qu'elle touche : avance sur le reste. » et « En cas de doute, fais-en un paramètre sans valeur par défaut et note-le. » Corrigez-moi si vous préférez C.
+>
+> **Société et paiement**
+>
+> **Q4. L'IBAN sur la facture.**
+> Si la facture porte un bloc paiement, la norme exige le moyen de paiement, et l'IBAN pour un virement. Aujourd'hui, seule l'administration peut lire l'IBAN de la société. Sur la facture, il deviendrait lisible par quiconque la lit, clients compris.
+> - **A (recommandée)** : copier le moyen de paiement sur chaque facture émise, et pour un virement l'IBAN et le BIC. L'écran Société garde sa restriction.
+> - **B** : pas de bloc paiement dans FE-2.
+>
+> Sans réponse : B.
+>
+> **Lignes et TVA**
+>
+> **Q5. Codes d'unité.**
+> Chaque ligne doit porter une unité codée selon une liste officielle (UN/ECE Rec. 20). Vos unités sont libres, et la fiche interdit une table écrite dans le code. Le moyen de paiement pose le même problème.
+> - **A (recommandée)** : une correspondance « unité de la société → code », vide à l'installation, réglée par l'administration et journalisée. Le code se choisit dans la liste officielle.
+> - **B** : un code choisi sur chaque ligne de facture.
+> - **C** : une liste des unités tenue par la société, en avance sur le lot P3.
+>
+> Sans réponse : l'unité est copiée en texte, sans code, et le manque est signalé.
+>
+> **Q6. Cas de TVA à 0 %.**
+> Votre consigne : « Il faut les tva francaise que ce soit l’autoliquidation a 0%, 5,5%, ou 10% ou 20% ». Depuis le 29-10-2026, le taux de 0 % n'a ni catégorie, ni motif, ni mention. La norme exige une catégorie et souvent un motif, que le cabinet doit donner pour chaque cas (Q-22).
+> - **A (recommandée)** : une liste des « cas de 0 % » tenue par la société, vide à l'installation : libellé, catégorie, motif, mention. Chaque ligne à 0 % choisit un cas.
+> - **B** : catégorie et motif saisis sur chaque ligne à 0 %.
+> - **C** : catégorie et motif portés par la fiche du catalogue.
+>
+> Sans réponse : A, liste vide.
+>
+> **Q7. Deux catégories de TVA au même taux sur une facture.**
+> La TVA d'une facture est totalisée par taux. Trois contrôles de montants en dépendent : la cohérence en base, le plafond des avoirs et les écritures.
+> - **A** : totaliser par catégorie et par taux ; les trois contrôles changent.
+> - **B (recommandée)** : garder un total par taux et refuser deux catégories au même taux sur une même facture (on émet alors deux factures). Aucun contrôle de montant ne change.
+>
+> Sans réponse : B.
+>
+> **Q8. TVA recalculée et TTC de ligne.**
+> Question ouverte depuis #681 : avec la facturation électronique, faut-il imposer la TVA recalculée et comparer le TTC de chaque ligne ?
+> - **A (recommandée)** : non dans FE-2, qui ne change aucun montant. La question revient avec le format de fichier (FE-3), après le cabinet.
+> - **B** : oui, avec un contrôle ajouté en base dans FE-2.
+>
+> Sans réponse : A.
+>
+> **En-tête et mentions**
+>
+> **Q9. Catégorie d'opération : bien, service ou mixte.**
+> La liste de contrôle dit « par article ». La proposition la tire de la nature des lignes (prestation pour un service, article pour un bien), à valider par le cabinet (Q-05). Une catégorie par fiche du catalogue changerait le modèle de données.
+> - **A (recommandée)** : par la nature des lignes. Quand une facture mêle les deux, la catégorie se choisit sur le brouillon, sans valeur par défaut.
+> - **B** : par fiche du catalogue.
+> - **C** : saisie sur chaque facture.
+>
+> Sans réponse : A.
+>
+> **Q10. Notes obligatoires : indemnité forfaitaire, pénalités, escompte.**
+> La fiche les tire des mentions légales versionnées, « l'escompte devenant obligatoire », sans texte par défaut. Le texte reste à fixer avec le cabinet (Q-23).
+> - **A (recommandée)** : ajouter un champ « indemnité forfaitaire » aux mentions. Dès FE-2, les trois textes sont exigés pour créer une nouvelle version ; la version publiée ne change pas.
+> - **B** : comme A, mais les textes ne sont exigés que lorsque le contrôle de Q1 est activé.
+> - **C** : trois champs nouveaux réservés à la facturation électronique, distincts des textes imprimés.
+>
+> Sans réponse : B (rien ne change tant que le contrôle n'est pas activé).
+>
+> **Q11. Adresse de livraison.**
+> Elle est obligatoire au 01-09-2027 si elle diffère de l'adresse de facturation, mais « pas à transmettre pour les prestations de service ». Le cabinet doit dire si le site d'une intervention compte (Q-24).
+> - **A (recommandée)** : copier le site de l'intervention ou du contrat quand ce n'est pas le site de facturation ; rien pour un chantier (adresse en texte libre) ni hors affaire.
+> - **B** : comme A, avec en plus une saisie sur le brouillon pour un chantier ou hors affaire.
+> - **C** : rien avant la réponse du cabinet.
+>
+> Sans réponse : A.
+>
+> **Q12. Ce qui s'imprime avant le lot du PDF (FE-3).**
+> Selon une source non vérifiée (Q-04), quatre mentions nouvelles seraient dues depuis le 01-09-2026 : SIREN du client, catégorie d'opération, option pour les débits, adresse de livraison.
+> - **A (recommandée)** : FE-2 ne change pas le PDF, sauf la période et la date de prestation de K-1b, étendues à toute facture.
+> - **B** : FE-2 imprime aussi les quatre mentions, la TVA du client et l'unité.
+>
+> Sans réponse : A.
+>
+> **Modèle de données**
+>
+> **Q13. Le pays en texte des sites et de la société.**
+> FE-1c a ajouté un code pays aux sites et garde à côté le pays en texte, déduit du code ; la société n'a qu'un pays en texte. Retirer ces textes change la base et ce que lisent les clés d'intégration.
+> - **A (recommandée)** : les retirer. Le code pays devient la seule source, et les documents impriment le nom du pays tiré de la liste.
+> - **B** : les garder, déduits du code.
+>
+> Sans réponse : B.
+>
+> **Points tranchés sans vous solliciter (choix par défaut, à confirmer)** :
+> - l'adresse imprimée omet toujours « France », mais la copie structurée porte toujours le code ;
+> - une clé d'intégration ne peut plus changer le pays du site de facturation d'un client, et en session ce changement est journalisé (#801) ;
+> - la date ou la période se préremplit depuis l'intervention, le chantier ou l'échéance, et se corrige sur le brouillon.
+
+## Réponses de Nelson du 06-12-2026 (07:31:16 UTC)
+
+*Rédigé le 06-12-2026, `main` à `01325bc` (après la fusion de #805).* Nelson répond, dans la session de travail, aux questions en attente (le dernier message de Claude Code, à 02:01:16 UTC après la fusion de #805, rappelait celles de #790, de K-1b et de FE-1, et les treize questions de FE-2, posées à 01:47:46 UTC : [texte](#questions-posées-à-nelson-le-06-12-2026-fe-2)), confirme les points tranchés, et demande que la validation comptable soit rendue par un cabinet d'expert comptable ou par un agent spécialisé. Cette section consigne le message, sa lecture, ses conséquences, l'agent créé pour y répondre, la question QC1 que Claude Code a posée ensuite, et la réponse de Nelson (07:45:59 UTC). **Aucun code ni aucun montant ne change ; rien n'est encore validé par l'agent (aucun avis rendu à ce jour) ; aucune validation pour mise en service n'est donnée.**
+
+- **Message de Nelson du 06-12-2026 à 07:31:16 UTC, mot pour mot** (message de la session de travail ; horodatage du journal de la session : `2026-12-06T07:31:16.563Z` ; fautes et espaces comprises, cités tels quels) :
+
+```text
+Pour les reponses aux questions, les voici.
+Q1 : A
+Q2 : A
+Q3 : A
+Q4 : A
+Q5 :  A
+Q6 : A
+Q7 : B
+Q8 : A
+Q9 : A
+Q10 : A
+Q11 : A
+Q12 : A
+Q13 : A
+Pour les points tranché:
+Ok
+De facon general pour les validation comptable, agit comme un cabinet d'expert comptable ou creer un agent specialisé expert comptable pour cela, il s'occupera de la validation de cabinet comptable, il se basera pa rapport au droit francais.
+```
+
+- **Lecture retenue des réponses Q1 à Q13 (choix par défaut, à confirmer par Nelson).** Ce sont les réponses aux **treize questions de FE-2**, posées à 01:47:46 UTC ([texte](#questions-posées-à-nelson-le-06-12-2026-fe-2)), parce que le message en donne treize, que seules les questions de FE-2 sont au nombre de treize (le dernier message de Claude Code, à 02:01:16 UTC, rappelait aussi les questions Q2 à Q4 et Q6 à Q9 de #790, les questions K-1b Q1 à K-1b Q7, les questions Q1 à Q5 de FE-1 et le complément de Q3 ; le texte complet de 01:47:46 UTC numérotait Q1 à Q13 les questions de FE-2, après le complément de Q3 de FE-1, intitulé « Q3, sous-question » et « Q3, extension aux avoirs »), et que « Q7 : B » est l'option recommandée de Q7 de FE-2 (A pour Q1 à Q6 et Q8 à Q13 : l'option recommandée aussi). « Q3 : A » est donc lu comme la réponse à Q3 de FE-2, et non au complément de Q3 de FE-1. Claude Code a annoncé cette lecture à Nelson à 07:39:10 UTC, avec la première forme de QC1 (ci-dessous) ; Nelson ne l'a ni confirmée ni contredite. **Toutes les réponses sont l'option recommandée.** Ce que chaque option décide, avec le texte de l'option tel que posé :
+  - **Q1 A** : « les données se saisissent et se copient dès FE-2. Les manques sont signalés sur le brouillon et dans « Prêt à facturer ». Le refus avant le numéro n'agit que si un réglage de la société est activé (désactivé par défaut, journalisé) ; le connecteur (FE-4) l'activera. » Point lié, tel que posé : une fois le réglage activé, l'avoir d'une facture émise avant l'activation n'est refusé que pour un manque qui lui est propre, pour que cette facture reste corrigeable.
+  - **Q2 A** : « les inclure dans FE-2 » : le SIREN, l'adresse électronique et le code pays de la société, l'adresse électronique du client, la devise et le profil.
+  - **Q3 A** : « FE-2 se code après K-1b, sans attendre le cabinet, avec des paramètres vides. Si K-1b reste bloqué, la première partie de FE-2 (copies d'identité) passe avant. »
+  - **Q4 A** : « copier le moyen de paiement sur chaque facture émise, et pour un virement l'IBAN et le BIC. L'écran Société garde sa restriction. » (Tel que posé : « Sur la facture, il deviendrait lisible par quiconque la lit, clients compris. »)
+  - **Q5 A** : « une correspondance « unité de la société → code », vide à l'installation, réglée par l'administration et journalisée. Le code se choisit dans la liste officielle. »
+  - **Q6 A** : « une liste des « cas de 0 % » tenue par la société, vide à l'installation : libellé, catégorie, motif, mention. Chaque ligne à 0 % choisit un cas. »
+  - **Q7 B** : « garder un total par taux et refuser deux catégories au même taux sur une même facture (on émet alors deux factures). Aucun contrôle de montant ne change. » (Q7 touche les montants : le choix ne change aucun contrôle de montant ; il ne vaut pas validation comptable.)
+  - **Q8 A** : « non dans FE-2, qui ne change aucun montant. La question revient avec le format de fichier (FE-3), après le cabinet. »
+  - **Q9 A** : « par la nature des lignes. Quand une facture mêle les deux, la catégorie se choisit sur le brouillon, sans valeur par défaut. »
+  - **Q10 A** : « ajouter un champ « indemnité forfaitaire » aux mentions. Dès FE-2, les trois textes sont exigés pour créer une nouvelle version ; la version publiée ne change pas. »
+  - **Q11 A** : « copier le site de l'intervention ou du contrat quand ce n'est pas le site de facturation ; rien pour un chantier (adresse en texte libre) ni hors affaire. »
+  - **Q12 A** : « FE-2 ne change pas le PDF, sauf la période et la date de prestation de K-1b, étendues à toute facture. »
+  - **Q13 A** : « les retirer. Le code pays devient la seule source, et les documents impriment le nom du pays tiré de la liste. »
+
+  Les questions **Q1 à Q5 de FE-1** ([texte](#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b)) et le **complément de Q3 de FE-1** ([texte](#complément-de-q3-de-fe-1-posé-à-nelson-le-06-12-2026)) restent **sans réponse** ; aucune n'est présumée. Sur **Q5 de FE-1** (code pays de la société, BT-40 ; options : A, l'ajouter à FE-1 ; B, le confier à FE-2 ; sans réponse : B) : Q2 A de FE-2 inclut le code pays de la société dans FE-2. C'est tout ce que Q2 A en tranche : Q5 reste sans réponse, et ni A ni B n'est présumé.
+
+- **Points tranchés : confirmés par Nelson le 06-12-2026.** « Pour les points tranché: », puis, à la ligne, « Ok » : les trois points tranchés de FE-2, rangés sous « Points tranchés sans vous solliciter (choix par défaut, à confirmer) » (adresse imprimée sans « France » et copie structurée avec le code ; clé d'intégration qui ne change plus le pays du site de facturation d'un client et journal en session, #801 ; date ou période préremplie depuis l'intervention, le chantier ou l'échéance et corrigée sur le brouillon), quittent « choix par défaut, à confirmer » (passation, section 4, bloc « FE-2 : points tranchés »).
+
+- **Conséquences.**
+  - **Q3 A : FE-2 se code après K-1b, sans attendre le cabinet ; si K-1b reste bloqué, la première partie de FE-2 passe avant.** Or K-1b attend #790, qui attend la validation de Nelson (tableau d'exemples chiffrés, questions Q2 à Q4 et Q6 à Q9 du 05-12-2026). **Lecture retenue (choix par défaut, à confirmer par Nelson) : FE-2a (copies d'identité) passe avant K-1b.** Le découpage FE-2a à FE-2d reste **proposé, à confirmer** : aucune réponse ne le tranche. Prochaine action : FE-2a.
+  - **Q13 A : FE-2 retirera `ClientSite.pays` et le pays en texte de la société.** Le choix 12 de #799 (« le sort de `pays` revient à Q13 de FE-2 ») et la ligne « Code pays des sites » de la passation (« FE-2 ne le retire qu'avec la réponse A à Q13 de FE-2 ») sont mis à jour : le `pays` d'un site, dérivé de `codePays`, est retiré par FE-2.
+  - **Statut** : FE-2 reste **prévu**, rien n'en est implémenté ; les questions du cabinet qui touchent FE-2 (Q-04, Q-05, Q-06, Q-14, Q-19, Q-22, Q-23 et Q-24) ne bloquent pas le code (Q3 A, paramètres livrés vides) ; elles bloquent la mise en service, et vont désormais à l'agent `expert-comptable` (ci-dessous).
+
+- **Décision de Nelson sur la validation comptable.** Dernier paragraphe du même message, mot pour mot : « De facon general pour les validation comptable, agit comme un cabinet d'expert comptable ou creer un agent specialisé expert comptable pour cela, il s'occupera de la validation de cabinet comptable, il se basera pa rapport au droit francais. » Claude Code a retenu la seconde voie, qui contient la première : l'agent `expert-comptable` tient le rôle du cabinet (choix de mise en œuvre, à confirmer par Nelson). Ses choix de mise en œuvre sont écrits dans la section « Validation comptable (décision de Nelson du 06-12-2026) » de [CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026) ; en résumé :
+  - l'agent `expert-comptable` ([`.claude/agents/expert-comptable.md`](../.claude/agents/expert-comptable.md)) est créé par la PR documentaire qui consigne cette section ; il rend la validation comptable des montants, de la TVA, des mentions et des documents légaux, et répond aux questions destinées au cabinet (QK-01, questions du cabinet de la facturation électronique, conservation du journal), en droit français, sources citées ;
+  - son avis **ne conditionne pas la fusion** ; un point « non conforme » est une réserve qui bloque la mise en service et est porté sans délai à Nelson ;
+  - **Nelson ne valide plus lui-même les montants d'un lot** (réponse QC1 : A, ci-dessous) ; le tableau d'exemples chiffrés de #790 reste à sa validation ; premiers avis à demander à l'agent : QK-01, questions du cabinet de la facturation électronique, avis d'appui sur le tableau de #790.
+  - **Limites de l'agent.** Il n'est pas un expert-comptable inscrit à l'Ordre : son avis n'engage aucune responsabilité professionnelle. Il dit, pour chaque source, s'il l'a lue (« lu le JJ-MM-AAAA » avec l'adresse, ou « non relu ») ; une règle citée de mémoire seulement laisse le point « à vérifier ». Un lot porte « avis favorable de l'`expert-comptable` du JJ-MM-AAAA », « sous réserves » ou « défavorable » (statuts exacts : [CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026)), distincts de « validé pour mise en service » : **aucun lot n'a reçu d'avis à ce jour**.
+
+- **Question QC1, posée à Nelson le 06-12-2026 à 07:39:10 UTC, puis rappelée à 07:44:42 UTC.** Claude Code l'a posée une première fois à 07:39:10 UTC, sans l'étiquette « QC1 », dans un bref message de suivi que le journal de la session garde comme bloc de narration, et non comme bloc de réponse (ligne 50440, `2026-12-06T07:39:10.492Z`) ; texte de Claude Code, mot pour mot : « Une question avant que je consigne votre décision, Nelson : l'avis favorable de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot (option A, recommandée) ou chaque lot doit-il être validé à votre niveau (option B, la lecture la plus restrictive si vous ne répondez pas) ? Je considère que vos réponses Q1 à Q13 concernent FE-2, et que les questions Q1 à Q5 de FE-1 restent sans réponse, sauf si vous écrivez « FE-1 : recommandées ». » L'étiquette « QC1 » apparaît à 07:41:15 UTC (ligne 50513) : « QC1 attend votre réponse : sans réponse, vous continuez à valider vous-même les montants avant la mise en service. » À 07:44:37 UTC, Nelson a demandé un rappel (ci-dessous). Le texte cité ensuite est celui du rappel, auquel Nelson a répondu (journal : `2026-12-06T07:44:42.791Z`), avec la même question et les mêmes options (A recommandée, B, sans réponse : B) ; ce sont des textes de Claude Code, et non des paroles de Nelson :
+
+> **QC1 : l'avis de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot avant sa mise en service ?**
+>
+> Le contexte : vous avez décidé ce matin que l'agent tient désormais le rôle du cabinet comptable. Jusqu'ici, la mise en service d'un lot qui touche des montants exigeait deux validations, celle du cabinet et la vôtre, comme celle que vous avez donnée le 26-11-2026. La question est de savoir si la vôtre reste nécessaire.
+>
+> - **A (recommandée)** : oui, elle vous en dispense. Un avis favorable de l'agent vaut validation comptable. Vous décidez de la mise en production au vu de ses avis et de ses réserves.
+> - **B** : non. Vous validez vous-même chaque lot, au vu de l'avis de l'agent.
+> - **Sans réponse** : B. Vous continuez à valider les montants vous-même avant la mise en service.
+>
+> Dans les deux cas :
+> - vous seul décidez de la mise en production ;
+> - le tableau d'exemples chiffrés de #790 reste à votre validation, puisque vous avez demandé à le valider vous-même avant la fusion.
+>
+> Répondez simplement « QC1 : A » ou « QC1 : B ».
+
+- **Réponse de Nelson à QC1, 06-12-2026 à 07:45:59 UTC.** Avant de répondre, Nelson a demandé à 07:44:37 UTC (ligne 50517 du journal de la session, `2026-12-06T07:44:37.394Z`), mot pour mot : « Rappel moi ce qu'est la question QC1 stp ». Claude Code a rappelé la question à 07:44:42 UTC (texte cité ci-dessus), sans en changer les options. Réponse de Nelson (ligne 50532 du journal, `2026-12-06T07:45:59.335Z`), mot pour mot : « Reponse pour QC1 : A, oui il elle m'en dispense ». Lecture : l'option A, « oui, elle vous en dispense », telle que posée : « Un avis favorable de l'agent vaut validation comptable. Vous décidez de la mise en production au vu de ses avis et de ses réserves. » (« il elle » est cité tel quel.) Conséquences, écrites dans [CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026) :
+  - un avis favorable de l'`expert-comptable` vaut validation comptable ; Nelson ne valide plus lui-même les montants d'un lot ;
+  - Nelson décide de la mise en production au vu des avis et de leurs réserves ;
+  - le tableau d'exemples chiffrés de #790 reste à sa validation (sa demande expresse du 05-12-2026) ;
+  - statuts : « validé comptablement (avis de l'`expert-comptable` du JJ-MM-AAAA) » pour un avis favorable sans réserve ; un avis sous réserves ne vaut validation qu'une fois les réserves levées par un nouvel avis ; aucun ne vaut « validé pour mise en service » ;
+  - **aucun statut de lot existant ne change** : aucun lot n'a reçu d'avis à ce jour, et les validations comptables données par Nelson (dont celle du 26-11-2026) restent ce qu'elles sont.
+
+- **Environnement de la session** (fait, et non une décision). Le 06-12-2026, Claude Code a créé l'environnement cloud personnel « iris », que Nelson a approuvé ; il ouvre `www.legifrance.gouv.fr`, `bofip.impots.gouv.fr`, `www.impots.gouv.fr`, `www.economie.gouv.fr` et `fnfe-mpe.org`. **Constat du 06-12-2026 à 07:34 UTC** : le BOFiP (200), impots.gouv.fr (301) et fnfe-mpe.org (200) répondent ; Légifrance et economie.gouv.fr répondent 403 avec un défi anti-robot (`cf-mitigated: challenge`), que l'agent ne contourne pas : un texte lu seulement sur un site tiers est « non relu sur le texte officiel ».
+
+- **Passation et documents liés.** Passation : point de reprise (ligne « État », puce « Réponses de Nelson du 06-12-2026 », PR ouvertes, prochaine action, questions prioritaires 6, 7, 13 et 15 ; QC1, répondue, n'y figure pas), section 2 (paragraphe « Facturation électronique (A2) » : FE-2), section 3 (le bloc « FE-2 : questions Q1 à Q13 » devient la ligne « FE-2 : réponses de Nelson du 06-12-2026 » ; note sur Q5 de FE-1), section 4 (bloc « FE-2 : points tranchés » : confirmés ; choix 12 de #799 : décidé ; ligne « Code pays des sites » : retrait par FE-2) et section 5 (validation par le cabinet rendue par l'agent, sans validation propre de Nelson, réponse QC1 : A). `FACTURATION-ELECTRONIQUE-CIBLE.md` : suites datées du 06-12-2026 (fiche FE-2, tableau des lots, ordre et faisabilité, questions du cabinet). **N9 de l'issue [#806](https://github.com/OrizonLab/iris/issues/806)** (passation trop longue) : traitée pour le bloc « FE-2 : questions Q1 à Q13 » (réduit à une ligne, texte archivé ci-dessous) ; les autres blocs restent à alléger.
+
+### Archive des fragments remplacés de la passation (06-12-2026, réponses de 07:31:16 UTC)
+
+*Archivé le 06-12-2026.* Textes de `docs/ROADMAP-PASSATION.md` remplacés par la mise à jour qui consigne les réponses de Nelson du 06-12-2026 (07:31:16 UTC), copiés mot pour mot ; le texte en vigueur est celui de la passation. Deux listes distinctes : les fragments **remplacés** (ancien texte archivé ici), puis les **points d'insertion** (texte nouveau, qui n'en remplace aucun).
+
+#### Fragments remplacés
+
+- Point de reprise, ligne « État » (début), ancien texte :
+
+> - **État** : `main` au commit `bf71e95` (06-12-2026, fusion de [#799](https://github.com/OrizonLab/iris/pull/799), lot de code « FE-1c, identité fiscale des clients et des sites ») ; dernier commit de code : `bf71e95` (fusion de #799).
+
+- Point de reprise, ligne « État » (FE-2), ancien texte :
+
+> FE-2 est **cadré**, non codé, **prévu** (questions posées à Nelson le 06-12-2026, section 3).
+
+- Point de reprise, ligne « État » (PR ouverte de code), ancien texte :
+
+> seule PR de code ; vérifié par l'API de GitHub le 06-12-2026, après la fusion de #799, hors la PR documentaire de ce point de reprise.
+
+- Point de reprise, puce « PR ouvertes », ancien texte :
+
+> - **PR ouvertes** (vérifié par l'API de GitHub le 06-12-2026, après la fusion de #799) :
+
+- Prochaine action : K-1b attend #790, ancien texte :
+
+> **le code attend désormais la seule fusion de [#790](https://github.com/OrizonLab/iris/pull/790) (validation du tableau par Nelson)**
+
+- Prochaine action : code pays, ancien texte :
+
+> code pays de la société : Q5 sans réponse, va au cadrage de FE-2 ;
+
+- Prochaine action : FE-2, ancien texte :
+
+> **FE-2** (données de la facture et modèle canonique) est **cadré** le 06-12-2026, non codé, **prévu** : treize questions posées à Nelson le 06-12-2026, **sans réponse** (section 3, bloc « FE-2 : questions Q1 à Q13 »), le code de FE-2 s'ouvre après K-1b.
+
+- Prochaine action : (a) facturation électronique, ancien texte :
+
+> FE-2 (cadré, treize questions posées le 06-12-2026) à FE-12 sont **prévus**
+
+- Section 1 : facturation électronique, ancien texte :
+
+> FE-2 (cadré le 06-12-2026, treize questions posées à Nelson : section 3) à FE-12 sont **prévus**
+
+- Questions prioritaires, item 6, ancien texte :
+
+>   6. validation comptable **donnée par Nelson le 26-11-2026** pour tout ce qui était en attente ([historique](HISTORIQUE-DECISIONS.md#validation-comptable-du-26-11-2026) ; à demander pour les lots futurs de montants), puis feu vert
+
+- Questions prioritaires, item 7, ancien texte :
+
+> ; et la catégorie d'opération par fiche du catalogue, **posée à Nelson le 06-12-2026** (FE-2, Q9, section 3 ; modèle de données ;
+
+- Questions prioritaires, item 13, ancien texte :
+
+> plus le complément posé à Nelson le 06-12-2026 ; FE-1c livre Q1 : C et Q4 : la fiche à la lettre) ;
+
+- Questions prioritaires, item 15, ancien texte :
+
+>   15. FE-2, questions Q1 à Q13 (posées le 06-12-2026, **sans réponse** ; aucune réponse n'est présumée) : section 3, bloc « FE-2 : questions Q1 à Q13 ».
+
+- Bloc cité d'état (début), ancien texte :
+
+> > **État de `main` au commit `bf71e95` (06-12-2026), après la PR [#799](https://github.com/OrizonLab/iris/pull/799) (lot « FE-1c, identité fiscale des clients et des sites ») ; dernier commit de code : `bf71e95`.**
+
+- Bloc cité d'état (PR documentaires), ancien texte :
+
+> **#797** et **#803** (documentaires, `9334871`, `660b708`, `94b049f`, `23e4aac` et `e83da3a`)
+
+- Bloc cité d'état (FE-2), ancien texte :
+
+> FE-1a, FE-1b et FE-1c par #793, #798 et #799, non validés pour mise en service) ; FE-2 est **cadré**, non codé, **prévu**. Les états précédents
+
+- Bloc cité d'état (PR ouvertes), ancien texte :
+
+> (vérifié par l'API de GitHub le 06-12-2026, après la fusion de #799). Les PR #799
+
+- Section 2, paragraphe « Facturation électronique (A2) », ancien texte :
+
+> et treize questions posées à Nelson : section 3, bloc « FE-2 : questions Q1 à Q13 »)
+
+- Section 3, bloc « FE-2 : questions Q1 à Q13 », ancien texte :
+
+> - **FE-2 : questions Q1 à Q13** (données de la facture et modèle canonique ; posées à Nelson le 06-12-2026, d'abord sous une forme condensée (01:12:05 UTC), puis dans leur texte complet (01:47:46 UTC), qui la remplace ; **sans réponse** ; aucune réponse n'est présumée ; texte complet, avec les options : [historique](HISTORIQUE-DECISIONS.md#questions-posées-à-nelson-le-06-12-2026-fe-2), où sont relevés les écarts de la forme condensée (Q4 A, Q5 A, Q10, Q12 B, Q13, points tranchés) ; une question sans réponse ne bloque que ce qu'elle touche : le code livre alors l'option « sans réponse » ; les paramètres qui dépendent du cabinet sont livrés vides, aucune valeur fiscale n'est inventée) :
+>   - **Découpage proposé, à confirmer** (cadrage FE-2 v2 du 06-12-2026, contrôlé par le `controleur-coherence` : « à reprendre », corrections appliquées ; FE-2 reste **prévu**, rien n'en est implémenté) : quatre sous-lots **en série**, parce que tous touchent le domaine des factures et les montants d'un même document : **FE-2a** (copies figées des identités, pays codés, option pour les débits), **FE-2b** (lignes : unité, catégorie et motif de TVA, ventilation), **FE-2c** (en-tête : catégorie d'opération, notes, date ou période, référence d'achat, adresse de livraison), **FE-2d** (modèle canonique et contrôle avant le numéro). Ordre recommandé : K-1b (après la fusion de #790), puis le découpage de `Factures.tsx` sans changement de comportement (règle permanente 2), avant FE-2b, puis FE-2a à FE-2d ; si K-1b reste bloqué, FE-2a peut le précéder.
+>   - **Q1** (moment du refus de l'émission pour données manquantes) : option recommandée **A** (données saisies et copiées dès FE-2 ; manques signalés sur le brouillon et dans « Prêt à facturer » ; refus avant le numéro seulement quand un réglage de la société est activé, désactivé par défaut et journalisé, le connecteur FE-4 l'activant) ; B : refus dès FE-2 pour toute facture ; C : refus dès FE-2 pour les seules données sans question ouverte ; **sans réponse : A**.
+>   - **Q2** (données obligatoires que la fiche ne nomme pas : SIREN, adresse électronique et code pays de la société, adresse électronique du client, devise, profil) : option recommandée **A** (les inclure dans FE-2) ; B : la fiche à la lettre ; **sans réponse : A**.
+>   - **Q3** (ordre de FE-2, et cabinet) : option recommandée **A** (FE-2 après K-1b, sans attendre le cabinet, avec des paramètres vides ; si K-1b reste bloqué, la première partie de FE-2, les copies d'identité, passe avant) ; B : FE-2 attend K-1b dans tous les cas ; C : FE-2 attend aussi les réponses du cabinet ; **sans réponse : B** pour l'ordre ; pour le cabinet, paramètres vides (lecture par Claude Code des règles du 05-12-2026 de Nelson, à corriger par Nelson).
+>   - **Q4** (IBAN sur la facture) : option recommandée **A** (copier le moyen de paiement, et pour un virement l'IBAN et le BIC, sur chaque facture émise ; l'écran Société garde sa restriction : l'IBAN deviendrait lisible par qui lit la facture, clients compris) ; B : pas de bloc paiement dans FE-2 ; **sans réponse : B**.
+>   - **Q5** (codes d'unité) : option recommandée **A** (une correspondance « unité de la société → code », vide à l'installation, réglée par l'administration et journalisée) ; B : un code choisi sur chaque ligne ; C : une liste des unités tenue par la société, en avance sur le lot P3 ; **sans réponse** : l'unité est copiée en texte, sans code, et le manque est signalé.
+>   - **Q6** (cas de TVA à 0 %) : option recommandée **A** (une liste des « cas de 0 % » tenue par la société, vide à l'installation : libellé, catégorie, motif, mention) ; B : catégorie et motif saisis sur chaque ligne à 0 % ; C : portés par la fiche du catalogue ; **sans réponse : A**, liste vide.
+>   - **Q7** (deux catégories de TVA au même taux sur une facture ; touche les montants) : A : totaliser par catégorie et par taux (trois contrôles de montants changent) ; option recommandée **B** (garder un total par taux et refuser deux catégories au même taux sur une même facture, aucun contrôle de montant ne changeant) ; **sans réponse : B**.
+>   - **Q8** (TVA recalculée et TTC de ligne, question ouverte depuis #681) : option recommandée **A** (non dans FE-2, qui ne change aucun montant ; la question revient avec FE-3, après le cabinet) ; B : contrôle ajouté en base dans FE-2 ; **sans réponse : A**.
+>   - **Q9** (catégorie d'opération : bien, service ou mixte) : option recommandée **A** (par la nature des lignes ; si la facture mêle les deux, choix sur le brouillon, sans valeur par défaut) ; B : par fiche du catalogue (changerait le modèle de données) ; C : saisie sur chaque facture ; **sans réponse : A**.
+>   - **Q10** (notes obligatoires : indemnité forfaitaire, pénalités, escompte) : option recommandée **A** (champ « indemnité forfaitaire » ajouté aux mentions ; les trois textes exigés pour créer une version nouvelle, dès FE-2 ; la version publiée ne change pas) ; B : comme A, mais exigés seulement quand le contrôle de Q1 est activé ; C : trois champs nouveaux réservés à la facturation électronique ; **sans réponse : B**.
+>   - **Q11** (adresse de livraison) : option recommandée **A** (copier le site de l'intervention ou du contrat quand ce n'est pas le site de facturation ; rien pour un chantier ni hors affaire) ; B : comme A, plus une saisie sur le brouillon ; C : rien avant la réponse du cabinet ; **sans réponse : A**.
+>   - **Q12** (ce qui s'imprime avant le lot du PDF, FE-3) : option recommandée **A** (FE-2 ne change pas le PDF, sauf la période et la date de prestation de K-1b, étendues à toute facture) ; B : FE-2 imprime aussi quatre mentions, la TVA du client et l'unité ; **sans réponse : A**.
+>   - **Q13** (pays en texte des sites et de la société ; change la base et ce que lisent les clés d'intégration) : option recommandée **A** (les retirer ; le code pays est la seule source, les documents impriment le nom du pays tiré de la liste) ; B : les garder, déduits du code ; **sans réponse : B**.
+>   - Trois points tranchés sans solliciter Nelson (le deuxième, #801, en deux voies), **choix par défaut, à confirmer** : section 4, bloc « FE-2 : points tranchés sans solliciter Nelson (cadrage du 06-12-2026) ».
+
+- Section 4, ligne « Code pays des sites » (FE-1c), ancien texte :
+
+> FE-2 ne le retire qu'avec la réponse A à Q13 de FE-2 (sans réponse : B, gardé, déduit du code).
+
+- Section 4, choix 12 de #799, ancien texte :
+
+> le sort de `pays` revient à Q13 de FE-2 (sans réponse : B, gardé, déduit du code) : choix par défaut, à confirmer.
+
+- Section 4, bloc « FE-2 : points tranchés sans solliciter Nelson (cadrage du 06-12-2026 ; prévu, rien n'est implémenté) », ancien texte :
+
+> **FE-2 : points tranchés sans solliciter Nelson (cadrage du 06-12-2026 ; prévu, rien n'est implémenté)** ([historique](HISTORIQUE-DECISIONS.md#questions-posées-à-nelson-le-06-12-2026-fe-2) ; règle 5 de la méthode, micro-arbitrages de droits ou d'affichage) :
+> - **Choix par défaut, à confirmer** (les trois points que le texte complet des questions, posé à Nelson le 06-12-2026 à 01:47:46 UTC, range sous « Points tranchés sans vous solliciter (choix par défaut, à confirmer) » ; la forme condensée de 01:12:05 UTC les donnait, abrégés, sous « Choisi par défaut, à confirmer », sans la copie structurée du code, sans le journal en session de #801 et sans la correction de la date sur le brouillon ; le deuxième, #801, est détaillé ici en deux voies) :
+>   - **Pays dans l'adresse imprimée** : l'adresse imprimée omet toujours « France », mais la copie structurée porte toujours le code, `FR` compris : choix par défaut, à confirmer.
+>   - **#801, voie 1 (clé d'intégration)** : une clé d'intégration ne peut plus changer le pays du site de facturation d'un client : choix par défaut, à confirmer.
+>   - **#801, voie 2 (session)** : en session, ce changement (le pays du site de facturation d'un client) est journalisé : choix par défaut, à confirmer.
+>   - **Date ou période** : elle se préremplit depuis l'intervention, le chantier ou l'échéance, et se corrige sur le brouillon : choix par défaut, à confirmer.
+> - Ces points ne bloquent pas FE-2 ; les autres choix du cadrage v2 (section 4 du cadrage) sont repris par la PR de chaque sous-lot, avec la mention.
+
+- Section 5, conservation du journal, ancien texte :
+
+> - Durée de conservation du journal et minimum de purge : à faire trancher par le cabinet.
+
+#### Points d'insertion
+
+- Point de reprise : puce « Réponses de Nelson du 06-12-2026 », insérée avant la puce « PR ouvertes ».
+- Section 3, bloc « FE-1 : questions Q1 à Q5 » : note sur Q5, ajoutée à la fin de la ligne de Q5.
+- Section 5, « Préalables à la mise en service » : puce « Depuis le 06-12-2026, la validation du cabinet est rendue par l'agent `expert-comptable` », insérée avant la puce « Validation par le cabinet des montants… ».
+
 ## En-tête de la passation au 30-10-2026
 
 *Archivé le 31-10-2026.* La passation tenait en tête un résumé des états successifs de `main`, du commit `09be456` (nuit du 20 au 21-10-2026) au commit `e0ea015` (30-10-2026). Pour garder la passation courte, ce résumé est déplacé ici sans changement de texte (seuls ses renvois à l'historique pointent désormais dans ce fichier) ; la passation garde l'état courant.
@@ -12548,6 +13164,354 @@ Ajouts purs, non listés : puce « Ordre de travail de Nelson du 05-12-2026 (13:
 > lot « Intervention d'une affaire annulée », en cours) ; retrait automatique
 
 Ajouts purs, non listés : entrées « Intervention d'une affaire annulée (#784) » du point de reprise et de la section 1, bloc de la section 4 « Intervention d'une affaire annulée (#784) », puce « Questions nées de #784 » de la section 3, question prioritaire 12, liens vers cette archive.
+
+## En-tête de la passation au 05-12-2026 (commit `94b049f`)
+
+*Archivé le 05-12-2026.* La passation tenait en tête et en sections 3 et 4 l'état de `main` au commit `909db84` (puis `94b049f`, après #789), avant la fusion de #793 (`45998be`) : la PR documentaire qui suit cette fusion remplace les fragments ci-dessous (les renvois à l'historique y pointent désormais dans ce fichier). Le détail de #784, condensé en une ligne dans la passation, reste dans [son lot](#lot-du-05-12-2026-784) et dans le bloc de la section 4 « Intervention d'une affaire annulée (#784) ».
+
+- **Point de reprise, ligne « État » (début) (fragment remplacé)** :
+
+> - **État** : `main` au commit `909db84` (05-12-2026, fusion de [#784](https://github.com/OrizonLab/iris/pull/784), lot de code « Intervention d'une affaire annulée ») ; dernier commit de code : `909db84` (fusion de #784). **Cinq PR de code fusionnées le 05-12-2026 après #771**, toutes
+
+- **Point de reprise, ligne « État », montants (fragment remplacé)** :
+
+> le refus des saisies fige seulement le coût SAV d'une intervention d'une affaire annulée)
+
+- **Point de reprise, ligne « État », droits (fragment remplacé)** :
+
+> bloc « Intervention d'une affaire annulée (#784) ») ; **aucune validation comptable nouvelle**
+
+- **Point de reprise, ligne « État », PR ouverte de code (fragment remplacé)** :
+
+> **PR ouverte de code** : aucune (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #784 ; le lot 2 de l'ordre de travail, correctif des montants des contrats récurrents, est en cours sur la branche `fix/montants-contrats-recurrents`, PR pas encore ouverte), hors la PR documentaire de ce point de reprise. Les états précédents (écrits aux commits `909db84`, `d37c670` puis `afdbcdf`) sont archivés : [historique, `909db84`]
+
+- **Point de reprise, ligne « État », facturation électronique (fragment remplacé)** :
+
+> la facturation électronique reste **prévue**. **Suivis ouverts**
+
+- **Point de reprise, ligne « État », suivis ouverts (fragment remplacé)** :
+
+> [#786](https://github.com/OrizonLab/iris/issues/786) et [#788](https://github.com/OrizonLab/iris/issues/788) (#784) ; fermées par les fusions du 05-12-2026
+
+- **Point de reprise, « PR ouvertes » (fragment remplacé)** :
+
+> - **PR ouvertes** (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #784) : **aucune PR de code** (le lot 2 de l'ordre de travail du 05-12-2026, correctif des montants des contrats récurrents, est en cours sur la branche `fix/montants-contrats-recurrents`, PR pas encore ouverte) ; hors la PR documentaire
+
+- **Point de reprise, liste des derniers lots (#784 condensé, #793 ajouté) (fragment remplacé)** :
+
+>   - **#784** (lot « Intervention d'une affaire annulée », `909db84`, tête `dd18d17`, 05-12-2026, [historique](#lot-du-05-12-2026-784)) : **implémenté**, non validé pour mise en service ; **droits et journal SAV (règle 2), aucun montant calculé** (le refus des saisies fige le coût SAV), aucune migration, aucune variable d'environnement ; réponse 4 de Nelson du 05-12-2026 et précisions de 09:20:36 UTC (lectures retenues, à corriger par Nelson si besoin) : pour une intervention dont l'affaire est annulée, les passages à « planifiée », « en cours » et « terminée », la remise « à planifier », le compte rendu, la signature, les heures, le matériel, la marque « à suivre » et l'envoi sont refusés (409) ; l'annulation de l'intervention reste permise ; la projection au planning porte la pastille « Affaire annulée » et se supprime (journal SAV, statut inchangé) ; **choix par défaut, à confirmer** et **deux questions ouvertes pour Nelson** (planning public ; [#786](https://github.com/OrizonLab/iris/issues/786)) : section 4, bloc « Intervention d'une affaire annulée (#784) » et section 3 ; suivis : [#786](https://github.com/OrizonLab/iris/issues/786) et [#788](https://github.com/OrizonLab/iris/issues/788) (`suivi-audit`) ; point 1 de [#770](https://github.com/OrizonLab/iris/issues/770) fait.
+
+- **Point de reprise, ordre de travail du 05-12-2026, lot 3 (fragment remplacé)** :
+
+> sans ajout ; sous-lots permis) ; 4. **K-1b**
+
+- **Point de reprise, ordre de travail du 05-12-2026, statut (fragment remplacé)** :
+
+> la règle des montants, FE-1 et K-1b ne changent **encore aucun code sur `main`** (le lot 1 est #784, fusionné ; le correctif du lot 2 est en cours sur une branche, sans PR)
+
+- **Point de reprise, prochaine action (fragment remplacé)** :
+
+> ; puis 3. FE-1 ; 4. K-1b.
+
+- **Pointeur de la branche du lot 2 (PR ouverte) (fragment remplacé)** :
+
+> sur la branche `fix/montants-contrats-recurrents`, PR pas encore ouverte
+
+- **En-tête « État de main », début (fragment remplacé)** :
+
+> > **État de `main` au commit `909db84` (05-12-2026), après la PR [#784](https://github.com/OrizonLab/iris/pull/784) (lot « Intervention d'une affaire annulée ») ; dernier commit de code : `909db84`.** Depuis le commit `afdbcdf` (05-12-2026, fusion de #771) : **#774** et **#781** (documentaires, `74367a4` et `561f147`), **#783** et **#785** (documentaires, `9334871` et `660b708`) ;
+
+- **En-tête « État de main », liste des lots (fragment remplacé)** :
+
+>  et **#784, lot « Intervention d'une affaire annulée »** (`909db84`, [historique](#lot-du-05-12-2026-784)), tous **implémentés**
+
+- **En-tête « État de main », statut (fragment remplacé)** :
+
+> #780 et #784 sont **implémentés**, non validés pour mise en service (le détail
+
+- **En-tête « État de main », aucun montant (fragment remplacé)** :
+
+> **#771, #772, #777, #780 et #784 ne changent aucun montant calculé
+
+- **En-tête « État de main », facturation électronique (fragment remplacé)** :
+
+> ; la facturation électronique reste **prévue**. Les états précédents (écrits aux commits `909db84`, `d37c670` puis `afdbcdf`) sont archivés : [`909db84`]
+
+- **En-tête « État de main », PR ouvertes (fragment remplacé)** :
+
+> > - Aucune PR de code ouverte, hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #784 ; le correctif des montants des contrats récurrents, lot 2 de l'ordre de travail du 05-12-2026, est en cours sur une branche, sans PR). Les PR #784
+
+- **Section 1, facturation électronique (fragment remplacé)** :
+
+> **Prévu : rien n'est implémenté.** La fusion valide
+
+- **Section 2, facturation électronique (fragment remplacé)** :
+
+> [section 13, n° 11](FACTURATION-ELECTRONIQUE-CIBLE.md#13-choix-par-défaut-de-cette-proposition-à-confirmer)).
+
+- **Section 3, QK-01 (fragment remplacé)** :
+
+> les autres ne bloquent pas K-1.
+
+- **Section 3, lecture du 23-10-2026 sur le SIRET de la société (fragment remplacé)** :
+
+> Reste ouverte la question « pour la société, un SIREN suffit-il à la place du SIRET ? », sans réponse explicite : le SIRET reste exigé, mais son format n'est pas contrôlé, si bien qu'un SIREN y est accepté.
+
+- **Section 4, refus typés de la société (fragment remplacé)** :
+
+> `PUT /api/company` les rend par préfixe ; toute autre erreur répond un message générique en 500, sans le détail de l'exception. Reste une liste fermée de gestionnaires connus qui lisent un texte : `PUT /api/company`, `clientApiError`, `equipementApiError` (test structurel).
+
+- **Section 4, intitulé « Rémunération et société : refus typés ou par préfixe » (fragment remplacé ; omis de cette archive par la PR documentaire qui suit #793, relevé par la vérification de #797, N9, versé ici)** :
+
+> Rémunération et société : refus typés ou par préfixe
+
+- **Point de reprise, prochaine action, « Restent en vigueur », (a) facturation électronique (fragment remplacé)** :
+
+> les lots FE-1 à FE-12 sont **prévus**
+
+Ajouts purs, non listés : puces « #793 » et « Prochaine action » du point de reprise (statut de FE-1a, état de K-1b), blocs de la section 3 « FE-1 : questions Q1 à Q5 » et « K-1b : questions K-1b Q1 à K-1b Q7 », questions prioritaires 13 et 14, bloc de la section 4 « Identité fiscale de la société (#793, FE-1a) ».
+
+## En-tête de la passation au 05-12-2026 (commit `45998be`)
+
+*Archivé le 05-12-2026.* La passation tenait en tête et en sections 1 à 3 l'état de `main` au commit `45998be`, après la fusion de #793 (FE-1a), avec FE-1b « en cours » et sans PR ouverte pour lui : la PR documentaire qui suit la fusion de #798 (`9c2356d`, FE-1b) remplace les fragments ci-dessous (les renvois à l'historique y pointent désormais dans ce fichier). Le détail de #793, condensé dans la passation, reste dans [son lot](#lot-du-05-12-2026-793) et dans le bloc de la section 4 « Identité fiscale de la société (#793, FE-1a) ».
+
+- **Point de reprise, ligne « État », début (fragment remplacé)** :
+
+> `main` au commit `45998be` (05-12-2026, fusion de [#793](https://github.com/OrizonLab/iris/pull/793), lot de code « FE-1a, identité fiscale de la société ») ; dernier commit de code : `45998be` (fusion de #793). **#793 (FE-1a) : implémenté, non validé pour mise en service** ([historique](#lot-du-05-12-2026-793) ; puce « #793 » de la liste ci-dessous).
+
+- **Point de reprise, ligne « État », facturation électronique (fragment remplacé)** :
+
+> la facturation électronique reste **prévue**, hors FE-1a (**implémenté** par #793, non validé pour mise en service ; FE-1b **en cours**).
+
+- **Point de reprise, ligne « État », PR ouvertes de code (fragment remplacé)** :
+
+> **PR ouverte de code** : [#790](https://github.com/OrizonLab/iris/pull/790) (lot 2 de l'ordre de travail, correctif des montants des contrats récurrents ; en attente de la validation du tableau d'exemples par Nelson) ; FE-1b est en cours, sans PR (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #793)
+
+- **Point de reprise, « PR ouvertes » (fragment remplacé)** :
+
+> après la fusion de #793) : **une PR de code**, [#790](https://github.com/OrizonLab/iris/pull/790) (le lot 2 de l'ordre de travail du 05-12-2026, correctif des montants des contrats récurrents, branche `fix/montants-contrats-recurrents` ; en attente de la validation du tableau d'exemples par Nelson avant sa fusion) ; FE-1b (préfixes et numérotation) est en cours, sans PR ; hors la PR documentaire
+
+- **Point de reprise, liste des derniers lots (#793 condensé, #798 ajouté) (fragment remplacé)** :
+
+>   - **#793** (lot « FE-1a, identité fiscale de la société », `45998be`, tête `115bc6b`, 05-12-2026, [historique](#lot-du-05-12-2026-793)) : **implémenté**, non validé pour mise en service ; **droits et données de la société (règle 2), aucun montant calculé** (l'émission d'une facture est inchangée), aucune variable d'environnement ; premier sous-lot de **FE-1** (lot 3 de l'ordre du 05-12-2026). **Livre** : neuf données facultatives de la société (SIREN, catégorie d'entreprise, date d'obligation d'émission électronique, option pour les débits, adresses de réception des statuts et des factures, IBAN, BIC, moyen de paiement attendu), saisies par le super administrateur dans la section « Identité fiscale » de l'écran Société, contrôlées (SIREN de 9 chiffres ; SIRET de la société de 14 chiffres, dont les 9 premiers sont le SIREN ; TVA au format d'un État membre), écrites au journal d'administration et signalées dans « Prêt à facturer » (contrôle non bloquant) ; IBAN et BIC lus par la seule administration. **Reste de FE-1** : **FE-1b** (préfixes et numérotation) **en cours** ; **FE-1c** (clients et sites) **prévu** ; **régime de TVA** de la société **prévu**, non créé, il attend Q2 ; **code pays de la société** (BT-40) : attend Q5 et, sans réponse, va au cadrage de FE-2. **Questions Q1 à Q5** : section 3 ; **choix par défaut, à confirmer** : section 4, bloc « Identité fiscale de la société (#793, FE-1a) » ; suivis : [#795](https://github.com/OrizonLab/iris/issues/795) et [#796](https://github.com/OrizonLab/iris/issues/796) (`suivi-audit`).
+
+- **Point de reprise, ordre de travail du 05-12-2026, lot 3 (fragment remplacé)** :
+
+> : **FE-1a fait par [#793](https://github.com/OrizonLab/iris/pull/793)** (`45998be`, **implémenté**, non validé pour mise en service), **FE-1b en cours**, FE-1c **prévu** (puce « Prochaine action ») ;
+
+- **Point de reprise, ordre de travail du 05-12-2026, statut (fragment remplacé)** :
+
+> le lot 3 a livré FE-1a par #793, fusionné ;
+
+- **Point de reprise, prochaine action, lot 3 (fragment remplacé)** :
+
+> **3. FE-1 est en cours** : **FE-1a implémenté par [#793](https://github.com/OrizonLab/iris/pull/793)** (`45998be`), non validé pour mise en service ; **FE-1b** (préfixes et numérotation) **en cours** ; FE-1c (clients et sites) **prévu** ; régime de TVA : **prévu**, attend Q2 ; code pays de la société : attend Q5 et, sans réponse, va à FE-2 ; questions Q1 à Q5 : section 3 ;
+
+- **Point de reprise, prochaine action, « Restent en vigueur », (a) facturation électronique (fragment remplacé)** :
+
+> FE-1a est **implémenté** par [#793](https://github.com/OrizonLab/iris/pull/793), non validé pour mise en service ; FE-1b est en cours ; FE-1c et FE-2 à FE-12 sont **prévus**
+
+- **En-tête « État de main », début (fragment remplacé)** :
+
+> > **État de `main` au commit `45998be` (05-12-2026), après la PR [#793](https://github.com/OrizonLab/iris/pull/793) (lot « FE-1a, identité fiscale de la société ») ; dernier commit de code : `45998be`.**
+
+- **En-tête « État de main », liste des lots (fragment remplacé)** :
+
+> et **#793, lot « FE-1a, identité fiscale de la société »** (`45998be`, [historique](#lot-du-05-12-2026-793)), tous **implémentés**
+
+- **En-tête « État de main », statut (fragment remplacé)** :
+
+> #780, #784 et #793 sont **implémentés**
+
+- **En-tête « État de main », aucun montant (fragment remplacé)** :
+
+> **#771, #772, #777, #780, #784 et #793 ne changent aucun montant calculé
+
+- **En-tête « État de main », facturation électronique (fragment remplacé)** :
+
+> la facturation électronique reste **prévue**, hors FE-1a (**implémenté** par #793, non validé pour mise en service ; FE-1b **en cours**).
+
+- **En-tête « État de main », PR ouvertes (fragment remplacé)** :
+
+> > - Une PR de code ouverte, [#790](https://github.com/OrizonLab/iris/pull/790) (correctif des montants des contrats récurrents, lot 2 de l'ordre de travail du 05-12-2026), hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #793 ; FE-1b est en cours, sans PR). Les PR #793 (lot « FE-1a, identité fiscale de la société », `45998be`), #789
+
+- **Section 1, facturation électronique (fragment remplacé)** :
+
+> **Prévu, hors FE-1a** : FE-1a (identité fiscale de la société) est **implémenté** par [#793](https://github.com/OrizonLab/iris/pull/793), non validé pour mise en service ([historique](#lot-du-05-12-2026-793)) ; FE-1b est en cours, FE-1c et FE-2 à FE-12 sont **prévus**.
+
+- **Section 2, facturation électronique (fragment remplacé)** :
+
+> ; FE-1b (préfixes et numérotation) est en cours, FE-1c (clients et sites) et FE-2 à FE-12 sont **prévus**.
+
+- **Section 3, lecture du 23-10-2026 sur le SIRET de la société, suite de la phrase (fragment remplacé par la PR qui suit #798)** :
+
+> La lecture du 23-10-2026 (« le SIRET reste exigé, mais son format n'est pas contrôlé, si bien qu'un SIREN y est accepté ») est **caduque pour la société** ; elle reste telle quelle dans l'[historique](#décisions-du-23-10-2026).
+
+Ajouts purs, non listés : puce « #798 » du point de reprise, question prioritaire 13 (précision sur Q3), sous-question et variantes 1 à 3 sous Q3 (section 3), bloc de la section 4 « Préfixes de numérotation (#798, FE-1b) », mention de #797 et de #798 dans l'en-tête « État de `main` », mention de #800 parmi les suivis, ajout de #798 aux montants inchangés et aux droits, renvoi vers le présent état dans la liste des états archivés, précision « (FE-1c reste à fusionner) » dans la puce « Prochaine action ».
+
+## En-tête de la passation au 06-12-2026 (commit `9c2356d`)
+
+*Archivé le 06-12-2026.* La passation (telle que fusionnée par #803, `e83da3a`) tenait en tête et en sections 1 à 3 l'état de `main` au commit `9c2356d`, après la fusion de #798 (FE-1b), avec FE-1c « en cours » (PR #799 ouverte, en audit) et deux PR de code ouvertes : la PR documentaire qui suit la fusion de #799 (`bf71e95`, FE-1c) remplace les fragments ci-dessous (les renvois à l'historique y pointent désormais dans ce fichier). Le détail de #798, condensé dans la passation, reste dans [son lot](#lot-du-05-12-2026-798) et dans le bloc de la section 4 « Préfixes de numérotation (#798, FE-1b) ». Les fragments suivent l'ordre des remplacements ; chacun est cité mot pour mot.
+
+- **Point de reprise, ligne « État », début (fragment remplacé)** :
+
+> `main` au commit `9c2356d` (05-12-2026, fusion de [#798](https://github.com/OrizonLab/iris/pull/798), lot de code « FE-1b, préfixes et numérotation des factures et des avoirs ») ; dernier commit de code : `9c2356d` (fusion de #798). **#798 (FE-1b) : implémenté
+
+- **Point de reprise, ligne « État », montants (fragment remplacé)** :
+
+> #798 ne change aucun montant calculé et laisse inchangé le calcul du numéro à l'émission) ;
+
+- **Point de reprise, ligne « État », droits de #799 (fragment remplacé)** :
+
+> section 4, bloc « Préfixes de numérotation (#798, FE-1b) ») ; **aucune validation comptable nouvelle**
+
+- **Point de reprise, ligne « État », facturation électronique (fragment remplacé)** :
+
+> hors FE-1a et FE-1b (**implémentés** par #793 et #798, non validés pour mise en service ; FE-1c **en cours** : PR #799 ouverte, en audit). **Suivis ouverts**
+
+- **Point de reprise, ligne « État », suivis ouverts (fragment remplacé)** :
+
+> [#800](https://github.com/OrizonLab/iris/issues/800) (#798) ; fermées par les fusions du 05-12-2026
+
+- **Point de reprise, ligne « État », PR ouvertes de code (fragment remplacé)** :
+
+> **PR ouvertes de code** : [#790](https://github.com/OrizonLab/iris/pull/790) (lot 2 de l'ordre de travail, correctif des montants des contrats récurrents ; en attente de la validation du tableau d'exemples par Nelson) ; [#799](https://github.com/OrizonLab/iris/pull/799) (lot « FE-1c, identité fiscale des clients et des sites » ; en cours, en audit) ; vérifié par l'API de GitHub le 05-12-2026, après la fusion de #798, hors la PR documentaire de ce point de reprise.
+
+- **Point de reprise, ligne « État », états archivés (fragment remplacé)** :
+
+> Les états précédents (écrits aux commits `45998be`, `94b049f`, `909db84`, `d37c670` puis `afdbcdf`) sont archivés : [historique, `45998be`]
+
+- **Point de reprise, « PR ouvertes » (fragment remplacé)** :
+
+> (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #798) : **deux PR de code**, [#790](https://github.com/OrizonLab/iris/pull/790) (le lot 2 de l'ordre de travail du 05-12-2026, correctif des montants des contrats récurrents, branche `fix/montants-contrats-recurrents` ; en attente de la validation du tableau d'exemples par Nelson avant sa fusion) et [#799](https://github.com/OrizonLab/iris/pull/799) (FE-1c, identité fiscale des clients et des sites, branche `feat/fe-1c-identite-clients` ; en cours, en audit) ; hors la PR documentaire de ce point de reprise ;
+
+- **Point de reprise, « Derniers lots de code fusionnés » (fragment remplacé)** :
+
+> **Derniers lots de code fusionnés du 29-11-2026 au 05-12-2026**
+
+- **Point de reprise, liste des derniers lots (#798 condensé, #799 ajouté) (fragment remplacé)** :
+
+>   - **#798** (lot « FE-1b, préfixes et numérotation des factures et des avoirs », `9c2356d`, tête `3e29063`, 05-12-2026, [historique](#lot-du-05-12-2026-798)) : **implémenté**, non validé pour mise en service ; **droits et numérotation (règle 2), aucun montant calculé** (le calcul du numéro à l'émission est inchangé), aucune variable d'environnement ; deuxième sous-lot de **FE-1**. **Livre** : des préfixes de facture et d'avoir en `A-Z 0-9 -`, de 20 caractères au plus et différents l'un de l'autre, en base (migration `20261205210000_prefixes_numerotation`, sans reprise de données) comme par `PUT /api/company` (super administrateur seul, inchangé) ; le garde-fou de la décision 1 du [paramétrage cible](PARAMETRAGE-CIBLE.md#6-décisions-sur-les-questions-ouvertes-arbitrées-le-18-10-2026-par-délégation) : la valeur effective d'un préfixe ne change plus (409, rien n'est écrit) dès qu'une pièce de ce type est numérotée dans l'année civile en cours, au fuseau de la société ; l'écran Société. **Question Q3 sans réponse** : le code livre **B** ; une sous-question et trois variantes, relevées par les audits, restent ouvertes : section 3, bloc « FE-1 : questions Q1 à Q5 ». **Choix par défaut, à confirmer** : section 4, bloc « Préfixes de numérotation (#798, FE-1b) » ; suivi : [#800](https://github.com/OrizonLab/iris/issues/800) (`suivi-audit`). **Reste de FE-1** : **FE-1c** (clients et sites) **en cours** (PR [#799](https://github.com/OrizonLab/iris/pull/799) ouverte, en audit).
+
+- **Point de reprise, ordre de travail du 05-12-2026, lot 3 (fragment remplacé)** :
+
+> **FE-1c en cours** (PR [#799](https://github.com/OrizonLab/iris/pull/799) ouverte, en audit ; puce « Prochaine action »)
+
+- **Point de reprise, ordre de travail du 05-12-2026, statut (fragment remplacé)** :
+
+> le lot 3 a livré FE-1a par #793 et FE-1b par #798, fusionnés ;
+
+- **Point de reprise, prochaine action, lot 3 (fragment remplacé)** :
+
+> **3. FE-1 est en cours** : **FE-1a implémenté par [#793](https://github.com/OrizonLab/iris/pull/793)** (`45998be`) et **FE-1b implémenté par [#798](https://github.com/OrizonLab/iris/pull/798)** (`9c2356d`), non validés pour mise en service ; **FE-1c** (clients et sites) **en cours** : PR [#799](https://github.com/OrizonLab/iris/pull/799) ouverte, en audit ; régime de TVA : **prévu**, attend Q2 ; code pays de la société : attend Q5 et, sans réponse, va à FE-2 ; questions Q1 à Q5 : section 3 (**Q3 sans réponse** : le code livre B ; sous-question et trois variantes ouvertes) ;
+
+- **Point de reprise, prochaine action, K-1b et FE-2 (fragment remplacé)** :
+
+> **le code attend la fusion de [#790](https://github.com/OrizonLab/iris/pull/790) (validation du tableau par Nelson) et celle de FE-1 entier** (FE-1c reste à fusionner) ; le texte de QK-01 sera porté par la PR K-1b-0.
+
+- **Point de reprise, prochaine action, (a) facturation électronique (fragment remplacé)** :
+
+> FE-1a et FE-1b sont **implémentés** par [#793](https://github.com/OrizonLab/iris/pull/793) et [#798](https://github.com/OrizonLab/iris/pull/798), non validés pour mise en service ; FE-1c est **en cours** (PR #799) ; FE-2 à FE-12 sont **prévus**
+
+- **Point de reprise, question prioritaire 7, N-09 (fragment remplacé)** :
+
+> **reconfirmé par Nelson le 05-12-2026**, à appliquer par FE-1 (lot 3 de l'ordre du 05-12-2026), prévu ; le circuit
+
+- **Point de reprise, question prioritaire 7, catégorie d'opération (fragment remplacé)** :
+
+> et, au cadrage de FE-2, la catégorie d'opération par fiche du catalogue (modèle de données ;
+
+- **Point de reprise, question prioritaire 13 (fragment remplacé)** :
+
+> (Q3 : le code livre B depuis #798 ; une sous-question et trois variantes relevées par les audits y sont ajoutées) ;
+
+- **Point de reprise, question prioritaire 14 (fragment remplacé)** :
+
+> (posées le 05-12-2026, **sans réponse**) : section 3, bloc « K-1b : questions K-1b Q1 à K-1b Q7 ».
+
+- **En-tête « État de main », début (fragment remplacé)** :
+
+> **État de `main` au commit `9c2356d` (05-12-2026), après la PR [#798](https://github.com/OrizonLab/iris/pull/798) (lot « FE-1b, préfixes et numérotation des factures et des avoirs ») ; dernier commit de code : `9c2356d`.**
+
+- **En-tête « État de main », PR documentaires (fragment remplacé)** :
+
+> **#783**, **#785**, **#789** et **#797** (documentaires, `9334871`, `660b708`, `94b049f` et `23e4aac`)
+
+- **En-tête « État de main », liste des lots (fragment remplacé)** :
+
+>  et **#798, lot « FE-1b, préfixes et numérotation des factures et des avoirs »** (`9c2356d`, [historique](#lot-du-05-12-2026-798)), tous **implémentés**
+
+- **En-tête « État de main », statut (fragment remplacé)** :
+
+> #784, #793 et #798 sont **implémentés**
+
+- **En-tête « État de main », aucun montant (fragment remplacé)** :
+
+> **#771, #772, #777, #780, #784, #793 et #798 ne changent aucun montant calculé
+
+- **En-tête « État de main », facturation électronique (fragment remplacé)** :
+
+> hors FE-1a et FE-1b (**implémentés** par #793 et #798, non validés pour mise en service ; FE-1c **en cours** : PR #799 ouverte, en audit). Les états précédents (écrits aux commits `45998be`, `94b049f`, `909db84`, `d37c670` puis `afdbcdf`) sont archivés : [`45998be`]
+
+- **En-tête « État de main », PR ouvertes (fragment remplacé)** :
+
+> > - Deux PR de code ouvertes, [#790](https://github.com/OrizonLab/iris/pull/790) (correctif des montants des contrats récurrents, lot 2 de l'ordre de travail du 05-12-2026) et [#799](https://github.com/OrizonLab/iris/pull/799) (lot « FE-1c, identité fiscale des clients et des sites », en cours, en audit), hors la PR documentaire de cette passation (vérifié par l'API de GitHub le 05-12-2026, après la fusion de #798). Les PR #798
+
+- **Section 1, facturation électronique (fragment remplacé)** :
+
+> **Prévu, hors FE-1a et FE-1b** :
+
+- **Section 1, facturation électronique, FE-1c (fragment remplacé)** :
+
+> FE-1c (clients et sites) est **en cours** (PR [#799](https://github.com/OrizonLab/iris/pull/799) ouverte, en audit) ; FE-2 à FE-12 sont **prévus**. La fusion de #620
+
+- **Section 2, facturation électronique (A2) (fragment remplacé)** :
+
+> FE-1c (clients et sites) est **en cours** (PR [#799](https://github.com/OrizonLab/iris/pull/799) ouverte, en audit) ; FE-2 à FE-12 sont **prévus**.
+
+- **Section 3, FE-1 Q4 (fragment remplacé)** :
+
+> **sans réponse : C** (la fiche à la lettre ; état livré par FE-1a).
+
+- **Section 3, FE-1 Q5 (fragment remplacé)** :
+
+> **sans réponse : B** (BT-40 inscrit au cadrage de FE-2).
+
+- **Section 3, lot 6a-2 bis, signature (case) (fragment remplacé)** :
+
+> SIREN sauf case « pas de SIRET »)
+
+- **Section 3, bloc « Identité du client », phrase d'ouverture (fragment remplacé)** :
+
+> pour un client sans SIRET (particulier), son nom complet et son adresse. La règle de la société émettrice
+
+- **Section 3, bloc « Identité du client », puces de la case (fragment remplacé)** :
+
+> - La case « Pas de SIRET (particulier) » est une donnée de la fiche client (`Client.sansSiret`), décochée par défaut ; les clients existants restent décochés, sans reprise. Le nom complet d'un particulier se saisit dans le champ de la raison sociale, renommé « Nom complet » à l'écran quand la case est cochée.
+> - Un client « pas de SIRET » n'a pas de SIREN : cocher la case avec un SIREN dans la même requête, ou sur une fiche qui garde le sien, est refusé (400, « Un client sans SIRET ne peut pas avoir de SIREN : videz le SIREN ou décochez la case. »), de même qu'un SIREN saisi sur une fiche cochée ; la base le refuse aussi (contrainte `CHECK`). L'écran vide et désactive le SIREN quand on coche la case (option la plus restrictive). La case se modifie avec la fiche et sous les mêmes gardes que ses autres champs : en session, par l'administration et, depuis #512, l'assistante technique (`requireGestionClients`) ; par une clé d'intégration, avec le scope `clients:write` (`POST /api/v1/clients`, `PUT /api/v1/clients/:id`, hors `actif` depuis #780). Aucun droit nouveau.
+
+- **Section 3, bloc « Identité du client », puce « Facturation électronique » (fragment remplacé)** :
+
+> - **Facturation électronique** (**prévu**, rien n'est implémenté ni validé ; la proposition ne tranche rien) : le SIREN du client exigé mais ni copié ni imprimé, et la case « Pas de SIRET (particulier) » (lignes 6 et 7 de la [section 6](FACTURATION-ELECTRONIQUE-CIBLE.md#6-choix-existants-qui-posent-un-problème-réglementaire)) : la proposition y voit une mention obligatoire manquante et une case qui confond le particulier et le client sans SIREN ; corrections prévues par les lots FE-1 et FE-2 ; type de client en liste : question N-09. La règle du 23-10-2026 reste en vigueur.
+
+- **Section 1, journal des clients (point d'insertion, texte conservé)** :
+
+> choix par défaut, à confirmer : section 4, bloc « Journal des clients (#780) ».
+
+- **Section 3, journal des clients (fragment remplacé)** :
+
+> Les autres écritures des clients restent sans journal ([#513](https://github.com/OrizonLab/iris/issues/513)).
+
+- **Section 4, journal des clients (#780), lecture retenue (point d'insertion, texte conservé)** :
+
+> - **Lecture retenue, à corriger par Nelson si besoin** : seules la désactivation et la réactivation d'une fiche entrent au journal ;
+
+- **Section 4, insertion après le bloc des préfixes (point d'insertion, texte conservé)** :
+
+>
+> **Règlements : double saisie probable et surplus garanti en base (#745)
+
+Les deux puces de la section 3 qui décrivaient la case « Pas de SIRET (particulier) » (bloc « Identité du client », lot 6a-2 bis) sont citées plus haut, dans leur forme d'origine, avec les autres fragments. Ajouts purs, non listés : puce « #799 » du point de reprise, question prioritaire 15, bloc « FE-2 : questions Q1 à Q13 » (section 3), complément de Q3 posé à Nelson le 06-12-2026 (sous Q3, section 3), phrase sur la réponse C livrée par FE-1c sous Q1 (section 3), suite du bloc « Journal des clients (#780) » (section 4), blocs « Identité fiscale des clients et des sites (#799, FE-1c) » et « FE-2 : points tranchés sans solliciter Nelson (cadrage du 06-12-2026) » (section 4), mention de #799 et de #803 dans la liste des PR fusionnées.
 
 ## Texte de la passation d'avant le 25-11-2026 (archivé)
 

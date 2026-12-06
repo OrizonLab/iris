@@ -131,14 +131,14 @@ retrouve pas.
 | Scope | Donne accès à |
 |---|---|
 | `clients:read` | lire les clients, leurs contacts et leurs sites |
-| `clients:write` | créer et modifier clients, contacts et sites ; la désactivation et la réactivation d'un client (`DELETE /api/v1/clients/:id`, et `PUT /api/v1/clients/:id` dont le corps porte `actif`) sont refusées à une clé (403), le journal des clients exigeant un compte auteur, et un client se crée actif (`actif: false` refusé, 400) : choix par défaut, à confirmer ([droits](MODELE-DROITS-COMPTES.md)) |
+| `clients:write` | créer et modifier clients, contacts et sites ; la désactivation et la réactivation d'un client (`DELETE /api/v1/clients/:id`, et `PUT /api/v1/clients/:id` dont le corps porte `actif`) sont refusées à une clé (403), le journal des clients exigeant un compte auteur, et un client se crée actif (`actif: false` refusé, 400) : choix par défaut, à confirmer ([droits](MODELE-DROITS-COMPTES.md)) ; depuis le lot FE-1c, une modification qui change le type, le SIREN, le SIRET, la TVA ou l'adresse électronique de facturation d'un client, ou le code pays d'un site, est refusée à une clé (403), un renvoi des mêmes valeurs restant accepté, et la création garde l'identité fiscale complète : choix par défaut, à confirmer ([droits](MODELE-DROITS-COMPTES.md), bloc « Identité fiscale des clients ») |
 | `equipements:read` | lire le parc d'équipements d'un client |
 | `equipements:write` | installer un équipement chez un client et l'archiver |
 | `catalogue:read` | lire les prestations, articles, équipements et catégories |
 | `catalogue:write` | créer une catégorie, créer et modifier les fiches du catalogue, et désactiver une fiche (`DELETE /api/v1/catalogue/:family/:id`) ; les corps de main d'œuvre, et la modification ou la désactivation d'une main d'œuvre existante, sont refusés à une clé (403) |
 | `devis:read` | lire les devis |
 | `devis:write` | créer et modifier un devis, changer son statut, en créer une révision et le convertir en chantier ; la conversion en intervention ou en contrat, les champs d'ouverture du chantier (titulaire, date de début) et le prix d'achat prévu d'une ligne de devis sont refusés à une clé (403), même avec `finances:read` |
-| `company:read` | lire l'identité de la société (en-tête de documents) |
+| `company:read` | lire l'identité de la société (en-tête de documents), sans l'IBAN ni le BIC, réservés à l'administration en session (lot FE-1a ; choix par défaut, à confirmer : `MODELE-DROITS-COMPTES.md`, bloc « Identité fiscale de la société ») |
 | `chantiers:read` | lire les chantiers, leurs achats et leurs heures |
 | `chantiers:write`, `chantiers:archive` | aucune des 28 routes `/api/v1` actuelles n'exige ces scopes : la saisie, la correction et l'archivage des écritures d'un chantier ne se font qu'en session |
 | `finances:read` | ajoute les montants vendus et la marge aux chantiers, le coût matériel prévu d'un chantier, et le prix d'achat des fiches du catalogue, du modèle joint à un équipement du parc et des lignes de devis |

@@ -375,20 +375,89 @@ describe('Fiche client', () => {
     assert.deepEqual(Object.keys(data), ['telephone']);
   });
 
-  // Lot 6a-2 bis : case « pas de SIRET » d'un particulier.
-  test('la case « pas de SIRET » est un booléen strict, incompatible avec un SIREN à la création', () => {
-    assert.equal(clientPayload({ raisonSociale: 'X', sansSiret: true }, true).sansSiret, true);
-    assert.equal(clientPayload({ raisonSociale: 'X', sansSiret: false, siren: '123456789' }, true).sansSiret, false);
-    assert.equal('sansSiret' in clientPayload({ raisonSociale: 'X' }, true), false);
-    for (const valeur of ['oui', 'true', 1, 0, null, {}]) {
-      assert.throws(() => clientPayload({ raisonSociale: 'X', sansSiret: valeur }, true), /^Error: Champ client invalide : sansSiret$/);
-      assert.throws(() => clientPayload({ sansSiret: valeur }), /^Error: Champ client invalide : sansSiret$/);
+  // Lot FE-1c (cadrage FE-1 v2, « FE-1c » ; contrat commun du lot) : le type de client remplace la case « pas de SIRET » du
+  // lot 6a-2 bis, retirée ; un `sansSiret` envoyé est refusé quelle que soit sa valeur (choix par défaut 11, à confirmer).
+  test('la case « pas de SIRET », retirée, est refusée quelle que soit sa valeur ; le type de client est l’un des six, et un particulier n’a pas de SIREN à la création', () => {
+    for (const valeur of [true, false, 'oui', 1, 0, null, {}]) {
+      assert.throws(() => clientPayload({ raisonSociale: 'X', sansSiret: valeur }, true), /^Error: Le champ sansSiret n’existe plus : choisissez le type de client \(typeClient\)\.$/);
+      assert.throws(() => clientPayload({ sansSiret: valeur }), /^Error: Le champ sansSiret n’existe plus : choisissez le type de client \(typeClient\)\.$/);
     }
-    assert.throws(() => clientPayload({ raisonSociale: 'X', sansSiret: true, siren: '123 456 789' }, true), /^Error: Un client sans SIRET ne peut pas avoir de SIREN : videz le SIREN ou décochez la case\.$/);
-    assert.equal(clientPayload({ raisonSociale: 'X', sansSiret: true, siren: '' }, true).siren, null);
-    assert.throws(() => clientPayload({ sansSiret: true }, true), /nom complet est obligatoire/);
+    for (const typeClient of ['B2B_FRANCE', 'B2B_UE', 'B2B_HORS_UE', 'PARTICULIER', 'ENTITE_PUBLIQUE', 'ASSOCIATION']) {
+      assert.equal(clientPayload({ raisonSociale: 'X', typeClient }, true).typeClient, typeClient);
+    }
+    // Sans type, la requête ne porte pas le type : la base pose B2B_FRANCE à la création, la fiche garde le sien à la modification.
+    assert.equal('typeClient' in clientPayload({ raisonSociale: 'X' }, true), false);
+    for (const typeClient of ['AUTRE', 'b2b_france', 'Particulier', 1, true]) {
+      assert.throws(() => clientPayload({ raisonSociale: 'X', typeClient }, true), /^Error: Type de client inconnu : choisissez B2B France, B2B UE, B2B hors UE, Particulier, Entité publique ou Association\.$/, JSON.stringify(typeClient));
+    }
+    assert.throws(() => clientPayload({ raisonSociale: 'X', typeClient: 'PARTICULIER', siren: '123 456 789' }, true), /^Error: Un client particulier n’a pas de SIREN : videz le SIREN ou choisissez un autre type de client\.$/);
+    assert.equal(clientPayload({ raisonSociale: 'X', typeClient: 'PARTICULIER', siren: '' }, true).siren, null);
+    assert.throws(() => clientPayload({ typeClient: 'PARTICULIER' }, true), /nom complet est obligatoire/);
     // À la modification, la contradiction se juge sur la fiche entière, sous verrou, par la route.
-    assert.deepEqual(clientPayload({ sansSiret: true }), { sansSiret: true });
+    assert.deepEqual(clientPayload({ typeClient: 'PARTICULIER' }), { typeClient: 'PARTICULIER' });
+  });
+
+  // Lot FE-1c, contrat, « Normalisation » : SIRET et SIREN sans espaces, points ni tirets ; TVA en majuscules sans espaces ;
+  // adresse électronique de facturation sans espaces de bord, casse gardée ; une saisie vide vaut null.
+  test('SIRET, TVA et adresse électronique de facturation sont normalisés, une saisie vide vaut null', () => {
+    const data = clientPayload({ raisonSociale: 'X', siren: '845 845 845', siret: '845.845.845-00017', tvaIntra: ' fr27 845845845 ', adresseFacturationElectronique: '  845845845_Achats ' }, true);
+    assert.deepEqual([data.siren, data.siret, data.tvaIntra, data.adresseFacturationElectronique], ['845845845', '84584584500017', 'FR27845845845', '845845845_Achats']);
+    assert.deepEqual(clientPayload({ siret: '', tvaIntra: '  ', adresseFacturationElectronique: '' }), { siret: null, tvaIntra: null, adresseFacturationElectronique: null });
+    assert.throws(() => clientPayload({ siret: '8458458450001' }), /^Error: Le SIRET du client doit contenir 14 chiffres\.$/);
+    assert.throws(() => clientPayload({ tvaIntra: 'GB123456789' }), /^Error: Le numéro de TVA intracommunautaire du client est mal formé/);
+    assert.throws(() => clientPayload({ adresseFacturationElectronique: '845845845@exemple' }), /^Error: L’adresse électronique de facturation du client est mal formée/);
+    assert.throws(() => clientPayload({ raisonSociale: 'X', siret: '84584584500017' }, true), /^Error: Un SIRET suppose le SIREN du client/);
+  });
+
+  // Lot FE-1c, contrat, « Messages de refus » et « Contrôle sur l'état final ». Les contraintes de la base doublent une partie de
+  // ces règles, et le filet de l'API (messageContrainteClient) rend alors le même message : par l'API, un contrôle retiré du
+  // serveur resterait invisible pour le SIRET d'un autre SIREN, le SIREN d'un particulier et la longueur ou les caractères de
+  // l'adresse. Ils sont donc prouvés ici, sur les fonctions elles-mêmes (modules compilés). Écarte : SIRET jugé sur 13 ou 15
+  // chiffres, ou sur ses 8 ou 10 premiers chiffres ; adresse de 126 caractères admise, accent admis ; `SIREN_` admis ; filet qui
+  // confondrait deux contraintes.
+  test('état final de l’identité : chaque règle refuse au message exact, sans compter sur les contraintes de la base ; le filet des contraintes rend le message de chacune', async () => {
+    const metier = await import('../dist/src/domaines/clients/metier.js');
+    const { verifierIdentiteFiscaleClient: verifier, messageContrainteClient, changementIdentiteFiscale } = metier;
+    const siren = '845845845';
+    const base = { typeClient: 'B2B_FRANCE', siren, siret: null, adresseFacturationElectronique: null };
+    const refus = (etat, message) => assert.throws(() => verifier({ ...base, ...etat }), (e) => e instanceof Error && e.message === message, JSON.stringify(etat));
+    refus({ typeClient: 'PARTICULIER' }, metier.REFUS_PARTICULIER_SIREN);
+    refus({ siren: null, siret: `${siren}00017` }, metier.REFUS_SIRET_SANS_SIREN);
+    for (const siret of ['84584584600017', '94584584500017', '84584584000017']) refus({ siret }, metier.REFUS_SIRET_AUTRE_SIREN);
+    refus({ siren: null, adresseFacturationElectronique: `${siren}_X` }, metier.REFUS_ADRESSE_FACTURATION_SANS_SIREN);
+    for (const adresse of [`${siren}_`, `${siren}ACHATS`, `${siren}-ACHATS`, '845845846', `${siren.slice(0, 8)}_X`, `ACHATS_${siren}`]) {
+      refus({ adresseFacturationElectronique: adresse }, metier.REFUS_ADRESSE_FACTURATION_SIREN);
+    }
+    // Témoins admis : particulier sans SIREN, SIRET et adresse qui portent le SIREN.
+    for (const etat of [{ typeClient: 'PARTICULIER', siren: null }, { siret: `${siren}00017` }, { adresseFacturationElectronique: siren }, { adresseFacturationElectronique: `${siren}_A` }, { siren: null }]) {
+      assert.doesNotThrow(() => verifier({ ...base, ...etat }), JSON.stringify(etat));
+    }
+    // À la création, les mêmes règles, avant toute écriture.
+    assert.throws(() => clientPayload({ raisonSociale: 'X', siren, siret: '84584584600017' }, true), (e) => e.message === metier.REFUS_SIRET_AUTRE_SIREN);
+    assert.throws(() => clientPayload({ raisonSociale: 'X', typeClient: 'PARTICULIER', siren }, true), (e) => e.message === metier.REFUS_PARTICULIER_SIREN);
+    // Adresse : 125 caractères admis, 126 refusés ; caractère accentué, barre ou espace refusés, même précédés du SIREN.
+    const adresse125 = `${siren}_${'A'.repeat(115)}`;
+    assert.equal(adresse125.length, 125);
+    assert.equal(clientPayload({ adresseFacturationElectronique: adresse125 }).adresseFacturationElectronique, adresse125);
+    for (const adresse of [`${adresse125}A`, `${siren}_é`, `${siren}_A/B`, `${siren}_A B`]) {
+      assert.throws(() => clientPayload({ adresseFacturationElectronique: adresse }), (e) => e.message === metier.REFUS_ADRESSE_FACTURATION, `${adresse.length} caractères`);
+    }
+    // SIRET de 13 ou 15 chiffres : le message du format, et non celui du SIREN.
+    for (const siret of [`${siren}0001`, `${siren}000170`]) assert.throws(() => clientPayload({ siret }), (e) => e.message === metier.REFUS_SIRET_CLIENT, siret);
+    // Filet : chaque contrainte nommée rend son message ; une autre erreur, aucun.
+    assert.equal(messageContrainteClient('violates check constraint "Client_typeClient_siren_check"'), metier.REFUS_PARTICULIER_SIREN);
+    assert.equal(messageContrainteClient('violates check constraint "Client_typeClient_check"'), metier.REFUS_TYPE_CLIENT);
+    assert.equal(messageContrainteClient('violates check constraint "Client_siret_check"'), metier.REFUS_SIRET_AUTRE_SIREN);
+    assert.equal(messageContrainteClient('violates check constraint "Client_adresseFacturationElectronique_check"'), metier.REFUS_ADRESSE_FACTURATION);
+    assert.equal(messageContrainteClient('violates check constraint "ClientSite_codePays_check"'), metier.REFUS_CODE_PAYS);
+    assert.equal(messageContrainteClient('violates check constraint "Client_siren_check"'), null);
+    // Changement d'identité : les seules clés envoyées qui changent, avant et après ; rien quand tout est identique.
+    const fiche = { typeClient: 'B2B_FRANCE', siren, siret: null, tvaIntra: 'FR27845845845', adresseFacturationElectronique: siren };
+    assert.equal(changementIdentiteFiscale({ typeClient: 'B2B_FRANCE', siren, tvaIntra: 'FR27845845845', nomCommercial: 'Y' }, fiche), null);
+    assert.deepEqual(changementIdentiteFiscale({ siren, siret: `${siren}00017`, adresseFacturationElectronique: null, raisonSociale: 'Z' }, fiche), {
+      avant: { siret: null, adresseFacturationElectronique: siren },
+      apres: { siret: `${siren}00017`, adresseFacturationElectronique: null },
+    });
   });
 });
 
@@ -406,6 +475,26 @@ describe('Contacts et sites', () => {
     assert.throws(() => sitePayload({ nom: 'Siège' }, true), /adresse est obligatoire/);
     const site = sitePayload({ nom: 'Siège', adresse: '1 rue A', codePostal: '14000', ville: 'Caen' }, true);
     assert.equal(site.ville, 'Caen');
+  });
+
+  // Lot FE-1c (choix par défaut 12, à confirmer ; contrat) : le pays d'un site se choisit par son code ISO 3166-1 alpha-2, dont
+  // le serveur dérive le libellé français ; un site créé sans code est en France ; un pays seul, ou qui n'est pas le libellé de
+  // son code (comparé après retrait des espaces de bord), est refusé ; ZZ, EU, QO, XK et XI ne sont pas dans la liste.
+  test('le pays d’un site est dérivé de son code ; sans code, FR et France ; un pays seul ou incohérent, un code hors liste sont refusés', () => {
+    const base = { nom: 'Siège', adresse: '1 rue A', codePostal: '1000', ville: 'Bruxelles' };
+    assert.deepEqual([sitePayload(base, true).codePays, sitePayload(base, true).pays], ['FR', 'France']);
+    assert.deepEqual([sitePayload({ ...base, codePays: 'BE' }, true).codePays, sitePayload({ ...base, codePays: 'BE' }, true).pays], ['BE', 'Belgique']);
+    assert.equal(sitePayload({ ...base, codePays: 'BE', pays: ' Belgique ' }, true).pays, 'Belgique');
+    // À la modification, un corps sans code pays ne touche ni le code ni le pays.
+    assert.deepEqual(Object.keys(sitePayload({ ville: 'Liège' })), ['ville']);
+    assert.throws(() => sitePayload({ ...base, pays: 'Belgique' }, true), /^Error: Le pays d’un site se choisit par son code \(codePays\) : le pays seul n’est plus accepté\.$/);
+    assert.throws(() => sitePayload({ pays: 'France' }), /pays seul n’est plus accepté/);
+    for (const [codePays, pays] of [['BE', 'France'], ['BE', 'belgique'], ['FR', 'FR']]) {
+      assert.throws(() => sitePayload({ ...base, codePays, pays }, true), /^Error: Le pays ne correspond pas au code pays du site : envoyez le code pays seul\.$/, `${codePays} ${pays}`);
+    }
+    for (const codePays of ['ZZ', 'EU', 'QO', 'XK', 'XI', '1A', 'FRA', 'fr', '', 33]) {
+      assert.throws(() => sitePayload({ ...base, codePays }, true), /^Error: Code pays inconnu : choisissez un pays de la liste \(code ISO 3166-1 à deux lettres\)\.$/, JSON.stringify(codePays));
+    }
   });
 });
 
@@ -1516,5 +1605,198 @@ describe('Budgets et heures prévues de la conversion d’un devis : colonne non
     for (const [quoi, derniere] of [['propriété absente', sansColonne(mo('2', '30'), 'minutesPrevuesUnite')], ['propriété undefined', { ...mo('2', '30'), minutesPrevuesUnite: undefined }]]) {
       assert.throws(() => heuresPrevuesLignes([mo('3', '15'), derniere]), erreurSimple(/sans ses minutes prévues/), quoi);
     }
+  });
+});
+
+// Lot FE-1a, identité fiscale de la société (cadrage FE-1, version 2 du 05-12-2026, section 2, « FE-1a », et section 3,
+// « Contrôles de format » ; Q2 et Q4 sans réponse : pas de régime de TVA, la fiche à la lettre). Validateurs et contrôle
+// « Prêt à facturer » appelés directement, depuis leurs modules compilés (dist/index.js ne les exporte pas). Le comportement
+// HTTP, droits, journal et base compris, est prouvé par identite-fiscale-societe.test.mjs.
+describe('Identité fiscale de la société (FE-1a)', async () => {
+  const fiscal = await import('../dist/src/domaines/administration/identiteFiscale.js');
+  const controles = await import('../dist/src/domaines/factures/controlesIdentiteFiscale.js');
+  const { SaisieSocieteInvalide } = fiscal;
+  // Refus de saisie : la classe que PUT /api/company rend en 400, et le message exact.
+  const refus = (message) => (erreur) => erreur instanceof SaisieSocieteInvalide && erreur.message === message;
+
+  // Section 3 : « Saisie normalisée avant contrôle : espaces, points et tirets retirés pour les identifiants ; majuscules pour
+  // la TVA, l'IBAN et le BIC. Vide → null. » SIRET « stocké en chiffres seuls » (choix par défaut 5).
+  test('companySettingsPayload normalise SIREN, SIRET, TVA, IBAN et BIC, et ramène une saisie vide à null', () => {
+    const lu = companySettingsPayload({
+      siren: '845 845 845', siret: '845.845.845-00017', tvaIntra: ' fr27 845 845 845 ', iban: ' fr76 3000 6000 0112 3456 7890 189 ',
+      bic: 'agri frpp 882', adresseReceptionStatuts: '  845845845_STATUTS ', adresseReceptionFactures: '845845845_FACTURES',
+      categorieEntreprise: 'ETI', moyenPaiementAttendu: 'PRELEVEMENT', optionDebits: false, dateObligation: '05-09-2027',
+    });
+    assert.deepEqual(lu, {
+      siren: '845845845', siret: '84584584500017', tvaIntra: 'FR27845845845', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP882',
+      adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES', categorieEntreprise: 'ETI',
+      moyenPaiementAttendu: 'PRELEVEMENT', optionDebits: false, dateObligation: '2027-09-05T00:00:00.000Z',
+    });
+    const vide = companySettingsPayload({
+      siren: '', siret: '', tvaIntra: '  ', iban: ' ', bic: '', adresseReceptionStatuts: '', adresseReceptionFactures: '   ',
+      categorieEntreprise: '', moyenPaiementAttendu: '', optionDebits: null, dateObligation: null,
+    });
+    for (const [champ, valeur] of Object.entries(vide)) assert.equal(valeur, null, champ);
+    assert.equal(Object.keys(vide).length, 11);
+    // Un champ absent n'est pas lu : il n'est pas modifié.
+    assert.deepEqual(companySettingsPayload({ telephone: '02 31 00 00 00' }), { telephone: '02 31 00 00 00' });
+  });
+
+  // Critère 2 : refus qui nomment le champ. Chaque refus écarte une lecture : SIREN de 8 ou 10 chiffres, SIRET de 13 ou 15, SIREN
+  // saisi comme SIRET (lecture du 23-10-2026, qui cesse), TVA FR à 8 chiffres (règle générale appliquée à FR), préfixe hors Union
+  // (GB) ou code ISO de la Grèce (GR, préfixe EL), libellé de catégorie pris pour le code, moyen hors MOYENS_REGLEMENT.
+  test('les refus de saisie de la société lèvent SaisieSocieteInvalide avec un message qui nomme le champ', () => {
+    for (const siren of ['84584584', '8458458450', '84584584A']) assert.throws(() => companySettingsPayload({ siren }), refus(fiscal.REFUS_SIREN_SOCIETE), siren);
+    for (const siret of ['8458458450001', '845845845000170', '845845845', 'TEST-SIRET-VIVANT']) assert.throws(() => companySettingsPayload({ siret }), refus(fiscal.REFUS_SIRET_SOCIETE), siret);
+    for (const tvaIntra of ['FR2784584584', 'FR27A45845845', 'GB123456789', 'GR123456789', 'DE1', 'DE1234567890123', 'DE12345678#', '845845845']) {
+      assert.throws(() => companySettingsPayload({ tvaIntra }), refus(fiscal.REFUS_TVA_SOCIETE), tvaIntra);
+    }
+    for (const categorieEntreprise of ['TPE', 'Micro-entreprise', 'pme', 3]) assert.throws(() => companySettingsPayload({ categorieEntreprise }), refus(fiscal.REFUS_CATEGORIE_ENTREPRISE), String(categorieEntreprise));
+    for (const moyenPaiementAttendu of ['BITCOIN', 'Virement', true]) assert.throws(() => companySettingsPayload({ moyenPaiementAttendu }), refus(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU), String(moyenPaiementAttendu));
+    for (const dateObligation of ['31-02-2027', '5-9-2027', '05/09/2027', 'demain', 20270905]) assert.throws(() => companySettingsPayload({ dateObligation }), refus(fiscal.REFUS_DATE_OBLIGATION), String(dateObligation));
+    for (const optionDebits of ['oui', 'true', 1, 0, '']) assert.throws(() => companySettingsPayload({ optionDebits }), refus(fiscal.REFUS_OPTION_DEBITS), JSON.stringify(optionDebits));
+    // Le message nomme le champ.
+    assert.match(fiscal.REFUS_SIREN_SOCIETE, /SIREN/);
+    assert.match(fiscal.REFUS_SIRET_SOCIETE, /SIRET/);
+    assert.match(fiscal.REFUS_SIRET_SIREN_SOCIETE, /SIRET[\s\S]*SIREN/);
+    assert.match(fiscal.REFUS_TVA_SOCIETE, /TVA/);
+    assert.match(fiscal.REFUS_CATEGORIE_ENTREPRISE, /Catégorie/);
+    assert.match(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /Moyen de paiement/);
+    assert.match(fiscal.REFUS_DATE_OBLIGATION, /date d’obligation/);
+    assert.match(fiscal.REFUS_OPTION_DEBITS, /débits/);
+    // Message du moyen de paiement tiré de MOYENS_REGLEMENT, libellés français, sans code brut.
+    assert.match(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /virement, chèque, carte, prélèvement, espèces/i);
+    assert.doesNotMatch(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /VIREMENT|CHEQUE|PRELEVEMENT|ESPECES/);
+  });
+
+  // Section 3 : TVA « Format seul : préfixe d'un État membre (liste dans le code, EL et XI compris), puis 2 à 12 caractères
+  // [0-9A-Z+*] ; pour FR : ^FR[0-9A-Z]{2}\d{9}$ ». Q4 (3) sans réponse : pas de rapprochement du SIREN. Choix par défaut 6 : ni
+  // clé de Luhn ni clé de TVA française (FR00845845845 admis).
+  test('la TVA intracommunautaire est contrôlée en format seul : préfixes des 27 États membres, EL et XI, bornes de 2 et 12 caractères', () => {
+    assert.equal(fiscal.PREFIXES_TVA_INTRACOMMUNAUTAIRE.length, 28);
+    for (const prefixe of ['EL', 'XI', 'FR', 'DE', 'AT', 'SK']) assert.ok(fiscal.PREFIXES_TVA_INTRACOMMUNAUTAIRE.includes(prefixe), prefixe);
+    for (const prefixe of ['GR', 'GB', 'CH', 'NO', 'EU']) assert.ok(!fiscal.PREFIXES_TVA_INTRACOMMUNAUTAIRE.includes(prefixe), prefixe);
+    for (const tva of ['FR27845845845', 'FRAB845845845', 'FR00845845845', 'FR27912912912', 'DE12', 'DE123456789012', 'EL123456789', 'XI123456789', 'NL123456789B01', 'IE1234567*+']) {
+      assert.equal(fiscal.normaliserTvaIntraSociete(tva), tva, tva);
+    }
+    assert.equal(fiscal.normaliserTvaIntraSociete(null), null);
+  });
+
+  // Cadrage : « Ce contrôle porte sur l'état final, requête et ligne verrouillée réunies, dès que la requête envoie le SIRET ou
+  // le SIREN [...] Une requête qui n'envoie ni l'un ni l'autre ne revalide pas la ligne, et une valeur vide en base ('' ou null)
+  // vaut absence. » Écarte une comparaison des 8 premiers chiffres, un contrôle limité aux requêtes qui envoient les deux, et un
+  // contrôle contre la seule ligne enregistrée.
+  test('verifierSiretSirenSociete porte sur l’état final, requête et ligne réunies, seulement quand la requête envoie le SIRET ou le SIREN', () => {
+    const v = fiscal.verifierSiretSirenSociete;
+    const refuse = refus(fiscal.REFUS_SIRET_SIREN_SOCIETE);
+    assert.throws(() => v({ siren: '845845845', siret: '91291291200028' }, null), refuse, 'même requête');
+    assert.throws(() => v({ siren: '845845845', siret: '84584584600017' }, null), refuse, '9e chiffre seul différent');
+    assert.throws(() => v({ siren: '912912912' }, { siret: '84584584500017', siren: null }), refuse, 'SIREN après coup');
+    assert.throws(() => v({ siret: '91291291200028' }, { siret: '84584584500017', siren: '845845845' }), refuse, 'SIRET après coup');
+    assert.throws(() => v({ siren: '845845845' }, { siret: 'TEST-SIRET-VIVANT', siren: null }), refuse, 'SIRET antérieur non conforme');
+    // Admis : état final cohérent, champ vidé, valeur vide en base, requête sans l'un ni l'autre.
+    assert.doesNotThrow(() => v({ siren: '912912912', siret: '91291291200028' }, { siret: '84584584500017', siren: '845845845' }));
+    assert.doesNotThrow(() => v({ siren: null }, { siret: '84584584500017', siren: '845845845' }));
+    assert.doesNotThrow(() => v({ siret: null }, { siret: '84584584500017', siren: '845845845' }));
+    for (const siret of ['', null, undefined]) assert.doesNotThrow(() => v({ siren: '912912912' }, { siret, siren: null }), String(siret));
+    assert.doesNotThrow(() => v({ telephone: '02' }, { siret: 'TEST-SIRET-VIVANT', siren: '845845845' }));
+    assert.doesNotThrow(() => v({ siren: '845845845' }, null));
+  });
+
+  // Choix par défaut 2 : « GET /api/company ne les renvoie qu'aux TYPES_ADMINISTRATION [...] et GET /api/v1/company jamais ». La clé
+  // est absente, et la ligne lue n'est pas modifiée.
+  test('societeLisible retire l’IBAN et le BIC hors de l’administration, sans toucher aux autres champs ni à la ligne lue', () => {
+    const ligne = { siren: '845845845', siret: '84584584500017', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP882', optionDebits: false };
+    assert.deepEqual(fiscal.societeLisible(ligne, false), { siren: '845845845', siret: '84584584500017', optionDebits: false });
+    assert.equal(fiscal.societeLisible(ligne, true), ligne);
+    assert.deepEqual(Object.keys(ligne), ['siren', 'siret', 'iban', 'bic', 'optionDebits']);
+    assert.deepEqual(fiscal.CHAMPS_COORDONNEES_BANCAIRES, ['iban', 'bic']);
+  });
+
+  // Critère 6 et choix 9 : « Il liste les champs manquants parmi les dix de la fiche (ligne 451) » ; une option à « non » (false)
+  // est renseignée, seul null vaut « non renseignée ». Écarte un contrôle par valeur vraie, et un régime de TVA réclamé (Q2).
+  test('le contrôle IDENTITE_FISCALE liste les neuf champs manquants dans l’ordre de la fiche ; une option à non est renseignée', () => {
+    const complet = {
+      siren: '845845845', optionDebits: false, categorieEntreprise: 'GE', dateObligation: new Date('2027-09-05T00:00:00.000Z'),
+      adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES', iban: 'FR76', bic: 'AGRI', moyenPaiementAttendu: 'CHEQUE',
+    };
+    assert.deepEqual(controles.champsIdentiteFiscaleManquants(complet), []);
+    assert.deepEqual(controles.societePretePourConnecteur(complet), { pret: true, manquants: [] });
+    assert.deepEqual(controles.champsIdentiteFiscaleManquants({}), [
+      'SIREN', 'option pour les débits', 'catégorie d’entreprise', 'date d’obligation d’émission électronique', 'adresse de réception des statuts (BT-34)',
+      'adresse de réception des factures', 'IBAN', 'BIC', 'moyen de paiement attendu',
+    ]);
+    assert.deepEqual(controles.champsIdentiteFiscaleManquants({ ...complet, optionDebits: null, siren: '  ', iban: '' }), ['SIREN', 'option pour les débits', 'IBAN']);
+    const controle = controles.controleIdentiteFiscale({ ...complet, bic: null });
+    assert.deepEqual([controle.cle, controle.bloquant, controle.pret, controle.libelle], ['IDENTITE_FISCALE', false, false, 'Identité fiscale (facturation électronique)']);
+    assert.match(controle.detail.split('. ')[0], /: BIC$/);
+    assert.deepEqual([controles.controleIdentiteFiscale(complet).pret, controles.controleIdentiteFiscale(null).pret], [true, false]);
+  });
+});
+
+// Lot FE-1b, préfixes et numérotation des factures et des avoirs (cadrage FE-1, version 2 du 05-12-2026, section 2, « FE-1b »,
+// règles 1 à 4 ; choix par défaut 10, à confirmer). Lecture des préfixes et contrôle sur l'état final appelés directement, depuis
+// leur module compilé. Le comportement HTTP, droits, journal, base, horloge et concurrence compris, est prouvé par
+// prefixes-numerotation.test.mjs.
+describe('Préfixes de numérotation (FE-1b)', async () => {
+  const prefixes = await import('../dist/src/domaines/administration/prefixesNumerotation.js');
+  const { SaisieSocieteInvalide } = await import('../dist/src/domaines/administration/identiteFiscale.js');
+  const refus = (message) => (erreur) => erreur instanceof SaisieSocieteInvalide && erreur.message === message;
+  const P20 = 'ABCDEFGHIJ0123456789';
+
+  // Règle 1 : « majuscules, espaces de bord retirés ; [...] Vide → null, soit F ou A, comme aujourd'hui » ; règle 2 : « Longueur
+  // ≤ 20 ». Choix de mise en œuvre du lot (à confirmer) : null est admis et vaut vide. Écarte une saisie gardée telle quelle, une
+  // longueur mesurée avant le retrait des espaces, une chaîne vide gardée au lieu de null, un champ absent écrit.
+  test('companySettingsPayload met les préfixes en majuscules sans espaces de bord, admet 20 caractères et ramène une saisie vide ou null à null', () => {
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: '  fa-2026 ', prefixeAvoir: '\tAv ' }), { prefixeFacture: 'FA-2026', prefixeAvoir: 'AV' });
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: `  ${P20.toLowerCase()} ` }), { prefixeFacture: P20 });
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: '', prefixeAvoir: '   ' }), { prefixeFacture: null, prefixeAvoir: null });
+    assert.deepEqual(companySettingsPayload({ prefixeFacture: null, prefixeAvoir: null }), { prefixeFacture: null, prefixeAvoir: null });
+    assert.deepEqual(companySettingsPayload({ telephone: '02 31 00 00 00' }), { telephone: '02 31 00 00 00' }, 'préfixes absents, non lus');
+    assert.deepEqual([prefixes.LONGUEUR_MAX_PREFIXE, prefixes.PREFIXES_PAR_DEFAUT], [20, { prefixeFacture: 'F', prefixeAvoir: 'A' }]);
+  });
+
+  // Règle 1 : « Un caractère hors A-Z 0-9 - est refusé, et non retiré en silence » ; critère 1 : « Un préfixe de 21 caractères est
+  // refusé avec un message clair » ; messages du cadrage et du lot. Écarte une mise en majuscules avant le contrôle (« ß » → « SS »,
+  // « ı » → « I »), le nettoyage de l'émission appliqué à la saisie, une borne à 21.
+  test('un préfixe de 21 caractères ou portant un caractère hors A-Z 0-9 - lève SaisieSocieteInvalide avec un message qui nomme le préfixe', () => {
+    assert.equal(prefixes.refusPrefixeTropLong('prefixeFacture'), 'Préfixe de facture trop long : 20 caractères au plus.');
+    assert.equal(prefixes.refusPrefixeTropLong('prefixeAvoir'), 'Préfixe d’avoir trop long : 20 caractères au plus.');
+    assert.equal(prefixes.refusPrefixeInvalide('prefixeFacture'), 'Préfixe de facture invalide : lettres sans accent, chiffres et tirets seulement, sans espace.');
+    assert.equal(prefixes.refusPrefixeInvalide('prefixeAvoir'), 'Préfixe d’avoir invalide : lettres sans accent, chiffres et tirets seulement, sans espace.');
+    for (const champ of ['prefixeFacture', 'prefixeAvoir']) {
+      assert.throws(() => companySettingsPayload({ [champ]: `${P20}K` }), refus(prefixes.refusPrefixeTropLong(champ)), `${champ} de 21 caractères`);
+      for (const valeur of ['F A', 'F_A', 'F/A', 'F.A', 'FÉ', 'ß', 'ı', 'Ｆ', 'F\tA', 42, true, ['FA']]) {
+        assert.throws(() => companySettingsPayload({ [champ]: valeur }), refus(prefixes.refusPrefixeInvalide(champ)), `${champ} ${JSON.stringify(valeur)}`);
+      }
+    }
+  });
+
+  // Règles 3 et 4 sur l'état final, requête et ligne réunies. La différence se contrôle avant toute lecture des pièces, et un
+  // renvoi de la même valeur effective est admis sans lecture des pièces (choix de mise en œuvre du lot) : la transaction factice
+  // échoue si elle est lue. Le garde-fou rend PrefixeInchangeable, avec l'année trouvée. Écarte une comparaison des valeurs brutes
+  // (« A » face à null, « F » face à null) et une différence contrôlée seulement quand les deux préfixes sont envoyés.
+  test('verifierPrefixes refuse deux préfixes effectifs égaux sur l’état final, admet sans lecture la même valeur effective, et rend PrefixeInchangeable avec l’année trouvée', async () => {
+    const interdite = new Proxy({}, { get: () => { throw new Error('transaction lue'); } });
+    const identiques = refus(prefixes.REFUS_PREFIXES_IDENTIQUES);
+    assert.equal(prefixes.REFUS_PREFIXES_IDENTIQUES, 'Les préfixes des factures et des avoirs doivent être différents.');
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeFacture: 'A', prefixeAvoir: null }, null), identiques);
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeFacture: 'A' }, { prefixeFacture: null, prefixeAvoir: null }), identiques);
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeAvoir: 'F' }, { prefixeFacture: null, prefixeAvoir: null }), identiques);
+    await assert.rejects(prefixes.verifierPrefixes(interdite, { prefixeFacture: 'AV' }, { prefixeFacture: 'FA', prefixeAvoir: 'AV' }), identiques);
+    for (const [data, avant] of [
+      [{ prefixeFacture: 'F' }, { prefixeFacture: null, prefixeAvoir: null }],
+      [{ prefixeFacture: null }, { prefixeFacture: 'F', prefixeAvoir: null }],
+      [{ prefixeFacture: 'FA', prefixeAvoir: 'AV' }, { prefixeFacture: 'FA', prefixeAvoir: 'AV' }],
+      [{ telephone: '02' }, { prefixeFacture: 'FA', prefixeAvoir: 'AV' }],
+    ]) await assert.doesNotReject(prefixes.verifierPrefixes(interdite, data, avant), JSON.stringify(data));
+    const pieceDe = (annee) => ({ facture: { findFirst: async () => ({ annee }) }, sequenceFacture: { findFirst: async () => null }, sequenceAvoir: { findFirst: async () => null } });
+    await assert.rejects(prefixes.verifierPrefixes(pieceDe(2031), { prefixeFacture: 'FB' }, { prefixeFacture: 'FA', prefixeAvoir: null, fuseauHoraire: 'Europe/Paris' }),
+      (erreur) => erreur instanceof prefixes.PrefixeInchangeable && erreur.message === prefixes.refusPrefixeInchangeable('prefixeFacture', 2031)
+        && erreur.message === 'Préfixe de facture inchangeable : des factures ont déjà été numérotées en 2031. Il pourra changer pour l’année suivante, avant la première facture.');
+    await assert.rejects(prefixes.verifierPrefixes(pieceDe(2031), { prefixeAvoir: '' }, { prefixeFacture: null, prefixeAvoir: 'AV', fuseauHoraire: 'Europe/Paris' }),
+      (erreur) => erreur instanceof prefixes.PrefixeInchangeable && erreur.message === 'Préfixe d’avoir inchangeable : des avoirs ont déjà été numérotés en 2031. Il pourra changer pour l’année suivante, avant le premier avoir.');
+    const rien = { facture: { findFirst: async () => null }, sequenceFacture: { findFirst: async () => null }, sequenceAvoir: { findFirst: async () => null } };
+    await assert.doesNotReject(prefixes.verifierPrefixes(rien, { prefixeFacture: 'FB', prefixeAvoir: 'AB' }, { prefixeFacture: 'FA', prefixeAvoir: null, fuseauHoraire: 'Europe/Paris' }));
   });
 });

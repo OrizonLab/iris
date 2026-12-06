@@ -3,6 +3,8 @@
 // import.meta.env, mais de lib/droits.ts, où roleLabel est défini (V-N6).
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
+import { jourFrancais } from './dateFormatting';
+import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu } from './identiteFiscale';
 
 // Libellés des actions journalisées ; une action absente de la liste garde son code. Sorties du composant avec
 // les deux actions de la connexion Microsoft (#264), écrites au nom du compte lui-même.
@@ -86,15 +88,48 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   prixAchatHt: 'Prix d’achat HT',
   dureeIndicativeMin: 'Durée indicative (min)',
   mainOeuvre: 'Main d’œuvre',
+  // Identité de la société (PUT /api/company, type SOCIETE) ; `email` garde le libellé commun, plus haut. Champs de
+  // l'identité fiscale depuis le lot FE-1a.
+  raisonSociale: 'Raison sociale',
+  nomCommercial: 'Nom commercial',
+  siret: 'SIRET',
+  tvaIntra: 'TVA intracommunautaire',
+  adresse: 'Adresse',
+  codePostal: 'Code postal',
+  ville: 'Ville',
+  pays: 'Pays',
+  telephone: 'Téléphone',
+  siteWeb: 'Site web',
+  logoUrl: 'URL du logo',
+  prefixeFacture: 'Préfixe de facture',
+  prefixeAvoir: 'Préfixe d’avoir',
+  piedFacture: 'Pied de page des documents',
+  couleurPrimaire: 'Couleur principale',
+  couleurSecondaire: 'Couleur secondaire',
+  fuseauHoraire: 'Fuseau horaire',
+  siren: 'SIREN',
+  categorieEntreprise: 'Catégorie d’entreprise',
+  dateObligation: 'Date d’obligation d’émission électronique',
+  optionDebits: 'Option pour les débits',
+  adresseReceptionStatuts: 'Adresse de réception des statuts (BT-34)',
+  adresseReceptionFactures: 'Adresse de réception des factures',
+  iban: 'IBAN',
+  bic: 'BIC',
+  moyenPaiementAttendu: 'Moyen de paiement attendu',
 };
 
 // Valeur lisible d'un champ journalisé. Le type de compte et le mode d'envoi s'affichent par leur
 // libellé (« Microsoft 365 », « Messagerie seule »), et non par leur code ; un code inconnu reste tel quel,
 // et un type de compte vide s'affiche « — » comme toute valeur vide (#206, choix par défaut, à confirmer).
+// Lot FE-1a : la catégorie d'entreprise et le moyen de paiement attendu s'affichent par leur libellé, la date
+// d'obligation en JJ-MM-AAAA ; l'option pour les débits, booléen, se lit « oui » ou « non ».
 export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'role' && typeof valeur === 'string' && valeur !== '') return roleLabel(valeur) || valeur;
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (champ === 'modeEnvoi' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_MODE_ENVOI, valeur) ? LIBELLES_MODE_ENVOI[valeur] : valeur;
+  if (champ === 'categorieEntreprise' && typeof valeur === 'string') return libelleCategorieEntreprise(valeur);
+  if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
+  if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
   if (Array.isArray(valeur)) return valeur.length ? valeur.map((v) => lisible(v)).join(', ') : 'aucune';
   if (typeof valeur === 'object') return JSON.stringify(valeur);
