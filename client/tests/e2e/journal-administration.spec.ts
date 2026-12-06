@@ -12,6 +12,10 @@ function jetonPour(userId: string) {
   return `${corps}.${createHmac('sha256', 'secret-e2e-uniquement').update(corps).digest('base64url')}`;
 }
 
+// NC-2 : textes de l'en-tête (l. 159) et de l'avertissement du réglage (l. 240), au mot près (contrat, section 2).
+const conserveesSixAns = (jours: number) => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal), conservées six ans (obligation fiscale).`;
+const REDUCTION = 'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées six ans. La durée conforme au RGPD reste à faire valider par le cabinet juridique.';
+
 // Lot (a), décision de Nelson du 13-10-2026 : Administration > Journal indique qui a changé quoi,
 // avant et après, filtrable et exportable en CSV ; un simple administrateur n'y voit pas
 // l'historique des clés d'intégration, réservé au super administrateur (14-10-2026).
@@ -24,6 +28,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
   const adminHeaders = { Authorization: `Bearer ${jetonPour(admin.id)}` };
   const avant = await (await request.get(`${api}/parametres`, { headers })).json() as { joursSansSaisie: number | null };
   const jours = avant.joursSansSaisie === 17 ? 18 : 17;
+  const lecture = await (await request.get(`${api}/journal-administration`, { headers })).json() as { conservationJours: number };
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé journal ${suffixe}`, scopes: ['clients:read'] } });
   expect(cle.ok(), await cle.text()).toBeTruthy();
   const { key } = await cle.json() as { key: { id: string } };
@@ -52,8 +57,10 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
     await expect(page.getByText(`Clé journal ${suffixe}`)).toHaveCount(0);
     const filtres = page.getByRole('form', { name: 'Filtres du journal' });
     await expect(filtres.getByLabel(/^Type/).locator('option', { hasText: 'Clés d’intégration' })).toHaveCount(0);
-    // Pas de réglage de la conservation pour un simple administrateur.
+    // Pas de réglage de la conservation pour un simple administrateur ; NC-2 : il lit la règle des six ans, avec la durée réglée.
     await expect(page.getByRole('form', { name: 'Conservation du journal' })).toHaveCount(0);
+    await expect(page.getByText(conserveesSixAns(lecture.conservationJours))).toBeVisible();
+    await expect(page.getByText(REDUCTION)).toHaveCount(0);
 
     // Filtre par auteur et par type. Les champs se désignent par le début de leur libellé : une fois un auteur choisi,
     // getByLabel lit aussi le texte des options du <select> enveloppé par le <label> (constaté avec Playwright 1.63), et
@@ -94,7 +101,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
   }
 });
 
-test('le super administrateur voit l’historique des clés d’intégration et règle la conservation', async ({ allerSurPageAdmin, request, session }) => {
+test('le super administrateur voit l’historique des clés d’intégration et règle la conservation des entrées autres que celles des référentiels de facturation, gardées six ans (NC-2)', async ({ allerSurPageAdmin, request, session }) => {
   const headers = { Authorization: `Bearer ${session.token}` };
   const suffixe = Date.now();
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé super ${suffixe}`, scopes: ['clients:read'] } });
@@ -108,10 +115,17 @@ test('le super administrateur voit l’historique des clés d’intégration et 
     await expect(ligne).toContainText('Création');
     await expect(ligne).toContainText('scopes : clients:read');
     const conservation = page.getByRole('form', { name: 'Conservation du journal' });
-    await conservation.getByLabel(/Durée de conservation/).fill('60');
+    // NC-2 (issue #809 ; réponse de Nelson « QC3 : A » du 06-12-2026 ; cadrage v2, critère 5, libellés des l. 159, 235 et 240,
+    // choix par défaut, à confirmer) : le réglage ne vaut plus que pour les autres entrées, et l'avertissement le dit.
+    await expect(conservation.getByText('Durée de conservation des autres entrées (jours, 90 au plus)', { exact: true })).toBeVisible();
+    await expect(conservation.getByText(REDUCTION, { exact: true })).toBeVisible();
+    await expect(page.getByText('Réduire la durée supprime aussitôt les entrées plus anciennes.')).toHaveCount(0);
+    await conservation.getByLabel(/^Durée de conservation des autres entrées \(jours, 90 au plus\)/).fill('60');
     await conservation.getByRole('button', { name: 'Enregistrer la durée' }).click();
     await expect(page.getByRole('status')).toHaveText('Durée de conservation : 60 jours.');
-    await expect(page.getByText('Les entrées sont conservées 60 jours.')).toBeVisible();
+    await expect(page.getByText(conserveesSixAns(60))).toBeVisible();
+    // L'ancienne phrase, sans l'exception des six ans, a disparu.
+    await expect(page.getByText('Les entrées sont conservées 60 jours.')).toHaveCount(0);
   } finally {
     await request.put(`${api}/journal-administration/conservation`, { headers, data: { jours: 90 } });
     await request.post(`${api}/admin/api-keys/${key.id}/revoke`, { headers });

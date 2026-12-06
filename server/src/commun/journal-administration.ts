@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
 import { isSuperAdminRole } from '../droits/roles';
 import type { AuthRequest } from '../http/auth';
@@ -12,11 +13,27 @@ export function valeurJournal(value: unknown): Record<string, unknown> {
 // changement lui-même : si l'entrée ne peut pas être écrite, le changement est annulé. Seuls les
 // champs qui changent sont gardés (avant / après) ; un enregistrement sans changement n'écrit
 // rien. Aucun secret n'y entre (clé d'intégration, jeton du partage public).
+
+// Types d'entrées, liste unique : lue par le filtre « Type » de la consultation et de l'export
+// (domaines/administration/journal.ts). MAIN_OEUVRE : mains d'œuvre du catalogue, en prix de
+// vente ; INTERVENANT : rattachement d'une fiche intervenant à une main d'œuvre (lot « main
+// d'œuvre au catalogue »).
+export const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT'] as const;
+export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[number];
+
+// Types qui tracent un référentiel de facturation, gardés six ans quelle que soit la durée réglée
+// (NC-2, issue #809 : avis de l'expert-comptable du 06-12-2026 ; réponse de Nelson « QC3 : A » du
+// 06-12-2026 ; BOI-BIC-DECLA-30-10-20-40 § 230, 490, 590, 620 ; LPF L102 B). Règle légale, gardée
+// dans le code (règle permanente 1 : règles légales). Même liste recopiée dans la fonction
+// proteger_journal_administration() de la base (migration
+// 20261206100000_journal_conservation_referentiels) ; un test compare les deux. INTERVENANT n'est
+// pas protégé : il ne fixe aucun prix facturé (marge seulement).
+export const TYPES_JOURNAL_REFERENTIELS_FACTURATION = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'] as const satisfies readonly TypeJournalAdministration[];
+export const CONSERVATION_REFERENTIELS_ANS = 6;
+
 type EntreeJournalAdministration = {
   domaine: 'DROITS' | 'REGLAGES';
-  // MAIN_OEUVRE : mains d'œuvre du catalogue, en prix de vente ; INTERVENANT : rattachement
-  // d'une fiche intervenant à une main d'œuvre (lot « main d'œuvre au catalogue »).
-  type: 'COMPTE' | 'PARAMETRES' | 'MODULES' | 'REMUNERATION' | 'PRIME_COMMERCIAL' | 'SOCIETE' | 'CLE_INTEGRATION' | 'PARTAGE_PLANNING' | 'CONSERVATION_JOURNAL' | 'MAIN_OEUVRE' | 'INTERVENANT';
+  type: TypeJournalAdministration;
   action: string;
   cibleId?: string | null;
   cibleLibelle?: string | null;
@@ -70,11 +87,16 @@ export function changementsJournal(avant: Record<string, unknown> | null | undef
 }
 
 // Supprime les entrées plus anciennes que la durée de conservation (Parametres.
-// journalConservationJours). Le trigger de la table refuse toute autre suppression. Appelée au
-// démarrage et à chaque consultation du journal : sans tâche planifiée, une entrée échue
-// disparaît au plus tard à la consultation suivante.
+// journalConservationJours) et, pour un type qui trace un référentiel de facturation
+// (TYPES_JOURNAL_REFERENTIELS_FACTURATION), plus anciennes aussi que six ans
+// (CONSERVATION_REFERENTIELS_ANS, NC-2). Le trigger de la table refuse toute autre suppression.
+// Appelée au démarrage et à chaque consultation du journal : sans tâche planifiée, une entrée
+// échue disparaît au plus tard à la consultation suivante. Prisma envoie un nombre en bigint, que
+// make_interval refuse : d'où la conversion en integer.
 export async function purgerJournalAdministration() {
-  await prisma.$executeRaw`DELETE FROM "JournalAdministration" WHERE "createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => COALESCE((SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'), 90))`;
+  await prisma.$executeRaw(Prisma.sql`DELETE FROM "JournalAdministration"
+    WHERE "createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => COALESCE((SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'), 90))
+      AND ("type" NOT IN (${Prisma.join(TYPES_JOURNAL_REFERENTIELS_FACTURATION)}) OR "createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => ${CONSERVATION_REFERENTIELS_ANS}::integer))`);
 }
 
 // Verrouille la ligne d'un réglage unique le temps de la transaction : deux enregistrements

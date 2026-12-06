@@ -16232,23 +16232,29 @@ if (!TEST_DATABASE_URL) {
       for (const jours of [0, 91, 'abc', 1.5]) {
         assert.equal((await request(app).put('/api/journal-administration/conservation').set(superAuth).send({ jours })).status, 400, String(jours));
       }
-      // Entrées anciennes insérées pour le test, horodatage forcé désactivé le temps de l'insertion.
-      const vieille = (jours) => ({ domaine: 'REGLAGES', type: 'PARAMETRES', action: 'MODIFICATION', auteurNom: `TEST âgée de ${jours} jours`, reserveSuperAdmin: true, createdAt: new Date(Date.now() - jours * 86400000) });
-      await prisma.$executeRawUnsafe('ALTER TABLE "JournalAdministration" DISABLE TRIGGER "journal_administration_horodatage"');
-      let a100; let a40;
-      try {
-        a100 = await prisma.journalAdministration.create({ data: vieille(100) });
-        a40 = await prisma.journalAdministration.create({ data: vieille(40) });
-      } finally {
-        await prisma.$executeRawUnsafe('ALTER TABLE "JournalAdministration" ENABLE TRIGGER "journal_administration_horodatage"');
-      }
+      // Entrées anciennes insérées pour le test, horodatage forcé désactivé le temps de l'insertion. NC-2 : désactivation,
+      // insertion et réactivation dans une seule transaction (les fichiers de tests tournent en parallèle ; le verrou de
+      // l'ALTER TABLE tient jusqu'à la validation). Les entrées purgées sont de type COMPTE : depuis NC-2 (réponse de Nelson
+      // « QC3 : A » du 06-12-2026), une entrée PARAMETRES, qui trace un référentiel de facturation, est gardée six ans
+      // quelle que soit la durée réglée, témoins a100p et a40p, de mêmes âges (le bloc « NC-2 » couvre les autres cas).
+      const vieille = (jours, type = 'COMPTE') => ({ domaine: type === 'COMPTE' ? 'DROITS' : 'REGLAGES', type, action: 'MODIFICATION', auteurNom: `TEST âgée de ${jours} jours (${type})`, reserveSuperAdmin: true, createdAt: new Date(Date.now() - jours * 86400000) });
+      const [a100, a40, a100p, a40p] = await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('ALTER TABLE "JournalAdministration" DISABLE TRIGGER "journal_administration_horodatage"');
+        const creees = [];
+        for (const donnees of [vieille(100), vieille(40), vieille(100, 'PARAMETRES'), vieille(40, 'PARAMETRES')]) creees.push(await tx.journalAdministration.create({ data: donnees }));
+        await tx.$executeRawUnsafe('ALTER TABLE "JournalAdministration" ENABLE TRIGGER "journal_administration_horodatage"');
+        return creees;
+      });
+      assert.ok(Date.now() - a100p.createdAt.getTime() > 99 * 86400000, 'entrée insérée à l’âge demandé');
       try {
         assert.equal((await journal(superAuth)).status, 200);
         assert.equal(await prisma.journalAdministration.count({ where: { id: a100.id } }), 0, 'au-delà de 90 jours, purgée à la consultation');
         assert.equal(await prisma.journalAdministration.count({ where: { id: a40.id } }), 1, 'en deçà, conservée');
+        assert.equal(await prisma.journalAdministration.count({ where: { id: a100p.id } }), 1, 'NC-2 : entrée PARAMETRES gardée au-delà de 90 jours');
         const reglage = await request(app).put('/api/journal-administration/conservation').set(superAuth).send({ jours: 30 });
         assert.deepEqual([reglage.status, reglage.body], [200, { conservationJours: 30 }]);
         assert.equal(await prisma.journalAdministration.count({ where: { id: a40.id } }), 0, 'la réduction purge aussitôt');
+        assert.deepEqual(await Promise.all([a40p, a100p].map((e) => prisma.journalAdministration.count({ where: { id: e.id } }))), [1, 1], 'NC-2 : la réduction ne purge pas les entrées PARAMETRES');
         const conservation = await derniere('CONSERVATION_JOURNAL', adminAuth);
         assert.deepEqual([conservation.avant, conservation.apres], [{ journalConservationJours: 90 }, { journalConservationJours: 30 }]);
         assert.equal((await journal(adminAuth)).body.conservationJours, 30);
@@ -36083,6 +36089,336 @@ if (!TEST_DATABASE_URL) {
       } finally {
         await rendre(2.1, avant21);
       }
+    });
+  });
+
+  // NC-2 (issue #809 : avis de l'expert-comptable du 06-12-2026 ; réponse de Nelson du 06-12-2026, « QC3 : A » : « les entrées
+  // qui tracent un référentiel de facturation sont gardées au moins six ans. Les autres entrées, comptes et droits, gardent la
+  // purge actuelle. » ; cadrage v2, section 4, critères 1 à 6). Types protégés : SOCIETE, PARAMETRES, MAIN_OEUVRE et
+  // CONSERVATION_JOURNAL, gardés six ans après leur horodatage quelle que soit la durée réglée (1 à 90 jours) ; types non
+  // protégés : COMPTE, MODULES, REMUNERATION, PRIME_COMMERCIAL, CLE_INTEGRATION, PARTAGE_PLANNING et INTERVENANT, purgés comme
+  // avant. La règle est tenue deux fois : par la purge (purgerJournalAdministration, au démarrage, à la lecture, à l'export et
+  // après un changement de la durée) et par la fonction du déclencheur journal_administration_ajout_seul (migration
+  // 20261206100000_journal_conservation_referentiels), dont la liste doit être celle du code.
+  //
+  // Entrées vieillies : horodatage forcé (journal_administration_horodatage) désactivé, insertion et réactivation dans UNE
+  // transaction (le verrou de l'ALTER TABLE tient jusqu'à la validation : aucune écriture d'un autre fichier de tests, qui
+  // tourne en parallèle, n'échappe à l'horodatage). Âges relatifs à l'instant du test, jamais une date fixe. La borne des six
+  // ans est celle du cadrage, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => 6), lue dans PostgreSQL (six
+  // années civiles : 2 191 ou 2 192 jours selon les 29 février traversés), et les entrées la bordent d'une heure de part et
+  // d'autre. Lectures écartées par ces bornes : six fois 365 jours (2 190 jours : l'entrée d'une heure plus jeune que la borne
+  // serait purgée), cinq ou sept ans, conservation sans limite pour les types protégés (l'entrée d'une heure plus vieille
+  // resterait), et purge réglée appliquée à tous les types (l'entrée de 91 jours serait purgée). Une entrée protégée de moins
+  // de six ans ne se supprime plus de la base conservée : les assertions portent sur les entrées de ce bloc, par identifiant,
+  // jamais sur un total de la table.
+  describe('NC-2 : journal des paramètres et des droits gardé six ans pour les types qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal), la durée réglée ne valant plus que pour les autres types', () => {
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const PREFIXE = `nc2.${suffixe}.`;
+    // Classement de chaque type du journal, écrit ici en clair (cadrage v2, section 2) : un type ajouté plus tard à
+    // TYPES_JOURNAL_ADMINISTRATION fait échouer le premier test tant que sa PR ne l'a pas classé.
+    const CLASSEMENT = {
+      COMPTE: 'autre', PARAMETRES: 'protégé', MODULES: 'autre', REMUNERATION: 'autre', PRIME_COMMERCIAL: 'autre', SOCIETE: 'protégé',
+      CLE_INTEGRATION: 'autre', PARTAGE_PLANNING: 'autre', CONSERVATION_JOURNAL: 'protégé', MAIN_OEUVRE: 'protégé', INTERVENANT: 'autre',
+    };
+    // Ordre du cadrage et du contrat (liste rendue par GET /api/journal-administration, que l'écran nomme dans cet ordre).
+    const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
+    const AUTRES = Object.keys(CLASSEMENT).filter((type) => CLASSEMENT[type] === 'autre');
+    const JOUR_MS = 86_400_000;
+    const HEURE_MS = 3_600_000;
+    // Messages de la fonction de la base, au mot près (contrat, section 1) : les deux actuels, puis le nouveau.
+    const MESSAGE_IMMUABLE = 'Journal des paramètres et des droits immuable : modification interdite';
+    const MESSAGE_DUREE = 'Journal des paramètres et des droits : une entrée ne se supprime qu\'au-delà de la durée de conservation';
+    const MESSAGE_SIX_ANS = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de six ans';
+    const REFUS_DUREE_PUT = 'La durée de conservation est un nombre entier de jours, de 1 à 90.';
+    let sa = {};
+    let constantes = null;
+    let conservationInitiale = 90;
+    const comptes = {};
+    const auth = (cle) => (cle === 'SA' ? sa : { Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    const domaineDe = (type) => (type === 'COMPTE' ? 'DROITS' : 'REGLAGES');
+    const ligne = (type, createdAt, etiquette) => ({
+      id: randomUUID(), domaine: domaineDe(type), type, action: 'MODIFICATION', auteurNom: `TEST NC-2 ${suffixe} ${etiquette} ${type}`, reserveSuperAdmin: true, createdAt,
+    });
+    // Borne des six ans du cadrage, lue dans PostgreSQL. Témoin indépendant de la formule : six années civiles, soit 2 191 ou
+    // 2 192 jours avant maintenant.
+    const borneSixAns = async () => {
+      const [{ borne }] = await prisma.$queryRaw`SELECT ((CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => 6)) AS borne`;
+      assert.ok(borne instanceof Date, `borne lue comme une date : ${borne}`);
+      const ecart = Date.now() - borne.getTime();
+      assert.ok(ecart > 2191 * JOUR_MS - HEURE_MS && ecart < 2192 * JOUR_MS + HEURE_MS, `six années civiles avant maintenant : ${ecart / JOUR_MS} jours`);
+      return borne.getTime();
+    };
+    // Insère des entrées à l'horodatage choisi : désactivation de l'horodatage forcé, insertion et réactivation dans une seule
+    // transaction. Témoins : chaque entrée porte l'horodatage demandé (récente, elle survivrait à toute purge et le test ne
+    // prouverait rien), et l'horodatage forcé est de nouveau actif après la transaction.
+    const vieillir = async (lignes) => {
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('ALTER TABLE "JournalAdministration" DISABLE TRIGGER "journal_administration_horodatage"');
+        await tx.journalAdministration.createMany({ data: lignes });
+        await tx.$executeRawUnsafe('ALTER TABLE "JournalAdministration" ENABLE TRIGGER "journal_administration_horodatage"');
+      });
+      const lues = await prisma.journalAdministration.findMany({ where: { id: { in: lignes.map((l) => l.id) } }, select: { id: true, createdAt: true } });
+      assert.deepEqual(Object.fromEntries(lues.map((e) => [e.id, e.createdAt.getTime()])), Object.fromEntries(lignes.map((l) => [l.id, l.createdAt.getTime()])), 'entrées insérées à l’horodatage demandé');
+      const [{ etat }] = await prisma.$queryRaw`SELECT tgenabled::text AS etat FROM pg_trigger WHERE tgrelid = '"JournalAdministration"'::regclass AND tgname = 'journal_administration_horodatage'`;
+      assert.equal(etat, 'O', 'horodatage forcé réactivé');
+      return lignes;
+    };
+    const restantes = async (lignes) => new Set((await prisma.journalAdministration.findMany({ where: { id: { in: lignes.map((l) => l.id) } }, select: { id: true } })).map((e) => e.id));
+    // Compare, entrée par entrée, celles qui restent à celles attendues (étiquette et type dans le message d'échec).
+    const verifierPurge = async (quoi, gardees, purgees) => {
+      const restent = await restantes([...gardees, ...purgees]);
+      const nom = (l) => l.auteurNom.replace(`TEST NC-2 ${suffixe} `, '');
+      assert.deepEqual(gardees.filter((l) => !restent.has(l.id)).map(nom), [], `${quoi} : entrées qui devaient rester`);
+      assert.deepEqual(purgees.filter((l) => restent.has(l.id)).map(nom), [], `${quoi} : entrées qui devaient être purgées`);
+    };
+    // Jeu d'entrées d'un chemin de purge, la durée réglée étant de 90 jours au plus (bornes du PUT et de la base) :
+    //  - chaque type protégé à 91 jours (plus que toute durée réglable) et une heure en deçà des six ans : gardé (critère 1) ;
+    //  - chaque type protégé une heure au-delà des six ans : purgé (critère 2) ;
+    //  - chaque autre type à 91 jours : purgé, comme avant NC-2 (critère 3).
+    const jeuDuChemin = async (chemin) => {
+      const maintenant = Date.now();
+      const borne = await borneSixAns();
+      const gardees = PROTEGES.flatMap((type) => [ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`), ligne(type, new Date(borne + HEURE_MS), `${chemin} six ans moins une heure`)]);
+      const purgees = [...PROTEGES.map((type) => ligne(type, new Date(borne - HEURE_MS), `${chemin} six ans et une heure`)), ...AUTRES.map((type) => ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`))];
+      await vieillir([...gardees, ...purgees]);
+      return { gardees, purgees };
+    };
+    const lireCsv = (requete) => requete.buffer(true).parse((res, fin) => {
+      let texte = ''; res.setEncoding('utf8'); res.on('data', (morceau) => { texte += morceau; }); res.on('end', () => fin(null, texte));
+    });
+    const enJJMMAAAA = (iso) => iso.split('-').reverse().join('-');
+    const fuseauSociete = async () => (await prisma.companySettings.findUnique({ where: { id: 'singleton' } }))?.fuseauHoraire || 'Europe/Paris';
+    // Instant de l'horloge de PostgreSQL, celle qui horodate le journal (clock_timestamp, en UTC) : une entrée écrite après cet
+    // appel porte un horodatage postérieur ou égal, celles des tests précédents un horodatage antérieur.
+    const instantBase = async () => (await prisma.$queryRaw`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS instant`)[0].instant;
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200, JSON.stringify(secours.body));
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      for (const [cle, role] of [['AD', 'ADMIN'], ['DIR', 'DIRECTEUR'], ['CT', 'CONDUCTEUR_TRAVAUX']]) {
+        comptes[cle] = await prisma.user.create({ data: { email: `${PREFIXE}${cle.toLowerCase()}@iris.test`, name: `TEST NC-2 ${cle} ${suffixe}`, role } });
+      }
+      constantes = await import('../dist/src/commun/journal-administration.js');
+      conservationInitiale = (await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours;
+      // Une durée d'un jour laissée par une exécution interrompue empêcherait la réduction à 1 jour d'être un changement : elle
+      // est remise à la valeur par défaut (90 jours) à la fin du bloc.
+      if (conservationInitiale === 1) conservationInitiale = 90;
+    });
+
+    after(async () => {
+      const actuelle = (await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours;
+      if (actuelle !== conservationInitiale) await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours: conservationInitiale });
+      await prisma.user.deleteMany({ where: { email: { startsWith: PREFIXE } } });
+    });
+
+    // Critère 6 et cadrage v2, section 2, « Liste unique ». Lectures écartées : un type ajouté à TYPES_JOURNAL_ADMINISTRATION
+    // sans être classé ici ; un type retiré de la liste du code ou de celle de la base (l'autre la garde) ; INTERVENANT protégé
+    // (il ne fixe aucun prix facturé) ; une durée autre que six ans dans la base ou dans le code ; une fonction exécutée avec
+    // les droits de son propriétaire ou avec un search_path propre (contrat : sans SECURITY DEFINER ni SET) ; un déclencheur
+    // reposé sur d'autres événements ou une autre fonction.
+    test('chaque type du journal est classé, protégé ou non ; la liste des types protégés du code est celle de la fonction de la base, avec la même durée de six ans, et chaque type reste accepté par le filtre « Type » (critère 6)', async () => {
+      const { TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION, CONSERVATION_REFERENTIELS_ANS } = constantes;
+      assert.ok(Array.isArray(TYPES_JOURNAL_ADMINISTRATION) && Array.isArray(TYPES_JOURNAL_REFERENTIELS_FACTURATION), 'listes exportées par commun/journal-administration');
+      assert.deepEqual([...TYPES_JOURNAL_ADMINISTRATION].sort(), Object.keys(CLASSEMENT).sort(), 'chaque type du journal est classé ici, et aucun autre');
+      assert.equal(new Set(TYPES_JOURNAL_ADMINISTRATION).size, TYPES_JOURNAL_ADMINISTRATION.length, 'types du journal sans doublon');
+      assert.deepEqual([...TYPES_JOURNAL_REFERENTIELS_FACTURATION], PROTEGES, 'types protégés du code : ceux du cadrage, dans son ordre');
+      assert.ok(TYPES_JOURNAL_REFERENTIELS_FACTURATION.every((type) => TYPES_JOURNAL_ADMINISTRATION.includes(type)), 'chaque type protégé est un type du journal');
+      assert.equal(CONSERVATION_REFERENTIELS_ANS, 6);
+
+      // Témoin : la base lue porte la migration de NC-2.
+      const [{ appliquee }] = await prisma.$queryRaw`SELECT count(*)::int AS appliquee FROM "_prisma_migrations" WHERE "migration_name" = '20261206100000_journal_conservation_referentiels' AND "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL`;
+      assert.equal(appliquee, 1, 'migration 20261206100000_journal_conservation_referentiels appliquée à la base de test');
+      // Fonction lue par son déclencheur (pg_trigger.tgfoid), et non par son nom.
+      const lues = await prisma.$queryRaw`SELECT n.nspname::text AS schema, p.proname::text AS fonction, l.lanname::text AS langage, p.prosecdef AS "securityDefiner",
+          p.proconfig AS reglages, p.prosrc AS corps, t.tgtype::int AS evenements, t.tgenabled::text AS actif
+        FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid JOIN pg_language l ON l.oid = p.prolang JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE t.tgrelid = '"JournalAdministration"'::regclass AND t.tgname = 'journal_administration_ajout_seul' AND NOT t.tgisinternal`;
+      assert.equal(lues.length, 1, 'un seul déclencheur journal_administration_ajout_seul');
+      const [fonction] = lues;
+      // tgtype : ROW (1) + BEFORE (2) + DELETE (8) + UPDATE (16) = 27, déclencheur inchangé.
+      assert.deepEqual({ ...fonction, corps: undefined }, { schema: 'public', fonction: 'proteger_journal_administration', langage: 'plpgsql', securityDefiner: false, reglages: null, corps: undefined, evenements: 27, actif: 'O' });
+      const listes = [...fonction.corps.matchAll(/OLD\."type"\s+IN\s*\(([^)]*)\)/g)];
+      assert.equal(listes.length, 1, `une seule liste de types dans la fonction :\n${fonction.corps}`);
+      const deLaBase = listes[0][1].split(',').map((morceau) => morceau.trim().replace(/^'(.*)'$/, '$1'));
+      assert.deepEqual([...deLaBase].sort(), [...TYPES_JOURNAL_REFERENTIELS_FACTURATION].sort(), 'liste de la fonction de la base = TYPES_JOURNAL_REFERENTIELS_FACTURATION');
+      assert.equal(new Set(deLaBase).size, deLaBase.length, 'liste de la base sans doublon');
+      const durees = [...fonction.corps.matchAll(/make_interval\(\s*years\s*=>\s*(\d+)\s*\)/g)].map((m) => Number(m[1]));
+      assert.deepEqual(durees, [CONSERVATION_REFERENTIELS_ANS], 'une seule durée en années dans la fonction, celle du code');
+      // Ordre des contrôles (contrat, section 1) : modification, durée réglée, puis six ans.
+      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de six ans'].map((texte) => fonction.corps.indexOf(texte));
+      assert.ok(rangs.every((rang) => rang >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2], `trois contrôles, dans l’ordre : ${rangs.join(', ')}`);
+
+      // Le filtre « Type » de la consultation lit la liste déplacée : chaque type y reste accepté, un type inconnu refusé.
+      for (const type of TYPES_JOURNAL_ADMINISTRATION) {
+        const res = await request(app).get('/api/journal-administration').query({ type }).set(sa);
+        assert.equal(res.status, 200, `${type} : ${JSON.stringify(res.body)}`);
+        assert.ok(res.body.entrees.every((e) => e.type === type), type);
+      }
+      const inconnu = await request(app).get('/api/journal-administration').query({ type: 'REFERENTIEL' }).set(sa);
+      assert.deepEqual([inconnu.status, inconnu.body], [400, { error: 'Type d’entrée inconnu.' }]);
+    });
+
+    // Critères 1 à 3, par chacun des trois chemins de purge sans changement de la durée (démarrage, lecture, export).
+    // L'entrée gardée reste aussi consultable : la lecture et l'export du jour de l'entrée de 91 jours la rendent.
+    for (const chemin of ['démarrage', 'lecture', 'export']) {
+      test(`purge au ${chemin === 'démarrage' ? 'démarrage' : chemin === 'lecture' ? 'moment de la lecture' : 'moment de l’export'} : une entrée protégée de plus de 90 jours et de moins de six ans reste, la même au-delà de six ans est purgée, et une entrée d’un autre type plus ancienne que la durée réglée est purgée comme avant (critères 1 à 3)`, async () => {
+        const { gardees, purgees } = await jeuDuChemin(chemin);
+        const fuseau = await fuseauSociete();
+        const jour91 = enJJMMAAAA(jourCivilEntreprise(gardees[0].createdAt, fuseau));
+        const de91jours = gardees.filter((l) => l.auteurNom.includes(' 91 jours '));
+        if (chemin === 'démarrage') {
+          await initDb();
+        } else if (chemin === 'lecture') {
+          const res = await request(app).get('/api/journal-administration').query({ du: jour91, au: jour91 }).set(sa);
+          assert.equal(res.status, 200, JSON.stringify(res.body));
+          // Une page suffit si le jour ne porte pas plus de 50 entrées : sinon, chaque entrée gardée est cherchée par son type.
+          for (const entree of de91jours) {
+            const parType = res.body.entrees.some((e) => e.id === entree.id) ? res.body : (await request(app).get('/api/journal-administration').query({ du: jour91, au: jour91, type: entree.type }).set(sa)).body;
+            assert.ok(parType.entrees.some((e) => e.id === entree.id), `${entree.auteurNom} : rendue par la lecture du ${jour91}`);
+          }
+        } else {
+          const csv = await lireCsv(request(app).get('/api/journal-administration/export.csv').query({ du: jour91, au: jour91 }).set(sa));
+          assert.equal(csv.status, 200);
+          for (const entree of de91jours) assert.ok(csv.body.includes(`"${entree.auteurNom}";"REGLAGES";"${entree.type}";"MODIFICATION"`), `${entree.auteurNom} : exportée`);
+          for (const entree of purgees.filter((l) => AUTRES.includes(l.type))) assert.ok(!csv.body.includes(entree.auteurNom), `${entree.auteurNom} : purgée, non exportée`);
+        }
+        await verifierPurge(chemin, gardees, purgees);
+      });
+    }
+
+    // Critères 1 à 3, réduction de la durée à 1 jour (cadrage v2, critère 1 : « réduction de la durée à 1 jour ») : la purge
+    // qui suit l'enregistrement ne supprime que les entrées non protégées devenues plus anciennes. Lectures écartées : la
+    // réduction purge aussi les types protégés (l'entrée protégée de deux jours disparaîtrait) ; la réduction purge tout
+    // (l'entrée non protégée de douze heures disparaîtrait) ; la réduction ne purge rien (l'entrée non protégée de deux jours
+    // resterait). La réponse et le refus au-delà de 90 jours restent ceux d'avant NC-2.
+    test('réduire la durée à 1 jour purge aussitôt les seules entrées non protégées devenues plus anciennes ; une entrée protégée de deux jours, de 91 jours ou d’une heure en deçà des six ans reste, celle d’une heure au-delà est purgée (critères 1 à 3)', async () => {
+      if ((await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours === 1) {
+        assert.equal((await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours: conservationInitiale })).status, 200);
+      }
+      const maintenant = Date.now();
+      const borne = await borneSixAns();
+      const gardees = [
+        ...PROTEGES.flatMap((type) => [
+          ligne(type, new Date(maintenant - 2 * JOUR_MS), 'réduction deux jours'),
+          ligne(type, new Date(maintenant - 91 * JOUR_MS), 'réduction 91 jours'),
+          ligne(type, new Date(borne + HEURE_MS), 'réduction six ans moins une heure'),
+        ]),
+        ...AUTRES.map((type) => ligne(type, new Date(maintenant - 12 * HEURE_MS), 'réduction douze heures')),
+      ];
+      const purgees = [
+        ...PROTEGES.map((type) => ligne(type, new Date(borne - HEURE_MS), 'réduction six ans et une heure')),
+        ...AUTRES.map((type) => ligne(type, new Date(maintenant - 2 * JOUR_MS), 'réduction deux jours')),
+      ];
+      await vieillir([...gardees, ...purgees]);
+      const debut = await instantBase();
+      try {
+        const reglage = await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours: 1 });
+        assert.deepEqual([reglage.status, reglage.body], [200, { conservationJours: 1 }], 'réponse inchangée');
+        assert.equal((await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours, 1);
+        await verifierPurge('réduction à 1 jour', gardees, purgees);
+        // Le changement de durée est journalisé (type CONSERVATION_JOURNAL, protégé), et cette entrée récente reste.
+        const trace = await prisma.journalAdministration.findMany({ where: { type: 'CONSERVATION_JOURNAL', createdAt: { gte: debut } } });
+        assert.deepEqual(trace.map((e) => e.apres), [{ journalConservationJours: 1 }], 'une entrée « Conservation du journal », gardée');
+        // La lecture annonce la durée réglée, et les types protégés à part.
+        const lecture = await request(app).get('/api/journal-administration').query({ type: 'CONSERVATION_JOURNAL' }).set(auth('AD'));
+        assert.equal(lecture.status, 200, JSON.stringify(lecture.body));
+        assert.deepEqual([lecture.body.conservationJours, lecture.body.conservationReferentielsAns, lecture.body.typesReferentielsFacturation], [1, 6, PROTEGES]);
+        // Au-delà de 90 jours, toujours refusé, sans écriture : NC-2 ne change pas la durée réglable (cadrage v2, section 2, « API »).
+        const avantRefus = await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } });
+        const finReglage = await instantBase();
+        for (const jours of [91, 0, 2190, '2191']) {
+          const refus = await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours });
+          assert.deepEqual([refus.status, refus.body], [400, { error: REFUS_DUREE_PUT }], String(jours));
+        }
+        assert.deepEqual(await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } }), avantRefus, 'durée inchangée après les refus');
+        assert.equal(await prisma.journalAdministration.count({ where: { type: 'CONSERVATION_JOURNAL', createdAt: { gte: finReglage } } }), 0, 'aucun refus journalisé');
+      } finally {
+        const retour = await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours: conservationInitiale });
+        assert.equal(retour.status, 200, JSON.stringify(retour.body));
+      }
+      // Remise de la durée initiale : les entrées gardées restent (un allongement ne purge rien de plus).
+      await verifierPurge('retour à la durée initiale', gardees, []);
+    });
+
+    // Critère 4 : la base elle-même, sans passer par la purge du code. Lectures écartées : un type retiré de la liste de la
+    // fonction (son entrée de 100 jours se supprimerait) ; une durée de cinq ans dans la base (l'entrée d'une heure en deçà des
+    // six ans se supprimerait) ou de sept ans (celle d'une heure au-delà resterait refusée) ; le nouveau contrôle placé avant
+    // celui de la durée réglée (l'entrée récente protégée recevrait le nouveau message) ; INTERVENANT ou un autre type protégé
+    // dans la base (son entrée de 100 jours serait refusée) ; l'immuabilité perdue pour une entrée ancienne.
+    test('la base refuse la suppression directe d’une entrée protégée plus ancienne que la durée réglée et de moins de six ans, avec le nouveau message ; une entrée récente, protégée ou non, reste refusée avec le message actuel ; une entrée protégée de plus de six ans, ou d’un autre type plus ancienne que la durée réglée, se supprime ; aucune ne se modifie (critère 4)', async () => {
+      const maintenant = Date.now();
+      const borne = await borneSixAns();
+      const jeu = {};
+      for (const type of Object.keys(CLASSEMENT)) {
+        jeu[type] = { cent: ligne(type, new Date(maintenant - 100 * JOUR_MS), 'base 100 jours'), jeune: ligne(type, new Date(borne + HEURE_MS), 'base six ans moins une heure'), vieille: ligne(type, new Date(borne - HEURE_MS), 'base six ans et une heure') };
+      }
+      await vieillir(Object.values(jeu).flatMap((parAge) => Object.values(parAge)));
+      // Entrées récentes, écrites horodatage forcé actif.
+      const recentes = {};
+      for (const type of ['SOCIETE', 'MAIN_OEUVRE', 'COMPTE', 'INTERVENANT']) {
+        recentes[type] = await prisma.journalAdministration.create({ data: { domaine: domaineDe(type), type, action: 'MODIFICATION', auteurNom: `TEST NC-2 ${suffixe} base récente ${type}`, reserveSuperAdmin: true } });
+        assert.ok(Math.abs(Date.now() - recentes[type].createdAt.getTime()) < 60_000, `${type} : horodatage de l’écriture`);
+      }
+      const supprimer = (id) => prisma.$executeRaw`DELETE FROM "JournalAdministration" WHERE "id" = ${id}`;
+      const refuse = async (id, message, autre, quoi) => {
+        await assert.rejects(supprimer(id), (erreur) => {
+          assert.ok(erreur.message.includes(message), `${quoi} : message attendu « ${message} », reçu ${erreur.message}`);
+          if (autre) assert.ok(!erreur.message.includes(autre), `${quoi} : pas le message « ${autre} »`);
+          return true;
+        }, quoi);
+        assert.equal(await prisma.journalAdministration.count({ where: { id } }), 1, `${quoi} : entrée toujours là`);
+      };
+      // Suppression admise : aucune erreur, et l'entrée n'est plus là. Le nombre de lignes supprimées n'est pas lu : la purge
+      // d'un autre fichier de tests (initDb), qui passe par le même déclencheur, a pu la supprimer entre-temps.
+      const supprimee = async (id, quoi) => {
+        await supprimer(id);
+        assert.equal(await prisma.journalAdministration.count({ where: { id } }), 0, `${quoi} : supprimée`);
+      };
+
+      for (const type of Object.keys(CLASSEMENT)) {
+        const { cent, jeune, vieille } = jeu[type];
+        // Aucune entrée ne se modifie, quel que soit son âge : le contrôle de la modification passe le premier.
+        for (const entree of [cent, vieille]) {
+          await assert.rejects(prisma.$executeRaw`UPDATE "JournalAdministration" SET "auteurNom" = 'TEST falsifié' WHERE "id" = ${entree.id}`, (e) => e.message.includes(MESSAGE_IMMUABLE), `${type} : modification refusée`);
+        }
+        if (CLASSEMENT[type] === 'protégé') {
+          await refuse(cent.id, MESSAGE_SIX_ANS, MESSAGE_DUREE, `${type} de 100 jours`);
+          await refuse(jeune.id, MESSAGE_SIX_ANS, MESSAGE_DUREE, `${type} d’une heure en deçà des six ans`);
+          await supprimee(vieille.id, `${type} d’une heure au-delà des six ans`);
+        } else {
+          await supprimee(cent.id, `${type} de 100 jours, comme avant NC-2`);
+          await supprimee(vieille.id, `${type} d’une heure au-delà des six ans`);
+        }
+      }
+      // Entrée récente : le contrôle de la durée réglée passe avant celui des six ans, message actuel inchangé.
+      for (const [type, entree] of Object.entries(recentes)) await refuse(entree.id, MESSAGE_DUREE, MESSAGE_SIX_ANS, `${type} récente`);
+    });
+
+    // Critère 5, côté API (l'écran est prouvé par journal-administration.spec.ts et conservationJournal.test.ts). Chaque compte
+    // qui lit le journal (super administrateur, administrateur, directeur : requireAdmin, matrice-droits/entrees.txt) reçoit la
+    // durée des six ans et la liste des types protégés, en lecture seule ; un conducteur reste refusé, sans ces champs ; le
+    // réglage de la durée reste réservé au super administrateur (403 sans écriture pour l'administrateur et le directeur).
+    test('la consultation du journal annonce la règle des six ans à chaque compte qui la lit : conservationReferentielsAns vaut 6 et typesReferentielsFacturation liste les quatre types protégés ; un conducteur reste refusé ; la durée réglée reste réservée au super administrateur (critère 5)', async () => {
+      const conservation = (await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours;
+      for (const cle of ['SA', 'AD', 'DIR']) {
+        const res = await request(app).get('/api/journal-administration').set(auth(cle));
+        assert.equal(res.status, 200, `${cle} : ${JSON.stringify(res.body)}`);
+        assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationJours', 'conservationReferentielsAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation'], cle);
+        assert.deepEqual([res.body.conservationJours, res.body.conservationReferentielsAns, res.body.typesReferentielsFacturation], [conservation, 6, PROTEGES], cle);
+        assert.deepEqual(res.body.typesReferentielsFacturation, [...constantes.TYPES_JOURNAL_REFERENTIELS_FACTURATION], `${cle} : copie de la constante du code`);
+        assert.equal(res.body.conservationReferentielsAns, constantes.CONSERVATION_REFERENTIELS_ANS, cle);
+      }
+      const refus = await request(app).get('/api/journal-administration').set(auth('CT'));
+      assert.deepEqual([refus.status, refus.body], [403, { error: 'Accès réservé aux administrateurs' }]);
+      const avant = await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } });
+      const debut = await instantBase();
+      for (const cle of ['AD', 'DIR', 'CT']) {
+        const res = await request(app).put('/api/journal-administration/conservation').set(auth(cle)).send({ jours: conservation === 45 ? 46 : 45 });
+        assert.deepEqual([res.status, res.body], [403, { error: 'Accès réservé au super administrateur' }], cle);
+      }
+      assert.deepEqual(await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } }), avant, 'durée inchangée');
+      assert.equal(await prisma.journalAdministration.count({ where: { type: 'CONSERVATION_JOURNAL', createdAt: { gte: debut } } }), 0, 'aucune entrée écrite');
     });
   });
 }
