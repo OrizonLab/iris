@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Building2, Search, Save, Palette } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useSociete } from '../companyTimezoneContext';
@@ -15,7 +15,8 @@ import {
  * alimenteront l'en-tête des devis et factures, les mentions légales et le branding.
  * Lecture ouverte à tout compte connecté (l'application en a besoin pour s'afficher),
  * écriture réservée au super administrateur. L'identité fiscale (lot FE-1a) a sa section,
- * IdentiteFiscaleSociete, enregistrée avec le reste de la fiche.
+ * IdentiteFiscaleSociete, enregistrée avec le reste de la fiche. Les préfixes de numérotation
+ * (lot FE-1b) sont bornés à 20 caractères ; le serveur contrôle le reste et l'écran affiche son refus.
  */
 type SocieteBase = {
   raisonSociale: string | null; nomCommercial: string | null; siret: string | null; tvaIntra: string | null;
@@ -43,9 +44,17 @@ const CHAMPS_TEXTE: Array<{ cle: keyof SocieteBase; libelle: string; type?: stri
   { cle: 'telephone', libelle: 'Téléphone', type: 'tel' },
   { cle: 'email', libelle: 'E-mail', type: 'email' },
   { cle: 'siteWeb', libelle: 'Site web', placeholder: 'https://' },
-  { cle: 'prefixeFacture', libelle: 'Préfixe de facture', placeholder: 'FA' },
-  { cle: 'prefixeAvoir', libelle: 'Préfixe d’avoir', placeholder: 'AV' },
 ];
+
+// Préfixes de numérotation (lot FE-1b) : 20 caractères au plus (numéro de 35 caractères au plus, BR-FR-01). Le serveur
+// refuse un caractère hors A-Z 0-9 -, deux préfixes effectifs identiques (vide vaut « F » ou « A ») et un changement après
+// la première pièce numérotée de l'année.
+const LONGUEUR_MAX_PREFIXE = 20;
+const CHAMPS_PREFIXES: Array<{ cle: 'prefixeFacture' | 'prefixeAvoir'; libelle: string; placeholder: string }> = [
+  { cle: 'prefixeFacture', libelle: 'Préfixe de facture', placeholder: 'F' },
+  { cle: 'prefixeAvoir', libelle: 'Préfixe d’avoir', placeholder: 'A' },
+];
+const AIDE_PREFIXES = 'Lettres, chiffres et tirets ; 20 caractères au plus ; facture et avoir différents ; inchangeable dans l’année après le premier numéro.';
 
 const Societe = ({ modifiable }: { modifiable: boolean }) => {
   // Le menu affiche le nom de la société : il est relu après chaque enregistrement.
@@ -57,6 +66,7 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
   const [message, setMessage] = useState('');
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
+  const idPrefixes = useId();
 
   const charger = async () => {
     const res = await apiFetch('/company');
@@ -105,7 +115,7 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
       // Le serveur refuse `null` sur ses champs texte d'avant FE-1a : on envoie des chaînes, qu'il
       // reconvertit en null quand elles sont vides. L'identité fiscale a son propre corps.
       const corps: Record<string, string | boolean | null> = corpsIdentiteFiscale(fiscal, avecCoordonneesBancaires(societe));
-      for (const { cle } of CHAMPS_TEXTE) corps[cle] = societe[cle] ?? '';
+      for (const { cle } of [...CHAMPS_TEXTE, ...CHAMPS_PREFIXES]) corps[cle] = societe[cle] ?? '';
       corps.piedFacture = societe.piedFacture ?? '';
       corps.couleurPrimaire = societe.couleurPrimaire || '#1e3a8a';
       corps.couleurSecondaire = societe.couleurSecondaire || '#f59e0b';
@@ -198,6 +208,27 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
               />
             </div>
           ))}
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4">
+          {CHAMPS_PREFIXES.map(({ cle, libelle, placeholder }) => (
+            <div className="form-group min-w-0" key={cle}>
+              <label className="form-label" htmlFor={`${idPrefixes}-${cle}`}>{libelle}</label>
+              <input
+                id={`${idPrefixes}-${cle}`}
+                type="text"
+                autoComplete="off"
+                maxLength={LONGUEUR_MAX_PREFIXE}
+                value={societe[cle] ?? ''}
+                placeholder={placeholder}
+                disabled={!modifiable}
+                aria-describedby={`${idPrefixes}-aide`}
+                onChange={(e) => majChamp(cle, e.target.value)}
+                className="form-input"
+              />
+            </div>
+          ))}
+          <p id={`${idPrefixes}-aide`} className="md:col-span-2 -mt-2 text-xs text-gray-500">{AIDE_PREFIXES}</p>
         </div>
 
         <IdentiteFiscaleSociete

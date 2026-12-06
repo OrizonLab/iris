@@ -509,6 +509,9 @@ model CompanySettings {
   logoDocument      LogoDocument? @relation(fields: [logoDocumentId], references: [id], onDelete: Restrict)
   couleurPrimaire   String?  @default("#1e3a8a")
   couleurSecondaire String?  @default("#f59e0b")
+  // Préfixes de numérotation (lot FE-1b) : A-Z 0-9 -, 20 caractères au plus, préfixes effectifs différents (NULL vaut « F »
+  // ou « A ») ; contraintes de la migration 20261205210000_prefixes_numerotation. Le garde-fou de l'année (décision 1 du
+  // paramétrage cible) est contrôlé par PUT /api/company : src/domaines/administration/prefixesNumerotation.ts.
   prefixeFacture    String?
   // Préfixe légal dédié aux avoirs. Son absence utilise « A » sans réemployer la séquence facture.
   prefixeAvoir       String?

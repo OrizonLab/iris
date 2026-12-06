@@ -1200,7 +1200,9 @@ if (!TEST_DATABASE_URL) {
         copyFileSync(join(dossierPrisma, 'migrations/migration_lock.toml'), join(migrations, 'migration_lock.toml'));
         const toutes = readdirSync(join(dossierPrisma, 'migrations')).filter((nom) => nom !== 'migration_lock.toml').sort();
         assert.ok(toutes.includes(MIGRATION), `${MIGRATION} : migration absente`);
-        assert.equal(toutes[toutes.indexOf(MIGRATION) - 1], MIGRATION_PRECEDENTE, 'la migration du lot suit celle de FE-1a');
+        // La migration du lot vient après celle de FE-1a ; une autre peut s'intercaler : FE-1b (20261205210000_prefixes_numerotation),
+        // fusionnée sur main après le départ de la branche, la précède désormais (audit des montants de #799, C2).
+        assert.ok(toutes.indexOf(MIGRATION_PRECEDENTE) !== -1 && toutes.indexOf(MIGRATION_PRECEDENTE) < toutes.indexOf(MIGRATION), 'la migration du lot suit celle de FE-1a');
         const deploy = () => execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', schema], {
           env: { ...process.env, DATABASE_URL: url.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
         });
