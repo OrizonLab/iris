@@ -302,7 +302,7 @@ Correspondance des **clés d'intégration** (portée toujours « toute l'entrepr
 | Scope actuel | Permissions |
 |---|---|
 | `clients:read` | `clients.consulter`, `clients.desactives` |
-| `clients:write` | `clients.gerer`, sans la désactivation ni la réactivation d'une fiche (journal des clients, réponse 3 de Nelson du 05-12-2026 ; choix par défaut, à confirmer) |
+| `clients:write` | `clients.gerer`, sans la désactivation ni la réactivation d'une fiche (journal des clients, réponse 3 de Nelson du 05-12-2026 ; choix par défaut, à confirmer), ni la modification de l'identité fiscale d'une fiche existante ou du code pays d'un site (lot FE-1c ; choix par défaut, à confirmer : [`MODELE-DROITS-COMPTES.md`](MODELE-DROITS-COMPTES.md), bloc « Identité fiscale des clients ») |
 | `catalogue:read`, `catalogue:write` | `catalogue.consulter`, `catalogue.gerer` |
 | `equipements:read`, `equipements:write` | `parc.consulter`, `parc.gerer` |
 | `devis:read` | `devis.consulter` |

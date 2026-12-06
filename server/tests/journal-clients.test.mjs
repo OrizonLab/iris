@@ -59,7 +59,8 @@ const REFUS = {
   authentification: 'Authentification requise',
   session: 'Session expirée ou invalide',
   champActif: 'Champ client invalide : actif',
-  sansSiret: 'Un client sans SIRET ne peut pas avoir de SIREN : videz le SIREN ou décochez la case.',
+  // Lot FE-1c : le type « Particulier » remplace la case « pas de SIRET » (contrat commun du lot, message exact).
+  particulierSiren: 'Un client particulier n’a pas de SIREN : videz le SIREN ou choisissez un autre type de client.',
   sirenMalForme: 'Le SIREN doit contenir 9 chiffres.',
   scopeEcriture: 'Scope requis : clients:write',
   auteurTrace: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.',
@@ -393,9 +394,9 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Refus qui portent un changement d'`actif` : aucune entrée et aucune écriture. Écarte : une entrée écrite avant la
-    // garde, avant la lecture de la fiche, avant la validation du corps, ou avant le contrôle « pas de SIRET » de l'état
-    // final (même transaction).
-    test('PUT qui changerait actif, refusé : 403 sans la gestion des clients, 404 pour une fiche inconnue, 400 pour un actif mal formé ou un SIREN sur une fiche sans SIRET ; rien n’est écrit, ni fiche ni entrée', async () => {
+    // garde, avant la lecture de la fiche, avant la validation du corps, ou avant le contrôle de l'identité fiscale sur l'état
+    // final (même transaction ; lot FE-1c : un particulier n'a pas de SIREN).
+    test('PUT qui changerait actif, refusé : 403 sans la gestion des clients, 404 pour une fiche inconnue, 400 pour un actif mal formé ou un SIREN sur un particulier ; rien n’est écrit, ni fiche ni entrée', async () => {
       const active = await creerClient();
       const desactivee = await creerClient({ actif: false });
       for (const [quoi, auth] of QUI_NE_GERE_PAS()) {
@@ -408,8 +409,8 @@ if (!TEST_DATABASE_URL) {
           await sansEcriture(() => modifier(active.id, { actif: valeur }, auth), 400, REFUS.champActif, `${quoi}, actif ${JSON.stringify(valeur)}`);
         }
       }
-      const particulier = await creerClient({ sansSiret: true });
-      await sansEcriture(() => modifier(particulier.id, { actif: false, siren: '123456789' }, comptes.AD.auth), 400, REFUS.sansSiret, 'désactivation et SIREN sur une fiche sans SIRET');
+      const particulier = await creerClient({ typeClient: 'PARTICULIER' });
+      await sansEcriture(() => modifier(particulier.id, { actif: false, siren: '123456789' }, comptes.AD.auth), 400, REFUS.particulierSiren, 'désactivation et SIREN sur un particulier');
       await sansEcriture(() => modifier(active.id, { actif: false, siren: '123' }, comptes.AT.auth), 400, REFUS.sirenMalForme, 'désactivation et SIREN mal formé');
       await sansEcriture(() => modifier(active.id, { actif: false }, undefined), 401, REFUS.authentification, 'sans session');
       assert.deepEqual([(await fiche(active.id)).actif, (await fiche(desactivee.id)).actif, (await fiche(particulier.id)).actif], [true, false, true]);
@@ -486,7 +487,7 @@ if (!TEST_DATABASE_URL) {
         await sansEcriture(() => creer({ raisonSociale, actif: false }, auth), 400, REFUS.creation, `${quoi}, session`);
       }
       await sansEcriture(() => creer({ raisonSociale, actif: false }, cles.ecriture, '/api/v1'), 400, REFUS.creation, 'clé clients:write');
-      await sansEcriture(() => creer({ raisonSociale, actif: false, sansSiret: true }, comptes.AT.auth), 400, REFUS.creation, 'particulier sans SIRET, AT');
+      await sansEcriture(() => creer({ raisonSociale, actif: false, typeClient: 'PARTICULIER' }, comptes.AT.auth), 400, REFUS.creation, 'particulier, AT');
       for (const [quoi, auth] of QUI_NE_GERE_PAS()) await sansEcriture(() => creer({ raisonSociale, actif: false }, auth), 403, REFUS.gestion, `${quoi}, session`);
       await sansEcriture(() => creer({ raisonSociale, actif: false }, cles.lecture, '/api/v1'), 403, REFUS.scopeEcriture, 'clé clients:read');
       assert.equal(await prisma.client.count({ where: { raisonSociale } }), 0);

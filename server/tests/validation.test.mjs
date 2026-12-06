@@ -375,20 +375,89 @@ describe('Fiche client', () => {
     assert.deepEqual(Object.keys(data), ['telephone']);
   });
 
-  // Lot 6a-2 bis : case « pas de SIRET » d'un particulier.
-  test('la case « pas de SIRET » est un booléen strict, incompatible avec un SIREN à la création', () => {
-    assert.equal(clientPayload({ raisonSociale: 'X', sansSiret: true }, true).sansSiret, true);
-    assert.equal(clientPayload({ raisonSociale: 'X', sansSiret: false, siren: '123456789' }, true).sansSiret, false);
-    assert.equal('sansSiret' in clientPayload({ raisonSociale: 'X' }, true), false);
-    for (const valeur of ['oui', 'true', 1, 0, null, {}]) {
-      assert.throws(() => clientPayload({ raisonSociale: 'X', sansSiret: valeur }, true), /^Error: Champ client invalide : sansSiret$/);
-      assert.throws(() => clientPayload({ sansSiret: valeur }), /^Error: Champ client invalide : sansSiret$/);
+  // Lot FE-1c (cadrage FE-1 v2, « FE-1c » ; contrat commun du lot) : le type de client remplace la case « pas de SIRET » du
+  // lot 6a-2 bis, retirée ; un `sansSiret` envoyé est refusé quelle que soit sa valeur (choix par défaut 11, à confirmer).
+  test('la case « pas de SIRET », retirée, est refusée quelle que soit sa valeur ; le type de client est l’un des six, et un particulier n’a pas de SIREN à la création', () => {
+    for (const valeur of [true, false, 'oui', 1, 0, null, {}]) {
+      assert.throws(() => clientPayload({ raisonSociale: 'X', sansSiret: valeur }, true), /^Error: Le champ sansSiret n’existe plus : choisissez le type de client \(typeClient\)\.$/);
+      assert.throws(() => clientPayload({ sansSiret: valeur }), /^Error: Le champ sansSiret n’existe plus : choisissez le type de client \(typeClient\)\.$/);
     }
-    assert.throws(() => clientPayload({ raisonSociale: 'X', sansSiret: true, siren: '123 456 789' }, true), /^Error: Un client sans SIRET ne peut pas avoir de SIREN : videz le SIREN ou décochez la case\.$/);
-    assert.equal(clientPayload({ raisonSociale: 'X', sansSiret: true, siren: '' }, true).siren, null);
-    assert.throws(() => clientPayload({ sansSiret: true }, true), /nom complet est obligatoire/);
+    for (const typeClient of ['B2B_FRANCE', 'B2B_UE', 'B2B_HORS_UE', 'PARTICULIER', 'ENTITE_PUBLIQUE', 'ASSOCIATION']) {
+      assert.equal(clientPayload({ raisonSociale: 'X', typeClient }, true).typeClient, typeClient);
+    }
+    // Sans type, la requête ne porte pas le type : la base pose B2B_FRANCE à la création, la fiche garde le sien à la modification.
+    assert.equal('typeClient' in clientPayload({ raisonSociale: 'X' }, true), false);
+    for (const typeClient of ['AUTRE', 'b2b_france', 'Particulier', 1, true]) {
+      assert.throws(() => clientPayload({ raisonSociale: 'X', typeClient }, true), /^Error: Type de client inconnu : choisissez B2B France, B2B UE, B2B hors UE, Particulier, Entité publique ou Association\.$/, JSON.stringify(typeClient));
+    }
+    assert.throws(() => clientPayload({ raisonSociale: 'X', typeClient: 'PARTICULIER', siren: '123 456 789' }, true), /^Error: Un client particulier n’a pas de SIREN : videz le SIREN ou choisissez un autre type de client\.$/);
+    assert.equal(clientPayload({ raisonSociale: 'X', typeClient: 'PARTICULIER', siren: '' }, true).siren, null);
+    assert.throws(() => clientPayload({ typeClient: 'PARTICULIER' }, true), /nom complet est obligatoire/);
     // À la modification, la contradiction se juge sur la fiche entière, sous verrou, par la route.
-    assert.deepEqual(clientPayload({ sansSiret: true }), { sansSiret: true });
+    assert.deepEqual(clientPayload({ typeClient: 'PARTICULIER' }), { typeClient: 'PARTICULIER' });
+  });
+
+  // Lot FE-1c, contrat, « Normalisation » : SIRET et SIREN sans espaces, points ni tirets ; TVA en majuscules sans espaces ;
+  // adresse électronique de facturation sans espaces de bord, casse gardée ; une saisie vide vaut null.
+  test('SIRET, TVA et adresse électronique de facturation sont normalisés, une saisie vide vaut null', () => {
+    const data = clientPayload({ raisonSociale: 'X', siren: '845 845 845', siret: '845.845.845-00017', tvaIntra: ' fr27 845845845 ', adresseFacturationElectronique: '  845845845_Achats ' }, true);
+    assert.deepEqual([data.siren, data.siret, data.tvaIntra, data.adresseFacturationElectronique], ['845845845', '84584584500017', 'FR27845845845', '845845845_Achats']);
+    assert.deepEqual(clientPayload({ siret: '', tvaIntra: '  ', adresseFacturationElectronique: '' }), { siret: null, tvaIntra: null, adresseFacturationElectronique: null });
+    assert.throws(() => clientPayload({ siret: '8458458450001' }), /^Error: Le SIRET du client doit contenir 14 chiffres\.$/);
+    assert.throws(() => clientPayload({ tvaIntra: 'GB123456789' }), /^Error: Le numéro de TVA intracommunautaire du client est mal formé/);
+    assert.throws(() => clientPayload({ adresseFacturationElectronique: '845845845@exemple' }), /^Error: L’adresse électronique de facturation du client est mal formée/);
+    assert.throws(() => clientPayload({ raisonSociale: 'X', siret: '84584584500017' }, true), /^Error: Un SIRET suppose le SIREN du client/);
+  });
+
+  // Lot FE-1c, contrat, « Messages de refus » et « Contrôle sur l'état final ». Les contraintes de la base doublent une partie de
+  // ces règles, et le filet de l'API (messageContrainteClient) rend alors le même message : par l'API, un contrôle retiré du
+  // serveur resterait invisible pour le SIRET d'un autre SIREN, le SIREN d'un particulier et la longueur ou les caractères de
+  // l'adresse. Ils sont donc prouvés ici, sur les fonctions elles-mêmes (modules compilés). Écarte : SIRET jugé sur 13 ou 15
+  // chiffres, ou sur ses 8 ou 10 premiers chiffres ; adresse de 126 caractères admise, accent admis ; `SIREN_` admis ; filet qui
+  // confondrait deux contraintes.
+  test('état final de l’identité : chaque règle refuse au message exact, sans compter sur les contraintes de la base ; le filet des contraintes rend le message de chacune', async () => {
+    const metier = await import('../dist/src/domaines/clients/metier.js');
+    const { verifierIdentiteFiscaleClient: verifier, messageContrainteClient, changementIdentiteFiscale } = metier;
+    const siren = '845845845';
+    const base = { typeClient: 'B2B_FRANCE', siren, siret: null, adresseFacturationElectronique: null };
+    const refus = (etat, message) => assert.throws(() => verifier({ ...base, ...etat }), (e) => e instanceof Error && e.message === message, JSON.stringify(etat));
+    refus({ typeClient: 'PARTICULIER' }, metier.REFUS_PARTICULIER_SIREN);
+    refus({ siren: null, siret: `${siren}00017` }, metier.REFUS_SIRET_SANS_SIREN);
+    for (const siret of ['84584584600017', '94584584500017', '84584584000017']) refus({ siret }, metier.REFUS_SIRET_AUTRE_SIREN);
+    refus({ siren: null, adresseFacturationElectronique: `${siren}_X` }, metier.REFUS_ADRESSE_FACTURATION_SANS_SIREN);
+    for (const adresse of [`${siren}_`, `${siren}ACHATS`, `${siren}-ACHATS`, '845845846', `${siren.slice(0, 8)}_X`, `ACHATS_${siren}`]) {
+      refus({ adresseFacturationElectronique: adresse }, metier.REFUS_ADRESSE_FACTURATION_SIREN);
+    }
+    // Témoins admis : particulier sans SIREN, SIRET et adresse qui portent le SIREN.
+    for (const etat of [{ typeClient: 'PARTICULIER', siren: null }, { siret: `${siren}00017` }, { adresseFacturationElectronique: siren }, { adresseFacturationElectronique: `${siren}_A` }, { siren: null }]) {
+      assert.doesNotThrow(() => verifier({ ...base, ...etat }), JSON.stringify(etat));
+    }
+    // À la création, les mêmes règles, avant toute écriture.
+    assert.throws(() => clientPayload({ raisonSociale: 'X', siren, siret: '84584584600017' }, true), (e) => e.message === metier.REFUS_SIRET_AUTRE_SIREN);
+    assert.throws(() => clientPayload({ raisonSociale: 'X', typeClient: 'PARTICULIER', siren }, true), (e) => e.message === metier.REFUS_PARTICULIER_SIREN);
+    // Adresse : 125 caractères admis, 126 refusés ; caractère accentué, barre ou espace refusés, même précédés du SIREN.
+    const adresse125 = `${siren}_${'A'.repeat(115)}`;
+    assert.equal(adresse125.length, 125);
+    assert.equal(clientPayload({ adresseFacturationElectronique: adresse125 }).adresseFacturationElectronique, adresse125);
+    for (const adresse of [`${adresse125}A`, `${siren}_é`, `${siren}_A/B`, `${siren}_A B`]) {
+      assert.throws(() => clientPayload({ adresseFacturationElectronique: adresse }), (e) => e.message === metier.REFUS_ADRESSE_FACTURATION, `${adresse.length} caractères`);
+    }
+    // SIRET de 13 ou 15 chiffres : le message du format, et non celui du SIREN.
+    for (const siret of [`${siren}0001`, `${siren}000170`]) assert.throws(() => clientPayload({ siret }), (e) => e.message === metier.REFUS_SIRET_CLIENT, siret);
+    // Filet : chaque contrainte nommée rend son message ; une autre erreur, aucun.
+    assert.equal(messageContrainteClient('violates check constraint "Client_typeClient_siren_check"'), metier.REFUS_PARTICULIER_SIREN);
+    assert.equal(messageContrainteClient('violates check constraint "Client_typeClient_check"'), metier.REFUS_TYPE_CLIENT);
+    assert.equal(messageContrainteClient('violates check constraint "Client_siret_check"'), metier.REFUS_SIRET_AUTRE_SIREN);
+    assert.equal(messageContrainteClient('violates check constraint "Client_adresseFacturationElectronique_check"'), metier.REFUS_ADRESSE_FACTURATION);
+    assert.equal(messageContrainteClient('violates check constraint "ClientSite_codePays_check"'), metier.REFUS_CODE_PAYS);
+    assert.equal(messageContrainteClient('violates check constraint "Client_siren_check"'), null);
+    // Changement d'identité : les seules clés envoyées qui changent, avant et après ; rien quand tout est identique.
+    const fiche = { typeClient: 'B2B_FRANCE', siren, siret: null, tvaIntra: 'FR27845845845', adresseFacturationElectronique: siren };
+    assert.equal(changementIdentiteFiscale({ typeClient: 'B2B_FRANCE', siren, tvaIntra: 'FR27845845845', nomCommercial: 'Y' }, fiche), null);
+    assert.deepEqual(changementIdentiteFiscale({ siren, siret: `${siren}00017`, adresseFacturationElectronique: null, raisonSociale: 'Z' }, fiche), {
+      avant: { siret: null, adresseFacturationElectronique: siren },
+      apres: { siret: `${siren}00017`, adresseFacturationElectronique: null },
+    });
   });
 });
 
@@ -406,6 +475,26 @@ describe('Contacts et sites', () => {
     assert.throws(() => sitePayload({ nom: 'Siège' }, true), /adresse est obligatoire/);
     const site = sitePayload({ nom: 'Siège', adresse: '1 rue A', codePostal: '14000', ville: 'Caen' }, true);
     assert.equal(site.ville, 'Caen');
+  });
+
+  // Lot FE-1c (choix par défaut 12, à confirmer ; contrat) : le pays d'un site se choisit par son code ISO 3166-1 alpha-2, dont
+  // le serveur dérive le libellé français ; un site créé sans code est en France ; un pays seul, ou qui n'est pas le libellé de
+  // son code (comparé après retrait des espaces de bord), est refusé ; ZZ, EU, QO, XK et XI ne sont pas dans la liste.
+  test('le pays d’un site est dérivé de son code ; sans code, FR et France ; un pays seul ou incohérent, un code hors liste sont refusés', () => {
+    const base = { nom: 'Siège', adresse: '1 rue A', codePostal: '1000', ville: 'Bruxelles' };
+    assert.deepEqual([sitePayload(base, true).codePays, sitePayload(base, true).pays], ['FR', 'France']);
+    assert.deepEqual([sitePayload({ ...base, codePays: 'BE' }, true).codePays, sitePayload({ ...base, codePays: 'BE' }, true).pays], ['BE', 'Belgique']);
+    assert.equal(sitePayload({ ...base, codePays: 'BE', pays: ' Belgique ' }, true).pays, 'Belgique');
+    // À la modification, un corps sans code pays ne touche ni le code ni le pays.
+    assert.deepEqual(Object.keys(sitePayload({ ville: 'Liège' })), ['ville']);
+    assert.throws(() => sitePayload({ ...base, pays: 'Belgique' }, true), /^Error: Le pays d’un site se choisit par son code \(codePays\) : le pays seul n’est plus accepté\.$/);
+    assert.throws(() => sitePayload({ pays: 'France' }), /pays seul n’est plus accepté/);
+    for (const [codePays, pays] of [['BE', 'France'], ['BE', 'belgique'], ['FR', 'FR']]) {
+      assert.throws(() => sitePayload({ ...base, codePays, pays }, true), /^Error: Le pays ne correspond pas au code pays du site : envoyez le code pays seul\.$/, `${codePays} ${pays}`);
+    }
+    for (const codePays of ['ZZ', 'EU', 'QO', 'XK', 'XI', '1A', 'FRA', 'fr', '', 33]) {
+      assert.throws(() => sitePayload({ ...base, codePays }, true), /^Error: Code pays inconnu : choisissez un pays de la liste \(code ISO 3166-1 à deux lettres\)\.$/, JSON.stringify(codePays));
+    }
   });
 });
 

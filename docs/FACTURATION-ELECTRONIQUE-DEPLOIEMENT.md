@@ -45,7 +45,7 @@
 | 2 | PA choisie et contrat signé | À faire | |
 | 3 | inscription à l'annuaire vérifiée | À faire ; adresses de réception implémentées dans Iris par FE-1a, non validées pour mise en service ; consultation de l'annuaire prévue (lot FE-4) | |
 | 4 | identifiants configurés | Prévu dans Iris (lot FE-4) | |
-| 5 | SIREN et type de chaque client professionnel | À faire ; prévu dans Iris (lots FE-1, FE-4) | |
+| 5 | SIREN et type de chaque client professionnel | À faire ; saisie implémentée dans Iris par FE-1c, non validée pour mise en service ; vérification dans l'annuaire prévue (lot FE-4) | |
 | 6 | catégorie d'opération par article, validée par le cabinet | À faire ; prévu dans Iris (lot FE-2) | |
 | 7 | contrôle de compatibilité au vert | Prévu dans Iris (lots FE-4, FE-5, FE-7, FE-8, FE-9) | |
 | 8 | première facture réelle suivie jusqu'au statut attendu | Prévu dans Iris (lot FE-5) | |
@@ -113,12 +113,12 @@
 
 - **Qui.** L'administrateur de l'installation, avec les comptes qui gèrent les clients. Le type des cas ambigus suit la réponse de Nelson à N-09.
 - **Où dans Iris.**
-  - Fiche client : SIREN de 9 chiffres, exigé pour émettre une facture sauf si la case « Pas de SIRET (particulier) » est cochée : **implémenté**.
-  - Type de client (selon N-09), SIRET facultatif, TVA contrôlée, code pays, adresse électronique de facturation : **prévus** (FE-1).
+  - Fiche client : SIREN de 9 chiffres : **implémenté**. Depuis le sous-lot FE-1c, une liste « Type de client » à six valeurs (B2B France, B2B UE, B2B hors UE, Particulier, Entité publique, Association, selon N-09) remplace la case « Pas de SIRET (particulier) » ; le SIREN reste exigé pour émettre une facture et signer un devis, pour tout type sauf « Particulier » (règle en vigueur, question Q1 de FE-1 sans réponse), et un particulier n'a ni SIREN, ni SIRET, ni adresse électronique de facturation. SIRET facultatif, contrôlé (14 chiffres, SIREN en tête) ; TVA intracommunautaire contrôlée sur son format seul ; adresse électronique de facturation (BT-49) facultative, contrôlée (le SIREN seul, ou le SIREN suivi d'un tiret bas et d'un complément) ; code pays de chaque site, choisi dans la liste ISO 3166-1 : **implémentés** par FE-1c, non validés pour mise en service. Un client créé sans type est « B2B France » (choix par défaut, à confirmer). À l'installation de FE-1c, une fiche cochée « Pas de SIRET » devient « Particulier », toute autre fiche « B2B France », et tout site « France » : le type de chaque fiche existante et le pays de chaque site sont à vérifier. Chaque changement de cette identité entre au journal de la fiche ; une clé d'intégration ne la modifie pas ([droits](MODELE-DROITS-COMPTES.md), bloc « Identité fiscale des clients »).
+  - Écran « Prêt à facturer » : contrôle non bloquant « Identité des clients (facturation électronique) », qui compte les clients actifs sans SIREN d'un type autre que « Particulier » et les clients « B2B France » sans adresse électronique de facturation : **implémenté** par FE-1c, non validé pour mise en service. Ni la TVA d'un client B2B UE ni l'adresse d'une entité publique n'y sont contrôlées (question Q4 de FE-1 sans réponse).
   - Vérification du client dans l'annuaire avant le dépôt : **prévue** (FE-4).
 - **Preuve.** Aucun client professionnel sans SIREN ni type ; consultation de l'annuaire conservée pour chacun (FE-4).
 - **Questions liées.** N-09 ; Q-15 pour un client absent de l'annuaire.
-- **État.** À faire ; prévu dans Iris (lots FE-1, FE-4).
+- **État.** À faire ; saisie implémentée dans Iris par FE-1c, non validée pour mise en service ; vérification dans l'annuaire prévue (lot FE-4).
 
 ### 4.6 Catégorie d'opération par article
 

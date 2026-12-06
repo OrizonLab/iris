@@ -542,10 +542,18 @@ model Client {
   raisonSociale        String
   nomCommercial        String?
   siren                String?              @unique
-  // Case « pas de SIRET » (lot 6a-2 bis) : un particulier, que l'on facture sans SIREN ; son nom
-  // complet tient lieu de raison sociale. La base refuse un client « pas de SIRET » qui garde un SIREN.
-  sansSiret            Boolean              @default(false)
+  // Identité fiscale (lot FE-1c, fiche FE-1). Type de client : B2B_FRANCE, B2B_UE, B2B_HORS_UE, PARTICULIER,
+  // ENTITE_PUBLIQUE ou ASSOCIATION (contrainte Client_typeClient_check) ; un particulier, dont le nom complet tient
+  // lieu de raison sociale, n'a pas de SIREN (Client_typeClient_siren_check). Il remplace la case « pas de SIRET »
+  // du lot 6a-2 bis, transposée en PARTICULIER.
+  typeClient           String               @default("B2B_FRANCE")
+  // SIRET facultatif : 14 chiffres, qui commencent par le SIREN (Client_siret_check, BR-FR-09).
+  siret                String?
+  // TVA intracommunautaire : format contrôlé par l'API (même contrôle que celle de la société).
   tvaIntra             String?
+  // Adresse électronique de facturation (BT-49) : identifiant d'adressage, et non courriel ; 125 caractères au plus,
+  // `A-Z a-z 0-9 . _ -` (Client_adresseFacturationElectronique_check), `SIREN` ou `SIREN_…` (contrôlé par l'API).
+  adresseFacturationElectronique String?
   telephone            String?
   email                String?
   actif                Boolean              @default(true)
@@ -1442,6 +1450,10 @@ model ClientSite {
   complementAdresse    String?
   codePostal           String
   ville                String
+  // Pays du site (lot FE-1c) : code ISO 3166-1 alpha-2 (ClientSite_codePays_check pour la forme ; la liste est
+  // contrôlée par l'API, src/domaines/clients/pays.ts). `pays`, son libellé français, est dérivé du code par le
+  // serveur ; il reste lu par l'adresse copiée sur une facture, jusqu'à FE-2, qui retirera cette colonne.
+  codePays             String               @default("FR")
   pays                 String               @default("France")
   estSiegeSocial       Boolean              @default(false)
   estSiteFacturation   Boolean              @default(false)

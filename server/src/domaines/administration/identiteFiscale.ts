@@ -73,16 +73,22 @@ export function normaliserSiretSociete(siret: string | null): string | null {
   return /^\d{14}$/.test(normalise) ? normalise : refuser(REFUS_SIRET_SOCIETE);
 }
 
-// TVA intracommunautaire, déjà lue comme texte (vide → null) : séparateurs retirés, majuscules, puis format seul (cadrage,
-// section 3) : préfixe d'un État membre, suivi de 2 à 12 caractères [0-9A-Z+*] ; pour la France, une clé de 2 caractères
-// puis 9 chiffres. Ni clé de TVA française, ni cohérence avec le SIREN (question Q4).
-export function normaliserTvaIntraSociete(tva: string | null): string | null {
-  if (tva === null) return null;
+// Format d'un numéro de TVA intracommunautaire, commun à la société et aux clients (lot FE-1c, clients/metier.ts) :
+// séparateurs retirés, majuscules, puis format seul (cadrage, section 3) : préfixe d'un État membre, suivi de 2 à 12
+// caractères [0-9A-Z+*] ; pour la France, une clé de 2 caractères puis 9 chiffres. Ni clé de TVA française, ni cohérence
+// avec le SIREN (question Q4). Rend le numéro normalisé, ou null s'il est mal formé : chaque appelant refuse avec son message.
+export function formatTvaIntracommunautaire(tva: string): string | null {
   const normalise = tva.replace(SEPARATEURS_IDENTIFIANT, '').toUpperCase();
   const format = /^([A-Z]{2})([0-9A-Z+*]{2,12})$/.exec(normalise);
-  if (!format || !(PREFIXES_TVA_INTRACOMMUNAUTAIRE as readonly string[]).includes(format[1])) return refuser(REFUS_TVA_SOCIETE);
-  if (format[1] === 'FR' && !/^FR[0-9A-Z]{2}\d{9}$/.test(normalise)) return refuser(REFUS_TVA_SOCIETE);
+  if (!format || !(PREFIXES_TVA_INTRACOMMUNAUTAIRE as readonly string[]).includes(format[1])) return null;
+  if (format[1] === 'FR' && !/^FR[0-9A-Z]{2}\d{9}$/.test(normalise)) return null;
   return normalise;
+}
+
+// TVA intracommunautaire de la société, déjà lue comme texte (vide → null), au format ci-dessus.
+export function normaliserTvaIntraSociete(tva: string | null): string | null {
+  if (tva === null) return null;
+  return formatTvaIntracommunautaire(tva) ?? refuser(REFUS_TVA_SOCIETE);
 }
 
 // Valeur d'une liste fermée : null ou vide vaut « non renseigné ».
