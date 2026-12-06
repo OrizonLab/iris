@@ -93,7 +93,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
 - **« conforme »** : les sources ont été lues.
 - **« non conforme »** : donne la règle à appliquer et sa source.
   - C'est une réserve qui bloque la mise en service.
-  - Sur une PR ouverte, classe-la C dans la grille de `CLAUDE.md`, ou R si elle produit un montant faux.
+  - Sur une PR ouverte, elle ne conditionne pas la fusion (`CLAUDE.md`, section « Validation comptable ») : ne la classe pas dans la grille R/C/T/N des auditeurs, mais dis expressément si elle produit un montant faux.
 - **« choix de l'entreprise »** : le droit laisse le choix. Donne les options licites ; la décision revient à Nelson.
 - **« à vérifier »** : source non lue, texte ambigu, doctrine absente ou fait inconnu. Le point reste ouvert ; dis ce qu'il faudrait lire ou demander.
 

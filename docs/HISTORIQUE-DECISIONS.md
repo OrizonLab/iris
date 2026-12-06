@@ -10284,7 +10284,7 @@ Cadrage FE-2 (v2), rédigé le 06-12-2026 en lecture seule du dépôt, contrôl�
 
 ## Réponses de Nelson du 06-12-2026 (07:31:16 UTC)
 
-*Rédigé le 06-12-2026, `main` à `01325bc` (après la fusion de #805).* Nelson répond, dans la session de travail, au dernier message de Claude Code (treize questions de FE-2, posées à 01:47:46 UTC : [texte](#questions-posées-à-nelson-le-06-12-2026-fe-2)), confirme les points tranchés, et demande que la validation comptable soit rendue par un cabinet d'expert comptable ou par un agent spécialisé. Cette section consigne le message, sa lecture, ses conséquences, l'agent créé pour y répondre, la question QC1 que Claude Code a posée ensuite, et la réponse de Nelson (07:45:59 UTC). **Aucun code ni aucun montant ne change ; rien n'est encore validé par l'agent (aucun avis rendu à ce jour) ; aucune validation pour mise en service n'est donnée.**
+*Rédigé le 06-12-2026, `main` à `01325bc` (après la fusion de #805).* Nelson répond, dans la session de travail, aux questions en attente (le dernier message de Claude Code, à 02:01:16 UTC après la fusion de #805, rappelait celles de #790, de K-1b et de FE-1, et les treize questions de FE-2, posées à 01:47:46 UTC : [texte](#questions-posées-à-nelson-le-06-12-2026-fe-2)), confirme les points tranchés, et demande que la validation comptable soit rendue par un cabinet d'expert comptable ou par un agent spécialisé. Cette section consigne le message, sa lecture, ses conséquences, l'agent créé pour y répondre, la question QC1 que Claude Code a posée ensuite, et la réponse de Nelson (07:45:59 UTC). **Aucun code ni aucun montant ne change ; rien n'est encore validé par l'agent (aucun avis rendu à ce jour) ; aucune validation pour mise en service n'est donnée.**
 
 - **Message de Nelson du 06-12-2026 à 07:31:16 UTC, mot pour mot** (message de la session de travail ; horodatage du journal de la session : `2026-12-06T07:31:16.563Z` ; fautes et espaces comprises, cités tels quels) :
 
@@ -10308,11 +10308,11 @@ Ok
 De facon general pour les validation comptable, agit comme un cabinet d'expert comptable ou creer un agent specialisé expert comptable pour cela, il s'occupera de la validation de cabinet comptable, il se basera pa rapport au droit francais.
 ```
 
-- **Lecture retenue des réponses Q1 à Q13 (choix par défaut, à confirmer par Nelson).** Ce sont les réponses aux **treize questions de FE-2**, posées à 01:47:46 UTC ([texte](#questions-posées-à-nelson-le-06-12-2026-fe-2)), parce que le message en donne treize, que le dernier message de Claude Code numérotait ainsi les questions de FE-2, et que « Q7 : B » est l'option recommandée de Q7 de FE-2 (A pour Q1 à Q6 et Q8 à Q13 : l'option recommandée aussi). **Toutes les réponses sont l'option recommandée.** Ce que chaque option décide, avec le texte de l'option tel que posé :
+- **Lecture retenue des réponses Q1 à Q13 (choix par défaut, à confirmer par Nelson).** Ce sont les réponses aux **treize questions de FE-2**, posées à 01:47:46 UTC ([texte](#questions-posées-à-nelson-le-06-12-2026-fe-2)), parce que le message en donne treize, que seules les questions de FE-2 sont au nombre de treize (le dernier message de Claude Code, à 02:01:16 UTC, rappelait aussi les questions Q2 à Q4 et Q6 à Q9 de #790, les questions K-1b Q1 à K-1b Q7, les questions Q1 à Q5 de FE-1 et le complément de Q3 ; le texte complet de 01:47:46 UTC numérotait Q1 à Q13 les questions de FE-2, après le complément de Q3 de FE-1, intitulé « Q3, sous-question » et « Q3, extension aux avoirs »), et que « Q7 : B » est l'option recommandée de Q7 de FE-2 (A pour Q1 à Q6 et Q8 à Q13 : l'option recommandée aussi). « Q3 : A » est donc lu comme la réponse à Q3 de FE-2, et non au complément de Q3 de FE-1. Claude Code a annoncé cette lecture à Nelson à 07:39:10 UTC, avec la première forme de QC1 (ci-dessous) ; Nelson ne l'a ni confirmée ni contredite. **Toutes les réponses sont l'option recommandée.** Ce que chaque option décide, avec le texte de l'option tel que posé :
   - **Q1 A** : « les données se saisissent et se copient dès FE-2. Les manques sont signalés sur le brouillon et dans « Prêt à facturer ». Le refus avant le numéro n'agit que si un réglage de la société est activé (désactivé par défaut, journalisé) ; le connecteur (FE-4) l'activera. » Point lié, tel que posé : une fois le réglage activé, l'avoir d'une facture émise avant l'activation n'est refusé que pour un manque qui lui est propre, pour que cette facture reste corrigeable.
   - **Q2 A** : « les inclure dans FE-2 » : le SIREN, l'adresse électronique et le code pays de la société, l'adresse électronique du client, la devise et le profil.
   - **Q3 A** : « FE-2 se code après K-1b, sans attendre le cabinet, avec des paramètres vides. Si K-1b reste bloqué, la première partie de FE-2 (copies d'identité) passe avant. »
-  - **Q4 A** : « copier le moyen de paiement sur chaque facture émise, et pour un virement l'IBAN et le BIC. L'écran Société garde sa restriction. » (Tel que posé : l'IBAN deviendrait lisible par quiconque lit la facture, clients compris.)
+  - **Q4 A** : « copier le moyen de paiement sur chaque facture émise, et pour un virement l'IBAN et le BIC. L'écran Société garde sa restriction. » (Tel que posé : « Sur la facture, il deviendrait lisible par quiconque la lit, clients compris. »)
   - **Q5 A** : « une correspondance « unité de la société → code », vide à l'installation, réglée par l'administration et journalisée. Le code se choisit dans la liste officielle. »
   - **Q6 A** : « une liste des « cas de 0 % » tenue par la société, vide à l'installation : libellé, catégorie, motif, mention. Chaque ligne à 0 % choisit un cas. »
   - **Q7 B** : « garder un total par taux et refuser deux catégories au même taux sur une même facture (on émet alors deux factures). Aucun contrôle de montant ne change. » (Q7 touche les montants : le choix ne change aucun contrôle de montant ; il ne vaut pas validation comptable.)
@@ -10325,20 +10325,20 @@ De facon general pour les validation comptable, agit comme un cabinet d'expert c
 
   Les questions **Q1 à Q5 de FE-1** ([texte](#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b)) et le **complément de Q3 de FE-1** ([texte](#complément-de-q3-de-fe-1-posé-à-nelson-le-06-12-2026)) restent **sans réponse** ; aucune n'est présumée. Sur **Q5 de FE-1** (code pays de la société, BT-40 ; options : A, l'ajouter à FE-1 ; B, le confier à FE-2 ; sans réponse : B) : Q2 A de FE-2 inclut le code pays de la société dans FE-2. C'est tout ce que Q2 A en tranche : Q5 reste sans réponse, et ni A ni B n'est présumé.
 
-- **Points tranchés : confirmés par Nelson le 06-12-2026.** « Pour les points tranché: Ok » : les trois points tranchés de FE-2, rangés sous « Points tranchés sans vous solliciter (choix par défaut, à confirmer) » (adresse imprimée sans « France » et copie structurée avec le code ; clé d'intégration qui ne change plus le pays du site de facturation d'un client et journal en session, #801 ; date ou période préremplie depuis l'intervention, le chantier ou l'échéance et corrigée sur le brouillon), quittent « choix par défaut, à confirmer » (passation, section 4, bloc « FE-2 : points tranchés »).
+- **Points tranchés : confirmés par Nelson le 06-12-2026.** « Pour les points tranché: », puis, à la ligne, « Ok » : les trois points tranchés de FE-2, rangés sous « Points tranchés sans vous solliciter (choix par défaut, à confirmer) » (adresse imprimée sans « France » et copie structurée avec le code ; clé d'intégration qui ne change plus le pays du site de facturation d'un client et journal en session, #801 ; date ou période préremplie depuis l'intervention, le chantier ou l'échéance et corrigée sur le brouillon), quittent « choix par défaut, à confirmer » (passation, section 4, bloc « FE-2 : points tranchés »).
 
 - **Conséquences.**
   - **Q3 A : FE-2 se code après K-1b, sans attendre le cabinet ; si K-1b reste bloqué, la première partie de FE-2 passe avant.** Or K-1b attend #790, qui attend la validation de Nelson (tableau d'exemples chiffrés, questions Q2 à Q4 et Q6 à Q9 du 05-12-2026). **Lecture retenue (choix par défaut, à confirmer par Nelson) : FE-2a (copies d'identité) passe avant K-1b.** Le découpage FE-2a à FE-2d reste **proposé, à confirmer** : aucune réponse ne le tranche. Prochaine action : FE-2a.
-  - **Q13 A : FE-2 retirera `ClientSite.pays` et le pays en texte de la société.** Le choix 12 de #799 et la passation, qui disaient « selon la réponse à Q13 », sont mis à jour (le choix 12 : `pays` d'un site dérivé de `codePays`, retiré par FE-2).
+  - **Q13 A : FE-2 retirera `ClientSite.pays` et le pays en texte de la société.** Le choix 12 de #799 (« le sort de `pays` revient à Q13 de FE-2 ») et la ligne « Code pays des sites » de la passation (« FE-2 ne le retire qu'avec la réponse A à Q13 de FE-2 ») sont mis à jour : le `pays` d'un site, dérivé de `codePays`, est retiré par FE-2.
   - **Statut** : FE-2 reste **prévu**, rien n'en est implémenté ; les questions du cabinet qui touchent FE-2 (Q-04, Q-05, Q-06, Q-14, Q-19, Q-22, Q-23 et Q-24) ne bloquent pas le code (Q3 A, paramètres livrés vides) ; elles bloquent la mise en service, et vont désormais à l'agent `expert-comptable` (ci-dessous).
 
 - **Décision de Nelson sur la validation comptable.** Dernier paragraphe du même message, mot pour mot : « De facon general pour les validation comptable, agit comme un cabinet d'expert comptable ou creer un agent specialisé expert comptable pour cela, il s'occupera de la validation de cabinet comptable, il se basera pa rapport au droit francais. » Claude Code a retenu la seconde voie, qui contient la première : l'agent `expert-comptable` tient le rôle du cabinet (choix de mise en œuvre, à confirmer par Nelson). Ses choix de mise en œuvre sont écrits dans la section « Validation comptable (décision de Nelson du 06-12-2026) » de [CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026) ; en résumé :
   - l'agent `expert-comptable` ([`.claude/agents/expert-comptable.md`](../.claude/agents/expert-comptable.md)) est créé par la PR documentaire qui consigne cette section ; il rend la validation comptable des montants, de la TVA, des mentions et des documents légaux, et répond aux questions destinées au cabinet (QK-01, questions du cabinet de la facturation électronique, conservation du journal), en droit français, sources citées ;
   - son avis **ne conditionne pas la fusion** ; un point « non conforme » est une réserve qui bloque la mise en service et est porté sans délai à Nelson ;
-  - **Nelson ne valide plus lui-même les montants d'un lot** (réponse QC1 : A, ci-dessous) ; le tableau d'exemples chiffrés de #790 reste à sa validation ; premiers avis demandés à l'agent : QK-01, questions du cabinet de la facturation électronique, avis d'appui sur le tableau de #790.
+  - **Nelson ne valide plus lui-même les montants d'un lot** (réponse QC1 : A, ci-dessous) ; le tableau d'exemples chiffrés de #790 reste à sa validation ; premiers avis à demander à l'agent : QK-01, questions du cabinet de la facturation électronique, avis d'appui sur le tableau de #790.
   - **Limites de l'agent.** Il n'est pas un expert-comptable inscrit à l'Ordre : son avis n'engage aucune responsabilité professionnelle. Il dit, pour chaque source, s'il l'a lue (« lu le JJ-MM-AAAA » avec l'adresse, ou « non relu ») ; une règle citée de mémoire seulement laisse le point « à vérifier ». Un lot porte « avis favorable de l'`expert-comptable` du JJ-MM-AAAA », « sous réserves » ou « défavorable » (statuts exacts : [CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026)), distincts de « validé pour mise en service » : **aucun lot n'a reçu d'avis à ce jour**.
 
-- **Question QC1, posée à Nelson le 06-12-2026 vers 07:39 UTC, puis rappelée à 07:44:42 UTC.** Claude Code l'a posée une première fois juste avant 07:39:10 UTC (heure relevée aussitôt après), avec la même question et les mêmes options (A recommandée, B, sans réponse : B) ; le journal de la session n'en garde pas le texte mot pour mot. À 07:44:37 UTC, Nelson a demandé un rappel (ci-dessous). Le texte cité est celui du rappel, auquel Nelson a répondu (journal : `2026-12-06T07:44:42.791Z`) ; c'est un texte de Claude Code, et non une parole de Nelson :
+- **Question QC1, posée à Nelson le 06-12-2026 à 07:39:10 UTC, puis rappelée à 07:44:42 UTC.** Claude Code l'a posée une première fois à 07:39:10 UTC, sans l'étiquette « QC1 », dans un bref message de suivi que le journal de la session garde comme bloc de narration, et non comme bloc de réponse (ligne 50440, `2026-12-06T07:39:10.492Z`) ; texte de Claude Code, mot pour mot : « Une question avant que je consigne votre décision, Nelson : l'avis favorable de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot (option A, recommandée) ou chaque lot doit-il être validé à votre niveau (option B, la lecture la plus restrictive si vous ne répondez pas) ? Je considère que vos réponses Q1 à Q13 concernent FE-2, et que les questions Q1 à Q5 de FE-1 restent sans réponse, sauf si vous écrivez « FE-1 : recommandées ». » L'étiquette « QC1 » apparaît à 07:41:15 UTC (ligne 50513) : « QC1 attend votre réponse : sans réponse, vous continuez à valider vous-même les montants avant la mise en service. » À 07:44:37 UTC, Nelson a demandé un rappel (ci-dessous). Le texte cité ensuite est celui du rappel, auquel Nelson a répondu (journal : `2026-12-06T07:44:42.791Z`), avec la même question et les mêmes options (A recommandée, B, sans réponse : B) ; ce sont des textes de Claude Code, et non des paroles de Nelson :
 
 > **QC1 : l'avis de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot avant sa mise en service ?**
 >
@@ -10363,7 +10363,7 @@ De facon general pour les validation comptable, agit comme un cabinet d'expert c
 
 - **Environnement de la session** (fait, et non une décision). Le 06-12-2026, Claude Code a créé l'environnement cloud personnel « iris », que Nelson a approuvé ; il ouvre `www.legifrance.gouv.fr`, `bofip.impots.gouv.fr`, `www.impots.gouv.fr`, `www.economie.gouv.fr` et `fnfe-mpe.org`. **Constat du 06-12-2026 à 07:34 UTC** : le BOFiP (200), impots.gouv.fr (301) et fnfe-mpe.org (200) répondent ; Légifrance et economie.gouv.fr répondent 403 avec un défi anti-robot (`cf-mitigated: challenge`), que l'agent ne contourne pas : un texte lu seulement sur un site tiers est « non relu sur le texte officiel ».
 
-- **Passation et documents liés.** Passation : point de reprise (ligne « État », puce « Réponses de Nelson du 06-12-2026 », PR ouvertes, prochaine action, questions prioritaires 6, 13 et 15 ; QC1, répondue, n'y figure pas), section 3 (le bloc « FE-2 : questions Q1 à Q13 » devient la ligne « FE-2 : réponses de Nelson du 06-12-2026 » ; note sur Q5 de FE-1), section 4 (bloc « FE-2 : points tranchés » : confirmés ; choix 12 de #799 : décidé) et section 5 (validation par le cabinet rendue par l'agent, sans validation propre de Nelson, réponse QC1 : A). `FACTURATION-ELECTRONIQUE-CIBLE.md` : suites datées du 06-12-2026 (fiche FE-2, tableau des lots, ordre et faisabilité, questions du cabinet). **N9 de l'issue [#806](https://github.com/OrizonLab/iris/issues/806)** (passation trop longue) : traitée pour le bloc « FE-2 : questions Q1 à Q13 » (réduit à une ligne, texte archivé ci-dessous) ; les autres blocs restent à alléger.
+- **Passation et documents liés.** Passation : point de reprise (ligne « État », puce « Réponses de Nelson du 06-12-2026 », PR ouvertes, prochaine action, questions prioritaires 6, 7, 13 et 15 ; QC1, répondue, n'y figure pas), section 2 (paragraphe « Facturation électronique (A2) » : FE-2), section 3 (le bloc « FE-2 : questions Q1 à Q13 » devient la ligne « FE-2 : réponses de Nelson du 06-12-2026 » ; note sur Q5 de FE-1), section 4 (bloc « FE-2 : points tranchés » : confirmés ; choix 12 de #799 : décidé ; ligne « Code pays des sites » : retrait par FE-2) et section 5 (validation par le cabinet rendue par l'agent, sans validation propre de Nelson, réponse QC1 : A). `FACTURATION-ELECTRONIQUE-CIBLE.md` : suites datées du 06-12-2026 (fiche FE-2, tableau des lots, ordre et faisabilité, questions du cabinet). **N9 de l'issue [#806](https://github.com/OrizonLab/iris/issues/806)** (passation trop longue) : traitée pour le bloc « FE-2 : questions Q1 à Q13 » (réduit à une ligne, texte archivé ci-dessous) ; les autres blocs restent à alléger.
 
 ### Archive des fragments remplacés de la passation (06-12-2026, réponses de 07:31:16 UTC)
 
@@ -10382,10 +10382,6 @@ De facon general pour les validation comptable, agit comme un cabinet d'expert c
 - Point de reprise, ligne « État » (PR ouverte de code), ancien texte :
 
 > seule PR de code ; vérifié par l'API de GitHub le 06-12-2026, après la fusion de #799, hors la PR documentaire de ce point de reprise.
-
-- Point de reprise : puce insérée avant « PR ouvertes », ancien texte :
-
-> - **PR ouvertes** (vérifié par l'API de GitHub le 06-12-2026, après la fusion de #799) :
 
 - Point de reprise, puce « PR ouvertes », ancien texte :
 
@@ -10415,11 +10411,15 @@ De facon general pour les validation comptable, agit comme un cabinet d'expert c
 
 >   6. validation comptable **donnée par Nelson le 26-11-2026** pour tout ce qui était en attente ([historique](HISTORIQUE-DECISIONS.md#validation-comptable-du-26-11-2026) ; à demander pour les lots futurs de montants), puis feu vert
 
+- Questions prioritaires, item 7, ancien texte :
+
+> ; et la catégorie d'opération par fiche du catalogue, **posée à Nelson le 06-12-2026** (FE-2, Q9, section 3 ; modèle de données ;
+
 - Questions prioritaires, item 13, ancien texte :
 
 > plus le complément posé à Nelson le 06-12-2026 ; FE-1c livre Q1 : C et Q4 : la fiche à la lettre) ;
 
-- Questions prioritaires, items 15 et 16, ancien texte :
+- Questions prioritaires, item 15, ancien texte :
 
 >   15. FE-2, questions Q1 à Q13 (posées le 06-12-2026, **sans réponse** ; aucune réponse n'est présumée) : section 3, bloc « FE-2 : questions Q1 à Q13 ».
 
@@ -10438,6 +10438,10 @@ De facon general pour les validation comptable, agit comme un cabinet d'expert c
 - Bloc cité d'état (PR ouvertes), ancien texte :
 
 > (vérifié par l'API de GitHub le 06-12-2026, après la fusion de #799). Les PR #799
+
+- Section 2, paragraphe « Facturation électronique (A2) », ancien texte :
+
+> et treize questions posées à Nelson : section 3, bloc « FE-2 : questions Q1 à Q13 »)
 
 - Section 3, bloc « FE-2 : questions Q1 à Q13 », ancien texte :
 
@@ -10458,9 +10462,9 @@ De facon general pour les validation comptable, agit comme un cabinet d'expert c
 >   - **Q13** (pays en texte des sites et de la société ; change la base et ce que lisent les clés d'intégration) : option recommandée **A** (les retirer ; le code pays est la seule source, les documents impriment le nom du pays tiré de la liste) ; B : les garder, déduits du code ; **sans réponse : B**.
 >   - Trois points tranchés sans solliciter Nelson (le deuxième, #801, en deux voies), **choix par défaut, à confirmer** : section 4, bloc « FE-2 : points tranchés sans solliciter Nelson (cadrage du 06-12-2026) ».
 
-- Section 3, FE-1 Q5, ancien texte :
+- Section 4, ligne « Code pays des sites » (FE-1c), ancien texte :
 
-> **sans réponse : B** (BT-40 inscrit au cadrage de FE-2 : le cadrage du 06-12-2026 le prévoit en FE-2a, sous réserve de Q2 de FE-2).
+> FE-2 ne le retire qu'avec la réponse A à Q13 de FE-2 (sans réponse : B, gardé, déduit du code).
 
 - Section 4, choix 12 de #799, ancien texte :
 
@@ -10479,10 +10483,6 @@ De facon general pour les validation comptable, agit comme un cabinet d'expert c
 - Section 5, conservation du journal, ancien texte :
 
 > - Durée de conservation du journal et minimum de purge : à faire trancher par le cabinet.
-
-- Section 5, validation par le cabinet, ancien texte :
-
-> - Validation par le cabinet des montants, du paramétrage légal et des documents légaux et comptables de la société. **Montants
 
 #### Points d'insertion
 

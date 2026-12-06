@@ -60,7 +60,7 @@ Les sous-agents de projet sont définis dans [`.claude/agents/`](.claude/agents/
    - l'`auditeur-montants` pour un montant ;
    - l'`auditeur-droits-securite` pour un droit, un périmètre, un journal, une donnée sensible ou une dépendance.
 
-   L'`expert-comptable` rend en plus la validation comptable d'un lot qui touche un montant, la TVA, un arrondi, une facture ou un avoir, la numérotation, une mention légale ou la facturation électronique. Son avis ne compte pas pour l'audit interne et ne conditionne pas la fusion (section « Validation comptable », plus bas).
+   L'`expert-comptable` rend en plus la validation comptable d'un lot qui touche un montant, la TVA, un arrondi, une facture ou un avoir, la numérotation, une mention légale ou la facturation électronique. Son avis ne compte pas pour l'audit interne et ne conditionne pas la fusion (choix par défaut, à confirmer : section « Validation comptable », plus bas).
 
    Ils assurent l'audit interne obligatoire : au moins un par PR. Avant la fusion, le `controleur-coherence` repasse. Il vérifie que le parcours de bout en bout reste cohérent, qu'une même notion porte partout le même nom, le même statut et le même format, et que les écrans affichent des libellés en français, des montants au format français et des dates `JJ-MM-AAAA`.
 4. **Corrections**, regroupées de préférence en un seul push, qui lance la série (puce « Consommation de la CI » du mode de livraison, plus haut).
@@ -93,15 +93,15 @@ Chaque auditeur rend toutes ses remarques en un seul passage, classées bloquant
 
 Message de Nelson du 06-12-2026 (07:31:16 UTC), mot pour mot : « De facon general pour les validation comptable, agit comme un cabinet d'expert comptable ou creer un agent specialisé expert comptable pour cela, il s'occupera de la validation de cabinet comptable, il se basera pa rapport au droit francais. » ([historique](docs/HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-06-12-2026-073116-utc)).
 
-- **Agent.** Le sous-agent de projet `expert-comptable` ([`.claude/agents/expert-comptable.md`](.claude/agents/expert-comptable.md)) tient le rôle du cabinet d'expertise comptable.
+- **Agent.** Des deux voies que Nelson ouvre, Claude Code retient la seconde (choix par défaut, à confirmer) : le sous-agent de projet `expert-comptable` ([`.claude/agents/expert-comptable.md`](.claude/agents/expert-comptable.md)) tient le rôle du cabinet d'expertise comptable.
   - Il rend la validation comptable des montants, de la TVA, des mentions et des documents légaux, et répond aux questions destinées au cabinet (QK-01, questions du cabinet de la facturation électronique, conservation du journal).
   - Il se fonde sur le droit français et cite ses sources.
   - Il travaille dans un contexte distinct : Claude Code ne rend pas lui-même cet avis.
-- **Limites.**
+- **Limites** (constats d'accès du 06-12-2026 ; les règles de prudence sont des choix par défaut, à confirmer).
   - L'agent n'est pas un expert-comptable inscrit à l'Ordre ; son avis n'engage aucune responsabilité professionnelle.
   - Il dit, pour chaque source, s'il l'a lue. Une règle citée de mémoire seulement laisse le point « à vérifier ».
   - Légifrance et le site du ministère de l'Économie opposent à la session un défi anti-robot, qu'il ne contourne pas. Le BOFiP, impots.gouv.fr et le site de la FNFE-MPE sont joignables.
-- **L'avis vaut validation comptable.** Question QC1 posée à Nelson le 06-12-2026 : « L'avis de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot avant sa mise en service ? ». Réponse de Nelson du 06-12-2026 (07:45:59 UTC), mot pour mot : « Reponse pour QC1 : A, oui il elle m'en dispense ».
+- **L'avis vaut validation comptable.** Question QC1 posée à Nelson le 06-12-2026 : « l'avis de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot avant sa mise en service ? ». Réponse de Nelson du 06-12-2026 (07:45:59 UTC), mot pour mot : « Reponse pour QC1 : A, oui il elle m'en dispense ».
   - Un avis favorable de l'`expert-comptable` vaut validation comptable. Nelson ne valide plus lui-même les montants d'un lot.
   - Nelson décide de la mise en production au vu des avis et de leurs réserves.
   - Le tableau d'exemples chiffrés de #790, qu'il a demandé le 05-12-2026 à valider lui-même avant la fusion, reste à sa validation.

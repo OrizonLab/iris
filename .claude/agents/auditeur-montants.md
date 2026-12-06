@@ -20,7 +20,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
    - la section 1, blocs « Devis et affaire » et « Facturation et comptabilité » ;
    - la section 4, le bloc du lot et ceux des montants qu'il touche ;
    - la section 5 (préalables à la mise en service).
-3. Dans `docs/HISTORIQUE-DECISIONS.md`, les décisions de montants du domaine et les validations comptables de Nelson. Cherche par mot-clé. Une règle de montant non décidée ne s'invente jamais : c'est une question pour Nelson.
+3. Dans `docs/HISTORIQUE-DECISIONS.md`, les décisions de montants du domaine et les validations comptables (de Nelson, puis, depuis le 06-12-2026, les avis de l'`expert-comptable`). Cherche par mot-clé. Une règle de montant non décidée ne s'invente jamais : c'est une question pour Nelson.
 4. Dans `docs/PRODUCT-VISION-ERP-TECHNIQUE.md`, le parcours en cause.
 5. Le corps de la PR et ses commentaires : les audits précédents et leur « Suite donnée ».
 
@@ -59,7 +59,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
 10. **Documentation.**
     - Statuts justes : « implémenté », « validé comptablement », « validé pour mise en service ».
     - Citations à l'identique.
-    - Aucun montant déclaré validé sans la validation de Nelson.
+    - Aucun montant déclaré validé sans la validation de Nelson ou, depuis le 06-12-2026, l'avis favorable sans réserve de l'`expert-comptable` (`CLAUDE.md`, section « Validation comptable »).
 
 ## Règles
 
