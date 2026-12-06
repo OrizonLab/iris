@@ -23,10 +23,11 @@
 // refusé) ; 13 (changements journalisés, une clé ne les modifie pas) ; 15 (`B2B_FRANCE` pour un client créé sans type) ; 16
 // (champs nouveaux lus par clients:read) ; 17 (« Prêt à facturer » limité au SIREN selon la règle en vigueur et à l'adresse
 // BT-49 des clients « B2B France »). Sites existants : `codePays = 'FR'` et `pays = 'France'` (contrat, choix par défaut).
-// Lot FE-2a-1 (réponse Q13 A de Nelson du 06-12-2026 : « Retrait de ClientSite.pays et de CompanySettings.pays ; le code pays
-// est la seule source ») : la colonne `pays` d'un site est retirée et tout corps qui porte `pays` est refusé
-// (REFUS_PAYS_SITE) ; les tests du choix 12 qui portaient sur le libellé dérivé et ses deux refus sont adaptés en conséquence
-// (cadrage FE-2a v3, section « FE-2a-1 », « Tests à adapter ») ; le reste est prouvé par pays-codes.test.mjs.
+// Lot FE-2a-1 (réponse Q13 A de Nelson du 06-12-2026 ; option posée : « les retirer. Le code pays devient la seule source, et
+// les documents impriment le nom du pays tiré de la liste. ») : la colonne `pays` d'un site est retirée et tout corps qui
+// porte `pays` est refusé (REFUS_PAYS_SITE) ; les tests du choix 12 qui portaient sur le libellé dérivé et ses deux refus sont
+// adaptés en conséquence (cadrage FE-2a v3, section « FE-2a-1 », « Tests à adapter ») ; le reste est prouvé par
+// pays-codes.test.mjs.
 //
 // Chaque refus est prouvé sans aucune écriture : statut, message exact du contrat, empreinte de toute la base (chaque table
 // du schéma public, contenu compris, hors la dernière utilisation d'une clé, ApiAccessKey.dernierUsageLe, que la porte

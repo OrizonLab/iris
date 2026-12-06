@@ -479,11 +479,11 @@ describe('Contacts et sites', () => {
 
   // Lot FE-1c (choix par défaut 12, à confirmer) : le pays d'un site se choisit par son code ISO 3166-1 alpha-2 ; un site créé
   // sans code est en France ; ZZ, EU, QO, XK et XI ne sont pas dans la liste. Depuis le lot FE-2a-1 (réponse Q13 A de Nelson du
-  // 06-12-2026, « le code pays est la seule source » ; contrat du lot, « API des sites ») : `sitePayload` ne produit que
-  // `codePays`, jamais de libellé, et un corps qui porte `pays` (seul, null ou concordant avec le code) est refusé au message
-  // REFUS_PAYS_SITE, avant le contrôle du code ; REFUS_PAYS_SEUL et REFUS_PAYS_INCOHERENT sont supprimés. Écarte : un libellé
-  // encore écrit par le serveur (colonne retirée) ; un `pays` concordant admis (lecture de FE-1c) ; un `pays` null ignoré ; le
-  // contrôle du code passé avant celui de `pays` (un code hors liste rendrait REFUS_CODE_PAYS).
+  // 06-12-2026 ; option posée : « Le code pays devient la seule source » ; contrat du lot, « API des sites ») : `sitePayload`
+  // ne produit que `codePays`, jamais de libellé, et un corps qui porte `pays` (seul, null ou concordant avec le code) est
+  // refusé au message REFUS_PAYS_SITE, avant le contrôle du code ; REFUS_PAYS_SEUL et REFUS_PAYS_INCOHERENT sont supprimés.
+  // Écarte : un libellé encore écrit par le serveur (colonne retirée) ; un `pays` concordant admis (lecture de FE-1c) ; un
+  // `pays` null ignoré ; le contrôle du code passé avant celui de `pays` (un code hors liste rendrait REFUS_CODE_PAYS).
   test('le code pays d’un site est la seule source : sans code, FR, sans libellé ; un corps qui porte pays est refusé avant le code ; un code hors liste est refusé', () => {
     const REFUS_PAYS_SITE = 'Le champ pays n’existe plus : le pays d’un site se choisit par son code (codePays).';
     const REFUS_CODE_PAYS = 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).';
@@ -1820,8 +1820,9 @@ describe('Préfixes de numérotation (FE-1b)', async () => {
 // Lot FE-2a-1 : pays codés de la société et des sites (cadrage FE-2a v3, section « FE-2a-1 », « Tests » : « Unitaires :
 // formaterAdresseFacturation depuis le code (FR, BE, code hors liste) ; copieIdentite et empreinte inchangée pour FR ; refus de
 // pays par sitePayload et par companySettingsPayload » ; contrat commun du lot, « API de la société » et « Impression »).
-// Réponses de Nelson du 06-12-2026 : Q13 A (« le code pays est la seule source ; les documents impriment le nom du pays tiré de
-// la liste de FE-1c »), Q12 A (« FE-2a ne change pas le PDF ») ; point tranché confirmé : « l'adresse imprimée omet toujours
+// Réponses de Nelson du 06-12-2026 : Q13 A (option posée : « les retirer. Le code pays devient la seule source, et les documents
+// impriment le nom du pays tiré de la liste. »), Q12 A (option posée : « FE-2 ne change pas le PDF, sauf la période et la date
+// de prestation de K-1b, étendues à toute facture. ») ; point tranché confirmé : « l'adresse imprimée omet toujours
 // « France » ». Fonctions appelées depuis leurs modules compilés (dist/index.js ne les exporte pas, sauf
 // companySettingsPayload). Le comportement HTTP, base et journal compris, est prouvé par pays-codes.test.mjs.
 describe('Pays codés de la société et des sites (FE-2a-1)', async () => {

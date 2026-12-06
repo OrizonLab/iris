@@ -2,11 +2,12 @@ import type { APIRequestContext, Page, Request } from '@playwright/test';
 import { test, expect } from './fixtures';
 
 // Lot FE-2a-1, pays codé de la société (cadrage FE-2a v3 du 06-12-2026, section « FE-2a-1 », « Tests » ; contrat commun du lot,
-// « Écrans » ; réponses Q2 A et Q13 A de Nelson du 06-12-2026 : « le code pays est la seule source »). Écran Société : « le champ
-// texte « Pays » devient une liste des pays (libellés français, PAYS_PAR_LIBELLE et libellePays de client/src/lib/pays.ts),
-// « France » présélectionnée ; l'écran envoie codePays seul, jamais pays ; en lecture seule, il affiche le libellé du pays,
-// jamais le code. Libellé du champ : « Pays ». » Critère 2 : « l'entrée SOCIETE porte codePays FR → BE et se lit à l'écran
-// « Pays : France → Belgique » » (journal d'administration : « Pays : France » avant, « Pays : Belgique » après).
+// « Écrans » ; réponses Q2 A et Q13 A de Nelson du 06-12-2026 ; option A de Q13, telle que posée : « Le code pays devient la
+// seule source »). Écran Société : « le champ texte « Pays » devient une liste des pays (libellés français, PAYS_PAR_LIBELLE
+// et libellePays de client/src/lib/pays.ts), « France » présélectionnée ; l'écran envoie codePays seul, jamais pays ; en
+// lecture seule, il affiche le libellé du pays, jamais le code. Libellé du champ : « Pays ». » Critère 2 : « l'entrée SOCIETE
+// porte codePays FR → BE et se lit à l'écran « Pays : France → Belgique » » (journal d'administration : « Pays : France »
+// avant, « Pays : Belgique » après).
 //
 // La base E2E est partagée par tous les parcours (un seul à la fois) : chaque parcours remet la société en France à son
 // départ et à sa fin, même en cas d'échec, pour que les documents des autres parcours gardent leur en-tête.

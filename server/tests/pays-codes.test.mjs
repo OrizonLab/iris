@@ -2,9 +2,10 @@
 // (#801). Cadrage FE-2a v3 du 06-12-2026, section « FE-2a-1 » (périmètre, migration, critères observables 1 à 10, « Tests ») ;
 // contrat commun au code et aux tests du lot (noms, messages exacts, réponses, critères numérotés).
 //
-// Réponses de Nelson du 06-12-2026 (07:31:16 UTC) : Q2 A (le code pays de la société vient avec FE-2) ; Q12 A (« FE-2a ne change
-// pas le PDF ») ; Q13 A (« Retrait de ClientSite.pays et de CompanySettings.pays ; le code pays est la seule source ; les
-// documents impriment le nom du pays tiré de la liste de FE-1c ») ; points tranchés confirmés (« Pour les points tranché: Ok ») :
+// Réponses de Nelson du 06-12-2026 (07:31:16 UTC) : Q2 A (le code pays de la société vient avec FE-2) ; Q12 A (option posée :
+// « FE-2 ne change pas le PDF, sauf la période et la date de prestation de K-1b, étendues à toute facture. ») ; Q13 A
+// (option posée : « les retirer. Le code pays devient la seule source, et les documents impriment le nom du pays tiré de la
+// liste. ») ; points tranchés confirmés (« Pour les points tranché: », puis, à la ligne, « Ok ») :
 // l'adresse imprimée omet toujours « France » ; « une clé d'intégration ne peut plus changer le pays du site de facturation d'un
 // client, et en session ce changement est journalisé » (#801). Portée retenue (choix par défaut, à confirmer) : un changement du
 // site retenu sans changement de pays n'est ni refusé ni journalisé ; l'en-tête de la société garde le pays imprimé.
@@ -834,6 +835,50 @@ if (!TEST_DATABASE_URL) {
       // Témoin : sans changement concurrent, le même envoi est admis.
       const temoin = await preparer([{ nom: 'TEST A Paris', codePays: 'FR', estSiteFacturation: true }]);
       await ok(creerSite(temoin.client.id, { nom: 'TEST B Lyon', adresse: '1 rue A', codePostal: '69000', ville: 'Lyon', codePays: 'FR', estSiteFacturation: true }, cles.ecriture, '/api/v1'), 201);
+    });
+
+    // Même preuve pour la modification d'un site (contrat : « Dans creerSite et modifierSite […], sous le verrou du client […] :
+    // lire { siteId, codePays } du site retenu avant l'écriture »). Une transaction tient la fiche ; la clé pose le drapeau sur un
+    // site français non retenu, ce qui ne change rien au regard de la fiche lue avant le verrou (site retenu français) ; pendant
+    // l'attente, le site retenu passe en Belgique et la transaction valide : relu sous le verrou, le site retenu est belge, et le
+    // drapeau posé en change le pays. Seule l'écriture de la transaction de test reste en base (code du site A, colonne par
+    // colonne) : la requête n'écrit ni drapeau, ni journal, ni autre table. Écarte une lecture du site retenu avant le verrou dans
+    // modifierSite (200, drapeau retiré au site belge et pays de facturation changé par une clé, sans journal). Témoin : sans
+    // changement concurrent, le même envoi est admis (site retenu changé, même pays).
+    test('modification : le site retenu est relu sous le verrou du client ; un pays changé pendant l’attente fait refuser à la clé un drapeau qui le change à nouveau', async () => {
+      const depart = await preparer([{ nom: 'TEST A Paris', codePays: 'FR', estSiteFacturation: true }, { nom: 'TEST B Lyon', codePays: 'FR' }]);
+      const [a, b] = depart.sites;
+      const lignes = (clientId) => prisma.$queryRaw`SELECT "id", "nom", "codePays", "estSiteFacturation", "principal", "estSiegeSocial", "updatedAt"
+        FROM "ClientSite" WHERE "clientId" = ${clientId} ORDER BY "nom" ASC`;
+      const avant = { base: await empreinte(), sites: await lignes(depart.client.id) };
+      const res = await sousVerrou(depart.client.id,
+        () => modifierSite(depart.client.id, b.id, { estSiteFacturation: true }, cles.ecriture, '/api/v1'),
+        (tx) => tx.$executeRaw`UPDATE "ClientSite" SET "codePays" = 'BE' WHERE "id" = ${a.id}`);
+      assert.equal(res.status, 403, JSON.stringify(res.body));
+      assert.equal(res.body.error, MESSAGES.clePaysFacturation);
+      assert.deepEqual(tablesChangees(avant.base, await empreinte()), ['ClientSite'], 'seule la table du changement concurrent change');
+      assert.deepEqual(await lignes(depart.client.id), [{ ...avant.sites[0], codePays: 'BE' }, avant.sites[1]], 'drapeaux et sites inchangés par la requête');
+      assert.deepEqual(await retenu(depart.client.id), { siteId: a.id, codePays: 'BE' });
+      assert.deepEqual(await journal(depart.client.id), []);
+      const temoin = await preparer([{ nom: 'TEST A Paris', codePays: 'FR', estSiteFacturation: true }, { nom: 'TEST B Lyon', codePays: 'FR' }]);
+      const { entrees } = await ecrit(() => modifierSite(temoin.client.id, temoin.sites[1].id, { estSiteFacturation: true }, cles.ecriture, '/api/v1'), 'témoin', temoin.client.id, ['ClientSite']);
+      assert.deepEqual(entrees, [], 'témoin : aucune entrée');
+      assert.deepEqual(await retenu(temoin.client.id), { siteId: temoin.sites[1].id, codePays: 'FR' });
+      assert.equal((await ligneSite(temoin.sites[0].id)).estSiteFacturation, false, 'témoin : drapeau retiré à l’ancien site retenu');
+    });
+
+    // Choix par défaut du lot (corps de la PR, « Choix par défaut, à confirmer ») : « Une clé qui change le code d'un site non
+    // retenu et en fait le site retenu dans la même requête reçoit d'abord le refus de FE-1c. » Contrat de FE-1c : une clé ne
+    // change pas le code pays d'un site (REFUS_CLE_IDENTITE_FISCALE). Pour chacune des deux clés d'écriture, statut, message
+    // exact et empreinte de toute la base. Écarte : le refus du lot (REFUS_CLE_PAYS_FACTURATION) rendu à la place, parce que le
+    // contrôle de FE-1c serait placé après celui du site retenu ; toute écriture partielle (drapeau posé, code changé, entrée).
+    test('une clé qui change le code d’un site non retenu et en fait le site retenu dans la même requête reçoit d’abord le refus de FE-1c, sans rien écrire', async () => {
+      const depart = await preparer([{ nom: 'TEST A Paris', codePays: 'FR', estSiteFacturation: true }, { nom: 'TEST B Bruxelles', codePays: 'BE' }]);
+      for (const [nom, cle] of [['clé clients:write', cles.ecriture], ['clé clients:read et clients:write', cles.lectureEcriture]]) {
+        await sansEcriture(() => modifierSite(depart.client.id, depart.sites[1].id, { codePays: 'DE', estSiteFacturation: true }, cle, '/api/v1'), 403, MESSAGES.cleIdentite, nom);
+      }
+      assert.deepEqual(await retenu(depart.client.id), { siteId: depart.sites[0].id, codePays: 'FR' });
+      assert.deepEqual(await ligneSite(depart.sites[1].id), depart.sites[1], 'site B inchangé');
     });
 
     // Droits des sessions (existants, inchangés) : un compte qui ne gère pas les clients reçoit 403 avant toute lecture de la

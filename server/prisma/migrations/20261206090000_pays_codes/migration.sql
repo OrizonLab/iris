@@ -1,6 +1,6 @@
--- Lot FE-2a-1 : pays codés de la société et des sites (réponses Q2 A et Q13 A de Nelson du 06-12-2026 : « retrait de
--- `ClientSite.pays` et de `CompanySettings.pays` ; le code pays est la seule source ; les documents impriment le nom du pays
--- tiré de la liste de FE-1c »), et journal du pays du site de facturation d'un client (#801).
+-- Lot FE-2a-1 : pays codés de la société et des sites (réponses Q2 A et Q13 A de Nelson du 06-12-2026 ; option A de Q13, telle
+-- que posée : « les retirer. Le code pays devient la seule source, et les documents impriment le nom du pays tiré de la
+-- liste. »), et journal du pays du site de facturation d'un client (#801).
 --
 -- Règle 4 de la méthode : aucune donnée réelle, aucune reprise. La ligne existante de la société prend `FR` par le défaut,
 -- traduction du comportement actuel (`pays` valait « France » par défaut) ; le pays en texte libre de la société n'est pas
