@@ -16,7 +16,7 @@ import { entierDecimal } from '../../commun/montants';
 // - maintenance : « Le prix reste saisi par mois ou par an » ; « Sur une année entièrement couverte, le total fait pile le
 //   prix annuel et la dernière facture de l'année porte l'écart, avec une mention de régularisation. » ;
 // - commun : « Il ne doit plus exister de montant négatif. »
-// Code provisoire sur les points des questions encore posées à Nelson (cadrage v2) : prix saisi par unité, multiplié par
+// Réponses de Nelson du 06-12-2026 aux questions du cadrage v2 (option recommandée de chacune) : prix saisi par unité, multiplié par
 // la quantité puis arrondi une fois (Q2, Q9, option A) ; borne du prix saisi au prix mensuel × nombre de mois (Q3,
 // option A) ; refus d'un prix annuel qui rendrait négative la régularisation d'une année entière (Q6, option B).
 
@@ -121,7 +121,7 @@ export function ficheAvecPrixAffiches<L extends LignePourPrix, C extends Contrat
 // arrondie, arrondi(A × P / 12), et celle qui finit le 31-12 vaut arrondi(A) moins la somme des autres (echeancier.ts).
 // Avec l'arrondi au plus proche, cette dernière devient négative pour quinze prix annuels de 0,06 € à 0,54 € au mois
 // (0,10 € : onze mois à 0,01 €, le douzième à −0,01 €) et pour 0,02 € au trimestre ; aucun en semestriel. Q6, option B
-// (code provisoire) : la ligne, ou le changement de périodicité, qui le provoquerait est refusé (400) ; la base ne le
+// (retenue le 06-12-2026 ; une dernière période à 0,00 € reste admise, Q6-N) : la ligne, ou le changement de périodicité, qui le provoquerait est refusé (400) ; la base ne le
 // vérifie pas (calcul pur), l'échéancier refuse de rendre un montant négatif (défense en profondeur).
 
 // Régularisation d'une année entière pour X = quantité (millièmes) × prix unitaire (centimes), en millièmes de centime.

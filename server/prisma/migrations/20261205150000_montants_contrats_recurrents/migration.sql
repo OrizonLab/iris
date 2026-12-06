@@ -94,7 +94,7 @@ END $$;
 -- contrat, close ou non, porte un prix de période saisi à la main, sauf une ligne retirée sans aucun jour couvert
 -- (date de fin la veille de sa date de début) : l'échéancier recalcule toutes les périodes depuis le début du contrat,
 -- et un prix saisi pour une périodicité serait appliqué à une autre (R1 du contrôle de cohérence ; choix par défaut,
--- à confirmer : pour changer, on annule le contrat et on en crée un autre).
+-- confirmé par Nelson le 06-12-2026 : pour changer, on annule le contrat et on en crée un autre).
 CREATE OR REPLACE FUNCTION figer_contrat_recurrent() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD."statut" IN ('TERMINE', 'ANNULE') THEN

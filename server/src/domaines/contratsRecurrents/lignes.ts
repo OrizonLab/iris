@@ -23,8 +23,8 @@ import { contratRemisable, messageRegularisationNegative, prixPeriodeMaximumCent
 // « par an » disparaît pour les abonnements. ») ; une ligne d'un contrat remisable (abonnement à échoir, facturé par
 // trimestre, semestre ou année) peut porter un prix de période saisi à la main pour une unité (« Sur le contrat, le prix
 // de la période reste modifiable à la main pour tomber sur un prix rond. »), borné entre 0 et le prix mensuel × le
-// nombre de mois de la période (Q3 et Q9, option A, code provisoire) ; une ligne de maintenance à prix annuel qui
-// rendrait négative la régularisation de fin d'année est refusée (Q6, option B, code provisoire). La base vérifie
+// nombre de mois de la période (Q3 et Q9, option A, retenues le 06-12-2026) ; une ligne de maintenance à prix annuel qui
+// rendrait négative la régularisation de fin d'année est refusée (Q6, option B, retenue le 06-12-2026). La base vérifie
 // aussi les deux premières règles à l'insertion (déclencheur ligne_contrat_recurrent_figee).
 
 // Base du prix : par mois ou par an (réponse 5 bis, « A »), stockée telle que saisie, sans conversion ; par mois

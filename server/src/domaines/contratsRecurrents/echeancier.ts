@@ -14,19 +14,19 @@ import { arrondiCentimes, contratRemisable, prixExactPeriode, texteDecimal } fro
 //   ou de l'année civils, puis les périodes suivent le calendrier (28-11-2026 : question 2 « B », question 6 « C ») ;
 // - une période entière vaut toujours le même montant ; « Une période incomplète (début ou fin en cours de période) est au
 //   prorata des jours de cette période, jamais des jours de l'année. Exemple : du 15 au 31 mars, 17 jours sur 31. » :
-//   F = somme, mois par mois, des jours couverts sur les jours du mois (option A de Q4, code provisoire) ; ligne ajoutée
+//   F = somme, mois par mois, des jours couverts sur les jours du mois (Q4, option A, retenue par Nelson le 06-12-2026) ; ligne ajoutée
 //   ou close en cours de période comprise (questions 8 et 11, « A ») ;
 // - montant HT de la ligne arrondi au centime, d'un seul tenant, quantité comprise (question 9 « A » ; 29-11-2026, question
 //   5 « A ») ;
 // - abonnement (prix par mois seulement) : période de P mois = prix exact de la période (remise.ts : remise du contrat
 //   remisable ou prix saisi à la main) × F / P, arrondi une fois ; la remise s'applique aussi au prorata (Q7, option A,
-//   code provisoire) ; aucun rattrapage, aucune régularisation ;
+//   retenue le 06-12-2026) ; aucun rattrapage, aucune régularisation ;
 // - maintenance, prix par mois : période entière arrondi(q × pu × P), incomplète arrondi(q × pu × F) ; prix par an
 //   (A = q × pu) : période entière arrondi(A × P / 12), incomplète arrondi(A / 12 × F) ; sur une année civile entièrement
 //   couverte par la ligne (après bornage par l'engagement) et facturée par mois, trimestre ou semestre, la période qui
 //   finit le 31-12 vaut arrondi(A) moins la somme des autres périodes de l'année (« la dernière facture de l'année porte
 //   l'écart, avec une mention de régularisation » ; année civile, confirmation du 28-11-2026 à 17:10:22 UTC). Une année
-//   incomplète n'est pas régularisée (Q8, option A, code provisoire). Drapeau `regularisation` vrai seulement si ce
+//   incomplète n'est pas régularisée (Q8, option A, retenue le 06-12-2026). Drapeau `regularisation` vrai seulement si ce
 //   montant diffère de la part ordinaire (lecture retenue : la mention suit à K-1b) ;
 // - une ligne « par an » d'abonnement déjà en base (données de test, règle 4) suit la règle de la maintenance à prix
 //   annuel, sans remise ni prix saisi ;

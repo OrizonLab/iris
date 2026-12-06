@@ -57,7 +57,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   });
 
   // Taux de remise pour paiement d'avance de la société, qui préremplissent le formulaire d'un abonnement remisable (C5 du
-  // contrôle de cohérence ; choix par défaut de droits, à confirmer) : l'assistante technique, qui crée les contrats, ne
+  // contrôle de cohérence ; choix par défaut de droits, confirmé par Nelson le 06-12-2026) : l'assistante technique, qui crée les contrats, ne
   // lit pas les paramètres (GET /api/parametres est réservé à l'administration). Lecture seule, sous la garde du registre,
   // en session seulement ; ne rend que les trois taux. Déclarée avant /:id, qu'elle masquerait sinon.
   app.get('/api/contrats-recurrents/remises', requireAuth, requireGestionContratsRecurrents, async (_req, res) => {
