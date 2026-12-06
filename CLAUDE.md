@@ -27,7 +27,7 @@ Iris est un ERP français natif pour métiers techniques, **en développement et
 - **Fusion** (décision de Nelson du 20-10-2026, qui remplace la délégation du 17-10-2026). Message de Nelson, mot pour mot : « Je ne fusionne aucune PR, c’est toi apres verification zt si tout est ok que tu peux fusionner les pr ».
   - Claude Code fusionne lui-même toute PR de Claude Code, y compris celles qui changent des montants ou qui modifient ce fichier. La PR d'un autre agent suit [`.agents/AGENTS.md`](.agents/AGENTS.md). Deux conditions doivent porter sur la même SHA : la CI y est verte (synthèse « CI — synthèse », puce « Consommation de la CI » ci-dessus), et chacun de ses auditeurs l'y juge fusionnable, sans remarque restante à corriger avant fusion selon la règle 3 de la méthode (un test manquant seul, hors montants, n'en est pas une, décision du 23-10-2026). Les remarques bloquantes du passage du `controleur-coherence` avant la fusion sont traitées de même.
   - Avant de fusionner, relire la PR sur GitHub : SHA de tête, checks de cette SHA, fusion sans conflit avec le `main` courant. Fusionner par commit de fusion, en donnant la SHA de tête attendue ; jamais par la fusion automatique de GitHub.
-  - Fusionner une PR qui change un montant ne vaut pas validation comptable : celle du cabinet et de Nelson reste un préalable à la mise en service ([passation](docs/ROADMAP-PASSATION.md), section 5).
+  - Fusionner une PR qui change un montant ne vaut pas validation comptable : celle-ci, rendue depuis le 06-12-2026 par l'agent `expert-comptable` (section « Validation comptable », plus bas), reste un préalable à la mise en service ([passation](docs/ROADMAP-PASSATION.md), section 5).
   - **Seul Nelson décide de la mise en production.** Ne pas l'activer par déduction d'une CI verte ou d'une fusion.
   - **Toutes les PR, propositions comprises.** Le 20-10-2026, Nelson a confirmé la portée de sa décision, mot pour mot : « C’est toi qui fusionne TOUTES les PR » (message de la session de travail, consigné sur #182 et #183). Claude Code fusionne donc aussi les propositions 3 et 4 (#182, #183), dont la fusion vaut validation de la proposition, que Nelson s'était réservée le 17-10-2026. Les conditions sont celles de toute PR, ci-dessus : rafraîchies sur `main`, CI verte et audit interne fusionnable sur la même SHA, fusion par commit de fusion sur la SHA attendue. La PR d'un autre agent suit toujours [`.agents/AGENTS.md`](.agents/AGENTS.md).
   - La délégation du 17-10-2026 ([historique](docs/HISTORIQUE-DECISIONS.md)) excluait les PR qui changent des montants et les propositions soumises à Nelson. La décision du 20-10-2026 lève ces deux exceptions (#253, puis la confirmation ci-dessus).
@@ -47,6 +47,7 @@ Les sous-agents de projet sont définis dans [`.claude/agents/`](.claude/agents/
 | `auditeur-droits-securite` | Droits et périmètres, refus côté API, journaux, données sensibles, dépendances | Rien dans le dépôt | Celui de la session |
 | `redacteur-tests` | Tests d'API et E2E, écrits à partir du cadrage, en parallèle du code | Fichiers de tests seulement | Celui de la session |
 | `documentaliste` | Passation et historique après chaque fusion ; passation courte, ce qui est livré archivé dans l'historique | `docs/` seulement | Sonnet |
+| `expert-comptable` | Rôle du cabinet d'expertise comptable (décision de Nelson du 06-12-2026) : validation comptable des montants, de la TVA, des mentions et des documents légaux, réponses aux questions destinées au cabinet, en droit français, sources citées (section « Validation comptable ») | Rien dans le dépôt | Celui de la session |
 
 **Circuit d'une PR.**
 
@@ -58,6 +59,8 @@ Les sous-agents de projet sont définis dans [`.claude/agents/`](.claude/agents/
 3. **Auditeurs en parallèle**, choisis selon ce que touche la PR :
    - l'`auditeur-montants` pour un montant ;
    - l'`auditeur-droits-securite` pour un droit, un périmètre, un journal, une donnée sensible ou une dépendance.
+
+   L'`expert-comptable` rend en plus la validation comptable d'un lot qui touche un montant, la TVA, un arrondi, une facture ou un avoir, la numérotation, une mention légale ou la facturation électronique. Son avis ne compte pas pour l'audit interne et ne conditionne pas la fusion (section « Validation comptable », plus bas).
 
    Ils assurent l'audit interne obligatoire : au moins un par PR. Avant la fusion, le `controleur-coherence` repasse. Il vérifie que le parcours de bout en bout reste cohérent, qu'une même notion porte partout le même nom, le même statut et le même format, et que les écrans affichent des libellés en français, des montants au format français et des dates `JJ-MM-AAAA`.
 4. **Corrections**, regroupées de préférence en un seul push, qui lance la série (puce « Consommation de la CI » du mode de livraison, plus haut).
@@ -84,7 +87,36 @@ Chaque auditeur rend toutes ses remarques en un seul passage, classées bloquant
 
 **Parallélisme.** Quand deux lots touchent des domaines indépendants, Claude Code les mène en parallèle, chacun dans sa branche et sa PR, avec ses propres audits. Jamais deux lots en parallèle sur le même domaine, ni sur les montants d'un même document.
 
-**Ce qui ne change pas** : Claude Code seul fusionne. Aucun sous-agent ne fusionne ni ne pousse sur `main`. Les règles 1 à 5 de la méthode et la validation comptable des montants par Nelson restent en vigueur.
+**Ce qui ne change pas** : Claude Code seul fusionne. Aucun sous-agent ne fusionne ni ne pousse sur `main`. Les règles 1 à 5 de la méthode et la validation comptable des montants (section « Validation comptable », ci-dessous) restent en vigueur.
+
+## Validation comptable (décision de Nelson du 06-12-2026)
+
+Message de Nelson du 06-12-2026 (07:31:16 UTC), mot pour mot : « De facon general pour les validation comptable, agit comme un cabinet d'expert comptable ou creer un agent specialisé expert comptable pour cela, il s'occupera de la validation de cabinet comptable, il se basera pa rapport au droit francais. » ([historique](docs/HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-06-12-2026-073116-utc)).
+
+- **Agent.** Le sous-agent de projet `expert-comptable` ([`.claude/agents/expert-comptable.md`](.claude/agents/expert-comptable.md)) tient le rôle du cabinet d'expertise comptable.
+  - Il rend la validation comptable des montants, de la TVA, des mentions et des documents légaux, et répond aux questions destinées au cabinet (QK-01, questions du cabinet de la facturation électronique, conservation du journal).
+  - Il se fonde sur le droit français et cite ses sources.
+  - Il travaille dans un contexte distinct : Claude Code ne rend pas lui-même cet avis.
+- **Limites.**
+  - L'agent n'est pas un expert-comptable inscrit à l'Ordre ; son avis n'engage aucune responsabilité professionnelle.
+  - Il dit, pour chaque source, s'il l'a lue. Une règle citée de mémoire seulement laisse le point « à vérifier ».
+  - Légifrance et le site du ministère de l'Économie opposent à la session un défi anti-robot, qu'il ne contourne pas. Le BOFiP, impots.gouv.fr et le site de la FNFE-MPE sont joignables.
+- **L'avis vaut validation comptable.** Question QC1 posée à Nelson le 06-12-2026 : « L'avis de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot avant sa mise en service ? ». Réponse de Nelson du 06-12-2026 (07:45:59 UTC), mot pour mot : « Reponse pour QC1 : A, oui il elle m'en dispense ».
+  - Un avis favorable de l'`expert-comptable` vaut validation comptable. Nelson ne valide plus lui-même les montants d'un lot.
+  - Nelson décide de la mise en production au vu des avis et de leurs réserves.
+  - Le tableau d'exemples chiffrés de #790, qu'il a demandé le 05-12-2026 à valider lui-même avant la fusion, reste à sa validation.
+- **Choix de mise en œuvre** (choix par défaut, à confirmer) :
+  - **Quand.** Pour un lot qui touche un montant, la TVA, un arrondi, une facture ou un avoir, la numérotation, une mention légale ou la facturation électronique :
+    - Claude Code sollicite l'`expert-comptable` quand la PR est prête pour revue, en parallèle des auditeurs, et publie son avis dans la PR ;
+    - pour un lot déjà fusionné sans avis, l'avis est publié dans la PR documentaire qui suit.
+  - **Effet sur la fusion.** L'avis ne conditionne pas la fusion, comme la validation comptable avant le 06-12-2026. Un point « non conforme » est une réserve qui bloque la mise en service : il est porté sans délai à Nelson et suivi en section 5 de la passation.
+  - **Statut.**
+    - Un avis favorable sans réserve donne « validé comptablement (avis de l'`expert-comptable` du JJ-MM-AAAA) ».
+    - Un avis « favorable sous réserves » ne vaut validation qu'une fois ses réserves levées, par un nouvel avis.
+    - Un avis défavorable ne vaut pas validation.
+    - Aucun de ces statuts ne vaut « validé pour mise en service ».
+  - **Nelson** garde les règles métier (prix, remises, commissions, politique client) et la décision de mise en production.
+  - **Valeurs.** Une qualification réglementaire, un taux, un seuil ou un texte de mention n'entre dans Iris que s'il vient d'une décision de Nelson, ou d'un avis de l'`expert-comptable` qui cite une source lue. Les paramètres que Nelson a décidé de livrer vides le restent (cas de TVA à 0 % et codes d'unité de FE-2) ; l'avis propose le contenu à saisir à l'installation.
 
 ## Méthode de travail (décision de Nelson du 16-10-2026)
 
@@ -97,7 +129,7 @@ Iris doit avancer en largeur sur ce dont le premier client a besoin, sans relâc
 4. **Rien d'historique ni de théorique sans données réelles.** Tant qu'aucune donnée réelle n'existe, ne traiter ni données historiques, ni migration de données existantes, ni déductions théoriques. Les signaler en une ligne dans la PR.
 5. **Micro-arbitrages.** Sur un micro-arbitrage de droits ou d'affichage, ne pas solliciter Nelson : choisir l'option la plus simple et, en cas de doute, la plus restrictive ; la documenter dans la PR et dans `docs/ROADMAP-PASSATION.md` avec la mention « choix par défaut, à confirmer ». Ne lui remonter que ce qui touche les montants, les règles métier, le modèle de données ou un lot entier.
 
-Ce qui ne change pas : une PR par lot, jamais de push direct sur `main`, l'audit interne, et l'audit indépendant à la demande de Nelson ; une CI verte seule n'autorise aucune fusion (conditions de la décision du 20-10-2026, plus haut) ; Nelson valide les montants avec le cabinet et décide de la mise en production ; Iris reste sa propre source de vérité, et aucune règle de prix, de commission ou de conformité n'est inventée.
+Ce qui ne change pas : une PR par lot, jamais de push direct sur `main`, l'audit interne, et l'audit indépendant à la demande de Nelson ; une CI verte seule n'autorise aucune fusion (conditions de la décision du 20-10-2026, plus haut) ; la validation comptable des montants est rendue par l'agent `expert-comptable`, qui tient le rôle du cabinet (section « Validation comptable »), et Nelson décide de la mise en production ; Iris reste sa propre source de vérité, et aucune règle de prix, de commission ou de conformité n'est inventée.
 
 **Ordre pendant le pilote** (décision de Nelson du 19-10-2026) : « La prochaine PR fonctionnelle est le lot 3b. Jusqu'à la fin du pilote, un correctif ne passe avant un lot que s'il est bloquant ou s'il touche un montant. Tout le reste devient une issue, traitée après le pilote. » Le 21-10-2026, le lot 3 étant implémenté, Nelson a placé les lots pilotes 4 à 6 avant le premier jour, et #179, #181 et le lot P0 du paramétrage avant la fin du pilote ; pour P0, la lecture retenue est avant le premier jour ([historique](docs/HISTORIQUE-DECISIONS.md#décisions-du-21-10-2026)).
 
@@ -128,6 +160,6 @@ Choix de mise en œuvre de la règle 3 (choix par défaut, à confirmer) : l'ét
 
 ## Frontières de décision et supervision
 
-Claude Code peut proposer et livrer de nombreux lots, un par PR. Nelson garde les arbitrages métier, la validation du cabinet comptable/juridique quand requise et le feu vert de production ; les fusions reviennent à Claude Code dans les conditions du mode de livraison (décision du 20-10-2026). Les questions encore ouvertes sont listées dans la passation ; les présenter comme questions, pas comme exigences définitivement décidées. Les micro-arbitrages de droits ou d'affichage suivent la règle 5 de la méthode (choix par défaut documenté, à confirmer).
+Claude Code peut proposer et livrer de nombreux lots, un par PR. Nelson garde les arbitrages métier, la validation juridique quand requise et le feu vert de production ; la validation du cabinet comptable est rendue par l'agent `expert-comptable` (section « Validation comptable ») ; les fusions reviennent à Claude Code dans les conditions du mode de livraison (décision du 20-10-2026). Les questions encore ouvertes sont listées dans la passation ; les présenter comme questions, pas comme exigences définitivement décidées. Les micro-arbitrages de droits ou d'affichage suivent la règle 5 de la méthode (choix par défaut documenté, à confirmer).
 
 L'auditeur indépendant peut superviser les PR, audits et checks, avec vérification de la SHA et de l'écart à la vision ; il ne fusionne pas. Aucun webhook de suivi de ce dépôt n'est déclaré actif par cette documentation : sa configuration éventuelle est un travail séparé, avec authentification, filtrage des événements et tests. Ne lancer ni agent IA périodique ni fusion automatique en déduisant une autorisation de travailler par phases. Seule exception, décidée par Nelson le 31-10-2026 : le passage hebdomadaire du `controleur-coherence` (section « Circuit d'une PR et sous-agents de projet »), que Claude Code lance lui-même dans une session de travail, sans déclencheur automatique.
