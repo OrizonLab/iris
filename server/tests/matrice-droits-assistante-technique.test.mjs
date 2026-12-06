@@ -153,9 +153,9 @@ for (const route of ROUTES_COMME_AD_K1A2) ROUTES_COMME_AD.add(route);
 const ROUTES_COMME_AD_K1A4 = ['GET /api/contrats-recurrents/:id/echeancier'];
 for (const route of ROUTES_COMME_AD_K1A4) ROUTES_COMME_AD.add(route);
 // Correctif des montants des contrats récurrents (ordre de Nelson du 05-12-2026 ; règle 4 du cadrage v2, choix par défaut de
-// droits, à confirmer) : les taux de remise pour paiement d'avance de la société, lus sous la garde du registre
-// (requireGestionContratsRecurrents) pour préremplir un abonnement, par AT comme par l'administration ; AT ne lit toujours pas
-// GET /api/parametres.
+// droits, confirmé par Nelson le 06-12-2026, « 4. Confirme les deux ») : les taux de remise pour paiement d'avance de la
+// société, lus sous la garde du registre (requireGestionContratsRecurrents) pour préremplir un abonnement, par AT comme par
+// l'administration ; AT ne lit toujours pas GET /api/parametres.
 const ROUTES_COMME_AD_REMISES = ['GET /api/contrats-recurrents/remises'];
 for (const route of ROUTES_COMME_AD_REMISES) ROUTES_COMME_AD.add(route);
 // Journal des clients (réponse 3 de Nelson du 05-12-2026) : le journal des désactivations et réactivations d'une fiche client,

@@ -15,13 +15,14 @@
 //    l'écart, avec une mention de régularisation. Exemple à 1 000 € par an : onze mois à 83,33 €, le douzième à 83,37 €. » ;
 //  - C (commun) : « Une période incomplète (début ou fin en cours de période) est au prorata des jours de cette période, jamais
 //    des jours de l'année. Exemple : du 15 au 31 mars, 17 jours sur 31. » ; « Il ne doit plus exister de montant négatif. »
-// Règles cibles du cadrage v2 (règles 1, 2, 7 et 9) ; celles marquées [Qn] suivent l'option recommandée d'une question encore
-// posée à Nelson (code provisoire) : F = somme, mois par mois, des jours couverts sur les jours du mois [Q4] ; remise appliquée au
-// prorata d'une période incomplète, ligne ajoutée ou close comprise [Q7] ; prix saisi à la main = prix d'une unité pour une
-// période entière, × quantité, arrondi une fois [Q2, Q9] ; seule une année civile entièrement couverte est régularisée [Q8] ;
-// montant négatif refusé, l'échéancier levant `EcheancierHorsLimites` (défense en profondeur) [Q6] ; contrat remisable =
-// abonnement, à échoir, trimestriel, semestriel ou annuel ; une ligne à prix annuel d'un abonnement déjà en base suit la règle de
-// la maintenance à prix annuel, sans remise ni prix saisi (règle 9, données de test, N10).
+// Règles cibles du cadrage v2 (règles 1, 2, 7 et 9) ; celles marquées [Qn] suivent l'option recommandée de la question, retenue
+// par Nelson le 06-12-2026 (« Q2 : A », « Q4: A », « Q6: B », « Q7: A », « Q8: A », « Q9: A ») : F = somme, mois par mois, des
+// jours couverts sur les jours du mois [Q4] ; remise appliquée au prorata d'une période incomplète, ligne ajoutée ou close
+// comprise [Q7] ; prix saisi à la main = prix d'une unité pour une période entière, × quantité, arrondi une fois [Q2, Q9] ; seule
+// une année civile entièrement couverte est régularisée [Q8] ; montant négatif refusé, l'échéancier levant `EcheancierHorsLimites`
+// (défense en profondeur), une dernière période à 0,00 € restant admise [Q6 ; Q6-N, « je suis ta recommandation pour
+// l'admettre »] ; contrat remisable = abonnement, à échoir, trimestriel, semestriel ou annuel ; une ligne à prix annuel d'un
+// abonnement déjà en base suit la règle de la maintenance à prix annuel, sans remise ni prix saisi (règle 9, données de test, N10).
 // Décisions antérieures gardées (citées par le cadrage) : périodes civiles (28-11-2026, questions 2 « B » et 6 « C ») ; fin
 // d'engagement (29-11-2026, 6 « A ») et de facturation (3a, 3b) ; terme (NK-04) ; montant d'une ligne arrondi au centime le plus
 // proche, demi au-dessus, d'un seul tenant, quantité comprise (« 9. A » du 28-11-2026, « 5. A » du 29-11-2026) ; régularisation

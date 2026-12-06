@@ -111,8 +111,9 @@ export const ROUTES_SESSION = {
   // réponses sont éprouvées par contrats-recurrents.test.mjs.
   'GET /api/contrats-recurrents': L(),
   // Taux de remise pour paiement d'avance de la société (correctif des montants, ordre de Nelson du 05-12-2026 ; règle 4 du
-  // cadrage v2, choix par défaut de droits, à confirmer) : lecture sans paramètre sous la même garde, qui ne rend que les
-  // trois taux ; déclarée avant /:id. Ses droits et sa réponse sont éprouvés par contrats-recurrents-remises.test.mjs.
+  // cadrage v2, choix par défaut de droits, confirmé par Nelson le 06-12-2026, « 4. Confirme les deux ») : lecture sans
+  // paramètre sous la même garde, qui ne rend que les trois taux ; déclarée avant /:id. Ses droits et sa réponse sont éprouvés
+  // par contrats-recurrents-remises.test.mjs.
   'GET /api/contrats-recurrents/remises': L(),
   'GET /api/contrats-recurrents/:id': L('contrat-recurrent'),
   'GET /api/contrats-recurrents/:id/journal-saisies': L('contrat-recurrent'),

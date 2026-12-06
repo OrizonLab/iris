@@ -16,10 +16,12 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // jamais des jours de l'année. ». Cadrage du correctif (v2), « Tests (redacteur-tests) », E2E : « réglages ; création d'un
 // abonnement annuel prérempli ; ligne au prix rond ; trois chiffres ; échéancier ; historique « Remise pour paiement
 // d'avance » » ; règles 1 (prix de la période, période incomplète au prorata du prix exact [Q4, Q7]), 3 (réglages), 4 (lecture
-// des taux par l'assistante technique, choix par défaut à confirmer), 5 (préremplissage), 6 (R1 : périodicité figée par un prix
-// saisi), 7 (prix saisi par unité, borné à arrondi(pu × P) [Q3, Q9], envoyé seulement s'il a été changé, C7), 8 (quatre
-// chiffres de la fiche) ; écrans (« Remise pour paiement d’avance : trimestrielle (%) »…, « Prix de la période (par unité) »,
-// échéancier avec base et remise, historique « Remise pour paiement d’avance : 10 % → 5 % »).
+// des taux par l'assistante technique, choix par défaut confirmé par Nelson le 06-12-2026), 5 (préremplissage), 6 (R1 :
+// périodicité figée par un prix saisi, choix par défaut confirmé le même jour, « 4. Confirme les deux »), 7 (prix saisi par
+// unité, borné à arrondi(pu × P) [Q3, Q9], envoyé seulement s'il a été changé, C7), 8 (quatre chiffres de la fiche) ; écrans
+// (« Remise pour paiement d’avance : trimestrielle (%) »…, « Prix de la période (par unité) », échéancier avec base et remise,
+// historique « Remise pour paiement d’avance : 10 % → 5 % »). Les points marqués [Qn] suivent l'option recommandée de la
+// question, retenue par Nelson le 06-12-2026 (« Q3: A », « Q4: A », « Q7: A », « Q9: A »).
 //
 // Parcours critique (montants et documents), dans Chromium :
 //  1. un administrateur règle les trois taux de la société (3 %, 5 %, 10 %, exemple de Nelson) dans « Marges & Commissions »,

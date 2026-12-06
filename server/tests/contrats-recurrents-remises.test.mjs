@@ -17,11 +17,13 @@
 //  - C : « Il ne doit plus exister de montant négatif. »
 // Règles cibles du cadrage v2 appliquées : 1 (abonnement : AN refusé, contrat remisable, prix d'une période, montantBaseHt et
 // remiseHt), 2 (maintenance, Q6 option B : refus d'un prix annuel ou d'un changement de périodicité qui rendrait négative la
-// régularisation d'une année entièrement couverte), 3 (taux de la société, réglages journalisés), 4 (route des remises : choix
-// par défaut de droits, à confirmer), 5 (préremplissage serveur ; vide envoyé = sans remise, N2), 6 (modification des options,
-// R1 : choix par défaut, à confirmer), 7 (prix de période saisi par unité [Q9], borné [Q3]), 8 (quatre chiffres de la fiche ;
-// choix d'affichage, à confirmer, N12), 9 (ligne « par an » d'abonnement déjà en base, N10). Les points marqués [Qn] suivent
-// l'option recommandée d'une question encore posée à Nelson (code provisoire).
+// régularisation d'une année entièrement couverte ; une dernière période à 0,00 € reste admise, Q6-N), 3 (taux de la société,
+// réglages journalisés), 4 (route des remises : choix par défaut de droits, confirmé), 5 (préremplissage serveur ; vide envoyé =
+// sans remise, N2), 6 (modification des options, R1 : choix par défaut, confirmé), 7 (prix de période saisi par unité [Q9],
+// borné [Q3]), 8 (quatre chiffres de la fiche ; choix d'affichage, à confirmer, N12), 9 (ligne « par an » d'abonnement déjà en
+// base, N10). Les points rattachés à une question (Qn) suivent son option recommandée, retenue par Nelson le 06-12-2026
+// (« Q3: A », « Q6: B », « Q7: A », « Q9: A » ; Q6-N : « je suis ta recommandation pour l'admettre ») ; les choix par défaut des
+// règles 4 et 6 sont confirmés par lui le même jour (« 4. Confirme les deux »).
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier, chaque refus sans
 // aucune écriture (empreinte de toute la base) :
@@ -313,8 +315,9 @@ if (!TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------
-    // Route des remises (règle 4 ; C5 du contrôle de cohérence ; choix par défaut de droits, à confirmer) : sous requireAuth et
-    // requireGestionContratsRecurrents, en session seulement, ne rend que les trois taux.
+    // Route des remises (règle 4 ; C5 du contrôle de cohérence ; choix par défaut de droits, confirmé par Nelson le 06-12-2026,
+    // « 4. Confirme les deux ») : sous requireAuth et requireGestionContratsRecurrents, en session seulement, ne rend que les
+    // trois taux.
     // ------------------------------------------------------------------------------------------------------------------
 
     // Écarte : une route réservée à l'administration (requireAdmin : l'assistante technique, qui crée les contrats, ne lirait
@@ -712,10 +715,10 @@ if (!TEST_DATABASE_URL) {
       refusParDeclencheur(await essai('UPDATE "ContratRecurrentLigne" SET "prixPeriodeHt" = NULL WHERE "id" = $1', [avecPrix.id]), BASE.reecrite, 'prix saisi retiré');
     });
 
-    // R1 (règle 6 ; choix par défaut, à confirmer) : l'échéancier recalcule toutes les périodes depuis le début du contrat ; un
-    // prix saisi pour une périodicité serait appliqué à une autre. Écarte : un changement admis avec une ligne au prix saisi
-    // (ouverte ou close) ; une ligne retirée sans aucun jour couvert qui bloquerait encore ; une garde limitée à l'API ; une
-    // garde trop large qui bloquerait le libellé ou le taux.
+    // R1 (règle 6 ; choix par défaut, confirmé par Nelson le 06-12-2026, « 4. Confirme les deux ») : l'échéancier recalcule
+    // toutes les périodes depuis le début du contrat ; un prix saisi pour une périodicité serait appliqué à une autre. Écarte :
+    // un changement admis avec une ligne au prix saisi (ouverte ou close) ; une ligne retirée sans aucun jour couvert qui
+    // bloquerait encore ; une garde limitée à l'API ; une garde trop large qui bloquerait le libellé ou le taux.
     test('R1 : périodicité et terme refusés (409, rien d’écrit) tant qu’une ligne non retirée porte un prix saisi, close comprise ; libellé et taux modifiables ; admis après le retrait de la ligne ; même garde en base', async () => {
       const client = await creerClient('R1');
       const motif = 'TEST changement refusé par R1';
@@ -858,8 +861,10 @@ if (!TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------
-    // Montant négatif (règle 2, Q6 option B, code provisoire) : refus d'une ligne à prix annuel, ou d'un changement de
-    // périodicité, qui rendrait négative la régularisation d'une année entièrement couverte.
+    // Montant négatif (règle 2, Q6 option B, retenue par Nelson le 06-12-2026, « Q6: B ») : refus d'une ligne à prix annuel, ou
+    // d'un changement de périodicité, qui rendrait négative la régularisation d'une année entièrement couverte ; une dernière
+    // période à 0,00 € reste admise (Q6-N, « je suis ta recommandation pour l'admettre » : 0,11 €, 0,22 €, 0,33 €, 0,44 € ou
+    // 0,55 € par an au mois).
     // ------------------------------------------------------------------------------------------------------------------
 
     // Contrat de maintenance du 15-01-2027 avec reconduction tacite, ligne « par an » ouverte du 01-02-2027 : l'année 2028 est
