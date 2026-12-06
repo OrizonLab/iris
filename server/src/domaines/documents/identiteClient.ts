@@ -10,7 +10,9 @@ import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
 //   - un particulier n'a besoin que de son nom complet et de son adresse (« L’identité minimal d’un client sans
 //     siret, avoir le nom du client complet et de son adresse »).
 // Aucune autre donnée de l'identité fiscale (SIRET, TVA, adresse électronique de facturation, code pays) n'est exigée
-// ici : « Prêt à facturer » les signale sans bloquer (factures/controlesIdentiteFiscale.ts).
+// ici. « Prêt à facturer » signale sans bloquer le SIREN manquant d'un client d'un autre type que « Particulier » et
+// l'adresse électronique de facturation manquante d'un client « B2B France », et rien d'autre : ni le SIRET, ni la TVA,
+// ni le code pays (factures/controlesIdentiteFiscale.ts).
 // L'adresse est celle du site retenu par SITE_FACTURATION_ORDRE, le même que celui copié sur le
 // devis signé et sur la facture émise : un autre site complet ne la remplace pas.
 // L'identité de la société émettrice suit sa propre règle (CHAMPS_IDENTITE_OBLIGATOIRES, identite.ts).

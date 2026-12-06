@@ -927,6 +927,38 @@ if (!TEST_DATABASE_URL) {
       await sansEcriture(() => modifier(client.id, { typeClient: 'B2B_UE' }, cles.lecture, '/api/v1'), 403, MESSAGES.scopeEcriture, 'clé clients:read');
     });
 
+    // Ordre des refus d'une clé (choix 13 ; ordre du code, clients/routes.ts, modifierClient et modifierSite) : une modification
+    // qui change l'identité et dont l'état final serait refusé reçoit le 403 de la clé ; une saisie mal formée reçoit le 400 de
+    // son format, lu avant la garde. Écarte une garde placée après le contrôle de l'état final (400 au lieu de 403, mutant M04 de
+    // l'audit des droits) et une garde placée avant la lecture de la saisie (403 au lieu de 400).
+    test('ordre des refus d’une clé : 403 avant le contrôle de l’état final, 400 au format pour une saisie mal formée, sans rien écrire', async () => {
+      const siren = await sirenLibre();
+      const autre = await sirenLibre();
+      const client = await insererClient({ siren, siret: siretDe(siren), adresseFacturationElectronique: `${siren}_ORDRE` });
+      const site = await insererSite(client.id);
+      for (const [quoi, corps] of [
+        ['particulier qui garde son SIREN', { typeClient: 'PARTICULIER' }],
+        ['SIREN changé sous un SIRET', { siren: autre }],
+        ['SIREN vidé sous un SIRET et une adresse', { siren: '' }],
+        ['SIRET d’un autre SIREN', { siret: siretDe(autre) }],
+        ['adresse d’un autre SIREN', { adresseFacturationElectronique: `${autre}_ORDRE` }],
+      ]) {
+        for (const [nom, cle] of [['clé clients:write', cles.ecriture], ['clé clients:read et clients:write', cles.lectureEcriture]]) {
+          await sansEcriture(() => modifier(client.id, corps, cle, '/api/v1'), 403, MESSAGES.cle, `${nom}, ${quoi}`);
+        }
+      }
+      for (const [quoi, corps, message] of [
+        ['SIRET de 13 chiffres', { siret: siretDe(siren).slice(0, 13) }, MESSAGES.siretFormat],
+        ['TVA mal formée', { tvaIntra: 'GB123456789' }, MESSAGES.tva],
+        ['adresse avec arobase', { adresseFacturationElectronique: `${siren}@exemple.fr` }, MESSAGES.adresseFormat],
+        ['type inconnu', { typeClient: 'AUTRE' }, MESSAGES.type],
+      ]) {
+        await sansEcriture(() => modifier(client.id, corps, cles.ecriture, '/api/v1'), 400, message, `clé, ${quoi}`);
+      }
+      await sansEcriture(() => modifierSite(client.id, site.id, { codePays: 'ZZ' }, cles.ecriture, '/api/v1'), 400, MESSAGES.codePays, 'clé, code pays hors liste');
+      await sansEcriture(() => modifierSite(client.id, site.id, { pays: 'Belgique' }, cles.ecriture, '/api/v1'), 400, MESSAGES.paysSeul, 'clé, pays seul');
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Droits des sessions (existants, inchangés)
     // ------------------------------------------------------------------------------------------------------------------
@@ -1061,6 +1093,24 @@ if (!TEST_DATABASE_URL) {
       assert.equal(emise.statut, 'EMISE');
       assert.equal(emise.clientRaisonSociale, particulier.raisonSociale);
       assert.equal((await signer((await devisEnvoye(particulier.id)).id)).status, 201);
+    });
+
+    // Q4 sans réponse (C, la fiche à la lettre) : « Une TVA est admise pour un particulier » ; règle du 23-10-2026 (Q1 = C) :
+    // un particulier n'a besoin que de son nom complet et de son adresse. Écarte un contrôle ajouté à l'émission ou à la
+    // signature : un particulier qui porte une TVA traité en professionnel (SIREN exigé, qu'un particulier ne peut pas avoir),
+    // ou la lecture « pas de TVA pour un particulier » (Q4 (4)) appliquée à l'émission plutôt qu'à la fiche. Audit des montants
+    // de #799, mutant MA8.
+    test('Q4 sans réponse : un particulier qui porte une TVA intracommunautaire émet sa facture et signe son devis comme tout particulier, sans SIREN, adresse copiée', async () => {
+      const particulier = await ok(creer({ raisonSociale: `TEST FE-1c particulier avec TVA facturé ${suffixe()}`, typeClient: 'PARTICULIER', tvaIntra: 'BE0123456789' }), 201);
+      await ok(creerSite(particulier.id, SITE), 201);
+      const adresse = '8 rue du Client\nBâtiment C\n75008 Paris';
+      const emise = await ok(emettre((await brouillon(particulier.id)).id));
+      assert.deepEqual([emise.statut, emise.clientRaisonSociale, emise.clientAdresse], ['EMISE', particulier.raisonSociale, adresse]);
+      const devis = await devisEnvoye(particulier.id);
+      assert.equal((await signer(devis.id)).status, 201);
+      const copie = await prisma.devisSignature.findUniqueOrThrow({ where: { devisId: devis.id } });
+      assert.deepEqual([copie.clientRaisonSociale, copie.clientAdresse], [particulier.raisonSociale, adresse]);
+      assert.deepEqual(await identiteEnBase(particulier.id), { typeClient: 'PARTICULIER', siren: null, siret: null, tvaIntra: 'BE0123456789', adresseFacturationElectronique: null });
     });
 
     // Contrat : « « nom complet » pour un particulier, « raison sociale » sinon ». Écarte un libellé tiré d'une autre donnée
