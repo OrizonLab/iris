@@ -498,7 +498,10 @@ model CompanySettings {
   adresse           String?
   codePostal        String?
   ville             String?
-  pays              String?  @default("France")
+  // Code pays de la société (lot FE-2a-1, BT-40) : ISO 3166-1 alpha-2, seule source du pays (réponse Q13 A de Nelson du
+  // 06-12-2026). CompanySettings_codePays_check garde la forme ; la liste est contrôlée par PUT /api/company
+  // (src/domaines/clients/pays.ts). Le libellé imprimé en est tiré (documents/identite.ts).
+  codePays          String   @default("FR")
   telephone         String?
   email             String?
   siteWeb           String?
@@ -1451,10 +1454,9 @@ model ClientSite {
   codePostal           String
   ville                String
   // Pays du site (lot FE-1c) : code ISO 3166-1 alpha-2 (ClientSite_codePays_check pour la forme ; la liste est
-  // contrôlée par l'API, src/domaines/clients/pays.ts). `pays`, son libellé français, est dérivé du code par le
-  // serveur ; il reste lu par l'adresse copiée sur une facture, jusqu'à FE-2, qui retirera cette colonne.
+  // contrôlée par l'API, src/domaines/clients/pays.ts). Seule source du pays depuis le lot FE-2a-1, qui a retiré le
+  // libellé en texte : l'adresse imprimée et copiée en tire le libellé français (factures/metier.ts).
   codePays             String               @default("FR")
-  pays                 String               @default("France")
   estSiegeSocial       Boolean              @default(false)
   estSiteFacturation   Boolean              @default(false)
   estSiteIntervention  Boolean              @default(false)

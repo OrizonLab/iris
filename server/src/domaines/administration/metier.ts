@@ -1,12 +1,12 @@
 import { prisma } from '../../db';
 import { fuseauHoraireEntrepriseValide } from '../../commun/dates';
 import { upsertSingleton } from '../parametres/metier';
-import { SaisieSocieteInvalide, identiteFiscalePayload, normaliserSiretSociete, normaliserTvaIntraSociete } from './identiteFiscale';
+import { REFUS_PAYS_SOCIETE, SaisieSocieteInvalide, identiteFiscalePayload, normaliserSiretSociete, normaliserTvaIntraSociete } from './identiteFiscale';
 import { prefixesPayload } from './prefixesNumerotation';
 
 const COMPANY_TEXT_FIELDS = [
   'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal',
-  'ville', 'pays', 'telephone', 'email', 'siteWeb', 'logoUrl', 'piedFacture',
+  'ville', 'telephone', 'email', 'siteWeb', 'logoUrl', 'piedFacture',
 ] as const;
 
 const COULEUR_HEX = /^#[0-9a-fA-F]{6}$/;
@@ -16,8 +16,10 @@ const COULEUR_HEX = /^#[0-9a-fA-F]{6}$/;
 // SIRET et la TVA intracommunautaire y sont, depuis FE-1a, normalisés et contrôlés (identiteFiscale.ts), comme les champs
 // nouveaux de l'identité fiscale. Les préfixes de facture et d'avoir ont, depuis FE-1b, leur propre lecture
 // (prefixesNumerotation.ts) : majuscules, A-Z 0-9 - et 20 caractères au plus ; null ou vide vaut « non renseigné » (F ou A) ;
-// leur différence et le garde-fou de l'année se contrôlent sous le verrou de la route.
+// leur différence et le garde-fou de l'année se contrôlent sous le verrou de la route. Depuis FE-2a-1, le pays se choisit par
+// son code (`codePays`, identiteFiscale.ts) : la clé `pays`, retirée, est refusée avant tout autre contrôle.
 export function companySettingsPayload(body: Record<string, unknown>): Record<string, string | boolean | null> {
+  if (Object.prototype.hasOwnProperty.call(body, 'pays')) throw new SaisieSocieteInvalide(REFUS_PAYS_SOCIETE);
   const data: Record<string, string | boolean | null> = {};
   for (const field of COMPANY_TEXT_FIELDS) {
     if (body[field] === undefined) continue;

@@ -86,7 +86,7 @@ if (!TEST_DATABASE_URL) {
     // Identité de la société, complète.
     const SOCIETE = {
       raisonSociale: 'TEST Émetteur envoi 6a4d', nomCommercial: '', siret: '77777777700077', tvaIntra: '',
-      adresse: '7 rue de l’Envoi', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 00 07',
+      adresse: '7 rue de l’Envoi', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 00 07',
       email: 'emetteur-6a4d@iris.test', siteWeb: '', piedFacture: 'TEST Pied 6a4d', fuseauHoraire: 'Europe/Paris',
     };
 

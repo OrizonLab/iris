@@ -9,7 +9,7 @@ import { STATUT_INTERVENTION } from '../interventions/document';
 // conditions générales, ni le motif d'une annulation. Les dates d'un contrat (début, échéances) sont
 // des dates seules, jours civils de la société stockés à minuit UTC : elles s'impriment telles
 // qu'elles sont enregistrées, comme à l'écran, sans être relues dans un fuseau qui les décalerait.
-type SiteImprime = { nom: string; adresse: string; complementAdresse: string | null; codePostal: string; ville: string; pays: string };
+type SiteImprime = { nom: string; adresse: string; complementAdresse: string | null; codePostal: string; ville: string; codePays: string };
 
 export type ContratImprime = {
   titre: string; statut: string; periodiciteMois: number; dureePrevisionnelleMinutes: number;

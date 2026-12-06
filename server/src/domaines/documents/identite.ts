@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { IdentiteImprimee } from './gabarit';
+import { libellePays } from '../clients/pays';
 
 // Identité de l'émetteur copiée et figée à l'émission d'une pièce (décision 6 de la proposition de
 // paramétrage, lot 6a-1) et à la signature d'un devis (lot 6a-2). Champs exigés pour émettre :
@@ -17,7 +18,7 @@ export const COULEUR_DOCUMENT_PAR_DEFAUT = '#1e3a8a';
 
 type SocieteLue = {
   raisonSociale: string | null; nomCommercial: string | null; siret: string | null; tvaIntra: string | null;
-  adresse: string | null; codePostal: string | null; ville: string | null; pays: string | null;
+  adresse: string | null; codePostal: string | null; ville: string | null; codePays: string;
   telephone: string | null; email: string | null; siteWeb: string | null; piedFacture: string | null;
   couleurPrimaire: string | null; logoDocumentId: string | null;
 };
@@ -38,7 +39,11 @@ export class IdentiteEmetteurIncompleteError extends Error {
 }
 
 // Copie normalisée de l'identité de la société, telle qu'une pièce la fige et qu'un document
-// l'imprime. Refusée si un champ exigé manque.
+// l'imprime. Refusée si un champ exigé manque. Le pays copié est le libellé français du code pays de la
+// société (lot FE-2a-1), « France » pour FR : le texte que la copie portait avant le lot, avec la valeur
+// par défaut. L'empreinte d'une société inchangée est donc la même, et sa ligne IdentiteEmetteur est
+// réutilisée ; l'en-tête imprime le pays, « France » compris (gabarit.ts). Un code hors liste, que la
+// contrainte et l'API écartent, ne copie aucun pays.
 function copieIdentite(societe: SocieteLue | null, avant?: string) {
   const manquants = champsIdentiteManquants(societe);
   if (!societe || manquants.length) throw new IdentiteEmetteurIncompleteError(manquants.length ? manquants : CHAMPS_IDENTITE_OBLIGATOIRES.map(([, libelle]) => libelle), avant);
@@ -51,7 +56,7 @@ function copieIdentite(societe: SocieteLue | null, avant?: string) {
     adresse: texte(societe.adresse)!,
     codePostal: texte(societe.codePostal)!,
     ville: texte(societe.ville)!,
-    pays: texte(societe.pays),
+    pays: libellePays(societe.codePays) ?? null,
     telephone: texte(societe.telephone),
     email: texte(societe.email),
     siteWeb: texte(societe.siteWeb),

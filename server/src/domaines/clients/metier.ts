@@ -1,5 +1,5 @@
 import { formatTvaIntracommunautaire } from '../administration/identiteFiscale';
-import { CODE_PAYS_PAR_DEFAUT, libellePays } from './pays';
+import { CODE_PAYS_PAR_DEFAUT, REFUS_CODE_PAYS, libellePays } from './pays';
 
 const EMAIL_SIMPLE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function optionalClientText(value: unknown, field: string, max = 500): string | null {
@@ -49,9 +49,12 @@ export const REFUS_TVA_CLIENT = 'Le numéro de TVA intracommunautaire du client 
 export const REFUS_ADRESSE_FACTURATION = 'L’adresse électronique de facturation du client est mal formée : 125 caractères au plus, lettres sans accent, chiffres, points, tirets et tirets bas.';
 export const REFUS_ADRESSE_FACTURATION_SANS_SIREN = 'Une adresse électronique de facturation suppose le SIREN du client : renseignez d’abord le SIREN, ou videz l’adresse.';
 export const REFUS_ADRESSE_FACTURATION_SIREN = 'L’adresse électronique de facturation du client s’écrit avec son SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément (SIREN_…).';
-export const REFUS_CODE_PAYS = 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).';
-export const REFUS_PAYS_SEUL = 'Le pays d’un site se choisit par son code (codePays) : le pays seul n’est plus accepté.';
-export const REFUS_PAYS_INCOHERENT = 'Le pays ne correspond pas au code pays du site : envoyez le code pays seul.';
+// Code pays d'un site hors liste : message commun à la société, défini dans ./pays.
+export { REFUS_CODE_PAYS };
+// Lot FE-2a-1 (réponse Q13 A de Nelson du 06-12-2026) : la colonne `pays` d'un site est retirée, le code pays est la seule
+// source. Un corps qui porte encore la clé `pays`, quelle que soit sa valeur, est refusé, en session comme par clé (choix par
+// défaut, à confirmer) : ignoré en silence, un libellé envoyé laisserait croire qu'il a été enregistré.
+export const REFUS_PAYS_SITE = 'Le champ pays n’existe plus : le pays d’un site se choisit par son code (codePays).';
 
 // Données d'identité fiscale de la fiche : un changement de l'une d'elles s'écrit au journal des clients et est refusé à une
 // clé d'intégration (./journal). Toutes sauf la TVA se contrôlent ensemble sur l'état final de la fiche.
@@ -198,23 +201,19 @@ export function contactPayload(body: Record<string, unknown>, creation = false) 
   return data;
 }
 
-// Pays d'un site (choix par défaut 12 du cadrage, à confirmer) : il se choisit par son code ISO 3166-1 alpha-2, dans la liste
-// de ./pays ; le serveur en dérive `pays`, le libellé français, que l'adresse copiée sur une facture lit encore jusqu'à FE-2,
-// qui retirera cette colonne. Un `pays` envoyé seul, ou qui n'est pas le libellé du code envoyé (après retrait des espaces
-// de bord), est refusé. Un site créé sans code est en France.
-function paysDuSite(body: Record<string, unknown>, creation: boolean): { codePays?: string; pays?: string } {
-  const paysEnvoye = body.pays !== undefined;
-  if (body.codePays === undefined) {
-    if (paysEnvoye) refuser(REFUS_PAYS_SEUL);
-    return creation ? { codePays: CODE_PAYS_PAR_DEFAUT, pays: libellePays(CODE_PAYS_PAR_DEFAUT) } : {};
-  }
+// Pays d'un site (choix par défaut 12 du cadrage FE-1c, à confirmer) : il se choisit par son code ISO 3166-1 alpha-2, dans la
+// liste de ./pays, sans normalisation ; le code est la seule source du pays depuis le lot FE-2a-1, qui a retiré le libellé
+// enregistré (l'adresse imprimée le tire du code, factures/metier.ts). Un site créé sans code est en France.
+function paysDuSite(body: Record<string, unknown>, creation: boolean): { codePays?: string } {
+  if (body.codePays === undefined) return creation ? { codePays: CODE_PAYS_PAR_DEFAUT } : {};
   const codePays = typeof body.codePays === 'string' ? body.codePays : '';
-  const libelle = libellePays(codePays) ?? refuser(REFUS_CODE_PAYS);
-  if (paysEnvoye && (typeof body.pays !== 'string' || body.pays.trim() !== libelle)) refuser(REFUS_PAYS_INCOHERENT);
-  return { codePays, pays: libelle };
+  if (libellePays(codePays) === undefined) refuser(REFUS_CODE_PAYS);
+  return { codePays };
 }
 
 export function sitePayload(body: Record<string, unknown>, creation = false) {
+  // Clé `pays` refusée avant tout autre contrôle, celui du code compris (test par hasOwnProperty, comme `sansSiret`).
+  if (Object.prototype.hasOwnProperty.call(body, 'pays')) refuser(REFUS_PAYS_SITE);
   const required = ['nom', 'adresse', 'codePostal', 'ville'] as const;
   const data: Record<string, unknown> = {};
   for (const field of [...required, 'complementAdresse'] as const) {

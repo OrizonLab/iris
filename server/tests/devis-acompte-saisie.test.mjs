@@ -228,7 +228,7 @@ const FORMES_VIDES = [['null', null], ['« » (chaîne vide)', ''], ['chaîne de
 // Identité de la société, nécessaire à la signature d'un devis (lot 6a-2) ; mêmes valeurs que la matrice des droits.
 const SOCIETE = {
   raisonSociale: 'TEST Société lot devis', nomCommercial: '', siret: '73282932000074', tvaIntra: '',
-  adresse: '1 rue des Devis', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 00 02',
+  adresse: '1 rue des Devis', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 00 02',
   email: 'societe-lot-devis@iris.test', siteWeb: '', piedFacture: 'TEST Pied lot devis', couleurPrimaire: '#0f766e', fuseauHoraire: 'Europe/Paris',
 };
 

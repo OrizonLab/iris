@@ -16,8 +16,8 @@ import {
 } from './metier';
 import { listerEquipementsClient, creerEquipementClient, archiverEquipementClient } from './equipements';
 import {
-  REFUS_CLE_ACTIVATION_CLIENT, REFUS_CREATION_CLIENT_DESACTIVE, RefusCleIdentiteFiscale, estCleIntegration, journaliserActivationClient,
-  journaliserIdentiteFiscaleClient,
+  REFUS_CLE_ACTIVATION_CLIENT, REFUS_CREATION_CLIENT_DESACTIVE, RefusCleIdentiteFiscale, RefusClePaysFacturation, estCleIntegration,
+  journaliserActivationClient, journaliserIdentiteFiscaleClient, lireSiteFacturationRetenu, suivrePaysFacturation,
 } from './journal';
 
 // --- Référentiel Clients natif Iris ---
@@ -39,7 +39,7 @@ function clientApiError(res: express.Response, error: unknown) {
     return res.status(404).json({ error: 'Enregistrement introuvable.' });
   }
   if (error instanceof ClientSaisieError) return res.status(400).json({ error: error.message });
-  if (error instanceof RefusCleIdentiteFiscale) return res.status(403).json({ error: error.message });
+  if (error instanceof RefusCleIdentiteFiscale || error instanceof RefusClePaysFacturation) return res.status(403).json({ error: error.message });
   // Filet des contraintes de la base (identité fiscale du client, code pays d'un site), si une écriture passait le
   // contrôle de l'API : le refus garde un message clair.
   const contrainte = error instanceof Error ? messageContrainteClient(error.message) : null;
@@ -223,14 +223,20 @@ async function libererDrapeauxSite(tx: Prisma.TransactionClient, clientId: strin
   if (data.principal) await tx.clientSite.updateMany({ where: { clientId, ...exclure }, data: { principal: false } });
 }
 
+// Création et modification d'un site : le site de facturation retenu du client est lu avant et après l'écriture, dans sa
+// transaction et sous le verrou du client ; une clé ne change pas son pays (403, rien n'est écrit), et ce changement
+// s'écrit au journal des clients en session (#801, ./journal).
 const creerSite: express.RequestHandler = async (req, res) => {
   const clientId = String(req.params.clientId);
   try {
     const data = sitePayload((req.body ?? {}) as Record<string, unknown>, true);
     const site = await transactionVerifiee(async tx => {
       await verrouillerClient(tx, clientId);
+      const retenuAvant = await lireSiteFacturationRetenu(tx, clientId);
       await libererDrapeauxSite(tx, clientId, data);
-      return tx.clientSite.create({ data: { ...data, clientId } as never });
+      const cree = await tx.clientSite.create({ data: { ...data, clientId } as never });
+      await suivrePaysFacturation(tx, req, clientId, retenuAvant, await lireSiteFacturationRetenu(tx, clientId));
+      return cree;
     }, ISOLATION_CLIENT);
     res.status(201).json(site);
   } catch (error) {
@@ -252,11 +258,13 @@ const modifierSite: express.RequestHandler = async (req, res) => {
       // Le code pays fait partie de l'identité fiscale : une clé d'intégration ne le change pas (./journal).
       const changementPays = typeof data.codePays === 'string' && data.codePays !== actuel.codePays;
       if (changementPays && estCleIntegration(req)) throw new RefusCleIdentiteFiscale();
+      const retenuAvant = await lireSiteFacturationRetenu(tx, clientId);
       await libererDrapeauxSite(tx, clientId, data, id);
       // Un corps sans champ modifiable n'écrit rien (count à 0) : 404, comme avant (#426).
       const maj = await tx.clientSite.updateMany({ where: { id, clientId }, data: data as never });
       if (!maj.count) return null;
       if (changementPays) await journaliserIdentiteFiscaleClient(tx, req as AuthRequest, clientId, { siteId: id, codePays: actuel.codePays }, { siteId: id, codePays: data.codePays as string });
+      await suivrePaysFacturation(tx, req, clientId, retenuAvant, await lireSiteFacturationRetenu(tx, clientId));
       return tx.clientSite.findUnique({ where: { id } });
     }, ISOLATION_CLIENT);
     if (!site) return res.status(404).json({ error: 'Site introuvable.' });
@@ -305,10 +313,10 @@ export function enregistrerRoutesClients(app: Express): void {
     }
   });
 
-  // Journal des clients (./journal) : désactivations, réactivations et changements d'identité fiscale de la fiche, la plus
-  // récente d'abord. Lu par les comptes qui gèrent les clients (requireGestionClients : administration et assistante
-  // technique ; choix par défaut, le plus restrictif, à confirmer, règle 5), comme le journal d'un contrat par qui gère
-  // les contrats.
+  // Journal des clients (./journal) : désactivations, réactivations, changements d'identité fiscale de la fiche et du pays
+  // de son site de facturation (#801), la plus récente d'abord. Lu par les comptes qui gèrent les clients
+  // (requireGestionClients : administration et assistante technique ; choix par défaut, le plus restrictif, à confirmer,
+  // règle 5), comme le journal d'un contrat par qui gère les contrats.
   // Réservé à l'interface (pas de porte /api/v1).
   app.get('/api/clients/:id/journal-saisies', requireAuth, requireGestionClients, async (req, res) => {
     try {

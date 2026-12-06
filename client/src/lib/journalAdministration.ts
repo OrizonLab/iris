@@ -5,6 +5,7 @@ import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
 import { jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu } from './identiteFiscale';
+import { libellePays } from './pays';
 
 // Libellés des actions journalisées ; une action absente de la liste garde son code. Sorties du composant avec
 // les deux actions de la connexion Microsoft (#264), écrites au nom du compte lui-même.
@@ -93,6 +94,9 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   adresse: 'Adresse',
   codePostal: 'Code postal',
   ville: 'Ville',
+  // Code pays de la société depuis le lot FE-2a-1, lu en clair ; `pays`, le libellé en texte retiré par ce lot, garde son
+  // libellé pour les entrées écrites avant lui.
+  codePays: 'Pays',
   pays: 'Pays',
   telephone: 'Téléphone',
   siteWeb: 'Site web',
@@ -118,13 +122,15 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // libellé (« Microsoft 365 », « Messagerie seule »), et non par leur code ; un code inconnu reste tel quel,
 // et un type de compte vide s'affiche « — » comme toute valeur vide (#206, choix par défaut, à confirmer).
 // Lot FE-1a : la catégorie d'entreprise et le moyen de paiement attendu s'affichent par leur libellé, la date
-// d'obligation en JJ-MM-AAAA ; l'option pour les débits, booléen, se lit « oui » ou « non ».
+// d'obligation en JJ-MM-AAAA ; l'option pour les débits, booléen, se lit « oui » ou « non ». Lot FE-2a-1 : le code pays de
+// la société se lit par le libellé de son pays (« Pays inconnu » hors liste), jamais par son code.
 export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'role' && typeof valeur === 'string' && valeur !== '') return roleLabel(valeur) || valeur;
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (champ === 'modeEnvoi' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_MODE_ENVOI, valeur) ? LIBELLES_MODE_ENVOI[valeur] : valeur;
   if (champ === 'categorieEntreprise' && typeof valeur === 'string') return libelleCategorieEntreprise(valeur);
   if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
+  if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
   if (Array.isArray(valeur)) return valeur.length ? valeur.map((v) => lisible(v)).join(', ') : 'aucune';

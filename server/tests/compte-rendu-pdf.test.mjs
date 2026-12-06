@@ -144,7 +144,7 @@ if (!TEST_DATABASE_URL) {
     // chaque ligne attendue ne peut venir que de sa source.
     const SOCIETE_A = {
       raisonSociale: 'TEST Émetteur CR A', nomCommercial: '', siret: '55555555500055', tvaIntra: '',
-      adresse: '9 rue de l’Émetteur', codePostal: '50000', ville: 'Saint-Lô', pays: 'France', telephone: '02 33 00 00 05',
+      adresse: '9 rue de l’Émetteur', codePostal: '50000', ville: 'Saint-Lô', codePays: 'FR', telephone: '02 33 00 00 05',
       email: 'emetteur-cr-a@iris.test', siteWeb: '', piedFacture: 'TEST Pied CR A', couleurPrimaire: '#0f766e', fuseauHoraire: 'Europe/Paris',
     };
     const SOCIETE_B = { ...SOCIETE_A, raisonSociale: 'TEST Émetteur CR B', siret: '66666666600066', adresse: '6 avenue Changée', piedFacture: 'TEST Pied CR B' };

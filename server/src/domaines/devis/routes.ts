@@ -179,7 +179,7 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
     // la fiche client vivantes. Sans identité complète, la signature est refusée sans rien écrire.
     const identiteEmetteurId = await figerIdentiteEmetteur(tx, 'd’enregistrer la signature d’un devis');
     // Lot 6a-2 bis : le client doit lui aussi être identifié (raison sociale, adresse de facturation
-    // et SIREN, ou nom complet et adresse pour un particulier « pas de SIRET »). Sa fiche et son site
+    // et SIREN, ou nom complet et adresse pour un client de type « Particulier »). Sa fiche et son site
     // sont relus ici, sous le verrou du devis et avant toute écriture du devis ; un refus annule la
     // transaction, copie de l'identité de la société comprise. La société passe en premier.
     const { raisonSociale, siteFacturation } = await exigerIdentiteClient(tx, devis.clientId, 'd’enregistrer la signature d’un devis');

@@ -2,7 +2,7 @@
 // exportées par le serveur compilé (dist/index.js) et vérifient ce qu'elles renvoient.
 // Aucune base de données n'est nécessaire.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import test, { describe } from 'node:test';
 import { Readable } from 'node:stream';
 import util from 'node:util';
@@ -477,23 +477,39 @@ describe('Contacts et sites', () => {
     assert.equal(site.ville, 'Caen');
   });
 
-  // Lot FE-1c (choix par défaut 12, à confirmer ; contrat) : le pays d'un site se choisit par son code ISO 3166-1 alpha-2, dont
-  // le serveur dérive le libellé français ; un site créé sans code est en France ; un pays seul, ou qui n'est pas le libellé de
-  // son code (comparé après retrait des espaces de bord), est refusé ; ZZ, EU, QO, XK et XI ne sont pas dans la liste.
-  test('le pays d’un site est dérivé de son code ; sans code, FR et France ; un pays seul ou incohérent, un code hors liste sont refusés', () => {
+  // Lot FE-1c (choix par défaut 12, à confirmer) : le pays d'un site se choisit par son code ISO 3166-1 alpha-2 ; un site créé
+  // sans code est en France ; ZZ, EU, QO, XK et XI ne sont pas dans la liste. Depuis le lot FE-2a-1 (réponse Q13 A de Nelson du
+  // 06-12-2026, « le code pays est la seule source » ; contrat du lot, « API des sites ») : `sitePayload` ne produit que
+  // `codePays`, jamais de libellé, et un corps qui porte `pays` (seul, null ou concordant avec le code) est refusé au message
+  // REFUS_PAYS_SITE, avant le contrôle du code ; REFUS_PAYS_SEUL et REFUS_PAYS_INCOHERENT sont supprimés. Écarte : un libellé
+  // encore écrit par le serveur (colonne retirée) ; un `pays` concordant admis (lecture de FE-1c) ; un `pays` null ignoré ; le
+  // contrôle du code passé avant celui de `pays` (un code hors liste rendrait REFUS_CODE_PAYS).
+  test('le code pays d’un site est la seule source : sans code, FR, sans libellé ; un corps qui porte pays est refusé avant le code ; un code hors liste est refusé', () => {
+    const REFUS_PAYS_SITE = 'Le champ pays n’existe plus : le pays d’un site se choisit par son code (codePays).';
+    const REFUS_CODE_PAYS = 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).';
+    const refus = (message) => (e) => e instanceof Error && e.message === message;
     const base = { nom: 'Siège', adresse: '1 rue A', codePostal: '1000', ville: 'Bruxelles' };
-    assert.deepEqual([sitePayload(base, true).codePays, sitePayload(base, true).pays], ['FR', 'France']);
-    assert.deepEqual([sitePayload({ ...base, codePays: 'BE' }, true).codePays, sitePayload({ ...base, codePays: 'BE' }, true).pays], ['BE', 'Belgique']);
-    assert.equal(sitePayload({ ...base, codePays: 'BE', pays: ' Belgique ' }, true).pays, 'Belgique');
-    // À la modification, un corps sans code pays ne touche ni le code ni le pays.
+    const parDefaut = sitePayload(base, true);
+    assert.equal(parDefaut.codePays, 'FR');
+    assert.equal(Object.hasOwn(parDefaut, 'pays'), false, 'aucun libellé produit pour un site créé sans code');
+    const belge = sitePayload({ ...base, codePays: 'BE' }, true);
+    assert.equal(belge.codePays, 'BE');
+    assert.equal(Object.hasOwn(belge, 'pays'), false, 'aucun libellé produit pour un site belge');
+    // À la modification, un corps sans code pays ne touche pas le code ; un code seul ne produit que lui.
     assert.deepEqual(Object.keys(sitePayload({ ville: 'Liège' })), ['ville']);
-    assert.throws(() => sitePayload({ ...base, pays: 'Belgique' }, true), /^Error: Le pays d’un site se choisit par son code \(codePays\) : le pays seul n’est plus accepté\.$/);
-    assert.throws(() => sitePayload({ pays: 'France' }), /pays seul n’est plus accepté/);
-    for (const [codePays, pays] of [['BE', 'France'], ['BE', 'belgique'], ['FR', 'FR']]) {
-      assert.throws(() => sitePayload({ ...base, codePays, pays }, true), /^Error: Le pays ne correspond pas au code pays du site : envoyez le code pays seul\.$/, `${codePays} ${pays}`);
+    assert.deepEqual(sitePayload({ codePays: 'LU' }), { codePays: 'LU' });
+    // Clé `pays` : seule, null, vide, concordante avec le code (espaces de bord compris), discordante ; à la création et à la
+    // modification ; avec un code hors liste ou en minuscules, le refus de `pays` passe d'abord.
+    for (const corps of [
+      { pays: 'Belgique' }, { pays: 'France' }, { pays: null }, { pays: '' },
+      { codePays: 'BE', pays: 'Belgique' }, { codePays: 'BE', pays: ' Belgique ' }, { codePays: 'FR', pays: 'France' }, { codePays: 'BE', pays: 'France' },
+      { codePays: 'ZZ', pays: 'Pays imaginaire' }, { codePays: 'fr', pays: 'France' }, { codePays: 33, pays: null },
+    ]) {
+      assert.throws(() => sitePayload({ ...base, ...corps }, true), refus(REFUS_PAYS_SITE), `création, ${JSON.stringify(corps)}`);
+      assert.throws(() => sitePayload(corps), refus(REFUS_PAYS_SITE), `modification, ${JSON.stringify(corps)}`);
     }
     for (const codePays of ['ZZ', 'EU', 'QO', 'XK', 'XI', '1A', 'FRA', 'fr', '', 33]) {
-      assert.throws(() => sitePayload({ ...base, codePays }, true), /^Error: Code pays inconnu : choisissez un pays de la liste \(code ISO 3166-1 à deux lettres\)\.$/, JSON.stringify(codePays));
+      assert.throws(() => sitePayload({ ...base, codePays }, true), refus(REFUS_CODE_PAYS), JSON.stringify(codePays));
     }
   });
 });
@@ -1798,5 +1814,140 @@ describe('Préfixes de numérotation (FE-1b)', async () => {
       (erreur) => erreur instanceof prefixes.PrefixeInchangeable && erreur.message === 'Préfixe d’avoir inchangeable : des avoirs ont déjà été numérotés en 2031. Il pourra changer pour l’année suivante, avant le premier avoir.');
     const rien = { facture: { findFirst: async () => null }, sequenceFacture: { findFirst: async () => null }, sequenceAvoir: { findFirst: async () => null } };
     await assert.doesNotReject(prefixes.verifierPrefixes(rien, { prefixeFacture: 'FB', prefixeAvoir: 'AB' }, { prefixeFacture: 'FA', prefixeAvoir: null, fuseauHoraire: 'Europe/Paris' }));
+  });
+});
+
+// Lot FE-2a-1 : pays codés de la société et des sites (cadrage FE-2a v3, section « FE-2a-1 », « Tests » : « Unitaires :
+// formaterAdresseFacturation depuis le code (FR, BE, code hors liste) ; copieIdentite et empreinte inchangée pour FR ; refus de
+// pays par sitePayload et par companySettingsPayload » ; contrat commun du lot, « API de la société » et « Impression »).
+// Réponses de Nelson du 06-12-2026 : Q13 A (« le code pays est la seule source ; les documents impriment le nom du pays tiré de
+// la liste de FE-1c »), Q12 A (« FE-2a ne change pas le PDF ») ; point tranché confirmé : « l'adresse imprimée omet toujours
+// « France » ». Fonctions appelées depuis leurs modules compilés (dist/index.js ne les exporte pas, sauf
+// companySettingsPayload). Le comportement HTTP, base et journal compris, est prouvé par pays-codes.test.mjs.
+describe('Pays codés de la société et des sites (FE-2a-1)', async () => {
+  const fiscal = await import('../dist/src/domaines/administration/identiteFiscale.js');
+  const { formaterAdresseFacturation } = await import('../dist/src/domaines/factures/metier.js');
+  const { figerIdentiteEmetteur, identiteActuelleImprimee } = await import('../dist/src/domaines/documents/identite.js');
+  const REFUS_PAYS_SOCIETE = 'Le champ pays n’existe plus : le pays de la société se choisit par son code (codePays).';
+  const REFUS_CODE_PAYS = 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).';
+  // Refus de saisie de la société : la classe que PUT /api/company rend en 400 (FE-1a), et le message exact du contrat.
+  const refus = (message) => (erreur) => erreur instanceof fiscal.SaisieSocieteInvalide && erreur.message === message;
+
+  // Contrat : « un corps qui porte la clé pays, quelle que soit sa valeur (null, "", "France" compris ; test par
+  // hasOwnProperty, comme sansSiret) → 400 avant toute écriture ». Écarte : la clé ignorée en silence (sans ce refus,
+  // companySettingsPayload ne lirait plus le champ : cadrage) ; un refus limité à une valeur non vide, ou à une valeur
+  // différente de « France » ; un test `!== undefined` (la clé présente et undefined passerait) ; le refus de `pays` après le
+  // contrôle du code (un codePays hors liste rendrait REFUS_CODE_PAYS).
+  test('companySettingsPayload refuse tout corps qui porte la clé pays, quelle que soit sa valeur, avant le contrôle du code', () => {
+    for (const corps of [
+      { pays: 'France' }, { pays: 'Belgique' }, { pays: null }, { pays: '' }, { pays: undefined }, { pays: 'FR' },
+      { codePays: 'FR', pays: 'France' }, { codePays: 'BE', pays: 'Belgique' }, { codePays: 'ZZ', pays: 'France' },
+      { raisonSociale: 'TEST Société', pays: 'France' },
+    ]) assert.throws(() => companySettingsPayload(corps), refus(REFUS_PAYS_SOCIETE), JSON.stringify(corps) ?? 'pays undefined');
+  });
+
+  // Contrat : « accepte codePays ; la valeur doit appartenir à la liste de server/src/domaines/clients/pays.ts, sans
+  // normalisation (pas de passage en majuscules, pas de trim) ; un codePays hors liste, en minuscules, vide, null ou d'un autre
+  // type → 400 REFUS_CODE_PAYS ». Écarte : une mise en majuscules ou un retrait des espaces (fr, ' FR' admis) ; null ou vide
+  // admis (le code est obligatoire, NOT NULL) ; une liste prise d'Intl.DisplayNames (ZZ, EU, QO, XK) ou d'EN 16931 non filtrée
+  // (XI, 1A) ; un code alpha-3 ; un nombre ou un booléen admis ; codePays lu quand il est absent du corps.
+  test('companySettingsPayload accepte un code pays de la liste tel quel et refuse tout autre valeur au message du code pays', () => {
+    for (const codePays of ['FR', 'BE', 'DE', 'CH', 'RE', 'CI']) assert.deepEqual(companySettingsPayload({ codePays }), { codePays }, codePays);
+    for (const codePays of ['ZZ', 'EU', 'QO', 'XK', 'XI', '1A', 'fr', 'Fr', 'be', ' FR', 'FR ', 'FRA', 'France', '', null, 33, true, ['FR'], {}]) {
+      assert.throws(() => companySettingsPayload({ codePays }), refus(REFUS_CODE_PAYS), JSON.stringify(codePays));
+    }
+    assert.equal(Object.hasOwn(companySettingsPayload({ telephone: '02 31 00 00 00' }), 'codePays'), false, 'codePays absent du corps : non lu');
+  });
+
+  // Contrat, « Impression » : formaterAdresseFacturation « prend un site { adresse, complementAdresse, codePostal, ville,
+  // codePays } et imprime en dernière ligne libellePays(codePays), sauf pour FR (ligne omise). Pour un code hors liste [...] la
+  // ligne pays est omise. Le reste du texte est identique à aujourd'hui (même ordre, mêmes sauts de ligne). » Attendus : le texte
+  // que le code d'avant le lot imprimait pour les mêmes données (ClientSite.pays valait libellePays(codePays) depuis FE-1c, et
+  // « France » était omis), relevé sur main à 01325bc (critère 5 de FE-1c, identite-fiscale-clients.test.mjs). Écarte : « France »
+  // imprimé (point tranché confirmé : omis toujours) ; le code (BE) imprimé au lieu du libellé ; le pays lu d'un ancien champ
+  // `pays` (le site belge perdrait « Belgique ») ; l'outre-mer omis comme la France (RE n'est pas FR) ; « Pays inconnu » ou le
+  // code brut imprimé pour un code hors liste ; une ligne vide pour un complément absent ; l'apostrophe typographique perdue.
+  test('formaterAdresseFacturation imprime le libellé du code pays en dernière ligne, l’omet pour FR et pour un code hors liste, le reste inchangé', () => {
+    const site = (codePays, complementAdresse = null) => ({ adresse: '12 rue Principale', complementAdresse, codePostal: '1000', ville: 'Bruxelles', codePays });
+    assert.equal(formaterAdresseFacturation({ adresse: '8 rue du Client', complementAdresse: 'Bâtiment C', codePostal: '75008', ville: 'Paris', codePays: 'FR' }), '8 rue du Client\nBâtiment C\n75008 Paris');
+    assert.equal(formaterAdresseFacturation(site('BE')), '12 rue Principale\n1000 Bruxelles\nBelgique');
+    assert.equal(formaterAdresseFacturation(site('BE', 'Bâtiment B')), '12 rue Principale\nBâtiment B\n1000 Bruxelles\nBelgique');
+    assert.equal(formaterAdresseFacturation(site('CI')), '12 rue Principale\n1000 Bruxelles\nCôte d’Ivoire');
+    assert.equal(formaterAdresseFacturation(site('RE')), '12 rue Principale\n1000 Bruxelles\nLa Réunion');
+    assert.equal(formaterAdresseFacturation(site('FR')), '12 rue Principale\n1000 Bruxelles');
+    // Code hors liste (impossible en base et par l'API) : la ligne pays est omise, ni code brut ni « Pays inconnu ».
+    for (const codePays of ['ZZ', 'fr', '']) assert.equal(formaterAdresseFacturation(site(codePays)), '12 rue Principale\n1000 Bruxelles', JSON.stringify(codePays));
+    // Le code est la seule source : un ancien libellé resté sur l'objet n'est pas lu.
+    assert.equal(formaterAdresseFacturation({ ...site('BE'), pays: 'France' }), '12 rue Principale\n1000 Bruxelles\nBelgique');
+    assert.equal(formaterAdresseFacturation({ ...site('FR'), pays: 'Belgique' }), '12 rue Principale\n1000 Bruxelles');
+  });
+
+  // Contrat, « Impression » : « copieIdentite copie libellePays(codePays) dans IdentiteEmetteur.pays : « France » pour FR, donc
+  // la même empreinte (identite.ts:89) et la même ligne IdentiteEmetteur réutilisée pour une société inchangée ». copieIdentite
+  // n'est pas exportée : elle est lue par ses deux appelants, figerIdentiteEmetteur (copie figée, dont l'empreinte et les valeurs
+  // insérées sont relevées sur une transaction factice) et identiteActuelleImprimee (document non figé). Empreintes attendues :
+  // celles que le code de main à 01325bc calcule pour la même société, pays « France » en texte (figerIdentiteEmetteur de
+  // 01325bc, transpilé hors du dépôt et exécuté sur la même transaction factice), et la formule du lot 6a-1. Écarte : le code
+  // (FR) copié au lieu du libellé (empreinte changée : une seconde ligne IdentiteEmetteur serait créée pour une société
+  // inchangée) ; un pays omis pour FR (l'en-tête n'imprimerait plus « France ») ; codePays ajouté à la copie (FE-2a-2) ; l'ordre
+  // des clés changé ; un ancien libellé lu au lieu du code.
+  test('la copie de l’identité porte « France » pour FR, avec l’empreinte d’avant le lot ; le libellé du code pour un autre pays', async () => {
+    const SOCIETE = {
+      raisonSociale: 'TEST Émetteur FE-2a-1', nomCommercial: 'TEST Enseigne FE-2a-1', siret: '73282932000074', tvaIntra: 'FR44732829320',
+      adresse: '22 rue des Pays', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 02 21', email: 'contact@fe2a1.test',
+      siteWeb: 'https://fe2a1.test', piedFacture: 'TEST Pied FE-2a-1', couleurPrimaire: '#0F766E', logoDocumentId: null,
+    };
+    const MINIMALE = {
+      raisonSociale: 'TEST Émetteur minimal', nomCommercial: null, siret: '73282932000074', tvaIntra: null, adresse: '1 rue A', codePostal: '14000',
+      ville: 'Caen', codePays: 'FR', telephone: null, email: null, siteWeb: null, piedFacture: null, couleurPrimaire: null, logoDocumentId: null,
+    };
+    // Empreintes calculées par le code de main à 01325bc pour ces deux sociétés, `pays: 'France'` à la place de `codePays: 'FR'`.
+    const EMPREINTES_AVANT = {
+      complete: 'f4dc9dd4ff09af3ec859a83e24dcaf2b69cdbc756e6ecdad5ec63d7484633aab',
+      minimale: 'd6ca00b6e72151868d3bd3affe104cb9ddf8ce1732214fbfc77471a97a8ea4e9',
+    };
+    // Transaction factice : la société lue, la ligne insérée relevée (colonnes et valeurs, dans l'ordre de l'INSERT).
+    const figer = async (societe) => {
+      const insertions = [];
+      const tx = {
+        $queryRaw: async () => [],
+        companySettings: { findUnique: async () => societe, findUniqueOrThrow: async () => societe },
+        $executeRaw: async (chaines, ...valeurs) => { insertions.push({ sql: chaines.join('?'), valeurs }); return 1; },
+        identiteEmetteur: { findUniqueOrThrow: async ({ where }) => ({ id: `identite-${where.empreinte}` }) },
+      };
+      const id = await figerIdentiteEmetteur(tx);
+      assert.equal(insertions.length, 1, 'une seule insertion');
+      const { sql, valeurs } = insertions[0];
+      const colonnes = sql.match(/\(([^)]*)\)\s*VALUES/)[1].split(',').map((c) => c.trim().replace(/"/g, ''));
+      return { id, ligne: Object.fromEntries(colonnes.map((c, i) => [c, valeurs[i]])) };
+    };
+    const formule = (copie) => createHash('sha256').update(JSON.stringify(Object.entries(copie))).digest('hex');
+    const copieDe = (s, pays) => ({
+      raisonSociale: s.raisonSociale, nomCommercial: s.nomCommercial, siret: s.siret, tvaIntra: s.tvaIntra, adresse: s.adresse, codePostal: s.codePostal,
+      ville: s.ville, pays, telephone: s.telephone, email: s.email, siteWeb: s.siteWeb, piedDocument: s.piedFacture,
+      couleurPrimaire: (s.couleurPrimaire || '#1e3a8a').toLowerCase(), logoId: s.logoDocumentId,
+    });
+    for (const [nom, societe] of [['complete', SOCIETE], ['minimale', MINIMALE]]) {
+      const { id, ligne } = await figer(societe);
+      assert.equal(ligne.pays, 'France', `${nom} : pays copié`);
+      assert.equal(ligne.empreinte, EMPREINTES_AVANT[nom], `${nom} : empreinte d’avant le lot`);
+      assert.equal(ligne.empreinte, formule(copieDe(societe, 'France')), `${nom} : formule du lot 6a-1`);
+      assert.equal(id, `identite-${EMPREINTES_AVANT[nom]}`, `${nom} : la ligne de cette empreinte est celle rendue`);
+      assert.equal(Object.hasOwn(ligne, 'codePays'), false, `${nom} : aucune colonne codePays copiée (FE-2a-2)`);
+    }
+    // Autre pays : le libellé du code, et une autre empreinte. Le code est la seule source : un ancien libellé n'est pas lu.
+    for (const [codePays, libelle] of [['BE', 'Belgique'], ['CI', 'Côte d’Ivoire'], ['RE', 'La Réunion']]) {
+      const { ligne } = await figer({ ...SOCIETE, codePays });
+      assert.equal(ligne.pays, libelle, `${codePays} : pays copié`);
+      assert.equal(ligne.empreinte, formule(copieDe(SOCIETE, libelle)), `${codePays} : empreinte`);
+      assert.notEqual(ligne.empreinte, EMPREINTES_AVANT.complete, `${codePays} : empreinte distincte de FR`);
+    }
+    assert.equal((await figer({ ...SOCIETE, pays: 'Belgique' })).ligne.pays, 'France', 'ancien libellé ignoré');
+    // Document non figé (devis non signé, PDF d'un contrat ou d'une intervention) : même copie, « France » pour FR.
+    const lue = (societe) => ({ companySettings: { findUnique: async () => ({ ...societe, logoDocument: null }), findUniqueOrThrow: async () => ({ ...societe, logoDocument: null }) } });
+    const actuelle = await identiteActuelleImprimee(lue(SOCIETE), 'd’imprimer un devis');
+    const { logoId: _logoId, ...sansLogo } = copieDe(SOCIETE, 'France');
+    assert.deepEqual(actuelle, { ...sansLogo, logo: null });
+    assert.equal((await identiteActuelleImprimee(lue({ ...SOCIETE, codePays: 'BE' }), 'd’imprimer un devis')).pays, 'Belgique');
   });
 });

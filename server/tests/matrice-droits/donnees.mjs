@@ -31,7 +31,7 @@ export const VALEURS_FIXES = {
 // Société du jeu de données (identité complète : un devis ne se signe et une facture ne s'émet qu'avec elle).
 export const SOCIETE = {
   raisonSociale: 'TEST Société matrice des droits', nomCommercial: '', siret: '73282932000074', tvaIntra: '',
-  adresse: '1 rue des Droits', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 00 01',
+  adresse: '1 rue des Droits', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 00 01',
   email: 'societe-matrice@iris.test', siteWeb: '', piedFacture: 'TEST Pied matrice', couleurPrimaire: '#0f766e', fuseauHoraire: 'Europe/Paris',
 };
 
