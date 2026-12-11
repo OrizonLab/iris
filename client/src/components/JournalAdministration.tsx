@@ -5,6 +5,7 @@ import { telechargerFichier } from '../lib/telechargement';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatting';
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
+import { LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteReductionConservation } from '../lib/conservationJournal';
 
 // Journal des paramètres et des droits (lot (a), décision de Nelson du 13-10-2026) : qui a changé
 // quoi, avant et après, filtrable par date, type et auteur, avec export CSV. Le serveur ne renvoie
@@ -31,28 +32,17 @@ type Reponse = {
   parPage: number;
   auteurs: { id: string; nom: string }[];
   conservationJours: number;
+  conservationReferentielsAns: number;
+  typesReferentielsFacturation: string[];
 };
 
 type Filtres = { du: string; au: string; type: string; auteur: string };
 
-const TYPES_JOURNAL: Record<string, string> = {
-  COMPTE: 'Droits d’un compte',
-  PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires)',
-  MODULES: 'Modules',
-  REMUNERATION: 'Rémunération commerciale',
-  PRIME_COMMERCIAL: 'Prime mensuelle d’un commercial',
-  SOCIETE: 'Identité de la société',
-  CLE_INTEGRATION: 'Clés d’intégration',
-  PARTAGE_PLANNING: 'Partage public du planning',
-  CONSERVATION_JOURNAL: 'Conservation du journal',
-  MAIN_OEUVRE: 'Mains d’œuvre (prix de vente)',
-  INTERVENANT: 'Fiche intervenant',
-};
-
 const FILTRES_VIDES: Filtres = { du: '', au: '', type: '', auteur: '' };
 
 // Libellés des actions, des champs journalisés et des valeurs (ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible) :
-// lib/journalAdministration.ts.
+// lib/journalAdministration.ts. Libellés des types et textes de la conservation (LIBELLES_TYPES_JOURNAL,
+// texteConservationJournal, texteReductionConservation) : lib/conservationJournal.ts.
 
 function Valeurs({ valeurs }: { valeurs: Record<string, unknown> | null }) {
   if (!valeurs || !Object.keys(valeurs).length) return <span className="text-gray-400">—</span>;
@@ -156,7 +146,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
         <h2 id="journal-administration" className="text-lg font-bold">Journal des paramètres et des droits</h2>
         <p className="text-sm text-gray-500">
           Qui a changé quoi, avant et après : réglages de l’instance et droits des comptes.
-          {donnees && <> Les entrées sont conservées {donnees.conservationJours} jours.</>}
+          {donnees && <> {texteConservationJournal(donnees.conservationJours, donnees.typesReferentielsFacturation ?? [], donnees.conservationReferentielsAns)}</>}
         </p>
       </div>
 
@@ -170,7 +160,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
         <label className="text-sm">Type
           <select className="form-input" value={brouillon.type} onChange={(e) => setBrouillon({ ...brouillon, type: e.target.value })}>
             <option value="">Tous</option>
-            {Object.entries(TYPES_JOURNAL)
+            {Object.entries(LIBELLES_TYPES_JOURNAL)
               .filter(([type]) => isSuper || type !== 'CLE_INTEGRATION')
               .map(([type, libelle]) => <option key={type} value={type}>{libelle}</option>)}
           </select>
@@ -210,7 +200,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
                     {companyDateInputValue(fuseau, new Date(entree.createdAt))} {formatCompanyDateTime(entree.createdAt, fuseau, { hour: '2-digit', minute: '2-digit' })}
                   </td>
                   <td className="py-2 pr-3">{entree.auteurNom}</td>
-                  <td className="py-2 pr-3">{TYPES_JOURNAL[entree.type] ?? entree.type}</td>
+                  <td className="py-2 pr-3">{LIBELLES_TYPES_JOURNAL[entree.type] ?? entree.type}</td>
                   <td className="py-2 pr-3">{ACTIONS_JOURNAL[entree.action] ?? entree.action}</td>
                   <td className="py-2 pr-3">{entree.cibleLibelle ?? '—'}{entree.detail && <div className="text-xs text-gray-500">{entree.detail}</div>}</td>
                   <td className="py-2 pr-3"><Valeurs valeurs={entree.avant} /></td>
@@ -232,12 +222,12 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
 
       {isSuper && (
         <form onSubmit={enregistrerConservation} className="flex flex-wrap items-end gap-2 border-t pt-4" aria-label="Conservation du journal">
-          <label className="text-sm">Durée de conservation (jours, 90 au plus)
+          <label className="text-sm">Durée de conservation des autres entrées (jours, 90 au plus)
             <input className="form-input w-32" type="number" min={1} max={90} required value={conservation} onChange={(e) => setConservation(e.target.value)} />
           </label>
           <button className="btn bg-white" type="submit">Enregistrer la durée</button>
           <p className="text-xs text-gray-500 w-full">
-            Réduire la durée supprime aussitôt les entrées plus anciennes. La durée conforme au RGPD reste à faire valider par le cabinet juridique.
+            {donnees && texteReductionConservation(donnees.conservationReferentielsAns)}
           </p>
         </form>
       )}

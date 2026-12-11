@@ -8,15 +8,18 @@ import {
   FUSEAU_HORAIRE_PAR_DEFAUT, jourCivilEntreprise, aujourdHuiEntreprise, dateIsoStricte, ajouterJoursCivils, debutJourCivilEntreprise,
 } from '../../commun/dates';
 import { csvComptable } from '../../commun/csv';
-import { changementsJournal, journaliserAdministration, purgerJournalAdministration, verrouillerReglage } from '../../commun/journal-administration';
+import {
+  CONSERVATION_REFERENTIELS_ANS, TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION,
+  changementsJournal, journaliserAdministration, purgerJournalAdministration, verrouillerReglage,
+} from '../../commun/journal-administration';
 import { getParametres } from '../parametres/metier';
 import { getCompanySettings } from './metier';
 
 // --- Journal des paramètres et des droits : consultation et export (administrateurs) ---
 // Option retenue par Nelson (13-10-2026) : un onglet « Journal » dans Administration, filtrable par
 // date, type et auteur, avec export CSV. Un simple administrateur ne reçoit ni les entrées qui
-// concernent un compte super administrateur, ni l'historique des clés d'intégration.
-const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT'];
+// concernent un compte super administrateur, ni l'historique des clés d'intégration. Types
+// d'entrées : TYPES_JOURNAL_ADMINISTRATION (commun/journal-administration.ts).
 
 const AUTEUR_FILTRE_DEMARRAGE = 'DEMARRAGE';
 
@@ -49,7 +52,7 @@ async function filtreJournalAdministration(req: express.Request): Promise<{ wher
   if (periode.gte && periode.lt && periode.gte >= periode.lt) return { erreur: 'La date de fin doit être postérieure ou égale à la date de début.' };
   if (periode.gte || periode.lt) where.createdAt = periode;
   if (type !== undefined && type !== '') {
-    if (typeof type !== 'string' || !TYPES_JOURNAL_ADMINISTRATION.includes(type)) return { erreur: 'Type d’entrée inconnu.' };
+    if (typeof type !== 'string' || !(TYPES_JOURNAL_ADMINISTRATION as readonly string[]).includes(type)) return { erreur: 'Type d’entrée inconnu.' };
     where.type = type;
   }
   if (auteur !== undefined && auteur !== '') {
@@ -100,6 +103,10 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         entrees: entrees.map(entreeJournalPublique), total, page, parPage: ENTREES_JOURNAL_PAR_PAGE,
         auteurs: auteurs.map((a) => ({ id: a.auteurId ?? AUTEUR_FILTRE_DEMARRAGE, nom: a.auteurNom })),
         conservationJours: parametres.journalConservationJours,
+        // Types qui tracent un référentiel de facturation, gardés dix ans quelle que soit la
+        // durée réglée (NC-2), lus par l'écran au lieu de les écrire en dur.
+        conservationReferentielsAns: CONSERVATION_REFERENTIELS_ANS,
+        typesReferentielsFacturation: [...TYPES_JOURNAL_REFERENTIELS_FACTURATION],
       });
     } catch {
       res.status(500).json({ error: 'Lecture du journal impossible.' });
@@ -132,7 +139,8 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
   });
 
   // Durée de conservation (1 à 90 jours) : réglée par un super administrateur, et journalisée.
-  // La réduire efface aussitôt les entrées devenues plus anciennes que la nouvelle durée.
+  // La réduire efface aussitôt les seules entrées non protégées devenues plus anciennes que la
+  // nouvelle durée : un type qui trace un référentiel de facturation reste gardé dix ans (NC-2).
   app.put('/api/journal-administration/conservation', requireAuth, requireSuperAdmin, async (req, res) => {
     const brut = req.body?.jours;
     const jours = typeof brut === 'number' ? brut : typeof brut === 'string' && /^\d+$/.test(brut.trim()) ? Number(brut.trim()) : NaN;
