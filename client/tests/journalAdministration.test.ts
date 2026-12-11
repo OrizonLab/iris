@@ -80,6 +80,23 @@ test('les entrées de la connexion Microsoft (#264) se lisent en clair au journa
   assert.equal(ACTIONS_JOURNAL.RATTACHEMENT_MAIN_OEUVRE, 'Main d’œuvre rattachée');
 });
 
+// Correctif des montants des contrats récurrents (règle des montants de Nelson du 05-12-2026 : « Les trois taux de remise sont
+// des réglages de la société, vides par défaut ») ; cadrage du correctif, § Journaux (C8) : « libellés des trois réglages dans
+// CHAMPS_JOURNAL ». Chaque taux se lit sous le libellé de son champ de l'administration (ReglageContratsRecurrents.tsx), jamais
+// sous son nom technique ; un taux vide se lit « — ». Le mot « escompte » est proscrit (N1 du cadrage). Écarte : un libellé
+// manquant (le journal afficherait « tauxRemiseAnnuelle »), deux réglages sous le même libellé, un taux vide affiché « null ».
+test('les trois remises pour paiement d’avance se lisent en clair au journal d’administration, sous les libellés de leurs champs', () => {
+  assert.deepEqual(
+    [CHAMPS_JOURNAL.tauxRemiseTrimestrielle, CHAMPS_JOURNAL.tauxRemiseSemestrielle, CHAMPS_JOURNAL.tauxRemiseAnnuelle],
+    ['Remise pour paiement d’avance : trimestrielle (%)', 'Remise pour paiement d’avance : semestrielle (%)', 'Remise pour paiement d’avance : annuelle (%)'],
+  );
+  for (const champ of ['tauxRemiseTrimestrielle', 'tauxRemiseSemestrielle', 'tauxRemiseAnnuelle']) {
+    assert.doesNotMatch(CHAMPS_JOURNAL[champ], /escompte/i, champ);
+    assert.equal(lisible(null, champ), '—', `${champ} vide`);
+  }
+  assert.equal(lisible(10, 'tauxRemiseAnnuelle'), '10');
+});
+
 // Lot FE-1a, identité fiscale de la société (cadrage FE-1, version 2, « FE-1a », « Écrans » : « Libellés du journal : libellés
 // français des champs de la société dans CHAMPS_JOURNAL ») et choix par défaut 4, à confirmer : l'IBAN et le BIC se lisent en
 // clair au journal d'administration. test:unit tourne sous TZ=Pacific/Gambier (UTC−9) : la date seule n'y recule pas d'un jour.

@@ -16,12 +16,22 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //
 // Parcours critique (montants et documents), dans Chromium, par l'assistante technique : la fiche affiche l'échéancier calculé
 // par le serveur (périodes « du JJ-MM-AAAA au JJ-MM-AAAA » ou « le JJ-MM-AAAA », date de facturation prévue à échoir ou échue,
-// détail HT de chaque ligne avec son taux, ses dates quand elle ne couvre pas toute la période et la mention du rattrapage, total
+// détail HT de chaque ligne avec son taux, ses dates quand elle ne couvre pas toute la période et la mention de la régularisation, total
 // HT, « 1 000,00 € » avec l'espace fine insécable des milliers), les textes de l'engagement et de l'horizon ; la clôture d'une
 // ligne recalcule l'échéancier ; la clôture du contrat est refusée tant qu'une ligne se facture encore (message du serveur), et
 // admise une fois sa dernière date de fin atteinte ; un contrat annulé, un contrat sans ligne et un montant au-delà du plafond ont
 // leur texte. Les dates sont choisies pour ne pas dépendre du jour : contrats de 2099-2100 (jamais atteintes) ou de 2025 (déjà
 // atteintes), années non bissextiles.
+//
+// Correctif des montants des contrats récurrents (règle des montants de Nelson du 05-12-2026, qui remplace les réponses « 1. B »
+// et « 2. B » du 29-11-2026 : « L'année ne se compte plus au jour. ») : une période incomplète est au prorata des jours de cette
+// période, jamais de l'année ; le prix d'une ligne d'abonnement est toujours mensuel (« Le choix « par an » disparaît pour les
+// abonnements. ») ; pour un contrat de maintenance, une période entière vaut toujours le même montant, et seule une année
+// entièrement couverte est régularisée sur sa dernière facture (« régularisation de fin d'année », N5 du cadrage du correctif).
+// Le premier parcours porte donc sur un contrat de maintenance (la ligne à 12 000 € par an n'est plus admise sur un
+// abonnement), et un parcours dédié montre la régularisation de l'exemple de Nelson (1 000 € par an : onze mois à 83,33 €, le
+// douzième à 83,37 €). La colonne « Fin » des lignes se lit par son en-tête : un abonnement affiche une colonne de plus (« Prix
+// de la ligne HT », les trois chiffres de la règle A).
 
 const NNBSP = ' '; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
 const TITRE = 'Échéancier de facturation (prévisionnel)';
@@ -39,19 +49,29 @@ const rangees = (section: Locator) => section.locator('tbody tr').evaluateAll((t
   const td = [...tr.querySelectorAll('td')];
   return [td[0]?.textContent ?? '', td[1]?.textContent ?? '', [...(td[2]?.querySelectorAll('li') ?? [])].map((li) => li.textContent ?? ''), td[3]?.textContent ?? ''];
 }));
-const finDeLaLigne = (page: Page, designation: string) => sectionLignes(page).locator('tbody tr').filter({ hasText: designation }).locator('td').nth(6);
+// Cellule « Fin » d'une ligne, repérée par l'en-tête de sa colonne (un abonnement a la colonne « Prix de la ligne HT » en plus).
+const finDeLaLigne = async (page: Page, designation: string) => {
+  await expect(sectionLignes(page).locator('thead th').first()).toBeVisible();
+  const colonne = (await sectionLignes(page).locator('thead th').allTextContents()).indexOf('Fin');
+  expect(colonne, 'colonne « Fin » du tableau des lignes').toBeGreaterThan(0);
+  return sectionLignes(page).locator('tbody tr').filter({ hasText: designation }).locator('td').nth(colonne);
+};
 const enTete = async (page: Page) => Object.fromEntries(await page.locator('main dl > div').evaluateAll((blocs) => blocs.map((b) => [b.querySelector('dt')?.textContent ?? '', b.querySelector('dd')?.textContent ?? ''])));
 
 test.describe('contrats récurrents : échéancier de facturation prévisionnel (K-1a-4)', () => {
   test.slow();
 
-  // Contrat du 15-03-2099, mensuel, à échoir, engagé 24 mois avec reconduction tacite. Montants (calcul du serveur, relu) :
-  //  - Abonnement, 12 000 € par an à 20 %, close le 31-12-2099 : mars 558,90 € (17 jours sur 365), avril à novembre 1 000,00 €
-  //    (un douzième), décembre 1 041,10 € (rattrapage : 9 600,00 € sur l'année) ; écarte la lecture A de la question 1 (mars au
-  //    prorata de ses 31 jours, 548,39 €), l'absence de rattrapage (décembre 1 000,00 €), un montant non formaté (« 1000 »,
-  //    « 1 000.00 », « 1 000,00 € » sans l'espace fine) ;
+  // Contrat de maintenance du 15-03-2099, mensuel, à échoir, engagé 24 mois avec reconduction tacite (règle du 05-12-2026 : un
+  // prix « par an » n'existe plus que pour la maintenance ; ce test portait un abonnement avant le correctif). Montants
+  // (règles B et C du 05-12-2026, recalculés à la main) :
+  //  - Forfait, 12 000 € par an à 20 %, clos le 31-12-2099 : mars 548,39 € (le douzième, 1 000,00 €, au prorata de 17 jours sur
+  //    31), avril à décembre 1 000,00 € (période entière, toujours le même montant), décembre compris et sans mention : l'année
+  //    2099 n'est pas entièrement couverte, elle n'est pas régularisée. Écarte l'ancienne règle au jour sur 365 (mars 558,90 €,
+  //    décembre 1 041,10 € « rattrapage de l'année »), une régularisation d'une année incomplète (décembre autre que
+  //    1 000,00 €), un montant non formaté (« 1000 », « 1 000.00 », « 1 000,00 € » sans l'espace fine) ;
   //  - Astreinte, 7 licences à 10 € par mois à 10 %, du 16-04-2099, sans date de fin : avril 35,00 € (15 jours sur 30, ses dates
-  //    rappelées), 70,00 € ensuite ; « À venir » dans les lignes ; échéancier calculé jusqu'au 31-03-2100 (mars 2099 + 12 mois).
+  //    rappelées ; 34,52 € au jour sur 365), 70,00 € ensuite ; « À venir » dans les lignes ; échéancier calculé jusqu'au
+  //    31-03-2100 (mars 2099 + 12 mois).
   // Puis l'astreinte est close au 31-12-2099 par l'écran : l'échéancier s'arrête au 31-12-2099 ; la clôture du contrat est
   // refusée (409, réponse 4 « C ») avec le message du serveur, le contrat reste actif.
   test('l’assistante technique lit l’échéancier de la fiche (périodes, dates prévues, détail HT par ligne et total au format français, engagement et horizon), clôt une ligne qui le recalcule, puis voit la clôture du contrat refusée tant qu’une ligne se facture encore', async ({ connexion, request, session, creerClient }) => {
@@ -63,17 +83,17 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     };
     const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
     const client = await creerClient(`échéancier ${suffixe}`, false);
-    const abonnement = `Abonnement télésurveillance K1A4 ${suffixe}`;
+    const forfait = `Forfait de maintenance K1A4 ${suffixe}`;
     const astreinte = `Astreinte K1A4 ${suffixe}`;
     const contrat = await envoyer('post', '/contrats-recurrents', {
-      clientId: client.id, type: 'ABONNEMENT', libelle: `Télésurveillance K1A4 ${suffixe}`, dateDebut: '15-03-2099',
+      clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance télésurveillance K1A4 ${suffixe}`, dateDebut: '15-03-2099',
       periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true,
       lignes: [
-        { designation: abonnement, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '12000', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-03-2099' },
+        { designation: forfait, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '12000', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-03-2099' },
         { designation: astreinte, nature: 'PRESTATION', quantite: '7', prixUnitaireHt: '10', periodePrix: 'MOIS', tauxTva: '10', unite: 'licence', dateDebut: '16-04-2099' },
       ],
     }) as Contrat;
-    await envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2099', motif: 'Fin de l’abonnement E2E' });
+    await envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2099', motif: 'Fin du forfait E2E' });
     const assistante = await envoyer('post', '/users', { email: `k1a4.at.${suffixe}@iris.test`, name: `Assistante technique K1A4 ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' }) as { id: string };
 
     const page = await connexion(assistante);
@@ -83,8 +103,8 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const section = sectionEcheancier(page);
     await expect(section).toBeVisible();
     // Lignes : la date de fin saisie, et « À venir » pour la ligne ouverte qui n'a pas commencé (#716, N5).
-    await expect(finDeLaLigne(page, abonnement)).toHaveText('Jusqu’au 31-12-2099 inclus');
-    await expect(finDeLaLigne(page, astreinte)).toHaveText('À venir');
+    await expect(await finDeLaLigne(page, forfait)).toHaveText('Jusqu’au 31-12-2099 inclus');
+    await expect(await finDeLaLigne(page, astreinte)).toHaveText('À venir');
     // Textes : HT, engagement avec reconduction, horizon de la ligne sans date de fin ; aucun texte de fin de facturation.
     await expect(section).toContainText(MONTANTS_HT);
     await expect(section).toContainText('Engagement jusqu’au 14-03-2101 inclus, puis reconduction tacite.');
@@ -94,10 +114,10 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const mille = `1${NNBSP}000,00 €`;
     const mois = [['05', '31'], ['06', '30'], ['07', '31'], ['08', '31'], ['09', '30'], ['10', '31'], ['11', '30']];
     const attendu = [
-      ['du 15-03-2099 au 31-03-2099', '15-03-2099', [`${abonnement} : 558,90 € (TVA 20 %)`], '558,90 €'],
-      ['du 01-04-2099 au 30-04-2099', '01-04-2099', [`${abonnement} : ${mille} (TVA 20 %)`, `${astreinte} : 35,00 € (TVA 10 %, du 16-04-2099 au 30-04-2099)`], `1${NNBSP}035,00 €`],
-      ...mois.map(([m, fin]) => [`du 01-${m}-2099 au ${fin}-${m}-2099`, `01-${m}-2099`, [`${abonnement} : ${mille} (TVA 20 %)`, `${astreinte} : 70,00 € (TVA 10 %)`], `1${NNBSP}070,00 €`]),
-      ['du 01-12-2099 au 31-12-2099', '01-12-2099', [`${abonnement} : 1${NNBSP}041,10 € (TVA 20 %, rattrapage de l’année)`, `${astreinte} : 70,00 € (TVA 10 %)`], `1${NNBSP}111,10 €`],
+      ['du 15-03-2099 au 31-03-2099', '15-03-2099', [`${forfait} : 548,39 € (TVA 20 %)`], '548,39 €'],
+      ['du 01-04-2099 au 30-04-2099', '01-04-2099', [`${forfait} : ${mille} (TVA 20 %)`, `${astreinte} : 35,00 € (TVA 10 %, du 16-04-2099 au 30-04-2099)`], `1${NNBSP}035,00 €`],
+      ...mois.map(([m, fin]) => [`du 01-${m}-2099 au ${fin}-${m}-2099`, `01-${m}-2099`, [`${forfait} : ${mille} (TVA 20 %)`, `${astreinte} : 70,00 € (TVA 10 %)`], `1${NNBSP}070,00 €`]),
+      ['du 01-12-2099 au 31-12-2099', '01-12-2099', [`${forfait} : ${mille} (TVA 20 %)`, `${astreinte} : 70,00 € (TVA 10 %)`], `1${NNBSP}070,00 €`],
       ['du 01-01-2100 au 31-01-2100', '01-01-2100', [`${astreinte} : 70,00 € (TVA 10 %)`], '70,00 €'],
       ['du 01-02-2100 au 28-02-2100', '01-02-2100', [`${astreinte} : 70,00 € (TVA 10 %)`], '70,00 €'],
       ['du 01-03-2100 au 31-03-2100', '01-03-2100', [`${astreinte} : 70,00 € (TVA 10 %)`], '70,00 €'],
@@ -112,11 +132,11 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     await rang.getByRole('button', { name: 'Clôturer la ligne' }).click();
     const formulaireFin = sectionLignes(page).locator('form').filter({ has: page.getByRole('heading', { name: `Clôturer la ligne « ${astreinte} »` }) });
     await formulaireFin.getByRole('textbox', { name: 'Date de fin (JJ-MM-AAAA)', exact: true }).fill('31-12-2099');
-    await formulaireFin.getByRole('textbox', { name: 'Motif (obligatoire)', exact: true }).fill('Fin de l’astreinte avec l’abonnement');
+    await formulaireFin.getByRole('textbox', { name: 'Motif (obligatoire)', exact: true }).fill('Fin de l’astreinte avec le forfait');
     const relecture = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contrat.id}/echeancier`);
     await formulaireFin.getByRole('button', { name: 'Clôturer la ligne' }).click();
     expect((await relecture).status()).toBe(200);
-    await expect(finDeLaLigne(page, astreinte)).toHaveText('Jusqu’au 31-12-2099 inclus');
+    await expect(await finDeLaLigne(page, astreinte)).toHaveText('Jusqu’au 31-12-2099 inclus');
     await expect.poll(async () => (await rangees(section)).length).toBe(10);
     expect(await rangees(section)).toEqual(attendu.slice(0, 10));
     await expect(section).not.toContainText('Une ligne court sans date de fin');
@@ -134,6 +154,60 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     await expect(dialogue).toHaveCount(0);
     expect((await enTete(page)).Statut).toBe('Actif');
     expect((await (await request.get(`${api}/contrats-recurrents/${contrat.id}`, { headers })).json()).statut).toBe('ACTIF');
+  });
+
+  // Règle B du 05-12-2026 (« Sur une année entièrement couverte, le total fait pile le prix annuel et la dernière facture de
+  // l'année porte l'écart, avec une mention de régularisation. Exemple à 1 000 € par an : onze mois à 83,33 €, le douzième à
+  // 83,37 €. ») et cadrage du correctif (§ 2, régularisation seulement pour une année civile entièrement couverte [Q8] ; écran :
+  // « régularisation de fin d'année »). Contrat de maintenance du 01-01-2099, mensuel, à échoir, sans engagement :
+  //  - Entretien, 1 000 € par an, du 01-01-2099 au 31-12-2099 (année entière) : janvier à novembre 83,33 €, décembre 83,37 €
+  //    « régularisation de fin d'année » (total 1 000,00 €) ; écarte l'absence de régularisation (décembre 83,33 €, total
+  //    999,96 €) et l'ancien calcul au jour (janvier 84,93 €, 31 jours sur 365) ;
+  //  - Supervision, 1 000 € par an, du 01-02-2099 au 31-12-2099 (année incomplète) : février à décembre 83,33 €, sans mention ;
+  //    écarte une régularisation d'année incomplète (décembre 166,70 € pour tomber sur le prix annuel, ou 81,77 € pour tomber
+  //    sur 334 jours sur 365, l'ancien rattrapage).
+  test('maintenance à 1 000 € par an facturée au mois : onze mois à 83,33 € et décembre à 83,37 € avec « régularisation de fin d’année » sur l’année entièrement couverte ; une année incomplète n’est pas régularisée', async ({ connexion, request, session, creerClient }) => {
+    const headers = { Authorization: `Bearer ${session.token}` };
+    const envoyer = async (path: string, data: object) => {
+      const reponse = await request.post(`${api}${path}`, { headers, data });
+      expect(reponse.ok(), `${path} : ${await reponse.text()}`).toBeTruthy();
+      return reponse.json();
+    };
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const client = await creerClient(`échéancier régularisation ${suffixe}`, false);
+    const entretien = `Entretien annuel K1A4 ${suffixe}`;
+    const supervision = `Supervision annuelle K1A4 ${suffixe}`;
+    const contrat = await envoyer('/contrats-recurrents', {
+      clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance régularisée K1A4 ${suffixe}`, dateDebut: '01-01-2099',
+      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+      lignes: [
+        { designation: entretien, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-01-2099' },
+        { designation: supervision, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-02-2099' },
+      ],
+    }) as Contrat;
+    for (const ligne of contrat.lignes) await envoyer(`/contrats-recurrents/${contrat.id}/lignes/${ligne.id}/cloture`, { dateFin: '31-12-2099', motif: 'Fin de l’année E2E' });
+    const assistante = await envoyer('/users', { email: `k1a4.at.regul.${suffixe}@iris.test`, name: `Assistante technique K1A4 régularisation ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' }) as { id: string };
+
+    // Le serveur porte le drapeau sur la seule période de décembre de la ligne à l'année entière.
+    const calcul = await (await request.get(`${api}/contrats-recurrents/${contrat.id}/echeancier`, { headers })).json() as { periodes: { debut: string; lignes: { designation: string; montantHt: number; regularisation: boolean }[] }[] };
+    expect(calcul.periodes.flatMap((p) => p.lignes.filter((l) => l.regularisation).map((l) => [p.debut.slice(0, 10), l.designation, l.montantHt]))).toEqual([['2099-12-01', entretien, 83.37]]);
+
+    const page = await connexion(assistante);
+    await page.goto(`/contrats-recurrents/${contrat.id}`, { waitUntil: 'networkidle' });
+    const section = sectionEcheancier(page);
+    await expect(section).toContainText(MONTANTS_HT);
+    const fins = ['31', '28', '31', '30', '31', '30', '31', '31', '30', '31', '30'];
+    const attendu = [
+      ['du 01-01-2099 au 31-01-2099', '01-01-2099', [`${entretien} : 83,33 € (TVA 20 %)`], '83,33 €'],
+      ...fins.slice(1).map((fin, i) => {
+        const m = String(i + 2).padStart(2, '0');
+        return [`du 01-${m}-2099 au ${fin}-${m}-2099`, `01-${m}-2099`, [`${entretien} : 83,33 € (TVA 20 %)`, `${supervision} : 83,33 € (TVA 20 %)`], '166,66 €'];
+      }),
+      ['du 01-12-2099 au 31-12-2099', '01-12-2099', [`${entretien} : 83,37 € (TVA 20 %, régularisation de fin d’année)`, `${supervision} : 83,33 € (TVA 20 %)`], '166,70 €'],
+    ];
+    expect(await rangees(section)).toEqual(attendu);
+    await expect(section).not.toContainText('rattrapage');
+    await expect(section.getByText('régularisation de fin d’année', { exact: false })).toHaveCount(1);
   });
 
   // Contrat du 15-01-2025, mensuel, échu, sans engagement ; ligne à 30 € par mois close au 01-04-2025 (dates atteintes) : janvier
@@ -195,7 +269,7 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     await page.goto(`/contrats-recurrents/${engage.id}`, { waitUntil: 'networkidle' });
     await expect(sectionEcheancier(page)).toContainText('Facturation jusqu’au 14-03-2100 inclus : fin de l’engagement, sans reconduction tacite.');
     for (const absent of ['puis reconduction tacite', 'Une ligne court sans date de fin']) await expect(sectionEcheancier(page)).not.toContainText(absent);
-    await expect(finDeLaLigne(page, supervision)).toHaveText('À venir');
+    await expect(await finDeLaLigne(page, supervision)).toHaveText('À venir');
     const rangs = await rangees(sectionEcheancier(page));
     expect(rangs.length).toBe(13);
     expect(rangs[0]).toEqual(['du 15-03-2099 au 31-03-2099', '15-03-2099', [`${supervision} : 16,45 € (TVA 20 %)`], '16,45 €']);
@@ -229,7 +303,7 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
 
     await page.goto(`/contrats-recurrents/${annule.id}`, { waitUntil: 'networkidle' });
     expect((await enTete(page)).Statut).toBe('Annulé');
-    await expect(finDeLaLigne(page, ouverte)).toHaveText('Sans suite (contrat annulé)');
+    await expect(await finDeLaLigne(page, ouverte)).toHaveText('Sans suite (contrat annulé)');
     await expect(sectionEcheancier(page)).toContainText('Contrat annulé : aucune facturation prévue.');
     await expect(sectionEcheancier(page).locator('table')).toHaveCount(0);
 
@@ -268,6 +342,6 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const lecture = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${plafond.id}/echeancier`);
     await page.goto(`/contrats-recurrents/${plafond.id}`, { waitUntil: 'networkidle' });
     expect((await lecture).status()).toBe(422);
-    await expect(finDeLaLigne(page, enorme)).toHaveText('À venir');
+    await expect(await finDeLaLigne(page, enorme)).toHaveText('À venir');
   });
 });

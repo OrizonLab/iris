@@ -50,7 +50,9 @@ export const totauxPiece = (lignes: LigneTaxable[]) => {
 // Arrondi commercial exact au centime d’une ligne : quantité (au millième) × PU HT
 // (au centime). Les montants de facture et d’avoir sont toujours positifs ; leur sens est
 // porté par le type du document. Aucun flottant ne participe à ce calcul.
-function entierDecimal(value: unknown, decimales: number): bigint {
+// `entierDecimal` lit un nombre positif écrit avec au plus `decimales` décimales en entier exact de cette échelle
+// (« 12,5 » au centime donne 1250n) ; exporté pour le prix d'une période des contrats récurrents (contratsRecurrents/remise.ts).
+export function entierDecimal(value: unknown, decimales: number): bigint {
   const texte = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
   const expression = new RegExp(`^(\\d+)(?:[,.](\\d{1,${decimales}}))?$`);
   const resultat = expression.exec(texte);

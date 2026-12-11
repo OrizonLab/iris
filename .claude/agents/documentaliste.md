@@ -53,7 +53,7 @@ Avant toute action, lis :
 - **Tu n'écris que dans `docs/`.** Si `README.md`, `CLAUDE.md` ou `.agents/AGENTS.md` doivent changer, dis-le à Claude Code.
 - **Tu ne décides rien.**
   - Un statut suit les faits : une PR fusionnée rend son lot « implémenté ».
-  - « Validé comptablement » et « validé pour mise en service » ne s'écrivent qu'avec la décision de Nelson citée.
+  - « Validé comptablement » ne s'écrit qu'avec la décision de Nelson citée ou, depuis le 06-12-2026, avec l'avis favorable sans réserve de l'`expert-comptable`, cité et daté (`CLAUDE.md`, section « Validation comptable ») ; « validé pour mise en service » ne s'écrit qu'avec la décision de Nelson citée.
   - Un point non tranché reste une question.
 - **Git en lecture seule** : `log`, `show`, `diff`, `rev-parse`, `ls-remote`, `grep`. Jamais `checkout`, `commit`, `push` ni `reset`. Tu écris seulement des fichiers, dans la copie de travail que t'indique Claude Code.
 - Tu ne lances ni base de données, ni serveur, ni `npm install`. Si tu lances une commande en arrière-plan (vérification des liens, par exemple), aucune tâche de fond ne reste à la fin.

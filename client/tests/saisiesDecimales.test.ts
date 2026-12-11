@@ -8,6 +8,7 @@ import { MOTIF_PRIX_DEVIS } from '../src/lib/catalogueDevis.ts';
 import { valeurSaisie } from '../src/lib/mainOeuvre.ts';
 import { MOTIF_QUART_HEURE_INTERVENTION, TITRE_QUART_HEURE_INTERVENTION } from '../src/lib/saisiesDecimales.ts';
 import { MOTIF_MINUTES_ENTIERES, MOTIF_MINUTES_TEMPS_MINIMUM, TITRE_MINUTES_ENTIERES, TITRE_MINUTES_TEMPS_MINIMUM } from '../src/lib/saisiesDecimales.ts';
+import { MOTIF_TAUX_REMISE, TITRE_TAUX_REMISE } from '../src/lib/saisiesDecimales.ts';
 
 // Lot U, fin de #394 (cadrage v2 du 22-11-2026, « Inventaire complet » et « Critères, champ par champ » ; montants, règle 2) :
 // les champs décimaux encore en `type="number"` (Achats, Heures et leurs journaux, taux d'acompte par défaut, seuil de marge
@@ -294,4 +295,25 @@ test('titres de la durée indicative et du temps minimum facturé : en français
   assert.equal(TITRE_MINUTES_ENTIERES, 'Nombre entier de minutes, positif ou nul');
   assert.equal(TITRE_MINUTES_TEMPS_MINIMUM, 'Multiple de 15 minutes, de 15 à 480, ou vide pour 60');
   assert.notEqual(TITRE_MINUTES_ENTIERES, TITRE_ENTIER_POSITIF);
+});
+
+// Correctif des montants des contrats récurrents (règle des montants de Nelson du 05-12-2026 ; cadrage du correctif, règles 1 et
+// 3) : la remise pour paiement d'avance, saisie dans les réglages de la société (PUT /api/parametres) et sur le contrat
+// (POST et PATCH /api/contrats-recurrents), est lue par nombreDecimalNonNegatif(v, 2, true) : deux chiffres avant le
+// séparateur, deux décimales au plus, virgule ou point, zéro admis ; « 0 ≤ taux < 100 » en découle (CHECK en base). Vide :
+// aucune remise (le champ n'est pas `required`, et un motif ne s'applique pas à un champ vide). Le motif est comparé à cette
+// règle réécrite sur toutes les saisies. Lectures écartées : 100 admis (le motif des autres pourcentages, au plus 100), trois
+// décimales admises (« 5,555 »), un motif plus étroit que le serveur (« 00 », « 09 », admis par le serveur).
+test('motif de la remise pour paiement d’avance : compilé avec le drapeau v, aux bornes du serveur (moins de 100 %, deux décimales, zéro admis) ; exemple du titre et valeurs relues admis', () => {
+  const expression = compiler(MOTIF_TAUX_REMISE);
+  const ecarts = saisiesExhaustives().filter((saisie) => expression.test(saisie) !== formeServeur(saisie, 2, 2));
+  assert.deepEqual(ecarts.slice(0, 10), [], `remise : saisies où le motif diffère du serveur (${ecarts.length} en tout)`);
+  for (const saisie of HORS_FORME) assert.equal(expression.test(saisie), false, `« ${saisie} »`);
+  const lire = (saisies: string[]) => saisies.map((s) => expression.test(s));
+  assert.deepEqual(lire(['0', '3', '5,5', '5.5', '10', '16,67', '99,99', '00', '09']), [true, true, true, true, true, true, true, true, true]);
+  assert.deepEqual(lire(['100', '100,0', '100,00', '99,999', '5,555', '101', '-1']), [false, false, false, false, false, false, false]);
+  assert.ok(TITRE_TAUX_REMISE.includes('par exemple 5,5'), TITRE_TAUX_REMISE);
+  assert.equal(expression.test('5,5'), true);
+  assert.doesNotMatch(TITRE_TAUX_REMISE, /escompte/i);
+  for (const valeur of [0, 3, 5.5, 10, 16.67, 99.99]) assert.equal(expression.test(valeurSaisie(valeur)), true, `${valeur} → « ${valeurSaisie(valeur)} »`);
 });
