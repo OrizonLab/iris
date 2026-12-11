@@ -5,7 +5,7 @@ import { telechargerFichier } from '../lib/telechargement';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatting';
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
-import { LIBELLES_TYPES_JOURNAL, TEXTE_REDUCTION_CONSERVATION, texteConservationJournal } from '../lib/conservationJournal';
+import { LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteReductionConservation } from '../lib/conservationJournal';
 
 // Journal des paramètres et des droits (lot (a), décision de Nelson du 13-10-2026) : qui a changé
 // quoi, avant et après, filtrable par date, type et auteur, avec export CSV. Le serveur ne renvoie
@@ -42,7 +42,7 @@ const FILTRES_VIDES: Filtres = { du: '', au: '', type: '', auteur: '' };
 
 // Libellés des actions, des champs journalisés et des valeurs (ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible) :
 // lib/journalAdministration.ts. Libellés des types et textes de la conservation (LIBELLES_TYPES_JOURNAL,
-// texteConservationJournal, TEXTE_REDUCTION_CONSERVATION) : lib/conservationJournal.ts.
+// texteConservationJournal, texteReductionConservation) : lib/conservationJournal.ts.
 
 function Valeurs({ valeurs }: { valeurs: Record<string, unknown> | null }) {
   if (!valeurs || !Object.keys(valeurs).length) return <span className="text-gray-400">—</span>;
@@ -146,7 +146,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
         <h2 id="journal-administration" className="text-lg font-bold">Journal des paramètres et des droits</h2>
         <p className="text-sm text-gray-500">
           Qui a changé quoi, avant et après : réglages de l’instance et droits des comptes.
-          {donnees && <> {texteConservationJournal(donnees.conservationJours, donnees.typesReferentielsFacturation ?? [], donnees.conservationReferentielsAns ?? 6)}</>}
+          {donnees && <> {texteConservationJournal(donnees.conservationJours, donnees.typesReferentielsFacturation ?? [], donnees.conservationReferentielsAns)}</>}
         </p>
       </div>
 
@@ -227,7 +227,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           </label>
           <button className="btn bg-white" type="submit">Enregistrer la durée</button>
           <p className="text-xs text-gray-500 w-full">
-            {TEXTE_REDUCTION_CONSERVATION}
+            {donnees && texteReductionConservation(donnees.conservationReferentielsAns)}
           </p>
         </form>
       )}

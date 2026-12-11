@@ -103,7 +103,7 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         entrees: entrees.map(entreeJournalPublique), total, page, parPage: ENTREES_JOURNAL_PAR_PAGE,
         auteurs: auteurs.map((a) => ({ id: a.auteurId ?? AUTEUR_FILTRE_DEMARRAGE, nom: a.auteurNom })),
         conservationJours: parametres.journalConservationJours,
-        // Types qui tracent un référentiel de facturation, gardés six ans quelle que soit la
+        // Types qui tracent un référentiel de facturation, gardés dix ans quelle que soit la
         // durée réglée (NC-2), lus par l'écran au lieu de les écrire en dur.
         conservationReferentielsAns: CONSERVATION_REFERENTIELS_ANS,
         typesReferentielsFacturation: [...TYPES_JOURNAL_REFERENTIELS_FACTURATION],
@@ -140,7 +140,7 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
 
   // Durée de conservation (1 à 90 jours) : réglée par un super administrateur, et journalisée.
   // La réduire efface aussitôt les seules entrées non protégées devenues plus anciennes que la
-  // nouvelle durée : un type qui trace un référentiel de facturation reste gardé six ans (NC-2).
+  // nouvelle durée : un type qui trace un référentiel de facturation reste gardé dix ans (NC-2).
   app.put('/api/journal-administration/conservation', requireAuth, requireSuperAdmin, async (req, res) => {
     const brut = req.body?.jours;
     const jours = typeof brut === 'number' ? brut : typeof brut === 'string' && /^\d+$/.test(brut.trim()) ? Number(brut.trim()) : NaN;

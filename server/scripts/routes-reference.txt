@@ -260,7 +260,7 @@ PUT /api/parametres/remuneration requireAuth#a7a161b93d66 > requireSuperAdmin#f8
 PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a22eacfd028d
 GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#18f1d1bdff55
 PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#d4741a4c3bd5
-GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e0747699bb3e
+GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#4c33929ec0b0
 GET /api/journal-administration/export.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#72c377372775
 PUT /api/journal-administration/conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#3483eb2d5d53
 GET /api/stats/global requireAuth#a7a161b93d66 > <anonymous>#be3f6782d19f

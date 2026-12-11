@@ -16235,8 +16235,9 @@ if (!TEST_DATABASE_URL) {
       // Entrées anciennes insérées pour le test, horodatage forcé désactivé le temps de l'insertion. NC-2 : désactivation,
       // insertion et réactivation dans une seule transaction (les fichiers de tests tournent en parallèle ; le verrou de
       // l'ALTER TABLE tient jusqu'à la validation). Les entrées purgées sont de type COMPTE : depuis NC-2 (réponse de Nelson
-      // « QC3 : A » du 06-12-2026), une entrée PARAMETRES, qui trace un référentiel de facturation, est gardée six ans
-      // quelle que soit la durée réglée, témoins a100p et a40p, de mêmes âges (le bloc « NC-2 » couvre les autres cas).
+      // « QC3 : A » du 06-12-2026 ; durée portée à dix ans par l'avis de l'expert-comptable sur la PR #811), une entrée
+      // PARAMETRES, qui trace un référentiel de facturation, est gardée dix ans quelle que soit la durée réglée, témoins
+      // a100p et a40p, de mêmes âges (le bloc « NC-2 » couvre les autres cas).
       const vieille = (jours, type = 'COMPTE') => ({ domaine: type === 'COMPTE' ? 'DROITS' : 'REGLAGES', type, action: 'MODIFICATION', auteurNom: `TEST âgée de ${jours} jours (${type})`, reserveSuperAdmin: true, createdAt: new Date(Date.now() - jours * 86400000) });
       const [a100, a40, a100p, a40p] = await prisma.$transaction(async (tx) => {
         await tx.$executeRawUnsafe('ALTER TABLE "JournalAdministration" DISABLE TRIGGER "journal_administration_horodatage"');
@@ -36092,26 +36093,31 @@ if (!TEST_DATABASE_URL) {
     });
   });
 
-  // NC-2 (issue #809 : avis de l'expert-comptable du 06-12-2026 ; réponse de Nelson du 06-12-2026, « QC3 : A » : « les entrées
-  // qui tracent un référentiel de facturation sont gardées au moins six ans. Les autres entrées, comptes et droits, gardent la
-  // purge actuelle. » ; cadrage v2, section 4, critères 1 à 6). Types protégés : SOCIETE, PARAMETRES, MAIN_OEUVRE et
-  // CONSERVATION_JOURNAL, gardés six ans après leur horodatage quelle que soit la durée réglée (1 à 90 jours) ; types non
-  // protégés : COMPTE, MODULES, REMUNERATION, PRIME_COMMERCIAL, CLE_INTEGRATION, PARTAGE_PLANNING et INTERVENANT, purgés comme
-  // avant. La règle est tenue deux fois : par la purge (purgerJournalAdministration, au démarrage, à la lecture, à l'export et
-  // après un changement de la durée) et par la fonction du déclencheur journal_administration_ajout_seul (migration
-  // 20261206100000_journal_conservation_referentiels), dont la liste doit être celle du code.
+  // NC-2 (issue #809 : avis de l'expert-comptable du 06-12-2026 ; réponse de Nelson du 06-12-2026, « QC3 : A », qui retient
+  // l'option A de la question posée par Claude Code, dont le texte est : « les entrées qui tracent un référentiel de
+  // facturation sont gardées au moins six ans. Les autres entrées, comptes et droits, gardent la purge actuelle. » ; cadrage
+  // v2, section 4, critères 1 à 6). Durée : dix ans (avis de l'expert-comptable du 06-12-2026 sur
+  // la PR #811, sur 9277d6d : LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la loi n° 2026-534 du 25-06-2026,
+  // dix ans au lieu de six pour les documents dont le délai expire après le 01-01-2027 ; le « au moins » de l'option A le
+  // permet). Types protégés : SOCIETE, PARAMETRES, MAIN_OEUVRE et CONSERVATION_JOURNAL, gardés dix ans après leur horodatage
+  // quelle que soit la durée réglée (1 à 90 jours) ; types non protégés : COMPTE, MODULES, REMUNERATION, PRIME_COMMERCIAL,
+  // CLE_INTEGRATION, PARTAGE_PLANNING et INTERVENANT, purgés comme avant. La règle est tenue deux fois : par la purge
+  // (purgerJournalAdministration, au démarrage, à la lecture, à l'export et après un changement de la durée) et par la
+  // fonction du déclencheur journal_administration_ajout_seul (migration 20261206100000_journal_conservation_referentiels),
+  // dont la liste et la durée doivent être celles du code.
   //
   // Entrées vieillies : horodatage forcé (journal_administration_horodatage) désactivé, insertion et réactivation dans UNE
   // transaction (le verrou de l'ALTER TABLE tient jusqu'à la validation : aucune écriture d'un autre fichier de tests, qui
-  // tourne en parallèle, n'échappe à l'horodatage). Âges relatifs à l'instant du test, jamais une date fixe. La borne des six
-  // ans est celle du cadrage, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => 6), lue dans PostgreSQL (six
-  // années civiles : 2 191 ou 2 192 jours selon les 29 février traversés), et les entrées la bordent d'une heure de part et
-  // d'autre. Lectures écartées par ces bornes : six fois 365 jours (2 190 jours : l'entrée d'une heure plus jeune que la borne
-  // serait purgée), cinq ou sept ans, conservation sans limite pour les types protégés (l'entrée d'une heure plus vieille
-  // resterait), et purge réglée appliquée à tous les types (l'entrée de 91 jours serait purgée). Une entrée protégée de moins
-  // de six ans ne se supprime plus de la base conservée : les assertions portent sur les entrées de ce bloc, par identifiant,
+  // tourne en parallèle, n'échappe à l'horodatage). Âges relatifs à l'instant du test, jamais une date fixe. La borne des dix
+  // ans est (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => 10), lue dans PostgreSQL (dix années civiles :
+  // 3 652 ou 3 653 jours selon les 29 février traversés, témoin indépendant de la formule), et les entrées la bordent d'une
+  // heure de part et d'autre. Lectures écartées par ces bornes : six ans, l'ancienne durée, ou neuf ans (l'entrée d'une heure
+  // plus jeune que la borne, de plus de 3 651 jours, serait purgée) ; dix fois 365 jours (3 650 jours : la même entrée serait
+  // purgée) ; onze ans ou conservation sans limite pour les types protégés (l'entrée d'une heure plus vieille que la borne
+  // resterait) ; purge réglée appliquée à tous les types (l'entrée de 91 jours serait purgée). Une entrée protégée de moins
+  // de dix ans ne se supprime plus de la base conservée : les assertions portent sur les entrées de ce bloc, par identifiant,
   // jamais sur un total de la table.
-  describe('NC-2 : journal des paramètres et des droits gardé six ans pour les types qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal), la durée réglée ne valant plus que pour les autres types', () => {
+  describe('NC-2 : journal des paramètres et des droits gardé dix ans pour les types qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal), la durée réglée ne valant plus que pour les autres types', () => {
     const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
     const PREFIXE = `nc2.${suffixe}.`;
     // Classement de chaque type du journal, écrit ici en clair (cadrage v2, section 2) : un type ajouté plus tard à
@@ -36125,10 +36131,11 @@ if (!TEST_DATABASE_URL) {
     const AUTRES = Object.keys(CLASSEMENT).filter((type) => CLASSEMENT[type] === 'autre');
     const JOUR_MS = 86_400_000;
     const HEURE_MS = 3_600_000;
-    // Messages de la fonction de la base, au mot près (contrat, section 1) : les deux actuels, puis le nouveau.
+    // Messages de la fonction de la base, au mot près (contrat, section 1, durée portée à dix ans) : les deux actuels, puis
+    // le nouveau. Lecture écartée : le message qui annoncerait encore six ans.
     const MESSAGE_IMMUABLE = 'Journal des paramètres et des droits immuable : modification interdite';
     const MESSAGE_DUREE = 'Journal des paramètres et des droits : une entrée ne se supprime qu\'au-delà de la durée de conservation';
-    const MESSAGE_SIX_ANS = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de six ans';
+    const MESSAGE_DIX_ANS = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de dix ans';
     const REFUS_DUREE_PUT = 'La durée de conservation est un nombre entier de jours, de 1 à 90.';
     let sa = {};
     let constantes = null;
@@ -36139,13 +36146,13 @@ if (!TEST_DATABASE_URL) {
     const ligne = (type, createdAt, etiquette) => ({
       id: randomUUID(), domaine: domaineDe(type), type, action: 'MODIFICATION', auteurNom: `TEST NC-2 ${suffixe} ${etiquette} ${type}`, reserveSuperAdmin: true, createdAt,
     });
-    // Borne des six ans du cadrage, lue dans PostgreSQL. Témoin indépendant de la formule : six années civiles, soit 2 191 ou
-    // 2 192 jours avant maintenant.
-    const borneSixAns = async () => {
-      const [{ borne }] = await prisma.$queryRaw`SELECT ((CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => 6)) AS borne`;
+    // Borne des dix ans, lue dans PostgreSQL. Témoin indépendant de la formule : dix années civiles, soit 3 652 ou 3 653 jours
+    // avant maintenant (deux ou trois 29 février traversés), et non 3 650 (dix fois 365 jours) ni 2 191 ou 2 192 (six ans).
+    const borneDixAns = async () => {
+      const [{ borne }] = await prisma.$queryRaw`SELECT ((CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => 10)) AS borne`;
       assert.ok(borne instanceof Date, `borne lue comme une date : ${borne}`);
       const ecart = Date.now() - borne.getTime();
-      assert.ok(ecart > 2191 * JOUR_MS - HEURE_MS && ecart < 2192 * JOUR_MS + HEURE_MS, `six années civiles avant maintenant : ${ecart / JOUR_MS} jours`);
+      assert.ok(ecart > 3652 * JOUR_MS - HEURE_MS && ecart < 3653 * JOUR_MS + HEURE_MS, `dix années civiles avant maintenant : ${ecart / JOUR_MS} jours`);
       return borne.getTime();
     };
     // Insère des entrées à l'horodatage choisi : désactivation de l'horodatage forcé, insertion et réactivation dans une seule
@@ -36172,14 +36179,14 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(purgees.filter((l) => restent.has(l.id)).map(nom), [], `${quoi} : entrées qui devaient être purgées`);
     };
     // Jeu d'entrées d'un chemin de purge, la durée réglée étant de 90 jours au plus (bornes du PUT et de la base) :
-    //  - chaque type protégé à 91 jours (plus que toute durée réglable) et une heure en deçà des six ans : gardé (critère 1) ;
-    //  - chaque type protégé une heure au-delà des six ans : purgé (critère 2) ;
+    //  - chaque type protégé à 91 jours (plus que toute durée réglable) et une heure en deçà des dix ans : gardé (critère 1) ;
+    //  - chaque type protégé une heure au-delà des dix ans : purgé (critère 2) ;
     //  - chaque autre type à 91 jours : purgé, comme avant NC-2 (critère 3).
     const jeuDuChemin = async (chemin) => {
       const maintenant = Date.now();
-      const borne = await borneSixAns();
-      const gardees = PROTEGES.flatMap((type) => [ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`), ligne(type, new Date(borne + HEURE_MS), `${chemin} six ans moins une heure`)]);
-      const purgees = [...PROTEGES.map((type) => ligne(type, new Date(borne - HEURE_MS), `${chemin} six ans et une heure`)), ...AUTRES.map((type) => ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`))];
+      const borne = await borneDixAns();
+      const gardees = PROTEGES.flatMap((type) => [ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`), ligne(type, new Date(borne + HEURE_MS), `${chemin} dix ans moins une heure`)]);
+      const purgees = [...PROTEGES.map((type) => ligne(type, new Date(borne - HEURE_MS), `${chemin} dix ans et une heure`)), ...AUTRES.map((type) => ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`))];
       await vieillir([...gardees, ...purgees]);
       return { gardees, purgees };
     };
@@ -36214,17 +36221,18 @@ if (!TEST_DATABASE_URL) {
 
     // Critère 6 et cadrage v2, section 2, « Liste unique ». Lectures écartées : un type ajouté à TYPES_JOURNAL_ADMINISTRATION
     // sans être classé ici ; un type retiré de la liste du code ou de celle de la base (l'autre la garde) ; INTERVENANT protégé
-    // (il ne fixe aucun prix facturé) ; une durée autre que six ans dans la base ou dans le code ; une fonction exécutée avec
-    // les droits de son propriétaire ou avec un search_path propre (contrat : sans SECURITY DEFINER ni SET) ; un déclencheur
-    // reposé sur d'autres événements ou une autre fonction.
-    test('chaque type du journal est classé, protégé ou non ; la liste des types protégés du code est celle de la fonction de la base, avec la même durée de six ans, et chaque type reste accepté par le filtre « Type » (critère 6)', async () => {
+    // (il ne fixe aucun prix facturé) ; une durée autre que dix ans dans la base ou dans le code (six ans, l'ancienne, neuf ou
+    // onze ans), ou deux durées différentes ; une fonction exécutée avec les droits de son propriétaire ou avec un search_path
+    // propre (contrat : sans SECURITY DEFINER ni SET) ; un déclencheur reposé sur d'autres événements ou une autre fonction.
+    test('chaque type du journal est classé, protégé ou non ; la liste des types protégés du code est celle de la fonction de la base, avec la même durée de dix ans, et chaque type reste accepté par le filtre « Type » (critère 6)', async () => {
       const { TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION, CONSERVATION_REFERENTIELS_ANS } = constantes;
       assert.ok(Array.isArray(TYPES_JOURNAL_ADMINISTRATION) && Array.isArray(TYPES_JOURNAL_REFERENTIELS_FACTURATION), 'listes exportées par commun/journal-administration');
       assert.deepEqual([...TYPES_JOURNAL_ADMINISTRATION].sort(), Object.keys(CLASSEMENT).sort(), 'chaque type du journal est classé ici, et aucun autre');
       assert.equal(new Set(TYPES_JOURNAL_ADMINISTRATION).size, TYPES_JOURNAL_ADMINISTRATION.length, 'types du journal sans doublon');
       assert.deepEqual([...TYPES_JOURNAL_REFERENTIELS_FACTURATION], PROTEGES, 'types protégés du code : ceux du cadrage, dans son ordre');
       assert.ok(TYPES_JOURNAL_REFERENTIELS_FACTURATION.every((type) => TYPES_JOURNAL_ADMINISTRATION.includes(type)), 'chaque type protégé est un type du journal');
-      assert.equal(CONSERVATION_REFERENTIELS_ANS, 6);
+      // Dix ans (LPF art. L102 B, I, al. 1, rédaction issue de la loi n° 2026-534 ; avis de l'expert-comptable sur la PR #811).
+      assert.equal(CONSERVATION_REFERENTIELS_ANS, 10);
 
       // Témoin : la base lue porte la migration de NC-2.
       const [{ appliquee }] = await prisma.$queryRaw`SELECT count(*)::int AS appliquee FROM "_prisma_migrations" WHERE "migration_name" = '20261206100000_journal_conservation_referentiels' AND "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL`;
@@ -36245,8 +36253,10 @@ if (!TEST_DATABASE_URL) {
       assert.equal(new Set(deLaBase).size, deLaBase.length, 'liste de la base sans doublon');
       const durees = [...fonction.corps.matchAll(/make_interval\(\s*years\s*=>\s*(\d+)\s*\)/g)].map((m) => Number(m[1]));
       assert.deepEqual(durees, [CONSERVATION_REFERENTIELS_ANS], 'une seule durée en années dans la fonction, celle du code');
-      // Ordre des contrôles (contrat, section 1) : modification, durée réglée, puis six ans.
-      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de six ans'].map((texte) => fonction.corps.indexOf(texte));
+      assert.deepEqual(durees, [10], 'durée de la fonction de la base : dix ans');
+      // Ordre des contrôles (contrat, section 1) : modification, durée réglée, puis dix ans ; plus aucun message de six ans.
+      assert.ok(!fonction.corps.includes('six ans'), `aucun message de six ans dans la fonction :\n${fonction.corps}`);
+      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de dix ans'].map((texte) => fonction.corps.indexOf(texte));
       assert.ok(rangs.every((rang) => rang >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2], `trois contrôles, dans l’ordre : ${rangs.join(', ')}`);
 
       // Le filtre « Type » de la consultation lit la liste déplacée : chaque type y reste accepté, un type inconnu refusé.
@@ -36262,7 +36272,7 @@ if (!TEST_DATABASE_URL) {
     // Critères 1 à 3, par chacun des trois chemins de purge sans changement de la durée (démarrage, lecture, export).
     // L'entrée gardée reste aussi consultable : la lecture et l'export du jour de l'entrée de 91 jours la rendent.
     for (const chemin of ['démarrage', 'lecture', 'export']) {
-      test(`purge au ${chemin === 'démarrage' ? 'démarrage' : chemin === 'lecture' ? 'moment de la lecture' : 'moment de l’export'} : une entrée protégée de plus de 90 jours et de moins de six ans reste, la même au-delà de six ans est purgée, et une entrée d’un autre type plus ancienne que la durée réglée est purgée comme avant (critères 1 à 3)`, async () => {
+      test(`purge au ${chemin === 'démarrage' ? 'démarrage' : chemin === 'lecture' ? 'moment de la lecture' : 'moment de l’export'} : une entrée protégée de plus de 90 jours et de moins de dix ans reste, la même au-delà de dix ans est purgée, et une entrée d’un autre type plus ancienne que la durée réglée est purgée comme avant (critères 1 à 3)`, async () => {
         const { gardees, purgees } = await jeuDuChemin(chemin);
         const fuseau = await fuseauSociete();
         const jour91 = enJJMMAAAA(jourCivilEntreprise(gardees[0].createdAt, fuseau));
@@ -36292,22 +36302,22 @@ if (!TEST_DATABASE_URL) {
     // réduction purge aussi les types protégés (l'entrée protégée de deux jours disparaîtrait) ; la réduction purge tout
     // (l'entrée non protégée de douze heures disparaîtrait) ; la réduction ne purge rien (l'entrée non protégée de deux jours
     // resterait). La réponse et le refus au-delà de 90 jours restent ceux d'avant NC-2.
-    test('réduire la durée à 1 jour purge aussitôt les seules entrées non protégées devenues plus anciennes ; une entrée protégée de deux jours, de 91 jours ou d’une heure en deçà des six ans reste, celle d’une heure au-delà est purgée (critères 1 à 3)', async () => {
+    test('réduire la durée à 1 jour purge aussitôt les seules entrées non protégées devenues plus anciennes ; une entrée protégée de deux jours, de 91 jours ou d’une heure en deçà des dix ans reste, celle d’une heure au-delà est purgée (critères 1 à 3)', async () => {
       if ((await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours === 1) {
         assert.equal((await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours: conservationInitiale })).status, 200);
       }
       const maintenant = Date.now();
-      const borne = await borneSixAns();
+      const borne = await borneDixAns();
       const gardees = [
         ...PROTEGES.flatMap((type) => [
           ligne(type, new Date(maintenant - 2 * JOUR_MS), 'réduction deux jours'),
           ligne(type, new Date(maintenant - 91 * JOUR_MS), 'réduction 91 jours'),
-          ligne(type, new Date(borne + HEURE_MS), 'réduction six ans moins une heure'),
+          ligne(type, new Date(borne + HEURE_MS), 'réduction dix ans moins une heure'),
         ]),
         ...AUTRES.map((type) => ligne(type, new Date(maintenant - 12 * HEURE_MS), 'réduction douze heures')),
       ];
       const purgees = [
-        ...PROTEGES.map((type) => ligne(type, new Date(borne - HEURE_MS), 'réduction six ans et une heure')),
+        ...PROTEGES.map((type) => ligne(type, new Date(borne - HEURE_MS), 'réduction dix ans et une heure')),
         ...AUTRES.map((type) => ligne(type, new Date(maintenant - 2 * JOUR_MS), 'réduction deux jours')),
       ];
       await vieillir([...gardees, ...purgees]);
@@ -36320,14 +36330,15 @@ if (!TEST_DATABASE_URL) {
         // Le changement de durée est journalisé (type CONSERVATION_JOURNAL, protégé), et cette entrée récente reste.
         const trace = await prisma.journalAdministration.findMany({ where: { type: 'CONSERVATION_JOURNAL', createdAt: { gte: debut } } });
         assert.deepEqual(trace.map((e) => e.apres), [{ journalConservationJours: 1 }], 'une entrée « Conservation du journal », gardée');
-        // La lecture annonce la durée réglée, et les types protégés à part.
+        // La lecture annonce la durée réglée, et les types protégés à part, gardés dix ans.
         const lecture = await request(app).get('/api/journal-administration').query({ type: 'CONSERVATION_JOURNAL' }).set(auth('AD'));
         assert.equal(lecture.status, 200, JSON.stringify(lecture.body));
-        assert.deepEqual([lecture.body.conservationJours, lecture.body.conservationReferentielsAns, lecture.body.typesReferentielsFacturation], [1, 6, PROTEGES]);
-        // Au-delà de 90 jours, toujours refusé, sans écriture : NC-2 ne change pas la durée réglable (cadrage v2, section 2, « API »).
+        assert.deepEqual([lecture.body.conservationJours, lecture.body.conservationReferentielsAns, lecture.body.typesReferentielsFacturation], [1, 10, PROTEGES]);
+        // Au-delà de 90 jours, toujours refusé, sans écriture : NC-2 ne change pas la durée réglable (cadrage v2, section 2, « API »),
+        // même pour dix ans comptés en jours (3 650 ou 3 652 jours, en nombre ou en texte).
         const avantRefus = await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } });
         const finReglage = await instantBase();
-        for (const jours of [91, 0, 2190, '2191']) {
+        for (const jours of [91, 0, 3650, '3652']) {
           const refus = await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours });
           assert.deepEqual([refus.status, refus.body], [400, { error: REFUS_DUREE_PUT }], String(jours));
         }
@@ -36342,16 +36353,17 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Critère 4 : la base elle-même, sans passer par la purge du code. Lectures écartées : un type retiré de la liste de la
-    // fonction (son entrée de 100 jours se supprimerait) ; une durée de cinq ans dans la base (l'entrée d'une heure en deçà des
-    // six ans se supprimerait) ou de sept ans (celle d'une heure au-delà resterait refusée) ; le nouveau contrôle placé avant
-    // celui de la durée réglée (l'entrée récente protégée recevrait le nouveau message) ; INTERVENANT ou un autre type protégé
-    // dans la base (son entrée de 100 jours serait refusée) ; l'immuabilité perdue pour une entrée ancienne.
-    test('la base refuse la suppression directe d’une entrée protégée plus ancienne que la durée réglée et de moins de six ans, avec le nouveau message ; une entrée récente, protégée ou non, reste refusée avec le message actuel ; une entrée protégée de plus de six ans, ou d’un autre type plus ancienne que la durée réglée, se supprime ; aucune ne se modifie (critère 4)', async () => {
+    // fonction (son entrée de 100 jours se supprimerait) ; une durée de six ans, l'ancienne, ou de neuf ans dans la base
+    // (l'entrée d'une heure en deçà des dix ans se supprimerait) ou de onze ans (celle d'une heure au-delà resterait refusée) ;
+    // un message qui annoncerait encore six ans ; le nouveau contrôle placé avant celui de la durée réglée (l'entrée récente
+    // protégée recevrait le nouveau message) ; INTERVENANT ou un autre type protégé dans la base (son entrée de 100 jours serait
+    // refusée) ; l'immuabilité perdue pour une entrée ancienne.
+    test('la base refuse la suppression directe d’une entrée protégée plus ancienne que la durée réglée et de moins de dix ans, avec le nouveau message ; une entrée récente, protégée ou non, reste refusée avec le message actuel ; une entrée protégée de plus de dix ans, ou d’un autre type plus ancienne que la durée réglée, se supprime ; aucune ne se modifie (critère 4)', async () => {
       const maintenant = Date.now();
-      const borne = await borneSixAns();
+      const borne = await borneDixAns();
       const jeu = {};
       for (const type of Object.keys(CLASSEMENT)) {
-        jeu[type] = { cent: ligne(type, new Date(maintenant - 100 * JOUR_MS), 'base 100 jours'), jeune: ligne(type, new Date(borne + HEURE_MS), 'base six ans moins une heure'), vieille: ligne(type, new Date(borne - HEURE_MS), 'base six ans et une heure') };
+        jeu[type] = { cent: ligne(type, new Date(maintenant - 100 * JOUR_MS), 'base 100 jours'), jeune: ligne(type, new Date(borne + HEURE_MS), 'base dix ans moins une heure'), vieille: ligne(type, new Date(borne - HEURE_MS), 'base dix ans et une heure') };
       }
       await vieillir(Object.values(jeu).flatMap((parAge) => Object.values(parAge)));
       // Entrées récentes, écrites horodatage forcé actif.
@@ -36383,29 +36395,30 @@ if (!TEST_DATABASE_URL) {
           await assert.rejects(prisma.$executeRaw`UPDATE "JournalAdministration" SET "auteurNom" = 'TEST falsifié' WHERE "id" = ${entree.id}`, (e) => e.message.includes(MESSAGE_IMMUABLE), `${type} : modification refusée`);
         }
         if (CLASSEMENT[type] === 'protégé') {
-          await refuse(cent.id, MESSAGE_SIX_ANS, MESSAGE_DUREE, `${type} de 100 jours`);
-          await refuse(jeune.id, MESSAGE_SIX_ANS, MESSAGE_DUREE, `${type} d’une heure en deçà des six ans`);
-          await supprimee(vieille.id, `${type} d’une heure au-delà des six ans`);
+          await refuse(cent.id, MESSAGE_DIX_ANS, MESSAGE_DUREE, `${type} de 100 jours`);
+          await refuse(jeune.id, MESSAGE_DIX_ANS, MESSAGE_DUREE, `${type} d’une heure en deçà des dix ans`);
+          await supprimee(vieille.id, `${type} d’une heure au-delà des dix ans`);
         } else {
           await supprimee(cent.id, `${type} de 100 jours, comme avant NC-2`);
-          await supprimee(vieille.id, `${type} d’une heure au-delà des six ans`);
+          await supprimee(vieille.id, `${type} d’une heure au-delà des dix ans`);
         }
       }
-      // Entrée récente : le contrôle de la durée réglée passe avant celui des six ans, message actuel inchangé.
-      for (const [type, entree] of Object.entries(recentes)) await refuse(entree.id, MESSAGE_DUREE, MESSAGE_SIX_ANS, `${type} récente`);
+      // Entrée récente : le contrôle de la durée réglée passe avant celui des dix ans, message actuel inchangé.
+      for (const [type, entree] of Object.entries(recentes)) await refuse(entree.id, MESSAGE_DUREE, MESSAGE_DIX_ANS, `${type} récente`);
     });
 
     // Critère 5, côté API (l'écran est prouvé par journal-administration.spec.ts et conservationJournal.test.ts). Chaque compte
     // qui lit le journal (super administrateur, administrateur, directeur : requireAdmin, matrice-droits/entrees.txt) reçoit la
-    // durée des six ans et la liste des types protégés, en lecture seule ; un conducteur reste refusé, sans ces champs ; le
+    // durée des dix ans et la liste des types protégés, en lecture seule ; un conducteur reste refusé, sans ces champs ; le
     // réglage de la durée reste réservé au super administrateur (403 sans écriture pour l'administrateur et le directeur).
-    test('la consultation du journal annonce la règle des six ans à chaque compte qui la lit : conservationReferentielsAns vaut 6 et typesReferentielsFacturation liste les quatre types protégés ; un conducteur reste refusé ; la durée réglée reste réservée au super administrateur (critère 5)', async () => {
+    // Lecture écartée : six ans, l'ancienne durée, annoncés à l'écran (qui lit cette valeur, sans repli écrit en dur).
+    test('la consultation du journal annonce la règle des dix ans à chaque compte qui la lit : conservationReferentielsAns vaut 10 et typesReferentielsFacturation liste les quatre types protégés ; un conducteur reste refusé ; la durée réglée reste réservée au super administrateur (critère 5)', async () => {
       const conservation = (await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours;
       for (const cle of ['SA', 'AD', 'DIR']) {
         const res = await request(app).get('/api/journal-administration').set(auth(cle));
         assert.equal(res.status, 200, `${cle} : ${JSON.stringify(res.body)}`);
         assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationJours', 'conservationReferentielsAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation'], cle);
-        assert.deepEqual([res.body.conservationJours, res.body.conservationReferentielsAns, res.body.typesReferentielsFacturation], [conservation, 6, PROTEGES], cle);
+        assert.deepEqual([res.body.conservationJours, res.body.conservationReferentielsAns, res.body.typesReferentielsFacturation], [conservation, 10, PROTEGES], cle);
         assert.deepEqual(res.body.typesReferentielsFacturation, [...constantes.TYPES_JOURNAL_REFERENTIELS_FACTURATION], `${cle} : copie de la constante du code`);
         assert.equal(res.body.conservationReferentielsAns, constantes.CONSERVATION_REFERENTIELS_ANS, cle);
       }

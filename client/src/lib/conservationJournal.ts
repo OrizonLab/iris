@@ -51,5 +51,8 @@ export function texteConservationJournal(conservationJours: number, typesProtege
   return `Les entrées sont conservées ${conservationJours} jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées ${dureeEnAns(ans)} (obligation fiscale).`;
 }
 
-// Avertissement sous le réglage de la durée, réservé au super administrateur.
-export const TEXTE_REDUCTION_CONSERVATION = 'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées six ans. La durée conforme au RGPD reste à faire valider par le cabinet juridique.';
+// Avertissement sous le réglage de la durée, réservé au super administrateur. La durée des types protégés est celle
+// que rend l'API (conservationReferentielsAns), seule source, jamais écrite ici.
+export function texteReductionConservation(ans: number): string {
+  return `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${dureeEnAns(ans)}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+}
