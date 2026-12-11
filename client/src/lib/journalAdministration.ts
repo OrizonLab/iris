@@ -55,6 +55,10 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   // Bornes de la durée d'engagement d'un contrat récurrent (lot (k), K-1a-1).
   engagementMinMois: 'Engagement minimal (mois)',
   engagementMaxMois: 'Engagement maximal (mois)',
+  // Remises pour paiement d'avance d'un abonnement à échoir (correctif des montants des contrats récurrents, 05-12-2026).
+  tauxRemiseTrimestrielle: 'Remise pour paiement d’avance : trimestrielle (%)',
+  tauxRemiseSemestrielle: 'Remise pour paiement d’avance : semestrielle (%)',
+  tauxRemiseAnnuelle: 'Remise pour paiement d’avance : annuelle (%)',
   pasTempsPasseMinutes: 'Pas du temps passé (minutes)',
   tempsMinimumMinutes: 'Temps minimum facturé (minutes)',
   rentabiliteConducteur: 'Rentabilité : conducteur',

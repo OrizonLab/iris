@@ -143,6 +143,7 @@ AC | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | dé
 AC | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/devis | — | défaut | 200
 AC | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AC | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -938,6 +939,7 @@ AD | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | dé
 AD | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AD | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AD | GET /api/contrats-recurrents/remises | — | défaut | 200
 AD | GET /api/devis | — | défaut | 200
 AD | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AD | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -1733,6 +1735,7 @@ AD-COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif |
 AD-COM | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AD-COM | GET /api/contrats-recurrents/remises | — | défaut | 200
 AD-COM | GET /api/devis | — | défaut | 200
 AD-COM | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AD-COM | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -2430,6 +2433,7 @@ ANONYME | GET /api/contrats-recurrents | — | défaut | 401 « Authentification
 ANONYME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
+ANONYME | GET /api/contrats-recurrents/remises | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Authentification requise »
@@ -2734,6 +2738,7 @@ AT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | dé
 AT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AT | GET /api/contrats-recurrents/remises | — | défaut | 200
 AT | GET /api/devis | — | défaut | 200
 AT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -3529,6 +3534,7 @@ COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | d�
 COM | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/devis | — | défaut | 200
 COM | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 COM | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -4324,6 +4330,7 @@ CPT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | d�
 CPT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/devis | — | défaut | 200
 CPT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 CPT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -5119,6 +5126,7 @@ CPT-FINANCE | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-ac
 CPT-FINANCE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/devis | — | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -5914,6 +5922,7 @@ CT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | dé
 CT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -6709,6 +6718,7 @@ CT-N1 | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | 
 CT-N1 | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -7504,6 +7514,7 @@ DC | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | dé
 DC | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/devis | — | défaut | 200
 DC | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 DC | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -8201,6 +8212,7 @@ DESACTIVE | GET /api/contrats-recurrents | — | défaut | 401 COMPTE_DESACTIVE 
 DESACTIVE | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/contrats-recurrents/remises | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8505,6 +8517,7 @@ DIR | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | d�
 DIR | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+DIR | GET /api/contrats-recurrents/remises | — | défaut | 200
 DIR | GET /api/devis | — | défaut | 200
 DIR | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 DIR | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -9202,6 +9215,7 @@ JETON-INVALIDE | GET /api/contrats-recurrents | — | défaut | 401 « Session e
 JETON-INVALIDE | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/contrats-recurrents/remises | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9510,6 +9524,7 @@ RESP | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | d
 RESP | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -10305,6 +10320,7 @@ RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/echeancier | contrat-recurr
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -11100,6 +11116,7 @@ SA | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | dé
 SA | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 SA | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+SA | GET /api/contrats-recurrents/remises | — | défaut | 200
 SA | GET /api/devis | — | défaut | 200
 SA | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 SA | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -11797,6 +11814,7 @@ SUPPRIME | GET /api/contrats-recurrents | — | défaut | 401 « Compte introuva
 SUPPRIME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/contrats-recurrents/remises | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12003,6 +12021,7 @@ SYSTEME | GET /api/contrats-recurrents | — | défaut | 401 « Compte introuvab
 SYSTEME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/contrats-recurrents/remises | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12307,6 +12326,7 @@ TECH | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | d
 TECH | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -13102,6 +13122,7 @@ TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/echeancier | contrat-recurren
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »

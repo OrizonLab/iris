@@ -31,6 +31,14 @@
 // diffère du jour UTC, remise dans un `finally`. Les jetons de session sont signés sans expiration (le rôle est relu en base), pour
 // rester valables sous l'horloge figée.
 //
+// Correctif des montants (ordre de Nelson du 05-12-2026, « RÈGLE DES MONTANTS » : « L'année ne se compte plus au jour. » ; « Le
+// choix « par an » disparaît pour les abonnements. » ; « Sur une année entièrement couverte, le total fait pile le prix annuel et
+// la dernière facture de l'année porte l'écart, avec une mention de régularisation. »), repris à la demande de Claude Code (N5 du
+// contrôle de cohérence) : clé `rattrapage` devenue `regularisation`, clés `montantBaseHt` et `remiseHt` ajoutées à chaque ligne
+// d'échéance ; les lignes « par an » des tests 1 et 3 passent sur un contrat de maintenance (refusées sur un abonnement), et les
+// montants du test 3 suivent la règle nouvelle (année incomplète au prorata des jours de chaque mois, sans régularisation). Les
+// routes du correctif (remise, prix saisi, R1, Q6) sont éprouvées par contrats-recurrents-remises.test.mjs.
+//
 // Fichier propre au lot, avec sa base jetable, comme contrats-recurrents-lignes.test.mjs (K-1a-2), dont il reprend les aides.
 // Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
@@ -68,7 +76,8 @@ const INSTANT_1ER_JUILLET_2027 = Date.UTC(2027, 5, 30, 22, 30); // UTC 30-06-202
 const INSTANT_31_DECEMBRE_2027 = Date.UTC(2027, 11, 30, 23, 30); // UTC 30-12-2027, Paris 31-12-2027 (UTC+1)
 const CLES_ECHEANCIER = ['aujourdhui', 'calculeJusquAu', 'finEngagement', 'finFacturation', 'periodes', 'sansFinConnue'];
 const CLES_PERIODE = ['dateFacturationPrevue', 'debut', 'fin', 'lignes', 'totalHt'];
-const CLES_LIGNE_ECHEANCE = ['debut', 'designation', 'fin', 'ligneId', 'montantHt', 'ordre', 'rattrapage', 'tauxTva'];
+// Correctif du 05-12-2026 : `rattrapage` renommé `regularisation`, sans alias ; base et remise de chaque ligne (en vue de K-1b).
+const CLES_LIGNE_ECHEANCE = ['debut', 'designation', 'fin', 'ligneId', 'montantBaseHt', 'montantHt', 'ordre', 'regularisation', 'remiseHt', 'tauxTva'];
 const trie = (liste) => [...liste].sort();
 
 if (!TEST_DATABASE_URL) {
@@ -172,8 +181,8 @@ if (!TEST_DATABASE_URL) {
     };
     const sansCle = (objet, cle) => Object.fromEntries(Object.entries(objet).filter(([c]) => c !== cle));
     const statutEnBase = async (id) => (await prisma.contratRecurrent.findUniqueOrThrow({ where: { id } })).statut;
-    // Échéancier réduit à ce qui se compare : [début, fin, date prévue, total HT, [[désignation, début, fin, montant, taux, rattrapage]]].
-    const resume = (e) => e.periodes.map((p) => [p.debut, p.fin, p.dateFacturationPrevue, p.totalHt, p.lignes.map((l) => [l.designation, l.debut, l.fin, l.montantHt, l.tauxTva, l.rattrapage])]);
+    // Échéancier réduit à ce qui se compare : [début, fin, date prévue, total HT, [[désignation, début, fin, montant, taux, régularisation]]].
+    const resume = (e) => e.periodes.map((p) => [p.debut, p.fin, p.dateFacturationPrevue, p.totalHt, p.lignes.map((l) => [l.designation, l.debut, l.fin, l.montantHt, l.tauxTva, l.regularisation])]);
 
     before(async () => {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
@@ -240,7 +249,8 @@ if (!TEST_DATABASE_URL) {
     // stockées, journal) ; un 404 servi avant la garde (existence d'un contrat dite à un compte refusé).
     test('échéancier lu par le super administrateur, l’administrateur, l’administrateur aussi commercial, le directeur et l’assistante technique : 200, même réponse pour tous, rien d’écrit ; refusé 403 aux sept autres types, contrat existant ou non', async () => {
       const client = await creerClient('droits');
-      const contrat = await creerRecurrent(client.id, {}, [corpsLigne({ prixUnitaireHt: '1000', periodePrix: 'AN', dateDebut: '15-03-2027' })]);
+      // Correctif du 05-12-2026 : une ligne « par an » n'existe plus que sur un contrat de maintenance.
+      const contrat = await creerRecurrent(client.id, { type: 'MAINTENANCE' }, [corpsLigne({ prixUnitaireHt: '1000', periodePrix: 'AN', dateDebut: '15-03-2027' })]);
       await fermerLigne(contrat.id, contrat.lignes[0].id, '31-12-2027');
       const reponses = [];
       for (const [compte, auth] of ADMIS()) {
@@ -276,19 +286,25 @@ if (!TEST_DATABASE_URL) {
     // Réponse et montants sur des lignes réelles (questions 1, 2 et 5 ; décimaux de la base).
     // ------------------------------------------------------------------------------------------------------------------
 
-    // Trois lignes du même contrat (mensuel, à échoir, du 15-03-2027), relues en décimal depuis la base :
-    //  - Abonnement, 1 000 € par an à 20 %, close le 31-12-2027 : mars 46,58 € (17/365), avril à novembre 83,33 €, décembre 86,78 €
-    //    (rattrapage, 800,00 € sur l'année) ; écarte A (45,70 € puis 83,36 €), l'absence de rattrapage (83,33 €) ;
+    // Trois lignes du même contrat de maintenance (mensuel, à échoir, du 15-03-2027), relues en décimal depuis la base. Correctif
+    // du 05-12-2026 (« L'année ne se compte plus au jour. » ; « Une période incomplète (début ou fin en cours de période) est au
+    // prorata des jours de cette période, jamais des jours de l'année. ») ; le contrat passe en maintenance, seul type où une
+    // ligne « par an » reste admise :
+    //  - Entretien, 1 000 € par an à 20 %, close le 31-12-2027 : mars 45,70 € (1 000 / 12 × 17/31), avril à décembre 83,33 € ;
+    //    2027 n'est pas entièrement couverte, donc aucune régularisation (Q8, option A) : écarte la règle d'avant (mars 46,58 €,
+    //    17/365, et décembre 86,78 €, rattrapage) ; une régularisation appliquée à une année incomplète (décembre autre que
+    //    83,33 €, drapeau levé) ; un prorata sur 30 jours (47,22 €) ;
     //  - Licences, 7 × 10 € par mois à 10 % : mars 38,39 € ; écarte B (7 × 5,48 € = 38,36 €) et le prorata sur 30 jours (39,67 €) ;
     //  - Option, 1,5 × 45,50 € par mois à 5,5 %, du 16-04-2027 au 30-04-2027 : 34,13 € (34,125 €, moitié vers le haut) ; écarte
     //    l'arrondi au pair et la troncature (34,12 €), une quantité entière (45,50 € ou 22,75 €), une ligne gardée hors d'avril.
-    // Totaux : somme des lignes de la période (mars 84,97 € ; avril 187,46 € ; mai à novembre 153,33 € ; décembre 156,78 €).
-    // Écarte aussi : des clés de TVA ou de TTC (HT seulement, K-1b) ; des dates en ISO avec l'heure ; des montants en texte.
+    // Totaux : somme des lignes de la période (mars 84,09 € ; avril 187,46 € ; mai à décembre 153,33 €).
+    // Écarte aussi : des clés de TVA ou de TTC (HT seulement, K-1b) ; des dates en ISO avec l'heure ; des montants en texte ; une
+    // remise sur un contrat de maintenance (base et montant égaux, remise nulle, sur chaque ligne).
     test('échéancier d’un contrat à trois lignes (prix annuel, 7 licences, quantité 1,5) : montants HT exacts de chaque ligne et total de chaque période, clés exactes, dates seules, aucun montant de TVA ni TTC', async () => {
       await sousHorloge(INSTANT_1ER_JUIN_2027, async () => {
         const client = await creerClient('montants');
-        const contrat = await creerRecurrent(client.id, {}, [
-          corpsLigne({ designation: 'Abonnement', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-03-2027' }),
+        const contrat = await creerRecurrent(client.id, { type: 'MAINTENANCE' }, [
+          corpsLigne({ designation: 'Entretien', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-03-2027' }),
           corpsLigne({ designation: 'Licences', quantite: '7', prixUnitaireHt: '10', periodePrix: 'MOIS', tauxTva: '10', dateDebut: '15-03-2027' }),
           corpsLigne({ designation: 'Option', quantite: '1,5', prixUnitaireHt: '45,50', periodePrix: 'MOIS', tauxTva: '5,5', dateDebut: '16-04-2027' }),
         ]);
@@ -300,16 +316,18 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([e.aujourdhui, e.finEngagement, e.finFacturation, e.calculeJusquAu, e.sansFinConnue], ['2027-06-01', null, null, '2027-12-31', false]);
         for (const p of e.periodes) {
           assert.deepEqual(trie(Object.keys(p)), CLES_PERIODE);
-          for (const l of p.lignes) assert.deepEqual(trie(Object.keys(l)), CLES_LIGNE_ECHEANCE);
+          for (const l of p.lignes) {
+            assert.deepEqual(trie(Object.keys(l)), CLES_LIGNE_ECHEANCE);
+            assert.deepEqual([l.montantBaseHt, l.remiseHt], [l.montantHt, 0], `${l.designation} ${l.debut} : maintenance, sans remise`);
+          }
         }
         const mois = (m, fin) => [`2027-${m}-01`, `2027-${m}-${fin}`];
-        const ab = (d, f, montant, r = false) => ['Abonnement', d, f, montant, 20, r];
+        const ab = (d, f, montant, r = false) => ['Entretien', d, f, montant, 20, r];
         const li = (d, f, montant) => ['Licences', d, f, montant, 10, false];
         assert.deepEqual(resume(e), [
-          ['2027-03-15', '2027-03-31', '2027-03-15', 84.97, [ab('2027-03-15', '2027-03-31', 46.58), li('2027-03-15', '2027-03-31', 38.39)]],
+          ['2027-03-15', '2027-03-31', '2027-03-15', 84.09, [ab('2027-03-15', '2027-03-31', 45.7), li('2027-03-15', '2027-03-31', 38.39)]],
           ['2027-04-01', '2027-04-30', '2027-04-01', 187.46, [ab('2027-04-01', '2027-04-30', 83.33), li('2027-04-01', '2027-04-30', 70), ['Option', '2027-04-16', '2027-04-30', 34.13, 5.5, false]]],
-          ...[['05', '31'], ['06', '30'], ['07', '31'], ['08', '31'], ['09', '30'], ['10', '31'], ['11', '30']].map(([m, fin]) => [...mois(m, fin), `2027-${m}-01`, 153.33, [ab(...mois(m, fin), 83.33), li(...mois(m, fin), 70)]]),
-          ['2027-12-01', '2027-12-31', '2027-12-01', 156.78, [ab('2027-12-01', '2027-12-31', 86.78, true), li('2027-12-01', '2027-12-31', 70)]],
+          ...[['05', '31'], ['06', '30'], ['07', '31'], ['08', '31'], ['09', '30'], ['10', '31'], ['11', '30'], ['12', '31']].map(([m, fin]) => [...mois(m, fin), `2027-${m}-01`, 153.33, [ab(...mois(m, fin), 83.33), li(...mois(m, fin), 70)]]),
         ]);
         // Identifiants et ordre des lignes : ceux de la fiche.
         assert.deepEqual(e.periodes[1].lignes.map((l) => [l.ligneId, l.ordre]), contrat.lignes.map((l) => [l.id, l.ordre]));

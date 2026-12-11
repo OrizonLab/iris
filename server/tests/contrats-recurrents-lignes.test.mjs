@@ -38,6 +38,15 @@
 // celle saisie, et chaque valeur choisie diffère sous chaque autre lecture plausible (commentaire « Écarte » de chaque
 // test).
 //
+// Correctif des montants (ordre de Nelson du 05-12-2026, « RÈGLE DES MONTANTS » : « Le prix de base d'une ligne est toujours
+// mensuel. Le choix « par an » disparaît pour les abonnements. » ; « Sur le contrat, le prix de la période reste modifiable à la
+// main pour tomber sur un prix rond. »), repris à la demande de Claude Code (N5 du contrôle de cohérence) : colonne
+// `prixPeriodeHt` de la ligne et clé `tauxRemise` du contrat ajoutées aux clés attendues ; la fiche et la réponse de la création
+// portent, pour chaque ligne, les quatre chiffres affichés (prixMensuelBase, prixPeriode, equivalentMensuel, remiseAffichee),
+// que le journal ne recopie pas (aucun montant dérivé stocké) ; les lignes « par an » des tests d'ajout, de création, de relecture
+// et des contraintes passent sur un contrat de maintenance (refusées sur un abonnement, API et base). Les règles du correctif
+// sont éprouvées par contrats-recurrents-remises.test.mjs.
+//
 // Fichier propre au lot, avec sa base jetable, comme contrats-recurrents.test.mjs (K-1a-1), dont il reprend les aides :
 // `node --test` exécute les fichiers en parallèle, et api.test.mjs purge les données « TEST » de TEST_DATABASE_URL, qui ne
 // sert ici que de connexion administrative. Une base neuve est créée, migrée depuis le vide, servie à l'application montée
@@ -92,10 +101,16 @@ const REFUS = {
 const FUSEAU = 'Europe/Paris';
 // Clés exactes d'un contrat de la liste et des entrées MODIFICATION, CLOTURE et ANNULATION (sans lignes), et de la fiche
 // (avec ses lignes).
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'terme', 'type', 'updatedAt'];
+// Correctif du 05-12-2026 : remise pour paiement d'avance du contrat (`tauxRemise`).
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 // Clés exactes d'une ligne : aucun total, aucun montant dérivé, aucun prix d'achat (cadrage v2, Q7 et N12).
-const CLES_LIGNE = ['catalogueFamille', 'catalogueId', 'contratRecurrentId', 'createdAt', 'createdById', 'dateDebut', 'dateFin', 'designation', 'id', 'nature', 'ordre', 'periodePrix', 'prixUnitaireHt', 'quantite', 'reference', 'tauxTva', 'unite'];
+// Correctif du 05-12-2026 : prix d'une période saisi à la main (`prixPeriodeHt`), facultatif.
+const CLES_LIGNE = ['catalogueFamille', 'catalogueId', 'contratRecurrentId', 'createdAt', 'createdById', 'dateDebut', 'dateFin', 'designation', 'id', 'nature', 'ordre', 'periodePrix', 'prixPeriodeHt', 'prixUnitaireHt', 'quantite', 'reference', 'tauxTva', 'unite'];
+// Ligne d'abonnement de la fiche (GET /api/contrats-recurrents/:id et réponse de la création) : les quatre chiffres affichés,
+// calculés par le serveur (règle 8 du cadrage v2 du correctif), en plus des colonnes.
+const CHIFFRES_AFFICHES = ['equivalentMensuel', 'prixMensuelBase', 'prixPeriode', 'remiseAffichee'];
+const CLES_LIGNE_FICHE = [...CLES_LIGNE, ...CHIFFRES_AFFICHES].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const trie = (liste) => [...liste].sort();
 // Date seule saisie (JJ-MM-AAAA ou AAAA-MM-JJ), telle que la base la garde : minuit UTC du jour écrit.
@@ -224,7 +239,12 @@ if (!TEST_DATABASE_URL) {
     const fermerLigne = async (id, ligneId, dateFin) => ok(cloturerLigne(id, ligneId, { dateFin, motif: 'TEST clôture préalable de la ligne' }));
     const ligneEnBase = (id) => prisma.contratRecurrentLigne.findUniqueOrThrow({ where: { id } });
     // Ligne de la base telle que l'API et le journal la rendent : décimaux en nombres, dates en ISO.
-    const ligneJson = (ligne) => json({ ...ligne, quantite: Number(ligne.quantite), prixUnitaireHt: Number(ligne.prixUnitaireHt), tauxTva: Number(ligne.tauxTva) });
+    const ligneJson = (ligne) => json({
+      ...ligne, quantite: Number(ligne.quantite), prixUnitaireHt: Number(ligne.prixUnitaireHt), tauxTva: Number(ligne.tauxTva),
+      prixPeriodeHt: ligne.prixPeriodeHt === null ? null : Number(ligne.prixPeriodeHt),
+    });
+    // Fiche telle que le journal la garde : sans les chiffres affichés de ses lignes (calculés à la lecture, jamais stockés).
+    const sansChiffres = (fiche) => ({ ...fiche, lignes: fiche.lignes.map((l) => sans(l, CHIFFRES_AFFICHES)) });
     // Valeurs exactes en base, lues en texte décimal (aucune conversion flottante entre la base et l'attendu).
     const decimauxEnBase = async (id) => (await sql.query('SELECT "quantite"::text AS quantite, "prixUnitaireHt"::text AS prix, "tauxTva"::text AS tva, "periodePrix" AS base FROM "ContratRecurrentLigne" WHERE "id" = $1', [id])).rows[0];
     // Fiches du catalogue (administration).
@@ -329,6 +349,8 @@ if (!TEST_DATABASE_URL) {
         ['nature', 'text', null, null, 'NO', null],
         ['ordre', 'integer', 32, 0, 'NO', null],
         ['periodePrix', 'text', null, null, 'NO', null],
+        // Correctif du 05-12-2026 : prix d'une période saisi à la main, facultatif (vide : la ligne suit la remise du contrat).
+        ['prixPeriodeHt', 'numeric', 12, 2, 'YES', null],
         ['prixUnitaireHt', 'numeric', 12, 2, 'NO', null],
         ['quantite', 'numeric', 12, 3, 'NO', null],
         ['reference', 'text', null, null, 'YES', null],
@@ -394,10 +416,11 @@ if (!TEST_DATABASE_URL) {
     //    octets).
     // Écarte aussi : un ordre saisi ou qui ne suit pas le dernier (0, 1, 2, 3, 4) ; une ligne au nom d'un autre compte ;
     // une entrée sans motif, avec un « avant » non nul, ou dont l'« après » ne serait pas la ligne rendue ; le contrat
-    // réécrit (sa version) ; une autre table écrite ; un total ou un montant dérivé dans la réponse.
+    // réécrit (sa version) ; une autre table écrite ; un total ou un montant dérivé dans la réponse. Correctif du 05-12-2026 :
+    // contrat de maintenance trimestriel, seul type où une ligne « par an » reste admise ; prix de période saisi vide.
     test('ajout d’une ligne par chaque compte admis : 201, ligne à son nom, valeurs exactement telles que saisies (relues en décimal), ordre = dernier + 1, entrée AJOUT_LIGNE (avant vide, après = la ligne, motif sans ses espaces) ; seuls la ligne et le journal écrits', async () => {
       const client = await creerClient('ajout');
-      const contrat = await creerRecurrent(client.id);
+      const contrat = await creerRecurrent(client.id, { type: 'MAINTENANCE' });
       const versionContrat = json(await ligneContrat(contrat.id));
       const e40 = 'é'.repeat(40);
       const cas = [
@@ -428,7 +451,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(trie(Object.keys(res.body)), CLES_LIGNE, `${compte} : clés de la ligne rendue (aucun total)`);
         const relue = await ligneEnBase(res.body.id);
         assert.deepEqual(sans(ligneJson(relue), ['id', 'createdAt']), {
-          contratRecurrentId: contrat.id, ordre: i, designation, ...cas[i].api, reference: null, catalogueFamille: null, catalogueId: null, dateFin: null, createdById: auteur.id,
+          contratRecurrentId: contrat.id, ordre: i, designation, ...cas[i].api, prixPeriodeHt: null, reference: null, catalogueFamille: null, catalogueId: null, dateFin: null, createdById: auteur.id,
         }, `${compte} : ligne relue en base`);
         assert.deepEqual(await decimauxEnBase(res.body.id), cas[i].base, `${compte} : décimaux exacts en base`);
         assert.deepEqual(res.body, ligneJson(relue), `${compte} : la réponse est la ligne en base, prix en nombres`);
@@ -637,6 +660,8 @@ if (!TEST_DATABASE_URL) {
     // Écarte : des lignes écrites hors de la transaction du contrat ; un ordre qui ne suit pas la liste envoyée ; des
     // lignes absentes de l'entrée CREATION, ou une entrée AJOUT_LIGNE par ligne ; une ligne au nom d'un autre compte ; une
     // valeur convertie (prix annuel 600 € gardé à 600, non 50 par mois ; quantité 0,5 gardée) ; une référence non copiée.
+    // Correctif du 05-12-2026 : contrats de maintenance (une ligne « par an » est refusée sur un abonnement) ; la réponse porte
+    // les quatre chiffres affichés de chaque ligne, que l'entrée CREATION ne recopie pas.
     test('création d’un contrat avec ses lignes par chaque compte admis : 201, fiche rendue avec les lignes dans l’ordre envoyé (0, 1, 2), valeurs telles que saisies, une seule entrée CREATION dont l’après porte les lignes ; contrat, lignes et journal seuls écrits', async () => {
       const client = await creerClient('création avec lignes');
       const prestation = await creerFiche('prestations');
@@ -650,12 +675,13 @@ if (!TEST_DATABASE_URL) {
         [libre('TEST Ligne de l’assistante', { dateDebut: '2027-06-01' }), libre('TEST Autre ligne de l’assistante', { nature: 'ARTICLE', tauxTva: '10' })],
       ];
       for (const [i, [compte, auth, auteur]] of ADMIS().entries()) {
-        const corps = corpsCreation(client.id, { lignes: listes[i] });
+        const corps = corpsCreation(client.id, { type: 'MAINTENANCE', lignes: listes[i] });
         const { res, tables, nouvelles } = await ecritureAdmise(() => appeler('post', '/contrats-recurrents', corps, auth), 201, `création par ${compte}`);
         assert.deepEqual(tables, ['ContratRecurrent', 'ContratRecurrentLigne', 'JournalSaisieChantier'], `${compte} : contrat, lignes et journal`);
         assert.deepEqual(trie(Object.keys(res.body)), CLES_FICHE, `${compte} : la réponse est la fiche`);
         const enBase = await prisma.contratRecurrentLigne.findMany({ where: { contratRecurrentId: res.body.id }, orderBy: { ordre: 'asc' } });
-        assert.deepEqual(res.body.lignes, enBase.map(ligneJson), `${compte} : lignes rendues = lignes en base, dans l’ordre`);
+        for (const l of res.body.lignes) assert.deepEqual(trie(Object.keys(l)), CLES_LIGNE_FICHE, `${compte} : clés d’une ligne de la fiche`);
+        assert.deepEqual(sansChiffres(res.body).lignes, enBase.map(ligneJson), `${compte} : lignes rendues = lignes en base, dans l’ordre`);
         assert.deepEqual(enBase.map((l) => [l.ordre, l.designation, l.createdById, l.dateFin]), listes[i].map((l, ordre) => [ordre, l.designation, auteur.id, null]), `${compte} : ordre, désignation, auteur`);
         for (const [j, ligne] of res.body.lignes.entries()) {
           const saisie = listes[i][j];
@@ -668,7 +694,7 @@ if (!TEST_DATABASE_URL) {
           for (const [cle, valeur] of Object.entries(attendu)) assert.deepEqual(ligne[cle], valeur, `${compte}, ligne ${j} : ${cle}`);
         }
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée, aucune AJOUT_LIGNE`);
-        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, res.body, null), `${compte} : entrée CREATION, lignes comprises`);
+        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, sansChiffres(res.body), null), `${compte} : entrée CREATION, lignes comprises, sans les chiffres affichés`);
         assert.equal(nouvelles[0].apres.lignes.length, listes[i].length, `${compte} : les lignes dans l’après`);
       }
       // Valeurs exactes de la première liste, relues en texte décimal : un prix annuel n'est ni converti ni divisé.
@@ -991,7 +1017,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(fiche.lignes.map((l) => l.ordre), [0, 1, 2, 3, 4], `${compte} : lignes par ordre croissant`);
         assert.deepEqual(fiche.lignes.slice(0, 4).map((l) => l.designation), ['TEST Ligne d’ordre 0', 'TEST Ligne d’ordre 1', 'TEST Ligne d’ordre 2', 'TEST Ligne d’ordre 3'], `${compte} : désignations dans l’ordre`);
         for (const l of fiche.lignes) {
-          assert.deepEqual(trie(Object.keys(l)), CLES_LIGNE, `${compte} : clés d’une ligne`);
+          assert.deepEqual(trie(Object.keys(l)), CLES_LIGNE_FICHE, `${compte} : clés d’une ligne (correctif du 05-12-2026 : quatre chiffres affichés)`);
           assert.ok(typeof l.quantite === 'number' && typeof l.prixUnitaireHt === 'number' && typeof l.tauxTva === 'number', `${compte} : nombres`);
         }
         assert.deepEqual([fiche.lignes[0].quantite, fiche.lignes[0].prixUnitaireHt, fiche.lignes[0].tauxTva], [1.25, 19.99, 20], `${compte} : valeurs posées`);
@@ -1032,9 +1058,11 @@ if (!TEST_DATABASE_URL) {
     // avec la modification des autres champs (200), ou lues après le motif. Les périodicités successives (3,
     // puis 12, 1 et 6) font différer chaque lecture écartée de la saisie au moins une fois (sous 12, la lecture « par
     // période » d'un prix annuel coïncide avec la saisie ; sous 1, celle d'un prix mensuel).
+    // Correctif du 05-12-2026 : contrat de maintenance, seul type où une ligne « par an » reste admise (et dont la périodicité
+    // change sans remise à indiquer).
     test('prix annuel et prix mensuel relus tels que saisis par la fiche, le journal et la clôture, avant et après chaque changement de périodicité ; une modification du contrat qui envoie des lignes est refusée (400) sans rien écrire', async () => {
       const client = await creerClient('prix annuel relu');
-      const contrat = await creerRecurrent(client.id);
+      const contrat = await creerRecurrent(client.id, { type: 'MAINTENANCE' });
       assert.equal(contrat.periodiciteFacturationMois, 3, 'contrat trimestriel au départ');
       const annuelle = await nouvelleLigne(contrat.id, { quantite: '2,125', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5' });
       const mensuelle = await nouvelleLigne(contrat.id, { quantite: '3', prixUnitaireHt: '45,50', periodePrix: 'MOIS', tauxTva: '20' });
@@ -1170,9 +1198,11 @@ if (!TEST_DATABASE_URL) {
     // désignation ou unité non rognée, vide ou trop longue, copie du catalogue à moitié, date avec une heure, fin avant la
     // veille du début), qui laisserait une écriture hors de l'API contourner les règles ; une contrainte trop stricte qui
     // refuserait une ligne valide (prix nul, TVA à 0 %, 5,5 %, 10 % ou 20 %, fin la veille du début, 500 caractères accentués).
+    // Correctif du 05-12-2026 : contrat de maintenance, pour que la ligne « par an » valide ne soit pas refusée par le
+    // déclencheur (une ligne d'abonnement n'a qu'un prix par mois, éprouvé par contrats-recurrents-remises.test.mjs).
     test('base : chaque CHECK de ContratRecurrentLigne refuse sa valeur interdite, sous son nom (ordre, nature, base du prix, TVA, quantité, prix, désignation, unité, catalogue, dates), et admet les lignes valides ; colonnes bornées (débordement)', async () => {
       const client = await creerClient('SQL');
-      const contrat = await creerRecurrent(client.id);
+      const contrat = await creerRecurrent(client.id, { type: 'MAINTENANCE' });
       const cas = [
         ['ContratRecurrentLigne_ordre_check', { ordre: -1 }],
         ['ContratRecurrentLigne_nature_check', { nature: 'MAIN_OEUVRE' }], ['ContratRecurrentLigne_nature_check', { nature: 'prestation' }],
