@@ -1039,7 +1039,7 @@ Cette exigence est critique pour les invariants d'Iris : numérotation continue 
     - les statuts « Refusée » et « Rejetée », qui justifient l'annulation (S3 §2.4 et §2.5) ;
     - l'accord formel de changement de PA, 3 ans après la fin de ses effets (EX-49).
   - L'API AFNOR distingue l'original, la conversion et la vue lisible (S4).
-- **Suite du 06-12-2026** (note de suite ; l'énoncé ci-dessus reste la photographie du 19-11-2026 et n'est pas réécrit comme un fait vérifié).
+- **Suite du 11-12-2026** (note de suite ; l'énoncé ci-dessus reste la photographie du 19-11-2026 et n'est pas réécrit comme un fait vérifié).
   - La loi n° 2026-534 du 25-06-2026, art. 36, porte à **dix ans** la durée de l'art. L102 B, I, al. 1 du LPF pour les documents dont le délai de conservation expire après le 01-01-2027.
   - Elle a été relevée par l'`expert-comptable` (avis sur #811 : [commentaire 7456540586](https://github.com/OrizonLab/iris/pull/811#issuecomment-7456540586), puis [commentaire 7632947385](https://github.com/OrizonLab/iris/pull/811#issuecomment-7632947385)), et appliquée par #811 au journal des paramètres et des droits : les entrées qui tracent un référentiel de facturation y sont gardées dix ans.
   - **Le texte officiel reste à relire par une personne** : Légifrance oppose un défi anti-robot, non contourné, et le BOFiP dit encore six ans. Cette note ne revérifie ni les « 10 ans au titre comptable » ni le reste de l'énoncé.
