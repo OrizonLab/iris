@@ -4,14 +4,21 @@ import {
   sommeMontants,
 } from '../../commun/montants';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
+import { libellePays } from '../clients/pays';
 
 // --- Facturation française native ---
 export const factureInclude = { client: { select: { id: true, raisonSociale: true } }, factureOrigine: { select: { id: true, numero: true } }, avoirs: { select: { id: true, numero: true, type: true, statut: true, estAvoirAnnulation: true, ventilationTva: { select: { tauxTva: true, totalHt: true } }, lignes: { select: { tauxTva: true, totalHt: true } } }, orderBy: { createdAt: 'asc' as const } }, mentionsLegalesVersion: { select: { id: true, version: true, mentions: true, cgv: true, penalites: true, escompte: true, publieeLe: true } }, lignes: { orderBy: { ordre: 'asc' as const } }, ventilationTva: { orderBy: { tauxTva: 'asc' as const } } };
 
 // L'adresse du client est sélectionnée depuis son site de facturation, puis figée à l'émission.
 export const SITE_FACTURATION_ORDRE = [{ estSiteFacturation: 'desc' as const }, { principal: 'desc' as const }, { estSiegeSocial: 'desc' as const }, { nom: 'asc' as const }, { id: 'asc' as const }];
-export function formaterAdresseFacturation(site: { adresse: string; complementAdresse: string | null; codePostal: string; ville: string; pays: string }) {
-  return [site.adresse, site.complementAdresse, `${site.codePostal} ${site.ville}`.trim(), site.pays && site.pays !== 'France' ? site.pays : null].filter(Boolean).join('\n');
+// Adresse imprimée d'un site (lot FE-2a-1) : la dernière ligne est le libellé français de son code pays, sauf pour la France,
+// toujours omise (point tranché confirmé par Nelson le 06-12-2026), et pour un code hors liste, que la contrainte et l'API
+// écartent. Le texte est celui d'avant le lot, qui lisait le libellé enregistré, dérivé du même code depuis FE-1c : les copies
+// figées (Facture.clientAdresse, DevisSignature.clientAdresse) ne changent pas pour les mêmes données.
+const CODE_PAYS_FRANCE = 'FR';
+export function formaterAdresseFacturation(site: { adresse: string; complementAdresse: string | null; codePostal: string; ville: string; codePays: string }) {
+  const pays = site.codePays === CODE_PAYS_FRANCE ? null : libellePays(site.codePays);
+  return [site.adresse, site.complementAdresse, `${site.codePostal} ${site.ville}`.trim(), pays].filter(Boolean).join('\n');
 }
 
 export function formatMontantFacture(valeur: unknown) {

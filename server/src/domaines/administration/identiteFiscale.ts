@@ -1,5 +1,6 @@
 import { dateIsoStricte } from '../../commun/dates';
 import { LIBELLES_MOYEN_REGLEMENT, MOYENS_REGLEMENT } from '../reglements/metier';
+import { REFUS_CODE_PAYS, libellePays } from '../clients/pays';
 
 // --- Identité fiscale de la société (lot FE-1a, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md) ---
 // Contrôles de saisie de PUT /api/company pour les données de la fiche : SIREN, SIRET et TVA intracommunautaire
@@ -8,6 +9,12 @@ import { LIBELLES_MOYEN_REGLEMENT, MOYENS_REGLEMENT } from '../reglements/metier
 // (FE-4), et « Prêt à facturer » les signale sans bloquer (factures/controlesIdentiteFiscale.ts). Contrôles livrés selon la
 // fiche, à la lettre (question Q4 sans réponse) : ni clé de Luhn, ni clé de TVA française, ni contrôle de l'IBAN et du BIC,
 // ni cohérence entre la TVA et le SIREN. Le régime de TVA attend sa liste de valeurs (question Q2) : il n'est pas lu.
+
+// Code pays de la société (lot FE-2a-1, BT-40 ; réponses Q2 A et Q13 A de Nelson du 06-12-2026) : code ISO 3166-1 alpha-2 de
+// la liste des sites (../clients/pays), seule source du pays de la société. Un code hors liste est refusé avec le message des
+// sites (REFUS_CODE_PAYS) ; un corps qui porte encore la clé `pays`, quelle que soit sa valeur, est refusé (choix par défaut
+// 2 du cadrage FE-2, à confirmer) : ignoré en silence, un libellé envoyé laisserait croire qu'il a été enregistré.
+export const REFUS_PAYS_SOCIETE = 'Le champ pays n’existe plus : le pays de la société se choisit par son code (codePays).';
 
 // Refus de saisie de la société, rendu en 400 avec son message par PUT /api/company ; toute autre erreur y répond 500.
 export class SaisieSocieteInvalide extends Error {}
@@ -113,6 +120,19 @@ export function lireOptionDebits(valeur: unknown): boolean | null {
   return refuser(REFUS_OPTION_DEBITS);
 }
 
+// Code pays de la société : une valeur de la liste, telle quelle, sans normalisation (ni majuscules, ni retrait des espaces) ;
+// toute autre valeur, `null` et le texte vide compris, est refusée : le code pays est obligatoire (NOT NULL en base).
+export function lireCodePaysSociete(valeur: unknown): string {
+  return typeof valeur === 'string' && libellePays(valeur) !== undefined ? valeur : refuser(REFUS_CODE_PAYS);
+}
+
+// Filet de la contrainte de la base (CompanySettings_codePays_check), si une écriture passait le contrôle de l'API : la route
+// répond alors le message fixe de la saisie (REFUS_CODE_PAYS), jamais le texte de l'erreur ; toute autre erreur reste un 500
+// sans détail (#414).
+export function violeContrainteCodePaysSociete(message: string): boolean {
+  return message.includes('CompanySettings_codePays_check');
+}
+
 // IBAN et BIC : texte normalisé (espaces retirés, majuscules), sans contrôle de format (question Q4 sans réponse).
 export function lireCoordonneeBancaire(valeur: unknown, champ: 'iban' | 'bic'): string | null {
   const texte = texteFacultatif(valeur, champ);
@@ -125,6 +145,7 @@ export function lireCoordonneeBancaire(valeur: unknown, champ: 'iban' | 'bic'): 
 export function identiteFiscalePayload(body: Record<string, unknown>): Record<string, string | boolean | null> {
   const data: Record<string, string | boolean | null> = {};
   if (body.siren !== undefined) data.siren = lireSirenSociete(body.siren);
+  if (body.codePays !== undefined) data.codePays = lireCodePaysSociete(body.codePays);
   if (body.categorieEntreprise !== undefined) data.categorieEntreprise = valeurDeListe(body.categorieEntreprise, CATEGORIES_ENTREPRISE, REFUS_CATEGORIE_ENTREPRISE);
   if (body.dateObligation !== undefined) data.dateObligation = lireDateObligation(body.dateObligation);
   if (body.optionDebits !== undefined) data.optionDebits = lireOptionDebits(body.optionDebits);

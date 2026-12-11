@@ -415,7 +415,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.
         const identiteEmetteurId = await figerIdentiteEmetteur(tx);
         // Lot 6a-2 bis : identité minimale du client (raison sociale, adresse de facturation et SIREN,
-        // ou nom complet et adresse pour un particulier « pas de SIRET »), relue dans la transaction.
+        // ou nom complet et adresse pour un client de type « Particulier »), relue dans la transaction.
         // Le site retenu est celui dont l'adresse est copiée sur la facture.
         const { siteFacturation } = await exigerIdentiteClient(tx, facture.clientId, 'd’émettre une facture');
         const ecritures = await ecrituresPourPiece(tx, facture);

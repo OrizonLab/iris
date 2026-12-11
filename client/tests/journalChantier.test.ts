@@ -117,9 +117,13 @@ const rendreJournalClient = (fuseau: string, props: { entrees: EntreeJournalClie
 const lignesDuJournal = (html: string) => [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
 
 // Lot FE-1c (contrat commun : « L'écran du journal de la fiche affiche les libellés français : action « Modification de l’identité
-// fiscale », champs et type en clair ») : une troisième action nommée.
-test('journal du client : « Désactivation », « Réactivation » et « Modification de l’identité fiscale », seules actions nommées, toute autre action lue « Écriture »', () => {
-  assert.deepEqual(LIBELLES_ACTION_CLIENT, { DESACTIVATION: 'Désactivation', REACTIVATION: 'Réactivation', MODIFICATION_IDENTITE_FISCALE: 'Modification de l’identité fiscale' });
+// fiscale », champs et type en clair ») : une troisième action nommée. Lot FE-2a-1, #801 (contrat de FE-2a-1, « Écrans » :
+// « libellé Pays de facturation changé pour CHANGEMENT_PAYS_FACTURATION », choix par défaut, à confirmer) : une quatrième.
+test('journal du client : « Désactivation », « Réactivation », « Modification de l’identité fiscale » et « Pays de facturation changé », seules actions nommées, toute autre action lue « Écriture »', () => {
+  assert.deepEqual(LIBELLES_ACTION_CLIENT, {
+    DESACTIVATION: 'Désactivation', REACTIVATION: 'Réactivation', MODIFICATION_IDENTITE_FISCALE: 'Modification de l’identité fiscale',
+    CHANGEMENT_PAYS_FACTURATION: 'Pays de facturation changé',
+  });
   const html = rendreJournalClient('Europe/Paris', { erreur: false, entrees: [{ id: 'e1', action: 'MODIFICATION', auteurNom: 'Alice Martin', createdAt: '2026-03-10T09:00:00.000Z' }] });
   assert.deepEqual(lignesDuJournal(html), ['Écriture · 10-03-2026 10:00 · Alice Martin']);
 });
@@ -160,6 +164,30 @@ test('journal du client : une modification de l’identité fiscale détaille ch
   ]);
   assert.match(html, /10-03-2026 10:00 · Chloé Durand/);
   for (const code of ['B2B_FRANCE', 'ENTITE_PUBLIQUE', '>FR<', '>BE<', 'codePays', 'typeClient']) assert.ok(!html.includes(code), `aucun code brut : ${code}`);
+});
+
+// Lot FE-2a-1, #801 (contrat de FE-2a-1, « Écrans ») : un changement du pays du site de facturation se lit « Pays de facturation
+// changé », puis « Site de facturation : « <nom avant> » (<pays avant>) → « <nom après> » (<pays après>) », le pays en clair, le
+// site nommé par les sites de la fiche ; un site absent de la fiche, son pays seul. Écarte : l'action lue « Écriture » ; le
+// détail de FE-1c (« Pays du site … ») appliqué à cette action ; un code brut ; un siteId affiché ; un détail ajouté à une
+// autre action.
+test('journal du client : un changement du pays du site de facturation se lit « Pays de facturation changé » et nomme les sites retenus avant et après, le pays en clair', () => {
+  const entrees: EntreeJournalClient[] = [
+    { id: 'e3', action: 'CHANGEMENT_PAYS_FACTURATION', auteurNom: 'Chloé Durand', createdAt: '2026-12-06T09:00:00.000Z', avant: { siteId: 's1', codePays: 'FR' }, apres: { siteId: 's2', codePays: 'DE' } },
+    { id: 'e2', action: 'CHANGEMENT_PAYS_FACTURATION', auteurNom: 'Bruno Lefèvre', createdAt: '2026-12-05T09:00:00.000Z', avant: { siteId: 's1', codePays: 'FR' }, apres: { siteId: 'disparu', codePays: 'BE' } },
+    { id: 'e1', action: 'REACTIVATION', auteurNom: 'Alice Martin', createdAt: '2026-12-04T09:00:00.000Z', avant: { siteId: 's1', codePays: 'FR' }, apres: { siteId: 's2', codePays: 'DE' } },
+  ];
+  const html = rendreJournalClient('Europe/Paris', { erreur: false, entrees, sites: [{ id: 's1', nom: 'Paris' }, { id: 's2', nom: 'Berlin' }] });
+  const lignes = [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => [...m[1].matchAll(/<span[^>]*>(.*?)<\/span>/g)].map((s) => s[1]));
+  assert.deepEqual(lignes, [
+    ['Pays de facturation changé', 'Site de facturation : « Paris » (France) → « Berlin » (Allemagne)'],
+    ['Pays de facturation changé', 'Site de facturation : « Paris » (France) → Belgique'],
+    ['Réactivation'],
+  ]);
+  assert.match(html, /06-12-2026 10:00 · Chloé Durand/);
+  // Texte affiché, balises retirées : ni code pays, ni identifiant de site, ni nom de champ ou d'action.
+  const texte = html.replace(/<[^>]+>/g, ' ');
+  for (const brut of [/\bFR\b/, /\bDE\b/, /\bBE\b/, /disparu/, /\bs[12]\b/, /codePays|siteId/, /CHANGEMENT_PAYS_FACTURATION/]) assert.doesNotMatch(texte, brut);
 });
 
 // Lot FE-1c : le texte vide nomme aussi les modifications de l'identité fiscale.

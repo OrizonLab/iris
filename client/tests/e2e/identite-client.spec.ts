@@ -21,7 +21,7 @@ const ACTION = 'Modification de l’identité fiscale';
 
 type ClientLu = {
   raisonSociale: string; typeClient: string; siren: string | null; siret: string | null; tvaIntra: string | null;
-  adresseFacturationElectronique: string | null; sites: Array<{ id: string; nom: string; codePays: string; pays: string | null }>;
+  adresseFacturationElectronique: string | null; sites: Array<{ id: string; nom: string; codePays: string } & Record<string, unknown>>;
 } & Record<string, unknown>;
 
 const sansDefilementHorizontal = async (page: Page) => {
@@ -265,7 +265,12 @@ test('nouveau client : le type se choisit dès la création ; « Particulier » 
   await expect(liste.getByText(/ASSOCIATION|PARTICULIER/)).toHaveCount(0);
 });
 
-test('site : le pays se choisit dans la liste, « France » présélectionnée ; l’écran envoie le code pays seul, jamais le pays ; la fiche affiche le pays en clair, à 375 px', async ({ allerSurPageAdmin, creerClient, request, session }) => {
+// Lot FE-2a-1 (contrat de FE-2a-1, #801 : « Session : si changement → une entrée au journal des clients [...] action
+// CHANGEMENT_PAYS_FACTURATION » ; « Écrans », « Journal des clients ») : les deux sites, sans drapeau ni site principal, se
+// rangent par leur nom ; « Siège de Bruxelles » passe devant « Siège de Paris » et devient le site de facturation retenu : son
+// ajout change le pays du site de facturation (FR → BE) et s'inscrit au journal, en français. La création du premier site,
+// elle, n'est pas un changement (aucun site avant).
+test('site : le pays se choisit dans la liste, « France » présélectionnée ; l’écran envoie le code pays seul, jamais le pays ; la fiche affiche le pays en clair ; un site belge qui devient le site de facturation s’inscrit au journal « Pays de facturation changé », à 375 px', async ({ allerSurPageAdmin, creerClient, request, session, apiAdmin }) => {
   const client = await creerClient('site pays', false);
   const page = await allerSurPageAdmin(`/clients/${client.id}`);
   await page.setViewportSize({ width: 375, height: 800 });
@@ -305,7 +310,11 @@ test('site : le pays se choisit dans la liste, « France » présélectionnée ;
   // Le formulaire revient à « France » après l'ajout.
   await expect(pays).toHaveValue('FR');
 
-  // « Belgique » choisie : le code BE part seul ; le serveur en dérive le libellé.
+  // Premier site : aucun changement du pays du site de facturation, le journal reste vide.
+  const journal = page.getByRole('region', { name: 'Journal', exact: true });
+  await expect(journal.getByRole('listitem')).toHaveCount(0);
+
+  // « Belgique » choisie : le code BE part seul ; la fiche en affiche le libellé (lot FE-2a-1 : aucun libellé enregistré).
   const envoye2 = await ajouter({ nom: 'Siège de Bruxelles', adresse: '12 rue Principale', codePostal: '1000', ville: 'Bruxelles', pays: 'Belgique' });
   expect(envoye2).toMatchObject({ codePays: 'BE' });
   expect(envoye2).not.toHaveProperty('pays');
@@ -313,13 +322,31 @@ test('site : le pays se choisit dans la liste, « France » présélectionnée ;
   await sansDefilementHorizontal(page);
 
   const relu = await lireClient(request, session.token, client.id);
-  expect(relu.sites.map((s) => [s.nom, s.codePays, s.pays]).sort()).toEqual([
-    ['Siège de Bruxelles', 'BE', 'Belgique'],
-    ['Siège de Paris', 'FR', 'France'],
+  expect(relu.sites.map((s) => [s.nom, s.codePays]).sort()).toEqual([
+    ['Siège de Bruxelles', 'BE'],
+    ['Siège de Paris', 'FR'],
   ]);
-  // La création d'un site n'est pas journalisée (contrat, « Journal »).
-  expect(await (await request.get(`${api}/clients/${client.id}/journal-saisies`, { headers: auth(session.token) })).json()).toEqual([]);
+  // Lot FE-2a-1 : aucune réponse ne porte plus `pays` (contrat de FE-2a-1, « Réponses qui perdent pays »).
+  for (const site of relu.sites) expect(site).not.toHaveProperty('pays');
+  const paris = relu.sites.find((s) => s.nom === 'Siège de Paris')!;
+  const bruxelles = relu.sites.find((s) => s.nom === 'Siège de Bruxelles')!;
+  // Une seule entrée, celle du changement du pays du site de facturation retenu, au nom de l'auteur : la création du premier
+  // site n'est pas journalisée.
+  const entrees = await (await request.get(`${api}/clients/${client.id}/journal-saisies`, { headers: auth(session.token) })).json() as Array<{ action: string; auteurNom: string; createdAt: string; avant: unknown; apres: unknown }>;
+  const nomAuteur = (session.user as { name: string }).name;
+  expect(entrees.map((e) => [e.action, e.auteurNom, e.avant, e.apres])).toEqual([
+    ['CHANGEMENT_PAYS_FACTURATION', nomAuteur, { siteId: paris.id, codePays: 'FR' }, { siteId: bruxelles.id, codePays: 'BE' }],
+  ]);
+  // À l'écran, relu avec la fiche : l'action en français, la date JJ-MM-AAAA et l'heure au fuseau de la société, l'auteur, puis
+  // les sites retenus avant et après, nommés, le pays en clair.
+  const { fuseauHoraire } = await (await apiAdmin.get('/company')).json() as { fuseauHoraire?: string | null };
+  const ligne = journal.getByRole('listitem');
+  await expect(ligne).toHaveCount(1);
+  await expect(ligne).toContainText(`Pays de facturation changé · ${horodatage(fuseauHoraire || 'Europe/Paris', entrees[0].createdAt)} · ${nomAuteur}`);
+  await expect(ligne.getByText('Site de facturation : « Siège de Paris » (France) → « Siège de Bruxelles » (Belgique)', { exact: true })).toBeVisible();
+  await sansDefilementHorizontal(page);
   await expect(page.getByText(/^(BE|FR)$/)).toHaveCount(0);
+  await expect(journal).not.toContainText(/CHANGEMENT_PAYS_FACTURATION|\(BE\)|\(FR\)/);
 });
 
 test('signature : refusée à l’écran pour un client sans adresse de facturation, sans rien enregistrer, puis acceptée après ajout d’un site, « France » présélectionnée, à 375 px', async ({ allerSurPageAdmin, creerClient, request, session }) => {

@@ -1,5 +1,5 @@
 // --- Codes pays ISO 3166-1 alpha-2 des sites d'un client (lot FE-1c, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md :
-// « code pays ISO 3166-1 des sites ») ---
+// « code pays ISO 3166-1 des sites ») et, depuis le lot FE-2a-1, de la société (BT-40) ---
 //
 // Source des codes : artefacts de validation de la norme EN 16931, dépôt ConnectingEurope/eInvoicing-EN16931, étiquette
 // `validation-1.3.17` (commit d0dea7300c2ad60d50af4a4f31e122fdbf7c0ed3), règle BR-CL-14 (« Country codes in an invoice MUST
@@ -14,8 +14,10 @@
 // ils sont refusés, alors que `Intl.DisplayNames` les nommerait.
 //
 // Libellés français : tirés une fois de `new Intl.DisplayNames('fr', { type: 'region' })`, puis figés ici, sous Node 22.23.4,
-// ICU 78.3, CLDR 48.0 (`process.versions`). Ils ne suivent donc pas la version de Node qui exécute Iris. Le libellé est celui
-// que le serveur enregistre dans `ClientSite.pays`, dérivé du code jusqu'à FE-2, qui retirera cette colonne.
+// ICU 78.3, CLDR 48.0 (`process.versions`). Ils ne suivent donc pas la version de Node qui exécute Iris. Depuis le lot FE-2a-1
+// (réponse Q13 A de Nelson du 06-12-2026), le code est la seule source du pays, en base comme dans l'API : aucun libellé n'est
+// enregistré. Le libellé est celui qu'impriment l'adresse d'un site (factures/metier.ts) et l'identité de la société, copiée
+// dans `IdentiteEmetteur.pays` (documents/identite.ts).
 //
 // Copie côté écran : client/src/lib/pays.ts (le build du client ne lit que son dossier), comparée à celle-ci par un test.
 
@@ -274,6 +276,11 @@ export const PAYS_ISO_3166 = [
 // Code pays d'un site créé sans code : la France, valeur actuelle (« France ») reprise par la fiche (« code pays d'un site :
 // `FR` par défaut »).
 export const CODE_PAYS_PAR_DEFAUT = 'FR';
+
+// Refus d'un code absent de la liste, commun aux sites (lot FE-1c, clients/metier.ts, qui le réexporte) et à la société (lot
+// FE-2a-1, administration/identiteFiscale.ts). Défini ici, module sans import, pour que les deux domaines le lisent sans
+// dépendre l'un de l'autre.
+export const REFUS_CODE_PAYS = 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).';
 
 const LIBELLES_PAYS: ReadonlyMap<string, string> = new Map(PAYS_ISO_3166);
 

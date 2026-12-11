@@ -54,6 +54,10 @@ const COLONNES_AVANT = [
   'siteWeb', 'logoUrl', 'logoDocumentId', 'couleurPrimaire', 'couleurSecondaire', 'prefixeFacture', 'prefixeAvoir', 'piedFacture',
   'fuseauHoraire', 'createdAt', 'updatedAt',
 ];
+// Lot FE-2a-1 (migration 20261206090000_pays_codes ; réponses Q2 A et Q13 A de Nelson du 06-12-2026) : la société reçoit
+// `codePays` et perd `pays`. La base de ce fichier est migrée jusqu'au bout : ses colonnes sont celles d'avant FE-1a, ainsi
+// changées, plus les neuf de FE-1a. pays-codes.test.mjs éprouve ce changement.
+const COLONNES_AVANT_FE2A1 = [...COLONNES_AVANT.filter((colonne) => colonne !== 'pays'), 'codePays'];
 // Colonnes de IdentiteEmetteur à 94b049f : la copie des champs nouveaux sur la pièce relève de FE-2 (cadrage, « Hors périmètre » :
 // « Copie sur IdentiteEmetteur et sur la facture : FE-2 »).
 const COLONNES_IDENTITE_EMETTEUR = [
@@ -369,14 +373,15 @@ if (!TEST_DATABASE_URL) {
 
     // Cadrage : « une migration ; colonnes nouvelles de CompanySettings, facultatives, sans valeur par défaut », et Q2 sans
     // réponse : « FE-1 se livre sans ce seul champ ». Écarte un `regimeTva` livré avant la réponse, une colonne de code pays
-    // (Q5, hors FE-1a), une valeur par défaut inventée (fiche, ligne 451 : « aucune valeur par défaut ») et une colonne retirée.
-    test('la migration du lot ajoute à la société les neuf colonnes de la fiche, facultatives et sans valeur par défaut, sans régime de TVA ni code pays', async () => {
+    // parmi celles du lot (Q5, hors FE-1a : elle vient du lot FE-2a-1, qui retire `pays`), une valeur par défaut inventée
+    // (fiche, ligne 451 : « aucune valeur par défaut ») et une colonne retirée.
+    test('la migration du lot ajoute à la société les neuf colonnes de la fiche, facultatives et sans valeur par défaut, sans régime de TVA ; le code pays vient du lot FE-2a-1', async () => {
       const [migration] = await prisma.$queryRaw`SELECT "migration_name", "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = ${MIGRATION}`;
       assert.ok(migration, `migration ${MIGRATION} appliquée`);
       assert.ok(migration.finished_at && !migration.rolled_back_at, `migration ${MIGRATION} terminée`);
       const colonnes = await prisma.$queryRaw`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'CompanySettings' ORDER BY column_name`;
       const parNom = Object.fromEntries(colonnes.map((c) => [c.column_name, c]));
-      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT, ...Object.keys(COLONNES_NOUVELLES)].sort(), 'colonnes de CompanySettings : celles d’avant et les neuf du lot, rien d’autre');
+      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT_FE2A1, ...Object.keys(COLONNES_NOUVELLES)].sort(), 'colonnes de CompanySettings : celles d’avant (pays remplacé par codePays au lot FE-2a-1) et les neuf du lot, rien d’autre');
       for (const [nom, type] of Object.entries(COLONNES_NOUVELLES)) {
         assert.deepEqual([parNom[nom].data_type, parNom[nom].is_nullable, parNom[nom].column_default], [type, 'YES', null], `colonne ${nom}`);
       }
@@ -392,11 +397,12 @@ if (!TEST_DATABASE_URL) {
       await remettre();
       // Les deux seules contraintes CHECK de la société posées par le lot (aucune avant lui) : ni le SIRET, ni l'IBAN, ni le BIC,
       // ni le moyen de paiement, ni les adresses de réception n'en ont. Le lot FE-1b (migration 20261205210000_prefixes_numerotation)
-      // en ajoute trois sur les préfixes de facture et d'avoir, éprouvées par prefixes-numerotation.test.mjs.
+      // en ajoute trois sur les préfixes de facture et d'avoir, éprouvées par prefixes-numerotation.test.mjs ; le lot FE-2a-1
+      // (migration 20261206090000_pays_codes) une sur le code pays, éprouvée par pays-codes.test.mjs.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND contype = 'c' ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, [
-        'CompanySettings_categorieEntreprise_check', 'CompanySettings_prefixeAvoir_check', 'CompanySettings_prefixeFacture_check',
-        'CompanySettings_prefixes_differents_check', 'CompanySettings_siren_check',
+        'CompanySettings_categorieEntreprise_check', 'CompanySettings_codePays_check', 'CompanySettings_prefixeAvoir_check',
+        'CompanySettings_prefixeFacture_check', 'CompanySettings_prefixes_differents_check', 'CompanySettings_siren_check',
       ]);
       const contrainteSiren = { conname: 'CompanySettings_siren_check' };
       const contrainteCategorie = { conname: 'CompanySettings_categorieEntreprise_check' };

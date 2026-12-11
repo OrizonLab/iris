@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  LIBELLES_CHAMPS_IDENTITE_CLIENT, SAISIE_IDENTITE_CLIENT_VIDE, TYPES_CLIENT, TYPE_CLIENT_PAR_DEFAUT, changementsIdentiteClient,
+  LIBELLES_CHAMPS_IDENTITE_CLIENT, SAISIE_IDENTITE_CLIENT_VIDE, TYPES_CLIENT, TYPE_CLIENT_PAR_DEFAUT, changementPaysFacturation, changementsIdentiteClient,
   changerTypeClient, corpsIdentiteClient, estParticulier, libelleNomClient, libelleTypeClient, saisieIdentiteClient,
   type IdentiteClientSaisie,
 } from '../src/lib/identiteClient.ts';
@@ -195,4 +195,28 @@ test('menu des pays : tous les pays de la liste, une fois chacun, triés à la f
   // Un tri par point de code mettrait les initiales accentuées (É, Î) après « Zimbabwe ».
   assert.equal(libelles.at(-1), 'Zimbabwe');
   assert.equal(libelles[0], 'Afghanistan');
+});
+
+// Lot FE-2a-1, #801 (contrat de FE-2a-1, « Écrans », « Journal des clients ») : `changementPaysFacturation(avant, apres, sites)`
+// rend la ligne de détail d'une entrée CHANGEMENT_PAYS_FACTURATION, `avant` et `apres` étant `{ siteId, codePays }` des sites
+// retenus. Exemple du contrat : « Site de facturation : « Paris » (France) → « Berlin » (Allemagne) » ; « Site introuvable dans
+// la fiche : le pays seul, sans guillemets ni nom (Site de facturation : France → Allemagne si aucun des deux n'est connu ;
+// « Paris » (France) → Allemagne si seul le premier l'est) ». Le pays en clair par libellePays (« Pays inconnu » hors liste).
+// Écarte : le code brut ; un siteId affiché à la place du nom ; un nom cherché ailleurs que par siteId (le premier site de la
+// liste) ; un site introuvable nommé « — » ou « undefined » ; les deux côtés inversés.
+test('journal de la fiche : le changement du pays du site de facturation se lit « Site de facturation : « nom » (pays) → « nom » (pays) », le pays seul pour un site absent de la fiche', () => {
+  const sites = [{ id: 's0', nom: 'Lyon' }, { id: 's1', nom: 'Paris' }, { id: 's2', nom: 'Berlin' }];
+  const paris = { siteId: 's1', codePays: 'FR' };
+  const berlin = { siteId: 's2', codePays: 'DE' };
+  assert.equal(changementPaysFacturation(paris, berlin, sites), 'Site de facturation : « Paris » (France) → « Berlin » (Allemagne)');
+  assert.equal(changementPaysFacturation(berlin, paris, sites), 'Site de facturation : « Berlin » (Allemagne) → « Paris » (France)');
+  // Aucun des deux sites dans la fiche (sites retirés, ou liste non transmise).
+  assert.equal(changementPaysFacturation(paris, berlin, []), 'Site de facturation : France → Allemagne');
+  assert.equal(changementPaysFacturation(paris, berlin), 'Site de facturation : France → Allemagne');
+  // Seul le premier, puis seul le second.
+  assert.equal(changementPaysFacturation(paris, { siteId: 'inconnu', codePays: 'DE' }, sites), 'Site de facturation : « Paris » (France) → Allemagne');
+  assert.equal(changementPaysFacturation({ siteId: 'inconnu', codePays: 'FR' }, berlin, sites), 'Site de facturation : France → « Berlin » (Allemagne)');
+  // Libellés de la liste, accents et apostrophe compris ; un code hors liste, « Pays inconnu », jamais le code.
+  assert.equal(changementPaysFacturation({ siteId: 's0', codePays: 'CI' }, { siteId: 's2', codePays: 'RE' }, sites), 'Site de facturation : « Lyon » (Côte d’Ivoire) → « Berlin » (La Réunion)');
+  assert.equal(changementPaysFacturation({ siteId: 's0', codePays: 'ZZ' }, { siteId: 'x', codePays: 'BE' }, sites), 'Site de facturation : « Lyon » (Pays inconnu) → Belgique');
 });

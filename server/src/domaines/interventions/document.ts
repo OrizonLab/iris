@@ -32,7 +32,7 @@ export const STATUT_INTERVENTION: Record<string, string> = { A_PLANIFIER: 'à pl
 export const INTERVENTION_IMPRIMEE = {
   reference: true, titre: true, description: true, statut: true, dateDemande: true,
   client: { select: { raisonSociale: true } },
-  site: { select: { nom: true, adresse: true, complementAdresse: true, codePostal: true, ville: true, pays: true } },
+  site: { select: { nom: true, adresse: true, complementAdresse: true, codePostal: true, ville: true, codePays: true } },
   // Le contact par son seul nom, sans téléphone ni courriel (choix le plus restrictif).
   contact: { select: { prenom: true, nom: true } },
   affectations: { select: { intervenant: { select: { nom: true } } } },

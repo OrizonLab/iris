@@ -272,7 +272,7 @@ if (!TEST_DATABASE_URL) {
 
     const SOCIETE = {
       raisonSociale: 'TEST Émetteur Microsoft 365', nomCommercial: '', siret: '61616161600061', tvaIntra: '',
-      adresse: '6 rue de l’Envoi Graph', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 06 61',
+      adresse: '6 rue de l’Envoi Graph', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 06 61',
       email: 'emetteur-6b1b@iris.test', siteWeb: '', piedFacture: 'TEST Pied 6b1b', fuseauHoraire: 'Europe/Paris',
     };
     const SOCIETE_CHANGEE = { raisonSociale: 'TEST Société changée après l’émission 6b1b', siret: '72727272700072', adresse: '72 avenue Changée', piedFacture: 'TEST Pied changé 6b1b' };

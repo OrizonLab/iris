@@ -59,7 +59,7 @@ GET /api/factures/export-comptable.csv requireAuth#a7a161b93d66 > requireAdmin#7
 POST /api/mentions-legales/:version/publier requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1b5902ebb285
 POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#80030fa61cd1
 GET /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#dcdb04c92920
-POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#d82618c9ff29
+POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#6d4728d33859
 POST /api/factures/:id/regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#7c4c1669baf6
 POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#b226d9514048
 POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#60ff71819f91
@@ -206,10 +206,10 @@ POST /api/clients/:clientId/contacts requireAuth#a7a161b93d66 > requireGestionCl
 POST /api/v1/clients/:clientId/contacts <anonymous>{scope="clients:write"}#4aeb6d464b38 > creerContact#070a421966bd
 PUT /api/clients/:clientId/contacts/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierContact#f09d0d8e78a6
 PUT /api/v1/clients/:clientId/contacts/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierContact#f09d0d8e78a6
-POST /api/clients/:clientId/sites requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > creerSite#001d9cf44729
-POST /api/v1/clients/:clientId/sites <anonymous>{scope="clients:write"}#4aeb6d464b38 > creerSite#001d9cf44729
-PUT /api/clients/:clientId/sites/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierSite#cafc5259832f
-PUT /api/v1/clients/:clientId/sites/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierSite#cafc5259832f
+POST /api/clients/:clientId/sites requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > creerSite#605c28f5ac8e
+POST /api/v1/clients/:clientId/sites <anonymous>{scope="clients:write"}#4aeb6d464b38 > creerSite#605c28f5ac8e
+PUT /api/clients/:clientId/sites/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierSite#a7651d4c2d4e
+PUT /api/v1/clients/:clientId/sites/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierSite#a7651d4c2d4e
 GET /api/clients/:clientId/equipements requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > listerEquipementsClient#b0102c9f5eb5
 GET /api/v1/clients/:clientId/equipements <anonymous>{scope="equipements:read"}#4aeb6d464b38 > listerEquipementsClient#b0102c9f5eb5
 POST /api/clients/:clientId/equipements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > creerEquipementClient#d4c7652c1f59
@@ -239,7 +239,7 @@ PATCH /api/devis/:id requireAuth#a7a161b93d66 > <anonymous>{permission="devis:wr
 PATCH /api/v1/devis/:id <anonymous>{scope="devis:write"}#4aeb6d464b38 > modifierDevis#3fcc368c37d0
 POST /api/devis/:id/revisions requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > creerRevision#6b18718f7e37
 POST /api/v1/devis/:id/revisions <anonymous>{scope="devis:write"}#4aeb6d464b38 > creerRevision#6b18718f7e37
-POST /api/devis/:id/signature requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > signerDevis#65032f164f11
+POST /api/devis/:id/signature requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > signerDevis#ead6508e3909
 GET /api/devis/:id/document.pdf requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > imprimerDevis#1a5d3834cffa
 GET /api/devis/:id/envois requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > lireEnvoisDevis#6c5946c461d1
 POST /api/devis/:id/envois requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > envoyerDevis#08cbf1915d21
@@ -252,7 +252,7 @@ POST /api/devis/:id/acompte requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab
 POST /api/devis/:id/annulation requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#4177370b8648
 POST /api/devis/:id/duplication requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#97c982ef0011
 GET /api/company requireAuth#a7a161b93d66 > <anonymous>#980cb4285e0b
-PUT /api/company requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#9444dc9321f9
+PUT /api/company requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#4de6a20616a4
 GET /api/company/logo requireAuth#a7a161b93d66 > <anonymous>#8234217eaf1c
 PUT /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#ff41154d07ab
 DELETE /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#a0ed659f0e66
