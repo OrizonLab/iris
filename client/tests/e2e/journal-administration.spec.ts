@@ -12,6 +12,13 @@ function jetonPour(userId: string) {
   return `${corps}.${createHmac('sha256', 'secret-e2e-uniquement').update(corps).digest('base64url')}`;
 }
 
+// NC-2 : textes de l'en-tête (l. 159) et de l'avertissement du réglage (l. 240), au mot près (contrat, section 2). Durée des
+// types protégés : dix ans (avis de l'expert-comptable du 06-12-2026 sur la PR #811 : LPF art. L102 B, I, al. 1, rédaction issue
+// de l'art. 36 de la loi n° 2026-534 du 25-06-2026 ; réponse de Nelson « QC3 : A », option « gardées au moins six ans »), écrite
+// par l'écran d'après conservationReferentielsAns. Lecture écartée : six ans, l'ancienne durée.
+const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} (obligation fiscale).`;
+const reduction = (duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+
 // Lot (a), décision de Nelson du 13-10-2026 : Administration > Journal indique qui a changé quoi,
 // avant et après, filtrable et exportable en CSV ; un simple administrateur n'y voit pas
 // l'historique des clés d'intégration, réservé au super administrateur (14-10-2026).
@@ -24,6 +31,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
   const adminHeaders = { Authorization: `Bearer ${jetonPour(admin.id)}` };
   const avant = await (await request.get(`${api}/parametres`, { headers })).json() as { joursSansSaisie: number | null };
   const jours = avant.joursSansSaisie === 17 ? 18 : 17;
+  const lecture = await (await request.get(`${api}/journal-administration`, { headers })).json() as { conservationJours: number };
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé journal ${suffixe}`, scopes: ['clients:read'] } });
   expect(cle.ok(), await cle.text()).toBeTruthy();
   const { key } = await cle.json() as { key: { id: string } };
@@ -52,8 +60,11 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
     await expect(page.getByText(`Clé journal ${suffixe}`)).toHaveCount(0);
     const filtres = page.getByRole('form', { name: 'Filtres du journal' });
     await expect(filtres.getByLabel(/^Type/).locator('option', { hasText: 'Clés d’intégration' })).toHaveCount(0);
-    // Pas de réglage de la conservation pour un simple administrateur.
+    // Pas de réglage de la conservation pour un simple administrateur ; NC-2 : il lit la règle des dix ans, avec la durée réglée.
     await expect(page.getByRole('form', { name: 'Conservation du journal' })).toHaveCount(0);
+    await expect(page.getByText(conservees(lecture.conservationJours))).toBeVisible();
+    await expect(page.getByText(reduction())).toHaveCount(0);
+    await expect(page.getByText(/conservées six ans/)).toHaveCount(0);
 
     // Filtre par auteur et par type. Les champs se désignent par le début de leur libellé : une fois un auteur choisi,
     // getByLabel lit aussi le texte des options du <select> enveloppé par le <label> (constaté avec Playwright 1.63), et
@@ -94,7 +105,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
   }
 });
 
-test('le super administrateur voit l’historique des clés d’intégration et règle la conservation', async ({ allerSurPageAdmin, request, session }) => {
+test('le super administrateur voit l’historique des clés d’intégration et règle la conservation des entrées autres que celles des référentiels de facturation, gardées dix ans (NC-2)', async ({ allerSurPageAdmin, request, session }) => {
   const headers = { Authorization: `Bearer ${session.token}` };
   const suffixe = Date.now();
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé super ${suffixe}`, scopes: ['clients:read'] } });
@@ -108,12 +119,47 @@ test('le super administrateur voit l’historique des clés d’intégration et 
     await expect(ligne).toContainText('Création');
     await expect(ligne).toContainText('scopes : clients:read');
     const conservation = page.getByRole('form', { name: 'Conservation du journal' });
-    await conservation.getByLabel(/Durée de conservation/).fill('60');
+    // NC-2 (issue #809 ; réponse de Nelson « QC3 : A » du 06-12-2026 ; cadrage v2, critère 5, libellés des l. 159, 235 et 240,
+    // choix par défaut, à confirmer) : le réglage ne vaut plus que pour les autres entrées, et l'avertissement le dit.
+    await expect(conservation.getByText('Durée de conservation des autres entrées (jours, 90 au plus)', { exact: true })).toBeVisible();
+    await expect(conservation.getByText(reduction(), { exact: true })).toBeVisible();
+    await expect(page.getByText('Réduire la durée supprime aussitôt les entrées plus anciennes.')).toHaveCount(0);
+    await conservation.getByLabel(/^Durée de conservation des autres entrées \(jours, 90 au plus\)/).fill('60');
     await conservation.getByRole('button', { name: 'Enregistrer la durée' }).click();
     await expect(page.getByRole('status')).toHaveText('Durée de conservation : 60 jours.');
-    await expect(page.getByText('Les entrées sont conservées 60 jours.')).toBeVisible();
+    await expect(page.getByText(conservees(60))).toBeVisible();
+    // L'ancienne phrase, sans l'exception des référentiels de facturation, a disparu, comme toute mention de six ans.
+    await expect(page.getByText('Les entrées sont conservées 60 jours.')).toHaveCount(0);
+    await expect(page.getByText(/conservées six ans/)).toHaveCount(0);
   } finally {
     await request.put(`${api}/journal-administration/conservation`, { headers, data: { jours: 90 } });
     await request.post(`${api}/admin/api-keys/${key.id}/revoke`, { headers });
   }
+});
+
+// NC-2, durée des types protégés : l'écran l'écrit d'après conservationReferentielsAns, sans la fixer lui-même (retrait du repli
+// « ?? 6 » ; avertissement écrit par texteReductionConservation). La réponse de GET /api/journal-administration est relue du
+// serveur puis rendue au navigateur avec une durée de sept ans, que le serveur ne rend pas (il rend dix ans) : l'en-tête et
+// l'avertissement doivent dire « sept ans ». Lectures écartées : « dix ans » écrit en dur dans l'en-tête ou dans
+// l'avertissement (code de l'écran ou de lib/conservationJournal.ts) ; six ans, l'ancienne durée, en repli.
+test('l’en-tête et l’avertissement du réglage écrivent la durée des référentiels de facturation que rend l’API, et non une durée écrite en dur (NC-2)', async ({ allerSurPageAdmin, page }) => {
+  // Réponses du serveur, avant leur modification : durée réglée et durée des types protégés.
+  const lectures: { jours: number; ans: number }[] = [];
+  await page.route((url) => url.pathname === '/api/journal-administration', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const reponse = await route.fetch();
+    const corps = await reponse.json() as { conservationJours: number; conservationReferentielsAns: number };
+    lectures.push({ jours: corps.conservationJours, ans: corps.conservationReferentielsAns });
+    await route.fulfill({ response: reponse, json: { ...corps, conservationReferentielsAns: 7 } });
+  });
+  const vue = await allerSurPageAdmin('/admin');
+  await vue.getByRole('button', { name: 'Journal', exact: true }).click();
+  await expect.poll(() => lectures.length, { message: 'journal lu par l’écran' }).toBeGreaterThan(0);
+  // Témoin : le serveur rend bien dix ans, que la réponse modifiée remplace.
+  expect(lectures.map((l) => l.ans)).toEqual(lectures.map(() => 10));
+  const { jours } = lectures[lectures.length - 1];
+  const conservation = vue.getByRole('form', { name: 'Conservation du journal' });
+  await expect(vue.getByText(conservees(jours, 'sept ans'))).toBeVisible();
+  await expect(conservation.getByText(reduction('sept ans'), { exact: true })).toBeVisible();
+  await expect(vue.getByText(/conservées (dix|six) ans/)).toHaveCount(0);
 });

@@ -1151,7 +1151,7 @@ AD | GET /api/interventions/journee | — | défaut | éléments .aFaire[].rappo
 AD | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 AD | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 AD | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-AD | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, entrees, page, parPage, total
+AD | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, conservationReferentielsAns, entrees, page, parPage, total, typesReferentielsFacturation
 AD | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 AD | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 AD | GET /api/journal-administration | — | défaut | clés .entrees[].apres | actif?, adresse?, categorie?, codePays?, codePostal?, couleurPrimaire?, description?, email?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, logoDocuments?, mainOeuvre?, nom?, piedFacture?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, raisonSociale?, reference?, responsableHierarchique?, siret?, tauxTva?, telephone?, unite?, ville?
@@ -2287,7 +2287,7 @@ AD-COM | GET /api/interventions/journee | — | défaut | éléments .aFaire[].r
 AD-COM | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 AD-COM | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 AD-COM | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-AD-COM | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, entrees, page, parPage, total
+AD-COM | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, conservationReferentielsAns, entrees, page, parPage, total, typesReferentielsFacturation
 AD-COM | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 AD-COM | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 AD-COM | GET /api/journal-administration | — | défaut | clés .entrees[].apres | actif?, adresse?, categorie?, codePays?, codePostal?, couleurPrimaire?, description?, email?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, logoDocuments?, mainOeuvre?, nom?, piedFacture?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, raisonSociale?, reference?, responsableHierarchique?, siret?, tauxTva?, telephone?, unite?, ville?
@@ -5469,7 +5469,7 @@ DIR | GET /api/interventions/journee | — | défaut | éléments .aFaire[].rapp
 DIR | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 DIR | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 DIR | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-DIR | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, entrees, page, parPage, total
+DIR | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, conservationReferentielsAns, entrees, page, parPage, total, typesReferentielsFacturation
 DIR | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 DIR | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 DIR | GET /api/journal-administration | — | défaut | clés .entrees[].apres | actif?, adresse?, categorie?, codePays?, codePostal?, couleurPrimaire?, description?, email?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, logoDocuments?, mainOeuvre?, nom?, piedFacture?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, raisonSociale?, reference?, responsableHierarchique?, siret?, tauxTva?, telephone?, unite?, ville?
@@ -6898,7 +6898,7 @@ SA | GET /api/interventions/journee | — | défaut | éléments .aFaire[].rappo
 SA | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 SA | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 SA | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-SA | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, entrees, page, parPage, total
+SA | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationJours, conservationReferentielsAns, entrees, page, parPage, total, typesReferentielsFacturation
 SA | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 SA | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 SA | GET /api/journal-administration | — | défaut | clés .entrees[].apres | accesFinance?, actif?, adresse?, categorie?, codePays?, codePostal?, couleurPrimaire?, description?, email?, estCommercial?, expireLe?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, logoDocuments?, mainOeuvre?, nom?, permissions?, piedFacture?, prefixe?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, raisonSociale?, reference?, responsableHierarchique?, role?, scopes?, siret?, tauxTva?, telephone?, unite?, ville?
