@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useState } from 'react';
 import { Building2, Search, Save, Palette } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useSociete } from '../companyTimezoneContext';
@@ -7,6 +7,7 @@ import IdentiteFiscaleSociete from '../components/IdentiteFiscaleSociete';
 import {
   avecCoordonneesBancaires, corpsIdentiteFiscale, saisieIdentiteFiscale, type IdentiteFiscaleLue, type SaisieIdentiteFiscale,
 } from '../lib/identiteFiscale';
+import { CODE_PAYS_PAR_DEFAUT, PAYS_PAR_LIBELLE, libellePays } from '../lib/pays';
 
 /**
  * Identité de la société exploitant cette instance Iris.
@@ -17,10 +18,12 @@ import {
  * écriture réservée au super administrateur. L'identité fiscale (lot FE-1a) a sa section,
  * IdentiteFiscaleSociete, enregistrée avec le reste de la fiche. Les préfixes de numérotation
  * (lot FE-1b) sont bornés à 20 caractères ; le serveur contrôle le reste et l'écran affiche son refus.
+ * Le pays (lot FE-2a-1) se choisit dans la liste des pays, la France présélectionnée ; l'écran envoie
+ * son code seul (codePays) et n'affiche jamais le code, même en lecture seule.
  */
 type SocieteBase = {
   raisonSociale: string | null; nomCommercial: string | null; siret: string | null; tvaIntra: string | null;
-  adresse: string | null; codePostal: string | null; ville: string | null; pays: string | null;
+  adresse: string | null; codePostal: string | null; ville: string | null; codePays: string;
   telephone: string | null; email: string | null; siteWeb: string | null; logoUrl: string | null; logoDocumentId: string | null;
   couleurPrimaire: string | null; couleurSecondaire: string | null;
   prefixeFacture: string | null; prefixeAvoir: string | null; piedFacture: string | null;
@@ -32,7 +35,9 @@ type ResultatRegistre = {
   adresse: string | null; codePostal: string | null; ville: string | null; etatAdministratif: string | null;
 };
 
-const CHAMPS_TEXTE: Array<{ cle: keyof SocieteBase; libelle: string; type?: string; placeholder?: string }> = [
+type ChampTexte = Exclude<keyof SocieteBase, 'codePays'>;
+// Le champ « Pays », une liste, s'affiche après la ville (ChampPays).
+const CHAMPS_TEXTE: Array<{ cle: ChampTexte; libelle: string; type?: string; placeholder?: string }> = [
   { cle: 'raisonSociale', libelle: 'Raison sociale' },
   { cle: 'nomCommercial', libelle: 'Nom commercial' },
   { cle: 'siret', libelle: 'SIRET' },
@@ -40,7 +45,6 @@ const CHAMPS_TEXTE: Array<{ cle: keyof SocieteBase; libelle: string; type?: stri
   { cle: 'adresse', libelle: 'Adresse' },
   { cle: 'codePostal', libelle: 'Code postal' },
   { cle: 'ville', libelle: 'Ville' },
-  { cle: 'pays', libelle: 'Pays' },
   { cle: 'telephone', libelle: 'Téléphone', type: 'tel' },
   { cle: 'email', libelle: 'E-mail', type: 'email' },
   { cle: 'siteWeb', libelle: 'Site web', placeholder: 'https://' },
@@ -55,6 +59,26 @@ const CHAMPS_PREFIXES: Array<{ cle: 'prefixeFacture' | 'prefixeAvoir'; libelle: 
   { cle: 'prefixeAvoir', libelle: 'Préfixe d’avoir', placeholder: 'A' },
 ];
 const AIDE_PREFIXES = 'Lettres, chiffres et tirets ; 20 caractères au plus ; facture et avoir différents ; inchangeable dans l’année après le premier numéro.';
+
+// Pays de la société (lot FE-2a-1) : liste des pays par leur libellé français, comme le formulaire d'un site ; en lecture
+// seule, le libellé du pays. Un code absent de la liste (écrit hors de l'écran) se lit « Pays inconnu », sans code brut.
+function ChampPays({ codePays, modifiable, onChange }: { codePays: string; modifiable: boolean; onChange: (code: string) => void }) {
+  const id = useId();
+  const connu = PAYS_PAR_LIBELLE.some((pays) => pays.code === codePays);
+  return (
+    <div className="form-group min-w-0">
+      <label className="form-label" htmlFor={id}>Pays</label>
+      {modifiable ? (
+        <select id={id} value={codePays} onChange={(e) => onChange(e.target.value)} className="form-input bg-white min-w-0">
+          {!connu && <option value={codePays} disabled>{libellePays(codePays)}</option>}
+          {PAYS_PAR_LIBELLE.map((pays) => <option key={pays.code} value={pays.code}>{pays.libelle}</option>)}
+        </select>
+      ) : (
+        <input id={id} type="text" value={libellePays(codePays)} disabled className="form-input" />
+      )}
+    </div>
+  );
+}
 
 const Societe = ({ modifiable }: { modifiable: boolean }) => {
   // Le menu affiche le nom de la société : il est relu après chaque enregistrement.
@@ -78,6 +102,8 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
 
   const majChamp = (cle: keyof SocieteBase, valeur: string) =>
     setSociete((s) => (s ? { ...s, [cle]: valeur } : s));
+  // Code pays affiché et envoyé : celui de la société, la France à défaut.
+  const codePays = societe?.codePays || CODE_PAYS_PAR_DEFAUT;
 
   // Recherche au registre national des entreprises (API publique, appelée par le backend).
   // Elle ne fait que PRÉREMPLIR le formulaire : rien n'est enregistré sans validation.
@@ -113,9 +139,11 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
     setErreur(''); setMessage(''); setEnCours(true);
     try {
       // Le serveur refuse `null` sur ses champs texte d'avant FE-1a : on envoie des chaînes, qu'il
-      // reconvertit en null quand elles sont vides. L'identité fiscale a son propre corps.
+      // reconvertit en null quand elles sont vides. L'identité fiscale a son propre corps. Le pays part
+      // par son code seul : le serveur refuse la clé `pays`, retirée (lot FE-2a-1).
       const corps: Record<string, string | boolean | null> = corpsIdentiteFiscale(fiscal, avecCoordonneesBancaires(societe));
       for (const { cle } of [...CHAMPS_TEXTE, ...CHAMPS_PREFIXES]) corps[cle] = societe[cle] ?? '';
+      corps.codePays = codePays;
       corps.piedFacture = societe.piedFacture ?? '';
       corps.couleurPrimaire = societe.couleurPrimaire || '#1e3a8a';
       corps.couleurSecondaire = societe.couleurSecondaire || '#f59e0b';
@@ -196,17 +224,20 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
         </p>
         <div className="grid md:grid-cols-2 gap-4">
           {CHAMPS_TEXTE.map(({ cle, libelle, type, placeholder }) => (
-            <div className="form-group" key={cle}>
-              <label className="form-label">{libelle}</label>
-              <input
-                type={type || 'text'}
-                value={societe[cle] ?? ''}
-                placeholder={placeholder}
-                disabled={!modifiable}
-                onChange={(e) => majChamp(cle, e.target.value)}
-                className="form-input"
-              />
-            </div>
+            <Fragment key={cle}>
+              <div className="form-group">
+                <label className="form-label">{libelle}</label>
+                <input
+                  type={type || 'text'}
+                  value={societe[cle] ?? ''}
+                  placeholder={placeholder}
+                  disabled={!modifiable}
+                  onChange={(e) => majChamp(cle, e.target.value)}
+                  className="form-input"
+                />
+              </div>
+              {cle === 'ville' && <ChampPays codePays={codePays} modifiable={modifiable} onChange={(code) => majChamp('codePays', code)} />}
+            </Fragment>
           ))}
         </div>
 

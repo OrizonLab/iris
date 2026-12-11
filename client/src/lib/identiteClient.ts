@@ -102,3 +102,19 @@ export function changementsIdentiteClient(avant: unknown, apres: unknown, sites:
       return `${libelle} : ${valeurJournal(champ, a[champ])} → ${valeurJournal(champ, b[champ])}`;
     });
 }
+
+// ---------------------------------------------------------------------------
+// Journal de la fiche : changement du pays du site de facturation (lot FE-2a-1, #801), action CHANGEMENT_PAYS_FACTURATION.
+// `avant` et `apres` portent `{ siteId, codePays }` du site de facturation retenu avant et après l'écriture. La ligne se lit
+// « Site de facturation : « Paris » (France) → « Berlin » (Allemagne) », le pays en clair ; un site absent des sites de la
+// fiche ne se nomme pas : son pays seul, sans guillemets (« Site de facturation : France → Allemagne »).
+// ---------------------------------------------------------------------------
+function sitePaysJournal(valeur: Record<string, unknown>, sites: ReadonlyArray<{ id: string; nom: string }>): string {
+  const pays = typeof valeur.codePays === 'string' && valeur.codePays ? libellePays(valeur.codePays) : '—';
+  const site = typeof valeur.siteId === 'string' ? sites.find((s) => s.id === valeur.siteId) : undefined;
+  return site ? `« ${site.nom} » (${pays})` : pays;
+}
+
+export function changementPaysFacturation(avant: unknown, apres: unknown, sites: ReadonlyArray<{ id: string; nom: string }> = []): string {
+  return `Site de facturation : ${sitePaysJournal(objet(avant), sites)} → ${sitePaysJournal(objet(apres), sites)}`;
+}

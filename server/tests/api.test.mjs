@@ -17031,9 +17031,11 @@ if (!TEST_DATABASE_URL) {
     let clientId = '';
     const admin = () => ({ Authorization: `Bearer ${session}` });
     const entete = (utilisateur) => ({ Authorization: `Bearer ${jwt.sign({ id: utilisateur.id }, process.env.JWT_SECRET)}` });
+    // Lot FE-2a-1 (réponse Q13 A de Nelson du 06-12-2026) : le pays de la société se choisit par son code ; la copie figée garde
+    // le libellé, « France » pour FR.
     const IDENTITE_A = {
       raisonSociale: 'TEST Émetteur A', nomCommercial: 'TEST Enseigne A', siret: '11111111100011', tvaIntra: 'FR11111111111',
-      adresse: '1 rue de la Copie', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 00 01',
+      adresse: '1 rue de la Copie', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 00 01',
       email: 'contact-a@iris.test', siteWeb: 'https://a.iris.test', piedFacture: 'TEST Pied de page A', couleurPrimaire: '#0f766e',
     };
     const IDENTITE_B = { ...IDENTITE_A, raisonSociale: 'TEST Émetteur B', siret: '22222222200022', adresse: '2 avenue Nouvelle', piedFacture: 'TEST Pied de page B', couleurPrimaire: '#7c2d12' };
@@ -17190,7 +17192,7 @@ if (!TEST_DATABASE_URL) {
       const copie = await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: facture.identiteEmetteurId } });
       assert.deepEqual(
         { raisonSociale: copie.raisonSociale, nomCommercial: copie.nomCommercial, siret: copie.siret, tvaIntra: copie.tvaIntra, adresse: copie.adresse, codePostal: copie.codePostal, ville: copie.ville, pays: copie.pays, telephone: copie.telephone, email: copie.email, siteWeb: copie.siteWeb, piedDocument: copie.piedDocument, couleurPrimaire: copie.couleurPrimaire, logoId: copie.logoId },
-        { ...Object.fromEntries(Object.entries(IDENTITE_A).filter(([cle]) => cle !== 'piedFacture')), piedDocument: IDENTITE_A.piedFacture, logoId: null },
+        { ...Object.fromEntries(Object.entries(IDENTITE_A).filter(([cle]) => !['piedFacture', 'codePays'].includes(cle))), pays: 'France', piedDocument: IDENTITE_A.piedFacture, logoId: null },
       );
       const journal = await prisma.journalFacture.findFirstOrThrow({ where: { factureId: facture.id, action: 'EMISSION' } });
       assert.match(journal.detail, new RegExp(`identité de l’émetteur ${facture.identiteEmetteurId}`));
@@ -17595,9 +17597,10 @@ if (!TEST_DATABASE_URL) {
     let session = '';
     const admin = () => ({ Authorization: `Bearer ${session}` });
     const entete = (utilisateur) => ({ Authorization: `Bearer ${jwt.sign({ id: utilisateur.id }, process.env.JWT_SECRET)}` });
+    // Lot FE-2a-1 : le pays de la société se choisit par son code (la copie figée garde « France » pour FR).
     const SOCIETE_A = {
       raisonSociale: 'TEST Émetteur devis A', nomCommercial: '', siret: '33333333300033', tvaIntra: 'FR33333333333',
-      adresse: '3 rue du Devis', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 00 03',
+      adresse: '3 rue du Devis', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 00 03',
       email: 'devis-a@iris.test', siteWeb: '', piedFacture: 'TEST Pied devis A', couleurPrimaire: '#0f766e',
     };
     const SOCIETE_B = { ...SOCIETE_A, raisonSociale: 'TEST Émetteur devis B', nomCommercial: 'TEST Enseigne devis B', siret: '44444444400044', adresse: '4 avenue Changée', piedFacture: 'TEST Pied devis B', couleurPrimaire: '#7c2d12' };
@@ -18406,7 +18409,8 @@ if (!TEST_DATABASE_URL) {
     // marqué facturation, avec son complément d'adresse et son pays.
     test('client : sans site marqué facturation, le site principal, complément et pays compris', async () => {
       const client = await creerClient(`TEST Client site principal ${Date.now()}`, false);
-      // Lot FE-1c : le pays d'un site se choisit par son code ; le serveur en dérive le libellé « Belgique ».
+      // Lot FE-1c : le pays d'un site se choisit par son code ; depuis le lot FE-2a-1, l'adresse imprimée en tire le libellé
+      // « Belgique » (aucun libellé enregistré).
       const site = await request(app).post(`/api/clients/${client.id}/sites`).set(admin()).send({ nom: 'TEST Siège', adresse: '12 rue Principale', complementAdresse: 'Bâtiment B', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE', principal: true });
       assert.equal(site.status, 201, JSON.stringify(site.body));
       const devis = await creerDevis(client.id, 'TEST Devis site principal');
@@ -18702,10 +18706,11 @@ if (!TEST_DATABASE_URL) {
       const devis = await creerDevis(client.id, 'TEST Devis empreinte identité');
       assert.equal((await signer(devis.id)).status, 201);
       const { identiteEmetteur } = await prisma.devisSignature.findUniqueOrThrow({ where: { devisId: devis.id }, include: { identiteEmetteur: true } });
-      // Ordre des clés du lot 6a-1 (#300) : le changer ferait créer une seconde copie d'une identité déjà figée.
+      // Ordre des clés du lot 6a-1 (#300) : le changer ferait créer une seconde copie d'une identité déjà figée. Lot FE-2a-1 : la
+      // copie porte le libellé du code pays, « France » pour FR, d'où la même empreinte qu'avant le lot (contrat de FE-2a-1).
       const copie = {
         raisonSociale: SOCIETE_A.raisonSociale, nomCommercial: null, siret: SOCIETE_A.siret, tvaIntra: SOCIETE_A.tvaIntra,
-        adresse: SOCIETE_A.adresse, codePostal: SOCIETE_A.codePostal, ville: SOCIETE_A.ville, pays: SOCIETE_A.pays,
+        adresse: SOCIETE_A.adresse, codePostal: SOCIETE_A.codePostal, ville: SOCIETE_A.ville, pays: 'France',
         telephone: SOCIETE_A.telephone, email: SOCIETE_A.email, siteWeb: null, piedDocument: SOCIETE_A.piedFacture,
         couleurPrimaire: SOCIETE_A.couleurPrimaire, logoId: null,
       };

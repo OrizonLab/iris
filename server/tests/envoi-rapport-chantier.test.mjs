@@ -139,7 +139,7 @@ if (!TEST_DATABASE_URL) {
     // dans l'objet et le texte, passés au crible des motifs interdits).
     const SOCIETE = {
       raisonSociale: 'TEST Émetteur envoi du rapport', nomCommercial: '', siret: '66666666600066', tvaIntra: '',
-      adresse: '6 rue du Rapport envoyé', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 00 06',
+      adresse: '6 rue du Rapport envoyé', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 00 06',
       email: 'emetteur-6a4e@iris.test', siteWeb: '', piedFacture: 'TEST Pied 6a4e', fuseauHoraire: 'Europe/Paris',
     };
 

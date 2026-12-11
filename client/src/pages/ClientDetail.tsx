@@ -27,7 +27,7 @@ type ChantierHistorique = { id: string; nom: string; adresse?: string | null; st
 const STATUTS_CHANTIER: Record<string, string> = { EN_COURS: 'En cours', TERMINE: 'Terminé' };
 const emptyContact = { prenom: '', nom: '', fonction: '', email: '', telephone: '', principal: false, estDecisionnaire: false, estSignataire: false };
 // Formulaire d'un site : le pays se choisit dans la liste, la France présélectionnée ; l'écran envoie le code seul (codePays),
-// jamais le libellé, que le serveur dérive (lot FE-1c).
+// jamais le libellé, que le serveur refuse depuis le lot FE-2a-1 (clé `pays`).
 const emptySite = { nom: '', adresse: '', complementAdresse: '', codePostal: '', ville: '', codePays: CODE_PAYS_PAR_DEFAUT, estSiegeSocial: false, estSiteFacturation: false, estSiteIntervention: true };
 
 export default function ClientDetail() {

@@ -106,7 +106,8 @@ test('les champs de la société se lisent sous leur libellé français au journ
     ['SIREN', 'Catégorie d’entreprise', 'Date d’obligation d’émission électronique', 'Option pour les débits', 'Adresse de réception des statuts (BT-34)', 'Adresse de réception des factures', 'IBAN', 'BIC', 'Moyen de paiement attendu'],
   );
   // Chaque champ que PUT /api/company peut journaliser a un libellé, distinct de sa clé.
-  const champsSociete = ['raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone', 'email', 'siteWeb', 'logoUrl',
+  // Lot FE-2a-1 : la société journalise `codePays` au lieu de `pays` (retiré).
+  const champsSociete = ['raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'codePays', 'telephone', 'email', 'siteWeb', 'logoUrl',
     'prefixeFacture', 'prefixeAvoir', 'piedFacture', 'couleurPrimaire', 'couleurSecondaire', 'fuseauHoraire'];
   for (const champ of champsSociete) assert.ok(CHAMPS_JOURNAL[champ] && CHAMPS_JOURNAL[champ] !== champ, champ);
   assert.equal(CHAMPS_JOURNAL.siret, 'SIRET');
@@ -125,4 +126,23 @@ test('au journal, la catégorie et le moyen de paiement se lisent par leur libel
   assert.equal(lisible(null, 'siren'), '—');
   // Hors de son champ, un code reste tel quel.
   assert.equal(lisible('PME', 'nom'), 'PME');
+});
+
+// Lot FE-2a-1 (contrat de FE-2a-1, « Écrans », « Journal d'administration ») : « CHAMPS_JOURNAL.codePays = 'Pays' ; lisible passe
+// par libellePays et affiche « Pays inconnu » hors liste ; un changement FR → BE se lit « Pays : France → Belgique ». Le libellé
+// de pays reste (entrées anciennes) ». Écarte : le code brut au journal (FR, BE) ; un code hors liste affiché tel quel ; la clé
+// `pays` des entrées écrites avant le lot devenue illisible ; un libellé de pays appliqué hors du champ codePays.
+test('au journal, le code pays de la société se lit « Pays » et par le libellé de son pays, « Pays inconnu » hors liste ; le libellé des entrées d’avant le lot reste (FE-2a-1)', () => {
+  assert.equal(CHAMPS_JOURNAL.codePays, 'Pays');
+  assert.equal(CHAMPS_JOURNAL.pays, 'Pays', 'entrées écrites avant le lot');
+  assert.deepEqual([lisible('FR', 'codePays'), lisible('BE', 'codePays'), lisible('CI', 'codePays'), lisible('RE', 'codePays')], ['France', 'Belgique', 'Côte d’Ivoire', 'La Réunion']);
+  for (const code of ['ZZ', 'fr', 'FRA', 'EU']) assert.equal(lisible(code, 'codePays'), 'Pays inconnu', code);
+  // Une valeur vide reste « — », comme toute valeur vide du journal.
+  assert.deepEqual([lisible(null, 'codePays'), lisible('', 'codePays')], ['—', '—']);
+  // Ancienne entrée : le libellé en texte, tel quel ; hors du champ, un code reste tel quel.
+  assert.equal(lisible('Belgique', 'pays'), 'Belgique');
+  assert.equal(lisible('BE', 'pays'), 'BE');
+  assert.equal(lisible('BE', 'nom'), 'BE');
+  // « Pays : France → Belgique » : libellé du champ, valeur avant, valeur après.
+  assert.equal(`${CHAMPS_JOURNAL.codePays} : ${lisible('FR', 'codePays')} → ${lisible('BE', 'codePays')}`, 'Pays : France → Belgique');
 });

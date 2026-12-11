@@ -1,8 +1,9 @@
-// Codes pays ISO 3166-1 alpha-2 des sites d'un client (lot FE-1c) : COPIE de server/src/domaines/clients/pays.ts, qui cite la
-// source (artefacts EN 16931, étiquette `validation-1.3.17`, règle BR-CL-14, sans `1A` ni `XI`) et la version des libellés
-// (Intl.DisplayNames 'fr', Node 22.23.4, ICU 78.3, CLDR 48.0). Le build du client ne lit que son dossier : la liste y est
-// recopiée, et un test unitaire vérifie que les deux copies sont identiques. Le serveur reste seul juge : il refuse un code
-// absent de sa liste et dérive le libellé enregistré. Module sans import de api.ts, testable sous tsx --test.
+// Codes pays ISO 3166-1 alpha-2 des sites d'un client (lot FE-1c) et de la société (lot FE-2a-1) : COPIE de
+// server/src/domaines/clients/pays.ts, qui cite la source (artefacts EN 16931, étiquette `validation-1.3.17`, règle BR-CL-14,
+// sans `1A` ni `XI`) et la version des libellés (Intl.DisplayNames 'fr', Node 22.23.4, ICU 78.3, CLDR 48.0). Le build du
+// client ne lit que son dossier : la liste y est recopiée, et un test unitaire vérifie que les deux copies sont identiques.
+// Le serveur reste seul juge : il refuse un code absent de sa liste. Depuis FE-2a-1, l'API ne rend que le code (codePays) :
+// l'écran en tire le libellé. Module sans import de api.ts, testable sous tsx --test.
 
 export const PAYS_ISO_3166 = [
   ['AD', 'Andorre'],
@@ -256,7 +257,7 @@ export const PAYS_ISO_3166 = [
   ['ZW', 'Zimbabwe'],
 ] as const satisfies ReadonlyArray<readonly [string, string]>;
 
-// Code présélectionné dans le formulaire d'un site : la France, comme la valeur par défaut du serveur.
+// Code présélectionné dans le formulaire d'un site et sur l'écran Société : la France, comme la valeur par défaut du serveur.
 export const CODE_PAYS_PAR_DEFAUT = 'FR';
 
 const LIBELLES_PAYS: ReadonlyMap<string, string> = new Map(PAYS_ISO_3166);
@@ -268,7 +269,7 @@ export function libellePays(code: string | null | undefined): string {
   return LIBELLES_PAYS.get(code) ?? 'Pays inconnu';
 }
 
-// Menu déroulant du formulaire d'un site : les pays par ordre alphabétique de leur libellé français.
+// Menu déroulant du formulaire d'un site et de l'écran Société : les pays par ordre alphabétique de leur libellé français.
 const COLLATION_FRANCAISE = new Intl.Collator('fr', { sensitivity: 'base' });
 export const PAYS_PAR_LIBELLE: ReadonlyArray<{ code: string; libelle: string }> = PAYS_ISO_3166
   .map(([code, libelle]) => ({ code, libelle }))

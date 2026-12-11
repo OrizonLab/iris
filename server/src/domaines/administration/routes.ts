@@ -10,7 +10,8 @@ import { changementsJournal, journaliserAdministration, verrouillerReglage } fro
 import { getParametres, getReglesRemuneration } from '../parametres/metier';
 import { MODES_ENVOI } from '../documents/envoiMicrosoft365';
 import { companySettingsPayload, getCompanySettings } from './metier';
-import { SaisieSocieteInvalide, societeLisible, verifierSiretSirenSociete } from './identiteFiscale';
+import { SaisieSocieteInvalide, societeLisible, verifierSiretSirenSociete, violeContrainteCodePaysSociete } from './identiteFiscale';
+import { REFUS_CODE_PAYS } from '../clients/pays';
 import { PrefixeInchangeable, verifierPrefixes } from './prefixesNumerotation';
 
 function publicApiKey(key: { id: string; nom: string; prefixe: string; scopes: string[]; actif: boolean; expireLe: Date | null; dernierUsageLe: Date | null; creeLe: Date; revoqueLe: Date | null }) {
@@ -136,9 +137,11 @@ export function enregistrerRoutesSociete(app: Express): void {
       // préfixes sous le verrou) et le refus du garde-fou des préfixes (PrefixeInchangeable, 409) rendent leur message ; toute
       // autre erreur répond un message générique, sans le détail interne de l'exception (#414). Une erreur de la base dont le
       // texte reprendrait un message de refus reste donc un 500. Un refus annule la transaction : rien n'est écrit, ni la
-      // société ni le journal.
+      // société ni le journal. Seule exception : la violation de la contrainte du code pays (lot FE-2a-1), reconnue à son
+      // nom, répond 400 avec le message fixe de la saisie (REFUS_CODE_PAYS), et non le texte de l'erreur.
       if (error instanceof SaisieSocieteInvalide) return res.status(400).json({ error: error.message });
       if (error instanceof PrefixeInchangeable) return res.status(409).json({ error: error.message });
+      if (error instanceof Error && violeContrainteCodePaysSociete(error.message)) return res.status(400).json({ error: REFUS_CODE_PAYS });
       res.status(500).json({ error: 'Modification des réglages de la société impossible.' });
     }
   });

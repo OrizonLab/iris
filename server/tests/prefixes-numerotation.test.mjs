@@ -65,9 +65,13 @@ const CONTRAINTES = {
 };
 // Contraintes CHECK de la société posées par FE-1a (migration 20261205170000_identite_fiscale_societe).
 const CONTRAINTES_FE1A = ['CompanySettings_categorieEntreprise_check', 'CompanySettings_siren_check'];
-// Colonnes de CompanySettings après FE-1a : FE-1b n'en ajoute ni n'en retire aucune.
+// Contrainte posée par le lot FE-2a-1 (migration 20261206090000_pays_codes, appliquée à la base de ce fichier, migrée jusqu'au
+// bout), éprouvée par pays-codes.test.mjs.
+const CONTRAINTES_FE2A1 = ['CompanySettings_codePays_check'];
+// Colonnes de CompanySettings après FE-1a : FE-1b n'en ajoute ni n'en retire aucune. Le lot FE-2a-1 (réponse Q13 A de Nelson du
+// 06-12-2026) y remplace `pays` par `codePays`.
 const COLONNES_SOCIETE = [
-  'id', 'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone', 'email',
+  'id', 'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'codePays', 'telephone', 'email',
   'siteWeb', 'logoUrl', 'logoDocumentId', 'couleurPrimaire', 'couleurSecondaire', 'prefixeFacture', 'prefixeAvoir', 'piedFacture',
   'fuseauHoraire', 'createdAt', 'updatedAt', 'siren', 'categorieEntreprise', 'dateObligation', 'optionDebits',
   'adresseReceptionStatuts', 'adresseReceptionFactures', 'iban', 'bic', 'moyenPaiementAttendu',
@@ -244,11 +248,13 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(tablesChangees(avant, await empreinte()), [], `${quoi} : rien ne doit être écrit`);
     };
     // Corps envoyé par l'écran Société (Societe.tsx : tous les champs, chaînes vides pour les textes non renseignés), relu de la
-    // société enregistrée : un renvoi sans changement.
+    // société enregistrée : un renvoi sans changement. Depuis le lot FE-2a-1, l'écran envoie le code pays seul (codePays), et
+    // plus de `pays`, que le serveur refuse.
     const corpsEcran = async () => {
       const s = await ok(lire());
       const corps = {};
-      for (const champ of ['raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone', 'email', 'siteWeb', 'prefixeFacture', 'prefixeAvoir', 'piedFacture']) corps[champ] = s[champ] ?? '';
+      for (const champ of ['raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'telephone', 'email', 'siteWeb', 'prefixeFacture', 'prefixeAvoir', 'piedFacture']) corps[champ] = s[champ] ?? '';
+      corps.codePays = s.codePays || 'FR';
       corps.couleurPrimaire = s.couleurPrimaire || '#1e3a8a';
       corps.couleurSecondaire = s.couleurSecondaire || '#f59e0b';
       Object.assign(corps, {
@@ -383,7 +389,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([colonne.is_nullable, colonne.column_default], ['YES', null], `colonne ${nom} facultative, sans valeur par défaut`);
       }
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND contype = 'c' ORDER BY conname`).map((c) => c.conname);
-      assert.deepEqual(contraintes, [...CONTRAINTES_FE1A, ...Object.values(CONTRAINTES)].sort());
+      assert.deepEqual(contraintes, [...CONTRAINTES_FE1A, ...CONTRAINTES_FE2A1, ...Object.values(CONTRAINTES)].sort());
       // Aucune contrainte nouvelle ailleurs : ni sur les factures, ni sur les séquences (l'unicité « numéro, année, SIREN », CO-02,
       // relève de FE-2 ; l'index global Facture_numero_key reste).
       for (const table of ['Facture', 'SequenceFacture', 'SequenceAvoir']) {

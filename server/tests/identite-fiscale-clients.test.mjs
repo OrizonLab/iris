@@ -23,6 +23,11 @@
 // refusé) ; 13 (changements journalisés, une clé ne les modifie pas) ; 15 (`B2B_FRANCE` pour un client créé sans type) ; 16
 // (champs nouveaux lus par clients:read) ; 17 (« Prêt à facturer » limité au SIREN selon la règle en vigueur et à l'adresse
 // BT-49 des clients « B2B France »). Sites existants : `codePays = 'FR'` et `pays = 'France'` (contrat, choix par défaut).
+// Lot FE-2a-1 (réponse Q13 A de Nelson du 06-12-2026 ; option posée : « les retirer. Le code pays devient la seule source, et
+// les documents impriment le nom du pays tiré de la liste. ») : la colonne `pays` d'un site est retirée et tout corps qui
+// porte `pays` est refusé (REFUS_PAYS_SITE) ; les tests du choix 12 qui portaient sur le libellé dérivé et ses deux refus sont
+// adaptés en conséquence (cadrage FE-2a v3, section « FE-2a-1 », « Tests à adapter ») ; le reste est prouvé par
+// pays-codes.test.mjs.
 //
 // Chaque refus est prouvé sans aucune écriture : statut, message exact du contrat, empreinte de toute la base (chaque table
 // du schéma public, contenu compris, hors la dernière utilisation d'une clé, ApiAccessKey.dernierUsageLe, que la porte
@@ -77,8 +82,8 @@ const MESSAGES = {
   adresseSansSiren: 'Une adresse électronique de facturation suppose le SIREN du client : renseignez d’abord le SIREN, ou videz l’adresse.',
   adresseSiren: 'L’adresse électronique de facturation du client s’écrit avec son SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément (SIREN_…).',
   codePays: 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).',
-  paysSeul: 'Le pays d’un site se choisit par son code (codePays) : le pays seul n’est plus accepté.',
-  paysIncoherent: 'Le pays ne correspond pas au code pays du site : envoyez le code pays seul.',
+  // Lot FE-2a-1 : REFUS_PAYS_SEUL et REFUS_PAYS_INCOHERENT supprimés, remplacés par REFUS_PAYS_SITE (contrat de FE-2a-1).
+  paysSite: 'Le champ pays n’existe plus : le pays d’un site se choisit par son code (codePays).',
   cle: 'Une clé d’intégration ne modifie pas l’identité fiscale d’un client (type, SIREN, SIRET, TVA, adresse électronique de facturation, code pays d’un site) : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session.',
   // Refus existants, que le lot ne change pas.
   gestion: 'Accès réservé à l’administration et à l’assistante technique.',
@@ -189,7 +194,7 @@ if (!TEST_DATABASE_URL) {
       return Object.fromEntries(CHAMPS_IDENTITE.map((champ) => [champ, ligne[champ]]));
     };
     const ligneSite = async (id) => {
-      const [ligne] = await prisma.$queryRaw`SELECT "id", "clientId", "nom", "codePays", "pays" FROM "ClientSite" WHERE "id" = ${id}`;
+      const [ligne] = await prisma.$queryRaw`SELECT "id", "clientId", "nom", "codePays" FROM "ClientSite" WHERE "id" = ${id}`;
       return ligne;
     };
     const journal = (clientId) => prisma.journalSaisieChantier.findMany({ where: { clientId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
@@ -244,11 +249,12 @@ if (!TEST_DATABASE_URL) {
         VALUES (${id}, ${raisonSociale ?? `TEST Client FE-1c ${suffixe()}`}, ${typeClient}, ${siren}, ${siret}, ${tvaIntra}, ${adresseFacturationElectronique}, ${actif}, now())`;
       return ligneClient(id);
     };
-    const insererSite = async (clientId, { codePays = 'FR', pays = 'France', ...autres } = {}) => {
+    // Sans colonne `pays` depuis le lot FE-2a-1.
+    const insererSite = async (clientId, { codePays = 'FR', ...autres } = {}) => {
       const id = randomUUID();
       const site = { ...SITE, ...autres };
-      await prisma.$executeRaw`INSERT INTO "ClientSite" ("id", "clientId", "nom", "adresse", "complementAdresse", "codePostal", "ville", "codePays", "pays", "estSiteFacturation", "updatedAt")
-        VALUES (${id}, ${clientId}, ${site.nom}, ${site.adresse}, ${site.complementAdresse ?? null}, ${site.codePostal}, ${site.ville}, ${codePays}, ${pays}, ${site.estSiteFacturation ?? false}, now())`;
+      await prisma.$executeRaw`INSERT INTO "ClientSite" ("id", "clientId", "nom", "adresse", "complementAdresse", "codePostal", "ville", "codePays", "estSiteFacturation", "updatedAt")
+        VALUES (${id}, ${clientId}, ${site.nom}, ${site.adresse}, ${site.complementAdresse ?? null}, ${site.codePostal}, ${site.ville}, ${codePays}, ${site.estSiteFacturation ?? false}, now())`;
       return ligneSite(id);
     };
     const creerCle = async (scopes) => {
@@ -381,9 +387,10 @@ if (!TEST_DATABASE_URL) {
 
     // Contrat : `typeClient` « TEXT NOT NULL DEFAULT 'B2B_FRANCE' » ; `siret` et `adresseFacturationElectronique` « TEXT NULL » ;
     // « Retraits : la colonne sansSiret et la contrainte Client_sansSiret_siren_check » ; `codePays` « TEXT NOT NULL DEFAULT
-    // 'FR' » ; « ClientSite.pays reste ». Écarte une colonne `sansSiret` gardée (deux sources pour la même notion), un type
-    // nullable ou sans valeur par défaut (choix 15), une valeur par défaut inventée pour le SIRET ou l'adresse, un `pays`
-    // retiré avant FE-2.
+    // 'FR' » ; « ClientSite.pays reste », jusqu'au lot FE-2a-1, qui la retire (sa migration est appliquée ici avec les autres :
+    // pays-codes.test.mjs éprouve ce retrait sur une base d'avant le lot). Écarte une colonne `sansSiret` gardée (deux sources
+    // pour la même notion), un type nullable ou sans valeur par défaut (choix 15), une valeur par défaut inventée pour le SIRET
+    // ou l'adresse.
     test('la migration du lot donne au client un type à B2B_FRANCE par défaut, un SIRET et une adresse électronique de facturation facultatifs, au site un code pays à FR par défaut, et retire sansSiret', async () => {
       const [migration] = await prisma.$queryRaw`SELECT "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = ${MIGRATION}`;
       assert.ok(migration?.finished_at && !migration.rolled_back_at, `migration ${MIGRATION} appliquée`);
@@ -397,15 +404,14 @@ if (!TEST_DATABASE_URL) {
       for (const colonne of ['siren', 'tvaIntra', 'raisonSociale', 'actif']) assert.ok(Object.hasOwn(client, colonne), `Client.${colonne} reste`);
       const site = await colonnes('ClientSite');
       assert.deepEqual(site.codePays, ['text', 'NO', "'FR'::text"], 'ClientSite.codePays');
-      assert.ok(Object.hasOwn(site, 'pays'), 'ClientSite.pays reste jusqu’à FE-2');
+      assert.equal(Object.hasOwn(site, 'pays'), false, 'ClientSite.pays retirée par le lot FE-2a-1');
       // Une fiche et un site écrits sans ces colonnes prennent leurs valeurs par défaut.
       const id = randomUUID();
       await prisma.$executeRaw`INSERT INTO "Client" ("id", "raisonSociale", "updatedAt") VALUES (${id}, ${`TEST FE-1c défaut ${suffixe()}`}, now())`;
       assert.deepEqual(await identiteEnBase(id), { typeClient: 'B2B_FRANCE', siren: null, siret: null, tvaIntra: null, adresseFacturationElectronique: null });
       const siteId = randomUUID();
       await prisma.$executeRaw`INSERT INTO "ClientSite" ("id", "clientId", "nom", "adresse", "codePostal", "ville", "updatedAt") VALUES (${siteId}, ${id}, 'TEST Site défaut', '1 rue A', '14000', 'Caen', now())`;
-      const ligne = await ligneSite(siteId);
-      assert.deepEqual([ligne.codePays, ligne.pays], ['FR', 'France']);
+      assert.equal((await ligneSite(siteId)).codePays, 'FR');
     });
 
     // Contrat, noms exacts des contraintes : Client_typeClient_check (six valeurs), Client_typeClient_siren_check (un particulier
@@ -575,18 +581,20 @@ if (!TEST_DATABASE_URL) {
 
     // Choix 16 : « Champs nouveaux du client lisibles par clients:read, comme les champs actuels » ; contrat : « Les réponses
     // rendent typeClient, siret et adresseFacturationElectronique pour un client, codePays et pays pour un site, en session comme
-    // par clients:read ». Écarte un champ filtré pour la clé ou pour un compte qui lit sans gérer.
+    // par clients:read » ; depuis le lot FE-2a-1, codePays seul (contrat de FE-2a-1, « Réponses qui perdent pays »). Écarte un
+    // champ filtré pour la clé ou pour un compte qui lit sans gérer.
     test('la clé clients:read et chaque compte qui lit l’annuaire lisent le type, le SIRET, l’adresse électronique de facturation et le code pays des sites, en fiche et en liste', async () => {
       const siren = await sirenLibre();
       const raisonSociale = `TEST FE-1c lecture ${suffixe()}`;
       const client = await insererClient({ raisonSociale, typeClient: 'ASSOCIATION', siren, siret: siretDe(siren), tvaIntra: `FR27${siren}`, adresseFacturationElectronique: `${siren}_LECTURE` });
-      const site = await insererSite(client.id, { codePays: 'BE', pays: 'Belgique' });
+      const site = await insererSite(client.id, { codePays: 'BE' });
       const attendu = { typeClient: 'ASSOCIATION', siren, siret: siretDe(siren), tvaIntra: `FR27${siren}`, adresseFacturationElectronique: `${siren}_LECTURE` };
       const verifier = (corps, quoi) => {
         for (const champ of CHAMPS_IDENTITE) assert.equal(corps[champ], attendu[champ], `${quoi} : ${champ}`);
         assert.equal(Object.hasOwn(corps, 'sansSiret'), false, `${quoi} : plus de sansSiret`);
         const lu = corps.sites.find((s) => s.id === site.id);
-        assert.deepEqual([lu?.codePays, lu?.pays], ['BE', 'Belgique'], `${quoi} : site`);
+        assert.equal(lu?.codePays, 'BE', `${quoi} : site`);
+        assert.equal(Object.hasOwn(lu, 'pays'), false, `${quoi} : site sans pays (FE-2a-1)`);
       };
       // Le responsable n'a pas clients:read (droits/permissions.ts) : il reçoit 403, comme avant le lot.
       const lecteurs = [...GESTION, ...SANS_GESTION].map(([cle]) => cle).filter((cle) => cle !== 'RESP');
@@ -780,34 +788,33 @@ if (!TEST_DATABASE_URL) {
     // Sites : code pays (critère 2 ; choix 12)
     // ------------------------------------------------------------------------------------------------------------------
 
-    // Contrat : « ClientSite.pays reste. Le serveur le dérive du code : c'est le libellé français du code » ; fiche, ligne 452 :
-    // « code pays d'un site : FR par défaut » ; « Formulaire de site : liste des pays, « France » présélectionnée ». Écarte un
-    // `pays` laissé à « France » pour un site étranger (adresse copiée fausse), un code par défaut autre que FR, un libellé
-    // anglais ou brut.
-    test('un site se crée avec son code pays, dont le serveur dérive le pays en français ; sans code, FR et France ; un changement de code change le pays', async () => {
+    // Contrat de FE-1c : « code pays d'un site : FR par défaut » ; « Formulaire de site : liste des pays, « France »
+    // présélectionnée ». Depuis le lot FE-2a-1 (réponse Q13 A de Nelson du 06-12-2026), le code est la seule source : le serveur
+    // n'enregistre ni ne rend plus de libellé (contrat de FE-2a-1). Le client a d'abord un site français désigné site de
+    // facturation, pour que les sites créés ici ne changent pas le pays du site de facturation retenu (#801, prouvé par
+    // pays-codes.test.mjs). Écarte un code par défaut autre que FR, un code changé en un autre, un libellé encore rendu.
+    test('un site se crée avec son code pays, sans libellé ; sans code, FR ; un changement de code est enregistré, une modification sans code le garde', async () => {
       const client = await insererClient({ siren: await sirenLibre() });
-      const attendus = [['FR', 'France'], ['BE', 'Belgique'], ['DE', 'Allemagne'], ['CH', 'Suisse'], ['GB', 'Royaume-Uni'], ['CI', 'Côte d’Ivoire'], ['US', 'États-Unis'], ['RE', 'La Réunion']];
-      for (const [codePays, pays] of attendus) {
+      await insererSite(client.id, { nom: 'TEST Site de facturation FE-1c', estSiteFacturation: true });
+      for (const codePays of ['FR', 'BE', 'DE', 'CH', 'GB', 'CI', 'US', 'RE']) {
         for (const [quoi, auth, porte] of [['SA', sa(), '/api'], ['clé', cles.ecriture, '/api/v1']]) {
           const res = await ecrit(() => creerSite(client.id, { nom: `TEST Site ${codePays} ${quoi} ${suffixe()}`, adresse: '1 rue du Pays', codePostal: '1000', ville: 'Ville', codePays }, auth, porte), `${quoi}, ${codePays}`, client.id, ['ClientSite'], 201);
-          assert.deepEqual([res.res.body.codePays, res.res.body.pays], [codePays, pays], `${quoi}, ${codePays} : réponse`);
-          const ligne = await ligneSite(res.res.body.id);
-          assert.deepEqual([ligne.codePays, ligne.pays], [codePays, pays], `${quoi}, ${codePays} : base`);
+          assert.equal(res.res.body.codePays, codePays, `${quoi}, ${codePays} : réponse`);
+          assert.equal(Object.hasOwn(res.res.body, 'pays'), false, `${quoi}, ${codePays} : réponse sans pays`);
+          assert.equal((await ligneSite(res.res.body.id)).codePays, codePays, `${quoi}, ${codePays} : base`);
           assert.equal(res.entrees.length, 0, `${quoi}, ${codePays} : création d’un site non journalisée`);
         }
       }
       const parDefaut = await ok(creerSite(client.id, { nom: `TEST Site sans code ${suffixe()}`, adresse: '1 rue du Pays', codePostal: '14000', ville: 'Caen' }), 201);
-      assert.deepEqual([parDefaut.codePays, parDefaut.pays], ['FR', 'France']);
-      // Un code et son libellé, envoyés ensemble et cohérents (espaces de bord compris), sont admis.
-      const coherent = await ok(creerSite(client.id, { nom: `TEST Site cohérent ${suffixe()}`, adresse: '1 rue du Pays', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE', pays: '  Belgique ' }), 201);
-      assert.deepEqual([coherent.codePays, (await ligneSite(coherent.id)).pays], ['BE', 'Belgique']);
+      assert.equal(parDefaut.codePays, 'FR');
+      assert.equal(Object.hasOwn(parDefaut, 'pays'), false);
       await ok(modifierSite(client.id, parDefaut.id, { codePays: 'LU' }));
-      assert.deepEqual([(await ligneSite(parDefaut.id)).codePays, (await ligneSite(parDefaut.id)).pays], ['LU', 'Luxembourg']);
-      await ok(modifierSite(client.id, parDefaut.id, { codePays: 'DE', pays: 'Allemagne' }));
-      assert.deepEqual([(await ligneSite(parDefaut.id)).codePays, (await ligneSite(parDefaut.id)).pays], ['DE', 'Allemagne']);
-      // Une modification sans code pays le garde, ainsi que le pays.
+      assert.equal((await ligneSite(parDefaut.id)).codePays, 'LU');
+      await ok(modifierSite(client.id, parDefaut.id, { codePays: 'DE' }));
+      assert.equal((await ligneSite(parDefaut.id)).codePays, 'DE');
+      // Une modification sans code pays le garde.
       await ok(modifierSite(client.id, parDefaut.id, { ville: 'Berlin' }));
-      assert.deepEqual([(await ligneSite(parDefaut.id)).codePays, (await ligneSite(parDefaut.id)).pays], ['DE', 'Allemagne']);
+      assert.equal((await ligneSite(parDefaut.id)).codePays, 'DE');
     });
 
     // Critère 2 : « ZZ » ; contrat : « ZZ, EU, QO et XK sont refusés » ; « Un code de cette liste [EN16931] qui n'est pas attribué
@@ -824,25 +831,26 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
-    // Choix 12 : « pays libre ou incohérent refusé » ; contrat : « pays envoyé sans codePays » ; « pays envoyé avec un codePays dont
-    // il n'est pas le libellé (comparaison après trim) ». Critère 2 : « un pays libre ». Écarte un `pays` libre encore admis
-    // (deux colonnes discordantes), « France » admis seul (le pays seul n'est plus accepté), une comparaison insensible à la casse.
-    test('un pays envoyé seul, ou qui n’est pas le libellé de son code, est refusé en 400 au message exact, à la création et à la modification d’un site, en session et par clé, sans rien écrire', async () => {
+    // Choix 12 de FE-1c : « pays libre ou incohérent refusé ». Lot FE-2a-1 : REFUS_PAYS_SEUL et REFUS_PAYS_INCOHERENT supprimés ;
+    // « pays envoyé → 400, sans écriture : pour un site en session et par clé (REFUS_PAYS_SITE ; seul, null ou concordant) »
+    // (contrat de FE-2a-1, critère 4). Écarte un `pays` libre encore admis, un `pays` concordant admis (lecture de FE-1c), les
+    // anciens messages.
+    test('un pays envoyé, seul, concordant avec son code ou non, est refusé en 400 au message de FE-2a-1, à la création et à la modification d’un site, en session et par clé, sans rien écrire', async () => {
       const client = await insererClient({ siren: await sirenLibre() });
       const site = await insererSite(client.id);
       for (const pays of ['Belgique', 'France', 'Pays imaginaire']) {
         for (const [quoi, auth, porte] of [['SA', sa(), '/api'], ['clé', cles.ecriture, '/api/v1']]) {
-          await sansEcriture(() => creerSite(client.id, { nom: `TEST Site pays seul ${suffixe()}`, adresse: '1 rue A', codePostal: '1000', ville: 'Ville', pays }, auth, porte), 400, MESSAGES.paysSeul, `création, ${quoi}, pays seul ${pays}`);
+          await sansEcriture(() => creerSite(client.id, { nom: `TEST Site pays seul ${suffixe()}`, adresse: '1 rue A', codePostal: '1000', ville: 'Ville', pays }, auth, porte), 400, MESSAGES.paysSite, `création, ${quoi}, pays seul ${pays}`);
         }
-        await sansEcriture(() => modifierSite(client.id, site.id, { pays, ville: 'Ailleurs' }), 400, MESSAGES.paysSeul, `modification, pays seul ${pays}`);
+        await sansEcriture(() => modifierSite(client.id, site.id, { pays, ville: 'Ailleurs' }), 400, MESSAGES.paysSite, `modification, pays seul ${pays}`);
       }
-      for (const [codePays, pays] of [['BE', 'France'], ['FR', 'Belgique'], ['BE', 'belgique'], ['DE', 'Germany'], ['FR', 'FR']]) {
+      for (const [codePays, pays] of [['BE', 'France'], ['FR', 'Belgique'], ['BE', 'belgique'], ['DE', 'Germany'], ['FR', 'FR'], ['BE', 'Belgique'], ['FR', 'France'], ['BE', '  Belgique ']]) {
         for (const [quoi, auth, porte] of [['SA', sa(), '/api'], ['clé', cles.ecriture, '/api/v1']]) {
-          await sansEcriture(() => creerSite(client.id, { nom: `TEST Site incohérent ${suffixe()}`, adresse: '1 rue A', codePostal: '1000', ville: 'Ville', codePays, pays }, auth, porte), 400, MESSAGES.paysIncoherent, `création, ${quoi}, ${codePays} et ${pays}`);
+          await sansEcriture(() => creerSite(client.id, { nom: `TEST Site incohérent ${suffixe()}`, adresse: '1 rue A', codePostal: '1000', ville: 'Ville', codePays, pays }, auth, porte), 400, MESSAGES.paysSite, `création, ${quoi}, ${codePays} et ${pays}`);
         }
-        await sansEcriture(() => modifierSite(client.id, site.id, { codePays, pays }), 400, MESSAGES.paysIncoherent, `modification, ${codePays} et ${pays}`);
+        await sansEcriture(() => modifierSite(client.id, site.id, { codePays, pays }), 400, MESSAGES.paysSite, `modification, ${codePays} et ${pays}`);
       }
-      assert.deepEqual([(await ligneSite(site.id)).codePays, (await ligneSite(site.id)).pays], ['FR', 'France']);
+      assert.equal((await ligneSite(site.id)).codePays, 'FR');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -868,7 +876,8 @@ if (!TEST_DATABASE_URL) {
           assert.deepEqual(await identiteEnBase(res.body.id), attendu, `${quoi}, ${typeClient} : base`);
           for (const champ of CHAMPS_IDENTITE) assert.equal(res.body[champ], attendu[champ], `${quoi}, ${typeClient} : réponse, ${champ}`);
           const site = await ecrit(() => creerSite(res.body.id, { nom: 'TEST Site par clé', adresse: '1 rue de la Clé', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE' }, cle, '/api/v1'), `${quoi}, site`, res.body.id, ['ClientSite'], 201);
-          assert.deepEqual([site.res.body.codePays, site.res.body.pays], ['BE', 'Belgique']);
+          assert.equal(site.res.body.codePays, 'BE');
+          assert.equal(Object.hasOwn(site.res.body, 'pays'), false, 'réponse sans pays (FE-2a-1)');
           assert.equal((await journal(res.body.id)).length, 0, `${quoi}, ${typeClient} : aucune entrée`);
         }
       }
@@ -905,8 +914,8 @@ if (!TEST_DATABASE_URL) {
       const particulier = await insererClient({ typeClient: 'PARTICULIER' });
       await sansEcriture(() => modifier(particulier.id, { typeClient: 'B2B_HORS_UE' }, cles.ecriture, '/api/v1'), 403, MESSAGES.cle, 'particulier passé en B2B hors UE');
       await sansEcriture(() => modifier(particulier.id, { tvaIntra: 'BE0123456789' }, cles.ecriture, '/api/v1'), 403, MESSAGES.cle, 'TVA ajoutée à un particulier');
-      // Code pays d'un site, seul ou avec un autre champ.
-      for (const corps of [{ codePays: 'BE' }, { codePays: 'BE', pays: 'Belgique' }, { codePays: 'DE', nom: 'TEST Site renommé par clé' }]) {
+      // Code pays d'un site, seul ou avec un autre champ (un corps qui porte `pays` est refusé en 400 depuis FE-2a-1).
+      for (const corps of [{ codePays: 'BE' }, { codePays: 'BE', ville: 'Bruxelles' }, { codePays: 'DE', nom: 'TEST Site renommé par clé' }]) {
         await sansEcriture(() => modifierSite(client.id, site.id, corps, cles.ecriture, '/api/v1'), 403, MESSAGES.cle, `site, ${JSON.stringify(corps)}`);
       }
       // Renvoi des mêmes valeurs, telles quelles ou mises en forme, avec un autre champ : 200, la fiche écrite, aucune entrée.
@@ -956,7 +965,7 @@ if (!TEST_DATABASE_URL) {
         await sansEcriture(() => modifier(client.id, corps, cles.ecriture, '/api/v1'), 400, message, `clé, ${quoi}`);
       }
       await sansEcriture(() => modifierSite(client.id, site.id, { codePays: 'ZZ' }, cles.ecriture, '/api/v1'), 400, MESSAGES.codePays, 'clé, code pays hors liste');
-      await sansEcriture(() => modifierSite(client.id, site.id, { pays: 'Belgique' }, cles.ecriture, '/api/v1'), 400, MESSAGES.paysSeul, 'clé, pays seul');
+      await sansEcriture(() => modifierSite(client.id, site.id, { pays: 'Belgique' }, cles.ecriture, '/api/v1'), 400, MESSAGES.paysSite, 'clé, pays seul');
     });
 
     // ------------------------------------------------------------------------------------------------------------------

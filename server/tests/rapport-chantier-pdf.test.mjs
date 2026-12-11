@@ -229,7 +229,7 @@ if (!TEST_DATABASE_URL) {
     // page sans montant (cadrage, « Tests »).
     const SOCIETE_A = {
       raisonSociale: 'TEST Émetteur rapport A', nomCommercial: '', siret: '88888888800088', tvaIntra: '',
-      adresse: '8 rue du Rapport', codePostal: '50000', ville: 'Saint-Lô', pays: 'France', telephone: '02 33 00 00 08',
+      adresse: '8 rue du Rapport', codePostal: '50000', ville: 'Saint-Lô', codePays: 'FR', telephone: '02 33 00 00 08',
       email: 'emetteur-rapport-a@iris.test', siteWeb: '', piedFacture: 'TEST Pied du rapport A, sans montant', couleurPrimaire: '#0f766e', fuseauHoraire: 'Europe/Paris',
     };
     const SOCIETE_B = { ...SOCIETE_A, raisonSociale: 'TEST Émetteur rapport B', siret: '99999999900099', adresse: '9 avenue Changée', piedFacture: 'TEST Pied du rapport B' };

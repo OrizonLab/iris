@@ -127,7 +127,7 @@ if (!TEST_DATABASE_URL) {
 
     const SOCIETE = {
       raisonSociale: 'TEST Émetteur production 6b1a', nomCommercial: '', siret: '12121212100012', tvaIntra: '',
-      adresse: '12 rue de la Production', codePostal: '14000', ville: 'Caen', pays: 'France', telephone: '02 31 00 00 12',
+      adresse: '12 rue de la Production', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 00 12',
       email: 'emetteur-6b1a@iris.test', siteWeb: '', piedFacture: 'TEST Pied de page 6b1a', couleurPrimaire: '#0f766e', fuseauHoraire: 'Europe/Paris',
     };
     const SOCIETE_CHANGEE = { raisonSociale: 'TEST Société changée après émission', siret: '34343434300034', adresse: '34 avenue Changée', piedFacture: 'TEST Pied changé', couleurPrimaire: '#7c2d12' };
