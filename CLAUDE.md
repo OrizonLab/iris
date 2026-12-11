@@ -104,7 +104,7 @@ Message de Nelson du 06-12-2026 (07:31:16 UTC), mot pour mot : « De facon gener
 - **L'avis vaut validation comptable.** Question QC1 posée à Nelson le 06-12-2026 : « l'avis de l'agent expert-comptable vous dispense-t-il de valider vous-même les montants d'un lot avant sa mise en service ? ». Réponse de Nelson du 06-12-2026 (07:45:59 UTC), mot pour mot : « Reponse pour QC1 : A, oui il elle m'en dispense ».
   - Un avis favorable de l'`expert-comptable` vaut validation comptable. Nelson ne valide plus lui-même les montants d'un lot.
   - Nelson décide de la mise en production au vu des avis et de leurs réserves.
-  - Le tableau d'exemples chiffrés de #790, qu'il a demandé le 05-12-2026 à valider lui-même avant la fusion, reste à sa validation.
+  - Le tableau d'exemples chiffrés de #790, qu'il avait demandé le 05-12-2026 à valider lui-même avant la fusion, est validé par Nelson le 06-12-2026 (09:41:41 UTC, « 1. Oui je valide » ; [commentaire de #790](https://github.com/OrizonLab/iris/pull/790#issuecomment-7455354818)). Cette validation porte sur le tableau seul : elle ne vaut ni validation comptable de la PR ni « validé pour mise en service ».
 - **Choix de mise en œuvre** (choix par défaut, à confirmer) :
   - **Quand.** Pour un lot qui touche un montant, la TVA, un arrondi, une facture ou un avoir, la numérotation, une mention légale ou la facturation électronique :
     - Claude Code sollicite l'`expert-comptable` quand la PR est prête pour revue, en parallèle des auditeurs, et publie son avis dans la PR ;
