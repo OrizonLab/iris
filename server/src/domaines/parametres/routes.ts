@@ -121,7 +121,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
     }
   });
 
-  // N'écrit QUE les réglages de marge, d'acompte, d'alertes, d'anticipation des visites, du temps passé (pas, minimum) et des bornes de l'engagement : l'activation des modules (planningActif) et le
+  // N'écrit QUE les réglages de marge, d'acompte, d'alertes, d'anticipation des visites, du temps passé (pas, minimum), des bornes de l'engagement et des remises pour paiement d'avance : l'activation des modules (planningActif) et le
   // mode d'envoi des documents (modeEnvoi) sont réservés au superadmin et passent par PUT /api/modules — un ADMIN ne doit pas pouvoir les
   // modifier, même en glissant le champ dans le corps de cette requête.
   app.put('/api/parametres', requireAuth, requireAdmin, async (req, res) => {
@@ -207,6 +207,21 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
           return res.status(400).json({ error: 'Les bornes de la durée d’engagement sont des nombres entiers de mois, d’au moins 1.' });
         }
         data[champ] = mois;
+      }
+      // Remises pour paiement d'avance d'un abonnement à échoir, par périodicité de facturation (correctif des montants des
+      // contrats récurrents ; message de Nelson du 05-12-2026 : « Les trois taux de remise sont des réglages de la société,
+      // vides par défaut (pas de valeur inventée). Ils préremplissent le contrat à sa création. ») : un pourcentage, deux
+      // décimales au plus, d'au moins 0 et de moins de 100 (CHECK en base) ; vide (null ou chaîne vide), aucune remise
+      // n'est proposée. Sans effet sur les contrats déjà créés, qui gardent leur taux.
+      for (const [champ, periodicite] of [['tauxRemiseTrimestrielle', 'trimestrielle'], ['tauxRemiseSemestrielle', 'semestrielle'], ['tauxRemiseAnnuelle', 'annuelle']] as const) {
+        if (!(champ in req.body)) continue;
+        const brut = req.body[champ];
+        if (brut === null || (typeof brut === 'string' && brut.trim() === '')) { data[champ] = null; continue; }
+        const taux = nombreDecimalNonNegatif(brut, 2, true);
+        if (taux === null || taux >= 100) {
+          return res.status(400).json({ error: `La remise pour paiement d’avance ${periodicite} doit être un pourcentage d’au moins 0 et de moins de 100, deux décimales au plus, ou vide pour aucune remise.` });
+        }
+        data[champ] = taux;
       }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une

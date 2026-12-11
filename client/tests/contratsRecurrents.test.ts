@@ -9,6 +9,16 @@
 // du début retirant une ligne saisie par erreur, et main d'œuvre du catalogue refusée sur une ligne (confirmations de Nelson du
 // 29-11-2026) ; un contrat de maintenance annulé avec son devis ne se détache pas (refus du serveur, lot K-1a-1).
 //
+// Correctif des montants (ordre de Nelson du 05-12-2026, « RÈGLE DES MONTANTS » : « Le prix de base d'une ligne est toujours
+// mensuel. Le choix « par an » disparaît pour les abonnements. » ; « Les trois taux de remise sont des réglages de la société,
+// vides par défaut (pas de valeur inventée). Ils préremplissent le contrat à sa création. » ; « Sur le contrat, le prix de la
+// période reste modifiable à la main pour tomber sur un prix rond. La remise affichée est alors recalculée. » ; « L'écran montre
+// toujours trois chiffres : le prix mensuel de base, le prix de la période, et l'équivalent par mois. »), cadrage v2, « Écrans »
+// et « Tests » (unitaires du client : aperçu du prix de la période, resumeEntree) : la ligne en saisie porte `prixPeriodeHt`
+// (null tant que le prix prérempli n'est pas touché) ; la création envoie toujours la clé `tauxRemise` ; les options portent la
+// remise ; l'aperçu des trois chiffres (affichage seul, le serveur fait foi) suit le même calcul que le serveur
+// (server/src/domaines/contratsRecurrents/remise.ts), éprouvé aux mêmes valeurs que contrats-recurrents-remises.test.mjs.
+//
 // Les libellés sont comparés aux listes du serveur relevées dans ses sources (server/src/domaines/contratsRecurrents/ et la
 // migration du registre) : une valeur ajoutée d'un côté sans l'autre fait échouer le test. `test:unit` tourne avec
 // TZ=Pacific/Gambier (UTC-9) : une date lue au fuseau du processus, et non telle qu'écrite, s'y voit (la veille).
@@ -22,11 +32,12 @@ import { fmtEuro, fmtMontantDocument, fmtQuantite } from '../src/lib/formats.ts'
 import type { FicheCatalogueDevis } from '../src/lib/catalogueDevis.ts';
 import { MOTIF_PRIX_DEVIS, MOTIF_QUANTITE_DEVIS, MOTIF_TVA_DEVIS } from '../src/lib/catalogueDevis.ts';
 import {
-  contratActif, corpsCreation, corpsLigne, corpsModification, detachementPossible, fichesProposables, finDeLigne, horodatageEntree, jourDe,
-  libelleEngagement, libellePeriodicite, libelleReconduction, LIBELLES_ACTION, LIBELLES_NATURE, LIBELLES_PERIODE_PRIX, LIBELLES_PERIODICITE,
-  LIBELLES_STATUT, LIBELLES_STATUT_MAINTENANCE, LIBELLES_TERME, LIBELLES_TYPE, ligneDepuisFiche, ligneVide, natureDeFamille, optionsDe,
-  optionsVides, periodeLisible, prixUnitaireLisible, quantiteLisible, resumeEntree, saisieDe, tvaLisible,
-  type ContratRecurrent, type EntreeJournalContrat, type LigneSaisie, type OptionsSaisies,
+  apercuPrixLigne, contratActif, contratRemisable, corpsCreation, corpsLigne, corpsModification, detachementPossible, fichesProposables, finDeLigne,
+  horodatageEntree, jourDe, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat, LIBELLES_ACTION, LIBELLES_NATURE,
+  LIBELLES_PERIODE_PRIX, LIBELLES_PERIODICITE, LIBELLES_STATUT, LIBELLES_STATUT_MAINTENANCE, LIBELLES_TERME, LIBELLES_TYPE, ligneDepuisFiche, ligneVide,
+  natureDeFamille, optionsDe, optionsVides, periodeLisible, prixPeriodeAEnvoyer, prixPeriodePrerempli, prixUnitaireLisible, quantiteLisible,
+  remiseLisible, resumeEntree, saisieDe, tauxRemiseSociete, tvaLisible,
+  type ContexteLigne, type ContratRecurrent, type EntreeJournalContrat, type LigneSaisie, type OptionsSaisies,
 } from '../src/lib/contratsRecurrents.ts';
 
 const NBSP = ' '; // espace insécable d'Intl avant « € »
@@ -246,26 +257,27 @@ test('reprise du catalogue : une prestation donne une prestation, un article ou 
 // repris ; une quantité « 1 » posée ; un prix d'achat recopié ; une saisie déjà faite écrasée par la fiche.
 test('ligne vide : chaque champ vide ; reprise d’une fiche : désignation, unité, nature et trace du catalogue seulement, ni prix, ni base du prix, ni TVA, ni quantité, et les saisies déjà faites restent', () => {
   const vide = ligneVide();
-  assert.deepEqual(vide, { designation: '', nature: '', quantite: '', prixUnitaireHt: '', periodePrix: '', tauxTva: '', unite: '', dateDebut: '', catalogue: null });
+  // Correctif du 05-12-2026 : prix de la période null (non touché : la ligne suivra la remise du contrat).
+  assert.deepEqual(vide, { designation: '', nature: '', quantite: '', prixUnitaireHt: '', periodePrix: '', prixPeriodeHt: null, tauxTva: '', unite: '', dateDebut: '', catalogue: null });
   assert.notEqual(ligneVide(), ligneVide(), 'une ligne neuve à chaque appel');
   const reprise = ligneDepuisFiche(vide, fiche());
   assert.deepEqual(reprise, {
-    designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '', prixUnitaireHt: '', periodePrix: '', tauxTva: '', unite: 'mois', dateDebut: '',
+    designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '', prixUnitaireHt: '', periodePrix: '', prixPeriodeHt: null, tauxTva: '', unite: 'mois', dateDebut: '',
     catalogue: { famille: 'prestations', id: 'fiche-1', reference: 'PRE-001' },
   });
   assert.equal(JSON.stringify(reprise).includes('1234'), false, 'aucun prix de la fiche');
   assert.equal(JSON.stringify(reprise).includes('600'), false, 'aucun prix d’achat');
   // Saisies déjà faites : gardées telles quelles ; la désignation, l'unité et la nature suivent la fiche choisie.
-  const saisie: LigneSaisie = { designation: 'Libre', nature: 'ARTICLE', quantite: '2', prixUnitaireHt: '45,50', periodePrix: 'MOIS', tauxTva: '20', unite: 'u', dateDebut: '01-02-2027', catalogue: null };
+  const saisie: LigneSaisie = { designation: 'Libre', nature: 'ARTICLE', quantite: '2', prixUnitaireHt: '45,50', periodePrix: 'MOIS', prixPeriodeHt: '130', tauxTva: '20', unite: 'u', dateDebut: '01-02-2027', catalogue: null };
   assert.deepEqual(ligneDepuisFiche(saisie, fiche({ famille: 'equipements', id: 'eq-9', reference: 'EQ-9', nom: 'Caméra', unite: null, nature: 'FOURNITURE' })), {
-    designation: 'Caméra', nature: 'ARTICLE', quantite: '2', prixUnitaireHt: '45,50', periodePrix: 'MOIS', tauxTva: '20', unite: '', dateDebut: '01-02-2027',
+    designation: 'Caméra', nature: 'ARTICLE', quantite: '2', prixUnitaireHt: '45,50', periodePrix: 'MOIS', prixPeriodeHt: '130', tauxTva: '20', unite: '', dateDebut: '01-02-2027',
     catalogue: { famille: 'equipements', id: 'eq-9', reference: 'EQ-9' },
   });
 });
 
 // Corps d'une ligne : les saisies telles que tapées (le serveur lit la virgule), sans référence (recopiée par le serveur).
 test('corps d’une ligne : saisies telles que tapées, unité seulement si écrite, trace du catalogue sans la référence', () => {
-  const libre: LigneSaisie = { designation: 'Supervision', nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', unite: '  ', dateDebut: '01-02-2027', catalogue: null };
+  const libre: LigneSaisie = { designation: 'Supervision', nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', prixPeriodeHt: null, tauxTva: '5,5', unite: '  ', dateDebut: '01-02-2027', catalogue: null };
   assert.deepEqual(corpsLigne(libre), { designation: 'Supervision', nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', dateDebut: '01-02-2027' });
   const copiee: LigneSaisie = { ...libre, nature: 'PRESTATION', unite: 'mois', catalogue: { famille: 'prestations', id: 'fiche-1', reference: 'PRE-001' } };
   assert.deepEqual(corpsLigne(copiee), {
@@ -276,7 +288,8 @@ test('corps d’une ligne : saisies telles que tapées, unité seulement si écr
 });
 
 const options = (extra: Partial<OptionsSaisies> = {}): OptionsSaisies => ({
-  libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '', ...extra,
+  libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '',
+  tauxRemise: '', ...extra,
 });
 const entete = { clientId: 'client-1', type: 'ABONNEMENT' as const, dateDebut: '15-01-2027' };
 
@@ -285,35 +298,47 @@ const entete = { clientId: 'client-1', type: 'ABONNEMENT' as const, dateDebut: '
 // engagement (le serveur la refuse) ; une durée d'engagement omise sans engagement (le serveur la refuse) ; une valeur
 // posée à la place d'un choix non fait ; une date de signature vide envoyée.
 test('création : sans engagement, dureeEngagementMois null sans reconduction ; avec engagement, la durée et la reconduction choisies ; un choix non fait n’est pas comblé ; lignes envoyées telles que saisies', () => {
-  assert.deepEqual(optionsVides(), { libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '' });
+  // Correctif du 05-12-2026 : remise vide dans les options ; la clé tauxRemise est toujours envoyée (null : sans remise).
+  assert.deepEqual(optionsVides(), { libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '' });
   assert.deepEqual(corpsCreation(entete, options(), []), {
-    clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', dureeEngagementMois: null,
+    clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', tauxRemise: null, dureeEngagementMois: null,
   });
   // Sans engagement, une reconduction restée dans la saisie (après un aller-retour) n'est pas envoyée.
   assert.equal('reconductionTacite' in corpsCreation(entete, options({ reconductionTacite: 'NON', dureeEngagementMois: '24' }), []), false);
   assert.equal(corpsCreation(entete, options({ reconductionTacite: 'NON', dureeEngagementMois: '24' }), []).dureeEngagementMois, null);
   assert.deepEqual(corpsCreation(entete, options({ engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI', dateSignature: '20-12-2026' }), []), {
     clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
-    dateSignature: '20-12-2026', dureeEngagementMois: '24', reconductionTacite: true,
+    tauxRemise: null, dateSignature: '20-12-2026', dureeEngagementMois: '24', reconductionTacite: true,
   });
   assert.equal(corpsCreation(entete, options({ engagement: 'AVEC', dureeEngagementMois: '12', reconductionTacite: 'NON' }), []).reconductionTacite, false);
   // Choix non faits : rien n'est comblé, le serveur dit ce qui manque.
   const sansChoix = corpsCreation({ clientId: '', type: '', dateDebut: '' }, optionsVides(), []);
-  assert.deepEqual(sansChoix, { clientId: '', type: '', libelle: '', dateDebut: '', periodiciteFacturationMois: '', terme: '' });
+  assert.deepEqual(sansChoix, { clientId: '', type: '', libelle: '', dateDebut: '', periodiciteFacturationMois: '', terme: '', tauxRemise: null });
   assert.equal('reconductionTacite' in corpsCreation(entete, options({ engagement: 'AVEC', dureeEngagementMois: '24' }), []), false, 'reconduction non choisie : non envoyée');
   // Lignes : chacune par corpsLigne, dans l'ordre de saisie.
+  // Correctif du 05-12-2026 : sur un abonnement, chaque ligne part « par mois » (le choix « par an » disparaît, une base restée
+  // « par an » dans la saisie n'est pas envoyée) ; le prix de la période n'est envoyé que s'il a été changé.
   const lignes: LigneSaisie[] = [
-    { designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '49,90', periodePrix: 'MOIS', tauxTva: '20', unite: 'mois', dateDebut: '15-01-2027', catalogue: { famille: 'prestations', id: 'fiche-1', reference: 'PRE-001' } },
-    { designation: 'Supervision', nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', unite: '', dateDebut: '01-02-2027', catalogue: null },
+    { designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '49,90', periodePrix: 'MOIS', prixPeriodeHt: null, tauxTva: '20', unite: 'mois', dateDebut: '15-01-2027', catalogue: { famille: 'prestations', id: 'fiche-1', reference: 'PRE-001' } },
+    { designation: 'Supervision', nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', prixPeriodeHt: null, tauxTva: '5,5', unite: '', dateDebut: '01-02-2027', catalogue: null },
   ];
-  assert.deepEqual(corpsCreation(entete, options(), lignes).lignes, lignes.map(corpsLigne));
+  assert.deepEqual(corpsCreation(entete, options(), lignes).lignes, [
+    { designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '49,90', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-01-2027', unite: 'mois', catalogueFamille: 'prestations', catalogueId: 'fiche-1' },
+    { designation: 'Supervision', nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'MOIS', tauxTva: '5,5', dateDebut: '01-02-2027' },
+  ]);
+  // Contrat de maintenance : la base choisie part telle quelle, sans prix de période (contrat non remisable).
+  const maintenance = { ...entete, type: 'MAINTENANCE' as const };
+  assert.deepEqual(corpsCreation(maintenance, options({ tauxRemise: '5' }), [{ ...lignes[1], prixPeriodeHt: '3000' }]).lignes, [
+    { designation: 'Supervision', nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', dateDebut: '01-02-2027' },
+  ]);
+  assert.equal(corpsCreation(maintenance, options({ tauxRemise: '5' }), []).tauxRemise, null, 'maintenance : aucune remise envoyée');
   assert.equal('lignes' in corpsCreation(entete, options(), []), false);
 });
 
 const contrat = (extra: Partial<ContratRecurrent> = {}): ContratRecurrent => ({
   id: 'cr-1', clientId: 'client-1', client: { id: 'client-1', raisonSociale: 'Client' }, type: 'ABONNEMENT', statut: 'ACTIF', libelle: 'Télésurveillance du siège',
   dateSignature: '2026-12-20T00:00:00.000Z', dateDebut: '2027-01-15T00:00:00.000Z', periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 24,
-  reconductionTacite: true, contratMaintenance: null, updatedAt: '2026-11-29T08:00:00.000Z', ...extra,
+  reconductionTacite: true, tauxRemise: null, contratMaintenance: null, updatedAt: '2026-11-29T08:00:00.000Z', ...extra,
 });
 
 // Modification (réponse « 12. A » du 28-11-2026 : options modifiables avec un motif) : seuls les champs changés partent ; le
@@ -323,9 +348,10 @@ const contrat = (extra: Partial<ContratRecurrent> = {}): ContratRecurrent => ({
 // date de signature effacée envoyée vide au lieu de null.
 test('modification : rien si rien ne change ; seuls les champs changés ; avec → sans engagement (null, sans reconduction), sans → avec (durée et reconduction) ; date de signature effacée envoyée null', () => {
   const avant = optionsDe(contrat());
-  assert.deepEqual(avant, { libelle: 'Télésurveillance du siège', dateSignature: '20-12-2026', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI' });
+  // Correctif du 05-12-2026 : la remise du contrat fait partie des options (vide : sans remise).
+  assert.deepEqual(avant, { libelle: 'Télésurveillance du siège', dateSignature: '20-12-2026', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI', tauxRemise: '' });
   assert.deepEqual(optionsDe(contrat({ dureeEngagementMois: null, reconductionTacite: null, dateSignature: null })), {
-    libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '',
+    libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
   });
   assert.deepEqual(corpsModification(avant, { ...avant }), {});
   assert.deepEqual(corpsModification(avant, { ...avant, libelle: 'Télésurveillance et astreinte' }), { libelle: 'Télésurveillance et astreinte' });
@@ -343,6 +369,119 @@ test('modification : rien si rien ne change ; seuls les champs changés ; avec �
   assert.deepEqual(corpsModification(sans, { ...sans, engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI' }), { dureeEngagementMois: '24', reconductionTacite: true });
   // Reconduction non choisie : seule la durée part, le serveur dit que la reconduction manque.
   assert.deepEqual(corpsModification(sans, { ...sans, engagement: 'AVEC', dureeEngagementMois: '24' }), { dureeEngagementMois: '24' });
+});
+
+// --- Remise pour paiement d'avance et prix de la période (correctif des montants du 05-12-2026) ---
+
+// Cadrage v2, règles 1, 5 et 6, et « Écrans » (formulaire du contrat). Écarte : une remise envoyée sur un contrat non remisable
+// (mensuel, échu, maintenance : le serveur la refuserait, 400) ; une remise omise quand la périodicité ou le terme d'un
+// abonnement changent (le serveur l'exige s'il reste remisable, 400) ; une remise envoyée sur un contrat de maintenance dont la
+// périodicité change ; une remise vide envoyée « » au lieu de null ; le taux de la société lu pour une autre périodicité.
+test('remise du contrat : remisable seulement pour un abonnement à échoir trimestriel, semestriel ou annuel ; taux de la société selon la périodicité ; modification : remise envoyée quand la périodicité ou le terme d’un abonnement changent, null s’il n’est plus remisable', () => {
+  for (const [contexte, attendu] of [
+    [{ type: 'ABONNEMENT', terme: 'A_ECHOIR', periodiciteFacturationMois: '3' }, true], [{ type: 'ABONNEMENT', terme: 'A_ECHOIR', periodiciteFacturationMois: 6 }, true],
+    [{ type: 'ABONNEMENT', terme: 'A_ECHOIR', periodiciteFacturationMois: '12' }, true], [{ type: 'ABONNEMENT', terme: 'A_ECHOIR', periodiciteFacturationMois: '1' }, false],
+    [{ type: 'ABONNEMENT', terme: 'ECHU', periodiciteFacturationMois: '12' }, false], [{ type: 'MAINTENANCE', terme: 'A_ECHOIR', periodiciteFacturationMois: '12' }, false],
+    [{ type: '', terme: 'A_ECHOIR', periodiciteFacturationMois: '12' }, false], [{ type: 'ABONNEMENT', terme: '', periodiciteFacturationMois: '12' }, false],
+  ] as const) assert.equal(contratRemisable(contexte), attendu, JSON.stringify(contexte));
+  const societe = { tauxRemiseTrimestrielle: 3, tauxRemiseSemestrielle: 5.5, tauxRemiseAnnuelle: 10 };
+  assert.deepEqual([3, '6', 12, 1, ''].map((p) => tauxRemiseSociete(societe, p)), [3, 5.5, 10, null, null]);
+  assert.equal(tauxRemiseSociete(null, 3), null, 'taux non chargés : aucune proposition');
+  assert.equal(tauxRemiseSociete({ tauxRemiseTrimestrielle: null, tauxRemiseSemestrielle: null, tauxRemiseAnnuelle: null }, 12), null, 'réglage vide : aucune proposition');
+  // Création : la remise saisie part sur un contrat remisable, null ailleurs (et toujours la clé).
+  assert.equal(corpsCreation(entete, options({ periodiciteFacturationMois: '12', tauxRemise: '7,5' }), []).tauxRemise, '7,5');
+  assert.equal(corpsCreation(entete, options({ periodiciteFacturationMois: '12', tauxRemise: '  ' }), []).tauxRemise, null);
+  assert.equal(corpsCreation(entete, options({ periodiciteFacturationMois: '1', tauxRemise: '7,5' }), []).tauxRemise, null, 'mensuel : aucune remise');
+  assert.equal(corpsCreation(entete, options({ terme: 'ECHU', tauxRemise: '7,5' }), []).tauxRemise, null, 'échu : aucune remise');
+  // Modification d'un abonnement annuel à 10 %.
+  const avant = optionsDe(contrat({ periodiciteFacturationMois: 12, tauxRemise: 10 }));
+  assert.equal(avant.tauxRemise, '10');
+  assert.equal(optionsDe(contrat({ periodiciteFacturationMois: 12, tauxRemise: 7.5 })).tauxRemise, '7,5', 'saisie à la virgule');
+  assert.deepEqual(corpsModification(avant, { ...avant }, 'ABONNEMENT'), {});
+  assert.deepEqual(corpsModification(avant, { ...avant, tauxRemise: '7,5' }, 'ABONNEMENT'), { tauxRemise: '7,5' });
+  assert.deepEqual(corpsModification(avant, { ...avant, tauxRemise: '' }, 'ABONNEMENT'), { tauxRemise: null });
+  assert.deepEqual(corpsModification(avant, { ...avant, periodiciteFacturationMois: '6', tauxRemise: '5' }, 'ABONNEMENT'), { periodiciteFacturationMois: '6', tauxRemise: '5' });
+  assert.deepEqual(corpsModification(avant, { ...avant, periodiciteFacturationMois: '6' }, 'ABONNEMENT'), { periodiciteFacturationMois: '6', tauxRemise: '10' }, 'remise gardée, mais envoyée');
+  assert.deepEqual(corpsModification(avant, { ...avant, periodiciteFacturationMois: '1' }, 'ABONNEMENT'), { periodiciteFacturationMois: '1', tauxRemise: null }, 'passage au mensuel : remise vidée');
+  assert.deepEqual(corpsModification(avant, { ...avant, terme: 'ECHU' }, 'ABONNEMENT'), { terme: 'ECHU', tauxRemise: null }, 'passage à échu : remise vidée');
+  const mensuel = optionsDe(contrat({ periodiciteFacturationMois: 1, tauxRemise: null }));
+  assert.deepEqual(corpsModification(mensuel, { ...mensuel, periodiciteFacturationMois: '12' }, 'ABONNEMENT'), { periodiciteFacturationMois: '12', tauxRemise: null }, 'devient remisable : clé envoyée, vide = sans remise');
+  const maintenance = optionsDe(contrat({ type: 'MAINTENANCE' }));
+  assert.deepEqual(corpsModification(maintenance, { ...maintenance, periodiciteFacturationMois: '12' }, 'MAINTENANCE'), { periodiciteFacturationMois: '12' }, 'maintenance : aucune remise');
+  // Fiche : remise du contrat.
+  assert.equal(libelleRemiseContrat(contrat({ periodiciteFacturationMois: 12, tauxRemise: 7.5 })), '7,5 %');
+  assert.equal(libelleRemiseContrat(contrat({ periodiciteFacturationMois: 12, tauxRemise: null })), 'Aucune');
+  assert.equal(libelleRemiseContrat(contrat({ periodiciteFacturationMois: 1, tauxRemise: null })), '—');
+  assert.equal(libelleRemiseContrat(contrat({ type: 'MAINTENANCE', tauxRemise: null })), '—');
+  assert.deepEqual([remiseLisible(16.67), remiseLisible(3.03), remiseLisible(0), remiseLisible(null), remiseLisible(undefined)], ['16,67 %', '3,03 %', '0 %', '—', '—']);
+});
+
+// Cadrage v2, « Écrans » (saisie d'une ligne) : prix de la période d'une unité prérempli sur un contrat remisable, prix mensuel
+// × nombre de mois × (1 − remise), un seul arrondi au centime, demi au-dessus, comme le serveur. Montants (lecture écartée) :
+// 100 € par mois à 3 / 5 / 10 % → 291,00 / 570,00 / 1 080,00 € (exemple de Nelson) ; 0,05 € par mois à l'année à 12,5 % →
+// 0,525 → 0,53 € (écarte l'arrondi au pair et la troncature, 0,52 €, et deux arrondis, 0,04 × 12 = 0,48 €) ; 29,95 € au
+// semestre à 3,33 % → 173,72 € ; sans remise → 300,00 €. Le prix n'est envoyé que s'il a été changé (C7 du contrôle de
+// cohérence) : « 1080 » ou « 1080,00 » égalent le prérempli et ne partent pas (écarte une comparaison de textes) ; « 1000 »
+// part tel que tapé ; rien hors d'un contrat remisable.
+test('prix de la période prérempli et prix envoyé : prix mensuel × mois × (1 − remise), arrondi une fois ; envoyé seulement s’il a été changé, sur un contrat remisable, et ligne d’abonnement toujours « par mois »', () => {
+  assert.deepEqual([['100', 3, '3'], ['100', '6', 5], ['100', 12, '10']].map(([u, p, t]) => prixPeriodePrerempli(u as string, p, t)), ['291,00', '570,00', '1080,00']);
+  assert.equal(prixPeriodePrerempli('0,05', 12, '12,5'), '0,53');
+  assert.equal(prixPeriodePrerempli('29,95', 6, '3,33'), '173,72');
+  assert.equal(prixPeriodePrerempli('100', 3, null), '300,00');
+  assert.equal(prixPeriodePrerempli('100', 3, ''), '300,00');
+  for (const [u, p, t] of [['abc', 3, '3'], ['', 3, '3'], ['100', 3, '100'], ['100', 3, '3,333'], ['100', '', '3']] as const) {
+    assert.equal(prixPeriodePrerempli(u, p, t), '', `saisie invalide ${JSON.stringify([u, p, t])}`);
+  }
+  const annuel: ContexteLigne = { type: 'ABONNEMENT', terme: 'A_ECHOIR', periodiciteFacturationMois: '12', tauxRemise: '10' };
+  const ligne = (prixPeriodeHt: string | null): LigneSaisie => ({ ...ligneVide(), designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', tauxTva: '20', dateDebut: '01-01-2027', prixPeriodeHt });
+  assert.deepEqual([null, '', '  ', '1080,00', '1080', '1080.00'].map((v) => prixPeriodeAEnvoyer(ligne(v), annuel)), [null, null, null, null, null, null], 'prérempli inchangé : rien envoyé');
+  assert.equal(prixPeriodeAEnvoyer(ligne('1000'), annuel), '1000');
+  assert.equal(prixPeriodeAEnvoyer(ligne('1000,5x'), annuel), '1000,5x', 'saisie illisible envoyée telle quelle : le serveur la refuse');
+  for (const contexte of [{ ...annuel, periodiciteFacturationMois: '1' }, { ...annuel, terme: 'ECHU' as const }, { ...annuel, type: 'MAINTENANCE' as const }]) {
+    assert.equal(prixPeriodeAEnvoyer(ligne('1000'), contexte), null, `contrat non remisable ${JSON.stringify(contexte)}`);
+  }
+  assert.deepEqual(corpsLigne(ligne('1000'), annuel), { designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', prixPeriodeHt: '1000', tauxTva: '20', dateDebut: '01-01-2027' });
+  assert.deepEqual(corpsLigne(ligne('1080,00'), annuel), { designation: 'Télésurveillance', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2027' });
+  assert.equal(corpsLigne({ ...ligne(null), periodePrix: 'AN' }, { ...annuel, periodiciteFacturationMois: '1' }).periodePrix, 'MOIS', 'abonnement mensuel : « par mois » même si la saisie disait « par an »');
+  assert.equal(corpsLigne({ ...ligne(null), periodePrix: 'AN' }, { ...annuel, type: 'MAINTENANCE' }).periodePrix, 'AN', 'maintenance : base choisie');
+});
+
+// Cadrage v2, règle 8 et « Écrans » : l'aperçu des trois chiffres et de la remise pendant la saisie suit le calcul du serveur
+// (remise.ts, prixAffichesLigne), aux mêmes valeurs que la fiche de contrats-recurrents-remises.test.mjs. Montants (lecture
+// écartée) : 2,125 × 29,95 € au semestre à 3,33 % → 63,64 / 369,15 / 61,53 € / 3,33 % (écarte deux arrondis, 369,12 €, et un
+// équivalent pris sur le prix mensuel remisé, 61,52 €) ; prix saisi 1 000 € à l'année → équivalent 83,33 €, remise 16,67 %
+// (écarte la troncature, 16,66 %, et le taux du contrat, 10 %) ; 0,33 € au trimestre à 3 % → 0,96 €, remise recalculée 3,03 % ;
+// 2,333 × 20 € avec un prix saisi de 200 € par unité → 466,60 € (écarte un prix saisi non multiplié par la quantité) ; prix
+// nul → remise « — » (écarte une division par zéro) ; mensuel ou échu → aucune remise, même avec un taux saisi ; prix saisi
+// au-dessus de la borne → signalé, sans remise affichée.
+test('aperçu d’une ligne d’abonnement : prix mensuel de base, prix de la période, équivalent par mois et remise, au calcul du serveur ; prix saisi hors bornes signalé ; null tant qu’une saisie manque', () => {
+  const contexte = (periodicite: string, tauxRemise: string | null, terme: 'A_ECHOIR' | 'ECHU' = 'A_ECHOIR'): ContexteLigne => ({ type: 'ABONNEMENT', terme, periodiciteFacturationMois: periodicite, tauxRemise });
+  const saisie = (quantite: string, prixUnitaireHt: string, prixPeriodeHt: string | null = null) => ({ quantite, prixUnitaireHt, prixPeriodeHt });
+  const chiffres = (a: ReturnType<typeof apercuPrixLigne>) => (a ? [a.prixMensuelBase, a.prixPeriode, a.equivalentMensuel, a.remiseAffichee, a.horsBornes] : null);
+  for (const [quoi, ligne, ctx, attendu] of [
+    ['mensuel, taux saisi ignoré', saisie('1', '100'), contexte('1', '5'), [100, 100, 100, 0, false]],
+    ['trimestriel 3 %', saisie('1', '100'), contexte('3', '3'), [100, 291, 97, 3, false]],
+    ['semestriel 5 %', saisie('1', '100'), contexte('6', '5'), [100, 570, 95, 5, false]],
+    ['annuel 10 %', saisie('1', '100'), contexte('12', '10'), [100, 1080, 90, 10, false]],
+    ['annuel, prix saisi 1 000 €', saisie('1', '100', '1000'), contexte('12', '10'), [100, 1000, 83.33, 16.67, false]],
+    ['trimestriel échu, taux saisi ignoré', saisie('1', '100'), contexte('3', '3', 'ECHU'), [100, 300, 100, 0, false]],
+    ['2,125 × 29,95 € au semestre à 3,33 %', saisie('2,125', '29,95'), contexte('6', '3,33'), [63.64, 369.15, 61.53, 3.33, false]],
+    ['0,33 € au trimestre à 3 %', saisie('1', '0,33'), contexte('3', '3'), [0.33, 0.96, 0.32, 3.03, false]],
+    ['prix mensuel nul', saisie('1', '0'), contexte('3', '3'), [0, 0, 0, null, false]],
+    ['2,333 × 20 €, prix saisi 200 € par unité', saisie('2,333', '20', '200'), contexte('12', '10'), [46.66, 466.6, 38.88, 16.67, false]],
+    ['prix saisi au-dessus de la borne', saisie('1', '100', '1200,01'), contexte('12', '10'), [100, 1200.01, 100, null, true]],
+    ['prix saisi à la borne', saisie('1', '100', '1200'), contexte('12', '10'), [100, 1200, 100, 0, false]],
+    // 1,5 × 29,95 € = 44,925 € par mois : prix mensuel de base au centime, demi au-dessus, 44,93 € (écarte la troncature, 44,92 €,
+    // qu'aucun autre cas ne distingue) ; à 5 %, 512,145 € exactement : 512,15 € (écarte l'arrondi au pair, 512,14 €, et l'arrondi
+    // par mois, 40,43 × 12 = 485,16 € à 10 %, 42,68 × 12 = 512,16 € à 5 %). Mêmes valeurs que le parcours E2E des remises.
+    ['1,5 × 29,95 € à l’année à 10 %', saisie('1,5', '29,95'), contexte('12', '10'), [44.93, 485.19, 40.43, 10, false]],
+    ['1,5 × 29,95 € à l’année à 5 %', saisie('1,5', '29,95'), contexte('12', '5'), [44.93, 512.15, 42.68, 5, false]],
+  ] as const) assert.deepEqual(chiffres(apercuPrixLigne(ligne, ctx)), attendu, quoi);
+  for (const [quoi, ligne, ctx] of [
+    ['quantité vide', saisie('', '100'), contexte('12', '10')], ['prix illisible', saisie('1', 'abc'), contexte('12', '10')],
+    ['remise de 100 %', saisie('1', '100'), contexte('12', '100')], ['prix saisi illisible', saisie('1', '100', '12,345'), contexte('12', '10')],
+    ['périodicité non choisie', saisie('1', '100'), contexte('', '10')],
+  ] as const) assert.equal(apercuPrixLigne(ligne, ctx), null, quoi);
 });
 
 // --- Historique ---
@@ -407,6 +546,32 @@ test('historique : un résumé français pour chacune des huit actions, champs c
   assert.deepEqual([...new Set(resumes.map(([e]) => e.action))].sort(), Object.keys(LIBELLES_ACTION).sort());
   assert.deepEqual(resumeEntree(entree('INCONNUE', null, { a: 1 })), []);
   assert.equal(LIBELLES_ACTION.INCONNUE, undefined);
+});
+
+// Cadrage v2, « Journaux » (C8) : la remise du contrat dans l'historique, « Remise pour paiement d’avance : 10 % → 5 % », vide
+// « — » ; le prix de la période saisi dans le résumé d'un ajout de ligne. Écarte : une remise brute (« 7.5 », « null ») ou en
+// fraction ; une remise absente du résumé d'une modification ; le mot « escompte » (N1) ; un prix saisi nul effacé (test de
+// vérité au lieu du type) ; un prix saisi affiché sur une ligne qui n'en a pas.
+test('historique du correctif : « Remise pour paiement d’avance : 10 % → 5 % », vide « — » ; prix de la période saisi dans l’ajout d’une ligne, nul compris', () => {
+  assert.deepEqual(resumeEntree(entree('MODIFICATION', enBase({ tauxRemise: 10 }), enBase({ tauxRemise: 5, updatedAt: '2026-11-29T09:00:00.000Z' }))), ['Remise pour paiement d’avance : 10 % → 5 %']);
+  assert.deepEqual(resumeEntree(entree('MODIFICATION', enBase({ tauxRemise: null }), enBase({ tauxRemise: 7.5 }))), ['Remise pour paiement d’avance : — → 7,5 %']);
+  assert.deepEqual(resumeEntree(entree('MODIFICATION', enBase({ periodiciteFacturationMois: 3, tauxRemise: 16.67 }), enBase({ periodiciteFacturationMois: 1, tauxRemise: null }))), [
+    'Périodicité de facturation : Trimestrielle → Mensuelle', 'Remise pour paiement d’avance : 16,67 % → —',
+  ]);
+  assert.deepEqual(resumeEntree(entree('MODIFICATION', enBase({ tauxRemise: 5 }), enBase({ tauxRemise: 5, libelle: 'Autre' }))), ['Libellé : Télésurveillance du siège → Autre'], 'remise inchangée : non listée');
+  const saisie = ligneEnBase({ designation: 'Télésurveillance', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 100, periodePrix: 'MOIS', tauxTva: 20, dateDebut: '2027-01-01T00:00:00.000Z' });
+  assert.deepEqual(resumeEntree(entree('AJOUT_LIGNE', null, { ...saisie, prixPeriodeHt: 1000 })), [
+    `Ligne ajoutée : Télésurveillance · Prestation · quantité 1 · prix unitaire HT 100,00${NBSP}€ par mois · prix de la période HT saisi 1${NNBSP}000,00${NBSP}€ par unité · TVA 20 % · à partir du 01-01-2027`,
+  ]);
+  assert.deepEqual(resumeEntree(entree('AJOUT_LIGNE', null, { ...saisie, prixPeriodeHt: 0 })), [
+    `Ligne ajoutée : Télésurveillance · Prestation · quantité 1 · prix unitaire HT 100,00${NBSP}€ par mois · prix de la période HT saisi 0,00${NBSP}€ par unité · TVA 20 % · à partir du 01-01-2027`,
+  ]);
+  assert.deepEqual(resumeEntree(entree('AJOUT_LIGNE', null, { ...saisie, prixPeriodeHt: null })), [
+    `Ligne ajoutée : Télésurveillance · Prestation · quantité 1 · prix unitaire HT 100,00${NBSP}€ par mois · TVA 20 % · à partir du 01-01-2027`,
+  ]);
+  for (const e of [entree('MODIFICATION', enBase({ tauxRemise: 10 }), enBase({ tauxRemise: 5 })), entree('AJOUT_LIGNE', null, { ...saisie, prixPeriodeHt: 1000 })]) {
+    for (const ligne of resumeEntree(e)) assert.ok(!/escompte|null|undefined|NaN/i.test(ligne), `pas d’« escompte » ni de valeur brute : « ${ligne} »`);
+  }
 });
 
 // Horodatage d'une entrée au fuseau de la société, et non à celui du processus (UTC-9 ici) : 23:30 UTC le 29-11-2026 est le

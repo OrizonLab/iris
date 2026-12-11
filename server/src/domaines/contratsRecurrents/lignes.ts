@@ -11,16 +11,26 @@ import { dateIsoStricte } from '../../commun/dates';
 import { catalogueFamily } from '../catalogue/metier';
 import { motifContratValide } from '../contrats/metier';
 import { SaisieContratRecurrentInvalide, journaliserContratRecurrent, texteSansControle, verrouillerContratRecurrent } from './metier';
+import { contratRemisable, messageRegularisationNegative, prixPeriodeMaximumCentimes, regularisationAnnuelleNegative } from './remise';
 
 // Lignes de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
 // réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
 // une nouvelle ligne, par conséquence. Aucun montant n'est calculé ni stocké ici : le découpage d'un prix annuel,
-// le prorata et l'arrondi viendront avec l'échéancier. Mêmes droits que le registre (administration et
-// assistante technique, réponse 10 « A »), en session seulement.
+// la remise, le prorata et l'arrondi sont ceux de l'échéancier (echeancier.ts, remise.ts). Mêmes droits que le
+// registre (administration et assistante technique, réponse 10 « A »), en session seulement.
+//
+// Correctif des montants (message de Nelson du 05-12-2026) : une ligne d'abonnement n'a qu'un prix par mois (« Le choix
+// « par an » disparaît pour les abonnements. ») ; une ligne d'un contrat remisable (abonnement à échoir, facturé par
+// trimestre, semestre ou année) peut porter un prix de période saisi à la main pour une unité (« Sur le contrat, le prix
+// de la période reste modifiable à la main pour tomber sur un prix rond. »), borné entre 0 et le prix mensuel × le
+// nombre de mois de la période (Q3 et Q9, option A, retenues le 06-12-2026) ; une ligne de maintenance à prix annuel qui
+// rendrait négative la régularisation de fin d'année est refusée (Q6, option B, retenue le 06-12-2026). La base vérifie
+// aussi les deux premières règles à l'insertion (déclencheur ligne_contrat_recurrent_figee).
 
-// Base du prix : par mois ou par an (réponse 5 bis, « A »), stockée telle que saisie, sans conversion. Constante
-// vérifiée en base, plutôt qu'un paramètre : confirmé par Nelson le 29-11-2026 (« Base du prix : oui » ; écart à la
-// règle permanente 1). Natures : celles des lignes de facture (ventilation comptable).
+// Base du prix : par mois ou par an (réponse 5 bis, « A »), stockée telle que saisie, sans conversion ; par mois
+// seulement pour un abonnement depuis le 05-12-2026. Constante vérifiée en base, plutôt qu'un paramètre : confirmé par
+// Nelson le 29-11-2026 (« Base du prix : oui » ; écart à la règle permanente 1). Natures : celles des lignes de facture
+// (ventilation comptable).
 export const PERIODES_PRIX = ['MOIS', 'AN'] as const;
 export const NATURES_LIGNE = ['PRESTATION', 'ARTICLE'] as const;
 
@@ -29,15 +39,19 @@ export const NATURES_LIGNE = ['PRESTATION', 'ARTICLE'] as const;
 const NATURE_DE_FAMILLE = { prestations: 'PRESTATION', articles: 'ARTICLE', equipements: 'ARTICLE' } as const;
 
 export type LigneSaisie = {
-  designation: string; nature: string; quantite: number; prixUnitaireHt: number; periodePrix: string; tauxTva: number;
-  unite: string | null; dateDebut: string; catalogue: { famille: keyof typeof NATURE_DE_FAMILLE; id: string } | null;
+  designation: string; nature: string; quantite: number; prixUnitaireHt: number; periodePrix: string; prixPeriodeHt: number | null;
+  tauxTva: number; unite: string | null; dateDebut: string; catalogue: { famille: keyof typeof NATURE_DE_FAMILLE; id: string } | null;
 };
+
+export const REFUS_PRIX_ABONNEMENT_MENSUEL = 'Le prix d’une ligne d’abonnement est mensuel.';
+export const REFUS_PRIX_PERIODE_NON_REMISABLE = 'Le prix de la période ne se saisit que sur une ligne d’un abonnement à échoir facturé par trimestre, semestre ou année.';
 
 const refuser = (message: string): never => { throw new SaisieContratRecurrentInvalide(message); };
 
 // Saisie d'une ligne. Aucune valeur par défaut (lecture retenue de « pas de valeurs par defaut ») : désignation,
-// nature, quantité, prix, base du prix, taux de TVA et date de début sont exigés ; l'unité est facultative.
-// Saisies décimales : règle commune (#394), aux échelles des colonnes (quantité au millième, prix au centime).
+// nature, quantité, prix, base du prix, taux de TVA et date de début sont exigés ; l'unité et le prix de la période
+// sont facultatifs. Saisies décimales : règle commune (#394), aux échelles des colonnes (quantité au millième, prix au
+// centime). Les règles qui dépendent du contrat (type, remise, périodicité) sont vérifiées par `creerLignes`.
 export function lireLigne(valeur: unknown): LigneSaisie {
   const item = (valeur && typeof valeur === 'object' && !Array.isArray(valeur) ? valeur : null) as Record<string, unknown> | null;
   if (!item) return refuser('Ligne de contrat invalide.');
@@ -52,6 +66,12 @@ export function lireLigne(valeur: unknown): LigneSaisie {
   const periodePrix = String(item.periodePrix ?? '');
   if (!(PERIODES_PRIX as readonly string[]).includes(periodePrix)) refuser('Indiquez si le prix de la ligne est par mois ou par an.');
   const vide = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+  // Prix d'une période entière pour une unité, saisi à la main ; vide (ou absent), la ligne suit la remise du contrat.
+  let prixPeriodeHt: number | null = null;
+  if (!vide(item.prixPeriodeHt)) {
+    prixPeriodeHt = nombreDecimalNonNegatif(item.prixPeriodeHt, 10, true);
+    if (prixPeriodeHt === null || prixPeriodeHt > PLAFOND_MONTANT) refuser('Le prix de la période d’une ligne doit être un montant positif ou nul, deux décimales au plus, ou vide.');
+  }
   if (vide(item.tauxTva)) refuser('Indiquez le taux de TVA de la ligne.');
   const tauxTva = nombreDecimalNonNegatif(item.tauxTva, 3, true);
   if (tauxTva === null || !estTauxTvaFrancais(tauxTva)) refuser(REFUS_TAUX_TVA);
@@ -70,7 +90,7 @@ export function lireLigne(valeur: unknown): LigneSaisie {
     if (NATURE_DE_FAMILLE[famille!] !== nature) refuser('La nature de la ligne ne correspond pas à la fiche du catalogue.');
     catalogue = { famille: famille!, id };
   }
-  return { designation, nature, quantite, prixUnitaireHt: prixUnitaireHt!, periodePrix, tauxTva: tauxTva!, unite, dateDebut, catalogue };
+  return { designation, nature, quantite, prixUnitaireHt: prixUnitaireHt!, periodePrix, prixPeriodeHt, tauxTva: tauxTva!, unite, dateDebut, catalogue };
 }
 
 // Lignes envoyées à la création d'un contrat : facultatives (un contrat sans ligne reste valide).
@@ -80,18 +100,38 @@ export function lireLignesCreation(valeur: unknown): LigneSaisie[] {
   return valeur.map(lireLigne);
 }
 
+// Règles d'une ligne qui dépendent de son contrat (correctif des montants du 05-12-2026) : prix mensuel seulement sur un
+// abonnement ; prix de période saisi seulement sur un contrat remisable, entre 0 et le prix mensuel × le nombre de mois
+// de la période ; prix annuel refusé s'il rendait négative la régularisation d'une année entièrement couverte.
+type ContratDeLigne = { id: string; dateDebut: Date; type: string; terme: string; periodiciteFacturationMois: number };
+const montantLisible = (centimes: bigint) => `${(Number(centimes) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+function verifierLigneDuContrat(ligne: LigneSaisie, contrat: ContratDeLigne): void {
+  if (contrat.type === 'ABONNEMENT' && ligne.periodePrix !== 'MOIS') refuser(REFUS_PRIX_ABONNEMENT_MENSUEL);
+  if (ligne.prixPeriodeHt !== null) {
+    if (!contratRemisable(contrat)) refuser(REFUS_PRIX_PERIODE_NON_REMISABLE);
+    const maximum = prixPeriodeMaximumCentimes(ligne.prixUnitaireHt, contrat.periodiciteFacturationMois);
+    if (BigInt(Math.round(ligne.prixPeriodeHt * 100)) > maximum) {
+      refuser(`Le prix de la période d’une unité doit être compris entre 0,00 € et ${montantLisible(maximum)} HT, soit le prix mensuel × ${contrat.periodiciteFacturationMois} mois.`);
+    }
+  }
+  if (ligne.periodePrix === 'AN' && regularisationAnnuelleNegative(ligne.quantite, ligne.prixUnitaireHt, contrat.periodiciteFacturationMois)) {
+    refuser(messageRegularisationNegative(ligne.quantite, ligne.prixUnitaireHt, contrat.periodiciteFacturationMois));
+  }
+}
+
 // Écrit les lignes d'un contrat, dans la transaction de l'appelant, qui a pris le verrou du contrat (ou vient de
 // le créer). La copie du catalogue garde sa trace (référence, famille, identifiant) ; la fiche ne suit plus. Une
 // fiche désactivée est refusée ; une main d'œuvre aussi (plusieurs prix de vente, à l'heure ou au jour, hors ou
 // sous contrat : le choix de l'un d'eux serait une règle de montant non décidée ; confirmé par Nelson le 29-11-2026,
 // « Main d'oeuvre du catalogue : refusé sur une ligne de contrat »).
 // L'ordre suit le dernier de ce contrat.
-export async function creerLignes(tx: Prisma.TransactionClient, contrat: { id: string; dateDebut: Date }, lignes: LigneSaisie[], auteurId: string) {
+export async function creerLignes(tx: Prisma.TransactionClient, contrat: ContratDeLigne, lignes: LigneSaisie[], auteurId: string) {
   const derniere = await tx.contratRecurrentLigne.findFirst({ where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'desc' }, select: { ordre: true } });
   let ordre = derniere ? derniere.ordre + 1 : 0;
   const creees = [];
   for (const ligne of lignes) {
     if (new Date(ligne.dateDebut).getTime() < contrat.dateDebut.getTime()) refuser('Une ligne ne commence pas avant le contrat.');
+    verifierLigneDuContrat(ligne, contrat);
     let reference: string | null = null;
     if (ligne.catalogue) {
       const prestation = ligne.catalogue.famille === 'prestations';
@@ -104,7 +144,7 @@ export async function creerLignes(tx: Prisma.TransactionClient, contrat: { id: s
     }
     creees.push(await tx.contratRecurrentLigne.create({ data: {
       contratRecurrentId: contrat.id, ordre, designation: ligne.designation, nature: ligne.nature, quantite: ligne.quantite,
-      prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix, tauxTva: ligne.tauxTva, unite: ligne.unite,
+      prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix, prixPeriodeHt: ligne.prixPeriodeHt, tauxTva: ligne.tauxTva, unite: ligne.unite,
       reference, catalogueFamille: ligne.catalogue?.famille ?? null, catalogueId: ligne.catalogue?.id ?? null,
       dateDebut: ligne.dateDebut, createdById: auteurId,
     } }));
@@ -129,7 +169,9 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
       const ligne = lireLigne(body);
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerContratRecurrent(tx, paramId(req));
-        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, select: { id: true, statut: true, dateDebut: true } });
+        const contrat = await tx.contratRecurrent.findUnique({
+          where: { id: paramId(req) }, select: { id: true, statut: true, dateDebut: true, type: true, terme: true, periodiciteFacturationMois: true },
+        });
         if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne se modifie plus.');
         const [creee] = await creerLignes(tx, contrat, [ligne], req.user!.id);
