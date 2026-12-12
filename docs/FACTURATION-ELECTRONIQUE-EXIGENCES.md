@@ -280,6 +280,7 @@ L'essentiel du socle technique est donc **vérifié**, et le socle légal ne l'e
     - Identifiant unique = numéro (BT-1) + année de la date d'émission (BT-2) + SIREN du vendeur (BT-30).
     - Une facture identique sur ces trois données à une facture déjà envoyée **est rejetée**. Le contrôle est « systématiquement bloquant » (BR-FR-CO-02).
     - La numérotation doit respecter le BOI-TVA-DECLA-30-20-20-10 du 18-10-2023, section A.
+      - *Note du 12-12-2026 (avis de l'`expert-comptable`, N-6)* : la version en vigueur du BOI-TVA-DECLA-30-20-20-10 est datée du 18-10-2013 (BOFiP, lu le 12-12-2026).
     - Sous mandat de facturation, le numéro porte une racine propre au mandataire.
   - **Date.**
     - La date de facture ne peut pas être postérieure à la date du contrôle (BR-FR-CO-01, pas d'antidatage dans l'avenir).
