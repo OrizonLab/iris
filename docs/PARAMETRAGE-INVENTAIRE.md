@@ -28,6 +28,9 @@
 > **Suites depuis l'analyse, complément du 06-12-2026** (NC-2, issue #809), sans retoucher la photographie :
 > - **`journalConservationJours`** (section 1.1), **C-15** (section 3) et **Q24** (section 6) : depuis NC-2 (avis de l'`expert-comptable` du 06-12-2026 ; réponse de Nelson du 06-12-2026, « QC3 : A » ; **implémenté**, non validé pour mise en service, la réserve NC-2 restant jusqu'à un nouvel avis de l'`expert-comptable`), les types qui tracent un référentiel de facturation (`SOCIETE`, `PARAMETRES`, `MAIN_OEUVRE`, `CONSERVATION_JOURNAL`) sont gardés dix ans (LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la loi n° 2026-534 du 25-06-2026, applicable aux documents dont le délai expire après le 01-01-2027 ; avis de l'`expert-comptable` du 06-12-2026 sur #811), quelle que soit la durée réglée : `purgerJournalAdministration` ne les supprime qu'au-delà de dix ans, et le déclencheur `proteger_journal_administration` (migration `20261206100000_journal_conservation_referentiels`) refuse leur suppression avant. Liste unique `TYPES_JOURNAL_REFERENTIELS_FACTURATION` (`server/src/commun/journal-administration.ts`), recopiée dans la fonction de la base ; règle légale, gardée dans le code (règle permanente 1). Le réglage de 1 à 90 jours ne vaut plus que pour les autres types. Q24 est tranchée pour ces types et reste ouverte pour les autres ; la conformité au RGPD du nom et de l'identifiant de l'auteur (`auteurNom`, `auteurId`) gardés dix ans reste à faire valider par le cabinet juridique.
 >
+> **Suites depuis l'analyse, complément du 12-12-2026** (lot « Date de clôture de l'exercice », #846, **implémenté**, non validé pour mise en service), sans retoucher la photographie :
+> - **section 1.12** (nouveau paramètre : table `ExerciceComptable`, vide à l'installation, écran `/societe`, journal `SOCIETE`, droits) ; **B-63** (section 2.8) : inchangé, sans lot, sur demande, la date que les statistiques ne lisent pas étant désormais un paramètre ; **C-29** (section 3 : contiguïté, clôture passée figée, absence de chevauchement, cohérence de `finFevrier`, borne de 24 mois et un jour) ; **Q22** (section 6) : la date fournie par le cabinet se saisit dans le bloc « Exercice comptable » de l'écran Société.
+>
 > **Code** = ce que le code fait. **Doc** = ce que la documentation dit. Les deux sont distingués chaque fois qu'ils diffèrent (section 5).
 > Les **droits** (qui voit quoi, gardes de routes) relèvent d'un autre inventaire. Ici ne figurent que ceux qui traduisent un **choix d'organisation** (qui clôture, qui convertit, qui valide…), signalés « → droits ».
 > **Aucune valeur métier nouvelle n'est proposée** : ni prix, ni commission, ni compte, ni délai, ni seuil. Les valeurs citées sont celles qui existent déjà dans le dépôt.
@@ -36,9 +39,9 @@
 
 | Classe | Contenu | Volume |
 |---|---|---|
-| (A) Déjà paramétrable | `Parametres` (9 champs), `CompanySettings` (18 champs), `ParametresRemuneration` (8 champs, sans effet), module Planning, paramétrage comptable (comptes, règles, TVA), mentions légales et CGV versionnées, 6 référentiels, partage public du planning, organisation des comptes (→ droits), 9 variables d'environnement (8 côté serveur et `VITE_API_URL`) | 11 blocs |
+| (A) Déjà paramétrable | `Parametres` (9 champs), `CompanySettings` (18 champs), `ParametresRemuneration` (8 champs, sans effet), module Planning, paramétrage comptable (comptes, règles, TVA), mentions légales et CGV versionnées, 6 référentiels, partage public du planning, organisation des comptes (→ droits), 9 variables d'environnement (8 côté serveur et `VITE_API_URL`) ; depuis le 12-12-2026, exercice comptable de la société (1.12) | 11 blocs, plus 1.12 |
 | (B) En dur, à rendre paramétrable | qui fait quoi, rattachements obligatoires, durées et horaires, seuils et méthodes de calcul, listes de valeurs, étapes de cycle de vie, numérotation et modèles de documents, calendrier, affichage, identité | 75 entrées (B-01 à B-75) |
-| (C) À garder dans le code | numérotation légale, immutabilité (triggers SQL), fiscalité et arrondis, intégrité métier décidée, invariants de droits, dates, plafonds techniques | 28 entrées (C-01 à C-28) |
+| (C) À garder dans le code | numérotation légale, immutabilité (triggers SQL), fiscalité et arrondis, intégrité métier décidée, invariants de droits, dates, plafonds techniques | 29 entrées (C-01 à C-29) |
 
 Constats principaux :
 - Plusieurs champs de `CompanySettings` sont **saisis mais sans effet** : `piedFacture`, `logoUrl`, `couleurSecondaire`, et toutes les coordonnées légales (SIRET, TVA, adresse…). L'émetteur imprimé sur la facture vient du **texte libre** de la version de mentions légales (`idx:1170-1171`).
@@ -170,6 +173,17 @@ Les valeurs proposées par défaut à la création d'une fiche relèvent de B : 
 ### 1.11 Préférence par compte
 `User.theme` (`schema:22`), réglée par `PUT /api/me/theme` (`idx:3217-3230`).
 
+### 1.12 Exercice comptable de la société (table `ExerciceComptable`, lot « Date de clôture de l'exercice », #846)
+
+Ajouté le 12-12-2026, sans retoucher la photographie (les références `idx` et `schema` ci-dessus datent de `84e27a1`). **Implémenté**, non validé pour mise en service.
+
+- **Paramètre** : la date de clôture de l'exercice de la société, avec son début, en dates complètes (`debut`, `cloture`) et, pour une clôture en fin février, le choix « dernier jour » ou « 28 février » (`finFevrier`). Réponse de Nelson du 12-12-2026 à K-1b Q9 : [historique](HISTORIQUE-DECISIONS.md#réponse-de-nelson-du-12-12-2026-sur-k-1b-q9-date-de-clôture-de-lexercice).
+- **Valeur à l'installation** : **vide** (table créée vide, aucune reprise ; RC-1 de l'avis de l'`expert-comptable` du 12-12-2026). Tant qu'elle n'est pas saisie, Iris ne suppose aucune date. Les exercices suivants se déduisent de l'exercice saisi, de douze mois, sans être stockés.
+- **Écran** : bloc « Exercice comptable » de la page Société (`/societe`) ; lecture seule pour l'administrateur et le directeur.
+- **Journal** : domaine `REGLAGES`, type `SOCIETE`, gardé dix ans, dans la même transaction que le changement.
+- **Droits** : lecture par tout compte connecté (`GET /api/company/exercices`) ; écriture par le super administrateur seul (`PUT /api/company/exercice-en-cours`, `DELETE /api/company/exercices`) ; **aucune route `/api/v1`** : la clé `company:read` ne lit pas les exercices ([modèle de droits](MODELE-DROITS-COMPTES.md)).
+- **Ce que les traitements en lisent** : rien aujourd'hui. Les statistiques (B-63), la numérotation (C-01), les références annuelles, la régularisation de fin d'année des contrats récurrents (#790) et la conservation du journal restent en année civile ; ce qui doit peut-être suivre l'exercice (archive du catalogue QC5, conservation R4, export des ventes) est posé à Nelson : [passation](ROADMAP-PASSATION.md#3-questions-ouvertes-pour-nelson), bloc « Exercice comptable : questions E1 à E6 ».
+
 ---
 
 ## 2. (B) Règles en dur qui pourraient varier d'une entreprise à l'autre
@@ -277,7 +291,7 @@ Pour chaque entrée : où elle se trouve, la valeur actuelle, le comportement du
 
 | ID | Règle | Où | Code actuel | Pourquoi cela varie |
 |---|---|---|---|---|
-| B-63 | Année et trimestres civils dans les statistiques | `periodBounds` `idx:7443-7469` | Année civile ; trimestres janvier-mars, avril-juin, etc. L'exercice social n'est pas pris en compte | Exercice décalé |
+| B-63 | Année et trimestres civils dans les statistiques | `periodBounds` `idx:7443-7469` | Année civile ; trimestres janvier-mars, avril-juin, etc. L'exercice social n'est pas pris en compte | Exercice décalé. B-63 (statistiques en année civile) : inchangé, sans lot, sur demande ; la date de clôture de l'exercice est désormais un paramètre de la société (lot « Date de clôture de l'exercice »), que les statistiques ne lisent pas (1.12) |
 | B-64 | Week-end | `estWeekEnd` `cli/planningUtils.ts:45-48` ; `cli/pages/Planning.tsx:357` | Samedi et dimanche grisés ; pas de jours fériés | Jours travaillés (lot (j)) |
 | B-65 | Planning public | `idx:4724-4728` ; `POLL_MS` `cli/pages/PlanningPublic.tsx:29` | Semaine en cours par défaut ; rafraîchissement toutes les 60 s | Préférence d'usage |
 | B-66 | Période par défaut des écrans | `cli/pages/Dashboard.tsx:24` ; `cli/pages/Statistiques.tsx:152`, `:205`, `:256` ; `cli/pages/MesCommerciaux.tsx:37` ; `cli/pages/ResultatCommercial.tsx:26` ; serveur `idx:7053-7055`, `idx:7476`, `idx:7518`, `idx:7558`, `idx:7805-7807` | Mois (tableau de bord, fournisseurs, types, commerciaux) ; semaine (intervenants) | Rythme de pilotage |
@@ -343,6 +357,7 @@ Raison légale : les articles sont cités selon notre lecture, et **toujours à 
 | C-26 | Sécurité et paramètres techniques | Jeton de 7 jours (`idx:3089`) ; secours d'une heure (`idx:3188`), secret de 32 caractères au moins (`idx:3114`), 5 essais par quart d'heure (`idx:3141-3142`) ; `keepAliveTimeout` de 65 s (`idx:7987`) ; import de 5 Mo (`idx:37`) ; aperçu d'import valable 10 min (`idx:1707`) ; export du journal plafonné à 10 000 entrées (`idx:6910`) ; registre : 8 résultats, délai de 5 s (`idx:5454-5456`) | Politique de sécurité et d'exploitation, réglable au besoin par variable d'environnement, hors assistant métier |
 | C-27 | Fuseaux limités aux fuseaux français | `FUSEAUX_HORAIRES_FRANCAIS` `idx:736-741` ; `cli/pages/Admin.tsx:980-982` | ERP natif français. La valeur reste paramétrable (A) |
 | C-28 | Plafond des paiements en espèces (classé dans la proposition parmi les règles légales à faire confirmer, faute d'exister dans le code) | **Absent** (`MOYENS_REGLEMENT` `idx:1245` sans plafond ; passation §4 : « règle de conformité non décidée ») | Règle légale éventuelle (code monétaire et financier), à confirmer par le cabinet avant toute implémentation |
+| C-29 | Exercice comptable de la société : règles d'intégrité du paramètre (lot « Date de clôture de l'exercice », #846, ajouté le 12-12-2026) | `server/src/domaines/administration/exercices.ts` et `routesExercices.ts` ; contraintes de la table `ExerciceComptable` (migration du lot) | Gardées dans le code et en base : **contiguïté** des exercices (chaque exercice commence le lendemain de la clôture du précédent) ; **clôture passée figée** (une clôture passée ne se corrige ni ne s'efface : BOI-BIC-DECLA-30-10-20-40 § 140, « La réouverture d’un exercice clôturé … est interdite », lu le 12-12-2026) ; **absence de chevauchement** (`EXCLUDE USING gist`) ; **cohérence de `finFevrier`** (non nul si et seulement si la clôture tombe le 28-02 ou le 29-02 ; vrai au 29-02, faux au 28-02 d'une année bissextile) ; **borne technique de 24 mois et un jour**, non légale (le jour de plus accueille un exercice de 24 mois qui commence un 29-02), à confirmer par le cabinet juridique (E-P1 de l'avis). Gardes en base de la seule contiguïté et du seul figement : non posées, suivies par [#848](https://github.com/OrizonLab/iris/issues/848) |
 
 ---
 
@@ -408,7 +423,7 @@ Elles ne tranchent rien. Chaque réponse réglerait les paramètres (A) ou les r
 | Q19 | Quel plan comptable, quel journal des ventes, quels comptes de TVA ? Quelle ventilation des ventes ? | Comptes, règles, TVA (1.5) | B-48, B-62 | À fournir par le cabinet ; rien n'est préchargé |
 | Q20 | Quel taux de TVA et quelle unité proposer par défaut ? | Fiches du catalogue | B-49, B-50 | Taux légaux : C-08 |
 | Q21 | Qui suit la rentabilité des chantiers ? La marge est-elle affichée ? Quels seuils d'alerte ? | `margeCommercialeActive`, `rentabilite*`, `seuilMargeFaible`, `joursSansSaisie` | B-36, B-37, B-39 | Montants : validation de Nelson |
-| Q22 | Quand l'exercice comptable se clôt-il ? | — | B-63 ; C-01 (année de numérotation) | À confirmer par le cabinet |
+| Q22 | Quand l'exercice comptable se clôt-il ? | Table `ExerciceComptable` (1.12) | B-63 ; C-01 (année de numérotation) | À confirmer par le cabinet. La date fournie par le cabinet se saisit dans le bloc « Exercice comptable » de l'écran Société (`/societe`) ; vide à l'installation, Iris ne suppose aucune date |
 | Q23 | Les techniciens sans compte consultent-ils un planning public ? | `PlanningPublicShare` | B-65 | |
 | Q24 | Combien de temps conserver le journal des paramètres et des droits ? | `journalConservationJours` | — | À faire trancher par le cabinet (passation §5) |
 | Q25 | Peut-on saisir sur un chantier clos ? Qui archive une écriture ? | — | B-18 (→ droits : `chantiers:archive`) | |
