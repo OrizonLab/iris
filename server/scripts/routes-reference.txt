@@ -59,10 +59,10 @@ GET /api/factures/export-comptable.csv requireAuth#a7a161b93d66 > requireAdmin#7
 POST /api/mentions-legales/:version/publier requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1b5902ebb285
 POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#80030fa61cd1
 GET /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#dcdb04c92920
-POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#f0e801d9c31e
+POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#cbf7ca9fc13a
 POST /api/factures/:id/regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#7c4c1669baf6
-POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#46e3341f4ac0
-POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#8cfd471fe3d0
+POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#6a58467da4f3
+POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#16fb9d7f7558
 GET /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e75e8b253ce9
 POST /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#960cb2d49dfe
 GET /api/reglements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c8df78a7855a

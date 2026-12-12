@@ -215,8 +215,9 @@ export async function refusClotureLigneFacturee(tx: Prisma.TransactionClient, li
 // 2. conditions d'escompte (K-1b Q8, sans réponse A) : la version des mentions attachée par l'émission doit en porter ;
 // 3. option pour les débits (K-1b Q1 A et Q5, sans réponse) : « Non » seul admis, copié ; « Oui » et non renseigné refusés ;
 // 4. copie du texte de régularisation (paramètre en vigueur, repère compris) si une ligne est régularisée.
-// Le contrat est déjà lu sous verrou partagé (refuserOrigineAnnulee). Rend les copies à écrire avec le passage à EMISE ;
-// rien pour une autre pièce.
+// Le contrat est déjà lu sous verrou partagé (refuserOrigineAnnulee), la société aussi (verrou partagé pris en tête de
+// l'émission, FE-2a-2). Rend les copies à écrire avec le passage à EMISE ; rien pour une autre pièce, dont l'option pour les
+// débits est copiée sans refus par factures/copiesEmission.ts (« NON » ici comme là pour une facture d'échéance).
 export async function controlerEtFigerEcheance(
   tx: Prisma.TransactionClient,
   facture: { id: string; type: string; origine: string; contratRecurrentId: string | null },
