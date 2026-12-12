@@ -41,7 +41,7 @@ GET /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#2
 POST /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#b64d41a67d7d
 GET /api/factures/:id/journal requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#328a38ce51e7
 GET /api/factures/:id/reglements requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#db9a946a3736
-GET /api/factures/:id/tracabilite requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#6a5816466451
+GET /api/factures/:id/tracabilite requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#df9f263d96a0
 POST /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5e0e47000d2c
 GET /api/facturation/prete-a-facturer requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#416c7bc0da1e
 GET /api/comptabilite requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#13e90d7b003f

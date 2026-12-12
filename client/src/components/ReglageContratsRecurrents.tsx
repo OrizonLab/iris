@@ -3,6 +3,7 @@ import { apiFetch } from '../api';
 import { valeurSaisie } from '../lib/mainOeuvre';
 import { MOTIF_TAUX_REMISE, TITRE_TAUX_REMISE } from '../lib/saisiesDecimales';
 import { LIBELLE_REMISE } from '../lib/contratsRecurrents';
+import ReglageMentionRegularisation from './ReglageMentionRegularisation';
 
 // ---------------------------------------------------------------------------
 // Réglages « Contrats récurrents » de l'administration (correctif des montants du 05-12-2026) : les trois taux de remise
@@ -12,8 +13,11 @@ import { LIBELLE_REMISE } from '../lib/contratsRecurrents';
 // formulaire, qui n'envoie que ces trois réglages (PUT /api/parametres, comme les autres réglages) ; le serveur les
 // contrôle et journalise chaque changement. Sans effet sur les contrats déjà créés, qui gardent leur taux. Les bornes de
 // la durée d'engagement, réglées par l'API seule, n'y sont pas ajoutées (hors périmètre du correctif).
+// Depuis K-1b-3 : le texte de la mention de régularisation de fin d'année, dans la même section et son propre formulaire
+// (ReglageMentionRegularisation ; choix 11 de la passation, C13) ; Admin.tsx ne change pas.
 // ---------------------------------------------------------------------------
 export type RemisesContratsRecurrents = { tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null };
+export type ReglagesContratsRecurrents = RemisesContratsRecurrents & { mentionRegularisation?: string | null };
 
 const CHAMPS = [
   ['tauxRemiseTrimestrielle', 'trimestrielle'],
@@ -22,7 +26,7 @@ const CHAMPS = [
 ] as const;
 
 export function ReglageContratsRecurrents({ remises, onEnregistre }: {
-  remises: RemisesContratsRecurrents; onEnregistre: (remises: RemisesContratsRecurrents) => void;
+  remises: ReglagesContratsRecurrents; onEnregistre: (reglages: Partial<ReglagesContratsRecurrents>) => void;
 }) {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -69,5 +73,6 @@ export function ReglageContratsRecurrents({ remises, onEnregistre }: {
       ))}
       <button type="submit" className="btn btn-primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer les remises'}</button>
     </form>
+    <ReglageMentionRegularisation valeur={remises.mentionRegularisation ?? ''} onEnregistre={(mentionRegularisation) => onEnregistre({ mentionRegularisation })} />
   </section>;
 }

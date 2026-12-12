@@ -1,0 +1,270 @@
+// Lot (k), sous-lot K-1b-3 : écrans de la facture d'une échéance d'un contrat récurrent, règles d'affichage du client
+// (client/src/lib/factureEcheance.ts). Cadrage K-1b-3 v2 du 12-12-2026, § 3.1 à § 3.3, § 3.6 a et § 8.1 ; choix d'affichage C4,
+// C7, C8, C10 et C13 (choix par défaut, à confirmer) ; contrôle de cohérence de mode 1 : C2 (colonnes de l'aperçu égales à
+// celles du PDF), C3 (ce fichier est inscrit au script `test:unit` de client/package.json, sans quoi il ne serait pas lancé), N4
+// et T2 (période couverte toujours « du … au … », même sur un seul jour, comme le PDF), N5 (deux notions de période, deux
+// noms), N11 (contrôle JJ-MM-AAAA par planningDayToIso).
+//
+// Le serveur reste juge : ces fonctions ne calculent aucun montant, ne recomposent aucun texte de montant (sauf l'aperçu du
+// réglage, à 1 000,00 €, exemple d'affichage et non valeur métier) et reprennent les messages du serveur mot pour mot. Les
+// libellés et les messages sont comparés aux sources du serveur (server/src/domaines/contratsRecurrents/) : un texte changé
+// d'un côté sans l'autre fait échouer le test. `test:unit` tourne sous TZ=Pacific/Gambier (UTC−9) : une date lue au fuseau
+// du processus, et non telle qu'écrite, y reculerait d'un jour.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fmtMontantDocument } from '../src/lib/formats.ts';
+import {
+  CHAMPS_MENTIONS, CODES_ALERTE_CREATION, LIBELLES_MENTIONS, LIBELLES_STATUT_FACTURATION, PRIX_ANNUEL_APERCU, REFUS_DATES_MENTIONS, REFUS_PERIODE_INVERSEE,
+  TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION, apercuMentionRegularisation, champsModifies, colonnesLigneApercu, controleMentions, groupesAlertes,
+  libelleStatutFacturation, mentionsDeLaFacture, periodeCouverteLisible, periodeDuAu, periodeEcheancierDeTrace, periodeSEcarte, peutPreparer,
+  refusPrestationHorsPeriode, type AlerteApercu, type SaisieMentions,
+} from '../src/lib/factureEcheance.ts';
+
+const NNBSP = ' '; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
+
+// --- Sources du serveur ---
+const racineServeur = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'server');
+const source = (relatif: string) => readFileSync(path.join(racineServeur, relatif), 'utf8');
+const FACTURATION = source('src/domaines/contratsRecurrents/facturation.ts');
+const CALCUL = source('src/domaines/contratsRecurrents/facturationCalcul.ts');
+// Valeur d'une constante « const NOM = '…'; » (exportée ou non) des sources du serveur.
+const constanteDuServeur = (texte: string, nom: string) => {
+  const trouvee = texte.match(new RegExp(`const ${nom} = '([^']+)';`));
+  assert.ok(trouvee, `${nom} relevée dans les sources du serveur`);
+  return trouvee[1];
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Statuts de l'échéancier (§ 3.1 a ; choix 9 de la v3)
+// ---------------------------------------------------------------------------------------------------------------------
+
+test('statut de facturation d’une échéance : « À venir », « À facturer », « Brouillon », « Facturée », « Annulée, à refacturer », exactement les cinq codes du serveur', () => {
+  const type = CALCUL.match(/export type StatutFacturation = ([^;]+);/);
+  assert.ok(type, 'type StatutFacturation relevé dans facturationCalcul.ts');
+  const codes = [...type[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(Object.keys(LIBELLES_STATUT_FACTURATION).sort(), codes, 'mêmes codes que le serveur, ni plus ni moins');
+  assert.equal(libelleStatutFacturation('A_VENIR'), 'À venir');
+  assert.equal(libelleStatutFacturation('A_FACTURER'), 'À facturer');
+  assert.equal(libelleStatutFacturation('BROUILLON'), 'Brouillon');
+  assert.equal(libelleStatutFacturation('FACTUREE'), 'Facturée');
+  assert.equal(libelleStatutFacturation('ANNULEE_A_REFACTURER'), 'Annulée, à refacturer');
+});
+
+// Un code inconnu reste affiché tel quel (comme libellesFacture.ts) ; lecture écartée : une table lue par `libelles[code] ?? code`,
+// qui rendrait une fonction ou un objet pour une clé héritée (`toString`, `__proto__`).
+test('statut de facturation inconnu affiché tel quel, y compris une clé héritée de l’objet ; absent : rien', () => {
+  assert.equal(libelleStatutFacturation('PAYEE'), 'PAYEE');
+  for (const cle of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) assert.equal(libelleStatutFacturation(cle), cle, cle);
+  assert.equal(libelleStatutFacturation(null), '');
+  assert.equal(libelleStatutFacturation(undefined), '');
+});
+
+// § 3.1 b et choix C4 (E17) : « Préparer la facture » sur « À facturer » et « Annulée, à refacturer » seulement, jamais sur un
+// contrat annulé. Lectures écartées : le bouton sur « À venir » (date prévue future : le serveur refuserait), sur « Brouillon »
+// ou « Facturée » (déjà facturée), son absence sur « Annulée, à refacturer » (statut sans action), sa présence sur un contrat annulé.
+test('« Préparer la facture » : vrai pour « À facturer » et « Annulée, à refacturer » seulement, faux sur un contrat annulé', () => {
+  const attendus: [string, boolean][] = [['A_VENIR', false], ['A_FACTURER', true], ['BROUILLON', false], ['FACTUREE', false], ['ANNULEE_A_REFACTURER', true], ['INCONNU', false]];
+  for (const [statut, attendu] of attendus) {
+    assert.equal(peutPreparer(statut, false), attendu, `${statut}, contrat non annulé`);
+    assert.equal(peutPreparer(statut, true), false, `${statut}, contrat annulé`);
+  }
+  assert.equal(peutPreparer(null, false), false);
+  assert.equal(peutPreparer(undefined, false), false);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Aperçu (§ 3.2 ; choix C7 et C8)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Choix C8 : « La création sera refusée : » pour DEJA_FACTUREE, DATE_PREVUE_FUTURE et CONCORDANCE ; « Le brouillon peut être créé,
+// mais son émission sera refusée : » pour les quatre autres codes du serveur et pour un code inconnu (il ne masque rien et
+// n'empêche rien). Les sept codes sont relevés dans les sources du serveur : un code ajouté d'un côté sans l'autre se voit.
+// Messages repris à l'identique, dans l'ordre reçu. Lectures écartées : un code inconnu rangé dans « création » (qui
+// désactiverait la création sans raison), un message recomposé, un ordre changé.
+test('alertes de l’aperçu : DEJA_FACTUREE, DATE_PREVUE_FUTURE et CONCORDANCE vont dans « création », les quatre autres codes du serveur et un code inconnu dans « émission », messages repris à l’identique et dans l’ordre', () => {
+  const debut = FACTURATION.indexOf('async function alertesApercu');
+  const fin = FACTURATION.indexOf('\n}\n', debut);
+  assert.ok(debut > 0 && fin > debut, 'alertesApercu relevée dans facturation.ts');
+  const codesServeur = [...FACTURATION.slice(debut, fin).matchAll(/code: '([A-Z_]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(codesServeur, ['DEJA_FACTUREE', 'DATE_PREVUE_FUTURE', 'CONCORDANCE', 'MENTIONS_LEGALES_ABSENTES', 'ESCOMPTE_ABSENT', 'OPTION_DEBITS_NON_RENSEIGNEE', 'OPTION_DEBITS_OUI'], 'codes du serveur (témoin du relevé)');
+  assert.deepEqual([...CODES_ALERTE_CREATION].sort(), ['CONCORDANCE', 'DATE_PREVUE_FUTURE', 'DEJA_FACTUREE']);
+  const alertes: AlerteApercu[] = [...codesServeur, 'CODE_FUTUR'].map((code, rang) => ({ code, message: `Message ${rang} du serveur : ${code} (01-04-2025, 1 000,00 €).` }));
+  // Ordre mêlé : un code d'émission avant un code de création.
+  const recues = [alertes[4], alertes[0], alertes[7], alertes[2], alertes[3], alertes[1], alertes[5], alertes[6]];
+  const { creation, emission } = groupesAlertes(recues);
+  assert.deepEqual(creation, [alertes[0], alertes[2], alertes[1]], 'création : trois codes, dans l’ordre reçu');
+  assert.deepEqual(emission, [alertes[4], alertes[7], alertes[3], alertes[5], alertes[6]], 'émission : quatre codes et le code inconnu, dans l’ordre reçu');
+  for (const alerte of [...creation, ...emission]) assert.ok(recues.includes(alerte), `${alerte.code} : objet reçu, non recomposé`);
+  assert.deepEqual(groupesAlertes([]), { creation: [], emission: [] });
+  assert.equal(TITRE_ALERTES_CREATION, 'La création sera refusée :');
+  assert.equal(TITRE_ALERTES_EMISSION, 'Le brouillon peut être créé, mais son émission sera refusée :');
+});
+
+// Choix C7 et C2 du contrôle de mode 1 (montant affiché, requis avant la fusion) : les colonnes d'une ligne de l'aperçu sont
+// celles de la ligne de facture que le PDF imprime (`quantite: 1, prixUnitaireHt: echeance.montantHt`, facturation.ts ; pdf.ts) :
+// « Qté » 1, « PU HT » et « Total HT » égaux au montant HT de l'échéance de la ligne, « TVA » son taux. La ligne du contrat porte
+// 3 × 100,00 € par mois, remisée à 873,00 € : lectures écartées, « Qté » 3 et « PU HT » 100,00 € (champs `quantite` et
+// `prixUnitaireHt` de l'aperçu, ceux de la ligne du contrat, qui ne se lisent qu'à travers la sous-ligne), ou « PU HT » égal à la
+// base avant remise (900,00 €). Le format est celui des documents (fmtMontantDocument), milliers à l'espace fine : « 1 234,50 € ».
+test('colonnes d’une ligne de l’aperçu, comme la ligne de facture du PDF : « Qté » 1, « PU HT » et « Total HT » égaux au montant HT de l’échéance, jamais la quantité ni le prix unitaire de la ligne du contrat', () => {
+  const ligneContrat = { quantite: 3, prixUnitaireHt: 100, montantBaseHt: 900, remiseHt: 27, montantHt: 873, tauxTva: 20 };
+  assert.deepEqual(colonnesLigneApercu(ligneContrat), { quantite: '1', prixUnitaireHt: '873,00 €', tva: '20 %', totalHt: '873,00 €' });
+  assert.notEqual(colonnesLigneApercu(ligneContrat).prixUnitaireHt, fmtMontantDocument(ligneContrat.prixUnitaireHt), 'PU HT du contrat écarté');
+  assert.notEqual(colonnesLigneApercu(ligneContrat).prixUnitaireHt, fmtMontantDocument(ligneContrat.montantBaseHt), 'base avant remise écartée');
+  // Milliers, demi-centime déjà arrondi par le serveur (aucun arrondi ici), taux décimal.
+  assert.deepEqual(colonnesLigneApercu({ montantHt: 1234.5, tauxTva: 5.5 }), { quantite: '1', prixUnitaireHt: `1${NNBSP}234,50 €`, tva: '5,5 %', totalHt: `1${NNBSP}234,50 €` });
+  assert.deepEqual(colonnesLigneApercu({ montantHt: 83.37, tauxTva: 10 }), { quantite: '1', prixUnitaireHt: '83,37 €', tva: '10 %', totalHt: '83,37 €' });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Périodes (§ 3.2, § 3.4 b et g ; N4, N5 et T2 du contrôle de mode 1)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Mêmes mots que le PDF (« Période couverte : du … au … », pdf.ts), dates de l'API sous ses deux formes (AAAA-MM-JJ et ISO avec
+// heure, N5 de #822), sans décalage sous UTC−9 ; T2 : une période d'un seul jour s'écrit aussi « du X au X ». Lectures écartées :
+// « Période couverte : le 01-01-2025 » (periodeLisible de l'échéancier, N4), la veille (lecture par Date au fuseau du processus).
+test('période couverte : « Période couverte : du 01-01-2025 au 31-03-2025 », y compris sur un seul jour (« du 01-01-2025 au 01-01-2025 », et non « le … »), depuis AAAA-MM-JJ ou l’ISO avec heure, sans décalage', () => {
+  assert.equal(periodeCouverteLisible('2025-01-01', '2025-03-31'), 'Période couverte : du 01-01-2025 au 31-03-2025');
+  assert.equal(periodeCouverteLisible('2025-01-01T00:00:00.000Z', '2025-03-31T00:00:00.000Z'), 'Période couverte : du 01-01-2025 au 31-03-2025');
+  assert.equal(periodeCouverteLisible('2025-01-01T00:00:00.000Z', '2025-01-01T00:00:00.000Z'), 'Période couverte : du 01-01-2025 au 01-01-2025');
+  assert.equal(periodeDuAu('2025-12-01', '2025-12-31T23:00:00.000Z'), 'du 01-12-2025 au 31-12-2025');
+  assert.equal(periodeDuAu('2025-02-28', '2025-02-28'), 'du 28-02-2025 au 28-02-2025');
+});
+
+// N5 du contrôle de mode 1 : la période de l'échéancier se lit dans `echeancesFacturees[0]` de la traçabilité, et non dans
+// `periodeDebut`/`periodeFin` de la facture (période couverte, modifiable). Avoir, autre origine, compte qui ne gère pas les
+// contrats récurrents (champ absent) : aucune. Lecture écartée : la période couverte prise pour celle de l'échéancier.
+test('période de l’échéancier lue dans la traçabilité : la première échéance facturée, jamais la période couverte de la facture ; aucune pour un avoir, une autre origine ou un champ absent', () => {
+  const facture = { periodeDebut: '2025-07-02T00:00:00.000Z', periodeFin: '2025-09-29T00:00:00.000Z', echeancesFacturees: [{ periodeDebut: '2025-07-01T00:00:00.000Z', periodeFin: '2025-09-30T00:00:00.000Z' }] };
+  assert.deepEqual(periodeEcheancierDeTrace(facture), { debut: '2025-07-01T00:00:00.000Z', fin: '2025-09-30T00:00:00.000Z' });
+  assert.equal(periodeEcheancierDeTrace({ echeancesFacturees: [] }), null, 'avoir, autre origine');
+  assert.equal(periodeEcheancierDeTrace({}), null, 'champ absent');
+  assert.equal(periodeEcheancierDeTrace({ echeancesFacturees: null }), null);
+  assert.equal(periodeEcheancierDeTrace(null), null);
+  assert.equal(periodeEcheancierDeTrace(undefined), null);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mentions du brouillon (§ 3.3 ; choix C10 ; N11)
+// ---------------------------------------------------------------------------------------------------------------------
+
+const mentions = (extra: Partial<SaisieMentions> = {}): SaisieMentions => ({
+  periodeDebut: '01-01-2025', periodeFin: '31-03-2025', datePrestation: '31-03-2025', dateEmission: '12-12-2026', dateEcheance: '12-12-2026', ...extra,
+});
+
+test('champs des mentions : les cinq du serveur, avec les libellés exacts de son journal (LIBELLES_BROUILLON)', () => {
+  const objet = FACTURATION.match(/const LIBELLES_BROUILLON: Record<ChampBrouillon, string> = \{([^}]+)\};/);
+  assert.ok(objet, 'LIBELLES_BROUILLON relevée dans facturation.ts');
+  const duServeur = Object.fromEntries([...objet[1].matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual({ ...LIBELLES_MENTIONS }, duServeur);
+  assert.deepEqual([...CHAMPS_MENTIONS], ['periodeDebut', 'periodeFin', 'datePrestation', 'dateEmission', 'dateEcheance']);
+  assert.equal(LIBELLES_MENTIONS.dateEmission, 'Date de la facture');
+  assert.equal(LIBELLES_MENTIONS.dateEcheance, 'Échéance de paiement');
+});
+
+// Préremplissage par jourDe depuis la facture (dates seules de l'API, ISO avec heure) : JJ-MM-AAAA, sans décalage sous UTC−9 ni
+// sous une heure tardive (N5 de #822).
+test('mentions préremplies depuis la facture, en JJ-MM-AAAA, sans décalage de fuseau', () => {
+  assert.deepEqual(mentionsDeLaFacture({
+    periodeDebut: '2025-01-01T00:00:00.000Z', periodeFin: '2025-03-31T23:00:00.000Z', datePrestation: '2025-03-31',
+    dateEmission: '2026-12-12T00:00:00.000Z', dateEcheance: '2027-01-11T00:00:00.000Z',
+  }), { periodeDebut: '01-01-2025', periodeFin: '31-03-2025', datePrestation: '31-03-2025', dateEmission: '12-12-2026', dateEcheance: '11-01-2027' });
+});
+
+// § 8.1, « controleMentions », messages exacts du serveur (relevés dans facturation.ts). Bornes incluses : la date de la
+// prestation le premier ou le dernier jour de la période est admise (lecture écartée : « < » au lieu de « <= »). Lendemain de la
+// fin et veille du début refusés avec la période saisie (lecture écartée : la période de l'échéancier dans le message).
+test('mentions : date de la prestation admise aux deux bornes de la période, refusée le lendemain de la fin et la veille du début, avec le message exact du serveur', () => {
+  assert.equal(REFUS_DATES_MENTIONS, constanteDuServeur(FACTURATION, 'REFUS_DATES'));
+  assert.ok(FACTURATION.includes(`'${REFUS_PERIODE_INVERSEE}'`), 'message de la période inversée relevé dans facturation.ts');
+  assert.ok(FACTURATION.includes('`La date de la prestation doit tomber dans la période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}).`'), 'message de la date de la prestation relevé dans facturation.ts');
+  assert.equal(controleMentions(mentions({ datePrestation: '01-01-2025' })), null, 'premier jour');
+  assert.equal(controleMentions(mentions({ datePrestation: '31-03-2025' })), null, 'dernier jour');
+  assert.equal(controleMentions(mentions({ datePrestation: '15-03-2025' })), null, 'jour intérieur');
+  const horsPeriode = 'La date de la prestation doit tomber dans la période couverte (du 01-01-2025 au 31-03-2025).';
+  assert.equal(refusPrestationHorsPeriode('01-01-2025', '31-03-2025'), horsPeriode);
+  assert.equal(controleMentions(mentions({ datePrestation: '01-04-2025' })), horsPeriode, 'lendemain de la fin');
+  assert.equal(controleMentions(mentions({ datePrestation: '31-12-2024' })), horsPeriode, 'veille du début');
+  // Message nommé avec la période saisie, et non avec celle de l'échéancier.
+  assert.equal(controleMentions(mentions({ periodeDebut: '01-02-2025', periodeFin: '28-02-2025', datePrestation: '31-03-2025' })), 'La date de la prestation doit tomber dans la période couverte (du 01-02-2025 au 28-02-2025).');
+  // Période d'un seul jour (T2) : la date de ce jour admise, le lendemain refusé.
+  assert.equal(controleMentions(mentions({ periodeDebut: '31-03-2025', periodeFin: '31-03-2025', datePrestation: '31-03-2025' })), null, 'période d’un jour');
+  assert.equal(controleMentions(mentions({ periodeDebut: '31-03-2025', periodeFin: '31-03-2025', datePrestation: '01-04-2025' })), 'La date de la prestation doit tomber dans la période couverte (du 31-03-2025 au 31-03-2025).');
+});
+
+// Comparaison des jours, et non des textes JJ-MM-AAAA : lecture écartée, une comparaison de chaînes « 31-01-2025 » > « 01-02-2025 »,
+// qui refuserait une période correcte à cheval sur deux mois et admettrait « 15-02-2025 » hors d'une période du 31-01 au 01-02.
+test('mentions : dates comparées comme des jours, et non comme des textes JJ-MM-AAAA (période à cheval sur deux mois ou deux années)', () => {
+  assert.equal(controleMentions(mentions({ periodeDebut: '31-01-2025', periodeFin: '01-02-2025', datePrestation: '01-02-2025' })), null, 'du 31-01 au 01-02');
+  assert.equal(controleMentions(mentions({ periodeDebut: '31-01-2025', periodeFin: '01-02-2025', datePrestation: '15-02-2025' })), 'La date de la prestation doit tomber dans la période couverte (du 31-01-2025 au 01-02-2025).');
+  assert.equal(controleMentions(mentions({ periodeDebut: '15-12-2025', periodeFin: '15-01-2026', datePrestation: '10-01-2026' })), null, 'à cheval sur deux années');
+  assert.equal(controleMentions(mentions({ periodeDebut: '15-12-2025', periodeFin: '15-01-2026', datePrestation: '16-01-2025' })), 'La date de la prestation doit tomber dans la période couverte (du 15-12-2025 au 15-01-2026).');
+});
+
+// Ordre du serveur : dates illisibles, puis période inversée, puis date de la prestation. Un jour inexistant (31-02-2025), l'ISO
+// (2025-03-31), une barre oblique ou un champ vide, dans n'importe lequel des cinq champs, donnent le message du format ; la date
+// de la facture et l'échéance de paiement comprises (le serveur les lit toutes). Lectures écartées : un jour inexistant
+// normalisé au 03-03-2025 (lecture par Date), l'ISO admis, une période inversée signalée comme une date hors période.
+test('mentions : jour inexistant, ISO, barre oblique ou champ vide refusés par « Les dates doivent être valides au format JJ-MM-AAAA. » ; période inversée par « La période couverte commence au plus tard le jour où elle finit. », dans l’ordre du serveur', () => {
+  const format = 'Les dates doivent être valides au format JJ-MM-AAAA.';
+  for (const champ of CHAMPS_MENTIONS) {
+    for (const valeur of ['31-02-2025', '2025-03-31', '31/03/2025', '', '00-01-2025', '01-13-2025']) {
+      assert.equal(controleMentions(mentions({ [champ]: valeur })), format, `${champ} = « ${valeur} »`);
+    }
+  }
+  assert.equal(controleMentions(mentions({ datePrestation: '29-02-2024', periodeDebut: '01-02-2024', periodeFin: '29-02-2024' })), null, '29-02 d’une année bissextile');
+  assert.equal(controleMentions(mentions({ periodeDebut: '01-04-2025', periodeFin: '31-03-2025', datePrestation: '31-03-2025' })), 'La période couverte commence au plus tard le jour où elle finit.');
+  // Période inversée et date de la prestation hors de toute période : l'inversion d'abord, comme le serveur.
+  assert.equal(controleMentions(mentions({ periodeDebut: '01-04-2025', periodeFin: '31-03-2025', datePrestation: '15-05-2025' })), 'La période couverte commence au plus tard le jour où elle finit.');
+  // Date illisible et période inversée : le format d'abord.
+  assert.equal(controleMentions(mentions({ periodeDebut: '01-04-2025', periodeFin: '31-03-2025', dateEcheance: '2025-04-01' })), format);
+  // Espaces de bord tolérées (saisie collée).
+  assert.equal(controleMentions(mentions({ datePrestation: ' 15-03-2025 ' })), null);
+});
+
+// § 3.3, « Il n'envoie que les champs modifiés, tels que saisis » ; rien de changé : un corps vide (le bouton reste désactivé).
+// Lectures écartées : les cinq champs renvoyés à chaque fois (journal du serveur pollué, avertissements sur des champs non
+// touchés), une valeur convertie en ISO, une espace de bord prise pour un changement.
+test('champs modifiés : seuls ceux qui changent, tels que saisis en JJ-MM-AAAA ; aucun changement, un corps vide', () => {
+  const initiales = mentions();
+  assert.deepEqual(champsModifies(initiales, mentions()), {});
+  assert.deepEqual(champsModifies(initiales, mentions({ datePrestation: '15-03-2025' })), { datePrestation: '15-03-2025' });
+  assert.deepEqual(champsModifies(initiales, mentions({ periodeDebut: '02-01-2025', dateEcheance: '11-01-2027' })), { periodeDebut: '02-01-2025', dateEcheance: '11-01-2027' });
+  assert.deepEqual(champsModifies(initiales, mentions({ datePrestation: ' 31-03-2025 ' })), {}, 'espaces de bord : inchangé');
+  assert.deepEqual(champsModifies(initiales, mentions({ datePrestation: ' 15-03-2025' })), { datePrestation: '15-03-2025' }, 'valeur envoyée sans les espaces');
+});
+
+// Choix C10 (réponse d'écran à RC-1) : rappel tant que la période saisie s'écarte de celle de l'échéancier (dates de l'API sous
+// leurs deux formes). Lecture écartée : une comparaison de la seule date de début, ou de textes de formats différents.
+test('rappel de l’écart à l’échéancier : vrai dès que le début ou la fin saisis diffèrent de la période de l’échéancier', () => {
+  const echeancier = { debut: '2025-01-01T00:00:00.000Z', fin: '2025-03-31T00:00:00.000Z' };
+  assert.equal(periodeSEcarte({ periodeDebut: '01-01-2025', periodeFin: '31-03-2025' }, echeancier), false);
+  assert.equal(periodeSEcarte({ periodeDebut: '01-01-2025', periodeFin: '31-03-2025' }, { debut: '2025-01-01', fin: '2025-03-31' }), false);
+  assert.equal(periodeSEcarte({ periodeDebut: '02-01-2025', periodeFin: '31-03-2025' }, echeancier), true, 'début déplacé');
+  assert.equal(periodeSEcarte({ periodeDebut: '01-01-2025', periodeFin: '30-03-2025' }, echeancier), true, 'fin déplacée');
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Réglage du texte de régularisation (§ 3.6 a ; « rendu du jeton » de la v4.1 ; E16)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Même remplacement que mentionRegularisationImprimee du serveur (première occurrence du repère, montant au format des documents,
+// espace fine des milliers) ; prix de l'aperçu : 1 000,00 €. Lectures écartées : toutes les occurrences remplacées, un montant
+// sans séparateur (« 1000,00 € ») ou au format monétaire d'Intl (espace insécable avant « € »), un repère laissé tel quel.
+test('aperçu du texte de régularisation : « {prix annuel} » remplacé une fois par « 1 000,00 € » (espace fine des milliers, comme fmtMontantDocument) ; texte sans repère inchangé', () => {
+  assert.equal(constanteDuServeur(CALCUL, 'REPERE_PRIX_ANNUEL'), '{prix annuel}');
+  assert.equal(PRIX_ANNUEL_APERCU, 1000);
+  const defaut = constanteDuServeur(CALCUL, 'MENTION_REGULARISATION_PAR_DEFAUT');
+  assert.equal(defaut, 'Régularisation de fin d’année (prix annuel : {prix annuel} HT)');
+  assert.equal(apercuMentionRegularisation(defaut), `Régularisation de fin d’année (prix annuel : 1${NNBSP}000,00 € HT)`);
+  assert.equal(apercuMentionRegularisation(defaut), `Régularisation de fin d’année (prix annuel : ${fmtMontantDocument(1000)} HT)`);
+  assert.equal(apercuMentionRegularisation('Ajustement annuel du contrat.'), 'Ajustement annuel du contrat.');
+  assert.equal(apercuMentionRegularisation('{prix annuel} puis {prix annuel}'), `1${NNBSP}000,00 € puis {prix annuel}`, 'seule la première occurrence');
+  // Un « $ » du texte n'est pas un motif de remplacement.
+  assert.equal(apercuMentionRegularisation('Prix $& {prix annuel} $1'), `Prix $& 1${NNBSP}000,00 € $1`);
+  // Le serveur remplace de même par une fonction (aucun motif « $ » interprété) : témoin du relevé.
+  assert.ok(CALCUL.includes('texte.replace(REPERE_PRIX_ANNUEL, () => formatMontantFacture(prixAnnuelHt))'), 'mentionRegularisationImprimee relevée dans facturationCalcul.ts');
+});

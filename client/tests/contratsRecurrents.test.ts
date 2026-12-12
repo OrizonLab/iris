@@ -24,6 +24,7 @@
 // TZ=Pacific/Gambier (UTC-9) : une date lue au fuseau du processus, et non telle qu'écrite, s'y voit (la veille).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -659,4 +660,43 @@ test('saisie d’une ligne : quantité, prix unitaire HT et TVA aux motifs des b
   assert.deepEqual(['18,755', '10000000000'].map((s) => compiler(MOTIF_PRIX_DEVIS).test(s)), [false, false], 'prix au millième ou au-delà du plafond refusé');
   assert.deepEqual(['2,125', '0,001', '1', '2,5'].map((s) => compiler(MOTIF_QUANTITE_DEVIS).test(s)), [true, true, true, true], 'quantité au millième admise');
   assert.deepEqual(['0', '0,000', '2,1255'].map((s) => compiler(MOTIF_QUANTITE_DEVIS).test(s)), [false, false, false], 'quantité nulle ou au dix-millième refusée');
+});
+
+// Lot K-1b-3 (cadrage K-1b-3 v2, § 8.1 ; N5 de #822, commentaire 7642576150 : « L’écran de K-1b-3 devra convertir les deux en
+// `JJ-MM-AAAA`, sans décalage de fuseau. Un test unitaire du client est à inscrire au cadrage de K-1b-3. ») : l'API rend un même
+// jour sous deux formes, AAAA-MM-JJ (`aujourdhui`, périodes de l'aperçu) et ISO avec heure (dates seules de la facture). jourDe les
+// écrit en JJ-MM-AAAA, y compris une heure tardive, sans lire de Date : prouvé (1) en rendant Date inutilisable pendant l'appel,
+// (2) sous deux fuseaux extrêmes du processus, Pacific/Kiritimati (UTC+14) et America/Los_Angeles (UTC−7 fin mars, heure d’été), dans des
+// processus fils. Témoin : sous Kiritimati, une lecture par Date du 31-03-2025 à 23:00 UTC donnerait le 01-04-2025, et sous Los
+// Angeles celle du 31-03-2025 à minuit UTC le 30-03-2025. Lectures écartées : `new Date(iso).toLocaleDateString()`,
+// `formatDateOnly` sans fuseau, un découpage qui ignorerait l'heure en la lisant au fuseau du processus.
+test('dates de l’API sous leurs deux formes (AAAA-MM-JJ et ISO avec heure, même tardive) : jourDe rend « 31-03-2025 » sans lire de Date, sous Pacific/Kiritimati comme sous America/Los_Angeles (N5 de #822)', () => {
+  const formes = ['2025-03-31', '2025-03-31T00:00:00.000Z', '2025-03-31T23:00:00.000Z'];
+  const DateReelle = globalThis.Date;
+  const piege = new Proxy(DateReelle, {
+    construct() { throw new Error('jourDe ne doit pas construire de Date'); },
+    apply() { throw new Error('jourDe ne doit pas appeler Date'); },
+    get(cible, cle, recepteur) {
+      if (cle === 'parse' || cle === 'UTC' || cle === 'now') return () => { throw new Error(`jourDe ne doit pas appeler Date.${String(cle)}`); };
+      return Reflect.get(cible, cle, recepteur);
+    },
+  });
+  let rendus: string[];
+  globalThis.Date = piege as DateConstructor;
+  try { rendus = formes.map((forme) => jourDe(forme)); } finally { globalThis.Date = DateReelle; }
+  assert.deepEqual(rendus, ['31-03-2025', '31-03-2025', '31-03-2025']);
+
+  const module = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'lib', 'contratsRecurrents.ts');
+  const script = `import { jourDe } from ${JSON.stringify(module)};
+const formes = ${JSON.stringify(formes)};
+const temoin = [new Date('2025-03-31T23:00:00.000Z').getDate(), new Date('2025-03-31T00:00:00.000Z').getDate()];
+console.log(JSON.stringify({ fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone, rendus: formes.map((f) => jourDe(f)), temoin }));`;
+  for (const [fuseau, temoin] of [['Pacific/Kiritimati', [1, 31]], ['America/Los_Angeles', [31, 30]]] as const) {
+    const fils = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { env: { ...process.env, TZ: fuseau }, encoding: 'utf8', timeout: 60_000 });
+    assert.equal(fils.status, 0, `${fuseau} : ${fils.stderr}`);
+    const lu = JSON.parse(fils.stdout.trim().split('\n').at(-1) as string) as { fuseau: string; rendus: string[]; temoin: number[] };
+    assert.equal(lu.fuseau, fuseau, 'fuseau du processus fils appliqué');
+    assert.deepEqual(lu.temoin, [...temoin], `${fuseau} : témoin, une lecture par Date s’y décalerait`);
+    assert.deepEqual(lu.rendus, ['31-03-2025', '31-03-2025', '31-03-2025'], fuseau);
+  }
 });

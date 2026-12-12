@@ -65,3 +65,13 @@ test('origine inconnue affichée telle quelle, y compris une clé héritée de l
     assert.equal(libelle, cle, cle);
   }
 });
+
+// Lot K-1b-3 (cadrage K-1b-3 v2, § 3.7 et § 8.1 ; N9 de #822 : « l'origine `CONTRAT_RECURRENT` n'a pas encore de libellé côté
+// client. K-1b-3 le prévoit. » ; choix 6 de la v3, choix par défaut, à confirmer) : la facture d'une échéance d'un contrat
+// récurrent, et ses avoirs, se lisent « Contrat récurrent ». Lectures écartées : le code affiché (« CONTRAT_RECURRENT »), et une
+// confusion avec le contrat de maintenance (« Contrat de maintenance »), autre origine.
+test('origine d’une facture d’échéance : « Contrat récurrent », distincte du contrat de maintenance', () => {
+  assert.equal(libelleOrigineFacture('CONTRAT_RECURRENT'), 'Contrat récurrent');
+  assert.notEqual(libelleOrigineFacture('CONTRAT_RECURRENT'), libelleOrigineFacture('CONTRAT'));
+  assert.equal(libelleOrigineFacture('CONTRAT'), 'Contrat de maintenance');
+});
