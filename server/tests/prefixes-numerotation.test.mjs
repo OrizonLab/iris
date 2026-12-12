@@ -41,20 +41,17 @@
 //
 // Fichier propre au lot, avec sa base jetable (cadrage, « Tests » : « API sur PostgreSQL, avec une base jetable propre : le
 // garde-fou dépend des pièces numérotées de l'année » ; la société est une ligne unique partagée par les fichiers qui tournent en
-// parallèle, server/tests/run.mjs:27) : TEST_DATABASE_URL ne sert ici que de connexion administrative ; une base neuve est créée,
-// migrée (`prisma migrate deploy`), servie à l'application montée en mémoire, puis supprimée. Sans TEST_DATABASE_URL, le fichier
-// s'annonce ignoré : un SKIP n'est pas une réussite.
+// parallèle, server/tests/run.mjs:27) : TEST_DATABASE_URL ne sert ici que de connexion administrative ; une base neuve est créée
+// par copie du modèle migré (aides/base-modele.mjs), servie à l'application montée en mémoire, puis supprimée. Sans
+// TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe, mock } from 'node:test';
 import pg from 'pg';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'FE-1b : préfixes et numérotation des factures et des avoirs (saisie, 20 caractères, préfixes effectifs différents, garde-fou de l’année civile au fuseau de la société, Q3, concurrence avec l’émission et les avoirs)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Migration du lot (cadrage, « Modèle de données » : « Une migration, sans colonne nouvelle ») et ses trois contraintes.
 const MIGRATION = '20261205210000_prefixes_numerotation';
@@ -300,11 +297,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       for (const nom of NOMS_ENVIRONNEMENT) environnementAvant[nom] = process.env[nom];
       delete process.env.AZURE_TENANT_ID;
       delete process.env.AZURE_CLIENT_ID;

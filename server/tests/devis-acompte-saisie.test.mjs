@@ -79,18 +79,17 @@
 // Fichier propre au lot, avec sa base jetable (#552 : suppression dans un `finally`, retentée, connexion administrative
 // toujours fermée) : `node --test` exécute les fichiers en parallèle, api.test.mjs purge les données « TEST » de
 // TEST_DATABASE_URL, et ce fichier change le taux d'acompte par défaut. TEST_DATABASE_URL ne sert ici que de connexion
-// administrative : une base neuve est créée, migrée, servie à l'application montée en mémoire, puis supprimée. Sans
-// TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
+// administrative : une base neuve est créée par copie du modèle migré (aides/base-modele.mjs), servie à l'application
+// montée en mémoire, puis supprimée. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une
+// réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { cpus } from 'node:os';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { empreinteBase, tablesChangees, tablesDeLaBase } from './matrice-droits/outils.mjs';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Lots devis et acompte : taux d’acompte refusé plutôt que remplacé, 0 % exigé refusé, devis inconnu en 404, taux par défaut lu avant la transaction (#252, #250/#240, #426) ; taux par défaut à 40 %, réglage à 0 % sans acompte, l’acompte ne retient que le chantier (décisions du 17-11-2026)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -357,12 +356,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       process.env.DATABASE_URL = cible.toString();
       process.env.NODE_ENV = 'test';
       process.env.JWT_SECRET = 'secret-de-test-uniquement';

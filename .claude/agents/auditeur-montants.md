@@ -77,7 +77,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
   - Tu peux appliquer des patchs et des mutants dans cette copie. Après chaque mutant, restaure les sources et vérifie-les par sha256.
 - **Interdits.** Jamais `npm install`, `prisma generate`, `pkill -f` ni `killall`. Arrête tes processus par leur PID.
 - **Bases et ports.**
-  - Utilise des bases PostgreSQL jetables à ton nom, dont le nom porte `test` ou `e2e` comme mot, en bord de nom ou séparé par `_` ou `-`, et ne s'écrit qu'en lettres sans accent, chiffres, `_` et `-` (règle de `client/scripts/base-jetable.mjs`), jamais celles d'autrui, et supprime-les à la fin.
+  - Utilise des bases PostgreSQL jetables à ton nom, dont le nom porte `test` ou `e2e` comme mot, en bord de nom ou séparé par `_` ou `-`, et ne s'écrit qu'en lettres sans accent, chiffres, `_` et `-` (règle de `client/scripts/base-jetable.mjs`), jamais celles d'autrui, et supprime-les à la fin. Les fichiers à base propre copient un modèle `<ta base>_modele_<empreinte>` à ton nom (`server/tests/aides/base-modele.mjs`) : supprime-le à la fin avec tes bases, par `supprimerModeles` (commande de `server/tests/README.md`), qui supprime aussi tes bases `…_modele_…_construction_…` restées d'un arrêt brutal ; le nom de ta base de `TEST_DATABASE_URL` s'écrit en `[a-z0-9_]` et tient en 21 octets.
   - Utilise les ports que te donne Claude Code.
   - Ne laisse à la fin aucune tâche de fond ni aucun serveur.
 - **Tu ne pousses rien, tu ne fusionnes rien et tu ne publies rien sur GitHub** : Claude Code publie tes constats.

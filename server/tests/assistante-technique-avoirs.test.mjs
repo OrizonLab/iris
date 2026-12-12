@@ -36,24 +36,21 @@
 // l'application, et vérifie que chaque lecture écartée en diffère.
 //
 // Comme chantier-annule-termine.test.mjs, ce fichier crée sur le serveur de TEST_DATABASE_URL une base jetable qui
-// n'appartient qu'à lui (« test » comme mot, suffixe tiré au hasard), la migre, la sert à l'application montée en mémoire,
-// puis la supprime : la numérotation des avoirs et l'export comptable y sont lus sans les pièces des autres fichiers, que
-// `node --test` exécute en parallèle. Microsoft Graph est simulé par un petit serveur HTTP local, désigné par
-// MICROSOFT_GRAPH_URL, comme dans envoi-microsoft-365.test.mjs. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP
-// n'est pas une réussite.
+// n'appartient qu'à lui (« test » comme mot, suffixe tiré au hasard), copiée du modèle migré (aides/base-modele.mjs), la sert
+// à l'application montée en mémoire, puis la supprime : la numérotation des avoirs et l'export comptable y sont lus sans les
+// pièces des autres fichiers, que `node --test` exécute en parallèle. Microsoft Graph est simulé par un petit serveur HTTP
+// local, désigné par MICROSOFT_GRAPH_URL, comme dans envoi-microsoft-365.test.mjs. Sans TEST_DATABASE_URL, le fichier
+// s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import http from 'node:http';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Assistante technique (AT-4) : avoirs partiels et annulation des factures de son poste, envoi de ses avoirs, repère « déjà facturée »';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const ROLE_AT = 'ASSISTANTE_TECHNIQUE';
 // Messages exacts (cadrage v2 ; contrat de Claude Code).
@@ -381,11 +378,9 @@ if (!TEST_DATABASE_URL) {
       assert.notEqual(source.pathname.slice(1), nomBase);
       const port = await graph.demarrer();
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       for (const nom of NOMS_ENVIRONNEMENT) environnementAvant[nom] = process.env[nom];
       // Connexion Microsoft absente à l'import (la connexion de secours reste la seule ouverte), posée ensuite : l'envoi la lit
       // à chaque appel (N5 du lot 6b-1b).

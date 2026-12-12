@@ -36,9 +36,9 @@
 //
 // Fichier propre au lot, avec ses bases jetables (modèle : identite-fiscale-societe.test.mjs de FE-1a, et
 // journal-clients-migration.test.mjs pour la migration) : TEST_DATABASE_URL ne sert ici que de connexion administrative ;
-// une base neuve est créée, migrée (`prisma migrate deploy`), servie à l'application montée en mémoire, puis supprimée. Une
-// seconde base, migrée par étapes, porte le test de la transposition. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré :
-// un SKIP n'est pas une réussite.
+// une base neuve est créée par copie du modèle migré (aides/base-modele.mjs), servie à l'application montée en mémoire,
+// puis supprimée. Une seconde base, migrée par étapes, porte le test de la transposition. Sans TEST_DATABASE_URL, le
+// fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
@@ -48,6 +48,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'FE-1c : identité fiscale des clients et des sites (type de client, SIRET, TVA, adresse électronique de facturation, code pays)';
 const TITRE_MIGRATION = 'FE-1c : transposition des clients « Pas de SIRET » et des sites existants par la migration du lot';
@@ -310,11 +311,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', join(dossierPrisma, 'schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       for (const nom of NOMS_ENVIRONNEMENT) environnementAvant[nom] = process.env[nom];
       delete process.env.AZURE_TENANT_ID;
       delete process.env.AZURE_CLIENT_ID;

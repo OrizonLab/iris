@@ -8,16 +8,15 @@
 // changements de l'identité et du fuseau de la société, et la génération des visites de tous les
 // contrats actifs ; et son propre test de l'identité incomplète ferait échouer, au même instant, une
 // émission de facture ou une signature de devis de api.test.mjs. Comme les tests de migration,
-// TEST_DATABASE_URL ne sert donc ici que de connexion administrative : une base neuve est créée,
-// migrée (`prisma migrate deploy`), servie à l'application montée en mémoire, puis supprimée.
+// TEST_DATABASE_URL ne sert donc ici que de connexion administrative : une base neuve est créée par
+// copie du modèle migré (aides/base-modele.mjs), servie à l'application montée en mémoire, puis
+// supprimée.
 import assert from 'node:assert/strict';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
@@ -27,7 +26,6 @@ if (!TEST_DATABASE_URL) {
   });
 } else {
   // --- Base jetable dédiée, sur le PostgreSQL local de TEST_DATABASE_URL ---
-  const prismaDir = resolve(dirname(fileURLToPath(import.meta.url)), '../prisma');
   const connexion = new URL(TEST_DATABASE_URL);
   assert.ok(['127.0.0.1', 'localhost'].includes(connexion.hostname), 'seul PostgreSQL local est autorisé');
   // Le nom porte « test » comme mot (règle de client/scripts/base-jetable.mjs) et un suffixe tiré au
@@ -44,13 +42,11 @@ if (!TEST_DATABASE_URL) {
     try { await admin.query(sql); } finally { await admin.end(); }
   };
   const supprimerBase = () => administrer(`DROP DATABASE IF EXISTS "${nomBase}" WITH (FORCE)`);
-  await administrer(`CREATE DATABASE "${nomBase}"`);
+  // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+  await creerBaseMigree(maintenance.toString(), nomBase);
 
   let request; let app; let initDb; let ensureSuperAdmins; let jourCivilEntreprise; let appPrisma; let prisma; let jwt;
   try {
-    execFileSync(resolve(prismaDir, '../node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', join(prismaDir, 'schema.prisma')], {
-      env: { ...process.env, DATABASE_URL: urlBase.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 120_000,
-    });
     process.env.DATABASE_URL = urlBase.toString();
     process.env.NODE_ENV = 'test';
     process.env.JWT_SECRET = 'secret-de-test-uniquement';

@@ -28,21 +28,18 @@
 // le témoin en entiers ; lecture écartée (somme en flottants) calculée par le modèle du code d'avant, distincte de l'attendu.
 //
 // Comme coherence-pieces-emises.test.mjs, ce fichier crée sur le serveur de TEST_DATABASE_URL une base jetable qui n'appartient qu'à
-// lui (« test » comme mot, suffixe tiré au hasard), la migre, la sert à l'application montée en mémoire (première émission par
-// l'API, qui fige l'identité de l'émetteur), puis la supprime. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est
-// pas une réussite.
+// lui (« test » comme mot, suffixe tiré au hasard), copiée du modèle migré (aides/base-modele.mjs), la sert à l'application montée
+// en mémoire (première émission par l'API, qui fige l'identité de l'émetteur), puis la supprime. Sans TEST_DATABASE_URL, le fichier
+// s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { requeteEmpreinte, tablesChangees } from './matrice-droits/outils.mjs';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Sommes exactes des montants d’une pièce (lot AF, #684 N1), en base : les totaux, la ventilation et les écritures exacts du cas théorique de 20 001 lignes sont admis par la cohérence des pièces émises (lot AC) ; les mêmes en flottants, comme avant, sont refusés au COMMIT';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REFUS_LIGNES = (id, taux) => `Les lignes de la pièce ${id} ne suivent pas sa ventilation à la TVA de ${taux} %.`;
 const COMPTES = { CLIENT: '411000', VENTE_PRESTATION: '706000', VENTE_ARTICLE: '707000' };
 
@@ -179,11 +176,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       for (const nom of NOMS_ENVIRONNEMENT) environnementAvant[nom] = process.env[nom];
       delete process.env.AZURE_TENANT_ID;
       delete process.env.AZURE_CLIENT_ID;

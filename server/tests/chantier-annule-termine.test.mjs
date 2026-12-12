@@ -31,15 +31,14 @@
 //
 // Fichier propre au correctif, avec sa base jetable : `node --test` exécute les fichiers en parallèle, et api.test.mjs,
 // qui tourne en même temps sur TEST_DATABASE_URL, purge les données « TEST ». TEST_DATABASE_URL ne sert ici que de
-// connexion administrative : une base neuve est créée, migrée (`prisma migrate deploy`), servie à l'application montée
-// en mémoire, puis supprimée. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
+// connexion administrative : une base neuve est créée par copie du modèle migré (aides/base-modele.mjs), servie à
+// l'application montée en mémoire, puis supprimée. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est
+// pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Correctif #285 : affaire annulée non encaissable, chantier terminé réservé à l’administration';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -259,12 +258,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       process.env.DATABASE_URL = cible.toString();
       process.env.NODE_ENV = 'test';
       process.env.JWT_SECRET = 'secret-de-test-uniquement';

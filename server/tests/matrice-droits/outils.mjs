@@ -3,7 +3,8 @@
 // Ce fichier n'est pas un fichier de tests (pas de suffixe « .test.mjs ») : server/tests/run.mjs ne lit que le
 // premier niveau de server/tests, et les fichiers « matrice-droits-<partie>.test.mjs » importent ces outils
 // (cadrage §2.1, N4). Ils servent à D1a-1 (entrées) et resserviront à D1a-2 à D1a-5 :
-//  - base jetable propre au fichier, migrée puis supprimée (modèle : production-pdf.test.mjs) ;
+//  - base jetable propre au fichier, copiée du modèle migré (aides/base-modele.mjs) puis
+//    supprimée (modèle : production-pdf.test.mjs) ;
 //  - application montée une fois sur un port libre de la boucle locale, avec les délais de connexion du serveur réel
 //    (reglerDelaisConnexion, #464), appelée en HTTP réel ;
 //  - empreinte de toute la base (toutes les tables, comme envoi-microsoft-365.test.mjs) ;
@@ -11,7 +12,6 @@
 //  - comparaison avec la référence versionnée, diff imprimé dans le message d'échec (N8) ;
 //  - relevé des routes de l'application importée (app.router.stack), pour le test de couverture.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { Agent, request } from 'node:http';
@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { creerBaseMigree } from '../aides/base-modele.mjs';
 
 export const DOSSIER_SERVEUR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DOSSIER_MATRICES = dirname(fileURLToPath(import.meta.url));
@@ -51,11 +52,9 @@ export function baseJetable(urlSource, partie) {
     urlApplication: cibleApplication.toString(),
     async creer() {
       await administration.connect();
-      await administration.query(`CREATE DATABASE "${nom}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administration, nom, { urlTest: urlSource });
       creee = true;
-      execFileSync(resolve(DOSSIER_SERVEUR, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(DOSSIER_SERVEUR, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
     },
     async supprimer() {
       if (creee) await administration.query(`DROP DATABASE IF EXISTS "${nom}" WITH (FORCE)`);

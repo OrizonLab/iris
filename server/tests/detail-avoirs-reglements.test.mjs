@@ -47,22 +47,20 @@
 // écartée en diffère.
 //
 // Comme statut-facture-avoirs.test.mjs, ce fichier crée sur le serveur de TEST_DATABASE_URL une base jetable qui n'appartient
-// qu'à lui (« test » comme mot, suffixe tiré au hasard), la migre, la sert à l'application montée en mémoire, puis la supprime ;
-// Microsoft Graph y est simulé par un petit serveur HTTP local (modèle : envoi-microsoft-365.test.mjs), désigné par
-// MICROSOFT_GRAPH_URL. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
+// qu'à lui (« test » comme mot, suffixe tiré au hasard), copiée du modèle migré (aides/base-modele.mjs), la sert à l'application
+// montée en mémoire, puis la supprime ; Microsoft Graph y est simulé par un petit serveur HTTP local (modèle :
+// envoi-microsoft-365.test.mjs), désigné par MICROSOFT_GRAPH_URL. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP
+// n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import http from 'node:http';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Détail des avoirs comme règlements : réponse de la route des règlements de la facture, mention et bloc « Règlements et avoirs » du PDF, pièce jointe de l’envoi';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ROLE_AT = 'ASSISTANTE_TECHNIQUE';
 
 // Textes exacts du PDF (contrat du code ; cadrage v2, § 2).
@@ -487,11 +485,9 @@ if (!TEST_DATABASE_URL) {
       assert.notEqual(source.pathname.slice(1), nomBase);
       const portGraph = await graph.demarrer();
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       for (const nom of NOMS_ENVIRONNEMENT) environnementAvant[nom] = process.env[nom];
       // Connexion Microsoft absente à l'import (la connexion par l'accès de secours reste la seule ouverte), posée ensuite : l'envoi
       // la lit à chaque appel (modèle : envoi-microsoft-365.test.mjs).
