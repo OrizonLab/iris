@@ -10945,6 +10945,8 @@ Choix par défaut de Claude Code, à confirmer par Nelson : un agent ne lance la
 
 La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour toute fusion. Elle comprend la suite serveur complète et tous les parcours, sauf pour une série de documentation seule ou un arbre déjà attesté, où les travaux lourds sont sautés ([configuration](CONFIGURATION-ENVIRONNEMENT.md#consommation-de-la-ci)).
 
+**Livraison de #830** (ajouté le 12-12-2026, `main` à `6706c6a`) : [#830](https://github.com/OrizonLab/iris/pull/830), « CI : parcours E2E répartis en quatre parts, suites locales du lot (vitesse des tests, 12-12-2026) », fusionnée par commit de fusion `6706c6a` ; mesures 1 et 2 **implémentées**, mesure 3 **prévue**. Audits : `controleur-coherence` (`CLAUDE.md`, consignes des agents, documentation) et `auditeur-droits-securite` (configuration de la CI), **fusionnables sur `8af0d33`**. Séries mesurées : `506ab3f`, 13 minutes ; `c6bef39`, essai 2 vert après une erreur P2028 (nouvelle occurrence suivie dans [#442](https://github.com/OrizonLab/iris/issues/442)) ; `8af0d33`, 14 minutes 25 secondes. Notes reportées : [#834](https://github.com/OrizonLab/iris/issues/834). Retiré de la passation : la mention « #830 ouverte » des PR ouvertes (l. 15 et de l'encadré), archivée mot pour mot ci-dessous.
+
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
 *Rédigé le 12-12-2026, `main` à `e917578`.* **K-1b-0** était, dans le cadrage de K-1b v3, une PR documentaire qui portait le texte de QK-01 « prêt à envoyer » au cabinet. Depuis le 06-12-2026, l'`expert-comptable` rend la validation du cabinet (message de Nelson de 07:31:16 UTC : [section](#réponses-de-nelson-du-06-12-2026-073116-utc)) et a répondu à QK-01 (objet 3 de son avis du 06-12-2026 sur #790, [commentaire 7454487359](https://github.com/OrizonLab/iris/pull/790#issuecomment-7454487359), qui note, écart E-2, que ce texte n'était pas encore dans la passation). **Lecture retenue (cadrage K-1b v4.1, § 3.1), à corriger par Nelson si besoin** : K-1b-0 n'est plus une PR à part ; la présente PR documentaire archive le texte tel que préparé et la réponse de l'agent, par point. Le texte n'est pas envoyé à un cabinet (message à Nelson du 11-12-2026 : [section](#message-à-nelson-du-11-12-2026-sur-k-1b-q2-q8-q9)) ; **Nelson peut demander en plus l'avis d'un cabinet inscrit à l'Ordre** : non demandé à ce jour, rien n'est présumé.
@@ -11097,6 +11099,8 @@ Réserves de QK-01 (avis du 06-12-2026, § 4.3) : **QK-R1** (date de prestation 
 - **Section 4, bloc #821 (en-tête)** : « les choix 5 à 9, 11 à 14, 21 et 22 portent aussi sur les écrans de K-1b-3, non livrés) : »
 
 - **Section 4, bloc #821 (choix 21 et 22)** : « **Choix 21 et 22, aides à la saisie** (le libellé de référence des débits, avec Q5 A ou B ; l'aide sous « Escompte éventuel », avec Q8 A) : écrans, K-1b-3. »
+
+- **PR ouvertes (#830 ouverte, avant sa fusion)** : « **[#830](https://github.com/OrizonLab/iris/pull/830) est ouverte** (CI : parcours E2E répartis en quatre parts, mesures 1 et 2 de la décision de Nelson du 12-12-2026 sur la vitesse des tests ; non traitée par cette passation, qui sera complétée à sa fusion), hors la PR documentaire » ; encadré : « > - Au relevé du 12-12-2026, après la fusion de #829 : [#830](https://github.com/OrizonLab/iris/pull/830) est ouverte (CI : parcours E2E répartis en quatre parts ; non traitée ici), »
 
 ## En-tête de la passation au 30-10-2026
 
