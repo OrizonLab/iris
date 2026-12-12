@@ -364,6 +364,7 @@ AD | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MO
 AD | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+AD | GET /api/journal-administration | JournalAdministration SOCIETE CREATION par SA ← SA PUT /api/company/exercice-en-cours sur — | défaut, corps première saisie, durée confirmée | 200 visible
 AD | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUMENTS par SA ← SA PUT /api/company/logo sur — | défaut, corps logo JPEG | 200 visible
 AD | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA ← SA DELETE /api/company/logo sur — | défaut, logo posé | 200 visible
 AD | GET /api/journal-administration | JournalAdministration SOCIETE MODIFICATION par SA ← SA PUT /api/company sur — | défaut, corps identité, téléphone changé | 200 visible
@@ -438,6 +439,7 @@ AD | GET /api/journal-administration/export.csv | JournalAdministration PRIME_CO
 AD | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE CREATION par SA ← SA PUT /api/company/exercice-en-cours sur — | défaut, corps première saisie, durée confirmée | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE LOGO_DOCUMENTS par SA ← SA PUT /api/company/logo sur — | défaut, corps logo JPEG | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA ← SA DELETE /api/company/logo sur — | défaut, logo posé | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE MODIFICATION par SA ← SA PUT /api/company sur — | défaut, corps identité, téléphone changé | 200 visible
@@ -1008,6 +1010,7 @@ CT | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MO
 CT | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration SOCIETE CREATION par SA ← SA PUT /api/company/exercice-en-cours sur — | défaut, corps première saisie, durée confirmée | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUMENTS par SA ← SA PUT /api/company/logo sur — | défaut, corps logo JPEG | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA ← SA DELETE /api/company/logo sur — | défaut, logo posé | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration SOCIETE MODIFICATION par SA ← SA PUT /api/company sur — | défaut, corps identité, téléphone changé | 403 « Accès réservé aux administrateurs »
@@ -1506,6 +1509,7 @@ SA | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MO
 SA | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+SA | GET /api/journal-administration | JournalAdministration SOCIETE CREATION par SA ← SA PUT /api/company/exercice-en-cours sur — | défaut, corps première saisie, durée confirmée | 200 visible
 SA | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUMENTS par SA ← SA PUT /api/company/logo sur — | défaut, corps logo JPEG | 200 visible
 SA | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA ← SA DELETE /api/company/logo sur — | défaut, logo posé | 200 visible
 SA | GET /api/journal-administration | JournalAdministration SOCIETE MODIFICATION par SA ← SA PUT /api/company sur — | défaut, corps identité, téléphone changé | 200 visible
@@ -1580,6 +1584,7 @@ SA | GET /api/journal-administration/export.csv | JournalAdministration PRIME_CO
 SA | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE CREATION par SA ← SA PUT /api/company/exercice-en-cours sur — | défaut, corps première saisie, durée confirmée | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE LOGO_DOCUMENTS par SA ← SA PUT /api/company/logo sur — | défaut, corps logo JPEG | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA ← SA DELETE /api/company/logo sur — | défaut, logo posé | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration SOCIETE MODIFICATION par SA ← SA PUT /api/company sur — | défaut, corps identité, téléphone changé | 200 visible
@@ -1678,6 +1683,7 @@ SA | POST /api/users | — | défaut, corps role=SUPERADMIN | 201 écrit (Journa
 SA | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par SA
 SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-commercial | défaut, corps période et suivi administratif | 200 écrit (JournalAdministration,PrimeMensuelleCommercial) ; entrées : JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA
 SA | PUT /api/company | — | défaut, corps identité, téléphone changé | 200 écrit (CompanySettings,JournalAdministration) ; entrées : JournalAdministration SOCIETE MODIFICATION par SA
+SA | PUT /api/company/exercice-en-cours | — | défaut, corps première saisie, durée confirmée | 200 écrit (ExerciceComptable,JournalAdministration) ; entrées : JournalAdministration SOCIETE CREATION par SA
 SA | PUT /api/company/logo | — | défaut, corps logo JPEG | 200 écrit (CompanySettings,JournalAdministration,LogoDocument) ; entrées : JournalAdministration SOCIETE LOGO_DOCUMENTS par SA
 SA | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE REMAPPAGE par SA
 SA | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA REMAPPAGE par SA

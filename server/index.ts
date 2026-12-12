@@ -29,6 +29,7 @@ import { validerBareme, parseBareme, getReglesRemuneration, serialiseBareme } fr
 import { companySettingsPayload } from './src/domaines/administration/metier';
 import { enregistrerRoutesParametres, enregistrerRoutesRemunerationEtReglages } from './src/domaines/parametres/routes';
 import { enregistrerRoutesClesIntegration, enregistrerRoutesSociete, enregistrerRoutesModules } from './src/domaines/administration/routes';
+import { enregistrerRoutesExercices } from './src/domaines/administration/routesExercices';
 import { enregistrerRoutesLogoDocuments } from './src/domaines/documents/routes';
 import { enregistrerRoutesJournalAdministration } from './src/domaines/administration/journal';
 import { secretIdentique } from './src/domaines/authentification/secours';
@@ -149,6 +150,9 @@ enregistrerRoutesDevis(app);
 
 // --- Société (src/domaines/administration/routes.ts) ---
 enregistrerRoutesSociete(app);
+
+// --- Exercices comptables de la société (src/domaines/administration/routesExercices.ts) ---
+enregistrerRoutesExercices(app);
 
 // --- Logo des documents (src/domaines/documents/routes.ts) ---
 enregistrerRoutesLogoDocuments(app);

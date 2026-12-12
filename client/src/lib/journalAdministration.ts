@@ -122,6 +122,10 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   iban: 'IBAN',
   bic: 'BIC',
   moyenPaiementAttendu: 'Moyen de paiement attendu',
+  // Exercice comptable de la société (lot « Date de clôture de l'exercice »), journalisé sous le même type SOCIETE.
+  exerciceDebut: 'Début de l’exercice',
+  exerciceCloture: 'Clôture de l’exercice',
+  exerciceFinFevrier: 'Clôture en fin février',
 };
 
 // Valeur lisible d'un champ journalisé. Le type de compte et le mode d'envoi s'affichent par leur
@@ -129,7 +133,9 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // et un type de compte vide s'affiche « — » comme toute valeur vide (#206, choix par défaut, à confirmer).
 // Lot FE-1a : la catégorie d'entreprise et le moyen de paiement attendu s'affichent par leur libellé, la date
 // d'obligation en JJ-MM-AAAA ; l'option pour les débits, booléen, se lit « oui » ou « non ». Lot FE-2a-1 : le code pays de
-// la société se lit par le libellé de son pays (« Pays inconnu » hors liste), jamais par son code.
+// la société se lit par le libellé de son pays (« Pays inconnu » hors liste), jamais par son code. Lot « Date de clôture de
+// l'exercice » : les dates de l'exercice en JJ-MM-AAAA, et sa règle de fin février par « Dernier jour de février » ou
+// « 28 février ».
 export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'role' && typeof valeur === 'string' && valeur !== '') return roleLabel(valeur) || valeur;
   if (valeur === null || valeur === undefined || valeur === '') return '—';
@@ -138,6 +144,8 @@ export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
   if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
   if (Array.isArray(valeur)) return valeur.length ? valeur.map((v) => lisible(v)).join(', ') : 'aucune';
   if (typeof valeur === 'object') return JSON.stringify(valeur);

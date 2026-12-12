@@ -352,9 +352,9 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       const factures = await prisma.facture.findMany({ where: { statut: { in: ['EMISE', 'REGLEE', 'ANNULEE'] } }, include: { ecrituresComptables: { orderBy: { ordre: 'asc' } }, avoirs: { select: { id: true } }, journal: { where: { action: 'ANNULATION' }, orderBy: { createdAt: 'desc' }, take: 1 } }, orderBy: [{ dateEmission: 'asc' }, { numero: 'asc' }] });
       if (factures.some(f => !f.ecrituresComptables.length)) return res.status(409).json({ error: 'Export bloqué : pièce historique sans imputation comptable validée.' });
       // Deux classes de dates, deux lectures — les confondre décale l'écriture d'un jour, et
-      // d'un exercice au 1er janvier. La date d'émission est une DATE-SEULE déjà stockée à minuit
+      // d'une année au 1er janvier. La date d'émission est une DATE-SEULE déjà stockée à minuit
       // UTC : elle se lit telle quelle. La date d'annulation vient d'un INSTANT : elle se lit
-      // dans le fuseau de l'entreprise, sinon une décision prise vers minuit change d'exercice.
+      // dans le fuseau de l'entreprise, sinon une décision prise vers minuit change de jour, voire d'année.
       const fuseauHoraire = societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT;
       const jourDeDateSeule = (date: Date | string) => dateSeuleEnJourCivil(date).replace(/-/g, '');
       const jourDInstant = (instant: Date) => jourCivilEntreprise(instant, fuseauHoraire).replace(/-/g, '');

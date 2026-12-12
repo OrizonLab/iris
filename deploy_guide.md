@@ -211,3 +211,5 @@ Dans l'onglet **SSL** :
 - Acceptez les conditions et enregistrez.
 
 Si le proxy HTTPS est configuré et la stack saine, vérifier l'accès, l'authentification Entra, le secours, les migrations et les parcours métier. Une sauvegarde ponctuelle ne valide pas une stratégie de reprise : tester aussi la restauration sur une base isolée, sur un autre serveur par exemple, selon la procédure de la section 3 (« Restauration d'une sauvegarde », cas d'un nouveau serveur). Le feu vert de production dépend de la [recette de sortie](docs/ROADMAP-PASSATION.md) et de la décision de Nelson.
+
+Après l'installation, le super administrateur saisit l'exercice comptable en cours dans la page Société (bloc « Exercice comptable »), avec les dates de ses statuts ou de son cabinet. Tant qu'elles ne sont pas renseignées, Iris ne suppose aucune date : la date de clôture de l'exercice est vide à l'installation (lot « Date de clôture de l'exercice », RC-1 de l'avis QK-04 de l'expert-comptable).

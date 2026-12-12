@@ -9,7 +9,7 @@ export const LIBELLES_TYPES_JOURNAL: Record<string, string> = {
   MODULES: 'Modules',
   REMUNERATION: 'Rémunération commerciale',
   PRIME_COMMERCIAL: 'Prime mensuelle d’un commercial',
-  SOCIETE: 'Identité de la société',
+  SOCIETE: 'Société (identité et exercice comptable)',
   CLE_INTEGRATION: 'Clés d’intégration',
   PARTAGE_PLANNING: 'Partage public du planning',
   CONSERVATION_JOURNAL: 'Conservation du journal',
@@ -20,7 +20,7 @@ export const LIBELLES_TYPES_JOURNAL: Record<string, string> = {
 // Noms des types protégés dans la phrase de conservation : minuscule initiale, sans la précision entre parenthèses
 // du filtre.
 const NOMS_TYPES_PROTEGES: Record<string, string> = {
-  SOCIETE: 'identité de la société',
+  SOCIETE: 'identité et exercice comptable de la société',
   PARAMETRES: 'paramètres',
   MAIN_OEUVRE: 'mains d’œuvre',
   CONSERVATION_JOURNAL: 'conservation du journal',
