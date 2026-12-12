@@ -3,7 +3,7 @@
 // Décision de Nelson du 12-12-2026, en réponse à K-1b Q9 : la date de clôture de l'exercice est un paramètre de la société,
 // modifiable dans ses paramètres, et non une valeur écrite en dur ; tant qu'elle n'est pas renseignée, Iris ne suppose aucune
 // date. Avis de l'expert-comptable du 12-12-2026 (RC-2) : le jour et le mois ne suffisent pas ; des dates complètes, une règle
-// pour la fin février, des exercices contigus et une clôture passée figée (« La réouverture d'un exercice clôturé à des fins de
+// pour la fin février, des exercices contigus et une clôture passée figée (« La réouverture d’un exercice clôturé à des fins de
 // modification ou de suppression des écritures comptables est interdite », BOI-BIC-DECLA-30-10-20-40 § 140).
 //
 // Modèle (forme A du cadrage, recommandée à Nelson, question E2 du 12-12-2026 ; sans réponse, A s'applique) : une ligne
@@ -80,7 +80,7 @@ export function estDouzeMois(debut: Jour, cloture: Jour, finFevrier: boolean | n
   return clotureSuivante(ajouterJours(debut, -1), finFevrier) === cloture;
 }
 
-// Mois entiers entre le début et le lendemain de la clôture (affichés avec la demande de confirmation).
+// Mois entiers entre le début et le lendemain de la clôture (rendus dans le 409 qui demande la confirmation, champ dureeMois).
 export function dureeEnMois(debut: Jour, cloture: Jour): number {
   const fin = ajouterJours(cloture, 1);
   let mois = 0;

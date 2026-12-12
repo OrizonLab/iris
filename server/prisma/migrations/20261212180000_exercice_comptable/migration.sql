@@ -1,7 +1,7 @@
 -- Lot « Date de clôture de l'exercice » (décision de Nelson du 12-12-2026 en réponse à K-1b Q9 : un paramètre de la société, et
 -- non une valeur écrite en dur ; tant qu'il n'est pas renseigné, Iris ne suppose aucune date). Avis de l'expert-comptable du
 -- 12-12-2026 (RC-2) : des dates complètes, une règle pour la fin février, des exercices contigus et une clôture passée figée
--- (« La réouverture d'un exercice clôturé à des fins de modification ou de suppression des écritures comptables est interdite »,
+-- (« La réouverture d’un exercice clôturé à des fins de modification ou de suppression des écritures comptables est interdite »,
 -- BOI-BIC-DECLA-30-10-20-40 § 140).
 --
 -- Une ligne = un exercice saisi ; les exercices suivants se déduisent de la dernière ligne (src/domaines/administration/exercices.ts).

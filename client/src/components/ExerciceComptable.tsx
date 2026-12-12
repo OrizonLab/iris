@@ -5,7 +5,7 @@ import { corpsRefus, ErreurReponseIllisible, ErreurReseau, messageRefus } from '
 import { jourFrancais } from '../lib/dateFormatting';
 import {
   choixDepuisFinFevrier, clotureDejaPassee, exercicesClos, exerciceSuivant, finFevrierAEnvoyer, libelleFinFevrier,
-  periodeExercice, regleFevrier, LIBELLE_DERNIER_JOUR_FEVRIER, LIBELLE_VINGT_HUIT_FEVRIER,
+  libelleStatutExercice, periodeExercice, regleFevrier, LIBELLE_DERNIER_JOUR_FEVRIER, LIBELLE_VINGT_HUIT_FEVRIER,
   type ChoixFevrier, type EtatExercices, type ExerciceLu,
 } from '../lib/exercices';
 
@@ -104,7 +104,8 @@ const ExerciceComptable = ({ modifiable }: { modifiable: boolean }) => {
       // Durée autre que douze mois : le serveur la fait confirmer ; l'écran repose sa question telle quelle.
       if (res.status === 409 && refus.confirmationDuree === true && !confirmerDuree) {
         if (window.confirm(texte)) return envoyer(true);
-        setMessage('Exercice non enregistré : sa durée n’a pas été confirmée.');
+        // Rien n'est enregistré : le message s'affiche comme un refus, et non dans le vert d'un succès.
+        setErreur('Exercice non enregistré : sa durée n’a pas été confirmée.');
         return;
       }
       setErreur(texte);
@@ -157,10 +158,10 @@ const ExerciceComptable = ({ modifiable }: { modifiable: boolean }) => {
         <div className="space-y-1 text-sm text-gray-800">
           <p>
             {enCoursLu
-              ? `Exercice en cours : ${periodeExercice(enCoursLu)}${suffixeFevrier(enCoursLu)}`
-              : 'Exercice en cours : aucun à ce jour'}
+              ? `${libelleStatutExercice('EN_COURS')} : ${periodeExercice(enCoursLu)}${suffixeFevrier(enCoursLu)}`
+              : `${libelleStatutExercice('EN_COURS')} : aucun à ce jour`}
           </p>
-          {suivant && <p>{`Exercice suivant : ${periodeExercice(suivant)}${suffixeFevrier(suivant)}`}</p>}
+          {suivant && <p>{`${libelleStatutExercice('A_VENIR')} : ${periodeExercice(suivant)}${suffixeFevrier(suivant)}`}</p>}
           {clos.length > 0 && (
             <div className="pt-1">
               <p className="font-medium">Exercices clos</p>

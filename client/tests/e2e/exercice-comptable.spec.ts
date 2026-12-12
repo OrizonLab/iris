@@ -165,7 +165,12 @@ test.describe('Exercice comptable de la société', () => {
       await champCloture(exercice).fill(fr(cloture));
       page.once('dialog', async (dialogue) => { questions.push(dialogue.message()); await dialogue.dismiss(); });
       await enregistrerExercice(exercice).click();
-      await expect(exercice.getByText('Exercice non enregistré : sa durée n’a pas été confirmée.', { exact: true })).toBeVisible();
+      const nonEnregistre = exercice.getByText('Exercice non enregistré : sa durée n’a pas été confirmée.', { exact: true });
+      await expect(nonEnregistre).toBeVisible();
+      // Rien n'est enregistré : le message s'affiche dans la boîte rouge d'un refus, et non dans la verte d'un succès (correctif
+      // de la PR #846, après son audit). Lecture écartée : un refus présenté comme une réussite.
+      await expect(nonEnregistre).toHaveClass(/(?:^|\s)bg-red-100(?:\s|$)/);
+      await expect(nonEnregistre).not.toHaveClass(/(?:^|\s)bg-emerald-\d+(?:\s|$)/);
       expect(questions).toEqual([`L’exercice du ${fr(debut)} au ${fr(cloture)} ne dure pas douze mois : confirmez cette durée.`]);
       expect((await lireExercices(request, session.token)).renseigne).toBe(false);
       // La saisie reste à l'écran.
@@ -173,7 +178,11 @@ test.describe('Exercice comptable de la société', () => {
 
       page.once('dialog', async (dialogue) => { questions.push(dialogue.message()); await dialogue.accept(); });
       await enregistrerExercice(exercice).click();
-      await expect(exercice.getByText('Exercice comptable enregistré.', { exact: true })).toBeVisible();
+      const enregistre = exercice.getByText('Exercice comptable enregistré.', { exact: true });
+      await expect(enregistre).toBeVisible();
+      await expect(enregistre).toHaveClass(/(?:^|\s)bg-emerald-50(?:\s|$)/);
+      // Le refus précédent ne reste pas affiché à côté de la réussite.
+      await expect(exercice.getByText('Exercice non enregistré : sa durée n’a pas été confirmée.', { exact: true })).toHaveCount(0);
       await expect(exercice.getByText(`Exercice en cours : du ${fr(debut)} au ${fr(cloture)}`, { exact: true })).toBeVisible();
       expect(questions).toHaveLength(2);
       expect((await lireExercices(request, session.token)).exercices[0]).toMatchObject({ debut: enIso(debut), cloture: enIso(cloture), saisi: true, statut: 'EN_COURS' });

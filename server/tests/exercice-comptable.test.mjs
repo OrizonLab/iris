@@ -841,6 +841,80 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await journalSociete()).map((e) => e.id), journalAvant.map((e) => e.id), 'aucune entrée au journal');
     });
 
+    // Audit droits et sécurité de #846, T1 : le journal s'écrit dans la même transaction que l'exercice, et un 500 ne rend jamais le
+    // texte de l'exception (#414). Un déclencheur de contrainte différé, posé le temps du test, fait échouer la transaction à sa fin
+    // (SET CONSTRAINTS ALL IMMEDIATE de transactionVerifiee), donc après l'écriture de l'entrée : ni l'exercice ni l'entrée ne
+    // doivent rester, pour la création, la correction, le changement de clôture après une clôture passée et l'effacement. Écarte
+    // un journal écrit hors de la transaction (client prisma au lieu de tx) et un 500 qui reprendrait le message de la base.
+    test('si la transaction échoue après l’écriture du journal, rien ne reste, ni l’exercice ni l’entrée, et le 500 ne reprend pas le texte de l’erreur', async () => {
+      const ENREGISTREMENT = 'Enregistrement de l’exercice impossible.';
+      const EFFACEMENT = 'Effacement des dates de l’exercice impossible.';
+      const poserEchec = () => prisma.$executeRawUnsafe('CREATE CONSTRAINT TRIGGER "exercice_echec_simule" AFTER INSERT OR UPDATE OR DELETE ON "ExerciceComptable" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "exercice_echec_simule"()');
+      const retirerEchec = () => prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS "exercice_echec_simule" ON "ExerciceComptable"');
+      await remettre();
+      await prisma.$executeRawUnsafe("CREATE OR REPLACE FUNCTION \"exercice_echec_simule\"() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'échec simulé à la fin de la transaction (texte interne)'; END $f$");
+      try {
+        const T = await aujourdhui();
+        const douze = exerciceDe(T, 12);
+        const dixHuit = exerciceDe(T, 18);
+        // Création.
+        await poserEchec();
+        await refuse(() => enregistrer(saisie(douze.debut, douze.cloture)), 500, ENREGISTREMENT, 'création, échec à la fin de la transaction');
+        // Correction et effacement d'un exercice enregistré avant le déclencheur.
+        await retirerEchec();
+        await ok(enregistrer(saisie(douze.debut, douze.cloture)));
+        await poserEchec();
+        await refuse(() => enregistrer(saisie(dixHuit.debut, dixHuit.cloture, { confirmerDuree: true })), 500, ENREGISTREMENT, 'correction, échec à la fin de la transaction');
+        await refuse(() => effacer(), 500, EFFACEMENT, 'effacement, échec à la fin de la transaction');
+        // Changement de clôture après une clôture passée : la ligne de l'exercice en cours, déduit, serait créée.
+        await retirerEchec();
+        await remettre();
+        const clos = exerciceClos(T);
+        await inserer(clos.debut, clos.cloture, clos.finFevrier);
+        const debutEnCours = ajouterJours(clos.cloture, 1);
+        const nouvelle = ajouterJours(ajouterMois(debutEnCours, 18), -1);
+        await poserEchec();
+        await refuse(() => enregistrer({ cloture: fr(nouvelle), ...(regleAdmise(nouvelle) === null ? {} : { finFevrier: regleAdmise(nouvelle) }), confirmerDuree: true }), 500, ENREGISTREMENT, 'changement de clôture, échec à la fin de la transaction');
+      } finally {
+        await retirerEchec();
+        await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS "exercice_echec_simule"()');
+        await remettre();
+      }
+    });
+
+    // Audit droits et sécurité de #846, T2 : « aujourd'hui » se calcule au fuseau lu sous le verrou de la société (contrat, « Règles » :
+    // « le fuseau de CompanySettings, lu sous le verrou »). Horloge du processus figée au dernier 21 h UTC passé (`mock.timers`, `Date`
+    // seulement, jamais dans le futur, comme le test du fuseau ci-dessous) : à Paris, c'est le jour D ; à Wallis (UTC+12), déjà D + 1.
+    // Une transaction de test prend la ligne de la société et y passe le fuseau à Wallis sans le valider ; la saisie d'un exercice
+    // qui commence le D + 1 l'attend (pg_blocking_pids), puis doit lire le fuseau validé. Écarte un fuseau lu avant le verrou, ou hors
+    // de la transaction, qui lirait encore Paris et refuserait la saisie (début après aujourd'hui).
+    test('le fuseau qui fixe « aujourd’hui » est lu sous le verrou de la société : un changement de fuseau concurrent, validé avant la saisie, s’applique', async () => {
+      await remettre();
+      const maintenant = new Date();
+      const vingtEtUneHeures = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate(), 21);
+      const instant = vingtEtUneHeures <= maintenant.getTime() ? vingtEtUneHeures : vingtEtUneHeures - JOUR_MS;
+      const D = new Date(instant).toISOString().slice(0, 10);
+      const lendemain = ajouterJours(D, 1);
+      assert.deepEqual([jourDans('Europe/Paris', new Date(instant)), jourDans('Pacific/Wallis', new Date(instant))], [D, lendemain], 'témoin des fuseaux');
+      const corps = saisie(lendemain, ajouterMois(lendemain, 6), { confirmerDuree: true });
+      mock.timers.enable({ apis: ['Date'], now: instant });
+      try {
+        let reponse;
+        await prisma.$transaction(async (tx) => {
+          const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+          await tx.$executeRawUnsafe('UPDATE "CompanySettings" SET "fuseauHoraire" = \'Pacific/Wallis\' WHERE "id" = \'singleton\'');
+          reponse = enregistrer(corps).then((r) => r);
+          await attendreBloquees(pid, 1, 'la saisie attend la ligne de la société');
+        }, { timeout: 30_000, maxWait: 10_000 });
+        const res = await reponse;
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.deepEqual((await datesEnBase()).map((l) => l.debut), [lendemain], 'exercice commencé le jour même à Wallis');
+      } finally {
+        mock.timers.reset();
+        await remettre();
+      }
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Horloge figée : fuseau de la société, exemples du cadrage
     // ------------------------------------------------------------------------------------------------------------------
