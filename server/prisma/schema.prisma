@@ -545,8 +545,9 @@ model CompanySettings {
   fuseauHoraire     String?  @default("Europe/Paris")
   // Identité fiscale de la société (lot FE-1a, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md) : réglages de
   // l'installation, tous facultatifs et sans valeur par défaut, exigés seulement à l'activation du connecteur (FE-4).
-  // Contrôles et lecture : src/domaines/administration/identiteFiscale.ts. L'IBAN et le BIC ne sont lus que par
-  // l'administration, jamais par une clé d'intégration. Le régime de TVA attend sa liste de valeurs (question Q2).
+  // Contrôles et lecture : src/domaines/administration/identiteFiscale.ts. L'IBAN et le BIC de cette fiche ne sont lus que
+  // par l'administration, jamais par une clé d'intégration ; leur copie figée sur une facture (Facture.paiementIban et
+  // paiementBic, FE-2a-2) se lit avec les droits de la facture. Le régime de TVA attend sa liste de valeurs (question Q2).
   siren                    String?
   categorieEntreprise      String?
   dateObligation           DateTime? @db.Date
@@ -818,11 +819,41 @@ model Facture {
   periodeDebut         DateTime? @db.Date
   periodeFin           DateTime? @db.Date
   datePrestation       DateTime? @db.Date
-  // Copies posées à l'émission d'une facture d'échéance, puis figées : le texte de la mention de régularisation
-  // (paramètre, repère compris), si une ligne est régularisée ; le réglage « Option pour les débits » de la société
-  // (OUI | NON | NON_RENSEIGNE, CHECK en base ; K-1b-2).
+  // Copies posées à l'émission, puis figées (Facture_copies_emission_check : aucune sur un brouillon) :
+  // - `mentionRegularisation` : sur une facture d'échéance seulement, le texte de la mention de régularisation (paramètre,
+  //   repère compris), si une ligne est régularisée (K-1b-1) ;
+  // - `optionDebitsEmission` : le réglage « Option pour les débits » de la société (CompanySettings.optionDebits : OUI |
+  //   NON | NON_RENSEIGNE, CHECK en base), sur toute facture depuis FE-2a-2 (K-1b-2 : facture d'échéance seulement, « NON »
+  //   seul admis) ; un avoir recopie celui de sa facture d'origine, nul si l'origine n'en porte pas (FE-2a-2 Q2, A).
   mentionRegularisation String?
   optionDebitsEmission String?
+  // Copies du client posées à l'émission (lot FE-2a-2, migration 20261212130000_copies_identite_emission), puis figées ;
+  // nulles sur un brouillon et sur les pièces émises avant le lot (règle 4). Un avoir recopie celles de sa facture
+  // d'origine (FE-2a-2 Q3, A). Sources, lues sous verrou partagé (documents/identiteClient.ts, exigerIdentiteClient) :
+  // - de la fiche Client : `clientTypeClient` (typeClient), `clientSiren` (siren), `clientSiret` (siret),
+  //   `clientTvaIntra` (tvaIntra), `clientAdresseFacturationElectronique` (adresseFacturationElectronique, BT-49) ;
+  // - du site de facturation retenu (ClientSite, SITE_FACTURATION_ORDRE), celui de l'adresse imprimée `clientAdresse`
+  //   (adresse structurée de BG-8) : `clientSiteAdresse` (adresse), `clientSiteComplementAdresse` (complementAdresse),
+  //   `clientSiteCodePostal` (codePostal), `clientSiteVille` (ville), `clientSiteCodePays` (codePays, BT-55, tel qu'il est
+  //   saisi ; Facture_clientSiteCodePays_check pour la forme).
+  // `clientRaisonSociale` reste copiée à la création du brouillon (choix 11 du cadrage FE-2 v2).
+  clientTypeClient                     String?
+  clientSiren                          String?
+  clientSiret                          String?
+  clientTvaIntra                       String?
+  clientAdresseFacturationElectronique String?
+  clientSiteAdresse                    String?
+  clientSiteComplementAdresse          String?
+  clientSiteCodePostal                 String?
+  clientSiteVille                      String?
+  clientSiteCodePays                   String?
+  // Bloc paiement posé à l'émission d'une facture (Q4 A ; jamais sur un avoir, FE-2a-2 Q4, A), puis figé, depuis la
+  // société lue sous son verrou partagé : `paiementMoyenAttendu` (CompanySettings.moyenPaiementAttendu, valeur d'Iris,
+  // sans code UNTDID 4461), `paiementIban` et `paiementBic` (CompanySettings.iban et bic), pour un virement seulement.
+  // Lus avec les droits de la facture (docs/MODELE-DROITS-COMPTES.md, bloc « Identité fiscale de la société »).
+  paiementMoyenAttendu String?
+  paiementIban         String?
+  paiementBic          String?
   echeancesFacturees   EcheanceFacturee[]
   // Facture au temps passé (lot « facture au temps passé », seconde PR) : ses lignes reprennent le devis
   // de l'intervention, la ligne au temps passé valant les heures saisies sur l'intervention et ses suites,
@@ -1073,6 +1104,13 @@ model IdentiteEmetteur {
   couleurPrimaire String
   logoId          String?
   logo            LogoDocument? @relation(fields: [logoId], references: [id], onDelete: Restrict)
+  // Copies de la société depuis le lot FE-2a-2 (migration 20261212130000_copies_identite_emission), comprises dans
+  // l'empreinte : `siren` (BT-30) de CompanySettings.siren, `codePays` (BT-40) de CompanySettings.codePays, tel qu'il est
+  // saisi (IdentiteEmetteur_codePays_check pour la forme), `adresseReceptionStatuts` (BT-34) de
+  // CompanySettings.adresseReceptionStatuts. Nulles sur les lignes d'avant le lot, qui ne sont pas reprises (règle 4).
+  siren                   String?
+  codePays                String?
+  adresseReceptionStatuts String?
   createdAt       DateTime @default(now())
   factures        Facture[]
   signaturesDevis DevisSignature[]

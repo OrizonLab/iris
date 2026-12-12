@@ -917,14 +917,19 @@ if (!process.env.TEST_DATABASE_URL) {
     // PDF de l'avoir total d'une facture d'échéance régularisée (non éprouvé jusqu'ici) : le document de l'avoir se produit,
     // recopie les lignes (désignation avec la période) et les totaux de la facture, sans les mentions propres à l'échéance (ni
     // période couverte, ni date de la prestation, ni sous-ligne, ni mention de régularisation : l'avoir ne porte ni échéance ni
-    // période, § 3.2.3) ; la facture annulée garde son document, mention comprise.
-    test('audit : PDF de l’avoir total d’une facture d’échéance régularisée, aux totaux de la facture, sans mentions d’échéance', async () => {
+    // période, § 3.2.3) ; la facture annulée garde son document, mention comprise. Depuis FE-2a-2, l'avoir recopie l'option pour
+    // les débits de sa facture d'origine, ici `NON` (seule valeur admise à l'émission d'une facture d'échéance, K-1b Q1 et Q5) :
+    // cadrage FE-2a-2 v3 du 12-12-2026, § 3.5 et critère 7 (question Q2, option A), et instruction nominative au
+    // `redacteur-tests` (ce test verrouillait l'option nulle, l. 927). Écarte : un avoir sans option (avant FE-2a-2) ; l'option
+    // du jour plutôt que celle de l'origine (Q2 B, réglage inchangé ici : copies-identite-emission.test.mjs les départage).
+    test('audit : PDF de l’avoir total d’une facture d’échéance régularisée, aux totaux de la facture, sans mentions d’échéance, option pour les débits de l’origine recopiée (FE-2a-2)', async () => {
       const contrat = await b.creerContrat({ ...MAINT(1), lignes: [an('Mnt AV', '1000')] });
       const decembre = await b.facturer(contrat.id, '2025-12-01');
       await b.emise(decembre.id);
       const { avoir } = await b.ok(b.avoirTotal(decembre.id));
       const a = await b.facture(avoir.id);
-      assert.deepEqual([a.type, centimes(a.totalHt), centimes(a.totalTva), centimes(a.totalTtc), a.mentionRegularisation, a.optionDebitsEmission], ['AVOIR', 8337n, 1667n, 10004n, null, null], 'avoir en base : totaux de la facture, sans mention ni option figées');
+      assert.equal((await b.facture(decembre.id)).optionDebitsEmission, 'NON', 'facture d’échéance d’origine : option « Non » copiée');
+      assert.deepEqual([a.type, centimes(a.totalHt), centimes(a.totalTva), centimes(a.totalTtc), a.mentionRegularisation, a.optionDebitsEmission], ['AVOIR', 8337n, 1667n, 10004n, null, 'NON'], 'avoir en base : totaux de la facture, sans mention de régularisation, option pour les débits de l’origine recopiée (FE-2a-2)');
       const texte = await b.pdf(avoir.id);
       for (const attendu of ['Mnt AV du 01-12-2025 au 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
         assert.ok(texte.includes(aplatir(attendu)), `PDF de l’avoir : « ${attendu} » absent de ${texte}`);

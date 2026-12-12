@@ -358,21 +358,24 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Les trois états du réglage : « Non » → émission admise, copie `NON`, aucune mention ; « Oui » → refus 409 (Q5 sans réponse) ;
     // non renseigné → refus 409 (Q1, option A). Un refus laisse le brouillon et ne consomme aucun numéro. La copie est figée : un
-    // changement ultérieur du réglage ne change ni la facture ni son PDF. Une facture d'une autre origine est inchangée (émise
-    // sous « Oui » ou réglage vide, sans copie). Écarte : une règle d'exigibilité ; une copie lue à l'impression ; un refus étendu
-    // aux autres origines ; un réglage vide traité comme « Non » (Q1 C) ou admis avec avertissement (Q1 B).
-    test('option pour les débits : « Oui » et non renseigné refusés 409 sans numéro ; « Non » copié NON et figé ; autre origine inchangée', async () => {
+    // changement ultérieur du réglage ne change ni la facture ni son PDF. Une facture d'une autre origine s'émet sans refus sous
+    // « Oui » ou réglage vide, et copie depuis FE-2a-2 l'état du réglage (`OUI`, `NON_RENSEIGNE` ; cadrage FE-2a-2 v3 du
+    // 12-12-2026, critère 5, et instruction nominative au `redacteur-tests` : ce test verrouillait l'absence de copie, l. 371).
+    // Écarte : une règle d'exigibilité ; une copie lue à l'impression ; un refus étendu aux autres origines ; un réglage vide
+    // traité comme « Non » (Q1 C) ou admis avec avertissement (Q1 B) ; une autre origine restée sans copie (avant FE-2a-2).
+    test('option pour les débits : « Oui » et non renseigné refusés 409 sans numéro ; « Non » copié NON et figé ; autre origine émise sans refus, réglage copié (FE-2a-2)', async () => {
       const { facture } = await brouillonTrimestre();
       try {
         await b.reglerDebits(true);
         await emissionRefusee(facture.id, REFUS.debitsOui, 'réglage « Oui »');
         const horsAffaireOui = await b.factureHorsAffaire();
         await b.emise(horsAffaireOui.id);
-        assert.equal((await b.facture(horsAffaireOui.id)).optionDebitsEmission, null, 'autre origine : aucune copie');
+        assert.equal((await b.facture(horsAffaireOui.id)).optionDebitsEmission, 'OUI', 'autre origine : réglage « Oui » copié sans refus (FE-2a-2, critère 5)');
         await b.reglerDebits(null);
         await emissionRefusee(facture.id, REFUS.debitsNonRenseigne, 'réglage non renseigné');
         const horsAffaireVide = await b.factureHorsAffaire();
         await b.emise(horsAffaireVide.id);
+        assert.equal((await b.facture(horsAffaireVide.id)).optionDebitsEmission, 'NON_RENSEIGNE', 'autre origine : réglage vide copié « non renseigné » sans refus (FE-2a-2, critère 5)');
         await b.reglerDebits(false);
         await b.emise(facture.id);
         assert.equal((await b.facture(facture.id)).optionDebitsEmission, 'NON');
@@ -381,6 +384,44 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.reglerDebits(true);
         assert.equal((await b.facture(facture.id)).optionDebitsEmission, 'NON', 'copie figée');
         assert.equal(await b.pdf(facture.id), pdf, 'PDF inchangé');
+      } finally {
+        await b.reglerDebits(false);
+      }
+    });
+
+    // Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.3 : « les données de la société copiées (option pour les débits, moyen de
+    // paiement, IBAN, BIC) sont lues sous le verrou partagé de CompanySettings, pris une fois au début de l'émission, avant
+    // controlerEtFigerEcheance, pour que l'identité, le paiement et l'option portent sur le même état ; l'ordre des refus actuels
+    // ne change pas » ; note N5 du contrôle de cohérence en mode 1). Une transaction de test tient la société (FOR UPDATE) et y
+    // passe l'option à « Oui » ; l'émission d'un brouillon d'échéance, lancée alors, attend ce verrou ; la transaction validée,
+    // l'émission lit « Oui » et est refusée 409 (K-1b Q5), sans numéro. Seule la facture d'échéance lit l'option avant l'identité
+    // figée : copies-identite-emission.test.mjs prouve l'attente pour les autres origines. Écarte le verrou pris après le
+    // contrôle de l'option (mutant joué : l'émission lirait « Non », l'état validé d'avant, puis serait émise `NON` sous une
+    // identité copiée après le passage à « Oui »).
+    test('FE-2a-2 § 3.3 : l’émission d’une facture d’échéance attend le verrou de la société avant de contrôler l’option pour les débits ; « Oui » validé pendant l’attente la fait refuser 409, sans numéro', async () => {
+      const { facture } = await brouillonTrimestre();
+      try {
+        await b.reglerDebits(false);
+        const sequence = await b.sequence(annee());
+        const tenu = await tenirVerrou(b.prisma, async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`;
+          await tx.$executeRaw`UPDATE "CompanySettings" SET "optionDebits" = true WHERE "id" = 'singleton'`;
+        }, { contexte: 'société tenue, option « Oui »' });
+        let fini = false;
+        const reponse = Promise.resolve(b.emettre(facture.id)).finally(() => { fini = true; });
+        let attend;
+        try {
+          attend = await attendreArbre(b.prisma, tenu.pid, { fini: () => fini });
+        } finally {
+          tenu.liberer();
+          await tenu.fin;
+        }
+        const res = await reponse;
+        assert.ok(attend, 'l’émission attend le verrou de la société');
+        assert.deepEqual([res.status, res.body.error], [409, REFUS.debitsOui], JSON.stringify(res.body));
+        const f = await b.facture(facture.id);
+        assert.deepEqual([f.statut, f.optionDebitsEmission, f.numero], ['BROUILLON', null, null], 'le brouillon reste brouillon, sans copie');
+        assert.equal(await b.sequence(annee()), sequence, 'aucun numéro consommé');
       } finally {
         await b.reglerDebits(false);
       }

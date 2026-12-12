@@ -1883,16 +1883,20 @@ describe('Pays codés de la société et des sites (FE-2a-1)', async () => {
     assert.equal(formaterAdresseFacturation({ ...site('FR'), pays: 'Belgique' }), '12 rue Principale\n1000 Bruxelles');
   });
 
-  // Contrat, « Impression » : « copieIdentite copie libellePays(codePays) dans IdentiteEmetteur.pays : « France » pour FR, donc
-  // la même empreinte (identite.ts:89) et la même ligne IdentiteEmetteur réutilisée pour une société inchangée ». copieIdentite
-  // n'est pas exportée : elle est lue par ses deux appelants, figerIdentiteEmetteur (copie figée, dont l'empreinte et les valeurs
-  // insérées sont relevées sur une transaction factice) et identiteActuelleImprimee (document non figé). Empreintes attendues :
-  // celles que le code de main à 01325bc calcule pour la même société, pays « France » en texte (figerIdentiteEmetteur de
-  // 01325bc, transpilé hors du dépôt et exécuté sur la même transaction factice), et la formule du lot 6a-1. Écarte : le code
-  // (FR) copié au lieu du libellé (empreinte changée : une seconde ligne IdentiteEmetteur serait créée pour une société
-  // inchangée) ; un pays omis pour FR (l'en-tête n'imprimerait plus « France ») ; codePays ajouté à la copie (FE-2a-2) ; l'ordre
-  // des clés changé ; un ancien libellé lu au lieu du code.
-  test('la copie de l’identité porte « France » pour FR, avec l’empreinte d’avant le lot ; le libellé du code pour un autre pays', async () => {
+  // Contrat FE-2a-1, « Impression » : « copieIdentite copie libellePays(codePays) dans IdentiteEmetteur.pays : « France » pour
+  // FR ». Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.1, critère 3 et choix par défaut 2, à confirmer ; instruction nominative au
+  // `redacteur-tests`, ce test verrouillait l'absence de codePays dans la copie) : la copie porte aussi, après les quatorze clés
+  // d'avant, le SIREN, le code pays tel qu'il est saisi et l'adresse de réception des statuts, qui entrent dans l'empreinte ; la
+  // première copie après le lot crée donc une ligne nouvelle, même pour une société inchangée. La copie est lue par ses deux
+  // appelants, figerIdentiteEmetteur (copie figée, dont l'empreinte et les valeurs insérées sont relevées sur une transaction
+  // factice) et identiteActuelleImprimee (document non figé). Empreintes d'avant : celles que le code de main à 01325bc calcule
+  // pour la même société, pays « France » en texte (figerIdentiteEmetteur de 01325bc, transpilé hors du dépôt et exécuté sur la
+  // même transaction factice) ; la formule du lot 6a-1 sur les quatorze clés d'avant les redonne toujours, ce qui prouve que
+  // l'ordre et les valeurs de ces clés n'ont pas changé. Écarte : le code (FR) copié au lieu du libellé dans `pays` ; un pays
+  // omis pour FR (l'en-tête n'imprimerait plus « France ») ; codePays, SIREN ou adresse des statuts absents de la copie ou de
+  // l'empreinte (FE-2a-2) ; les clés nouvelles placées avant les anciennes ou dans un autre ordre ; un code pays converti
+  // (RE resté RE, et non FR : avis du 12-12-2026, P3) ; un ancien libellé lu au lieu du code.
+  test('la copie de l’identité porte « France » pour FR et, depuis FE-2a-2, le SIREN, le code pays et l’adresse des statuts après les clés d’avant, d’où une empreinte nouvelle ; le libellé du code pour un autre pays', async () => {
     const SOCIETE = {
       raisonSociale: 'TEST Émetteur FE-2a-1', nomCommercial: 'TEST Enseigne FE-2a-1', siret: '73282932000074', tvaIntra: 'FR44732829320',
       adresse: '22 rue des Pays', codePostal: '14000', ville: 'Caen', codePays: 'FR', telephone: '02 31 00 02 21', email: 'contact@fe2a1.test',
@@ -1923,25 +1927,43 @@ describe('Pays codés de la société et des sites (FE-2a-1)', async () => {
       return { id, ligne: Object.fromEntries(colonnes.map((c, i) => [c, valeurs[i]])) };
     };
     const formule = (copie) => createHash('sha256').update(JSON.stringify(Object.entries(copie))).digest('hex');
-    const copieDe = (s, pays) => ({
+    // Les quatorze clés d'avant FE-2a-2, dans leur ordre.
+    const copieAvantLot = (s, pays) => ({
       raisonSociale: s.raisonSociale, nomCommercial: s.nomCommercial, siret: s.siret, tvaIntra: s.tvaIntra, adresse: s.adresse, codePostal: s.codePostal,
       ville: s.ville, pays, telephone: s.telephone, email: s.email, siteWeb: s.siteWeb, piedDocument: s.piedFacture,
       couleurPrimaire: (s.couleurPrimaire || '#1e3a8a').toLowerCase(), logoId: s.logoDocumentId,
     });
+    // La copie de FE-2a-2 : les mêmes, puis le SIREN, le code pays et l'adresse de réception des statuts, nuls s'ils sont vides.
+    const copieDe = (s, pays) => ({
+      ...copieAvantLot(s, pays), siren: s.siren ?? null, codePays: s.codePays, adresseReceptionStatuts: s.adresseReceptionStatuts ?? null,
+    });
     for (const [nom, societe] of [['complete', SOCIETE], ['minimale', MINIMALE]]) {
       const { id, ligne } = await figer(societe);
       assert.equal(ligne.pays, 'France', `${nom} : pays copié`);
-      assert.equal(ligne.empreinte, EMPREINTES_AVANT[nom], `${nom} : empreinte d’avant le lot`);
-      assert.equal(ligne.empreinte, formule(copieDe(societe, 'France')), `${nom} : formule du lot 6a-1`);
-      assert.equal(id, `identite-${EMPREINTES_AVANT[nom]}`, `${nom} : la ligne de cette empreinte est celle rendue`);
-      assert.equal(Object.hasOwn(ligne, 'codePays'), false, `${nom} : aucune colonne codePays copiée (FE-2a-2)`);
+      assert.equal(formule(copieAvantLot(societe, 'France')), EMPREINTES_AVANT[nom], `${nom} : les quatorze clés d’avant redonnent l’empreinte d’avant le lot`);
+      assert.equal(ligne.empreinte, formule(copieDe(societe, 'France')), `${nom} : formule du lot 6a-1 sur la copie de FE-2a-2`);
+      assert.notEqual(ligne.empreinte, EMPREINTES_AVANT[nom], `${nom} : empreinte nouvelle (FE-2a-2, choix par défaut 2)`);
+      assert.equal(id, `identite-${ligne.empreinte}`, `${nom} : la ligne de cette empreinte est celle rendue`);
+      assert.deepEqual([ligne.siren, ligne.codePays, ligne.adresseReceptionStatuts], [null, 'FR', null], `${nom} : SIREN et adresse des statuts vides copiés nuls, code pays FR copié (FE-2a-2)`);
     }
-    // Autre pays : le libellé du code, et une autre empreinte. Le code est la seule source : un ancien libellé n'est pas lu.
+    // SIREN et adresse de réception des statuts renseignés : copiés tels quels, et l'empreinte change avec chacun.
+    const AVEC_SIREN = { ...SOCIETE, siren: '732829320', adresseReceptionStatuts: '732829320_STATUTS' };
+    const avecSiren = (await figer(AVEC_SIREN)).ligne;
+    assert.deepEqual([avecSiren.siren, avecSiren.codePays, avecSiren.adresseReceptionStatuts], ['732829320', 'FR', '732829320_STATUTS'], 'SIREN et adresse des statuts copiés');
+    assert.equal(avecSiren.empreinte, formule(copieDe(AVEC_SIREN, 'France')), 'empreinte avec SIREN et adresse des statuts');
+    const empreintes = new Set([
+      (await figer(SOCIETE)).ligne.empreinte, avecSiren.empreinte,
+      (await figer({ ...AVEC_SIREN, siren: null })).ligne.empreinte, (await figer({ ...AVEC_SIREN, adresseReceptionStatuts: null })).ligne.empreinte,
+    ]);
+    assert.equal(empreintes.size, 4, 'le SIREN et l’adresse des statuts entrent chacun dans l’empreinte');
+    // Autre pays : le libellé du code dans `pays`, le code tel quel dans `codePays`, et une autre empreinte. Le code est la seule
+    // source : un ancien libellé n'est pas lu.
     for (const [codePays, libelle] of [['BE', 'Belgique'], ['CI', 'Côte d’Ivoire'], ['RE', 'La Réunion']]) {
       const { ligne } = await figer({ ...SOCIETE, codePays });
       assert.equal(ligne.pays, libelle, `${codePays} : pays copié`);
-      assert.equal(ligne.empreinte, formule(copieDe(SOCIETE, libelle)), `${codePays} : empreinte`);
-      assert.notEqual(ligne.empreinte, EMPREINTES_AVANT.complete, `${codePays} : empreinte distincte de FR`);
+      assert.equal(ligne.codePays, codePays, `${codePays} : code pays copié tel quel, sans conversion`);
+      assert.equal(ligne.empreinte, formule(copieDe({ ...SOCIETE, codePays }, libelle)), `${codePays} : empreinte`);
+      assert.notEqual(ligne.empreinte, formule(copieDe(SOCIETE, 'France')), `${codePays} : empreinte distincte de FR`);
     }
     assert.equal((await figer({ ...SOCIETE, pays: 'Belgique' })).ligne.pays, 'France', 'ancien libellé ignoré');
     // Document non figé (devis non signé, PDF d'un contrat ou d'une intervention) : même copie, « France » pour FR.
@@ -1950,5 +1972,93 @@ describe('Pays codés de la société et des sites (FE-2a-1)', async () => {
     const { logoId: _logoId, ...sansLogo } = copieDe(SOCIETE, 'France');
     assert.deepEqual(actuelle, { ...sansLogo, logo: null });
     assert.equal((await identiteActuelleImprimee(lue({ ...SOCIETE, codePays: 'BE' }), 'd’imprimer un devis')).pays, 'Belgique');
+  });
+});
+
+// Lot FE-2a-2, copies figées à l'émission (cadrage v3 du 12-12-2026, section 6, « Unitaires : copieIdentite et son
+// empreinte ; correspondance de l'option pour les débits » ; § 3.1, 3.3, 3.4 et 3.5 ; critères 5, 6 et 7 ; réponses Q1 A, Q2 A,
+// Q3 A et Q4 A, lecture retenue, à confirmer). Fonctions pures de factures/copiesEmission.ts et documents/identite.ts, modules
+// compilés que dist/index.js n'exporte pas. Les parcours HTTP sur PostgreSQL sont dans copies-identite-emission.test.mjs.
+describe('Copies figées à l’émission (FE-2a-2) : fonctions pures', async () => {
+  const { optionDebitsEmission, copiesPaiement, copiesClient, copiesAvoir, CHAMPS_COPIES_CLIENT } = await import('../dist/src/domaines/factures/copiesEmission.js');
+  const { copieIdentite, empreinteIdentite } = await import('../dist/src/domaines/documents/identite.js');
+
+  // Critère 5 : le réglage de la société sur trois valeurs. Écarte : un réglage vide lu « Non » (Q1 C) ; « Non » lu vide.
+  test('option pour les débits copiée : Oui → OUI, Non → NON, vide → NON_RENSEIGNE', () => {
+    assert.deepEqual([true, false, null, undefined].map((valeur) => optionDebitsEmission(valeur)), ['OUI', 'NON', 'NON_RENSEIGNE', 'NON_RENSEIGNE']);
+  });
+
+  // Critère 6 et § 3.4 : virement → moyen, IBAN et BIC ; autre moyen → le moyen seul ; moyen vide → rien. Un virement sans IBAN ou
+  // sans BIC est copié sans la donnée absente, sans refus. Écarte : l'IBAN copié pour un autre moyen que le virement (BR-50 et
+  // BR-61 ne visent que le virement) ; une chaîne vide copiée au lieu de nul ; un IBAN copié sans moyen.
+  test('bloc paiement copié : virement avec IBAN et BIC, autre moyen seul, rien pour un moyen vide', () => {
+    const IBAN = 'FR7630006000011234567890189';
+    const BIC = 'AGRIFRPP882';
+    assert.deepEqual(copiesPaiement({ moyenPaiementAttendu: 'VIREMENT', iban: IBAN, bic: BIC }), { paiementMoyenAttendu: 'VIREMENT', paiementIban: IBAN, paiementBic: BIC });
+    for (const moyen of ['CHEQUE', 'CARTE', 'PRELEVEMENT', 'ESPECES']) {
+      assert.deepEqual(copiesPaiement({ moyenPaiementAttendu: moyen, iban: IBAN, bic: BIC }), { paiementMoyenAttendu: moyen, paiementIban: null, paiementBic: null }, moyen);
+    }
+    for (const moyen of [null, '']) {
+      assert.deepEqual(copiesPaiement({ moyenPaiementAttendu: moyen, iban: IBAN, bic: BIC }), { paiementMoyenAttendu: null, paiementIban: null, paiementBic: null }, JSON.stringify(moyen));
+    }
+    assert.deepEqual(copiesPaiement({ moyenPaiementAttendu: 'VIREMENT', iban: null, bic: '' }), { paiementMoyenAttendu: 'VIREMENT', paiementIban: null, paiementBic: null }, 'virement sans IBAN ni BIC');
+    assert.deepEqual(copiesPaiement({ moyenPaiementAttendu: 'VIREMENT', iban: IBAN, bic: null }), { paiementMoyenAttendu: 'VIREMENT', paiementIban: IBAN, paiementBic: null }, 'virement sans BIC');
+  });
+
+  // Critère 1 et § 3.2 : chaque donnée de la fiche et du site retenu dans sa colonne, le code pays tel quel (avis, P3). Valeurs
+  // toutes distinctes : écarte deux colonnes interverties (SIREN et SIRET, adresse et complément, code postal et ville).
+  test('copies du client : chaque donnée de la fiche et du site de facturation dans sa colonne, code pays tel quel', () => {
+    const copies = copiesClient(
+      { typeClient: 'B2B_UE', siren: '404833048', siret: '40483304800022', tvaIntra: 'FR83404833048', adresseFacturationElectronique: '404833048_FACT' },
+      { adresse: '12 rue Principale', complementAdresse: 'Bâtiment B', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE' },
+    );
+    assert.deepEqual(copies, {
+      clientTypeClient: 'B2B_UE', clientSiren: '404833048', clientSiret: '40483304800022', clientTvaIntra: 'FR83404833048',
+      clientAdresseFacturationElectronique: '404833048_FACT', clientSiteAdresse: '12 rue Principale', clientSiteComplementAdresse: 'Bâtiment B',
+      clientSiteCodePostal: '1000', clientSiteVille: 'Bruxelles', clientSiteCodePays: 'BE',
+    });
+    assert.deepEqual([...CHAMPS_COPIES_CLIENT], Object.keys(copies), 'les dix colonnes des copies du client');
+    assert.equal(copiesClient({ typeClient: 'B2B_FRANCE', siren: null, siret: null, tvaIntra: null, adresseFacturationElectronique: null }, { adresse: 'a', complementAdresse: null, codePostal: '1', ville: 'v', codePays: 'RE' }).clientSiteCodePays, 'RE', 'RE copié tel quel, sans conversion en FR');
+  });
+
+  // Critère 7 et § 3.5 : un avoir recopie les copies du client et l'option de son origine (Q2 A, Q3 A), aucun bloc paiement (Q4
+  // A) ; une origine sans copie (émise avant le lot) donne un avoir sans copie (note N-4 ; règle 4). Écarte : l'IBAN ou le moyen
+  // de l'origine recopiés sur l'avoir ; une option recopiée nulle alors que l'origine en porte une ; une copie absente rendue
+  // `undefined` au lieu de nulle.
+  test('copies d’un avoir : celles du client et l’option de l’origine, aucun bloc paiement ; nulles pour une origine sans copie', () => {
+    const origine = {
+      clientTypeClient: 'B2B_FRANCE', clientSiren: '732829320', clientSiret: '73282932000074', clientTvaIntra: 'FR44732829320',
+      clientAdresseFacturationElectronique: '732829320_FACT', clientSiteAdresse: '8 rue du Client', clientSiteComplementAdresse: 'Bâtiment C',
+      clientSiteCodePostal: '75008', clientSiteVille: 'Paris', clientSiteCodePays: 'FR',
+      optionDebitsEmission: 'NON_RENSEIGNE', paiementMoyenAttendu: 'VIREMENT', paiementIban: 'FR7630006000011234567890189', paiementBic: 'AGRIFRPP882',
+    };
+    const { paiementMoyenAttendu: _m, paiementIban: _i, paiementBic: _b, ...attendu } = origine;
+    const avoir = copiesAvoir(origine);
+    assert.deepEqual(avoir, attendu);
+    for (const champ of ['paiementMoyenAttendu', 'paiementIban', 'paiementBic']) assert.equal(Object.hasOwn(avoir, champ), false, `${champ} : aucun bloc paiement sur un avoir`);
+    const avantLot = Object.fromEntries([...CHAMPS_COPIES_CLIENT, 'optionDebitsEmission'].map((champ) => [champ, null]));
+    assert.deepEqual(copiesAvoir(avantLot), avantLot, 'origine émise avant le lot : tout nul');
+    assert.deepEqual(copiesAvoir({}), avantLot, 'copies absentes : nulles, et non indéfinies');
+  });
+
+  // § 3.1 et choix par défaut 2 : la copie de l'identité garde ses quatorze clés d'avant, dans leur ordre, puis le SIREN, le code
+  // pays et l'adresse de réception des statuts ; son empreinte est la formule du lot 6a-1 sur ces dix-sept paires. Écarte : les
+  // clés nouvelles insérées avant les anciennes (toutes les empreintes d'avant changeraient de sens) ; une empreinte qui
+  // ignorerait une clé nouvelle (deux sociétés de SIREN différents partageraient la même ligne).
+  test('copie de l’identité : quatorze clés d’avant puis SIREN, code pays et adresse des statuts ; empreinte de la formule du lot 6a-1', () => {
+    const societe = {
+      raisonSociale: 'TEST Émetteur FE-2a-2', nomCommercial: null, siret: '73282932000074', tvaIntra: 'FR44732829320', adresse: '1 rue A', codePostal: '14000',
+      ville: 'Caen', codePays: 'GP', telephone: null, email: null, siteWeb: null, piedFacture: null, couleurPrimaire: null, logoDocumentId: null,
+      siren: '732829320', adresseReceptionStatuts: '732829320_STATUTS',
+    };
+    const copie = copieIdentite(societe);
+    assert.deepEqual(Object.keys(copie), [
+      'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone', 'email', 'siteWeb',
+      'piedDocument', 'couleurPrimaire', 'logoId', 'siren', 'codePays', 'adresseReceptionStatuts',
+    ]);
+    assert.deepEqual([copie.pays, copie.siren, copie.codePays, copie.adresseReceptionStatuts], ['Guadeloupe', '732829320', 'GP', '732829320_STATUTS'], 'GP copié tel quel (avis, P3)');
+    assert.equal(empreinteIdentite(copie), createHash('sha256').update(JSON.stringify(Object.entries(copie))).digest('hex'));
+    const autres = [{ siren: '404833048' }, { adresseReceptionStatuts: null }, { codePays: 'FR' }].map((change) => empreinteIdentite(copieIdentite({ ...societe, ...change })));
+    assert.equal(new Set([empreinteIdentite(copie), ...autres]).size, 4, 'chaque clé nouvelle entre dans l’empreinte');
   });
 });

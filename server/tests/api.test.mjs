@@ -18711,19 +18711,27 @@ if (!TEST_DATABASE_URL) {
       assert.ok(texte.includes('TEST Fourniture achetée') && !/6\s?543|543[,.]21/.test(examine), texte);
     });
 
-    test('empreinte de l’identité figée : formule du lot 6a-1 inchangée par la mise en commun', async () => {
+    test('empreinte de l’identité figée : formule du lot 6a-1 inchangée par la mise en commun, SIREN, code pays et adresse des statuts ajoutés après les clés d’avant (FE-2a-2)', async () => {
       const client = await creerClient(`TEST Client empreinte devis ${Date.now()}`);
       const devis = await creerDevis(client.id, 'TEST Devis empreinte identité');
       assert.equal((await signer(devis.id)).status, 201);
       const { identiteEmetteur } = await prisma.devisSignature.findUniqueOrThrow({ where: { devisId: devis.id }, include: { identiteEmetteur: true } });
       // Ordre des clés du lot 6a-1 (#300) : le changer ferait créer une seconde copie d'une identité déjà figée. Lot FE-2a-1 : la
-      // copie porte le libellé du code pays, « France » pour FR, d'où la même empreinte qu'avant le lot (contrat de FE-2a-1).
+      // copie porte le libellé du code pays, « France » pour FR (contrat de FE-2a-1). Lot FE-2a-2 (cadrage v3 du 12-12-2026,
+      // § 3.1 et choix par défaut 2, à confirmer ; instruction nominative au `redacteur-tests`) : la copie porte ensuite le SIREN,
+      // le code pays tel qu'il est saisi et l'adresse de réception des statuts, qui entrent dans l'empreinte. SOCIETE_A ne les
+      // fixe pas : le SIREN et l'adresse des statuts sont ceux de la société partagée par ce fichier, relus en base (nuls s'ils
+      // sont vides). Écarte : ces trois clés absentes de l'empreinte, placées avant les quatorze d'avant, ou dans un autre ordre.
+      const societe = await prisma.companySettings.findUniqueOrThrow({ where: { id: 'singleton' }, select: { siren: true, codePays: true, adresseReceptionStatuts: true } });
+      assert.equal(societe.codePays, SOCIETE_A.codePays, 'société de SOCIETE_A');
       const copie = {
         raisonSociale: SOCIETE_A.raisonSociale, nomCommercial: null, siret: SOCIETE_A.siret, tvaIntra: SOCIETE_A.tvaIntra,
         adresse: SOCIETE_A.adresse, codePostal: SOCIETE_A.codePostal, ville: SOCIETE_A.ville, pays: 'France',
         telephone: SOCIETE_A.telephone, email: SOCIETE_A.email, siteWeb: null, piedDocument: SOCIETE_A.piedFacture,
         couleurPrimaire: SOCIETE_A.couleurPrimaire, logoId: null,
+        siren: societe.siren?.trim() || null, codePays: SOCIETE_A.codePays, adresseReceptionStatuts: societe.adresseReceptionStatuts?.trim() || null,
       };
+      assert.deepEqual([identiteEmetteur.siren, identiteEmetteur.codePays, identiteEmetteur.adresseReceptionStatuts], [copie.siren, 'FR', copie.adresseReceptionStatuts], 'SIREN, code pays et adresse des statuts copiés sur l’identité figée');
       assert.equal(identiteEmetteur.empreinte, createHash('sha256').update(JSON.stringify(Object.entries(copie))).digest('hex'));
     });
 

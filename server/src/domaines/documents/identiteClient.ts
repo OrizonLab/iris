@@ -42,13 +42,32 @@ export class IdentiteClientIncompleteError extends Error {
   }
 }
 
+// Identité fiscale du client telle que la fiche la porte au moment du contrôle, copiée à l'émission d'une facture (lot
+// FE-2a-2, factures/copiesEmission.ts).
+export type IdentiteFiscaleClientLue = {
+  typeClient: string; siren: string | null; siret: string | null; tvaIntra: string | null; adresseFacturationElectronique: string | null;
+};
+
 // Relit la fiche client et son site de facturation dans la transaction de l'appelant et refuse,
 // sans rien écrire, une identité incomplète. Retourne ce que l'appelant copie : la raison sociale
-// (ou le nom complet) et le site retenu.
-export async function exigerIdentiteClient(tx: Prisma.TransactionClient, clientId: string, avant: string): Promise<{ raisonSociale: string; siteFacturation: ClientSite }> {
-  const client = await tx.client.findUniqueOrThrow({ where: { id: clientId }, select: { raisonSociale: true, siren: true, typeClient: true } });
+// (ou le nom complet), le site retenu et l'identité fiscale de la fiche (lot FE-2a-2).
+// Lecture sous verrou partagé (lot FE-2a-2) : la fiche, puis ses sites, dont les drapeaux décident du site retenu, sont
+// verrouillés FOR SHARE avant d'être lus, jusqu'à la fin de la transaction, pour que le contrôle et la copie portent sur
+// le même état. Une modification de la fiche ou d'un site, et la création d'un site (clients/routes.ts, qui verrouille
+// d'abord la fiche FOR UPDATE), attendent la fin de l'émission ou de la signature d'un devis, qui les attendent de même :
+// le verrou vaut pour les deux parcours.
+export async function exigerIdentiteClient(
+  tx: Prisma.TransactionClient, clientId: string, avant: string,
+): Promise<{ raisonSociale: string; siteFacturation: ClientSite; identiteFiscale: IdentiteFiscaleClientLue }> {
+  await tx.$queryRaw`SELECT 1 FROM "Client" WHERE "id" = ${clientId} FOR SHARE`;
+  await tx.$queryRaw`SELECT 1 FROM "ClientSite" WHERE "clientId" = ${clientId} FOR SHARE`;
+  const client = await tx.client.findUniqueOrThrow({
+    where: { id: clientId },
+    select: { raisonSociale: true, siren: true, typeClient: true, siret: true, tvaIntra: true, adresseFacturationElectronique: true },
+  });
   const siteFacturation = await tx.clientSite.findFirst({ where: { clientId }, orderBy: SITE_FACTURATION_ORDRE });
   const manquants = champsIdentiteClientManquants(client, siteFacturation);
   if (manquants.length || !siteFacturation) throw new IdentiteClientIncompleteError(manquants, avant);
-  return { raisonSociale: client.raisonSociale.trim(), siteFacturation };
+  const { raisonSociale, ...identiteFiscale } = client;
+  return { raisonSociale: raisonSociale.trim(), siteFacturation, identiteFiscale };
 }

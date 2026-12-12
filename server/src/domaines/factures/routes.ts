@@ -22,7 +22,7 @@ import {
   lignesAvoirPartiel, AvoirPlafondError, derniereDateFactureNumerotee, refusDocumentFacture, refuserOrigineAnnulee,
 } from './metier';
 import { tempsPasseDeLaChaine } from './tempsPasse';
-import { champsIdentiteManquants, figerIdentiteEmetteur, IdentiteEmetteurIncompleteError } from '../documents/identite';
+import { champsIdentiteManquants, figerIdentiteEmetteur, IdentiteEmetteurIncompleteError, verrouillerSocietePartage } from '../documents/identite';
 import { exigerIdentiteClient, IdentiteClientIncompleteError } from '../documents/identiteClient';
 import { avecSoldes, synchroniserStatutReglement } from '../reglements/metier';
 import { lireReglementsEtAvoirsDeLaFacture } from '../reglements/lectureFacture';
@@ -35,6 +35,7 @@ import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
+import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
 
 // Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
 const REFUS_AVOIR_PARTIEL = {
@@ -409,12 +410,15 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
   // assistante technique (réponse 6 du 06-11-2026) ; un brouillon de l'administration lui répond 404. Le brouillon est
   // relu sous son verrou, que sa modification (PATCH /api/factures/:id/brouillon) prend aussi (K-1b-1). Une facture
   // d'échéance d'un contrat récurrent passe en plus les contrôles et copies de `controlerEtFigerEcheance`
-  // (contratsRecurrents/facturation.ts), sur la version des mentions légales que l'émission attache (N6).
+  // (contratsRecurrents/facturation.ts), sur la version des mentions légales que l'émission attache (N6). Toute facture
+  // porte les copies du client, l'option pour les débits et le bloc paiement (FE-2a-2, ./copiesEmission.ts).
   app.post('/api/factures/:id/emettre', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     try {
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerParametrageComptable(tx);
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
+        // FE-2a-2 : la société est lue sous ce verrou partagé, pris une fois, jusqu'aux copies (option, identité, paiement).
+        await verrouillerSocietePartage(tx);
         const facture = await tx.facture.findFirst({ where: pieceVisible(paramId(req), req.user?.role), include: { lignes: true, ventilationTva: true } });
         if (!facture) return { erreur: 'NOT_FOUND' as const };
         if (facture.statut !== 'BROUILLON') return { erreur: 'NOT_DRAFT' as const };
@@ -435,13 +439,13 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // Lot 6a-2 bis : identité minimale du client (raison sociale, adresse de facturation et SIREN,
         // ou nom complet et adresse pour un client de type « Particulier »), relue dans la transaction.
         // Le site retenu est celui dont l'adresse est copiée sur la facture.
-        const { siteFacturation } = await exigerIdentiteClient(tx, facture.clientId, 'd’émettre une facture');
+        const identiteClient = await exigerIdentiteClient(tx, facture.clientId, 'd’émettre une facture');
         const ecritures = await ecrituresPourPiece(tx, facture);
         const sequence = await tx.sequenceFacture.upsert({ where: { annee }, create: { annee, dernierNumero: 1 }, update: { dernierNumero: { increment: 1 } } });
         const identite = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { prefixeFacture: true } });
         const prefixe = (identite?.prefixeFacture || 'F').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'F';
         const numero = `${prefixe}${annee}-${String(sequence.dernierNumero).padStart(4, '0')}`;
-        const maj = await tx.facture.update({ where: { id: facture.id }, data: { statut: 'EMISE', annee, numero, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId, clientAdresse: formaterAdresseFacturation(siteFacturation), ...copiesEcheance }, include: factureInclude });
+        const maj = await tx.facture.update({ where: { id: facture.id }, data: { statut: 'EMISE', annee, numero, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId, clientAdresse: formaterAdresseFacturation(identiteClient.siteFacturation), ...await copiesEmissionFacture(tx, facture, identiteClient), ...copiesEcheance }, include: factureInclude });
         await tx.ecritureFacture.createMany({ data: ecritures.map(e => ({ ...e, factureId: facture.id })) });
         await tx.facture.update({ where: { id: facture.id }, data: { ecrituresScellees: true } });
         await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'EMISSION', detail: `Numéro ${numero}, version légale ${mentions.id}, identité de l’émetteur ${identiteEmetteurId}` } });
@@ -515,7 +519,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         if (!maj.count) return { erreur: 'NOT_EMITTED' as const };
         const avoir = await tx.facture.create({ data: {
           type: 'AVOIR', estAvoirAnnulation: true, factureOrigineId: facture.id, numero, annee, statut: 'EMISE', dateEmission: dateAvoir, dateEcheance: dateAvoir,
-          clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse,
+          clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse, ...copiesAvoir(facture),
           origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId, contratRecurrentId: facture.contratRecurrentId,
           motifHorsAffaire: facture.motifHorsAffaire, mentionsLegalesVersionId: facture.mentionsLegalesVersionId, identiteEmetteurId,
           totalHt: facture.totalHt, totalTva: facture.totalTva, totalTtc: facture.totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now,
@@ -647,7 +651,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         const numero = `${prefixe}${annee}-${String(sequence.dernierNumero).padStart(4, '0')}`;
         const avoir = await tx.facture.create({ data: {
           type: 'AVOIR', estAvoirAnnulation: false, factureOrigineId: facture.id, numero, annee, statut: 'EMISE', dateEmission: dateAvoir, dateEcheance: dateAvoir,
-          clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse,
+          clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse, ...copiesAvoir(facture),
           origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId, contratRecurrentId: facture.contratRecurrentId,
           motifHorsAffaire: facture.motifHorsAffaire, mentionsLegalesVersionId: facture.mentionsLegalesVersionId, identiteEmetteurId,
           totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now, lignes: { create: lignes }, ventilationTva: { create: ventilationTva },
