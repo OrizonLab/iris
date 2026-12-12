@@ -567,6 +567,9 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   ['components/CoutsSuitesChantier.tsx', 'centime en devise'],
   ['components/OuvrirChantierAffaire.tsx', 'centime en devise'],
   ['pages/Factures.tsx', 'centime en devise'],
+  // PR D (découpage de Factures.tsx, sans changement de comportement) : le tableau des pièces et ses montants (TTC, reste
+  // dû, situation du règlement) passent dans FacturesListe.tsx, au même texte ; l'aperçu de l'avoir reste dans la page.
+  ['components/FacturesListe.tsx', 'centime en devise'],
   ['pages/Reglements.tsx', 'centime en devise'],
   ['components/FactureTempsPasse.tsx', 'centime en devise'],
   ['pages/Interventions.tsx', 'centime en devise'],
@@ -595,8 +598,8 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // fmtMontantDocument », comme le prix d'une fiche dans la recherche du catalogue du devis (Devis.tsx, plus haut).
   ['pages/ClientDetail.tsx', 'forme des documents'],
   // Lot « Assistante technique », PR AT-3 (cadrage v2, C1 : règlements de sa facture en lecture) : la part d'un règlement
-  // affectée à une facture, affichée sous la liste des factures, au texte des montants de cette liste (Factures.tsx : TTC, reste
-  // dû, situation du règlement).
+  // affectée à une facture, affichée sous la liste des factures, au texte des montants de cette liste (FacturesListe.tsx :
+  // TTC, reste dû, situation du règlement).
   ['components/ReglementsFacture.tsx', 'centime en devise'],
   // Lot « marge d'un contrat » (cadrage v3, § 4 : « Montants par fmtEuroCentime ») : marge du contrat sur l'écran des
   // contrats, au texte de la marge à l'heure d'un SAV hors contrat (Interventions.tsx, plus haut), dont elle est la variante

@@ -1,87 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Ban, Download, FilePlus2, HandCoins, Mail, Plus, Receipt, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { Download, FilePlus2, RefreshCw } from 'lucide-react';
 import { apiFetch } from '../api';
 import { messageRefus } from '../lib/appelServeur';
 import { telechargerFichier } from '../lib/telechargement';
 import { isAdminRole, useCurrentUser } from '../roles';
-import { companyDateInputValue, formatDateOnly } from '../lib/dateFormatting';
-import { situationReglement } from '../lib/reglements';
-import { libelleOrigineFacture, libelleStatutPiece } from '../lib/libellesFacture';
 import { telechargerPdf } from '../lib/documentPdf';
 import EnvoiDocument, { type DocumentAEnvoyer } from '../components/EnvoiDocument';
-import { nombreFr, totauxApercuAvoir, type AvoirPrecedent } from '../lib/apercuAvoir';
-import FactureTempsPasse from '../components/FactureTempsPasse';
+import { nombreFr, totauxApercuAvoir } from '../lib/apercuAvoir';
 import ReglementsFacture from '../components/ReglementsFacture';
-import IdentiteEmission, { BoutonIdentiteEmission } from '../components/IdentiteEmission';
-import RepereDejaFacturee from '../components/RepereDejaFacturee';
+import IdentiteEmission from '../components/IdentiteEmission';
 import { corpsFactureTempsPasse, type ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
 import { sourcesFacturables } from '../lib/sourcesFacture';
 import { fmtEuroCentime } from '../lib/formats';
 import { nouvelleCleEnvoi } from '../lib/cleEnvoi';
 import MentionsBrouillonEcheance from '../components/MentionsBrouillonEcheance';
-import { periodeCouverteLisible, periodeDuAu, periodeEcheancierDeTrace, type EcheanceTracee } from '../lib/factureEcheance';
-
-type Client = { id: string; raisonSociale: string };
-// CONTRAT_RECURRENT : facture d'une échéance (K-1b), créée depuis la fiche du contrat récurrent ; POST /api/factures la refuse.
-type Origine = 'CHANTIER' | 'INTERVENTION' | 'CONTRAT' | 'HORS_AFFAIRE' | 'CONTRAT_RECURRENT';
-type NatureLigne = 'PRESTATION' | 'ARTICLE';
-type Source = {
-  id: string; nom?: string; titre?: string; reference?: string; clientId?: string; client?: Client; auTempsPasse?: boolean;
-  statut?: string; contratMaintenanceId?: string | null; chantier?: { statut?: string } | null;
-  numeroDevis?: string | null; site?: { nom: string } | null; dateDebut?: string; contratRecurrentId?: string | null;
-};
-type Ligne = { designation: string; nature: NatureLigne; quantite: string; prixUnitaireHt: string; tauxTva: string };
-type Trace = {
-  facture: { id: string; origine: Origine; motifHorsAffaire: string | null; client: Client;
-    chantier: { id: string; nom: string; numeroDevis: string | null; statut: string } | null;
-    intervention: { id: string; reference: string; titre: string; chantierId: string | null } | null;
-    contratMaintenance: { id: string; titre: string; dateDebut: string | null; site: { nom: string } | null } | null;
-    // K-1b-3 : rendus au seul compte qui gère les contrats récurrents ; période de l'échéancier, et non période couverte (N5).
-    contratRecurrent?: { id: string; libelle: string } | null; echeancesFacturees?: EcheanceTracee[] };
-  devis: { id: string; numero: string; objet: string } | null;
-  devisAmbigu: boolean;
-  interventionsLiees: { id: string; reference: string; titre: string }[];
-};
-type Facture = {
-  id: string;
-  numero: string | null;
-  statut: string;
-  type: 'FACTURE' | 'AVOIR';
-  factureOrigine?: { id: string; numero: string | null } | null;
-  // Avec leur ventilation HT (ou leurs lignes, pour un document historique) : l'aperçu d'un nouvel
-  // avoir en déduit sa TVA comme le serveur, d'après les bases déjà créditées (#236).
-  avoirs?: ({ id: string; numero: string | null; estAvoirAnnulation: boolean } & AvoirPrecedent)[];
-  dateEmission: string;
-  dateEcheance: string;
-  totalHt: number;
-  totalTva: number;
-  totalTtc: number;
-  // Soldes déduits des règlements et des avoirs : null hors facture émise ou réglée.
-  montantRegle?: number | null;
-  montantAvoirs?: number | null;
-  resteDu?: number | null;
-  origine: Origine;
-  motifHorsAffaire?: string | null;
-  // Facture au temps passé d'une intervention : ses lignes reprennent le devis et les heures saisies.
-  tempsPasse?: boolean;
-  // Facture d'une échéance d'un contrat récurrent : période couverte et date de la prestation (modifiables sur le brouillon).
-  contratRecurrentId?: string | null; echeanceDebut?: string | null; periodeDebut?: string | null; periodeFin?: string | null; datePrestation?: string | null;
-  client: Client;
-  lignes: Ligne[];
-};
-
-const nouvelleLigne = (): Ligne => ({ designation: '', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '', tauxTva: '20' });
-const formatDate = (date: string) => formatDateOnly(date);
-// Un contrat, sans numéro, se désigne par son titre, son site (omis en son absence) et sa date de début, comme dans sa
-// liste (choix de #450, repris par le panneau d'origine, #452).
-const designationContrat = (contrat: { titre: string; site?: { nom: string } | null; dateDebut?: string | null }) =>
-  [contrat.titre, contrat.site?.nom, contrat.dateDebut ? `début le ${formatDate(contrat.dateDebut)}` : ''].filter(Boolean).join(' — ');
-const avoirsPartiels = (facture: Facture) => (facture.avoirs || []).filter((avoir) => !avoir.estAvoirAnnulation);
-// Iris n'émet pas d'avoir à 0,00 € (réponse de Nelson du 10-11-2026) : une facture à 0,00 € ne reçoit ni avoir partiel ni annulation.
-const factureANulle = (facture: Facture) => facture.type === 'FACTURE' && Number(facture.totalTtc) === 0;
-// Facture d'échéance : un avoir partiel ne libère pas l'échéance, qui reste facturée (N7 de #822, RC-7 ; choix C11).
-const suiteEcheance = (facture: Facture) => (facture.origine === 'CONTRAT_RECURRENT' ? ' ; l’échéance reste facturée' : '');
+import { periodeEcheancierDeTrace } from '../lib/factureEcheance';
+import { formatDate, nouvelleLigne, type Client, type Facture, type Ligne, type Origine, type Source, type Trace } from '../lib/ecranFactures';
+import { FacturesAvoirPartiel } from '../components/FacturesAvoirPartiel';
+import { FacturesNouveauBrouillon } from '../components/FacturesNouveauBrouillon';
+import { FacturesListe } from '../components/FacturesListe';
+import { FacturesOrigine } from '../components/FacturesOrigine';
 
 export default function Factures() {
   // L'administration gère toutes les pièces. L'assistante technique (AT-3) ne reçoit que celles de son poste, crée
@@ -520,17 +458,6 @@ export default function Factures() {
   const emissionImpossible = (facture: Facture) => !!derniereDateEmission && facture.dateEmission.slice(0, 10) < derniereDateEmission.slice(0, 10);
   // Ni affaire, ni contrat, ni intervention d'origine annulée : le serveur refuse leur facture.
   const sources = sourcesFacturables(origine === 'CHANTIER' ? chantiers : origine === 'INTERVENTION' ? interventions : contrats, contrats, clientSelection);
-  // Le rattachement choisi ici est figé à l'émission : chaque origine se désigne par ce qui la distingue
-  // d'une homonyme du même client. Une intervention par sa référence, comme dans sa liste, sa fiche, son
-  // compte rendu et la file du planning (les visites d'un même contrat portent toutes le même titre,
-  // « Maintenance préventive — … ») ; une affaire par son numéro de devis, comme dans « Origine de la
-  // facture » ; un contrat, sans numéro, par son site et sa date de début, comme dans sa liste.
-  const sourceName = (source: Source) => {
-    if (source.reference) return `${source.reference} — ${source.titre ?? ''}`;
-    if (source.nom) return source.numeroDevis ? `${source.nom} — ${source.numeroDevis}` : source.nom;
-    if (source.titre) return designationContrat({ titre: source.titre, site: source.site, dateDebut: source.dateDebut });
-    return source.id;
-  };
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -560,177 +487,29 @@ export default function Factures() {
       {envoi && <EnvoiDocument key={envoi.chemin} document={envoi} onFermer={() => setEnvoi(null)} />}
 
       {factureAvoir && (
-        <form className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-4" onSubmit={creerAvoirPartiel}>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-semibold">Nouvel avoir partiel</h2>
-              <p className="text-sm text-gray-600">Facture {factureAvoir.numero} du {formatDate(factureAvoir.dateEmission)} — {factureAvoir.client.raisonSociale}</p>
-            </div>
-            <button type="button" className="btn btn-secondary" onClick={() => setFactureAvoir(null)}>Annuler</button>
-          </div>
-          <p className="text-sm text-gray-600">Les plafonds cumulés et les taux autorisés sont contrôlés par le serveur lors de la création.</p>
-          {factureAvoir.origine === 'CONTRAT_RECURRENT' && <p className="text-sm text-amber-800">Un avoir partiel ne libère pas l’échéance : elle reste facturée et ne pourra pas être refacturée ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.</p>}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="font-medium">Lignes à créditer</h3>
-              <button type="button" className="btn btn-secondary" disabled={lignesAvoirFigees} onClick={() => setLignesAvoir((lignesActuelles) => [...lignesActuelles, nouvelleLigne()])}>
-                <Plus size={16} /> Ajouter une ligne d’avoir
-              </button>
-            </div>
-            <fieldset disabled={lignesAvoirFigees} className="m-0 min-w-0 space-y-3 border-0 p-0">
-            {lignesAvoir.map((ligne, index) => (
-              <div key={index} className="grid gap-3 rounded-lg border bg-white p-3 sm:grid-cols-12">
-                <input required className="form-input sm:col-span-4" value={ligne.designation} onChange={(e) => modifierLigneAvoir(index, 'designation', e.target.value)} placeholder="Désignation" aria-label={`Désignation ligne avoir ${index + 1}`} />
-                <select className="form-input sm:col-span-2" value={ligne.nature} onChange={(e) => modifierLigneAvoir(index, 'nature', e.target.value as NatureLigne)} aria-label={`Nature ligne avoir ${index + 1}`}>
-                  <option value="PRESTATION">Prestation</option>
-                  <option value="ARTICLE">Article</option>
-                </select>
-                <input required inputMode="decimal" className="form-input sm:col-span-1" value={ligne.quantite} onChange={(e) => modifierLigneAvoir(index, 'quantite', e.target.value)} placeholder="Qté" aria-label={`Quantité ligne avoir ${index + 1}`} />
-                <input required inputMode="decimal" className="form-input sm:col-span-2" value={ligne.prixUnitaireHt} onChange={(e) => modifierLigneAvoir(index, 'prixUnitaireHt', e.target.value)} placeholder="PU HT" aria-label={`Prix unitaire HT ligne avoir ${index + 1}`} />
-                <input required inputMode="decimal" className="form-input sm:col-span-1" value={ligne.tauxTva} onChange={(e) => modifierLigneAvoir(index, 'tauxTva', e.target.value)} placeholder="TVA %" aria-label={`TVA ligne avoir ${index + 1}`} />
-                <button type="button" className="btn btn-secondary sm:col-span-2" disabled={lignesAvoir.length === 1} onClick={() => supprimerLigneAvoir(index)} aria-label={`Supprimer la ligne d’avoir ${index + 1}`}>
-                  <Trash2 size={16} /> Supprimer
-                </button>
-              </div>
-            ))}
-            </fieldset>
-          </section>
-          <div data-testid="aperçu-avoir" className="grid gap-3 rounded-lg border bg-white p-3 text-sm sm:grid-cols-3">
-            <span><strong>Total HT</strong><br />{montantApercu(totauxAvoir.totalHt)}</span>
-            <span><strong>TVA</strong><br />{montantApercu(totauxAvoir.totalTva)}</span>
-            <span><strong>Total TTC</strong><br />{montantApercu(totauxAvoir.totalTtc)}</span>
-          </div>
-          {relectureRequise && !envoiAvoir && <p role="status" className="text-sm text-amber-700">La liste n’a pas pu être relue : actualisez-la pour vérifier les avoirs de la facture avant de réessayer.</p>}
-          <button className="btn btn-primary" type="submit" disabled={envoiAvoir || relectureRequise}><Send size={16} /> Créer l’avoir partiel</button>
-        </form>
+        <FacturesAvoirPartiel creerAvoirPartiel={creerAvoirPartiel} factureAvoir={factureAvoir} setFactureAvoir={setFactureAvoir}
+          lignesAvoirFigees={lignesAvoirFigees} setLignesAvoir={setLignesAvoir} lignesAvoir={lignesAvoir} modifierLigneAvoir={modifierLigneAvoir}
+          supprimerLigneAvoir={supprimerLigneAvoir} montantApercu={montantApercu} totauxAvoir={totauxAvoir} relectureRequise={relectureRequise}
+          envoiAvoir={envoiAvoir} />
       )}
 
       {ouvert && (
-        <form className="rounded-xl border bg-white p-5 space-y-4" onSubmit={creer}>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-semibold">Nouveau brouillon</h2>
-            <button type="button" className="btn btn-secondary" onClick={() => { requeteClients.current += 1; setOuvert(false); }}>Annuler</button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1">
-              <label htmlFor="recherche-client-facture" className="block text-sm font-medium">Rechercher un client</label>
-              <input id="recherche-client-facture" type="search" className="form-input w-full" value={rechercheClient} onChange={(e) => chercherClient(e.target.value)} placeholder="Nom commercial, raison sociale ou SIREN" aria-controls="clientId-facture" />
-              <select id="clientId-facture" required name="clientId" aria-label="Client de la facture" className="form-input w-full" value={clientSelection} onChange={(e) => { setClientSelection(e.target.value); viderRattachements(); }} disabled={rechercheEnCours || Boolean(erreurRechercheClient)}>
-                <option value="">Client…</option>
-                {(resultatsClients ?? clients).map((client) => <option key={client.id} value={client.id}>{client.raisonSociale}</option>)}
-              </select>
-              {rechercheEnCours && <p role="status" className="text-sm">Recherche en cours…</p>}
-              {erreurRechercheClient && <p role="alert" className="text-sm text-red-700">{erreurRechercheClient}</p>}
-              {resultatsClients?.length === 200 && !rechercheEnCours && !erreurRechercheClient && <p role="status" aria-label="Limite des résultats clients" className="text-sm">200 clients maximum affichés ; veuillez affiner votre recherche.</p>}
-              {resultatsClients?.length === 0 && !rechercheEnCours && !erreurRechercheClient && <p role="status" className="text-sm">Aucun client actif trouvé.</p>}
-            </div>
-            {/* Préremplies au jour de la société une fois son fuseau connu : la clé remonte les champs
-                à son arrivée, quand le formulaire a été ouvert avant (ils restent désactivés d'ici là). */}
-            <input key={`emission-${fuseauHoraire ?? ''}`} required name="dateEmission" disabled={!fuseauHoraire} defaultValue={fuseauHoraire ? companyDateInputValue(fuseauHoraire) : ''} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={fuseauHoraire ? 'Émission (JJ-MM-AAAA)' : erreurListe ? 'Actualisez la liste' : 'Chargement…'} aria-label="Date d’émission" />
-            <input key={`echeance-${fuseauHoraire ?? ''}`} required name="dateEcheance" disabled={!fuseauHoraire} defaultValue={fuseauHoraire ? companyDateInputValue(fuseauHoraire) : ''} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={fuseauHoraire ? 'Échéance (JJ-MM-AAAA)' : erreurListe ? 'Actualisez la liste' : 'Chargement…'} aria-label="Date d’échéance" />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <select name="origine" className="form-input" value={origine} onChange={(e) => { setOrigine(e.target.value as Origine); viderRattachements(); }}>
-              <option value="HORS_AFFAIRE">Hors affaire — exception motivée</option>
-              <option value="CHANTIER">Chantier / affaire</option>
-              <option value="INTERVENTION">Intervention SAV</option>
-              <option value="CONTRAT">Contrat de maintenance</option>
-            </select>
-            {origine === 'HORS_AFFAIRE' ? (
-              <input required name="motifHorsAffaire" minLength={3} className="form-input" placeholder="Motif obligatoire" />
-            ) : (
-              <select key={origine} required name={origine === 'CHANTIER' ? 'chantierId' : origine === 'INTERVENTION' ? 'interventionId' : 'contratMaintenanceId'} className="form-input"
-                {...(origine === 'INTERVENTION'
-                  ? { value: interventionChoisie, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setInterventionChoisie(e.target.value), 'aria-label': 'Intervention facturée' }
-                  : { value: rattachementChoisi, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRattachementChoisi(e.target.value) })}>
-                <option value="">Rattachement…</option>
-                {sources.map((source) => <option key={source.id} value={source.id}>{sourceName(source)}{source.auTempsPasse ? ' — au temps passé' : ''}</option>)}
-              </select>
-            )}
-          </div>
-          {origine !== 'HORS_AFFAIRE' && origine !== 'CONTRAT_RECURRENT' && origineChoisie && <RepereDejaFacturee origine={origine} id={origineChoisie} />}
-          {/* K-1b Q7 A, sans réponse : avertissement sans blocage, la facture manuelle reste possible. */}
-          {origine === 'CONTRAT' && contrats.some((contrat) => contrat.id === rattachementChoisi && contrat.contratRecurrentId) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">Ce contrat est facturé par les échéances du contrat récurrent.</p>}
-
-          {interventionTempsPasse ? (
-            <FactureTempsPasse key={`${interventionTempsPasse}-${relectureTempsPasse}`} interventionId={interventionTempsPasse} onApercu={setApercuTempsPasse} />
-          ) : (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-medium">Lignes de facture</h3>
-                  <p className="text-sm text-gray-500">Ajoutez prestations et articles. Au moins une ligne est obligatoire.</p>
-                </div>
-                <button type="button" className="btn btn-secondary" onClick={() => setLignes((lignesActuelles) => [...lignesActuelles, nouvelleLigne()])}>
-                  <Plus size={16} /> Ajouter une ligne
-                </button>
-              </div>
-              {lignes.map((ligne, index) => (
-                <div key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-12">
-                  <input required className="form-input sm:col-span-4" value={ligne.designation} onChange={(e) => modifierLigne(index, 'designation', e.target.value)} placeholder="Désignation" aria-label={`Désignation ligne ${index + 1}`} />
-                  <select className="form-input sm:col-span-2" value={ligne.nature} onChange={(e) => modifierLigne(index, 'nature', e.target.value as NatureLigne)} aria-label={`Nature ligne ${index + 1}`}>
-                    <option value="PRESTATION">Prestation</option>
-                    <option value="ARTICLE">Article</option>
-                  </select>
-                  <input required inputMode="decimal" className="form-input sm:col-span-1" value={ligne.quantite} onChange={(e) => modifierLigne(index, 'quantite', e.target.value)} placeholder="Qté" aria-label={`Quantité ligne ${index + 1}`} />
-                  <input required inputMode="decimal" className="form-input sm:col-span-2" value={ligne.prixUnitaireHt} onChange={(e) => modifierLigne(index, 'prixUnitaireHt', e.target.value)} placeholder="PU HT" aria-label={`Prix unitaire HT ligne ${index + 1}`} />
-                  <input required inputMode="decimal" className="form-input sm:col-span-1" value={ligne.tauxTva} onChange={(e) => modifierLigne(index, 'tauxTva', e.target.value)} placeholder="TVA %" aria-label={`TVA ligne ${index + 1}`} />
-                  <button type="button" className="btn btn-secondary sm:col-span-2" disabled={lignes.length === 1} onClick={() => supprimerLigne(index)} title={lignes.length === 1 ? 'Une facture doit conserver au moins une ligne' : 'Supprimer cette ligne'}>
-                    <Trash2 size={16} /> Supprimer
-                  </button>
-                </div>
-              ))}
-            </section>
-          )}
-          <button className="btn btn-primary" type="submit" disabled={Boolean(interventionTempsPasse) && !apercuTempsPasse}><Send size={16} /> {interventionTempsPasse ? 'Créer le brouillon au temps passé' : 'Créer le brouillon'}</button>
-        </form>
+        <FacturesNouveauBrouillon creer={creer} requeteClients={requeteClients} setOuvert={setOuvert} rechercheClient={rechercheClient}
+          chercherClient={chercherClient} clientSelection={clientSelection} setClientSelection={setClientSelection} viderRattachements={viderRattachements}
+          rechercheEnCours={rechercheEnCours} erreurRechercheClient={erreurRechercheClient} resultatsClients={resultatsClients} clients={clients}
+          fuseauHoraire={fuseauHoraire} erreurListe={erreurListe} origine={origine} setOrigine={setOrigine} interventionChoisie={interventionChoisie}
+          setInterventionChoisie={setInterventionChoisie} rattachementChoisi={rattachementChoisi} setRattachementChoisi={setRattachementChoisi}
+          sources={sources} origineChoisie={origineChoisie} contrats={contrats} interventionTempsPasse={interventionTempsPasse}
+          relectureTempsPasse={relectureTempsPasse} setApercuTempsPasse={setApercuTempsPasse} setLignes={setLignes} lignes={lignes}
+          modifierLigne={modifierLigne} supprimerLigne={supprimerLigne} apercuTempsPasse={apercuTempsPasse} />
       )}
 
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-500">
-            <tr><th className="p-3">Type / numéro</th><th className="p-3">Client</th><th className="p-3">Émission</th><th className="p-3">Origine</th><th className="p-3">Total TTC</th><th className="p-3">Reste dû</th><th className="p-3">Statut</th><th className="p-3">Actions</th></tr>
-          </thead>
-          <tbody>
-            {factures.map((facture) => (
-              <tr key={facture.id} className="border-t">
-                <td className="p-3"><strong>{facture.type === 'AVOIR' ? 'Avoir' : 'Facture'}</strong><br />{facture.numero || 'Brouillon'}{facture.factureOrigine?.numero && <span className="block text-xs text-gray-500">Origine : {facture.factureOrigine.numero}</span>}</td>
-                <td className="p-3">{facture.client.raisonSociale}</td>
-                <td className="p-3">{formatDate(facture.dateEmission)}</td>
-                <td className="p-3">{facture.origine === 'HORS_AFFAIRE' ? `Hors affaire — ${facture.motifHorsAffaire || ''}` : libelleOrigineFacture(facture.origine)}{facture.tempsPasse && <span className="block text-xs text-gray-600">Au temps passé</span>}
-                  {facture.origine === 'CONTRAT_RECURRENT' && facture.periodeDebut && facture.periodeFin && <span className="block text-xs text-gray-600">{periodeCouverteLisible(facture.periodeDebut, facture.periodeFin)}</span>}</td>
-                <td className="p-3">{fmtEuroCentime(facture.totalTtc)}</td>
-                <td className="p-3">{facture.resteDu === null || facture.resteDu === undefined ? '—' : fmtEuroCentime(facture.resteDu)}</td>
-                <td className="p-3">{libelleStatutPiece(facture.type, facture.statut)}{situationReglement(facture, fmtEuroCentime) && <span className="block text-xs text-gray-600">{situationReglement(facture, fmtEuroCentime)}</span>}</td>
-                <td className="p-3"><div className="flex flex-wrap gap-2">
-                  <button className="btn btn-secondary" aria-expanded={factureTraceId === facture.id} aria-controls="origine-facture" onClick={() => factureTraceId === facture.id ? fermerTrace() : void chargerTrace(facture.id)}>Voir l’origine</button>
-                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && (emissionImpossible(facture)
-                    ? <span className="text-sm text-amber-700"><button className="btn btn-secondary" disabled><Send size={16} /> Émission impossible</button> Date antérieure à la dernière facture numérotée du {formatDate(derniereDateEmission!)}</span>
-                    : <button className="btn btn-secondary" onClick={() => void emettre(facture)}><Send size={16} /> Émettre</button>)}
-                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT' && <button className="btn btn-secondary" aria-expanded={factureMentionsId === facture.id} aria-controls="mentions-echeance" onClick={() => setFactureMentionsId(factureMentionsId === facture.id ? null : facture.id)}>Mentions de l’échéance</button>}
-                  {facture.type === 'FACTURE' && ['EMISE', 'REGLEE'].includes(facture.statut) && !factureANulle(facture) && <button className="btn btn-secondary" disabled={chargement} title={chargement ? 'Liste en cours de chargement' : undefined} onClick={() => ouvrirAvoirPartiel(facture)}><FilePlus2 size={16} /> Créer un avoir partiel</button>}
-                  {facture.type === 'FACTURE' && facture.statut === 'EMISE' && <>
-                    {administration && (facture.resteDu ?? 0) > 0 && <Link className="btn btn-secondary" to={`/reglements?facture=${facture.id}`}><HandCoins size={16} /> Enregistrer un règlement</Link>}
-                    {factureANulle(facture)
-                      ? <span className="self-center text-xs text-gray-500">Aucun avoir possible : facture à 0,00 €{suiteEcheance(facture)}</span>
-                      : avoirsPartiels(facture).length
-                        ? <span className="self-center text-xs text-gray-500">Annulation totale impossible : {avoirsPartiels(facture).length} avoir(s) partiel(s) déjà émis{suiteEcheance(facture)}</span>
-                        : (facture.montantRegle ?? 0) > 0
-                          ? <span className="self-center text-xs text-gray-500">Annulation totale impossible : un règlement a été reçu{suiteEcheance(facture)}</span>
-                          : <button className="btn btn-secondary" onClick={() => void annuler(facture)}><Ban size={16} /> Annuler la facture</button>}
-                  </>}
-                  {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" onClick={() => void telechargerDocument(facture)}><Download size={16} /> PDF</button>}
-                  {facture.type === 'FACTURE' && facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-expanded={factureReglements?.id === facture.id} aria-controls="reglements-facture" onClick={() => setFactureReglements(factureReglements?.id === facture.id ? null : facture)}><Receipt size={16} /> Règlements</button>}
-                  {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-label={`Envoyer ${libellePiece(facture)}`} onClick={() => ouvrirEnvoi(facture)}><Mail size={16} /> Envoyer</button>}
-                  <BoutonIdentiteEmission piece={facture} ouvert={factureIdentite?.id === facture.id} onBasculer={() => setFactureIdentite(factureIdentite?.id === facture.id ? null : facture)} />
-                </div></td>
-              </tr>
-            ))}
-            {chargement && !factures.length && <tr><td colSpan={8} role="status" className="p-5 text-center text-gray-500">Chargement des factures…</td></tr>}
-            {!chargement && !factures.length && <tr><td colSpan={8} className="p-5 text-center text-gray-500">{erreurListe ? 'Factures indisponibles. Réessayez avec Actualiser.' : 'Aucune facture.'}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <FacturesListe factures={factures} factureTraceId={factureTraceId} fermerTrace={fermerTrace} chargerTrace={chargerTrace}
+        emissionImpossible={emissionImpossible} derniereDateEmission={derniereDateEmission} emettre={emettre} factureMentionsId={factureMentionsId}
+        setFactureMentionsId={setFactureMentionsId} chargement={chargement} ouvrirAvoirPartiel={ouvrirAvoirPartiel} administration={administration}
+        annuler={annuler} telechargerDocument={telechargerDocument} factureReglements={factureReglements} setFactureReglements={setFactureReglements}
+        libellePiece={libellePiece} ouvrirEnvoi={ouvrirEnvoi} factureIdentite={factureIdentite} setFactureIdentite={setFactureIdentite}
+        erreurListe={erreurListe} />
       <nav data-testid="pagination-factures" aria-label="Pagination des factures" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <button type="button" className="btn btn-secondary" disabled={page <= 1} onClick={() => changerPage(page - 1)}>Page précédente</button>
         <span>{total === null ? `Page ${page}` : `Page ${page} sur ${nombrePages} — ${total} document(s)`}</span>
@@ -740,32 +519,8 @@ export default function Factures() {
       {factureIdentite && <IdentiteEmission key={factureIdentite.id} piece={factureIdentite} onFermer={() => setFactureIdentite(null)} />}
       {factureReglements && <ReglementsFacture key={`${factureReglements.id}:${lecturesListe}`} factureId={factureReglements.id} numero={factureReglements.numero} fuseauHoraire={fuseauHoraire} onFermer={() => setFactureReglements(null)} />}
       {factureTraceId && (
-        <section id="origine-facture" role="region" aria-label="Origine de la facture" className="rounded-xl border bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-semibold">Origine de la facture</h2>
-            <button type="button" className="btn btn-secondary" onClick={fermerTrace}>Fermer</button>
-          </div>
-          {traceCharge && <p role="status">Chargement de l’origine…</p>}
-          {traceErreur && <div role="alert"><p>{traceErreur}</p><button type="button" className="btn btn-secondary" onClick={() => void chargerTrace(factureTraceId)}>Réessayer</button></div>}
-          {trace && (
-            <div className="space-y-2 text-sm">
-              <p><strong>Origine :</strong> {libelleOrigineFacture(trace.facture.origine)}</p>
-              <p><strong>Client :</strong> {trace.facture.client.raisonSociale}</p>
-              {trace.facture.origine === 'HORS_AFFAIRE' && <p><strong>Motif :</strong> {trace.facture.motifHorsAffaire || 'Motif non renseigné'}</p>}
-              {trace.facture.intervention && <p><strong>Intervention d’origine :</strong> {trace.facture.intervention.reference} — {trace.facture.intervention.titre}</p>}
-              {trace.facture.contratMaintenance && <p><strong>Contrat :</strong> {designationContrat(trace.facture.contratMaintenance)}</p>}
-              {trace.facture.contratRecurrent && <p><strong>Contrat récurrent :</strong> <Link className="text-emerald-700 underline" to={`/contrats-recurrents/${trace.facture.contratRecurrent.id}`}>{trace.facture.contratRecurrent.libelle}</Link>
-                {echeanceTracee && ` — échéance ${periodeDuAu(echeanceTracee.debut, echeanceTracee.fin)}`}</p>}
-              {trace.facture.chantier ? <p><strong>Affaire :</strong> {trace.facture.chantier.nom}{trace.facture.chantier.numeroDevis && ` — ${trace.facture.chantier.numeroDevis}`} <Link className="text-emerald-700 underline" to={`/chantiers/${trace.facture.chantier.id}`}>Voir l’affaire</Link></p>
-                : <p>Aucune affaire liée.</p>}
-              {trace.devisAmbigu ? <p role="alert"><strong>Devis :</strong> Plusieurs devis correspondent à cette origine ; aucun lien de devis fiable ne peut être affiché.</p>
-                : <p><strong>Devis :</strong> {trace.devis ? `${trace.devis.numero} — ${trace.devis.objet}` : 'Aucun devis lié.'}</p>}
-              {trace.facture.chantier && <div><strong>Interventions liées à l’affaire :</strong> {trace.interventionsLiees.length ? (
-                <ul className="list-disc pl-5">{trace.interventionsLiees.map((item) => <li key={item.id}>{item.reference} — {item.titre}</li>)}</ul>
-              ) : <span> Aucune intervention liée.</span>}</div>}
-            </div>
-          )}
-        </section>
+        <FacturesOrigine fermerTrace={fermerTrace} traceCharge={traceCharge} traceErreur={traceErreur} chargerTrace={chargerTrace}
+          factureTraceId={factureTraceId} trace={trace} echeanceTracee={echeanceTracee} />
       )}
     </div>
   );

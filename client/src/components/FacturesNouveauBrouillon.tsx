@@ -1,0 +1,133 @@
+import { Plus, Send, Trash2 } from 'lucide-react';
+import { companyDateInputValue } from '../lib/dateFormatting';
+import FactureTempsPasse from './FactureTempsPasse';
+import RepereDejaFacturee from './RepereDejaFacturee';
+import type { ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
+import { designationContrat, nouvelleLigne, type Client, type Ligne, type NatureLigne, type Origine, type Source } from '../lib/ecranFactures';
+
+export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rechercheClient, chercherClient, clientSelection, setClientSelection, viderRattachements, rechercheEnCours, erreurRechercheClient, resultatsClients, clients, fuseauHoraire, erreurListe, origine, setOrigine, interventionChoisie, setInterventionChoisie, rattachementChoisi, setRattachementChoisi, sources, origineChoisie, contrats, interventionTempsPasse, relectureTempsPasse, setApercuTempsPasse, setLignes, lignes, modifierLigne, supprimerLigne, apercuTempsPasse }: {
+  creer: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
+  requeteClients: React.RefObject<number>;
+  setOuvert: React.Dispatch<React.SetStateAction<boolean>>;
+  rechercheClient: string;
+  chercherClient: (valeur: string) => void;
+  clientSelection: string;
+  setClientSelection: React.Dispatch<React.SetStateAction<string>>;
+  viderRattachements: () => void;
+  rechercheEnCours: boolean;
+  erreurRechercheClient: string;
+  resultatsClients: Client[] | null;
+  clients: Client[];
+  fuseauHoraire: string | null;
+  erreurListe: string;
+  origine: Origine;
+  setOrigine: React.Dispatch<React.SetStateAction<Origine>>;
+  interventionChoisie: string;
+  setInterventionChoisie: React.Dispatch<React.SetStateAction<string>>;
+  rattachementChoisi: string;
+  setRattachementChoisi: React.Dispatch<React.SetStateAction<string>>;
+  sources: Source[];
+  origineChoisie: string;
+  contrats: Source[];
+  interventionTempsPasse: string;
+  relectureTempsPasse: number;
+  setApercuTempsPasse: React.Dispatch<React.SetStateAction<ApercuFactureTempsPasse | null>>;
+  setLignes: React.Dispatch<React.SetStateAction<Ligne[]>>;
+  lignes: Ligne[];
+  modifierLigne: <Champ extends keyof Ligne>(index: number, champ: Champ, valeur: Ligne[Champ]) => void;
+  supprimerLigne: (index: number) => void;
+  apercuTempsPasse: ApercuFactureTempsPasse | null;
+}) {
+  // Le rattachement choisi ici est figé à l'émission : chaque origine se désigne par ce qui la distingue
+  // d'une homonyme du même client. Une intervention par sa référence, comme dans sa liste, sa fiche, son
+  // compte rendu et la file du planning (les visites d'un même contrat portent toutes le même titre,
+  // « Maintenance préventive — … ») ; une affaire par son numéro de devis, comme dans « Origine de la
+  // facture » ; un contrat, sans numéro, par son site et sa date de début, comme dans sa liste.
+  const sourceName = (source: Source) => {
+    if (source.reference) return `${source.reference} — ${source.titre ?? ''}`;
+    if (source.nom) return source.numeroDevis ? `${source.nom} — ${source.numeroDevis}` : source.nom;
+    if (source.titre) return designationContrat({ titre: source.titre, site: source.site, dateDebut: source.dateDebut });
+    return source.id;
+  };
+
+  return (
+        <form className="rounded-xl border bg-white p-5 space-y-4" onSubmit={creer}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold">Nouveau brouillon</h2>
+            <button type="button" className="btn btn-secondary" onClick={() => { requeteClients.current += 1; setOuvert(false); }}>Annuler</button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <label htmlFor="recherche-client-facture" className="block text-sm font-medium">Rechercher un client</label>
+              <input id="recherche-client-facture" type="search" className="form-input w-full" value={rechercheClient} onChange={(e) => chercherClient(e.target.value)} placeholder="Nom commercial, raison sociale ou SIREN" aria-controls="clientId-facture" />
+              <select id="clientId-facture" required name="clientId" aria-label="Client de la facture" className="form-input w-full" value={clientSelection} onChange={(e) => { setClientSelection(e.target.value); viderRattachements(); }} disabled={rechercheEnCours || Boolean(erreurRechercheClient)}>
+                <option value="">Client…</option>
+                {(resultatsClients ?? clients).map((client) => <option key={client.id} value={client.id}>{client.raisonSociale}</option>)}
+              </select>
+              {rechercheEnCours && <p role="status" className="text-sm">Recherche en cours…</p>}
+              {erreurRechercheClient && <p role="alert" className="text-sm text-red-700">{erreurRechercheClient}</p>}
+              {resultatsClients?.length === 200 && !rechercheEnCours && !erreurRechercheClient && <p role="status" aria-label="Limite des résultats clients" className="text-sm">200 clients maximum affichés ; veuillez affiner votre recherche.</p>}
+              {resultatsClients?.length === 0 && !rechercheEnCours && !erreurRechercheClient && <p role="status" className="text-sm">Aucun client actif trouvé.</p>}
+            </div>
+            {/* Préremplies au jour de la société une fois son fuseau connu : la clé remonte les champs
+                à son arrivée, quand le formulaire a été ouvert avant (ils restent désactivés d'ici là). */}
+            <input key={`emission-${fuseauHoraire ?? ''}`} required name="dateEmission" disabled={!fuseauHoraire} defaultValue={fuseauHoraire ? companyDateInputValue(fuseauHoraire) : ''} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={fuseauHoraire ? 'Émission (JJ-MM-AAAA)' : erreurListe ? 'Actualisez la liste' : 'Chargement…'} aria-label="Date d’émission" />
+            <input key={`echeance-${fuseauHoraire ?? ''}`} required name="dateEcheance" disabled={!fuseauHoraire} defaultValue={fuseauHoraire ? companyDateInputValue(fuseauHoraire) : ''} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={fuseauHoraire ? 'Échéance (JJ-MM-AAAA)' : erreurListe ? 'Actualisez la liste' : 'Chargement…'} aria-label="Date d’échéance" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <select name="origine" className="form-input" value={origine} onChange={(e) => { setOrigine(e.target.value as Origine); viderRattachements(); }}>
+              <option value="HORS_AFFAIRE">Hors affaire — exception motivée</option>
+              <option value="CHANTIER">Chantier / affaire</option>
+              <option value="INTERVENTION">Intervention SAV</option>
+              <option value="CONTRAT">Contrat de maintenance</option>
+            </select>
+            {origine === 'HORS_AFFAIRE' ? (
+              <input required name="motifHorsAffaire" minLength={3} className="form-input" placeholder="Motif obligatoire" />
+            ) : (
+              <select key={origine} required name={origine === 'CHANTIER' ? 'chantierId' : origine === 'INTERVENTION' ? 'interventionId' : 'contratMaintenanceId'} className="form-input"
+                {...(origine === 'INTERVENTION'
+                  ? { value: interventionChoisie, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setInterventionChoisie(e.target.value), 'aria-label': 'Intervention facturée' }
+                  : { value: rattachementChoisi, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRattachementChoisi(e.target.value) })}>
+                <option value="">Rattachement…</option>
+                {sources.map((source) => <option key={source.id} value={source.id}>{sourceName(source)}{source.auTempsPasse ? ' — au temps passé' : ''}</option>)}
+              </select>
+            )}
+          </div>
+          {origine !== 'HORS_AFFAIRE' && origine !== 'CONTRAT_RECURRENT' && origineChoisie && <RepereDejaFacturee origine={origine} id={origineChoisie} />}
+          {/* K-1b Q7 A, sans réponse : avertissement sans blocage, la facture manuelle reste possible. */}
+          {origine === 'CONTRAT' && contrats.some((contrat) => contrat.id === rattachementChoisi && contrat.contratRecurrentId) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">Ce contrat est facturé par les échéances du contrat récurrent.</p>}
+
+          {interventionTempsPasse ? (
+            <FactureTempsPasse key={`${interventionTempsPasse}-${relectureTempsPasse}`} interventionId={interventionTempsPasse} onApercu={setApercuTempsPasse} />
+          ) : (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-medium">Lignes de facture</h3>
+                  <p className="text-sm text-gray-500">Ajoutez prestations et articles. Au moins une ligne est obligatoire.</p>
+                </div>
+                <button type="button" className="btn btn-secondary" onClick={() => setLignes((lignesActuelles) => [...lignesActuelles, nouvelleLigne()])}>
+                  <Plus size={16} /> Ajouter une ligne
+                </button>
+              </div>
+              {lignes.map((ligne, index) => (
+                <div key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-12">
+                  <input required className="form-input sm:col-span-4" value={ligne.designation} onChange={(e) => modifierLigne(index, 'designation', e.target.value)} placeholder="Désignation" aria-label={`Désignation ligne ${index + 1}`} />
+                  <select className="form-input sm:col-span-2" value={ligne.nature} onChange={(e) => modifierLigne(index, 'nature', e.target.value as NatureLigne)} aria-label={`Nature ligne ${index + 1}`}>
+                    <option value="PRESTATION">Prestation</option>
+                    <option value="ARTICLE">Article</option>
+                  </select>
+                  <input required inputMode="decimal" className="form-input sm:col-span-1" value={ligne.quantite} onChange={(e) => modifierLigne(index, 'quantite', e.target.value)} placeholder="Qté" aria-label={`Quantité ligne ${index + 1}`} />
+                  <input required inputMode="decimal" className="form-input sm:col-span-2" value={ligne.prixUnitaireHt} onChange={(e) => modifierLigne(index, 'prixUnitaireHt', e.target.value)} placeholder="PU HT" aria-label={`Prix unitaire HT ligne ${index + 1}`} />
+                  <input required inputMode="decimal" className="form-input sm:col-span-1" value={ligne.tauxTva} onChange={(e) => modifierLigne(index, 'tauxTva', e.target.value)} placeholder="TVA %" aria-label={`TVA ligne ${index + 1}`} />
+                  <button type="button" className="btn btn-secondary sm:col-span-2" disabled={lignes.length === 1} onClick={() => supprimerLigne(index)} title={lignes.length === 1 ? 'Une facture doit conserver au moins une ligne' : 'Supprimer cette ligne'}>
+                    <Trash2 size={16} /> Supprimer
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
+          <button className="btn btn-primary" type="submit" disabled={Boolean(interventionTempsPasse) && !apercuTempsPasse}><Send size={16} /> {interventionTempsPasse ? 'Créer le brouillon au temps passé' : 'Créer le brouillon'}</button>
+        </form>
+  );
+}
