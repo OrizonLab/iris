@@ -22,6 +22,7 @@ AC | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 « A
 AC | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 AC | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AC | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AC | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AC | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -120,6 +121,7 @@ AC | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « 
 AC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/commerciaux | — | défaut | 200
 AC | GET /api/company | — | défaut | 200
+AC | GET /api/company/exercices | — | défaut | 200
 AC | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AC | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -733,6 +735,7 @@ AC | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403 �
 AC | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+AC | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 AC | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AC | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -829,6 +832,7 @@ AD | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 410 « U
 AD | DELETE /api/chantiers/:id | chantier-termine | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD | DELETE /api/chantiers/:id | inexistant | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement introuvable. »
+AD | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
@@ -927,6 +931,7 @@ AD | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
 AD | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 AD | GET /api/commerciaux | — | défaut | 200
 AD | GET /api/company | — | défaut | 200
+AD | GET /api/company/exercices | — | défaut | 200
 AD | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AD | GET /api/comptabilite | — | défaut | 200
 AD | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -1540,6 +1545,7 @@ AD | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 400
 AD | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 400
 AD | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 400
 AD | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+AD | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 AD | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AD | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
@@ -1636,6 +1642,7 @@ AD-COM | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 410 
 AD-COM | DELETE /api/chantiers/:id | chantier-termine | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD-COM | DELETE /api/chantiers/:id | inexistant | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 AD-COM | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement introuvable. »
+AD-COM | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD-COM | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
@@ -1734,6 +1741,7 @@ AD-COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
 AD-COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 AD-COM | GET /api/commerciaux | — | défaut | 200
 AD-COM | GET /api/company | — | défaut | 200
+AD-COM | GET /api/company/exercices | — | défaut | 200
 AD-COM | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AD-COM | GET /api/comptabilite | — | défaut | 200
 AD-COM | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -2347,6 +2355,7 @@ AD-COM | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 4
 AD-COM | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 400
 AD-COM | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 400
 AD-COM | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD-COM | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
@@ -2424,6 +2433,7 @@ ANONYME | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Auth
 ANONYME | DELETE /api/categories/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/clients/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | DELETE /api/company/exercices | — | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/company/logo | — | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Authentification requise »
@@ -2451,6 +2461,7 @@ ANONYME | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Authent
 ANONYME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commerciaux | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/company/exercices | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company/logo | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/comptabilite | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Authentification requise »
@@ -2612,6 +2623,7 @@ ANONYME | PUT /api/clients/:clientId/sites/:id | inexistant | défaut | 401 « A
 ANONYME | PUT /api/clients/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/company | — | défaut | 401 « Authentification requise »
+ANONYME | PUT /api/company/exercice-en-cours | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/company/logo | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Authentification requise »
@@ -2653,6 +2665,7 @@ AT | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 « A
 AT | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement introuvable. »
+AT | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -2751,6 +2764,7 @@ AT | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
 AT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 AT | GET /api/commerciaux | — | défaut | 200
 AT | GET /api/company | — | défaut | 200
+AT | GET /api/company/exercices | — | défaut | 200
 AT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AT | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -3364,6 +3378,7 @@ AT | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403 �
 AT | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+AT | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 AT | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AT | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -3460,6 +3475,7 @@ COM | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 « 
 COM | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 COM | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 COM | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 COM | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 COM | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -3558,6 +3574,7 @@ COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 «
 COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/commerciaux | — | défaut | 200
 COM | GET /api/company | — | défaut | 200
+COM | GET /api/company/exercices | — | défaut | 200
 COM | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 COM | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -4171,6 +4188,7 @@ COM | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403 
 COM | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+COM | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 COM | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 COM | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -4267,6 +4285,7 @@ CPT | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 « 
 CPT | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 CPT | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -4365,6 +4384,7 @@ CPT | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 «
 CPT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/commerciaux | — | défaut | 200
 CPT | GET /api/company | — | défaut | 200
+CPT | GET /api/company/exercices | — | défaut | 200
 CPT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CPT | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -4978,6 +4998,7 @@ CPT | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403 
 CPT | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+CPT | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -5074,6 +5095,7 @@ CPT-FINANCE | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut |
 CPT-FINANCE | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT-FINANCE | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT-FINANCE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -5172,6 +5194,7 @@ CPT-FINANCE | GET /api/clients/:id/journal-saisies | client-desactive | défaut 
 CPT-FINANCE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/commerciaux | — | défaut | 200
 CPT-FINANCE | GET /api/company | — | défaut | 200
+CPT-FINANCE | GET /api/company/exercices | — | défaut | 200
 CPT-FINANCE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CPT-FINANCE | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -5785,6 +5808,7 @@ CPT-FINANCE | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défau
 CPT-FINANCE | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -5881,6 +5905,7 @@ CT | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 « A
 CT | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -5979,6 +6004,7 @@ CT | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « 
 CT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/commerciaux | — | défaut | 200
 CT | GET /api/company | — | défaut | 200
+CT | GET /api/company/exercices | — | défaut | 200
 CT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CT | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -6592,6 +6618,7 @@ CT | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403 �
 CT | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+CT | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 CT | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CT | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -6688,6 +6715,7 @@ CT-N1 | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 �
 CT-N1 | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -6786,6 +6814,7 @@ CT-N1 | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 
 CT-N1 | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/commerciaux | — | défaut | 200
 CT-N1 | GET /api/company | — | défaut | 200
+CT-N1 | GET /api/company/exercices | — | défaut | 200
 CT-N1 | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CT-N1 | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -7399,6 +7428,7 @@ CT-N1 | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 40
 CT-N1 | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -7495,6 +7525,7 @@ DC | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 « A
 DC | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 DC | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DC | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DC | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 DC | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -7593,6 +7624,7 @@ DC | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 « 
 DC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/commerciaux | — | défaut | 200
 DC | GET /api/company | — | défaut | 200
+DC | GET /api/company/exercices | — | défaut | 200
 DC | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 DC | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -8206,6 +8238,7 @@ DC | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403 �
 DC | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+DC | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 DC | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 DC | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -8283,6 +8316,7 @@ DESACTIVE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 COMPT
 DESACTIVE | DELETE /api/categories/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/chantiers/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/clients/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | DELETE /api/company/exercices | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/company/logo | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8310,6 +8344,7 @@ DESACTIVE | GET /api/clients/:id/chantiers | inexistant | défaut | 401 COMPTE_D
 DESACTIVE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commerciaux | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/company/exercices | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company/logo | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/comptabilite | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8471,6 +8506,7 @@ DESACTIVE | PUT /api/clients/:clientId/sites/:id | inexistant | défaut | 401 CO
 DESACTIVE | PUT /api/clients/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/company | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PUT /api/company/exercice-en-cours | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/company/logo | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8512,6 +8548,7 @@ DIR | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 410 « 
 DIR | DELETE /api/chantiers/:id | chantier-termine | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 DIR | DELETE /api/chantiers/:id | inexistant | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 DIR | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement introuvable. »
+DIR | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DIR | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DIR | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 DIR | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
@@ -8610,6 +8647,7 @@ DIR | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
 DIR | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 DIR | GET /api/commerciaux | — | défaut | 200
 DIR | GET /api/company | — | défaut | 200
+DIR | GET /api/company/exercices | — | défaut | 200
 DIR | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 DIR | GET /api/comptabilite | — | défaut | 200
 DIR | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -9223,6 +9261,7 @@ DIR | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 400
 DIR | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 400
 DIR | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 400
 DIR | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+DIR | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 DIR | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
@@ -9300,6 +9339,7 @@ JETON-INVALIDE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 
 JETON-INVALIDE | DELETE /api/categories/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/clients/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | DELETE /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Session expirée ou invalide »
@@ -9327,6 +9367,7 @@ JETON-INVALIDE | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « 
 JETON-INVALIDE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commerciaux | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/comptabilite | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9488,6 +9529,7 @@ JETON-INVALIDE | PUT /api/clients/:clientId/sites/:id | inexistant | défaut | 4
 JETON-INVALIDE | PUT /api/clients/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/company | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PUT /api/company/exercice-en-cours | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Session expirée ou invalide »
@@ -9533,6 +9575,7 @@ RESP | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 «
 RESP | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -9631,6 +9674,7 @@ RESP | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 �
 RESP | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/commerciaux | — | défaut | 200
 RESP | GET /api/company | — | défaut | 200
+RESP | GET /api/company/exercices | — | défaut | 200
 RESP | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 RESP | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -10244,6 +10288,7 @@ RESP | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403
 RESP | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+RESP | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -10340,6 +10385,7 @@ RESP-SANS-BRANCHE | DELETE /api/chantiers/:id | chantier-tech-branche-resp | dé
 RESP-SANS-BRANCHE | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -10438,6 +10484,7 @@ RESP-SANS-BRANCHE | GET /api/clients/:id/journal-saisies | client-desactive | d�
 RESP-SANS-BRANCHE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/commerciaux | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company | — | défaut | 200
+RESP-SANS-BRANCHE | GET /api/company/exercices | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 RESP-SANS-BRANCHE | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -11051,6 +11098,7 @@ RESP-SANS-BRANCHE | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | 
 RESP-SANS-BRANCHE | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -11147,6 +11195,7 @@ SA | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 410 « U
 SA | DELETE /api/chantiers/:id | chantier-termine | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 SA | DELETE /api/chantiers/:id | inexistant | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
 SA | DELETE /api/clients/:id | inexistant | défaut | 404 « Enregistrement introuvable. »
+SA | DELETE /api/company/exercices | — | défaut | 200 inchangé
 SA | DELETE /api/company/logo | — | défaut | 200 écrit
 SA | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 SA | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
@@ -11245,6 +11294,7 @@ SA | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 200
 SA | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client introuvable. »
 SA | GET /api/commerciaux | — | défaut | 200
 SA | GET /api/company | — | défaut | 200
+SA | GET /api/company/exercices | — | défaut | 200
 SA | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 SA | GET /api/comptabilite | — | défaut | 200
 SA | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -11858,6 +11908,7 @@ SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 400
 SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 400
 SA | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 400
 SA | PUT /api/company | — | défaut | 200
+SA | PUT /api/company/exercice-en-cours | — | défaut | 400
 SA | PUT /api/company/logo | — | défaut | 400
 SA | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 SA | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
@@ -11935,6 +11986,7 @@ SUPPRIME | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Com
 SUPPRIME | DELETE /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/clients/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | DELETE /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
@@ -11962,6 +12014,7 @@ SUPPRIME | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Compte
 SUPPRIME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/comptabilite | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12123,6 +12176,7 @@ SUPPRIME | PUT /api/clients/:clientId/sites/:id | inexistant | défaut | 401 « 
 SUPPRIME | PUT /api/clients/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PUT /api/company/exercice-en-cours | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
@@ -12145,6 +12199,7 @@ SYSTEME | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Comp
 SYSTEME | DELETE /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/clients/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | DELETE /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
@@ -12172,6 +12227,7 @@ SYSTEME | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Compte 
 SYSTEME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/comptabilite | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12333,6 +12389,7 @@ SYSTEME | PUT /api/clients/:clientId/sites/:id | inexistant | défaut | 401 « C
 SYSTEME | PUT /api/clients/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PUT /api/company/exercice-en-cours | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
@@ -12374,6 +12431,7 @@ TECH | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défaut | 403 «
 TECH | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 TECH | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -12472,6 +12530,7 @@ TECH | GET /api/clients/:id/journal-saisies | client-desactive | défaut | 403 �
 TECH | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/commerciaux | — | défaut | 200
 TECH | GET /api/company | — | défaut | 200
+TECH | GET /api/company/exercices | — | défaut | 200
 TECH | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 TECH | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -13085,6 +13144,7 @@ TECH | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut | 403
 TECH | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+TECH | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -13181,6 +13241,7 @@ TECH-SANS-FICHE | DELETE /api/chantiers/:id | chantier-tech-branche-resp | défa
 TECH-SANS-FICHE | DELETE /api/chantiers/:id | chantier-termine | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | DELETE /api/chantiers/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | DELETE /api/clients/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH-SANS-FICHE | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH-SANS-FICHE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
@@ -13279,6 +13340,7 @@ TECH-SANS-FICHE | GET /api/clients/:id/journal-saisies | client-desactive | déf
 TECH-SANS-FICHE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/commerciaux | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company | — | défaut | 200
+TECH-SANS-FICHE | GET /api/company/exercices | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 TECH-SANS-FICHE | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -13892,6 +13954,7 @@ TECH-SANS-FICHE | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | d�
 TECH-SANS-FICHE | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/company | — | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »

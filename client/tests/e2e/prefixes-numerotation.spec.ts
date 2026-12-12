@@ -66,7 +66,7 @@ test.describe('Préfixes de numérotation sur l’écran Société (FE-1b)', () 
       // Un caractère hors A-Z 0-9 - est refusé par le serveur, et non retiré en silence : le refus s'affiche, la saisie reste à
       // l'écran pour être corrigée, rien n'est enregistré.
       await facture.fill('F_A');
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText(REFUS_INVALIDE)).toBeVisible();
       await expect(page.getByText(ENREGISTREE)).toHaveCount(0);
       await expect(facture).toHaveValue('F_A');
@@ -75,7 +75,7 @@ test.describe('Préfixes de numérotation sur l’écran Société (FE-1b)', () 
       // Critère 2 : préfixe de facture « A » et préfixe d'avoir vide, qui vaut « A ».
       await facture.fill('A');
       await avoir.fill('');
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText(REFUS_IDENTIQUES)).toBeVisible();
       await expect(page.getByText(REFUS_INVALIDE)).toHaveCount(0);
       await expect(page.getByText(ENREGISTREE)).toHaveCount(0);
@@ -105,7 +105,7 @@ test.describe('Préfixes de numérotation sur l’écran Société (FE-1b)', () 
       await expect(champ).toHaveValue(avant.prefixeFacture ?? '');
       const autre = prefixeEnCours === 'FAC' ? 'FACT' : 'FAC';
       await champ.fill(autre.toLowerCase());
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText(refusInchangeable(facture.annee))).toBeVisible();
       await expect(page.getByText(ENREGISTREE)).toHaveCount(0);
       await expect(champ).toHaveValue(autre.toLowerCase());
@@ -113,7 +113,7 @@ test.describe('Préfixes de numérotation sur l’écran Société (FE-1b)', () 
 
       // Critère 4 : le préfixe en place, renvoyé avec toute la fiche, est enregistré.
       await champ.fill(avant.prefixeFacture ?? '');
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText(ENREGISTREE)).toBeVisible();
       await expect(page.getByText(refusInchangeable(facture.annee))).toHaveCount(0);
       expect(await lirePrefixes(request, session.token)).toEqual(avant);

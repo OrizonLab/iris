@@ -566,6 +566,13 @@ if (!TEST_DATABASE_URL) {
       ajouter(SA, 'PUT /api/company', SANS_CIBLE, 'défaut, corps identité, téléphone changé', () => ({ ...SOCIETE, telephone: '02 31 00 00 09' }));
       ajouter(SA, 'PUT /api/company/logo', SANS_CIBLE, 'défaut, corps logo JPEG', () => ({ fichier: `data:image/jpeg;base64,${LOGO_JPEG.toString('base64')}` }));
       ajouter(SA, 'DELETE /api/company/logo', SANS_CIBLE, 'défaut, logo posé', corpsVide, { source: 'nouvelle' });
+      // Lot « Date de clôture de l'exercice » : première saisie de l'exercice en cours, corps de 5b (jour de la société lu au
+      // moment du cas, clôture hors du 28-02 et du 29-02, durée confirmée). Seul le SA l'écrit (requireSuperAdmin : 403 à AD et
+      // aux autres comptes, entrees.txt). La remise en état entre deux cas efface la ligne d'ExerciceComptable avec l'entrée.
+      ajouter(SA, 'PUT /api/company/exercice-en-cours', SANS_CIBLE, 'défaut, corps première saisie, durée confirmée', () => {
+        const cloture = [40, 41, 42].map((jours) => jourSociete(jours)).find((jour) => !/^(28|29)-02-/.test(jour));
+        return { debut: jourSociete(0), cloture, confirmerDuree: true };
+      });
       ajouter(SA, 'PUT /api/journal-administration/conservation', SANS_CIBLE, 'défaut, corps durée de conservation changée', () => ({ jours: 30 }));
 
       // Chantier : client, titulaire, commercial, encaissement (journal des saisies du chantier), envoi du rapport.
@@ -1059,6 +1066,9 @@ if (!TEST_DATABASE_URL) {
         assert.match(reponseDe(compte, 'PATCH /api/planning/share', SANS_CIBLE, 'défaut, corps active=non'), new RegExp(` ; entrées : JournalAdministration PARTAGE_PLANNING DESACTIVATION par ${compte}$`));
       }
       assert.match(reponseDe(SA, 'DELETE /api/company/logo', SANS_CIBLE, 'défaut, logo posé'), / ; entrées : JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA$/);
+      // Lot « Date de clôture de l'exercice » : la première saisie écrit la ligne de l'exercice et une seule entrée, de type
+      // SOCIETE (gardé dix ans), action CREATION, au nom du SA ; le domaine REGLAGES est relu par exercice-comptable.test.mjs.
+      assert.equal(reponseDe(SA, 'PUT /api/company/exercice-en-cours', SANS_CIBLE, 'défaut, corps première saisie, durée confirmée'), '200 écrit (ExerciceComptable,JournalAdministration) ; entrées : JournalAdministration SOCIETE CREATION par SA');
       // Sous-lot K-1b-1 : la modification du brouillon d'une facture d'échéance écrit la facture et son entrée, au nom de son
       // auteur ; le texte de la mention de régularisation écrit le paramétrage et son entrée PARAMETRES MODIFICATION.
       for (const compte of [SA, 'AD', 'DIR']) {

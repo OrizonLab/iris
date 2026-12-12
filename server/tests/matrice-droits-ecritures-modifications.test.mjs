@@ -283,6 +283,12 @@ const CORPS = {
   'PUT /api/modules': () => [{ nom: 'modeEnvoi=MESSAGERIE', corps: () => ({ modeEnvoi: 'MESSAGERIE' }) }],
   'PUT /api/company': () => [{ nom: 'identité, téléphone changé', corps: () => ({ ...SOCIETE, telephone: '02 31 00 00 09' }) }],
   'PUT /api/company/logo': () => [{ nom: 'logo JPEG', corps: () => ({ fichier: `data:image/jpeg;base64,${LOGO.toString('base64')}` }) }],
+  // Lot « Date de clôture de l'exercice » : première saisie de l'exercice en cours, qui contient aujourd'hui (jour de la société,
+  // lu au moment du cas), durée confirmée ; clôture hors du 28-02 et du 29-02, sans règle de fin février à donner.
+  'PUT /api/company/exercice-en-cours': () => [{ nom: 'première saisie, durée confirmée', corps: () => {
+    const cloture = [40, 41, 42].map((jours) => jourSociete(jours)).find((jour) => !/^(28|29)-02-/.test(jour));
+    return { debut: jourSociete(0), cloture, confirmerDuree: true };
+  } }],
   'PUT /api/journal-administration/conservation': () => [{ nom: 'durée de conservation changée', corps: () => ({ jours: 30 }) }],
   // Partage du planning : route (a) depuis le lot #587 (cadrage v2, « Tests », matrices, point 1 : drapeau obligatoire en
   // booléen strict, le corps vide n'écrit plus), donc jouée ici, comme toute route (a) non marquée. Lien fermé (entrée
@@ -706,11 +712,11 @@ if (!TEST_DATABASE_URL) {
     // matrices, point 1) : le partage du planning passe des (c) aux (a) non marquées (76, dont 65 jouées). Lot (k), K-1a-1 :
     // les 5 écritures du registre des contrats récurrents s'y ajoutent (81, dont 70 jouées) ; lot K-1a-2 : l'ajout et la
     // clôture d'une ligne de prix (83, dont 72 jouées) ; sous-lot K-1b-1 : la création de la facture d'une échéance, réservée
-    // à 5d (84, dont 72 jouées).
-    testPrepare('périmètre : les 84 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 84, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // à 5d (84, dont 72 jouées) ; lot « Date de clôture de l'exercice » : la saisie de l'exercice en cours (85, dont 73 jouées).
+    testPrepare('périmètre : les 85 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 85, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 72, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 73, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

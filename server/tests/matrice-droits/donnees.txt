@@ -57,6 +57,8 @@ AC | GET /api/clients/:id/chantiers | client-desactive | défaut | éléments []
 AC | GET /api/commerciaux | — | défaut | clés [] | id, name
 AC | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AC | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+AC | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+AC | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 AC | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 AC | GET /api/conducteurs | — | défaut | clés [] | id, name
 AC | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -615,6 +617,8 @@ AD | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléme
 AD | GET /api/commerciaux | — | défaut | clés [] | id, name
 AD | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AD | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+AD | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+AD | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 AD | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 AD | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 AD | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
@@ -1759,6 +1763,8 @@ AD-COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | él
 AD-COM | GET /api/commerciaux | — | défaut | clés [] | id, name
 AD-COM | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AD-COM | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+AD-COM | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+AD-COM | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 AD-COM | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 AD-COM | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 AD-COM | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
@@ -2828,6 +2834,8 @@ AT | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléme
 AT | GET /api/commerciaux | — | défaut | clés [] | id, name
 AT | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AT | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+AT | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+AT | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 AT | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 AT | GET /api/conducteurs | — | défaut | clés [] | id, name
 AT | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -3651,6 +3659,8 @@ COM | GET /api/clients/:id/chantiers | client-desactive | défaut | éléments [
 COM | GET /api/commerciaux | — | défaut | clés [] | id, name
 COM | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 COM | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+COM | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+COM | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 COM | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 COM | GET /api/conducteurs | — | défaut | clés [] | id, name
 COM | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -3782,6 +3792,8 @@ CPT | GET /api/clients/:id/chantiers | client-desactive | défaut | éléments [
 CPT | GET /api/commerciaux | — | défaut | clés [] | id, name
 CPT | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 CPT | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+CPT | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+CPT | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 CPT | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 CPT | GET /api/conducteurs | — | défaut | clés [] | id, name
 CPT | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -3884,6 +3896,8 @@ CPT-FINANCE | GET /api/clients/:id/chantiers | client-desactive | défaut | él�
 CPT-FINANCE | GET /api/commerciaux | — | défaut | clés [] | id, name
 CPT-FINANCE | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 CPT-FINANCE | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+CPT-FINANCE | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+CPT-FINANCE | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 CPT-FINANCE | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 CPT-FINANCE | GET /api/conducteurs | — | défaut | clés [] | id, name
 CPT-FINANCE | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -4093,6 +4107,8 @@ CT | GET /api/clients/:id/chantiers | client-desactive | défaut | éléments []
 CT | GET /api/commerciaux | — | défaut | clés [] | id, name
 CT | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 CT | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+CT | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+CT | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 CT | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 CT | GET /api/conducteurs | — | défaut | clés [] | id, name
 CT | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -4285,6 +4301,8 @@ CT-N1 | GET /api/clients/:id/chantiers | client-desactive | défaut | éléments
 CT-N1 | GET /api/commerciaux | — | défaut | clés [] | id, name
 CT-N1 | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 CT-N1 | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+CT-N1 | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+CT-N1 | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 CT-N1 | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 CT-N1 | GET /api/conducteurs | — | défaut | clés [] | id, name
 CT-N1 | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -4385,6 +4403,8 @@ DC | GET /api/clients/:id/chantiers | client-desactive | défaut | éléments []
 DC | GET /api/commerciaux | — | défaut | clés [] | id, name
 DC | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 DC | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+DC | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+DC | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 DC | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 DC | GET /api/conducteurs | — | défaut | clés [] | id, name
 DC | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -4957,6 +4977,8 @@ DIR | GET /api/clients/:id/journal-saisies | client-desactive | défaut | élém
 DIR | GET /api/commerciaux | — | défaut | clés [] | id, name
 DIR | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 DIR | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+DIR | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+DIR | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 DIR | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 DIR | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 DIR | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
@@ -5722,6 +5744,8 @@ RESP | GET /api/chantiers/:id/journal-saisies | chantier-tech-branche-resp | dé
 RESP | GET /api/commerciaux | — | défaut | clés [] | id, name
 RESP | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 RESP | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+RESP | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+RESP | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 RESP | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 RESP | GET /api/conducteurs | — | défaut | clés [] | id, name
 RESP | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -5845,6 +5869,8 @@ RESP-SANS-BRANCHE | GET /api/chantiers | — | défaut | éléments [] | (aucun)
 RESP-SANS-BRANCHE | GET /api/commerciaux | — | défaut | clés [] | id, name
 RESP-SANS-BRANCHE | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 RESP-SANS-BRANCHE | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+RESP-SANS-BRANCHE | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+RESP-SANS-BRANCHE | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 RESP-SANS-BRANCHE | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 RESP-SANS-BRANCHE | GET /api/conducteurs | — | défaut | clés [] | id, name
 RESP-SANS-BRANCHE | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -6394,6 +6420,8 @@ SA | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléme
 SA | GET /api/commerciaux | — | défaut | clés [] | id, name
 SA | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 SA | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+SA | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+SA | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 SA | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 SA | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 SA | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
@@ -7121,6 +7149,8 @@ TECH | GET /api/clients/:id/chantiers | client-actif | défaut | éléments [] |
 TECH | GET /api/commerciaux | — | défaut | clés [] | id, name
 TECH | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 TECH | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+TECH | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+TECH | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 TECH | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 TECH | GET /api/conducteurs | — | défaut | clés [] | id, name
 TECH | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS
@@ -7321,6 +7351,8 @@ TECH-SANS-FICHE | GET /api/clients/:id/chantiers | client-actif | défaut | él�
 TECH-SANS-FICHE | GET /api/commerciaux | — | défaut | clés [] | id, name
 TECH-SANS-FICHE | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 TECH-SANS-FICHE | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, categorieEntreprise, codePays, codePostal, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
+TECH-SANS-FICHE | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
+TECH-SANS-FICHE | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
 TECH-SANS-FICHE | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 TECH-SANS-FICHE | GET /api/conducteurs | — | défaut | clés [] | id, name
 TECH-SANS-FICHE | GET /api/conducteurs | — | défaut | éléments [] | CT, CT-BRANCHE, CT-N1, CT-TIERS

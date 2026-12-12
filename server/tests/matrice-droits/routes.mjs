@@ -294,6 +294,12 @@ export const ROUTES_SESSION = {
   'GET /api/company/logo': L(),
   'PUT /api/company/logo': A(),
   'DELETE /api/company/logo': C3(),
+  // Lot « Date de clôture de l'exercice » : lecture par tout compte connecté ; saisie et effacement réservés au super
+  // administrateur (requireSuperAdmin avant le gestionnaire). La saisie à corps vide répond 400 (clôture absente) sans rien
+  // écrire : (a). L'effacement n'a ni corps ni paramètre : (c) ; sans exercice saisi, il n'écrit rien.
+  'GET /api/company/exercices': L(),
+  'PUT /api/company/exercice-en-cours': A(),
+  'DELETE /api/company/exercices': C3(),
   'GET /api/parametres/remuneration': L(),
   'PUT /api/parametres/remuneration': A(),
   'PUT /api/parametres': A(),

@@ -155,3 +155,26 @@ test('le texte de la mention de régularisation se lit en clair dans le journal 
   assert.equal(CHAMPS_JOURNAL.mentionRegularisation, 'Mention de régularisation de fin d’année');
   assert.equal(lisible('Régularisation de fin d’année (prix annuel : {prix annuel} HT)', 'mentionRegularisation'), 'Régularisation de fin d’année (prix annuel : {prix annuel} HT)');
 });
+
+// Lot « Date de clôture de l'exercice » (cadrage v3, § 3, « À l'écran du journal » ; C4 du contrôle de cohérence ; § 10 : « Le
+// journal montre « Début de l'exercice » et « Clôture de l'exercice » en JJ-MM-AAAA ») : les champs `exerciceDebut`,
+// `exerciceCloture` et `exerciceFinFevrier`, journalisés sous le type SOCIETE, se lisent « Début de l’exercice », « Clôture de
+// l’exercice » et « Clôture en fin février » ; les dates, journalisées à minuit UTC, en JJ-MM-AAAA ; la règle de février en
+// « Dernier jour de février » ou « 28 février ». Sous TZ=Pacific/Gambier (UTC−9), une date relue au fuseau du poste reculerait
+// d'un jour (01-01-2027 → 31-12-2026). Lectures écartées : les clés techniques, la date ISO brute, « oui » ou « non » pour la règle
+// de février, et le libellé de février appliqué à un autre booléen.
+test('au journal, les dates de l’exercice se lisent en JJ-MM-AAAA et sa règle de fin février en clair, sous leurs libellés français', () => {
+  assert.deepEqual(
+    ['exerciceDebut', 'exerciceCloture', 'exerciceFinFevrier'].map((champ) => CHAMPS_JOURNAL[champ]),
+    ['Début de l’exercice', 'Clôture de l’exercice', 'Clôture en fin février'],
+  );
+  assert.equal(lisible('2027-01-01T00:00:00.000Z', 'exerciceDebut'), '01-01-2027');
+  assert.equal(lisible('2026-07-13T00:00:00.000Z', 'exerciceDebut'), '13-07-2026');
+  assert.equal(lisible('2027-12-31T00:00:00.000Z', 'exerciceCloture'), '31-12-2027');
+  assert.equal(lisible('2028-02-29T00:00:00.000Z', 'exerciceCloture'), '29-02-2028');
+  assert.deepEqual([lisible(true, 'exerciceFinFevrier'), lisible(false, 'exerciceFinFevrier'), lisible(null, 'exerciceFinFevrier')], ['Dernier jour de février', '28 février', '—']);
+  assert.deepEqual([lisible(null, 'exerciceDebut'), lisible(null, 'exerciceCloture')], ['—', '—']);
+  // Les autres booléens gardent « oui » ou « non ».
+  assert.deepEqual([lisible(true, 'optionDebits'), lisible(false, 'planningActif')], ['oui', 'non']);
+  for (const libelle of ['Début de l’exercice', 'Clôture de l’exercice', 'Clôture en fin février']) assert.ok(!libelle.includes('\''), libelle);
+});

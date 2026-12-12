@@ -23,8 +23,8 @@ export function aujourdHuiEntreprise(fuseauHoraire = FUSEAU_HORAIRE_PAR_DEFAUT, 
   return jourCivilEntreprise(instant, fuseauHoraire);
 }
 
-// Les références annuelles sont dérivées d'un instant de création : leur exercice est
-// donc celui du jour civil de l'entreprise, jamais celui d'UTC ou de la machine serveur.
+// Les références annuelles sont dérivées d'un instant de création : leur année est donc
+// celle du jour civil de l'entreprise, jamais celle d'UTC ou de la machine serveur.
 export function anneeEntreprise(instant: Date, fuseauHoraire = FUSEAU_HORAIRE_PAR_DEFAUT): number {
   return Number(jourCivilEntreprise(instant, fuseauHoraire).slice(0, 4));
 }
@@ -39,7 +39,7 @@ export function dateEmissionEstFuture(dateEmission: string, fuseauHoraire: strin
 export function dateSeuleEnJourCivil(dateSeule: Date | string): string {
   // Une date-seule est stockée à minuit UTC et ne désigne pas un instant : on lit ses
   // composantes telles quelles. La relire dans un fuseau la ferait basculer d'un jour
-  // à l'ouest de Greenwich — et d'un exercice quand la date est un 1er janvier.
+  // à l'ouest de Greenwich — et d'une année quand la date est un 1er janvier.
   return (typeof dateSeule === 'string' ? dateSeule : dateSeule.toISOString()).slice(0, 10);
 }
 

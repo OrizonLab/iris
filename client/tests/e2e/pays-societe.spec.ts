@@ -63,7 +63,7 @@ test.describe('Pays de la société (FE-2a-1)', () => {
       await pays.selectOption({ label: 'Belgique' });
       const envoi = page.waitForRequest(estEnvoiSociete);
       const reponse = page.waitForResponse((r) => estEnvoiSociete(r.request()));
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       expect((await reponse).status()).toBe(200);
       const corps = (await envoi).postDataJSON() as Record<string, unknown>;
       expect(corps.codePays).toBe('BE');
@@ -79,11 +79,12 @@ test.describe('Pays de la société (FE-2a-1)', () => {
       expect(societe.codePays).toBe('BE');
       expect(societe).not.toHaveProperty('pays');
 
-      // Journal d'administration : l'entrée « Identité de la société » la plus récente porte le pays en clair, avant et après.
+      // Journal d'administration : l'entrée « Société (identité et exercice comptable) » la plus récente porte le pays en clair, avant
+      // et après (libellé du type SOCIETE depuis le lot « Date de clôture de l'exercice », cadrage v3, § 3).
       await page.goto('/admin', { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: 'Journal', exact: true }).click();
       const tableau = page.getByRole('table', { name: 'Entrées du journal' });
-      const ligne = tableau.locator('tbody tr').filter({ hasText: 'Identité de la société' }).first();
+      const ligne = tableau.locator('tbody tr').filter({ hasText: 'Société (identité et exercice comptable)' }).first();
       // Colonnes : date, auteur, type, action, cible, avant, après. Avant « Pays : France », après « Pays : Belgique » (le sens
       // compte : l'entrée de la remise en France, d'un passage précédent, porterait l'inverse).
       const cellules = ligne.locator('td');

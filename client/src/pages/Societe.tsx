@@ -4,6 +4,7 @@ import { apiFetch } from '../api';
 import { useSociete } from '../companyTimezoneContext';
 import LogoDocuments from '../components/LogoDocuments';
 import IdentiteFiscaleSociete from '../components/IdentiteFiscaleSociete';
+import ExerciceComptable from '../components/ExerciceComptable';
 import {
   avecCoordonneesBancaires, corpsIdentiteFiscale, saisieIdentiteFiscale, type IdentiteFiscaleLue, type SaisieIdentiteFiscale,
 } from '../lib/identiteFiscale';
@@ -19,7 +20,8 @@ import { CODE_PAYS_PAR_DEFAUT, PAYS_PAR_LIBELLE, libellePays } from '../lib/pays
  * IdentiteFiscaleSociete, enregistrée avec le reste de la fiche. Les préfixes de numérotation
  * (lot FE-1b) sont bornés à 20 caractères ; le serveur contrôle le reste et l'écran affiche son refus.
  * Le pays (lot FE-2a-1) se choisit dans la liste des pays, la France présélectionnée ; l'écran envoie
- * son code seul (codePays) et n'affiche jamais le code, même en lecture seule.
+ * son code seul (codePays) et n'affiche jamais le code, même en lecture seule. L'exercice comptable (lot « Date de clôture
+ * de l'exercice ») a son bloc, ExerciceComptable, enregistré à part du reste de la fiche.
  */
 type SocieteBase = {
   raisonSociale: string | null; nomCommercial: string | null; siret: string | null; tvaIntra: string | null;
@@ -306,6 +308,10 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
           <p className="text-sm text-gray-500">Seul un super administrateur peut modifier ces informations.</p>
         )}
       </form>
+
+      <div className="bg-white border border-gray-100 rounded-xl p-5">
+        <ExerciceComptable modifiable={modifiable} />
+      </div>
     </div>
   );
 };

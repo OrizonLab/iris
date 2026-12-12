@@ -3454,6 +3454,7 @@ SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-superadmin | défaut, cor
 SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut, corps période et suivi administratif | 404 « Commercial introuvable. » inchangé
 SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut, corps période et suivi administratif | 404 « Commercial introuvable. » inchangé
 SA | PUT /api/company | — | défaut, corps identité, téléphone changé | 200 écrit (CompanySettings,JournalAdministration)
+SA | PUT /api/company/exercice-en-cours | — | défaut, corps première saisie, durée confirmée | 200 écrit (ExerciceComptable,JournalAdministration)
 SA | PUT /api/company/logo | — | défaut, corps logo JPEG | 200 écrit (CompanySettings,JournalAdministration,LogoDocument)
 SA | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
 SA | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)

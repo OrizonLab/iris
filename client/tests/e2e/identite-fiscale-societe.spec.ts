@@ -80,7 +80,7 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
       await fiscal.getByLabel('IBAN').fill('fr76 3000 6000 0112 3456 7890 189');
       await fiscal.getByLabel('BIC').fill('agri frpp 882');
       await moyen.selectOption({ label: 'Prélèvement' });
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText('Identité de la société enregistrée.')).toBeVisible();
 
       await page.reload({ waitUntil: 'networkidle' });
@@ -102,7 +102,7 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
 
       // Une liste remise sur « Non renseigné » efface la valeur.
       await relu.getByLabel('Option pour les débits').selectOption({ label: 'Non renseigné' });
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText('Identité de la société enregistrée.')).toBeVisible();
       expect((await lireSociete(request, session.token)).optionDebits).toBeNull();
     });
@@ -114,12 +114,12 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
       const fiscal = section(page);
       await fiscal.getByLabel('SIREN').fill('84584584');
       await fiscal.getByLabel('IBAN').fill('FR7630006000011234567890189');
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText('Le SIREN de la société doit contenir 9 chiffres.')).toBeVisible();
       await expect(page.getByText('Identité de la société enregistrée.')).toHaveCount(0);
       // SIREN de 9 chiffres, mais le SIRET enregistré commence par un autre (BR-FR-09).
       await fiscal.getByLabel('SIREN').fill('912912912');
-      await page.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
       await expect(page.getByText('Le SIRET de la société doit commencer par son SIREN (ses 9 premiers chiffres) : corrigez le SIRET ou le SIREN.')).toBeVisible();
       const societe = await lireSociete(request, session.token);
       expect([societe.siren, societe.iban, societe.siret]).toEqual([null, null, SIRET]);

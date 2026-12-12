@@ -561,6 +561,21 @@ model CompanySettings {
   updatedAt         DateTime @updatedAt
 }
 
+// Exercices comptables de la société (lot « Date de clôture de l'exercice », décision de Nelson du 12-12-2026 en réponse à K-1b
+// Q9 ; avis de l'expert-comptable du 12-12-2026, RC-1 et RC-2). Une ligne = un exercice saisi (le premier exercice connu, ou un
+// exercice dont la clôture a été changée) ; les exercices suivants se déduisent de la dernière ligne, de douze mois, clos le même
+// jour et le même mois (src/domaines/administration/exercices.ts). Table vide à l'installation : Iris ne suppose aucune date.
+// finFevrier : règle d'une clôture au 28-02 ou au 29-02 (vrai = dernier jour de février, faux = 28 février), nulle sinon.
+// Contraintes de la migration 20261212180000_exercice_comptable : dates et borne de 24 mois, règle de février, aucun chevauchement.
+model ExerciceComptable {
+  id         String   @id @default(uuid())
+  debut      DateTime @db.Date
+  cloture    DateTime @db.Date
+  finFevrier Boolean?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 // Référentiel client natif Iris : aucune dépendance à un ERP ou un CRM tiers.
 model Client {
   id                   String               @id @default(uuid())

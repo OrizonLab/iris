@@ -1013,6 +1013,7 @@ CLE-TOUS-SCOPES | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401
 CLE-TOUS-SCOPES | DELETE /api/categories/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/clients/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | DELETE /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Session expirée ou invalide »
@@ -1040,6 +1041,7 @@ CLE-TOUS-SCOPES | GET /api/clients/:id/chantiers | inexistant | défaut | 401 «
 CLE-TOUS-SCOPES | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commerciaux | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/comptabilite | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -1201,6 +1203,7 @@ CLE-TOUS-SCOPES | PUT /api/clients/:clientId/sites/:id | inexistant | défaut | 
 CLE-TOUS-SCOPES | PUT /api/clients/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/commerciaux/:id/prime-mensuelle | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/company | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PUT /api/company/exercice-en-cours | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Session expirée ou invalide »

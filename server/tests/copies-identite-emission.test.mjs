@@ -494,7 +494,12 @@ if (!TEST_DATABASE_URL) {
       // Rien d'autre réécrit : l'empreinte de toute la base, colonnes du lot écartées, est celle d'avant la migration ; aucune
       // colonne nouvelle n'est remplie.
       assert.ok(etatAvantMigration && etatApresMigration, 'états relevés autour de la migration');
-      assert.deepEqual(tablesChangees(etatAvantMigration, etatApresMigration.empreinte), [], 'aucune ligne reprise ni réécrite par la migration');
+      // Une table qu'une migration postérieure crée vide (ExerciceComptable, 20261212180000_exercice_comptable : consigne de Claude
+      // Code du 12-12-2026) n'est ni reprise ni réécrite : absente avant, elle compte zéro ligne après (empreinte « 0:… »). Une
+      // table nouvelle qui porte une ligne, une table existante changée ou supprimée restent des changements.
+      const nouvelleEtVide = (table) => !Object.hasOwn(etatAvantMigration, table) && etatApresMigration.empreinte[table]?.startsWith('0:');
+      const changees = tablesChangees(etatAvantMigration, etatApresMigration.empreinte).filter((table) => !nouvelleEtVide(table));
+      assert.deepEqual(changees, [], 'aucune ligne reprise ni réécrite par la migration');
       assert.equal(etatApresMigration.nouvellesNonNulles, 0, 'aucune copie posée sur une pièce ou une identité d’avant le lot');
       // Contraintes du lot, sous leur nom.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conname IN ('IdentiteEmetteur_codePays_check', 'Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_obligatoires_check') ORDER BY conname`).map((c) => c.conname);

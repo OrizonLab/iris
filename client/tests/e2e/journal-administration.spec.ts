@@ -15,8 +15,9 @@ function jetonPour(userId: string) {
 // NC-2 : textes de l'en-tête (l. 159) et de l'avertissement du réglage (l. 240), au mot près (contrat, section 2). Durée des
 // types protégés : dix ans (avis de l'expert-comptable du 06-12-2026 sur la PR #811 : LPF art. L102 B, I, al. 1, rédaction issue
 // de l'art. 36 de la loi n° 2026-534 du 25-06-2026 ; réponse de Nelson « QC3 : A », option « gardées au moins six ans »), écrite
-// par l'écran d'après conservationReferentielsAns. Lecture écartée : six ans, l'ancienne durée.
-const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} (obligation fiscale).`;
+// par l'écran d'après conservationReferentielsAns. Lecture écartée : six ans, l'ancienne durée. Lot « Date de clôture de l'exercice »
+// (cadrage v3, § 3 : « la phrase de conservation suit ») : le type SOCIETE s'y nomme « identité et exercice comptable de la société ».
+const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} (obligation fiscale).`;
 const reduction = (duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
 
 // Lot (a), décision de Nelson du 13-10-2026 : Administration > Journal indique qui a changé quoi,
