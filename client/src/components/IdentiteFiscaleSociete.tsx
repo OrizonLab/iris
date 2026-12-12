@@ -8,7 +8,9 @@ import {
  * Identité fiscale de la société (lot FE-1a), section de l'écran Société, enregistrée avec le reste de la fiche
  * (PUT /api/company, super administrateur seul). En lecture seule pour l'administration. Ces données sont attendues pour
  * la facturation électronique : aucune n'est exigée pour émettre une facture aujourd'hui (« Prêt à facturer » les signale
- * sans bloquer). L'IBAN et le BIC ne sont montrés que s'ils ont été lus (administration seule, côté serveur).
+ * sans bloquer), sauf l'option pour les débits, à « Non », pour émettre une facture d'échéance d'un contrat récurrent
+ * (K-1b-1 ; aide et texte de K-1b-3, choix C14, à confirmer). L'IBAN et le BIC ne sont montrés que s'ils ont été lus
+ * (administration seule, côté serveur).
  */
 export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, coordonneesBancaires }: {
   valeurs: SaisieIdentiteFiscale;
@@ -41,8 +43,8 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
       <div>
         <h2 id={`${id}-titre`} className="font-semibold flex items-center gap-2 text-gray-800"><Landmark size={18} /> Identité fiscale</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Données attendues pour la facturation électronique. Aucune n’est exigée aujourd’hui pour émettre une facture ;
-          « Prêt à facturer » signale celles qui manquent.
+          Données attendues pour la facturation électronique. Iris n’en exige aucune pour émettre une facture, sauf
+          l’option pour les débits pour une facture d’échéance d’un contrat récurrent ; « Prêt à facturer » signale celles qui manquent.
         </p>
       </div>
       <div className="grid md:grid-cols-2 gap-4">
@@ -76,10 +78,11 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
 
         <div className="form-group min-w-0">
           <label className="form-label" htmlFor={`${id}-debits`}>Option pour les débits</label>
-          <select id={`${id}-debits`} value={valeurs.optionDebits} disabled={!modifiable} onChange={(e) => maj('optionDebits', e.target.value as SaisieIdentiteFiscale['optionDebits'])} className="form-input">
+          <select id={`${id}-debits`} value={valeurs.optionDebits} disabled={!modifiable} aria-describedby={`${id}-debits-aide`} onChange={(e) => maj('optionDebits', e.target.value as SaisieIdentiteFiscale['optionDebits'])} className="form-input">
             <option value="">{NON_RENSEIGNE}</option>
             {OPTIONS_DEBITS.map((option) => <option key={option.valeur} value={option.valeur}>{option.libelle}</option>)}
           </select>
+          <p id={`${id}-debits-aide`} className="mt-1 text-xs text-gray-500">À renseigner pour émettre une facture d’échéance d’un contrat récurrent ; avec « Oui », leur émission attend le choix du texte de la mention.</p>
         </div>
 
         {texte('adresseReceptionStatuts', 'Adresse de réception des statuts (BT-34)')}

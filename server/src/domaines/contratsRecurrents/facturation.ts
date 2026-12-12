@@ -42,7 +42,9 @@ export const REFUS_DEBITS_OUI = 'La société a opté pour le paiement de la TVA
 export const REFUS_DEBITS_NON_RENSEIGNE = 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.';
 const REFUS_MENTIONS_ABSENTES = 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.';
 const REFUS_DATES = 'Les dates doivent être valides au format JJ-MM-AAAA.';
-const REFUS_ECHEANCE_AVANT_EMISSION = 'L’échéance ne peut pas précéder la date d’émission.';
+// Mots des écrans de K-1b (« Date de la facture », « Échéance de paiement ») : N3 de #822, routes d'échéance seulement
+// (K-1b-3, P2 a, choix par défaut, à confirmer) ; POST /api/factures et la facture au temps passé gardent le leur.
+const REFUS_ECHEANCE_AVANT_EMISSION = 'L’échéance de paiement ne peut pas précéder la date de la facture.';
 const REFUS_EMISSION_FUTURE = 'La date d’émission ne peut pas être future.';
 const refusAvantDatePrevue = (prevue: string) => `La facture de cette échéance est datée au plus tôt du ${jourFr(prevue)} (date de facturation prévue).`;
 

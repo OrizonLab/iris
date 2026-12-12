@@ -11,8 +11,11 @@ export function libelleStatutPiece(type: string, statut: string): string {
   return Object.hasOwn(libelles, statut) ? libelles[statut] : statut;
 }
 
-// Même désignation que le panneau « Origine de la facture » de l'écran Factures.
-const ORIGINES_FACTURE: Readonly<Record<string, string>> = { CHANTIER: 'Affaire', INTERVENTION: 'Intervention SAV', CONTRAT: 'Contrat de maintenance', HORS_AFFAIRE: 'Hors affaire' };
+// Même désignation que le panneau « Origine de la facture » de l'écran Factures. « Contrat récurrent » : facture d'une
+// échéance d'un contrat récurrent (K-1b-3, choix 6 de la v3 ; N9 du contrôle de #821).
+const ORIGINES_FACTURE: Readonly<Record<string, string>> = {
+  CHANTIER: 'Affaire', INTERVENTION: 'Intervention SAV', CONTRAT: 'Contrat de maintenance', HORS_AFFAIRE: 'Hors affaire', CONTRAT_RECURRENT: 'Contrat récurrent',
+};
 
 export function libelleOrigineFacture(origine: string): string {
   return Object.hasOwn(ORIGINES_FACTURE, origine) ? ORIGINES_FACTURE[origine] : origine;

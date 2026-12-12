@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma, transactionVerifiee } from '../../db';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin, requireGestionFactures } from '../../http/gardes';
+import { gereLesContratsRecurrents } from '../../droits/roles';
 import { paramId } from '../../http/requete';
 import {
   FUSEAU_HORAIRE_PAR_DEFAUT, jourCivilEntreprise, dateEmissionEstFuture, dateSeuleEnJourCivil, dateIsoStricte, dateFrancaise,
@@ -185,6 +186,14 @@ export function enregistrerRoutesFactures(app: Express): void {
 
   app.get('/api/factures/:id/tracabilite', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     try {
+      // Contrat récurrent (identifiant, libellé) et période de l'échéancier de la première échéance facturée (dates seules,
+      // sans montant ; une ligne d'échéance par ligne de facture, toutes de la même période) : au seul compte qui gère
+      // aussi les contrats récurrents (K-1b-3, choix par défaut C12, le plus restrictif, à confirmer ; N5 du contrôle de
+      // cohérence). Absents pour un autre compte ; null et [] pour une autre origine ; [] pour un avoir.
+      const registre = gereLesContratsRecurrents(req.user?.role) ? {
+        contratRecurrent: { select: { id: true, libelle: true } },
+        echeancesFacturees: { select: { periodeDebut: true, periodeFin: true }, orderBy: { factureLigne: { ordre: 'asc' as const } }, take: 1 },
+      } : {};
       const facture = await prisma.facture.findFirst({ where: pieceVisible(String(req.params.id), req.user?.role), include: {
         client: { select: { id: true, raisonSociale: true } },
         chantier: { select: { id: true, nom: true, numeroDevis: true, statut: true } },
@@ -192,6 +201,7 @@ export function enregistrerRoutesFactures(app: Express): void {
         // Titre, site et date de début : la désignation d'un contrat, qui n'a pas de numéro (#452 ; choix de #450). Mêmes
         // comptes que GET /api/contrats-maintenance, qui les rend déjà.
         contratMaintenance: { select: { id: true, titre: true, siteId: true, dateDebut: true, site: { select: { nom: true } } } },
+        ...registre,
       } });
       if (!facture) return res.status(404).json({ error: 'Facture introuvable.' });
       const chantierId = facture.origine === 'CHANTIER' ? facture.chantierId

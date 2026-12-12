@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api';
+import { useCurrentUser } from '../roles';
+import { gereLesFactures } from '../lib/droits';
 import { DialogueMotif } from '../components/DialogueMotif';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
 import { LignesContratRecurrent } from '../components/LignesContratRecurrent';
@@ -18,10 +20,13 @@ import {
 // détacher un contrat de maintenance, ajouter ou clôturer une ligne, chacun avec un motif. Les règles (clôture
 // refusée tant qu'il reste à facturer ou qu'un contrat de maintenance vivant est rattaché, etc.) restent celles
 // du serveur : l'écran affiche son refus. Après chaque écriture, la fiche, l'échéancier et l'historique sont relus
-// (seule la fiche porte les lignes).
+// (seule la fiche porte les lignes). Facture d'une échéance (K-1b-3) : « Préparer la facture » dans l'échéancier, pour un
+// compte qui gère aussi les factures (gereLesFactures, miroir de la garde du serveur) ; fiche et échéancier relus après une
+// création ou un refus.
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
+  const peutFacturer = gereLesFactures(useCurrentUser()?.role);
   const [contrat, setContrat] = useState<ContratRecurrent | null>(null);
   const [journal, setJournal] = useState<EntreeJournalContrat[]>([]);
   const [erreurJournal, setErreurJournal] = useState('');
@@ -91,7 +96,8 @@ export default function ContratRecurrentDetail() {
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
       aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
-    <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)} />
+    <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
+      contratId={contrat.id} peutFacturer={peutFacturer} onModifie={() => void charger()} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif

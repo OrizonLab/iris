@@ -146,3 +146,12 @@ test('au journal, le code pays de la société se lit « Pays » et par le libel
   // « Pays : France → Belgique » : libellé du champ, valeur avant, valeur après.
   assert.equal(`${CHAMPS_JOURNAL.codePays} : ${lisible('FR', 'codePays')} → ${lisible('BE', 'codePays')}`, 'Pays : France → Belgique');
 });
+
+// Lot K-1b-3 (cadrage K-1b-3 v2, § 3.7 et § 8.1 ; choix C13, choix par défaut, à confirmer ; E14 : le journal d'administration
+// affichait la clé brute d'un champ sans libellé) : le paramètre `mentionRegularisation`, journalisé sous PARAMETRES depuis
+// K-1b-1, se lit « Mention de régularisation de fin d’année », et sa valeur reste le texte saisi, repère compris. Lecture écartée :
+// la clé brute « mentionRegularisation ».
+test('le texte de la mention de régularisation se lit en clair dans le journal d’administration, sa valeur telle que saisie', () => {
+  assert.equal(CHAMPS_JOURNAL.mentionRegularisation, 'Mention de régularisation de fin d’année');
+  assert.equal(lisible('Régularisation de fin d’année (prix annuel : {prix annuel} HT)', 'mentionRegularisation'), 'Régularisation de fin d’année (prix annuel : {prix annuel} HT)');
+});

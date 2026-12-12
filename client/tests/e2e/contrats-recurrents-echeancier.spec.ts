@@ -38,7 +38,10 @@ const TITRE = 'Échéancier de facturation (prévisionnel)';
 // Aide du dialogue de clôture (réponse 4 « C ») : texte revu par N3 de l'audit des droits de #718 (« son dernier jour facturé doit
 // être atteint »).
 const AIDE_CLOTURE = 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, et son dernier jour facturé doit être atteint. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.';
-const MONTANTS_HT = 'Montants hors taxes, calculés depuis les options et les lignes du contrat. Rien n’est encore facturé.';
+// Texte d'introduction depuis K-1b-3 (facture d'une échéance ; texte de N6 du contrôle de cohérence de K-1b-3, § 3.1 d du cadrage,
+// précisé par N2 de l'audit des montants de #829) : les montants d'une échéance qui a une facture non annulée, brouillon compris,
+// sont figés par elle.
+const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris, sont figés par elle.';
 type Ligne = { id: string; designation: string };
 type Contrat = { id: string; libelle: string; lignes: Ligne[] };
 
@@ -110,7 +113,9 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     await expect(section).toContainText('Engagement jusqu’au 14-03-2101 inclus, puis reconduction tacite.');
     await expect(section).toContainText('Une ligne court sans date de fin : l’échéancier est calculé jusqu’au 31-03-2100.');
     await expect(section).not.toContainText('Facturation jusqu’au');
-    expect(await section.locator('thead th').allTextContents()).toEqual(['Période', 'Date de facturation prévue', 'Détail par ligne (HT)', 'Total HT']);
+    // Depuis K-1b-3 (choix 5 de la v3 et colonne « Facture » en dernière position, § 3.1 a et c du cadrage) : les cellules 0 à 3
+    // lues par `rangees` ne changent pas.
+    expect(await section.locator('thead th').allTextContents()).toEqual(['Période', 'Date de facturation prévue', 'Détail par ligne (HT)', 'Montant de l’échéance (HT)', 'Facture']);
     const mille = `1${NNBSP}000,00 €`;
     const mois = [['05', '31'], ['06', '30'], ['07', '31'], ['08', '31'], ['09', '30'], ['10', '31'], ['11', '30']];
     const attendu = [
