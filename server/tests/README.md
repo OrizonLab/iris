@@ -225,7 +225,8 @@ Bases propres à un fichier (mesure 3, décision de Nelson du 12-12-2026,
 node --input-type=module -e "import { supprimerModeles } from './tests/aides/base-modele.mjs'; const base = new URL(process.env.TEST_DATABASE_URL); const maintenance = new URL(base); maintenance.pathname = '/postgres'; console.log(await supprimerModeles(maintenance.toString(), decodeURIComponent(base.pathname.slice(1))));"
 ```
 
-- Restent migrées par le fichier lui-même : les fichiers `*-migration.test.mjs`, `pays-codes.test.mjs`, la seconde base
+- Restent migrées par le fichier lui-même : les fichiers `*-migration.test.mjs`, `pays-codes.test.mjs`,
+  `copies-identite-emission.test.mjs` (migration en deux temps de FE-2a-2, #837), la seconde base
   des quatre fichiers mixtes (`envoi-microsoft-365`, `envoi-compte-rendu-contrat`, `envoi-rapport-chantier`,
   `identite-fiscale-clients`) et `restauration-sauvegarde.test.mjs`. En CI, `prisma migrate deploy` sur `iris_test`
   puis le contrôle de dérive prouvent toujours qu'une base vide se migre en entier.
