@@ -81,6 +81,12 @@ export const ROUTES_SESSION = {
   'POST /api/factures/:id/regler': A('facture'),
   'POST /api/factures/:id/annuler': A('facture'),
   'POST /api/factures/:id/avoirs': A('facture'),
+  // Mentions du brouillon d'une facture d'échéance (K-1b-1 ; chemin générique de la note N2 du contrôle de cohérence) :
+  // garde requireGestionFactures, puis périmètre du poste (pieceVisible) dans le gestionnaire, APRÈS la lecture du corps
+  // (champs admis, dates JJ-MM-AAAA) : un corps vide répond 400 avant le 404 du périmètre, d'où la marque
+  // validation-avant-droit et un corps valide rejoué par matrice-droits-ecritures-actions.test.mjs. Ses réponses sont
+  // éprouvées par contrats-recurrents-facture-echeance-brouillon.test.mjs.
+  'PATCH /api/factures/:id/brouillon': A('facture', VAD),
   'GET /api/interventions/:id/facture-temps-passe': L('intervention'),
   'POST /api/interventions/:id/facture-temps-passe': A('intervention'),
   'GET /api/reglements': L(),
@@ -133,6 +139,15 @@ export const ROUTES_SESSION = {
   // périmètre après elle. Ses montants, son 404, son 422 (plafond) et le contrat annulé sont éprouvés par
   // contrats-recurrents-echeancier.test.mjs, son calcul par contrats-recurrents-echeancier-calcul.test.mjs.
   'GET /api/contrats-recurrents/:id/echeancier': L('contrat-recurrent'),
+  // Facture d'une échéance (lot (k), K-1b-1 ; cadrage v4.1, § 3.2.4) : gardes requireGestionContratsRecurrents et
+  // requireGestionFactures (administration et assistante technique), sans contrôle de droit ni de périmètre après elles
+  // (un contrat récurrent n'a pas de périmètre). `:periodeDebut` : le début de la première période de
+  // contrat-recurrent-actif (identifiant de la cible), une date fixe sans échéance pour la cible inexistante (VALEURS_FIXES,
+  // donnees.mjs). L'aperçu rend des montants (matrice des montants). La création, écriture (a) : un corps vide est refusé
+  // (400 des dates) avant toute écriture, même sur un contrat inexistant. Leurs réponses sont éprouvées par
+  // contrats-recurrents-facture-echeance.test.mjs.
+  'GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture': L('contrat-recurrent'),
+  'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture': A('contrat-recurrent'),
   // --- Interventions SAV ---
   'POST /api/interventions': A(),
   'GET /api/interventions': L(),

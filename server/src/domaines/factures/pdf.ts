@@ -2,6 +2,7 @@ import { formatMontantFacture, formatDateFacture, ventilationFacture } from './m
 import { ligneColonnes, ouvrirDocumentPdf, replierTexte, type IdentiteImprimee } from '../documents/gabarit';
 import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { comparerReperes } from '../reglements/lectureFacture';
+import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -50,7 +51,10 @@ export function lignesReglementsImprimes(reglements: ReglementsImprimes): string
 // reste celui du texte des mentions légales figées, comme à l'origine. Seules la mention de statut
 // (« Facture réglée… », « FACTURE ANNULÉE — … ») et, depuis le lot « Détail des avoirs comme règlements »,
 // le bloc « Règlements et avoirs » décrivent la situation lue à l'impression : un règlement, une
-// contre-passation ou un avoir partiel les change, le reste du document non.
+// contre-passation ou un avoir partiel les change, le reste du document non. Depuis K-1b-1 (cadrage v4.1, § 3.2.5), pour
+// toute pièce qui porte ces copies : sous chaque ligne d'échéance, sa sous-ligne (quantité et prix, base, remise et net) et,
+// si elle est régularisée, le texte de régularisation figé à l'émission avec le prix annuel figé de la ligne ; avant les
+// mentions légales, la période couverte et la date de la prestation.
 export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null): Promise<Buffer> {
   const identite: IdentiteImprimee | null = facture.identiteEmetteur ?? null;
   const document = ouvrirDocumentPdf({ titre: `Facture ${facture.numero}`, identite });
@@ -84,6 +88,9 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     const [premiere, ...suite] = replierTexte(String(item.designation), 36);
     ligne(colonnes(premiere, String(item.quantite), formatMontantFacture(item.prixUnitaireHt), `${Number(item.tauxTva)} %`, formatMontantFacture(item.totalHt)), { taille: 9 });
     for (const reste of suite) ligne(reste, { taille: 9 });
+    for (const texte of textesSousLigne(item.echeanceFacturee, facture.mentionRegularisation)) {
+      for (const morceau of replierTexte(texte, 80)) ligne(morceau, { taille: 8 });
+    }
   }
   pdf.font('Helvetica');
   pdf.moveDown();
@@ -99,6 +106,11 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     for (const texte of situation) ligne(texte, { taille: 10 });
     pdf.moveDown();
   }
+  const mentionsEcheance = mentionsPeriode(facture);
+  if (mentionsEcheance.length) {
+    for (const texte of mentionsEcheance) ligne(texte, { taille: 10 });
+    pdf.moveDown();
+  }
   ligne(`Mentions légales et CGV — version ${legal.version}`, { taille: 10 });
   // Avec l'identité figée en en-tête, le texte des mentions garde les autres mentions (décision 6).
   if (identite) ligne(legal.mentions, { taille: 8 });
@@ -106,4 +118,30 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne(`Pénalités : ${legal.penalites}`, { taille: 8 });
   if (legal.escompte) ligne(`Escompte : ${legal.escompte}`, { taille: 8 });
   return document.terminer();
+}
+
+// Copies d'une ligne d'échéance (EcheanceFacturee), imprimées sous la ligne : sous-ligne, puis texte de régularisation.
+// Le texte de régularisation est celui que l'émission a figé sur la facture ; sans lui (brouillon), rien.
+type EcheanceImprimee = {
+  quantite: unknown; prixUnitaireHt: unknown; periodePrix: string; montantBaseHt: unknown; remiseHt: unknown; montantHt: unknown;
+  regularisation: boolean; prixAnnuelHt: unknown;
+} | null | undefined;
+export function textesSousLigne(echeance: EcheanceImprimee, mentionRegularisation: string | null | undefined): string[] {
+  if (!echeance) return [];
+  const textes: string[] = [];
+  const sousLigne = sousLigneEcheance(echeance);
+  if (sousLigne) textes.push(sousLigne);
+  if (echeance.regularisation && mentionRegularisation && echeance.prixAnnuelHt !== null && echeance.prixAnnuelHt !== undefined) {
+    textes.push(mentionRegularisationImprimee(mentionRegularisation, echeance.prixAnnuelHt));
+  }
+  return textes;
+}
+
+// Mentions de la période (QK-R1, K-1b Q4 A) : celles que la pièce porte, en JJ-MM-AAAA.
+export function mentionsPeriode(facture: { periodeDebut?: Date | string | null; periodeFin?: Date | string | null; datePrestation?: Date | string | null }): string[] {
+  const jour = (valeur: Date | string) => jourFr(typeof valeur === 'string' ? valeur : valeur.toISOString());
+  const textes: string[] = [];
+  if (facture.periodeDebut && facture.periodeFin) textes.push(`Période couverte : du ${jour(facture.periodeDebut)} au ${jour(facture.periodeFin)}`);
+  if (facture.datePrestation) textes.push(`Date de la prestation : ${jour(facture.datePrestation)}`);
+  return textes;
 }

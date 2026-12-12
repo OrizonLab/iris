@@ -85,7 +85,9 @@ server/
                               création, modification, statut, rattachement d'un contrat de maintenance,
                               échéancier), metier.ts (saisies, journal, verrou), lignes.ts (lignes de
                               prix : saisie, ajout, clôture), echeancier.ts (échéancier de facturation
-                              prévisionnel, fonction pure)
+                              prévisionnel, fonction pure), facturation.ts (facture d'une échéance :
+                              aperçu, brouillon, mentions du brouillon, contrôles de l'émission, gardes
+                              du registre), facturationCalcul.ts (ses fonctions pures)
     domaines/planning/        routes.ts (événements, types, partage, lien public), metier.ts
                               (module actif, validation des événements)
     domaines/factures/        routes.ts, metier.ts (sélection, adresse, avoirs), pdf.ts, productionPdf.ts

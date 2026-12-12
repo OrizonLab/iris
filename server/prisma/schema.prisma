@@ -465,6 +465,13 @@ model Parametres {
   // Réglé par le super administrateur seul, avec les modules (PUT /api/modules ; choix le plus
   // restrictif, à confirmer), et journalisé.
   modeEnvoi                String   @default("MICROSOFT_365")
+  // Texte de la mention imprimée sous la ligne régularisée d'une facture d'échéance (lot (k), K-1b-1 ; K-1b Q2 reposée,
+  // sans réponse : option (c) de l'avis de l'expert-comptable, forme proposée par Claude Code, à confirmer). Repère
+  // {prix annuel}, une fois au plus, remplacé à l'impression par le prix annuel figé de la ligne ; aucune autre accolade ;
+  // de 1 à 300 caractères, sans caractère de contrôle (CHECK en base). Réglé par un administrateur (PUT /api/parametres),
+  // journalisé (PARAMETRES, gardé dix ans, NC-2) ; copié à l'émission (Facture.mentionRegularisation) : sans effet sur une
+  // facture émise.
+  mentionRegularisation    String   @default("Régularisation de fin d’année (prix annuel : {prix annuel} HT)")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -798,6 +805,25 @@ model Facture {
   contratMaintenanceId String?
   contratMaintenance   ContratMaintenance? @relation("FactureContratMaintenance", fields: [contratMaintenanceId], references: [id], onDelete: Restrict)
   motifHorsAffaire     String?
+  // Facture d'une échéance d'un contrat récurrent (lot (k), K-1b-1 ; migration 20261211120000) : origine
+  // CONTRAT_RECURRENT, contrat et premier jour de la période facturée (echeanceDebut), posés à la création et figés
+  // (déclencheur facture_echeance_figee) ; une période, une seule facture non annulée (index unique partiel). Un avoir
+  // recopie le contrat, sans échéance. Lignes et montants : EcheanceFacturee.
+  contratRecurrentId   String?
+  contratRecurrent     ContratRecurrent? @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  echeanceDebut        DateTime? @db.Date
+  // Période couverte et date de la prestation (dates seules) : portées par une facture d'échéance (préremplies,
+  // modifiables sur le brouillon, figées à l'émission), la date dans la période (CHECK, toute facture) ; FE-2 les
+  // étendra aux autres origines (Q12 A).
+  periodeDebut         DateTime? @db.Date
+  periodeFin           DateTime? @db.Date
+  datePrestation       DateTime? @db.Date
+  // Copies posées à l'émission d'une facture d'échéance, puis figées : le texte de la mention de régularisation
+  // (paramètre, repère compris), si une ligne est régularisée ; le réglage « Option pour les débits » de la société
+  // (OUI | NON | NON_RENSEIGNE, CHECK en base ; K-1b-2).
+  mentionRegularisation String?
+  optionDebitsEmission String?
+  echeancesFacturees   EcheanceFacturee[]
   // Facture au temps passé (lot « facture au temps passé », seconde PR) : ses lignes reprennent le devis
   // de l'intervention, la ligne au temps passé valant les heures saisies sur l'intervention et ses suites,
   // arrondies au pas au-delà du minimum figé, avec au moins ce minimum. Posée à la création et figée ;
@@ -841,6 +867,7 @@ model Facture {
   @@index([chantierId])
   @@index([interventionId])
   @@index([contratMaintenanceId])
+  @@index([contratRecurrentId])
   @@index([mentionsLegalesVersionId])
   @@index([identiteEmetteurId])
 }
@@ -980,6 +1007,8 @@ model FactureLigne {
   tauxTva        Decimal @db.Decimal(5, 2)
   totalHt        Decimal @db.Decimal(12, 2)
   totalTtc       Decimal @db.Decimal(12, 2)
+  // Échéance facturée d'une ligne de facture d'échéance (lot (k), K-1b-1), une au plus.
+  echeanceFacturee EcheanceFacturee?
 
   @@unique([factureId, ordre])
 }
@@ -1269,6 +1298,9 @@ model ContratRecurrent {
   updatedAt                  DateTime  @updatedAt
   contratMaintenance         ContratMaintenance?
   lignes                     ContratRecurrentLigne[]
+  // Factures d'échéance et leurs avoirs (K-1b-1), et échéances facturées.
+  factures                   Facture[]
+  echeancesFacturees         EcheanceFacturee[]
 
   @@index([clientId, statut])
   @@index([statut, createdAt])
@@ -1311,9 +1343,53 @@ model ContratRecurrentLigne {
   dateFin            DateTime?
   createdById        String
   createdAt          DateTime         @default(now())
+  echeancesFacturees EcheanceFacturee[]
 
   @@unique([contratRecurrentId, ordre])
   @@index([contratRecurrentId, dateDebut])
+}
+
+// Échéance facturée d'un contrat récurrent (lot (k), K-1b-1) : une ligne par ligne de contrat et par période facturées,
+// copiée de l'échéancier à la création du brouillon (montants, jours couverts) et de la ligne du contrat (quantité,
+// unité, prix unitaire, base du prix ; prix annuel d'une ligne régularisée). L'échéancier reste calculé ; seule
+// l'échéance facturée est stockée. Immuable (déclencheur echeance_facturee_figee), sauf `annulee`, passé à vrai par
+// l'avoir total de sa facture (déclencheur facture_annulee_libere_echeances) ; une ligne et une période, une seule
+// échéance non annulée (index unique partiel EcheanceFacturee_ligne_periode_unique) ; cohérente avec sa facture et sa
+// ligne de facture (contrainte différée). Montants HT au centime, positifs ; base = net + remise.
+model EcheanceFacturee {
+  id                      String                @id @default(uuid())
+  contratRecurrentId      String
+  contratRecurrent        ContratRecurrent      @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  contratRecurrentLigneId String
+  contratRecurrentLigne   ContratRecurrentLigne @relation(fields: [contratRecurrentLigneId], references: [id], onDelete: Restrict)
+  factureId               String
+  facture                 Facture               @relation(fields: [factureId], references: [id], onDelete: Restrict)
+  factureLigneId          String                @unique
+  factureLigne            FactureLigne          @relation(fields: [factureLigneId], references: [id], onDelete: Restrict)
+  // Période de l'échéancier et sa date de facturation prévue, à la création.
+  periodeDebut            DateTime              @db.Date
+  periodeFin              DateTime              @db.Date
+  dateFacturationPrevue   DateTime              @db.Date
+  // Jours couverts par la ligne dans la période.
+  debut                   DateTime              @db.Date
+  fin                     DateTime              @db.Date
+  montantBaseHt           Decimal               @db.Decimal(12, 2)
+  remiseHt                Decimal               @db.Decimal(12, 2)
+  montantHt               Decimal               @db.Decimal(12, 2)
+  regularisation          Boolean
+  quantite                Decimal               @db.Decimal(12, 3)
+  unite                   String?
+  prixUnitaireHt          Decimal               @db.Decimal(12, 2)
+  periodePrix             String // MOIS | AN (CHECK en base)
+  // Arrondi(quantité × prix unitaire) d'une ligne à prix annuel, posé si et seulement si elle est régularisée.
+  prixAnnuelHt            Decimal?              @db.Decimal(12, 2)
+  annulee                 Boolean               @default(false)
+  createdAt               DateTime              @default(now())
+  createdById             String
+
+  @@unique([factureId, contratRecurrentLigneId])
+  @@index([contratRecurrentId, periodeDebut])
+  @@index([contratRecurrentLigneId])
 }
 
 // Compteur annuel atomique des références d'intervention : I26-0001, I26-0002…

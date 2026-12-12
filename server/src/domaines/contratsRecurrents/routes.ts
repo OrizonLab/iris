@@ -5,15 +5,19 @@ import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireGestionContratsRecurrents } from '../../http/gardes';
 import { paramId } from '../../http/requete';
 import { decimalToNumber } from '../../commun/montants';
-import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateFrancaise } from '../../commun/dates';
+import { dateFrancaise } from '../../commun/dates';
 import { getParametres } from '../parametres/metier';
 import { journaliserContrat, motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import {
   CHAMPS_FIGES, CONTRAT_RECURRENT_FICHE_INCLUDE, CONTRAT_RECURRENT_INCLUDE, SaisieContratRecurrentInvalide, journaliserContratRecurrent,
-  lireModification, lireSaisieCreation, modificationSansEffet, periodiciteOuTermeChange, verrouillerContratRecurrent,
+  aujourdhuiSociete, lireModification, lireSaisieCreation, modificationSansEffet, periodiciteOuTermeChange, verrouillerContratRecurrent,
 } from './metier';
 import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
-import { EcheancierHorsLimites, calculerEcheancier, dernierJourFacture } from './echeancier';
+import { EcheancierHorsLimites, dernierJourFacture } from './echeancier';
+import {
+  REFUS_ANNULATION_FACTUREE, REFUS_CONTRAT_FACTURE, contratAUneEcheanceFacturee, contratAUneFactureEcheance, echeancierAvecFacturation,
+  enregistrerRoutesFacturationEcheances,
+} from './facturation';
 import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
@@ -22,9 +26,11 @@ import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnn
 // question 10), en session seulement : aucune clé d'intégration, aucune route /api/v1. Le technicien et les
 // autres types de compte reçoivent 403. Lignes de prix depuis le sous-lot K-1a-2, sous la même garde : saisies à la
 // création (ici), ajoutées et clôturées par lignes.ts ; seules la fiche et la création les rendent. Échéancier de
-// facturation prévisionnel depuis le sous-lot K-1a-4 (echeancier.ts), calculé à chaque lecture, sans rien stocker. Aucune
-// facture. Remise pour paiement d'avance d'un abonnement et prix de période saisi depuis le correctif des montants du
-// 05-12-2026 (remise.ts) : la fiche rend, pour chaque ligne d'abonnement, ses trois chiffres et sa remise affichée.
+// facturation prévisionnel depuis le sous-lot K-1a-4 (echeancier.ts), calculé à chaque lecture, sans rien stocker.
+// Remise pour paiement d'avance d'un abonnement et prix de période saisi depuis le correctif des montants du
+// 05-12-2026 (remise.ts) : la fiche rend, pour chaque ligne d'abonnement, ses trois chiffres et sa remise affichée. Facture
+// d'une échéance depuis le sous-lot K-1b-1 (facturation.ts) : l'échéancier rend le statut de facturation de chaque période,
+// et une facture d'échéance fige le contrat (modification, annulation, lignes : gardes de facturation.ts).
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
@@ -39,12 +45,6 @@ const REGLAGES_CREATION = {
 // Réponse d'une écriture refusée sous verrou : statut HTTP et message.
 type Refus = { statut: number; message: string };
 const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
-
-// Jour civil de l'entreprise : la fin d'un échéancier ouvert et la clôture d'un contrat se comparent à la date du jour.
-async function aujourdhuiSociete(db: Pick<Prisma.TransactionClient, 'companySettings'>): Promise<string> {
-  const societe = await db.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
-  return aujourdHuiEntreprise(societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
-}
 
 export function enregistrerRoutesContratsRecurrents(app: Express): void {
   app.get('/api/contrats-recurrents', requireAuth, requireGestionContratsRecurrents, async (_req, res) => {
@@ -88,14 +88,20 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // Échéancier de facturation prévisionnel (lot K-1a-4) : périodes, date de facturation prévue, montant HT de chaque ligne
   // et total HT de chaque période, calculés depuis les options et les lignes du contrat (echeancier.ts). Lecture seule,
   // même garde que la fiche, qui rend déjà ces prix. `aujourdhui` est le jour civil de l'entreprise, qui borne un
-  // échéancier sans fin connue et sert à l'écran.
-  app.get('/api/contrats-recurrents/:id/echeancier', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
+  // échéancier sans fin connue et sert à l'écran. Depuis K-1b-1, chaque période et chaque ligne portent leur statut de
+  // facturation, la facture de la période dans le périmètre du lecteur, et, pour une période facturée, ses montants et sa
+  // période figés ; l'échéancier porte l'écart de concordance V-1, s'il existe (facturation.ts). Lu dans un instantané.
+  app.get('/api/contrats-recurrents/:id/echeancier', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     let aujourdhui: string | null = null;
     try {
-      const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
-      if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
-      aujourdhui = await aujourdhuiSociete(prisma);
-      res.json({ aujourdhui, ...calculerEcheancier(contrat, contrat.lignes, aujourdhui) });
+      const resultat = await transactionVerifiee(async (tx) => {
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
+        if (!contrat) return null;
+        aujourdhui = await aujourdhuiSociete(tx);
+        return echeancierAvecFacturation(tx, contrat, aujourdhui, req.user?.role);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+      if (!resultat) return res.status(404).json({ error: REFUS_INTROUVABLE });
+      res.json(decimalToNumber({ aujourdhui, ...resultat }));
     } catch (error) {
       // Le jour de l'entreprise accompagne le refus : la fiche dit encore « À venir » d'une ligne qui n'a pas commencé.
       if (error instanceof EcheancierHorsLimites) return res.status(422).json({ error: error.message, aujourdhui });
@@ -144,8 +150,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
 
   // Modification : libellé, date de signature et options de facturation (périodicité, terme, engagement,
   // reconduction), avec un motif, tant qu'aucune facture n'est émise sur le contrat (réponse de Nelson du
-  // 28-11-2026 à la question 12, « A » ; aucune facture n'existe dans ce sous-lot : la condition viendra avec
-  // la facture d'une échéance). Le client, le type et la date de début sont figés. La durée d'engagement est
+  // 28-11-2026 à la question 12, « A ») : depuis K-1b-1, refus (409) dès qu'une facture d'échéance existe sur le contrat,
+  // brouillon compris, même annulée depuis (K-1b Q6 b, option A ; même garde en base). Le client, le type et la date de
+  // début sont figés. La durée d'engagement est
   // bornée par les paramètres en place. Une demande identique à l'existant est refusée. Remise pour paiement d'avance :
   // metier.ts (`lireModification`). Correctif des montants : la périodicité et le terme ne changent plus tant qu'une ligne
   // non retirée porte un prix de période saisi à la main (R1, 409 ; même garde en base) ; un changement de périodicité qui
@@ -169,6 +176,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        if (await contratAUneFactureEcheance(tx, contrat.id)) return refus(409, REFUS_CONTRAT_FACTURE);
         if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== contrat.updatedAt.toISOString()) {
           return refus(409, 'Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.');
         }
@@ -200,9 +208,10 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     }
   });
 
-  // Clôture (TERMINE) ou annulation (ANNULE), motivées, terminales. L'annulation n'exige pas encore
-  // l'absence de facture : aucune facture n'existe dans ce sous-lot (la condition viendra avec la facture
-  // d'une échéance). Aucune cascade vers le contrat de maintenance rattaché.
+  // Clôture (TERMINE) ou annulation (ANNULE), motivées, terminales. Depuis K-1b-1, l'annulation est refusée (409) tant
+  // qu'une échéance facturée non annulée existe, brouillon et facture à 0,00 € compris (K-1b Q6 c et f ; même garde en
+  // base) ; la clôture reste admise, et un contrat terminé se facture encore (K-1b Q6 d). Aucune cascade vers le contrat
+  // de maintenance rattaché.
   app.patch('/api/contrats-recurrents/:id/statut', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const statut = String(req.body?.statut || '');
@@ -215,6 +224,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne change plus de statut.');
+        if (statut === 'ANNULE' && await contratAUneEcheanceFacturee(tx, contrat.id)) return refus(409, REFUS_ANNULATION_FACTUREE);
         // Une ligne ouverte resterait sans fin pour l'échéancier : la clôture attend que toutes aient une date de
         // fin (lot K-1a-2 ; confirmé par Nelson le 29-11-2026, « Contrat clos : oui » ; la base le vérifie aussi,
         // hors concurrence en SQL direct, cf. #713). Compté sous le verrou du contrat, que l'ajout d'une ligne
@@ -329,4 +339,5 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
 
   // Lignes de prix (lot K-1a-2, cf. lignes.ts).
   enregistrerRoutesLignesContratsRecurrents(app);
+  enregistrerRoutesFacturationEcheances(app);
 }

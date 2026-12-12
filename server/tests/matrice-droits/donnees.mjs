@@ -26,6 +26,9 @@ export const VALEURS_FIXES = {
   version: '999',          // version des mentions légales : inexistante (publication = écriture de la famille (b))
   type: 'heures',          // coûts SAV : les heures du technicien
   action: 'archiver',      // action sur un coût SAV
+  // Facture d'une échéance (K-1b-1) : début de période sans échéance, pour la cible inexistante ; contrat-recurrent-actif porte
+  // le début de sa première période (ids.periodeDebut).
+  periodeDebut: '2025-01-01',
 };
 
 // Société du jeu de données (identité complète : un devis ne se signe et une facture ne s'émet qu'avec elle).
@@ -341,6 +344,7 @@ export function cheminPour(chemin, famille, cible) {
       const ids = cible.ids;
       if (nom === 'coutId') return ids.coutId;
       if (nom === 'ligneId') return ids.ligneId;
+      if (nom === 'periodeDebut' && ids.periodeDebut) return ids.periodeDebut;
       // Type de coût porté par la cible (matériel) ; sinon, la valeur fixe (heures).
       if (nom === 'type' && ids.type) return ids.type;
       if (nom === 'clientId') return ids.clientId ?? ids.id;
@@ -569,9 +573,13 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
     periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: false,
     lignes: [{ designation: 'TEST Ligne close matrice', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 25, periodePrix: 'MOIS', tauxTva: 20, dateDebut: ilYAUnMois }],
   }, 201);
-  fixer('contrat-recurrent', 'contrat-recurrent-actif', { id: contratRecurrent.id });
   const ligneClose = contratRecurrent.lignes[0];
   await api(SA, 'POST', `/api/contrats-recurrents/${contratRecurrent.id}/lignes/${ligneClose.id}/cloture`, { dateFin: hier, motif: 'TEST clôture de la ligne de la matrice' });
+  // Facture d'une échéance (K-1b-1) : le début de la première période de l'échéancier, dont la date de facturation prévue
+  // (à échoir : son début, il y a un mois) est passée ; l'aperçu de cette échéance rend donc ses montants.
+  const echeancierRecurrent = await api(SA, 'GET', `/api/contrats-recurrents/${contratRecurrent.id}/echeancier`);
+  assert.ok(echeancierRecurrent.periodes[0]?.dateFacturationPrevue <= aujourdhui.split('-').reverse().join('-'), 'première échéance de contrat-recurrent-actif à facturer');
+  fixer('contrat-recurrent', 'contrat-recurrent-actif', { id: contratRecurrent.id, periodeDebut: echeancierRecurrent.periodes[0].debut });
   const contratALigne = await api(SA, 'POST', '/api/contrats-recurrents', {
     clientId: clientActif.id, type: 'ABONNEMENT', libelle: 'TEST Abonnement à ligne matrice', dateDebut: ilYAUnMois,
     periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,

@@ -9,7 +9,7 @@
 //    par les 16 comptes sur CHAQUE CIBLE RÉELLE de leur famille, et non plus sur un identifiant inexistant (cadrage
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
-//  - les 19 routes (a) marquées validation-avant-droit (16 avec une famille de cibles ; POST /api/achats, /api/heures
+//  - les 20 routes (a) marquées validation-avant-droit (17 avec une famille de cibles ; POST /api/achats, /api/heures
 //    et /api/devis sans famille ; 16 et 13 avant le lot #587, qui y range l'activation d'un compte, son accès
 //    financier et sa marque « aussi commercial »), rejouées AVEC UN CORPS VALIDE par les 16 comptes sur chaque cible
 //    réelle de leur famille, ou avec la cible portée par le corps (chantierId, clientId), dans et hors du périmètre. Le
@@ -164,6 +164,9 @@ const CORPS = {
   // Devis : créé pour le client porté par clientId ; modifié avec le client actif. Lignes sans prix d'achat prévu.
   'POST /api/devis': (cible) => [{ nom: 'client, objet et ligne', corps: () => ({ clientId: cible.ids.id, objet: 'TEST Devis de la matrice des écritures', lignes: [{ designation: 'TEST Ligne de la matrice des écritures', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 150, tauxTva: 20 }] }) }],
   'PATCH /api/devis/:id': (_cible, d) => [{ nom: 'client, objet et ligne', corps: () => ({ clientId: d.clientActif, objet: 'TEST Devis modifié par la matrice', lignes: [{ designation: 'TEST Ligne modifiée par la matrice', nature: 'MAIN_OEUVRE', quantite: 2, prixUnitaireHt: 150, tauxTva: 20 }] }) }],
+  // Mentions du brouillon d'une facture d'échéance (lot K-1b-1) : une date de la prestation valide. Aucune pièce du jeu de
+  // données n'est un brouillon d'échéance : la ligne enregistre le refus d'origine, de statut ou de périmètre, sans écriture.
+  'PATCH /api/factures/:id/brouillon': (_cible, d) => [{ nom: 'datePrestation', corps: () => ({ datePrestation: d.aujourdhui }) }],
   // Conversion d'un devis : chacune des trois cibles, sans champ d'ouverture du chantier (titulaire, commercial,
   // types, date), ni coût d'achat prévu.
   'POST /api/devis/:id/convertir': (_cible, d) => [
@@ -384,9 +387,11 @@ if (!TEST_DATABASE_URL) {
     // Lot #587 (cadrage v2, « Tests », matrices, point 2) : l'activation d'un compte, son accès financier et sa marque
     // « aussi commercial » passent des (b) aux routes marquées : 17 routes (b) et 19 routes marquées, dont 16 avec une
     // famille de cibles.
-    testPrepare('périmètre : les 17 routes (b) et les 19 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+    // Lot K-1b-1 (facture d'une échéance) : les mentions du brouillon (PATCH /api/factures/:id/brouillon) lisent le corps avant
+    // le périmètre du poste ; 20 routes marquées, dont 17 avec une famille.
+    testPrepare('périmètre : les 17 routes (b) et les 20 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
       assert.equal(ROUTES_B.length, 17, `routes (b) : ${ROUTES_B.join(', ')}`);
-      assert.equal(ROUTES_MARQUEES.length, 19, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
+      assert.equal(ROUTES_MARQUEES.length, 20, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');
       assert.deepEqual(ROUTES_B.filter((route) => !ROUTES_SESSION[route].famille), [ROUTE_MENTIONS], 'seule route (b) sans famille : la publication des mentions légales');

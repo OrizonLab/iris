@@ -158,6 +158,12 @@ for (const route of ROUTES_COMME_AD_K1A4) ROUTES_COMME_AD.add(route);
 // l'administration ; AT ne lit toujours pas GET /api/parametres.
 const ROUTES_COMME_AD_REMISES = ['GET /api/contrats-recurrents/remises'];
 for (const route of ROUTES_COMME_AD_REMISES) ROUTES_COMME_AD.add(route);
+// Lot (k), K-1b-1 (cadrage v4.1, § 3.2.4, « Droits », choix par défaut 1, à confirmer) : l'aperçu et la création du brouillon de
+// la facture d'une échéance, sous les gardes du registre et des factures, par AT comme par l'administration (un contrat récurrent
+// n'a pas de périmètre). Les mentions du brouillon (PATCH /api/factures/:id/brouillon) suivent les routes des pièces
+// (ROUTES_FACTURES_AT3) : périmètre du poste.
+const ROUTES_COMME_AD_K1B1 = ['GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture', 'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture'];
+for (const route of ROUTES_COMME_AD_K1B1) ROUTES_COMME_AD.add(route);
 // Journal des clients (réponse 3 de Nelson du 05-12-2026) : le journal des désactivations et réactivations d'une fiche client,
 // lu sous la garde de la gestion des clients (requireGestionClients), donc par AT comme par l'administration.
 const ROUTES_COMME_AD_JOURNAL_CLIENTS = ['GET /api/clients/:id/journal-saisies'];
@@ -240,6 +246,8 @@ const ROUTES_FACTURES_AT3 = new Set([
 // AT-4 (cadrage v2, § 1 et 2) : avoir partiel, annulation et repère « déjà facturée », ouverts comme les routes d'AT-3.
 const ROUTES_FACTURES_AT4 = ['POST /api/factures/:id/annuler', 'POST /api/factures/:id/avoirs', 'GET /api/factures/deja-facturee'];
 for (const route of ROUTES_FACTURES_AT4) ROUTES_FACTURES_AT3.add(route);
+// K-1b-1 : les mentions du brouillon d'une facture d'échéance, dans le périmètre du poste (pieceVisible).
+ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/brouillon');
 const PIECES_AT = ['facture-at-brouillon', 'facture-at-emise', 'avoir-facture-at', 'facture-brouillon-deux-taux-at'];
 // Routes des pièces (paramètre :id de la famille « facture ») : sur une pièce hors de son poste, 404 avant tout refus du document.
 const ROUTES_PIECE_AT3 = [...ROUTES_FACTURES_AT3].filter((route) => route.includes('/api/factures/:id/'));

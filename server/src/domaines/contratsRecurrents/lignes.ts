@@ -12,6 +12,7 @@ import { catalogueFamily } from '../catalogue/metier';
 import { motifContratValide } from '../contrats/metier';
 import { SaisieContratRecurrentInvalide, journaliserContratRecurrent, texteSansControle, verrouillerContratRecurrent } from './metier';
 import { contratRemisable, messageRegularisationNegative, prixPeriodeMaximumCentimes, regularisationAnnuelleNegative } from './remise';
+import { refusAjoutLigneFacturee, refusClotureLigneFacturee } from './facturation';
 
 // Lignes de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
 // réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
@@ -160,7 +161,9 @@ const refus = (statut: number, message: string): { refus: Refus } => ({ refus: {
 const UN_JOUR_MS = 24 * 60 * 60 * 1000;
 
 export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
-  // Ajout d'une ligne à un contrat actif, motivé (le journal exige un motif hors de la création).
+  // Ajout d'une ligne à un contrat actif, motivé (le journal exige un motif hors de la création). Depuis K-1b-1, refus (409)
+  // d'une ligne qui commencerait au plus tard le dernier jour du bloc civil de la dernière période facturée du contrat : sa
+  // part dans cette période ne se facturerait jamais (option C de K-1b Q3, borne corrigée ; même garde en base).
   app.post('/api/contrats-recurrents/:id/lignes', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
@@ -174,6 +177,8 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         });
         if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne se modifie plus.');
+        const facturee = await refusAjoutLigneFacturee(tx, contrat, ligne.dateDebut);
+        if (facturee) return refus(409, facturee);
         const [creee] = await creerLignes(tx, contrat, [ligne], req.user!.id);
         await journaliserContratRecurrent(tx, req, 'AJOUT_LIGNE', contrat.id, null, creee, motif);
         return { ligne: creee };
@@ -188,7 +193,8 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
 
   // Clôture d'une ligne : sa date de fin (dernier jour couvert, inclus), posée une seule fois, motivée. La veille
   // de sa date de début la retire sans aucun jour couvert (ligne saisie par erreur ; confirmé par Nelson le
-  // 29-11-2026, « Date de fin : ok »). Aucune borne liée aux factures dans ce sous-lot (elle viendra avec la facture d'une échéance).
+  // 29-11-2026, « Date de fin : ok »). Depuis K-1b-1, la date de fin ne tombe pas avant la fin de la dernière échéance
+  // facturée non annulée de la ligne (409 ; même garde en base) : la régularisation suivante serait négative.
   app.post('/api/contrats-recurrents/:id/lignes/:ligneId/cloture', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
@@ -207,6 +213,8 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         if (new Date(dateFin).getTime() < ligne.dateDebut.getTime() - UN_JOUR_MS) {
           return refus(400, 'La date de fin d’une ligne est au plus tôt la veille de sa date de début (ligne retirée sans aucun jour couvert).');
         }
+        const facturee = await refusClotureLigneFacturee(tx, ligne.id, dateFin);
+        if (facturee) return refus(409, facturee);
         const maj = await tx.contratRecurrentLigne.update({ where: { id: ligne.id }, data: { dateFin } });
         await journaliserContratRecurrent(tx, req, 'CLOTURE_LIGNE', contrat.id, ligne, maj, motif);
         return { ligne: maj };

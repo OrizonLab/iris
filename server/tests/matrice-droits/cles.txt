@@ -1053,6 +1053,7 @@ CLE-TOUS-SCOPES | GET /api/contrats-maintenance/:id/marge | inexistant | défaut
 CLE-TOUS-SCOPES | GET /api/contrats-maintenance/generation-visites | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/remises | — | défaut | 401 « Session expirée ou invalide »
@@ -1118,6 +1119,7 @@ CLE-TOUS-SCOPES | PATCH /api/contrats-maintenance/:id/statut | inexistant | déf
 CLE-TOUS-SCOPES | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/devis/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PATCH /api/factures/:id/brouillon | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/heures/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -1152,6 +1154,7 @@ CLE-TOUS-SCOPES | POST /api/contrats-maintenance/:id/generer-intervention | inex
 CLE-TOUS-SCOPES | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Session expirée ou invalide »

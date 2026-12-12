@@ -183,6 +183,9 @@ export const MESSAGES_A_MONTANT = [
   // reglements/routes.ts:103 (ligne de 0c4d72b) ; le montant cité est comparé au caractère près, avant normalisation, par
   // statut-facture-avoirs, avoir-non-nul, facture-zero-temps-passe et reglee-par-avoirs-migration (#461, N2)
   /« La facture \S+ est déjà soldée \(reste dû /,
+  // contratsRecurrents/facturation.ts:342 (K-1b-1) : total HT de l'échéance changé depuis l'aperçu ; le montant cité est
+  // comparé au caractère près par contrats-recurrents-facture-echeance.test.mjs (« création : total HT attendu différent »)
+  /« L’échéance a changé depuis l’aperçu \(total HT /,
 ];
 const MONTANT_FRANCAIS = /\p{Nd}+(?:[ \u00a0\u202f]\p{Nd}{3})*,\p{Nd}{2}[ \u00a0\u202f]?€/gu;
 export function normaliserMontants(texte) {

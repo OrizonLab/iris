@@ -422,6 +422,23 @@ if (!TEST_DATABASE_URL) {
       await api(SA, 'POST', `/api/devis/${devisIntervention.id}/signature`, { signataire: 'TEST Signataire matrice', confirme: true }, 201);
       await api(SA, 'POST', `/api/devis/${devisIntervention.id}/convertir`, { cible: 'INTERVENTION' }, 201);
       CIBLES_PROPRES['devis-converti-intervention'] = { ids: { id: devisIntervention.id } };
+      // Facture d'une échéance (sous-lot K-1b-1 ; cadrage v4.1, § 3.2, « action nouvelle du journal d'une facture ») : abonnement
+      // mensuel à échoir de client-actif, commencé le premier jour du mois qui précède celui du jeu ; le brouillon de ce mois,
+      // créé par SA avec le total de son aperçu. La modification jouée ramène sa date de la prestation au 15 du mois
+      // (avertissement, sans refus) : entrée MODIFICATION_BROUILLON_ECHEANCE.
+      const [, moisDuJour, anneeDuJour] = d.aujourdhui.split('-').map(Number);
+      const [moisEcheance, anneeEcheance] = moisDuJour === 1 ? [12, anneeDuJour - 1] : [moisDuJour - 1, anneeDuJour];
+      const mmEcheance = String(moisEcheance).padStart(2, '0');
+      const recurrentFacture = await api(SA, 'POST', '/api/contrats-recurrents', {
+        clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Abonnement facturé de la matrice des journaux', dateDebut: `01-${mmEcheance}-${anneeEcheance}`,
+        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+        lignes: [{ designation: 'TEST Ligne facturée de la matrice des journaux', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 40, periodePrix: 'MOIS', tauxTva: 20, dateDebut: `01-${mmEcheance}-${anneeEcheance}` }],
+      }, 201);
+      const periodeEcheance = `${anneeEcheance}-${mmEcheance}-01`;
+      const apercuEcheance = await api(SA, 'GET', `/api/contrats-recurrents/${recurrentFacture.id}/echeances/${periodeEcheance}/apercu-facture`);
+      const brouillonEcheance = await api(SA, 'POST', `/api/contrats-recurrents/${recurrentFacture.id}/echeances/${periodeEcheance}/facture`, { dateEmission: d.aujourdhui, dateEcheance: d.aujourdhui, totalHtAttendu: apercuEcheance.totalHt }, 201);
+      CIBLES_PROPRES['facture-echeance-brouillon'] = { ids: { id: brouillonEcheance.id } };
+      d.prestationEcheance = `15-${mmEcheance}-${anneeEcheance}`;
 
       // Versions de la comptabilité, relues en base (la remise les rend identiques à chaque cas).
       const regleClient = await appli.prisma.regleComptable.findUniqueOrThrow({ where: { cle: 'CLIENT' } });
@@ -489,6 +506,9 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps margeCommercialeActive=non', () => ({ margeCommercialeActive: false }));
         // Bornes de la durée d'engagement d'un contrat récurrent (lot (k), K-1a-1) : entrée PARAMETRES MODIFICATION.
         ajouter(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps bornes de l’engagement resserrées', () => ({ engagementMinMois: 24, engagementMaxMois: 36 }));
+        // Texte de la mention de régularisation (sous-lot K-1b-1 ; cadrage v4.1, § 3.2, paramètre journalisé) : entrée
+        // PARAMETRES MODIFICATION, comme les autres réglages ; corps jamais joué en 5b.
+        ajouter(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps mention de régularisation changée', () => ({ mentionRegularisation: 'TEST Régularisation de la matrice des journaux ({prix annuel} HT)' }), { source: 'nouvelle' });
         // Partage du planning : nouveau lien (route (c), jamais vue « écrit » en 5a et 5b, cadrage §2.1) ; fermeture du
         // lien, route (a) depuis le lot #587 (drapeau obligatoire en booléen strict, corps vide refusé : cadrage v2,
         // « Tests », matrices, point 3), couple de 5b, jouée avec { active: false } pour garder l'entrée DESACTIVATION.
@@ -752,6 +772,10 @@ if (!TEST_DATABASE_URL) {
       // le brouillon de son poste (facture-at-brouillon), entrée d'émission à son nom ; celui de l'administration lui répond 404
       // en 5a, sans écriture.
       ajouter('AT', 'POST /api/factures/:id/emettre', 'facture-at-brouillon', 'défaut', corpsVide);
+      // Sous-lot K-1b-1 : modification des mentions du brouillon d'une facture d'échéance (date de la prestation), jamais vue
+      // écrire en 5a (ses cibles y sont des pièces d'une autre origine, 409) ; entrée MODIFICATION_BROUILLON_ECHEANCE au nom
+      // de son auteur, lue par SA, AD et refusée au compte témoin.
+      for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'PATCH /api/factures/:id/brouillon', 'facture-echeance-brouillon', 'défaut, corps date de la prestation au quinze du mois', () => ({ datePrestation: d.prestationEcheance }), { source: 'nouvelle' });
 
       // Comptabilité : journal d'un compte, journal des règles ; création et import de comptes sans entrée (écart connu).
       for (const compte of [SA, 'AD', 'DIR']) {
@@ -1035,6 +1059,12 @@ if (!TEST_DATABASE_URL) {
         assert.match(reponseDe(compte, 'PATCH /api/planning/share', SANS_CIBLE, 'défaut, corps active=non'), new RegExp(` ; entrées : JournalAdministration PARTAGE_PLANNING DESACTIVATION par ${compte}$`));
       }
       assert.match(reponseDe(SA, 'DELETE /api/company/logo', SANS_CIBLE, 'défaut, logo posé'), / ; entrées : JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA$/);
+      // Sous-lot K-1b-1 : la modification du brouillon d'une facture d'échéance écrit la facture et son entrée, au nom de son
+      // auteur ; le texte de la mention de régularisation écrit le paramétrage et son entrée PARAMETRES MODIFICATION.
+      for (const compte of [SA, 'AD', 'DIR']) {
+        assert.equal(reponseDe(compte, 'PATCH /api/factures/:id/brouillon', 'facture-echeance-brouillon', 'défaut, corps date de la prestation au quinze du mois'), `200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_ECHEANCE par ${compte}`, `${compte} : modification du brouillon d’échéance`);
+        assert.match(reponseDe(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps mention de régularisation changée'), new RegExp(`^200 écrit \\([^)]*\\) ; entrées : JournalAdministration PARAMETRES MODIFICATION par ${compte}$`), `${compte} : mention de régularisation`);
+      }
       assert.match(reponseDe(SA, 'PATCH /api/users/:id/acces-finance', 'compte-commercial', 'défaut, corps accesFinance=oui'), / ; entrées : JournalAdministration COMPTE ACCES_FINANCE par SA$/);
       assert.match(reponseDe('AD', 'PATCH /api/users/:id/est-commercial', 'compte-administrateur', 'défaut, corps estCommercial=oui'), / ; entrées : JournalAdministration COMPTE AUSSI_COMMERCIAL par AD$/);
     });

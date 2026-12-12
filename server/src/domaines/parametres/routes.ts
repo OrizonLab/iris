@@ -8,6 +8,7 @@ import { changementsJournal, journaliserAdministration, verrouillerReglage } fro
 import { getParametres, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
+import { lireMentionRegularisation } from '../contratsRecurrents/facturationCalcul';
 
 // Le directeur a les droits de l'administration, réglages compris, mais voit la rentabilité des
 // chantiers selon le réglage de la société (décisions du 24-10-2026, points 14 et 17) : il ne lève pas
@@ -222,6 +223,15 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
           return res.status(400).json({ error: `La remise pour paiement d’avance ${periodicite} doit être un pourcentage d’au moins 0 et de moins de 100, deux décimales au plus, ou vide pour aucune remise.` });
         }
         data[champ] = taux;
+      }
+      // Texte de la mention de régularisation de fin d'année d'une facture d'échéance (lot (k), K-1b-1 ; K-1b Q2 reposée,
+      // sans réponse : option (c), choix 17, à confirmer). Défaut : « Régularisation de fin d’année (prix annuel : {prix
+      // annuel} HT) ». De 1 à 300 caractères, sans caractère de contrôle ; seul repère admis, {prix annuel}, une fois au plus
+      // (CHECK en base). Copié sur la facture à son émission : sans effet sur les factures déjà émises.
+      if ('mentionRegularisation' in req.body) {
+        const lu = lireMentionRegularisation(req.body.mentionRegularisation);
+        if ('refus' in lu) return res.status(400).json({ error: lu.refus });
+        data.mentionRegularisation = lu.texte;
       }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une
