@@ -67,7 +67,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
 - Tests unitaires du client.
 - Un parcours E2E ne dépend d'aucune donnée créée par un autre fichier : en CI, les fichiers sont répartis en quatre parts, chacune sur sa base neuve (`docs/CONFIGURATION-ENVIRONNEMENT.md`, « Parcours répartis en quatre parts »).
 - E2E du parcours, deux fois, selon la méthode que t'indique Claude Code (base migrée, `server/dist` compilé). `npm run test:e2e:local` régénère Prisma : ne la lance qu'avec son accord.
-- Bases PostgreSQL jetables à ton nom, dont le nom porte `test` ou `e2e` comme mot, en bord de nom ou séparé par `_` ou `-`, et ne s'écrit qu'en lettres sans accent, chiffres, `_` et `-` (règle de `client/scripts/base-jetable.mjs`), jamais celles d'autrui, et supprimées à la fin.
+- Bases PostgreSQL jetables à ton nom, dont le nom porte `test` ou `e2e` comme mot, en bord de nom ou séparé par `_` ou `-`, et ne s'écrit qu'en lettres sans accent, chiffres, `_` et `-` (règle de `client/scripts/base-jetable.mjs`), jamais celles d'autrui, et supprimées à la fin. Les fichiers à base propre copient un modèle `<ta base>_modele_<empreinte>` à ton nom (`server/tests/aides/base-modele.mjs`) : supprime-le à la fin avec tes bases, par `supprimerModeles` (commande de `server/tests/README.md`), qui supprime aussi tes bases `…_modele_…_construction_…` restées d'un arrêt brutal ; le nom de ta base de `TEST_DATABASE_URL` s'écrit en `[a-z0-9_]` et tient en 21 octets.
 - Ports que te donne Claude Code.
 - Jamais `npm install` ni `prisma generate` dans une copie partagée sans son accord. Jamais `pkill -f` ni `killall` : arrête tes processus par leur PID.
 - À la fin, aucune tâche de fond ni aucun serveur restant.

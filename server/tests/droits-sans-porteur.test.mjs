@@ -36,16 +36,13 @@
 //  - gardes : G1 à G6 contrôle sans porteur retiré dans chaque garde ; G7 403, ou un autre message ; G8 refus d'un compte
 //    admis ; G9 clé exemptée ; G10 blockCommercialEtAssimiles cesse de déléguer à blockCommercial.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { TYPES_DE_COMPTE as TYPES_DE_LA_MATRICE } from './matrice-droits/comptes.mjs';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // Base jetable de la partie 2 : « test » comme mot (règle de client/scripts/base-jetable.mjs) et un suffixe tiré au hasard.
@@ -354,11 +351,9 @@ if (!TEST_DATABASE_URL) {
       assert.notEqual(source.pathname.slice(1), nomBase);
       assert.equal(process.env.DATABASE_URL, urlBase, 'DATABASE_URL de l’application : la base jetable du fichier');
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: urlBase }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       request = (await import('supertest')).default;
       const jwt = (await import('jsonwebtoken')).default;
       const express = (await import('express')).default;

@@ -7,9 +7,9 @@
 // Fichier propre au lot (cadrage, « Conditions du parallélisme », N10) : rien n'est ajouté à api.test.mjs.
 // `node --test` exécute les fichiers en parallèle, et api.test.mjs, qui tourne en même temps sur
 // TEST_DATABASE_URL, purge les données « TEST » et change l'identité de la société en cours de route. Ce fichier
-// crée donc, sur le même serveur PostgreSQL, une base jetable qui n'appartient qu'à lui, la migre, la sert à
-// l'application montée en mémoire, puis la supprime ; TEST_DATABASE_URL ne sert que de connexion
-// administrative. Sans elle, il s'annonce ignoré : un SKIP n'est pas une réussite.
+// crée donc, sur le même serveur PostgreSQL, une base jetable qui n'appartient qu'à lui, copiée du modèle migré
+// (aides/base-modele.mjs), la sert à l'application montée en mémoire, puis la supprime ; TEST_DATABASE_URL ne
+// sert que de connexion administrative. Sans elle, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
@@ -21,6 +21,7 @@ import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Lot 6a-4e : envoi du rapport de chantier remis au client par la messagerie';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -287,11 +288,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(binairePrisma, ['migrate', 'deploy', '--schema', resolve(dossierPrisma, 'schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       process.env.DATABASE_URL = cible.toString();
       process.env.NODE_ENV = 'test';
       process.env.JWT_SECRET = 'secret-de-test-uniquement';

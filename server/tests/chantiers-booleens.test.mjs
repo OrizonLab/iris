@@ -31,20 +31,17 @@
 //
 // Fichier propre au lot, avec sa base jetable : `node --test` exécute les fichiers en parallèle, et api.test.mjs purge
 // les données « TEST » de TEST_DATABASE_URL. TEST_DATABASE_URL ne sert ici que de connexion administrative : une base
-// neuve est créée, migrée, servie à l'application montée en mémoire, puis supprimée. Sans TEST_DATABASE_URL, le fichier
-// s'annonce ignoré : un SKIP n'est pas une réussite.
+// neuve est créée par copie du modèle migré (aides/base-modele.mjs), servie à l'application montée en mémoire, puis
+// supprimée. Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { empreinteBase, tablesChangees, tablesDeLaBase } from './matrice-droits/outils.mjs';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Lot #587 (montants) : encaissement, barème réduit et suivi administratif lus en booléen strict';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Message du drapeau refusé (cadrage v3, périmètre 1 à 3), puis messages existants que le lot range avant lui.
 const REFUS_DRAPEAU = (cle) => `« ${cle} » doit valoir true ou false.`;
@@ -225,11 +222,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       process.env.DATABASE_URL = cibleApplication.toString();
       process.env.NODE_ENV = 'test';
       process.env.JWT_SECRET = 'secret-de-test-uniquement';

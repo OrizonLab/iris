@@ -115,7 +115,7 @@ Ton rapport prend alors la forme de celui des auditeurs :
   - extrais la SHA par `git archive` dans le dossier de travail, hors du dépôt, que t'indique Claude Code ;
   - reprends les `node_modules` qu'il t'indique, copiés par `cp -a` ;
   - n'exécute jamais `npm install`, `prisma generate`, `pkill -f` ni `killall` ; arrête tes processus par leur PID ;
-  - utilise une base PostgreSQL jetable à ton nom, dont le nom porte `test` ou `e2e` comme mot, en bord de nom ou séparé par `_` ou `-`, et ne s'écrit qu'en lettres sans accent, chiffres, `_` et `-` (règle de `client/scripts/base-jetable.mjs`), jamais celle d'autrui, et supprime-la à la fin ;
+  - utilise une base PostgreSQL jetable à ton nom, dont le nom porte `test` ou `e2e` comme mot, en bord de nom ou séparé par `_` ou `-`, et ne s'écrit qu'en lettres sans accent, chiffres, `_` et `-` (règle de `client/scripts/base-jetable.mjs`), jamais celle d'autrui, et supprime-la à la fin. Les fichiers à base propre copient un modèle `<ta base>_modele_<empreinte>` à ton nom (`server/tests/aides/base-modele.mjs`) : supprime-le à la fin avec tes bases, par `supprimerModeles` (commande de `server/tests/README.md`), qui supprime aussi tes bases `…_modele_…_construction_…` restées d'un arrêt brutal ; le nom de ta base de `TEST_DATABASE_URL` s'écrit en `[a-z0-9_]` et tient en 21 octets ;
   - utilise les ports que te donne Claude Code ;
   - ne laisse à la fin aucune tâche de fond ni aucun serveur.
 - **Tu ne pousses rien, tu ne fusionnes rien et tu ne publies rien sur GitHub** : Claude Code publie ton rapport.

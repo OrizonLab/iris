@@ -7,17 +7,15 @@
 // en parallèle (Node 20, un processus par fichier), et api.test.mjs, qui tourne en même temps sur
 // TEST_DATABASE_URL, purge toutes les données « TEST » et change l'identité de la société en cours
 // de route. Ce fichier crée donc, à côté de la base de TEST_DATABASE_URL et sur le même serveur, une
-// base jetable qui n'appartient qu'à lui, la migre, puis la supprime, comme les tests de migration.
-// Sans TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
+// base jetable qui n'appartient qu'à lui, copiée du modèle migré (aides/base-modele.mjs), puis la
+// supprime. Sans TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TITRE = 'Lot 6a-4a : PDF du compte rendu d’intervention';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -241,12 +239,9 @@ if (!TEST_DATABASE_URL) {
     before(async () => {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       process.env.DATABASE_URL = cible.toString();
       process.env.NODE_ENV = 'test';
       process.env.JWT_SECRET = 'secret-de-test-uniquement';

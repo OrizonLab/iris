@@ -26,15 +26,12 @@
 // `notIn: []` à la place de `in: []` (Prisma lit `notIn: []` comme toujours vrai) ; branche de la clé retirée, ou test du
 // compte placé avant celui de la clé (la clé, sans compte, tomberait sur le filtre fermé et ne lirait plus rien).
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
+import { creerBaseMigree } from './aides/base-modele.mjs';
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
-const dossierServeur = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // Le module compilé est CommonJS : ses exports nommés se lisent directement, ou par `default` (même lecture que
@@ -132,11 +129,9 @@ if (!TEST_DATABASE_URL) {
       assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
       assert.notEqual(source.pathname.slice(1), nomBase);
       await administrationPg.connect();
-      await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+      // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+      await creerBaseMigree(administrationPg, nomBase);
       baseCreee = true;
-      execFileSync(resolve(dossierServeur, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(dossierServeur, 'prisma/schema.prisma')], {
-        env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-      });
       // Posés avant d'importer les gardes : db.js lit DATABASE_URL et auth.js le secret des sessions en se chargeant.
       process.env.DATABASE_URL = cible.toString();
       process.env.NODE_ENV = 'test';

@@ -20,17 +20,14 @@
 //    complet (comptes 411, 706, 707, TVA à 20 % et à 10 %), mentions légales publiées avec un texte d'escompte (K-1b Q8,
 //    sans réponse : option A) ; réglage des débits à « Non » (K-1b Q1 et Q5, sans réponse), sauf dans les tests des débits.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { after, before } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { empreinteBase, tablesChangees, tablesDeLaBase } from '../matrice-droits/outils.mjs';
+import { creerBaseMigree } from './base-modele.mjs';
 
 export const FUSEAU = 'Europe/Paris';
-const DOSSIER_SERVEUR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Contrat de l'API (cadrage v4.1, § 3.2.4 ; à aligner sur le compte rendu du code).
@@ -387,11 +384,9 @@ export function banc(nomCourt) {
     assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');
     assert.notEqual(source.pathname.slice(1), nomBase);
     await administrationPg.connect();
-    await administrationPg.query(`CREATE DATABASE "${nomBase}"`);
+    // Copie de la base modèle migrée une fois, sous verrou (mesure 3 du 12-12-2026, aides/base-modele.mjs).
+    await creerBaseMigree(administrationPg, nomBase);
     baseCreee = true;
-    execFileSync(resolve(DOSSIER_SERVEUR, 'node_modules/.bin/prisma'), ['migrate', 'deploy', '--schema', resolve(DOSSIER_SERVEUR, 'prisma/schema.prisma')], {
-      env: { ...process.env, DATABASE_URL: cible.toString() }, encoding: 'utf8', stdio: 'pipe', timeout: 180_000,
-    });
     for (const nom of NOMS_ENVIRONNEMENT) environnementAvant[nom] = process.env[nom];
     delete process.env.AZURE_TENANT_ID;
     delete process.env.AZURE_CLIENT_ID;
