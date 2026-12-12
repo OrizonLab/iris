@@ -929,6 +929,14 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const attendu of ['Mnt AV du 01-12-2025 au 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
         assert.ok(texte.includes(aplatir(attendu)), `PDF de l’avoir : « ${attendu} » absent de ${texte}`);
       }
+      // Correctif NC-A (cadrage v2, § Périmètre 1 et 4) : l'avoir cite la facture d'échéance par son numéro et sa date d'émission,
+      // relue en base (BOI-TVA-DECLA-30-20-20-20 § 220), et dit « Émis le » (#540 N4) ; une seule mention, entière (texte aplati :
+      // la ligne est bornée par la ligne voisine). avoir-date-facture-origine.test.mjs départage cette date de celle de l'avoir.
+      const origine = await b.facture(decembre.id);
+      const ligneOrigine = `Facture d’origine : ${origine.numero} du ${fr(origine.dateEmission)}`;
+      assert.ok(texte.includes(` Émis le ${fr(a.dateEmission)} · Échéance : ${fr(a.dateEcheance)} ${ligneOrigine} `), `PDF de l’avoir : « Émis le … » puis « ${ligneOrigine} » absents de ${texte}`);
+      assert.equal(texte.split('Facture d’origine').length, 2, `PDF de l’avoir : une seule mention de la facture d’origine dans ${texte}`);
+      assert.doesNotMatch(texte, /Émise le/u, 'PDF de l’avoir : « Émis le », et non « Émise le »');
       assert.doesNotMatch(texte, /Période couverte|Date de la prestation|Régularisation|Prix de base/, 'PDF de l’avoir : aucune mention propre à l’échéance');
       const facture = await b.pdf(decembre.id);
       assert.ok(facture.includes(aplatir(TEXTES.regularisation('1 000,00 €'))), `PDF de la facture annulée : mention absente de ${facture}`);

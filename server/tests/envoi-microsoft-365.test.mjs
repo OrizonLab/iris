@@ -135,6 +135,11 @@ const texteDuPdf = async (octets) => {
   const lecteur = new PDFParse({ data: octets });
   try { return (await lecteur.getText()).text; } finally { await lecteur.destroy(); }
 };
+// Correctif NC-A (cadrage v2, § Périmètre 4 ; T2 du contrôle de mode 1) : la ligne « Facture d’origine : <numéro> du
+// <JJ-MM-AAAA> » du PDF envoyé, entière, à la date d'émission de la facture d'origine relue en base (date-seule à minuit UTC,
+// lue sans fuseau comme formatDateFacture).
+const jourDeDateSeule = (valeur) => valeur.toISOString().slice(0, 10).split('-').reverse().join('-');
+const lignesOrigine = (texte) => texte.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l.startsWith('Facture d’origine'));
 function jour(instant, fuseau) {
   const parties = new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(instant));
   const valeur = (type) => parties.find((partie) => partie.type === type).value;
@@ -724,16 +729,20 @@ if (!TEST_DATABASE_URL) {
       await reussi(appeler('post', `/mentions-legales/${nouvellesMentions.version}/publier`));
       await ok(appeler('put', `/clients/${client.id}`, { raisonSociale: `TEST Client renommé après l’émission ${s}` }));
       await prisma.clientSite.update({ where: { id: client.siteFacturation.id }, data: { adresse: '99 avenue du Déménagement', codePostal: '13001', ville: 'Marseille' } });
+      // Correctif NC-A (T2) : la ligne de la facture d'origine, avec sa date d'émission relue en base.
+      const ligneOrigine = `Facture d’origine : ${facture.numero} du ${jourDeDateSeule((await prisma.facture.findUniqueOrThrow({ where: { id: facture.id }, select: { dateEmission: true } })).dateEmission)}`;
       await avecSociete(SOCIETE_CHANGEE, async () => {
         for (const [piece, pdf, montants, ecartes] of [
           [facture, pdfFacture, ['0,83 €', 'Total HT : 250,83 €', 'TVA 20 % sur 250,83 € : 50,17 €', 'Total TTC : 301,00 €'], /0,82 €|250,82 €|Total TTC : 48,00 €/u],
-          [avoir, pdfAvoir, ['Total HT : 40,00 €', 'TVA 20 % sur 40,00 € : 8,00 €', 'Total TTC : 48,00 €', `Facture d’origine : ${facture.numero}`], /Total TTC : 301,00 €|TEST Prestation émise/u],
+          [avoir, pdfAvoir, ['Total HT : 40,00 €', 'TVA 20 % sur 40,00 € : 8,00 €', 'Total TTC : 48,00 €', ligneOrigine], /Total TTC : 301,00 €|TEST Prestation émise/u],
         ]) {
           const { pdfRecu } = await envoiAccepte({
             nature: 'facture', id: piece.id, destinataire: 'compta@client-6b1b.test', ...TEXTES.facture(piece, SOCIETE.raisonSociale),
             jeton: nouveauJeton(secours.email), pdfAttendu: pdf, contexte: `${piece.type} ${piece.numero}, après les changements`,
           });
-          const plat = aplatir(await texteDuPdf(pdfRecu));
+          const texte = await texteDuPdf(pdfRecu);
+          const plat = aplatir(texte);
+          assert.deepEqual(lignesOrigine(texte), piece.type === 'AVOIR' ? [ligneOrigine] : [], `${piece.numero} : ligne entière de la facture d’origine du PDF envoyé\n${texte}`);
           for (const attendu of [...montants, SOCIETE.raisonSociale, `SIRET ${SOCIETE.siret}`, client.raisonSociale, '9 rue du Destinataire', 'TEST mentions 6b1b v1']) {
             assert.ok(plat.includes(attendu), `${piece.numero} : absent du PDF envoyé « ${attendu} »\n${plat}`);
           }
@@ -762,17 +771,21 @@ if (!TEST_DATABASE_URL) {
         (await prisma.facture.findMany({ where: { id: { in: [reglee.id, annulee.id, avoirTotal.id] } }, select: { id: true, statut: true } })).map(({ id, statut }) => [id, statut]).sort(),
         [[reglee.id, 'REGLEE'], [annulee.id, 'ANNULEE'], [avoirTotal.id, 'EMISE']].sort(),
       );
+      // Correctif NC-A (T2) : la ligne de la facture d'origine, avec sa date d'émission relue en base.
+      const ligneOrigine = `Facture d’origine : ${annulee.numero} du ${jourDeDateSeule((await prisma.facture.findUniqueOrThrow({ where: { id: annulee.id }, select: { dateEmission: true } })).dateEmission)}`;
       for (const [piece, attendus, ecartes] of [
         [reglee, ['Facture réglée.', 'Total TTC : 120,00 €'], /FACTURE ANNULÉE/u],
         [{ ...annulee, statut: 'ANNULEE' }, ['FACTURE ANNULÉE — ce document ne vaut pas justificatif de créance.', 'Total TTC : 120,00 €'], /Facture réglée/u],
-        [avoirTotal, [`Facture d’origine : ${annulee.numero}`, 'Total TTC : 120,00 €'], /FACTURE ANNULÉE|Facture réglée/u],
+        [avoirTotal, [ligneOrigine, 'Total TTC : 120,00 €'], /FACTURE ANNULÉE|Facture réglée/u],
       ]) {
         const pdf = await lirePdf('facture', piece.id);
         const { pdfRecu } = await envoiAccepte({
           nature: 'facture', id: piece.id, destinataire: 'statuts@client-6b1b.test', ...TEXTES.facture(piece, SOCIETE.raisonSociale),
           jeton: nouveauJeton(secours.email), pdfAttendu: pdf, contexte: `${piece.type} ${piece.numero} (${piece.statut})`,
         });
-        const plat = aplatir(await texteDuPdf(pdfRecu));
+        const texte = await texteDuPdf(pdfRecu);
+        const plat = aplatir(texte);
+        assert.deepEqual(lignesOrigine(texte), piece.type === 'AVOIR' ? [ligneOrigine] : [], `${piece.numero} : ligne entière de la facture d’origine du PDF envoyé\n${texte}`);
         for (const attendu of attendus) assert.ok(plat.includes(attendu), `${piece.numero} : absent du PDF envoyé « ${attendu} »\n${plat}`);
         assert.doesNotMatch(plat, ecartes, plat);
       }

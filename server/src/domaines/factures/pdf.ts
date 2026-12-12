@@ -57,17 +57,29 @@ export function lignesReglementsImprimes(reglements: ReglementsImprimes): string
 // mentions légales, la période couverte et la date de la prestation.
 export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null): Promise<Buffer> {
   const identite: IdentiteImprimee | null = facture.identiteEmetteur ?? null;
-  const document = ouvrirDocumentPdf({ titre: `Facture ${facture.numero}`, identite });
+  const estAvoir = facture.type === 'AVOIR';
+  // Titre du document : « Avoir <numéro> » pour un avoir (#540 N4, #661 N5 ; choix d'affichage par défaut, à confirmer).
+  const document = ouvrirDocumentPdf({ titre: `${estAvoir ? 'Avoir' : 'Facture'} ${facture.numero}`, identite });
   const { pdf, ligne, couleur } = document;
   const legal = facture.mentionsLegalesVersion;
   const colonnes = (...cellules: string[]) => ligneColonnes(cellules, [38, 9, 16, 8, 16]);
 
   pdf.fillColor(couleur);
-  const estAvoir = facture.type === 'AVOIR';
   ligne(`${estAvoir ? 'AVOIR' : 'FACTURE'} ${facture.numero}`, { taille: 18 });
   pdf.fillColor('#000000');
-  ligne(`Émise le ${formatDateFacture(facture.dateEmission)} · Échéance : ${formatDateFacture(facture.dateEcheance)}`, { taille: 10 });
-  if (estAvoir) ligne(`Facture d’origine : ${facture.factureOrigine?.numero || 'référence indisponible'}`, { taille: 10 });
+  // « Émis le » pour un avoir, comme son statut « Émis » à l'écran (#540 N4 ; choix d'affichage par défaut, à confirmer).
+  ligne(`${estAvoir ? 'Émis' : 'Émise'} le ${formatDateFacture(facture.dateEmission)} · Échéance : ${formatDateFacture(facture.dateEcheance)}`, { taille: 10 });
+  // Un avoir cite le numéro et la date de la facture qu'il rectifie (règle légale gardée dans le code :
+  // BOI-TVA-DECLA-30-20-20-20 § 220 ; correctif NC-A de l'avis de l'expert-comptable du 12-12-2026, #809). La date
+  // est la date d'émission figée de la facture d'origine (lue par lireFacturePdf).
+  // Une date absente n'est pas tue : le document le dit (« date indisponible »), au lieu d'imprimer le numéro seul.
+  if (estAvoir) {
+    const origine = facture.factureOrigine;
+    const dateOrigine = origine?.dateEmission ? `du ${formatDateFacture(origine.dateEmission)}` : '(date indisponible)';
+    ligne(origine?.numero
+      ? `Facture d’origine : ${origine.numero} ${dateOrigine}`
+      : 'Facture d’origine : référence indisponible', { taille: 10 });
+  }
   // Les documents de statuts post-émission doivent expliciter leur situation : un PDF
   // annulé muet serait indistinguable d'une créance toujours due.
   if (facture.statut === 'ANNULEE') { pdf.fillColor('#b91c1c'); ligne('FACTURE ANNULÉE — ce document ne vaut pas justificatif de créance.', { taille: 12 }); pdf.fillColor('#000000'); }

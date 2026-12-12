@@ -1,7 +1,10 @@
 // Aides communes des tests du sous-lot K-1b-1, facture d'une échéance d'un contrat récurrent, côté serveur (cadrage K-1b
 // v4.1 du 11-12-2026, § 3.2 et § 3.3, qui renvoie à la v3 du 05-12-2026 pour ce qui est inchangé). Ce fichier n'est pas un
 // fichier de tests (pas de suffixe « .test.mjs ») : le lanceur (run.mjs) ne l'exécute pas. Il sert aux trois fichiers d'API
-// du lot (contrats-recurrents-facture-echeance.test.mjs, -brouillon et -registre), chacun sur sa propre base jetable.
+// du lot (contrats-recurrents-facture-echeance.test.mjs, -brouillon et -registre), et aussi au fichier du correctif NC-A,
+// avoir-date-facture-origine.test.mjs (date de la facture d'origine sur le PDF d'un avoir), chacun sur sa propre base jetable.
+// Ce dernier y prend le banc et ses aides, sans rien y changer ; il date ses factures d'origine d'un jour passé, émises les
+// premières de sa base (voir son en-tête).
 //
 // Il porte, en un seul endroit, ce qui dépend du contrat de l'API livrée (chemins, champs, messages) : un écart entre le
 // code et le cadrage se corrige ici, et se signale dans le compte rendu des tests.
@@ -11,7 +14,8 @@
 //    (`aujourdhuiSociete`) ; les cas datés de 2027 se transposent en 2025, le cas D de 2028 (bissextile) en 2024 ;
 //  - chronologie de la numérotation (toutes origines) : chaque facture émise par ces fichiers est datée du jour de la
 //    société, si bien que l'ordre des émissions n'est jamais refusé par la chronologie (date égale admise, « < » strict de
-//    factures/routes.ts) ; seul le test qui éprouve la chronologie date un brouillon plus tôt ;
+//    factures/routes.ts) ; seul le test qui éprouve la chronologie date un brouillon plus tôt (et, hors du lot K-1b-1, le
+//    fichier du correctif NC-A, qui date ses factures de J-3 et les émet avant toute autre facture de sa base) ;
 //  - client complet au sens de FE-1c (raison sociale, SIREN, site de facturation), société complète, paramétrage comptable
 //    complet (comptes 411, 706, 707, TVA à 20 % et à 10 %), mentions légales publiées avec un texte d'escompte (K-1b Q8,
 //    sans réponse : option A) ; réglage des débits à « Non » (K-1b Q1 et Q5, sans réponse), sauf dans les tests des débits.
