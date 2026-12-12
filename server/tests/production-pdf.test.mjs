@@ -192,6 +192,31 @@ if (!TEST_DATABASE_URL) {
       const lecteur = new PDFParse({ data: octets });
       try { return (await lecteur.getText()).text; } finally { await lecteur.destroy(); }
     };
+    // Correctif NC-A (cadrage v2, § Périmètre 1 et 3 ; T3 du contrôle de mode 1) : une ligne attendue entière, et non une
+    // sous-chaîne, et le titre du document (métadonnée Title).
+    const lignesDuTexte = (texte) => texte.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const titreDuPdf = async (octets) => {
+      const lecteur = new PDFParse({ data: octets });
+      try { return (await lecteur.getInfo()).info?.Title; } finally { await lecteur.destroy(); }
+    };
+    // En-tête d'un avoir : sous « AVOIR <numéro> », « Émis le <date> · Échéance : <date> » (et non « Émise le »), puis la seule
+    // ligne « Facture d’origine : <numéro> du <JJ-MM-AAAA> », entière, à la date d'émission de la facture d'origine relue en base
+    // (BOI-TVA-DECLA-30-20-20-20 § 220) ; titre du document « Avoir <numéro> » (#540 N4, #661 N5 ; choix d'affichage par défaut,
+    // à confirmer). Ici, la facture d'origine et l'avoir sont datés du même jour : avoir-date-facture-origine.test.mjs départage
+    // les deux dates.
+    const verifierEnTeteAvoir = async (piece, avoirId, origineId, quoi) => {
+      const avoirEnBase = await prisma.facture.findUniqueOrThrow({ where: { id: avoirId } });
+      const origineEnBase = await prisma.facture.findUniqueOrThrow({ where: { id: origineId } });
+      const lignes = lignesDuTexte(piece.texte);
+      const origine = `Facture d’origine : ${origineEnBase.numero} du ${jourDeDateSeule(origineEnBase.dateEmission)}`;
+      const rang = lignes.indexOf(`AVOIR ${avoirEnBase.numero}`);
+      assert.ok(rang >= 0, `${quoi} : titre « AVOIR ${avoirEnBase.numero} » absent\n${piece.texte}`);
+      assert.deepEqual(lignes.slice(rang + 1, rang + 3), [`Émis le ${jourDeDateSeule(avoirEnBase.dateEmission)} · Échéance : ${jourDeDateSeule(avoirEnBase.dateEcheance)}`, origine], `${quoi} : « Émis le … », puis la facture d’origine, sous le titre\n${piece.texte}`);
+      assert.deepEqual(lignes.filter((l) => l.startsWith('Facture d’origine')), [origine], `${quoi} : une seule ligne « Facture d’origine », entière\n${piece.texte}`);
+      assert.deepEqual(lignes.filter((l) => /Émise le/u.test(l)), [], `${quoi} : aucune ligne « Émise le » sur un avoir\n${piece.texte}`);
+      assert.equal(await titreDuPdf(piece.octets), `Avoir ${avoirEnBase.numero}`, `${quoi} : titre du document`);
+      return origine;
+    };
     // Matrice d'appels : chaque [compte, cible] reçoit le résultat attendu (un PDF ou un refus exact), et
     // l'ensemble des appels n'écrit rien.
     const jouerMatrice = async (route, cibles, attendus, nomsFichiers) => {
@@ -606,6 +631,9 @@ if (!TEST_DATABASE_URL) {
     // et sa mention (aucune pour une pièce émise, « Facture réglée. », « FACTURE ANNULÉE — … ») ; un avoir porte
     // « AVOIR » et sa facture d'origine. Le PDF d'une pièce émise ne bouge pas, octet pour octet hors CreationDate
     // et /ID, quand la société, le client, son adresse ou les mentions légales changent.
+    // Correctif NC-A (cadrage v2, § Périmètre 1 et 3 ; T3) : la facture d'origine s'imprime par la ligne entière « Facture
+    // d’origine : <numéro> du <JJ-MM-AAAA> », à sa date d'émission relue en base, sous « Émis le … » ; titre du document
+    // « Avoir <numéro> » pour un avoir, « Facture <numéro> » pour une facture.
     // Lot « Détail des avoirs comme règlements » (cadrage v2, § 2, « Ce que le PDF ne change pas, et ce qu'il change »,
     // et C1 du contrôle de mode 1 ; réponse 2 de Nelson du 10-11-2026, « Dès qu'un avoir existe ») : l'invariant « ou
     // qu'un avoir partiel la crédite » est abandonné. Un avoir partiel ou un règlement ajoute le bloc « Règlements et
@@ -644,7 +672,9 @@ if (!TEST_DATABASE_URL) {
         'Mentions légales et CGV — version 1', 'TEST mentions 6b1a v1', 'TEST CGV 6b1a v1', 'Pénalités : TEST pénalités 6b1a v1',
         SOCIETE.raisonSociale, `SIRET ${SOCIETE.siret}`, SOCIETE.piedFacture,
       ]) assert.ok(emise.plat.includes(attendu), `facture émise : absent du PDF « ${attendu} »\n${emise.texte}`);
-      assert.doesNotMatch(emise.plat, /ANNUL|réglée|AVOIR|Facture d’origine|0,82 €|250,82 €/u, emise.texte);
+      assert.doesNotMatch(emise.plat, /ANNUL|réglée|AVOIR|Facture d’origine|0,82 €|250,82 €|Émis le/u, emise.texte);
+      // Correctif NC-A (cadrage v2, § Périmètre 3) : une facture garde son titre de document « Facture <numéro> ».
+      assert.equal(await titreDuPdf(emise.octets), `Facture ${f.factureEmise.numero}`, 'facture émise : titre du document');
       verifierSeulNumero(emise.plat, f.factureEmise.numero, numeros());
 
       // Figée : société, client, adresse de facturation et mentions changés ; même PDF. Puis avoir partiel émis : même
@@ -672,9 +702,10 @@ if (!TEST_DATABASE_URL) {
           assert.deepEqual([avoirPartiel.type, avoirPartiel.statut, avoirPartiel.totalHt, avoirPartiel.totalTva, avoirPartiel.totalTtc], ['AVOIR', 'EMISE', 40, 8, 48]);
           const avoir = await lirePiece(avoirPartiel);
           for (const attendu of [
-            `AVOIR ${avoirPartiel.numero}`, `Facture d’origine : ${f.factureEmise.numero}`, 'TEST Geste commercial 6b1a',
+            `AVOIR ${avoirPartiel.numero}`, `Facture d’origine : ${f.factureEmise.numero} du ${jourDeDateSeule(emiseEnBase.dateEmission)}`, 'TEST Geste commercial 6b1a',
             'Total HT : 40,00 €', 'TVA 20 % sur 40,00 € : 8,00 €', 'TVA totale : 8,00 €', 'Total TTC : 48,00 €', SOCIETE.raisonSociale,
           ]) assert.ok(avoir.plat.includes(attendu), `avoir partiel : absent du PDF « ${attendu} »\n${avoir.texte}`);
+          await verifierEnTeteAvoir(avoir, avoirPartiel.id, f.factureEmise.id, 'avoir partiel');
           assert.doesNotMatch(avoir.plat, /FACTURE \S+-|Total TTC : 301,00 €|TEST Prestation émise|TEST Société changée|ANNUL|réglée/u, avoir.texte);
         });
       } finally {
@@ -714,7 +745,8 @@ if (!TEST_DATABASE_URL) {
       const avoirTotal = annulation.avoir;
       assert.deepEqual([avoirTotal.type, avoirTotal.factureOrigineId, avoirTotal.totalHt, avoirTotal.totalTva, avoirTotal.totalTtc], ['AVOIR', f.factureAnnulee.id, 80, 16, 96]);
       const avoir = await lirePiece(avoirTotal);
-      for (const attendu of [`AVOIR ${avoirTotal.numero}`, `Facture d’origine : ${f.factureAnnulee.numero}`, 'Total HT : 80,00 €', 'Total TTC : 96,00 €']) {
+      const ligneOrigineTotal = await verifierEnTeteAvoir(avoir, avoirTotal.id, f.factureAnnulee.id, 'avoir total');
+      for (const attendu of [`AVOIR ${avoirTotal.numero}`, ligneOrigineTotal, 'Total HT : 80,00 €', 'Total TTC : 96,00 €']) {
         assert.ok(avoir.plat.includes(attendu), `avoir total : absent du PDF « ${attendu} »\n${avoir.texte}`);
       }
       assert.doesNotMatch(avoir.plat, /ANNULÉE|réglée|FACTURE \S+-/u, avoir.texte);

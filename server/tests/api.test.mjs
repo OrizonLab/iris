@@ -14211,7 +14211,12 @@ if (!TEST_DATABASE_URL) {
       assert.equal(documentAvoir.status, 200, documentAvoir.text);
       const lecteur = new PDFParse({ data: documentAvoir.body }); const contenu = await lecteur.getText(); await lecteur.destroy();
       assert.match(contenu.text, new RegExp(`AVOIR ${avoir.numero}`));
-      assert.match(contenu.text, new RegExp(`Facture d’origine : ${emission.body.numero}`));
+      // Correctif NC-A (cadrage v2, § Périmètre 1 ; T3) : la ligne entière, à la date d'émission de la facture d'origine relue en
+      // base (08-09-2026, telle qu'envoyée), et non la date de l'avoir (jour de son annulation) ni le numéro seul.
+      const origineAnnulee = await prisma.facture.findUniqueOrThrow({ where: { id: emission.body.id }, select: { numero: true, dateEmission: true } });
+      const ligneOrigineAnnulee = `Facture d’origine : ${origineAnnulee.numero} du ${origineAnnulee.dateEmission.toISOString().slice(0, 10).split('-').reverse().join('-')}`;
+      assert.equal(ligneOrigineAnnulee, `Facture d’origine : ${emission.body.numero} du 08-09-2026`);
+      assert.deepEqual(contenu.text.split('\n').map((ligne) => ligne.replace(/\s+/g, ' ').trim()).filter((ligne) => ligne.startsWith('Facture d’origine')), [ligneOrigineAnnulee], contenu.text);
       const exportComptable = await request(app).get('/api/factures/export-comptable.csv').set('Authorization', `Bearer ${session}`);
       assert.equal(exportComptable.status, 200, exportComptable.text);
       const lignesAvoir = exportComptable.text.split('\n').filter((ligne) => ligne.includes(avoir.numero));
@@ -14287,7 +14292,12 @@ if (!TEST_DATABASE_URL) {
       assert.equal(pdf.status, 200, pdf.text);
       const lecteur = new PDFParse({ data: pdf.body }); const contenu = await lecteur.getText(); await lecteur.destroy();
       assert.match(contenu.text, new RegExp(`AVOIR ${premier.body.numero}`));
-      assert.match(contenu.text, new RegExp(`Facture d’origine : ${emission.body.numero}`));
+      // Correctif NC-A (cadrage v2, § Périmètre 1 ; T3) : la ligne entière, à la date d'émission de la facture d'origine relue en
+      // base (08-09-2026, telle qu'envoyée), et non la date de l'avoir partiel (jour de sa création) ni le numéro seul.
+      const origineCreditee = await prisma.facture.findUniqueOrThrow({ where: { id: emission.body.id }, select: { numero: true, dateEmission: true } });
+      const ligneOrigineCreditee = `Facture d’origine : ${origineCreditee.numero} du ${origineCreditee.dateEmission.toISOString().slice(0, 10).split('-').reverse().join('-')}`;
+      assert.equal(ligneOrigineCreditee, `Facture d’origine : ${emission.body.numero} du 08-09-2026`);
+      assert.deepEqual(contenu.text.split('\n').map((ligne) => ligne.replace(/\s+/g, ' ').trim()).filter((ligne) => ligne.startsWith('Facture d’origine')), [ligneOrigineCreditee], contenu.text);
       const exportation = await request(app).get('/api/factures/export-comptable.csv').set('Authorization', `Bearer ${session}`);
       assert.equal(exportation.status, 200, exportation.text);
       assert.match(exportation.text, new RegExp(`Avoir ${premier.body.numero}`));
