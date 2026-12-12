@@ -11057,7 +11057,7 @@ La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour t
 ### #841 : passation et historique après #837 (FE-2a-2)
 
 - **PR fusionnée** : [#841](https://github.com/OrizonLab/iris/pull/841), « Passation et historique après #837 (FE-2a-2) », documentaire, fusionnée le 12-12-2026 (16:35:15 UTC) par commit de fusion `4726745` (tête `3d898db`).
-- **Audit** : trois passages du `controleur-coherence` : non fusionnable (C3) sur `bcc427a`, non fusionnable (C1) sur `fdc68e4`, **fusionnable** sur `3d898db`. Issue ouverte : [#842](https://github.com/OrizonLab/iris/issues/842) (FE-1a : « Prêt à facturer » demande l'IBAN et le BIC quel que soit le moyen de paiement, N-2 de l'avis sur le cadrage de #837).
+- **Audit** : trois passages du `controleur-coherence` : non fusionnable (C1 à C3) sur `bcc427a`, non fusionnable (C1) sur `fdc68e4`, **fusionnable** sur `3d898db`. Issue ouverte : [#842](https://github.com/OrizonLab/iris/issues/842) (FE-1a : « Prêt à facturer » demande l'IBAN et le BIC quel que soit le moyen de paiement, N-2 de l'avis sur le cadrage de #837).
 - **Précisions renvoyées à la mise à jour qui suit #840** (notes N1 et N3 du second passage de vérification, [commentaire 7655670888](https://github.com/OrizonLab/iris/pull/841#issuecomment-7655670888)) : « après la correction de #841 » devient « après le commit `fdc68e4` de #841 », et l'intitulé de Q2 et la formulation des options des questions FE-2a-2 reposées en clair sont dits « légèrement repris » ; appliquées dans la passation et dans la section [Questions FE-2a-2 Q1 à Q4](#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse) et le [lot #837](#lot-du-12-12-2026-837).
 
 ## Message à Nelson du 12-12-2026 sur K-1b (questions groupées)
@@ -11134,7 +11134,7 @@ La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour t
 
 ## Réponse de Nelson du 12-12-2026 sur K-1b Q9 (date de clôture de l'exercice)
 
-*Rédigé le 12-12-2026, `main` à `1869d13`.* Nelson a répondu à K-1b Q9 le 12-12-2026, vers 16:50 UTC (message relevé à 16:50:49 UTC dans la session de travail), après le message groupé K-1b ci-dessus. Texte mot pour mot :
+*Rédigé le 12-12-2026, `main` à `1869d13`.* Nelson a répondu à K-1b Q9 le 12-12-2026, vers 16:50 UTC (message horodaté 16:50:35 UTC dans le journal de la session de travail, relevé par Claude Code à 16:50:49 UTC), après le message groupé K-1b ci-dessus. Texte mot pour mot :
 
 > K-1b Q9 (exercice comptable) : la date de clôture de l'exercice n'est pas forcément le 31-12. Elle varie selon la société. Elle doit donc être un paramètre de la société, modifiable dans les paramètres de la société, et non une valeur écrite en dur.
 >
@@ -11147,7 +11147,7 @@ La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour t
 
 **Lecture retenue, à corriger par Nelson si besoin** : Q9 n'est répondue ni par « oui » ni par « non » ; Nelson décide que la date de clôture de l'exercice est un paramètre de la société (règle permanente 1), créé par un lot dédié ; tant qu'il n'est pas renseigné, Iris ne suppose aucune date.
 
-**Ce que la passation en reprend** : K-1b Q9 est « répondue le 12-12-2026 » (et non « sans réponse ») ; V-2 reste ouvert avant la mise en service et passe à l'`expert-comptable` (QK-04), sur décision de Nelson ; un lot **prévu** « Date de clôture de l'exercice » (rien n'est implémenté), dont la valeur à l'installation (vide ou 31-12) est à proposer à Nelson dans le cadrage (**question ouverte**, aucune valeur présumée) ; trois questions **à poser** à Nelson en un seul message, avec recommandation (non posées à ce jour, aucune réponse présumée) : la régularisation de fin d'année des contrats récurrents (#790), l'archive annuelle du catalogue (QC5) et la conservation du journal (R4, #815).
+**Ce que la passation en reprend** : K-1b Q9 est « répondue le 12-12-2026 » (et non « sans réponse ») ; V-2 reste ouvert avant la mise en service et passe à l'`expert-comptable` (QK-04), sur décision de Nelson ; un lot **prévu** « Date de clôture de l'exercice » (rien n'est implémenté), dont la valeur à l'installation (vide ou 31-12) est à proposer à Nelson dans le cadrage (**question ouverte**, aucune valeur présumée) ; la vérification de ce qui dépend aujourd'hui de l'« année civile » et doit peut-être suivre l'exercice, puis des questions **à poser** à Nelson en un seul message, avec recommandation (non posées à ce jour, aucune réponse présumée) : au moins les trois points qu'il cite, la régularisation de fin d'année des contrats récurrents (#790), l'archive annuelle du catalogue (QC5) et la conservation du journal (R4, #815) ; l'[inventaire du paramétrage](PARAMETRAGE-INVENTAIRE.md#6-questions-de-démarrage-assistant-de-première-configuration) rattache déjà la clôture de l'exercice (Q22) aux statistiques en année civile (B-63) et à l'année de numérotation (C-01). Le lot n'a ni rattachement au pilote ni place dans l'ordre décidés par Nelson : il est rangé avec les lots hors pilote par **choix par défaut, à confirmer**.
 
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
@@ -11372,6 +11372,8 @@ Réserves de QK-01 (avis du 06-12-2026, § 4.3) : **QK-R1** (date de prestation 
 - **Section 3, K-1b, RC-17** : « **Non codé** ; aucune valeur n'est inventée. »
 - **Section 3, K-1b Q9 (fin)** : « ; **sans réponse : rien ne change dans le code ; V-2 reste ouvert avant la mise en service** (section 5). »
 - **Section 5, V-2** : « selon la réponse de Nelson à **K-1b Q9** (posée le 11-12-2026, **sans réponse** ; sans réponse, rien ne change dans le code) : « oui », levée par un nouvel avis ; « non », QK-04 à l'`expert-comptable` ; »
+- **Prochaine action, « À porter à Nelson »** : « **À porter à Nelson** (questions, aucune réponse n'est présumée) : K-1b Q1 à K-1b Q9 (« Questions prioritaires », 14), les réserves de l'`expert-comptable` (section 5), **RC-6, RC-10 et RC-11**, puis **QN-1 à QN-5 et RC-17** (« Questions prioritaires », 21 ; section 3, bloc « K-1b »), et **FE-2a-2 Q1 à Q4** (« Questions prioritaires », 22 ; section 3, bloc « FE-2a-2 : questions Q1 à Q4 »). »
+- **État, suivis ouverts (fin)** : « [#839](https://github.com/OrizonLab/iris/issues/839) (#837 ; `suivi-audit`) ; »
 
 ## En-tête de la passation au 30-10-2026
 
