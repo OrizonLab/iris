@@ -258,6 +258,8 @@ Ordre proposé, à confirmer par Nelson. Chaque sous-lot est une PR, avec le pas
 
 *Note de suite, 12-12-2026 (#821 ; [historique](HISTORIQUE-DECISIONS.md#lot-du-12-12-2026-821)) : **K-1b-1 est implémenté** : facture d'une échéance d'un contrat récurrent, côté serveur (aperçu, brouillon, émission, montants copiés de l'échéancier sans recalcul et figés, une facture par période, option pour les débits et conditions d'escompte exigées à l'émission, paramètre `mentionRegularisation`) ; K-1b-2 y est fondu ; **K-1b-3** (écrans, E2E) reste **prévu**. **Touche des montants ; non validé comptablement** (avis de l'`expert-comptable` du 12-12-2026 favorable sous réserves : section 5 de la [passation](ROADMAP-PASSATION.md)) ; non validé pour mise en service. **QK-01** : le texte et la réponse de l'`expert-comptable` sont archivés dans l'[historique](HISTORIQUE-DECISIONS.md#k-1b-0-texte-de-qk-01-et-réponse-de-lexpert-comptable-archive-du-12-12-2026) (K-1b-0 fondu dans la PR documentaire qui suit #821).*
 
+*Note de suite, 12-12-2026 (#829 ; [historique](HISTORIQUE-DECISIONS.md#lot-du-12-12-2026-826-et-829)) : **K-1b-3 est implémenté** par [#829](https://github.com/OrizonLab/iris/pull/829) : écrans de la facture d'une échéance (préparation et aperçu depuis l'échéancier, mentions du brouillon, réglage du texte de régularisation, traçabilité) et parcours E2E ; aucun montant calculé ni changé : les écrans affichent ceux du serveur. Avis de l'`expert-comptable` du 12-12-2026 sur #829 favorable sous réserves, sans réserve nouvelle ; non validé comptablement ni pour mise en service.*
+
 ## 10. Questions
 
 ### 10.1 Pour Nelson, bloquantes pour K-1
