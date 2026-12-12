@@ -32,6 +32,12 @@ AC | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut=
 AC | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 AC | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 AC | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+AC | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -282,6 +288,12 @@ AD | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut=
 AD | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 AD | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 AD | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+AD | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -532,6 +544,12 @@ AD-COM | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps sta
 AD-COM | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 AD-COM | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 AD-COM | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -782,6 +800,12 @@ AT | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut=
 AT | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 AT | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 AT | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+AT | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
+AT | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
+AT | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -1032,6 +1056,12 @@ COM | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut
 COM | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 COM | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 COM | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+COM | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1282,6 +1312,12 @@ CPT | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut
 CPT | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 CPT | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 CPT | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+CPT | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -1532,6 +1568,12 @@ CPT-FINANCE | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corp
 CPT-FINANCE | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 CPT-FINANCE | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 CPT-FINANCE | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -1782,6 +1824,12 @@ CT | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut=
 CT | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+CT | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -2032,6 +2080,12 @@ CT-N1 | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps stat
 CT-N1 | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT-N1 | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT-N1 | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+CT-N1 | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -2282,6 +2336,12 @@ DC | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut=
 DC | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 DC | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 DC | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+DC | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -2532,6 +2592,12 @@ DIR | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut
 DIR | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 DIR | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 DIR | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -2782,6 +2848,12 @@ RESP | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statu
 RESP | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+RESP | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -3032,6 +3104,12 @@ RESP-SANS-BRANCHE | PATCH /api/chantiers/:id/statut | chantier-termine | défaut
 RESP-SANS-BRANCHE | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -3282,6 +3360,12 @@ SA | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statut=
 SA | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 200 écrit (Devis,DevisLigne)
 SA | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 SA | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
+SA | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+SA | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+SA | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+SA | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+SA | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+SA | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -3532,6 +3616,12 @@ TECH | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, corps statu
 TECH | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+TECH | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 409 « L’affaire de cette intervention est annulée : plus aucun coût ne peut y être saisi. » inchangé
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 200 écrit (CoutInterventionHeure,JournalSaisieChantier)
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -3782,6 +3872,12 @@ TECH-SANS-FICHE | PATCH /api/chantiers/:id/statut | chantier-termine | défaut, 
 TECH-SANS-FICHE | PATCH /api/devis/:id | devis-brouillon | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé

@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type { AuthRequest } from '../../http/auth';
 import { valeurJournal } from '../../commun/journal-administration';
-import { dateIsoStricte } from '../../commun/dates';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateIsoStricte } from '../../commun/dates';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { auteurJournalSav } from '../interventions/metier';
 import { type RemisesSociete, contratRemisable, tauxRemiseSociete } from './remise';
@@ -149,7 +149,9 @@ export function lireSaisieCreation(body: Record<string, unknown>, reglages: Born
 export const CHAMPS_FIGES = ['clientId', 'type', 'dateDebut'] as const;
 
 // Modification : libellé, date de signature et options de facturation (réponse de Nelson du 28-11-2026 à la
-// question 12, « A » : modifiables, avec un motif, tant qu'aucune facture n'est émise sur le contrat). Seuls
+// question 12, « A » : modifiables, avec un motif, tant qu'aucune facture n'est émise sur le contrat ; depuis
+// K-1b-1, lecture plus stricte, appliquée sans réponse à K-1b Q6 b (option A) : tant qu'aucune facture
+// d'échéance n'existe, brouillon compris, garde de routes.ts et de la base). Seuls
 // les champs envoyés changent ; l'engagement et la reconduction restent cohérents avec l'état résultant :
 // passer à « sans engagement » retire la reconduction (elle n'a plus d'objet), passer d'aucun engagement à
 // un engagement exige de la choisir, et la choisir sans engagement est refusé. Aucune valeur par défaut.
@@ -252,4 +254,11 @@ export async function journaliserContratRecurrent(
 // l'ordre inverse).
 export async function verrouillerContratRecurrent(tx: Prisma.TransactionClient, contratId: string) {
   await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "ContratRecurrent" WHERE "id" = ${contratId} FOR UPDATE`);
+}
+
+// Jour civil de l'entreprise : la fin d'un échéancier ouvert, la clôture d'un contrat et la facture d'une échéance (date
+// de facturation prévue, K-1b-1) se comparent à la date du jour. Partagé par routes.ts et facturation.ts.
+export async function aujourdhuiSociete(db: Pick<Prisma.TransactionClient, 'companySettings'>): Promise<string> {
+  const societe = await db.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
+  return aujourdHuiEntreprise(societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
 }

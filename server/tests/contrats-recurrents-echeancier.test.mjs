@@ -74,10 +74,14 @@ const FUSEAU = 'Europe/Paris';
 const INSTANT_1ER_JUIN_2027 = Date.UTC(2027, 4, 31, 22, 30); // UTC 31-05-2027, Paris 01-06-2027
 const INSTANT_1ER_JUILLET_2027 = Date.UTC(2027, 5, 30, 22, 30); // UTC 30-06-2027, Paris 01-07-2027
 const INSTANT_31_DECEMBRE_2027 = Date.UTC(2027, 11, 30, 23, 30); // UTC 30-12-2027, Paris 31-12-2027 (UTC+1)
-const CLES_ECHEANCIER = ['aujourdhui', 'calculeJusquAu', 'finEngagement', 'finFacturation', 'periodes', 'sansFinConnue'];
-const CLES_PERIODE = ['dateFacturationPrevue', 'debut', 'fin', 'lignes', 'totalHt'];
+// Sous-lot K-1b-1 (cadrage v4.1, § 3.2, table des routes, ligne de l'échéancier : « Gagne, par période et par ligne, le statut
+// de facturation et, dans le périmètre du lecteur, l'identifiant et le numéro de la facture ») : `ecartConcordance` (V-1) au
+// niveau de l'échéancier ; `statutFacturation`, `facture` et `montantsFiges` par période ; `statutFacturation` par ligne.
+// Leur contenu est éprouvé par contrats-recurrents-facture-echeance*.test.mjs ; ici, les clés exactes seulement.
+const CLES_ECHEANCIER = ['aujourdhui', 'calculeJusquAu', 'ecartConcordance', 'finEngagement', 'finFacturation', 'periodes', 'sansFinConnue'];
+const CLES_PERIODE = ['dateFacturationPrevue', 'debut', 'facture', 'fin', 'lignes', 'montantsFiges', 'statutFacturation', 'totalHt'];
 // Correctif du 05-12-2026 : `rattrapage` renommé `regularisation`, sans alias ; base et remise de chaque ligne (en vue de K-1b).
-const CLES_LIGNE_ECHEANCE = ['debut', 'designation', 'fin', 'ligneId', 'montantBaseHt', 'montantHt', 'ordre', 'regularisation', 'remiseHt', 'tauxTva'];
+const CLES_LIGNE_ECHEANCE = ['debut', 'designation', 'fin', 'ligneId', 'montantBaseHt', 'montantHt', 'ordre', 'regularisation', 'remiseHt', 'statutFacturation', 'tauxTva'];
 const trie = (liste) => [...liste].sort();
 
 if (!TEST_DATABASE_URL) {
@@ -385,7 +389,7 @@ if (!TEST_DATABASE_URL) {
       await ok(changerStatut(contrat.id, { statut: 'ANNULE', motif: 'TEST annulation du contrat' }));
       for (const [compte, auth] of ADMIS()) {
         const res = await sansEcriture(() => lireEcheancier(contrat.id, auth), 200, undefined, `${compte} : contrat annulé`);
-        assert.deepEqual(sansCle(res.body, 'aujourdhui'), { finEngagement: '2029-03-14', finFacturation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [] }, compte);
+        assert.deepEqual(sansCle(res.body, 'aujourdhui'), { finEngagement: '2029-03-14', finFacturation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [], ecartConcordance: null }, compte);
       }
     });
 

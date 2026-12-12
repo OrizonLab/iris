@@ -33,6 +33,7 @@ import { envoiFacture } from './envois';
 import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
+import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 
 // Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
 const REFUS_AVOIR_PARTIEL = {
@@ -395,11 +396,15 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
   });
 
   // Émission : par l'administration, ou par l'assistante technique pour les brouillons créés par une
-  // assistante technique (réponse 6 du 06-11-2026) ; un brouillon de l'administration lui répond 404.
+  // assistante technique (réponse 6 du 06-11-2026) ; un brouillon de l'administration lui répond 404. Le brouillon est
+  // relu sous son verrou, que sa modification (PATCH /api/factures/:id/brouillon) prend aussi (K-1b-1). Une facture
+  // d'échéance d'un contrat récurrent passe en plus les contrôles et copies de `controlerEtFigerEcheance`
+  // (contratsRecurrents/facturation.ts), sur la version des mentions légales que l'émission attache (N6).
   app.post('/api/factures/:id/emettre', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     try {
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerParametrageComptable(tx);
+        await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
         const facture = await tx.facture.findFirst({ where: pieceVisible(paramId(req), req.user?.role), include: { lignes: true, ventilationTva: true } });
         if (!facture) return { erreur: 'NOT_FOUND' as const };
         if (facture.statut !== 'BROUILLON') return { erreur: 'NOT_DRAFT' as const };
@@ -409,8 +414,11 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         const annee = facture.dateEmission.getUTCFullYear();
         const derniereEmise = await derniereDateFactureNumerotee(tx);
         if (derniereEmise && facture.dateEmission < derniereEmise.dateEmission) return { erreur: 'CHRONOLOGY' as const, limite: derniereEmise.dateEmission };
-        const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { id: true } });
+        const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { id: true, escompte: true } });
         if (!mentions) return { erreur: 'LEGAL_MENTIONS_MISSING' as const };
+        // Facture d'échéance (K-1b-1) : concordance, escompte, option pour les débits, puis copies figées. Un refus
+        // laisse le brouillon en brouillon et ne consomme aucun numéro.
+        const copiesEcheance = await controlerEtFigerEcheance(tx, facture, mentions);
         // Avant le numéro : un refus ne consomme aucun numéro de la séquence, et annule la copie de
         // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.
         const identiteEmetteurId = await figerIdentiteEmetteur(tx);
@@ -423,7 +431,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         const identite = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { prefixeFacture: true } });
         const prefixe = (identite?.prefixeFacture || 'F').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'F';
         const numero = `${prefixe}${annee}-${String(sequence.dernierNumero).padStart(4, '0')}`;
-        const maj = await tx.facture.update({ where: { id: facture.id }, data: { statut: 'EMISE', annee, numero, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId, clientAdresse: formaterAdresseFacturation(siteFacturation) }, include: factureInclude });
+        const maj = await tx.facture.update({ where: { id: facture.id }, data: { statut: 'EMISE', annee, numero, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId, clientAdresse: formaterAdresseFacturation(siteFacturation), ...copiesEcheance }, include: factureInclude });
         await tx.ecritureFacture.createMany({ data: ecritures.map(e => ({ ...e, factureId: facture.id })) });
         await tx.facture.update({ where: { id: facture.id }, data: { ecrituresScellees: true } });
         await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'EMISSION', detail: `Numéro ${numero}, version légale ${mentions.id}, identité de l’émetteur ${identiteEmetteurId}` } });
@@ -498,7 +506,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         const avoir = await tx.facture.create({ data: {
           type: 'AVOIR', estAvoirAnnulation: true, factureOrigineId: facture.id, numero, annee, statut: 'EMISE', dateEmission: dateAvoir, dateEcheance: dateAvoir,
           clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse,
-          origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId,
+          origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId, contratRecurrentId: facture.contratRecurrentId,
           motifHorsAffaire: facture.motifHorsAffaire, mentionsLegalesVersionId: facture.mentionsLegalesVersionId, identiteEmetteurId,
           totalHt: facture.totalHt, totalTva: facture.totalTva, totalTtc: facture.totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now,
           lignes: { create: facture.lignes.map(({ id: _id, factureId: _factureId, ...ligne }) => ligne) },
@@ -630,7 +638,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         const avoir = await tx.facture.create({ data: {
           type: 'AVOIR', estAvoirAnnulation: false, factureOrigineId: facture.id, numero, annee, statut: 'EMISE', dateEmission: dateAvoir, dateEcheance: dateAvoir,
           clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse,
-          origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId,
+          origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId, contratRecurrentId: facture.contratRecurrentId,
           motifHorsAffaire: facture.motifHorsAffaire, mentionsLegalesVersionId: facture.mentionsLegalesVersionId, identiteEmetteurId,
           totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now, lignes: { create: lignes }, ventilationTva: { create: ventilationTva },
           ecrituresComptables: { create: ecritures }, cleEnvoi,

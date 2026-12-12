@@ -15,7 +15,7 @@ import { lireReglementsEtAvoirsDeLaFacture } from '../reglements/lectureFacture'
 // lecteur (visibles, cf. ./droits.ts ; AT-3) ; 409 avec le message de refusDocumentFacture (pièce non
 // émise, mentions légales ou adresse de facturation figées absentes).
 export async function lireFacturePdf(tx: Prisma.TransactionClient, id: string, visibles: Prisma.FactureWhereInput = {}) {
-  const facture = await tx.facture.findFirst({ where: { AND: [{ id }, visibles] }, include: { ...factureInclude, identiteEmetteur: { include: { logo: { select: { contenu: true } } } } } });
+  const facture = await tx.facture.findFirst({ where: { AND: [{ id }, visibles] }, include: { ...factureInclude, lignes: { orderBy: { ordre: 'asc' }, include: { echeanceFacturee: true } }, identiteEmetteur: { include: { logo: { select: { contenu: true } } } } } });
   if (!facture) return refusPdf(404, 'Facture introuvable.');
   const refus = refusDocumentFacture(facture);
   if (refus) return refusPdf(409, refus);

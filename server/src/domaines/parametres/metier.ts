@@ -10,6 +10,7 @@ export interface Parametres {
   journalConservationJours: number; anticipationVisitesJours: number | null; pasTempsPasseMinutes: number | null;
   tempsMinimumMinutes: number; modeEnvoi: string; engagementMinMois: number; engagementMaxMois: number;
   tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null;
+  mentionRegularisation: string;
 }
 
 // Réglage unique (singleton) créé à sa première lecture. Avec un `update` vide, Prisma

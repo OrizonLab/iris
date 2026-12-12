@@ -52,8 +52,10 @@ export class FactureRattachementRefuse extends Error {
 // annulée (« oui je valide ton choix par defaut ») ; et à l'émission d'un brouillon dont l'origine a été
 // annulée depuis sa création (« Oui je valide aussi le refus d’emetre un brouillon »). Chaque statut est relu
 // sous verrou partagé, dans l'ordre des annulations (intervention, contrat, affaire : devis/annulation.ts) :
-// une annulation en cours est attendue, puis refusée. L'intervention verrouillée garde son contrat et son affaire.
-export async function refuserOrigineAnnulee(tx: Prisma.TransactionClient, piece: { origine: string; chantierId: string | null; interventionId: string | null; contratMaintenanceId: string | null }) {
+// une annulation en cours est attendue, puis refusée. L'intervention verrouillée garde son contrat et son affaire. Depuis
+// K-1b-1, une facture d'échéance d'un contrat récurrent annulé est refusée de même (cadrage K-1b v4.1, § 3.2.4, émission,
+// point 1) ; la création la refuse déjà sous le verrou exclusif du contrat (contratsRecurrents/facturation.ts).
+export async function refuserOrigineAnnulee(tx: Prisma.TransactionClient, piece: { origine: string; chantierId: string | null; interventionId: string | null; contratMaintenanceId: string | null; contratRecurrentId?: string | null }) {
   const statutContrat = async (id: string) => (await tx.$queryRaw<Array<{ statut: string }>>(Prisma.sql`SELECT "statut" FROM "ContratMaintenance" WHERE "id" = ${id} FOR SHARE`))[0]?.statut;
   const statutAffaire = async (id: string) => (await tx.$queryRaw<Array<{ statut: string }>>(Prisma.sql`SELECT "statut" FROM "Chantier" WHERE "id" = ${id} FOR SHARE`))[0]?.statut;
   if (piece.origine === 'INTERVENTION' && piece.interventionId) {
@@ -73,6 +75,10 @@ export async function refuserOrigineAnnulee(tx: Prisma.TransactionClient, piece:
   }
   if (piece.origine === 'CHANTIER' && piece.chantierId && await statutAffaire(piece.chantierId) === 'ANNULE') {
     throw new FactureRattachementRefuse(409, 'Une affaire annulée ne peut pas être facturée.');
+  }
+  if (piece.origine === 'CONTRAT_RECURRENT' && piece.contratRecurrentId) {
+    const [contrat] = await tx.$queryRaw<Array<{ statut: string }>>(Prisma.sql`SELECT "statut" FROM "ContratRecurrent" WHERE "id" = ${piece.contratRecurrentId} FOR SHARE`);
+    if (contrat?.statut === 'ANNULE') throw new FactureRattachementRefuse(409, 'Un contrat récurrent annulé ne se facture pas.');
   }
 }
 

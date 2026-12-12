@@ -124,7 +124,8 @@ const joursEntre = (debut: string, fin: string) => Math.round((enDate(fin).getTi
 const euros = (centimes: bigint) => Number(centimes) / 100;
 
 // Bloc civil de `periodicite` mois qui contient le jour : janvier à décembre découpés en blocs de 1, 3, 6 ou 12 mois.
-function blocCivil(j: string, periodicite: number): { debut: string; fin: string } {
+// Exporté pour la borne de l'ajout d'une ligne d'un contrat facturé (facturationCalcul.ts ; même règle en base, fin_bloc_civil).
+export function blocCivil(j: string, periodicite: number): { debut: string; fin: string } {
   const a = annee(j);
   const premierMois = Math.floor((mois(j) - 1) / periodicite) * periodicite + 1;
   const dernierMois = premierMois + periodicite - 1;

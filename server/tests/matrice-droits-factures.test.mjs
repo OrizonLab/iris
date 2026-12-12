@@ -70,9 +70,12 @@ const ADMINISTRATION = ['SA', 'AD', 'AD-COM', 'DIR'];
 // autres types reçoivent le refus de requireGestionFactures. Ses avoirs et annulations admis, et leurs montants, sont éprouvés
 // par assistante-technique-avoirs.test.mjs. Règlements et « réglée » à la main restent à l'administration.
 const ASSISTANTE = 'AT';
+// Sous-lot K-1b-1 (cadrage v4.1, § 3.2, table des routes : gardes requireGestionContratsRecurrents et requireGestionFactures) :
+// la création de la facture d'une échéance d'un contrat récurrent lui est ouverte comme la facture au temps passé.
+const ROUTE_FACTURE_ECHEANCE = 'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture';
 const ROUTES_OUVERTES_AT3 = [
   'POST /api/factures', 'POST /api/factures/:id/emettre', 'POST /api/factures/:id/envois', 'POST /api/interventions/:id/facture-temps-passe',
-  'POST /api/factures/:id/annuler', 'POST /api/factures/:id/avoirs',
+  'POST /api/factures/:id/annuler', 'POST /api/factures/:id/avoirs', ROUTE_FACTURE_ECHEANCE,
 ];
 // Les 11 autres comptes, refusés à l'entrée de chaque route des factures (entrees.txt, vérifié par le test de couverture), au
 // message de la garde de la route.
@@ -85,6 +88,9 @@ const ROUTES_DES_FACTURES = [
   'POST /api/factures', 'POST /api/factures/:id/emettre', 'POST /api/factures/:id/regler', 'POST /api/factures/:id/annuler',
   'POST /api/factures/:id/avoirs', 'POST /api/factures/:id/envois', 'POST /api/interventions/:id/facture-temps-passe',
   'POST /api/reglements', 'POST /api/reglements/:id/contrepasser',
+  // K-1b-1 : création du brouillon de la facture d'une échéance (contratsRecurrents/facturation.ts), réservée à D1a-5d par
+  // matrice-droits-ecritures-modifications.test.mjs.
+  ROUTE_FACTURE_ECHEANCE,
 ];
 // Constats des montants (cadrage §3 et §4.4), sans chiffre.
 const MONTANTS_INCHANGES = 'montants inchangés en base';
@@ -195,6 +201,21 @@ const MONTANTS = {
     lignes: [{ nature: 'PRESTATION', quantite: 3.25, prixUnitaireHt: 61.7, tauxTva: 20, totalHt: 200.53, totalTtc: 240.64 }],
     ventilation: [[20, 200.53, 40.11, 240.64]],
   },
+  // Facture d'une échéance d'un contrat récurrent (K-1b-1 ; cadrage v4.1, § 3.2) : abonnement mensuel à échoir, une ligne de
+  // 1,5 × 8,35 € HT par mois à 20 %, sur le mois entier qui précède le mois du jeu : 12,525, arrondi à 12,53 (moitié vers le
+  // haut, exact) ; TVA 2,506 arrondie à 2,51 ; TTC 15,036 arrondi à 15,04 (ligne et ventilation).
+  // Lectures écartées : arrondi au pair, troncature et calcul flottant (1,5 × 8,35 = 12,524999… en binaire), 12,52 ; quantité
+  // entière (8,35 ou 16,70). Ligne de facture : quantité 1, prix unitaire égal au montant de l'échéance (cadrage v4.1, § 3.2,
+  // l. 491 : « quantite = 1, prixUnitaireHt = montantHt ») ; écarte la recopie de la quantité 1,5 et du prix 8,35 du contrat.
+  // Échéance figée : base 12,53, remise nulle (abonnement mensuel), net 12,53, copies de la quantité et du prix du contrat,
+  // sans régularisation ni prix annuel. Le total attendu 12,52 (l'arrondi au pair) est refusé (409, rien d'écrit).
+  echeance: { quantite: 1.5, prixUnitaireHt: 8.35, totalHtAuPair: 12.52 },
+  factureEcheance: {
+    type: 'FACTURE', statut: 'BROUILLON', totalHt: 12.53, totalTva: 2.51, totalTtc: 15.04,
+    lignes: [{ nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 12.53, tauxTva: 20, totalHt: 12.53, totalTtc: 15.04 }],
+    ventilation: [[20, 12.53, 2.51, 15.04]],
+  },
+  echeancesFigees: [[12.53, 0, 12.53, 1.5, 8.35, false, null]],
   // Montants HT des cibles propres (une ligne à 20 %) : distincts entre eux et de ceux du jeu de données (10, 100, 80), pour
   // qu'une valeur existante relue à tort ne passe pas.
   cibles: { emiseNonReglee: 200, reglee: 50, annulee: 30, avoirPartiel: 300, soldeeParAvoir: 20, autreClient: 45, clientDesactive: 40 },
@@ -373,6 +394,12 @@ if (!TEST_DATABASE_URL) {
         const heures = (h) => h.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
         const detail = String(entree?.ligne.detail ?? '');
         if (!detail.includes(`: ${heures(m.heures.saisies)} h saisies `) || !detail.includes(`, ${heures(m.heures.facturees)} h facturées (`)) ecarts.push('heures journalisées');
+      }
+      // Facture d'une échéance (K-1b-1) : les échéances figées de la pièce créée (base, remise, net, copies de la quantité et
+      // du prix du contrat, régularisation, prix annuel), relues en base et comparées à l'attendu.
+      if (m.echeances) {
+        const { rows } = await lecture.query('SELECT "montantBaseHt", "remiseHt", "montantHt", quantite, "prixUnitaireHt", regularisation, "prixAnnuelHt" FROM public."EcheanceFacturee" WHERE "factureId" = $1 ORDER BY debut, "contratRecurrentLigneId"', [creee.id]);
+        if (!memeValeur(rows.map((e) => [e.montantBaseHt, e.remiseHt, e.montantHt, e.quantite, e.prixUnitaireHt, e.regularisation, e.prixAnnuelHt]), m.echeances)) ecarts.push('échéances figées');
       }
       return constat(m.genre, ecarts, await autresMontants({ factures: [creee.id] }, 'de la pièce'));
     };
@@ -586,6 +613,22 @@ if (!TEST_DATABASE_URL) {
       d.interventionTempsPasse = intervention.id;
       d.devisTempsPasse = devis.id;
       d.apercu = await api(SA, 'GET', `/api/interventions/${intervention.id}/facture-temps-passe`);
+      // Facture d'une échéance (K-1b-1) : abonnement de client-actif, mensuel, à échoir, sans engagement, commencé le premier
+      // jour du mois qui précède celui du jeu ; une ligne de 1,5 × 8,35 € HT par mois à 20 %, jamais close. Échéance jouée :
+      // ce mois entier (date de facturation prévue : son premier jour, passée). Aperçu lu avant l'instantané.
+      const [, moisDuJour, anneeDuJour] = d.aujourdhui.split('-').map(Number);
+      const [moisPrecedent, anneePrecedente] = moisDuJour === 1 ? [12, anneeDuJour - 1] : [moisDuJour - 1, anneeDuJour];
+      const mm = String(moisPrecedent).padStart(2, '0');
+      const contratEcheance = await api(SA, 'POST', '/api/contrats-recurrents', {
+        clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Abonnement facturé de la matrice des factures', dateDebut: `01-${mm}-${anneePrecedente}`,
+        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+        lignes: [{ designation: 'TEST Ligne facturée de la matrice des factures', nature: 'PRESTATION', quantite: MONTANTS.echeance.quantite, prixUnitaireHt: MONTANTS.echeance.prixUnitaireHt, periodePrix: 'MOIS', tauxTva: 20, dateDebut: `01-${mm}-${anneePrecedente}` }],
+      }, 201);
+      d.contratEcheance = contratEcheance.id;
+      d.periodeEcheance = `${anneePrecedente}-${mm}-01`;
+      // Un jour qui n'ouvre aucune période de l'échéancier (le 15 du même mois) : 404 « Échéance introuvable ».
+      d.horsEcheancier = `${anneePrecedente}-${mm}-15`;
+      d.apercuEcheance = await api(SA, 'GET', `/api/contrats-recurrents/${d.contratEcheance}/echeances/${d.periodeEcheance}/apercu-facture`);
       // Version brouillon des mentions légales, publiée par une écriture indirecte.
       d.versionBrouillon = (await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions de la matrice des factures v2', cgv: 'TEST CGV v2', penalites: 'TEST pénalités v2' }, 201)).version;
       // Versions des règles comptables, relues en base pour les remappages.
@@ -612,6 +655,13 @@ if (!TEST_DATABASE_URL) {
           heures: heures.map((h) => Number(h.nbrHeures)), prixDevis: Number(ligneDevis.prixUnitaireHt), minimum: devisFige.tempsMinimumMinutes, pas: devisFige.pasTempsPasseMinutes,
           prixCatalogue: Number((await appli.prisma.cataloguePrestation.findUniqueOrThrow({ where: { id: d.mainOeuvre } })).prixVenteHt), apercu: d.apercu.totalHt,
           reglagesDuJour: [reglages.pasTempsPasseMinutes, reglages.tempsMinimumMinutes],
+        },
+        // K-1b-1 : période, statut, total et lignes de l'aperçu de l'échéance jouée, et alertes (aucune ne bloque la création).
+        echeance: {
+          periode: [d.apercuEcheance.periode.debut, d.apercuEcheance.periode.fin, d.apercuEcheance.periode.dateFacturationPrevue], statut: d.apercuEcheance.statutFacturation,
+          totaux: [d.apercuEcheance.totalHt, d.apercuEcheance.totalTva, d.apercuEcheance.totalTtc],
+          lignes: d.apercuEcheance.lignes.map((l) => [l.quantite, l.prixUnitaireHt, l.montantBaseHt, l.remiseHt, l.montantHt, l.totalTtc, l.regularisation]),
+          alertes: d.apercuEcheance.alertes.map((a) => a.code).filter((code) => ['DEJA_FACTUREE', 'DATE_PREVUE_FUTURE', 'CONCORDANCE'].includes(code)),
         },
       };
 
@@ -715,6 +765,24 @@ if (!TEST_DATABASE_URL) {
         for (const c of FAMILLES.intervention.cibles) {
           ajouter(compte, tempsPasse, c.nom, 'défaut, corps dates et total de l’aperçu', cheminTempsPasse(c.ids.id), corpsTempsPasse(d.apercu.totalHt), { code: c.nom === 'inexistant' ? 404 : 409 });
         }
+
+        // Facture d'une échéance d'un contrat récurrent (K-1b-1 ; cadrage v4.1, § 3.2) : total de l'aperçu lu avant l'instantané
+        // (201, montants et échéances figées relus) ; total arrondi au pair (409) ; date d'émission future (400) ; jour qui
+        // n'ouvre aucune période (404) ; contrat inexistant (404). Aucun refus n'écrit.
+        const cheminEcheance = (contratId, periode) => `/api/contrats-recurrents/${contratId}/echeances/${periode}/facture`;
+        const corpsEcheance = (total, { futur = false } = {}) => () => {
+          const jours = joursDuMoment();
+          const date = futur ? jours.demain : jours.aujourdhui;
+          return { dateEmission: date, dateEcheance: date, totalHtAttendu: total };
+        };
+        const echeance = (cible, contexte, chemin, corps, attendu) => ajouter(compte, ROUTE_FACTURE_ECHEANCE, cible, contexte, chemin, corps, attendu);
+        echeance('contrat-recurrent-echeance', 'défaut, corps dates et total de l’aperçu', cheminEcheance(d.contratEcheance, d.periodeEcheance), corpsEcheance(d.apercuEcheance.totalHt), {
+          code: 201, montant: { genre: 'creation', attendu: MONTANTS.factureEcheance, echeances: MONTANTS.echeancesFigees },
+        });
+        echeance('contrat-recurrent-echeance', 'défaut, corps dates et total arrondi au pair', cheminEcheance(d.contratEcheance, d.periodeEcheance), corpsEcheance(MONTANTS.echeance.totalHtAuPair), { code: 409 });
+        echeance('contrat-recurrent-echeance', 'défaut, corps date d’émission future', cheminEcheance(d.contratEcheance, d.periodeEcheance), corpsEcheance(d.apercuEcheance.totalHt, { futur: true }), { code: 400 });
+        echeance('contrat-recurrent-echeance', 'défaut, jour hors de l’échéancier, corps dates et total de l’aperçu', cheminEcheance(d.contratEcheance, d.horsEcheancier), corpsEcheance(d.apercuEcheance.totalHt), { code: 404 });
+        echeance('inexistant', 'défaut, corps dates et total de l’aperçu', cheminEcheance(id('contrat-recurrent', 'inexistant'), d.periodeEcheance), corpsEcheance(d.apercuEcheance.totalHt), { code: 404 });
 
         // Règlements (cible portée par le corps : factureId).
         const reglements = 'POST /api/reglements';
@@ -860,6 +928,29 @@ if (!TEST_DATABASE_URL) {
       for (const [nom, ht] of Object.entries(MONTANTS.cibles)) assert.ok(!htJeu.includes(ht), `cible ${nom} : montant distinct du jeu de données`);
       assert.equal(new Set(Object.values(MONTANTS.cibles)).size, Object.values(MONTANTS.cibles).length, 'montants des cibles distincts entre eux');
       assert.deepEqual(t.tempsPasse, { heures: [tp.heures], prixDevis: tp.prixDevis, minimum: tp.minimumMinutes, pas: tp.pasMinutes, prixCatalogue: tp.prixApresSignature, apercu: ft.totalHt, reglagesDuJour: [tp.pasApresSignature, tp.minimumApresSignature] }, 'facture au temps passé : heures, prix figé du devis, minimum et pas figés, prix du catalogue et réglages changés après la signature, aperçu');
+      // Facture d'une échéance (K-1b-1) : HT, TVA et TTC recalculés en décimal exact depuis la quantité et le prix de la ligne du
+      // contrat ; lectures écartées ; aperçu relu avant l'instantané (période du mois précédent, à facturer, mêmes montants).
+      const ech = MONTANTS.echeance;
+      const htEch = exact.ligneHt(ech.quantite, ech.prixUnitaireHt);
+      const tvaEch = exact.tva(htEch, 20);
+      const fe = MONTANTS.factureEcheance;
+      assert.deepEqual([fe.totalHt, fe.totalTva, fe.totalTtc, fe.lignes[0].prixUnitaireHt, fe.lignes[0].totalHt, fe.lignes[0].totalTtc, fe.ventilation[0]],
+        [exact.euros(htEch), exact.euros(tvaEch), exact.euros(htEch + tvaEch), exact.euros(htEch), exact.euros(htEch), exact.euros(exact.ttcLigne(htEch, 20)), [20, exact.euros(htEch), exact.euros(tvaEch), exact.euros(htEch + tvaEch)]], 'facture d’une échéance : totaux, ligne et ventilation');
+      assert.deepEqual(MONTANTS.echeancesFigees, [[exact.euros(htEch), 0, exact.euros(htEch), ech.quantite, ech.prixUnitaireHt, false, null]], 'facture d’une échéance : échéance figée');
+      for (const [ecartee, quoi] of [
+        [exact.euros(arrondiAuPair(enUnites(ech.quantite, 3) * enUnites(ech.prixUnitaireHt, 2) / 100n)), 'arrondi au pair'],
+        [Math.round(ech.quantite * ech.prixUnitaireHt * 100) / 100, 'calcul flottant'],
+        [Math.trunc(ech.quantite * ech.prixUnitaireHt * 100) / 100, 'troncature'],
+        [ech.prixUnitaireHt, 'quantité 1'],
+        [exact.euros(exact.ligneHt(2, ech.prixUnitaireHt)), 'quantité 2'],
+      ]) assert.notEqual(ecartee, fe.totalHt, `facture d’une échéance, lecture écartée : ${quoi}`);
+      assert.equal(ech.totalHtAuPair, exact.euros(arrondiAuPair(enUnites(ech.quantite, 3) * enUnites(ech.prixUnitaireHt, 2) / 100n)), 'total refusé : l’arrondi au pair');
+      assert.ok(![10, 100, 80, ...Object.values(MONTANTS.cibles)].includes(fe.totalHt), 'facture d’une échéance : montant distinct du jeu de données et des cibles');
+      assert.deepEqual(t.echeance, {
+        periode: [d.periodeEcheance, `${d.periodeEcheance.slice(0, 8)}${String(new Date(Date.UTC(Number(d.periodeEcheance.slice(0, 4)), Number(d.periodeEcheance.slice(5, 7)), 0)).getUTCDate())}`, d.periodeEcheance],
+        statut: 'A_FACTURER', totaux: [fe.totalHt, fe.totalTva, fe.totalTtc],
+        lignes: [[ech.quantite, ech.prixUnitaireHt, fe.totalHt, 0, fe.totalHt, fe.totalTtc, false]], alertes: [],
+      }, 'facture d’une échéance : aperçu relu avant l’instantané');
       // Avoir total de facture-emise-non-reglee : totaux, ligne, ventilation et écritures recalculés en décimal exact depuis
       // le HT relu en base ; les écritures sont celles de l'émission, débit et crédit inversés. Lecture écartée : écritures
       // recopiées sans inversion.

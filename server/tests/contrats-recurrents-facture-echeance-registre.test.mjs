@@ -1,0 +1,407 @@
+// Lot (k), sous-lot K-1b-1 : facture d'une échéance d'un contrat récurrent — gardes du registre (cadrage K-1b v4.1 du
+// 11-12-2026, § 3.2.4 « Gardes du registre » et § 3.2.9 « Registre » ; v3 du 05-12-2026, § 3.2.4 et § 3.2.9, fichier du
+// registre, pour les cas inchangés ; critère 12 de la v4.1 ; note N15 du contrôle de cohérence de mode 1 sur la v4).
+//
+// Décisions et options appliquées :
+//  - K-1b Q3, sans réponse : option C (la facture d'une période porte toutes les lignes de la période ; une période ne peut pas
+//    être « en partie facturée ») ; correctif R1 de la v3, borne corrigée de la v4 : une ligne s'ajoute au plus tôt le lendemain
+//    du dernier jour du **bloc civil** de la dernière période qui porte une échéance facturée non annulée ;
+//  - K-1b Q6 b, sans réponse : option A (le contrat ne se modifie plus dès qu'une facture d'échéance existe, brouillon compris,
+//    même annulée depuis) ; K-1b Q6 c : l'annulation du contrat attend l'avoir total de chaque facture d'échéance ;
+//  - clôture d'une ligne : pas avant la fin de sa dernière échéance facturée (cas de −50,00 € montré à Nelson, K-1b Q6 b) ;
+//    après l'avoir total, la période se refacture au prorata (règle de Nelson du 05-12-2026 : « Une période incomplète […] est
+//    au prorata des jours de cette période, jamais des jours de l'année. »).
+//
+// Chaque garde est éprouvée à l'API (409, message exact, rien d'écrit) et en base (écriture SQL directe dans une transaction
+// annulée), avec un témoin : la même écriture SQL, sur la borne admise ou sur un contrat sans facture, passe ; le refus vient
+// donc de la garde, et non d'une autre contrainte. Les cas datés de 2027 dans la v3 sont transposés en 2025 (§ 3.2.9,
+// « Préalables communs » : aucune date future). Fichier propre au lot, avec sa base jetable ; sans TEST_DATABASE_URL, il
+// s'annonce ignoré : un SKIP n'est pas une réussite.
+import assert from 'node:assert/strict';
+import test, { describe, before } from 'node:test';
+import { REFUS, banc, centimes, randomUUID } from './aides/facture-echeance.mjs';
+
+const TITRE = 'Lot K-1b-1 : facture d’une échéance d’un contrat récurrent — gardes du registre (ajout et clôture de ligne, modification, annulation, immuabilité, cohérence en base) (cadrage v4.1)';
+
+const ABO = (periodicite, tauxRemise = null, extra = {}) => ({ type: 'ABONNEMENT', periodiciteFacturationMois: periodicite, terme: 'A_ECHOIR', tauxRemise, ...extra });
+const ligne = (designation, prix, extra = {}) => ({ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: prix, periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025', ...extra });
+const finDuMois = (jour) => { const [a, m] = jour.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
+// Témoin indépendant du code : dernier jour du bloc civil de `periodicite` mois qui contient le jour (les blocs découpent janvier
+// à décembre de l'année du jour).
+const finBlocTemoin = (jour, periodicite) => {
+  const [a, m] = jour.split('-').map(Number);
+  const dernierMois = Math.ceil(m / periodicite) * periodicite;
+  return new Date(Date.UTC(a, dernierMois, 0)).toISOString().slice(0, 10);
+};
+
+if (!process.env.TEST_DATABASE_URL) {
+  describe(TITRE, { skip: 'TEST_DATABASE_URL absent — voir tests/README.md' }, () => {
+    test('non exécuté', () => {});
+  });
+} else {
+  describe(TITRE, () => {
+    const b = banc('registre');
+    let blocCivil;
+    before(async () => {
+      const echeancierJs = await import('../dist/src/domaines/contratsRecurrents/echeancier.js');
+      ({ blocCivil } = echeancierJs.default ?? echeancierJs);
+    });
+
+    // Insertion SQL directe d'une ligne de contrat (forme de contrats-recurrents-remises.test.mjs, `insererLigne`).
+    const insererLigne = (contratId, dateDebut, valeurs = {}) => {
+      const l = {
+        id: randomUUID(), contratRecurrentId: contratId, ordre: 50, designation: 'TEST Ligne SQL registre', nature: 'PRESTATION', quantite: '1.000', prixUnitaireHt: '100.00',
+        periodePrix: 'MOIS', prixPeriodeHt: null, tauxTva: '20', dateDebut: `${dateDebut}T00:00:00.000Z`, dateFin: null, createdById: b.secours.id, ...valeurs,
+      };
+      const colonnes = Object.keys(l);
+      return [`INSERT INTO "ContratRecurrentLigne" (${colonnes.map((c) => `"${c}"`).join(', ')}) VALUES (${colonnes.map((_, i) => `$${i + 1}`).join(', ')})`, colonnes.map((c) => l[c])];
+    };
+    const sql = (texte, valeurs = []) => [texte, valeurs];
+    // Refus d'une écriture SQL directe et témoin admis : l'écart entre les deux tient à la seule valeur éprouvée.
+    const refusSql = async (requete, quoi) => {
+      const erreur = await b.essaiSql([requete]);
+      assert.ok(erreur, `${quoi} : l’écriture SQL directe devait être refusée`);
+      return erreur;
+    };
+    const admisSql = async (requete, quoi) => assert.equal(await b.essaiSql([requete]), null, `${quoi} : témoin admis en SQL direct`);
+    const contratMensuel = (designation, extra = {}) => b.creerContrat({ ...ABO(1), lignes: [ligne(designation, '100')], ...extra });
+    const facturerEtEmettre = async (contratId, debut) => {
+      const f = await b.facturer(contratId, debut);
+      await b.emise(f.id);
+      return f;
+    };
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Ajout d'une ligne (option C de K-1b Q3 ; correctif R1, borne du bloc civil).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // R1, cas 1 de la v3 transposé : abonnement mensuel depuis le 01-01-2025 ; janvier, février et mars facturés et émis ; avoir
+    // total de janvier. Une ligne au 10-01-2025, puis au 31-03-2025 (dernier jour de la borne), est refusée à l'API (409) et en SQL
+    // direct ; au 01-04-2025, elle est admise (témoin SQL, puis API). Écarte : une garde qui ne lirait que la période de la date de
+    // début (janvier, libérée par l'avoir) ; une borne stricte (31-03 admis) ; une échéance annulée qui compterait encore.
+    test('ajout d’une ligne, cas 1 : après l’avoir total de janvier, une ligne au 10-01-2025 ou au 31-03-2025 est refusée (API et SQL) ; au 01-04-2025, admise', async () => {
+      const contrat = await contratMensuel('TEST R1 cas 1');
+      const janvier = await facturerEtEmettre(contrat.id, '2025-01-01');
+      await facturerEtEmettre(contrat.id, '2025-02-01');
+      await facturerEtEmettre(contrat.id, '2025-03-01');
+      await b.ok(b.avoirTotal(janvier.id));
+      for (const jour of ['10-01-2025', '31-03-2025']) {
+        await b.refuse(() => b.ajouterLigne(contrat.id, ligne('TEST R1 ajout', '50', { dateDebut: jour })), 409, REFUS.ligneAvantFacture('31-03-2025', '01-04-2025'), `ligne au ${jour}`);
+        await refusSql(insererLigne(contrat.id, jour.split('-').reverse().join('-')), `ligne au ${jour}`);
+      }
+      await admisSql(insererLigne(contrat.id, '2025-04-01'), 'ligne au 01-04-2025');
+      const admise = await b.ok(b.ajouterLigne(contrat.id, ligne('TEST R1 ajout', '50', { dateDebut: '01-04-2025' })), 201);
+      assert.ok(admise.id);
+    });
+
+    // R1, cas 2 de la v3 transposé : mars facturé avant janvier (brouillons) ; une ligne au 10-01-2025 est refusée, la borne étant
+    // la fin du bloc de mars, et non celle de la dernière facture créée (janvier, 31-01). Écarte une borne lue sur la dernière
+    // facture créée, ou sur la période de la date de début.
+    test('ajout d’une ligne, cas 2 : mars facturé avant janvier, une ligne au 10-01-2025 ou au 15-02-2025 est refusée jusqu’au 31-03-2025', async () => {
+      const contrat = await contratMensuel('TEST R1 cas 2');
+      await b.facturer(contrat.id, '2025-03-01');
+      await b.facturer(contrat.id, '2025-01-01');
+      for (const jour of ['10-01-2025', '15-02-2025']) {
+        await b.refuse(() => b.ajouterLigne(contrat.id, ligne('TEST R1 désordre', '50', { dateDebut: jour })), 409, REFUS.ligneAvantFacture('31-03-2025', '01-04-2025'), `ligne au ${jour}`);
+      }
+      await refusSql(insererLigne(contrat.id, '2025-02-15'), 'ligne au 15-02-2025');
+      await admisSql(insererLigne(contrat.id, '2025-04-01'), 'ligne au 01-04-2025');
+    });
+
+    // R1, cas 3 de la v3 transposé : une seconde facture non annulée pour une période déjà facturée, portant l'échéance d'une autre
+    // ligne du contrat (que l'index des échéances, par ligne, ne verrait pas), insérée en SQL direct, est refusée par l'index
+    // unique de `Facture` (23505, `Facture_echeance_contrat_recurrent_unique`). Témoin : la même insertion complète pour juin,
+    // période non facturée, passe toutes les contraintes, différées comprises.
+    test('ajout d’une ligne, cas 3 : seconde facture d’une période facturée, sur une autre ligne, refusée en SQL par l’index unique de Facture ; témoin admis pour une autre période', async () => {
+      const contrat = await b.creerContrat({ ...ABO(1), lignes: [ligne('TEST R1 cas 3 L1', '100'), ligne('TEST R1 cas 3 L2', '100', { dateDebut: '01-05-2025' })] });
+      const avril = await b.facturer(contrat.id, '2025-04-01');
+      assert.equal((await b.echeancesDeFacture(avril.id)).length, 1, 'avril ne porte que la première ligne');
+      const doublon = await b.essaiSql(factureSql({ contratId: contrat.id, ligneId: contrat.lignes[1].id, echeanceDebut: '2025-04-01', debut: '2025-04-01' }), { immediat: true });
+      assert.equal(doublon?.code, '23505', JSON.stringify(doublon));
+      assert.match(doublon.constraint ?? doublon.message, /Facture_echeance_contrat_recurrent_unique/);
+      assert.equal(await b.essaiSql(factureSql({ contratId: contrat.id, ligneId: contrat.lignes[1].id, echeanceDebut: '2025-06-01' }), { immediat: true }), null, 'témoin : juin, période non facturée');
+    });
+
+    // Critère 12 et borne corrigée de la v4 (§ 3.2.4) : trimestriel à 3 %, une ligne close au 20-05-2025 ; le trimestre, tronqué du
+    // 01-04 au 20-05, est facturé et émis. Une ligne au 21-05-2025 ou au 30-06-2025 est refusée, à l'API (« facturé jusqu'au
+    // 30-06-2025 ») et en SQL direct ; au 01-07-2025, admise. Le trimestre, allongé au 30-06 par l'horizon de la ligne ouverte,
+    // reste « Facturée », et la facture du 3e trimestre passe la concordance (291,00 € HT : 3 × 100 × 0,97, sans part de la ligne
+    // close).
+    // Écarte : une borne sur la fin de la période facturée (20-05 : la ligne au 21-05 admise, mutant de la v4.1) ; une concordance
+    // qui comparerait aussi la fin de la période (refus du 3e trimestre, mutant de la v4.1).
+    test('borne du bloc civil : trimestre tronqué au 20-05-2025 facturé ; ligne au 21-05-2025 refusée (API et SQL), au 01-07-2025 admise ; la concordance passe au trimestre suivant', async () => {
+      const contrat = await b.creerContrat({ ...ABO(3, '3'), lignes: [ligne('TEST Borne L1', '100')] });
+      await b.ok(b.cloturerLigne(contrat.id, contrat.lignes[0].id, '20-05-2025'));
+      const t2 = await facturerEtEmettre(contrat.id, '2025-04-01');
+      assert.deepEqual([(await b.facture(t2.id)).periodeDebut, (await b.facture(t2.id)).periodeFin], ['2025-04-01', '2025-05-20']);
+      for (const jour of ['21-05-2025', '30-06-2025']) {
+        await b.refuse(() => b.ajouterLigne(contrat.id, ligne('TEST Borne ajout', '100', { dateDebut: jour })), 409, REFUS.ligneAvantFacture('30-06-2025', '01-07-2025'), `ligne au ${jour}`);
+        await refusSql(insererLigne(contrat.id, jour.split('-').reverse().join('-')), `ligne au ${jour}`);
+      }
+      await admisSql(insererLigne(contrat.id, '2025-07-01'), 'ligne au 01-07-2025');
+      await b.ok(b.ajouterLigne(contrat.id, ligne('TEST Borne L2', '100', { dateDebut: '01-07-2025' })), 201);
+      // L'échéancier montre la période facturée telle que figée (§ 3.2.4 : « Pour une période facturée : montants figés et période
+      // figée »), sans écart de concordance, bien que le calcul l'allonge désormais au 30-06.
+      const echeancier = await b.echeancier(contrat.id);
+      assert.equal(echeancier.ecartConcordance, null);
+      const t2Apres = echeancier.periodes.find((p) => p.debut === '2025-04-01');
+      assert.deepEqual([t2Apres.fin, t2Apres.montantsFiges], ['2025-05-20', true], 'période figée');
+      // 100 × (1 + 20/31) × 0,97 = 159,5806… → 159,58 € HT (cas 5 de #790, trimestre tronqué) : inchangé par l'allongement.
+      assert.deepEqual(t2Apres.lignes.map((l) => [l.debut, l.fin, centimes(l.montantHt)]), [['2025-04-01', '2025-05-20', 15958n]], 'la part de la ligne close est inchangée');
+      assert.equal(centimes((await b.facture(t2.id)).totalHt), 15958n);
+      assert.equal(t2Apres.statutFacturation, 'FACTUREE');
+      const t3 = await b.facturer(contrat.id, '2025-07-01');
+      assert.equal(centimes((await b.facture(t3.id)).totalHt), 29100n);
+      assert.deepEqual((await b.lignesFacture(t3.id)).map((l) => l.designation), ['TEST Borne L2 du 01-07-2025 au 30-09-2025']);
+    });
+
+    // § 3.2.4 et § 3.2.9 : la fonction SQL `fin_bloc_civil(date, int)` rend, pour chaque périodicité (1, 3, 6, 12) et trois jours
+    // de chaque mois de 2024 (bissextile) et de 2025, le même jour que `blocCivil` (echeancier.ts) et que le témoin indépendant.
+    // Écarte un bloc glissant (fin = jour + périodicité), un découpage décalé d'un mois, un 29-02 manqué.
+    test('fin_bloc_civil en base égale blocCivil et le témoin, pour chaque périodicité et trois jours de chaque mois de 2024 et 2025', async () => {
+      const jours = [];
+      for (const annee of [2024, 2025]) {
+        for (let m = 1; m <= 12; m += 1) {
+          const premier = `${annee}-${String(m).padStart(2, '0')}-01`;
+          jours.push(premier, `${annee}-${String(m).padStart(2, '0')}-15`, finDuMois(premier));
+        }
+      }
+      for (const periodicite of [1, 3, 6, 12]) {
+        const { rows } = await b.sql.query('SELECT j::text AS jour, fin_bloc_civil(j, $2)::text AS fin FROM unnest($1::date[]) AS j', [jours, periodicite]);
+        assert.equal(rows.length, jours.length);
+        for (const { jour, fin } of rows) {
+          assert.equal(fin, finBlocTemoin(jour, periodicite), `fin_bloc_civil(${jour}, ${periodicite})`);
+          assert.equal(blocCivil(jour, periodicite).fin, fin, `blocCivil(${jour}, ${periodicite})`);
+        }
+      }
+      assert.equal(finBlocTemoin('2024-02-10', 1), '2024-02-29');
+      assert.equal(finBlocTemoin('2025-05-20', 3), '2025-06-30');
+      assert.equal(finBlocTemoin('2025-07-01', 6), '2025-12-31');
+    });
+
+    // N15 du contrôle de cohérence : deux lignes, l'une close à la fin de la dernière période facturée (31-03-2025, admise : pas
+    // avant la fin de sa dernière échéance) ; la facture d'avril passe la concordance et ne porte que l'autre ligne (100,00 € HT ;
+    // écarte 200,00 €, ligne close encore facturée), mars restant à 200,00 € HT.
+    test('concordance après la clôture d’une ligne à la fin de la dernière période facturée : la facture suivante passe et ne porte que l’autre ligne', async () => {
+      const contrat = await b.creerContrat({ ...ABO(1), lignes: [ligne('TEST N15 L1', '100'), ligne('TEST N15 L2', '100')] });
+      const mars = await facturerEtEmettre(contrat.id, '2025-03-01');
+      await b.ok(b.cloturerLigne(contrat.id, contrat.lignes[1].id, '31-03-2025'));
+      const avril = await b.facturer(contrat.id, '2025-04-01');
+      await b.emise(avril.id);
+      assert.equal(centimes((await b.facture(avril.id)).totalHt), 10000n);
+      assert.deepEqual((await b.lignesFacture(avril.id)).map((l) => l.designation), ['TEST N15 L1 du 01-04-2025 au 30-04-2025']);
+      assert.equal(centimes((await b.facture(mars.id)).totalHt), 20000n);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Clôture d'une ligne (v3, § 3.2.4, inchangée).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Mensuel à 100 € : après la facture de juin, la clôture au 15-06-2025 ou au 29-06-2025 est refusée, à l'API (« facturée
+    // jusqu'au 30-06-2025 ») et en SQL direct ; au 30-06-2025, admise. Sur un second contrat, après l'avoir total de juin, la
+    // clôture au 15-06-2025 est admise et juin se refacture au prorata des jours du mois : 100 × 15 / 30 = 50,00 € HT. Écarte :
+    // −50,00 € (le montant négatif montré à Nelson) ; 49,32 € (prorata des jours de l'année, 1 200 × 15 / 365, interdit par la
+    // règle du 05-12-2026) ; 100,00 € (mois entier) ; une borne stricte (29-06 admis) ou lue sur la période (30-06 refusé).
+    test('clôture d’une ligne : refusée avant la fin de sa dernière échéance facturée (API et SQL), admise le dernier jour ; après l’avoir total, admise et juin refacturé 50,00 € HT', async () => {
+      const contrat = await contratMensuel('TEST Clôture 1');
+      await b.facturer(contrat.id, '2025-06-01');
+      const ligneId = contrat.lignes[0].id;
+      for (const jour of ['15-06-2025', '29-06-2025']) {
+        await b.refuse(() => b.cloturerLigne(contrat.id, ligneId, jour), 409, REFUS.clotureAvantFacture('30-06-2025'), `clôture au ${jour}`);
+        await refusSql(sql('UPDATE "ContratRecurrentLigne" SET "dateFin" = $1::timestamp WHERE "id" = $2', [jour.split('-').reverse().join('-'), ligneId]), `clôture au ${jour}`);
+      }
+      await admisSql(sql('UPDATE "ContratRecurrentLigne" SET "dateFin" = \'2025-06-30\'::timestamp WHERE "id" = $1', [ligneId]), 'clôture au 30-06-2025');
+      await b.ok(b.cloturerLigne(contrat.id, ligneId, '30-06-2025'));
+
+      const autre = await contratMensuel('TEST Clôture 2');
+      const juin = await facturerEtEmettre(autre.id, '2025-06-01');
+      await b.refuse(() => b.cloturerLigne(autre.id, autre.lignes[0].id, '15-06-2025'), 409, REFUS.clotureAvantFacture('30-06-2025'), 'clôture avant l’avoir');
+      await b.ok(b.avoirTotal(juin.id));
+      await b.ok(b.cloturerLigne(autre.id, autre.lignes[0].id, '15-06-2025'));
+      const refaite = await b.facturer(autre.id, '2025-06-01');
+      assert.equal(centimes((await b.facture(refaite.id)).totalHt), 5000n, 'juin au prorata : 50,00 € HT');
+      assert.deepEqual((await b.lignesFacture(refaite.id)).map((l) => l.designation), ['TEST Clôture 2 du 01-06-2025 au 15-06-2025']);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Modification et annulation du contrat (K-1b Q6 b, option A ; K-1b Q6 c).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Option A de K-1b Q6 b : la modification du contrat est refusée (409, sans écriture ; en SQL direct, pour le libellé, la date
+    // de signature, la périodicité et la remise) avec un brouillon d'échéance, avec une facture émise, et avec une facture émise
+    // puis annulée par son avoir total ; elle est admise sur un contrat sans facture (API et témoin SQL). Écarte une garde qui ne
+    // compterait que les factures non annulées (option B, mutant de la v3) ou que les factures émises (brouillon ignoré).
+    test('modification du contrat refusée avec un brouillon, une facture émise ou une facture émise puis annulée (API et SQL) ; admise sans facture', async () => {
+      const colonnes = [['libelle', 'TEST libellé SQL'], ['dateSignature', '2025-01-02T00:00:00.000Z'], ['periodiciteFacturationMois', 6], ['tauxRemise', '2']];
+      const essais = async (contratId, quoi, admis) => {
+        for (const [colonne, valeur] of colonnes) {
+          const requete = sql(`UPDATE "ContratRecurrent" SET "${colonne}" = $1 WHERE "id" = $2`, [valeur, contratId]);
+          if (admis) await admisSql(requete, `${quoi} : ${colonne}`);
+          else await refusSql(requete, `${quoi} : ${colonne}`);
+        }
+      };
+      const nouveau = () => b.creerContrat({ ...ABO(3, '3'), lignes: [ligne('TEST Modif', '100')] });
+      const sansFacture = await nouveau();
+      await essais(sansFacture.id, 'sans facture', true);
+      const brouillon = await nouveau();
+      await b.facturer(brouillon.id, '2025-04-01');
+      const emise = await nouveau();
+      await facturerEtEmettre(emise.id, '2025-04-01');
+      const annulee = await nouveau();
+      const fa = await facturerEtEmettre(annulee.id, '2025-04-01');
+      await b.ok(b.avoirTotal(fa.id));
+      for (const [contrat, quoi] of [[brouillon, 'brouillon'], [emise, 'facture émise'], [annulee, 'facture émise puis annulée']]) {
+        await b.refuse(() => b.modifierContrat(contrat.id, { libelle: `TEST nouveau libellé ${b.suffixe()}` }), 409, REFUS.contratFacture, `${quoi} : libellé`);
+        await b.refuse(() => b.modifierContrat(contrat.id, { dateSignature: '02-01-2025' }), 409, REFUS.contratFacture, `${quoi} : date de signature`);
+        await essais(contrat.id, quoi, false);
+      }
+      const modifie = await b.ok(b.modifierContrat(sansFacture.id, { libelle: `TEST libellé modifié ${b.suffixe()}` }));
+      assert.match(modifie.libelle, /^TEST libellé modifié/);
+    });
+
+    // K-1b Q6 c : l'annulation du contrat est refusée (409, sans écriture ; SQL direct) avec un brouillon d'échéance et avec une
+    // facture émise ; après l'avoir total de la facture émise, elle est admise. Témoin SQL : un contrat sans facture s'annule.
+    // Écarte une annulation qui laisserait une échéance facturée vivante sur un contrat annulé.
+    test('annulation du contrat refusée avec une échéance facturée non annulée (brouillon ou émise ; API et SQL), admise après l’avoir total', async () => {
+      const annulerSql = (contratId) => sql('UPDATE "ContratRecurrent" SET "statut" = \'ANNULE\' WHERE "id" = $1', [contratId]);
+      const temoin = await contratMensuel('TEST Annulation témoin');
+      await admisSql(annulerSql(temoin.id), 'contrat sans facture');
+      const avecBrouillon = await contratMensuel('TEST Annulation brouillon');
+      await b.facturer(avecBrouillon.id, '2025-03-01');
+      await b.refuse(() => b.changerStatut(avecBrouillon.id, 'ANNULE'), 409, REFUS.annulationContrat, 'brouillon');
+      await refusSql(annulerSql(avecBrouillon.id), 'brouillon');
+      const avecEmise = await contratMensuel('TEST Annulation émise');
+      const mars = await facturerEtEmettre(avecEmise.id, '2025-03-01');
+      await b.refuse(() => b.changerStatut(avecEmise.id, 'ANNULE'), 409, REFUS.annulationContrat, 'facture émise');
+      await refusSql(annulerSql(avecEmise.id), 'facture émise');
+      await b.ok(b.avoirTotal(mars.id));
+      await admisSql(annulerSql(avecEmise.id), 'après l’avoir total');
+      await b.ok(b.changerStatut(avecEmise.id, 'ANNULE'));
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Immuabilité des échéances facturées et contrainte différée de cohérence (v3, § 3.2.3 et § 3.2.9, inchangées).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Une échéance facturée ne se modifie ni ne se supprime en SQL direct (montant, drapeau `annulee` posé à la main, suppression,
+    // vidage) ; seul l'avoir total de sa facture la libère (éprouvé dans le fichier principal).
+    test('échéance facturée immuable en SQL direct : modification du montant, annulation à la main, suppression et vidage refusés', async () => {
+      const contrat = await contratMensuel('TEST Immuable');
+      const f = await b.facturer(contrat.id, '2025-02-01');
+      const [e] = await b.echeancesDeFacture(f.id);
+      for (const [requete, quoi] of [
+        [sql('UPDATE "EcheanceFacturee" SET "montantHt" = 99, "montantBaseHt" = 99 WHERE "id" = $1', [e.id]), 'montant'],
+        [sql('UPDATE "EcheanceFacturee" SET "annulee" = true WHERE "id" = $1', [e.id]), 'annulation à la main'],
+        [sql('DELETE FROM "EcheanceFacturee" WHERE "id" = $1', [e.id]), 'suppression'],
+        [sql('TRUNCATE "EcheanceFacturee"'), 'vidage'],
+      ]) await refusSql(requete, quoi);
+      assert.deepEqual(await b.echeancesDeFacture(f.id), [e]);
+    });
+
+    // Les lignes d'une facture d'échéance portent les montants figés de ses échéances (cadrage v4.1, § 3.2, l. 491 : « quantite = 1,
+    // prixUnitaireHt = montantHt », aucun recalcul) ; aucune route ne les change, brouillon compris (§ 3.2.8 : seules les mentions
+    // du brouillon se modifient). Garde de la base, immédiat (compte rendu du code, migration, point 6) : en SQL direct, le
+    // montant d'une ligne, une ligne ajoutée et une ligne d'une autre facture déplacée sur elle sont refusés dès l'écriture
+    // (23514), sans attendre la validation ; sa suppression, par la clé étrangère de son échéance (23503). Témoin : la ligne
+    // d'un brouillon hors affaire se modifie. Écarte un garde différé seulement, ou porté sur la seule facture émise.
+    test('ligne d’une facture d’échéance figée en SQL direct, brouillon compris : montant changé, ligne ajoutée, déplacée ou supprimée refusés dès l’écriture ; témoin hors affaire admis', async () => {
+      const contrat = await contratMensuel('TEST Ligne figée');
+      const f = await b.facturer(contrat.id, '2025-03-01');
+      const lignes = await b.lignesFacture(f.id);
+      const [ligneF] = lignes;
+      const horsAffaire = await b.factureHorsAffaire();
+      const [ligneHA] = await b.lignesFacture(horsAffaire.id);
+      for (const [requete, quoi, code] of [
+        [sql('UPDATE "FactureLigne" SET "prixUnitaireHt" = 99, "totalHt" = 99, "totalTtc" = 118.8 WHERE "id" = $1', [ligneF.id]), 'montant de la ligne', '23514'],
+        [sql(`INSERT INTO "FactureLigne" ("id", "factureId", "ordre", "designation", "nature", "quantite", "prixUnitaireHt", "tauxTva", "totalHt", "totalTtc")
+          VALUES ($1, $2, 5, 'TEST ligne ajoutée', 'PRESTATION', 1, 10, 20, 10, 12)`, [randomUUID(), f.id]), 'ligne ajoutée', '23514'],
+        [sql('UPDATE "FactureLigne" SET "factureId" = $2 WHERE "id" = $1', [ligneHA.id, f.id]), 'ligne d’une autre facture déplacée sur elle', '23514'],
+        [sql('DELETE FROM "FactureLigne" WHERE "id" = $1', [ligneF.id]), 'ligne supprimée', '23503'],
+      ]) {
+        const erreur = await b.essaiSql([requete], { immediat: false });
+        assert.equal(erreur?.code, code, `${quoi} : refusé dès l’écriture (${JSON.stringify(erreur)})`);
+      }
+      assert.equal(await b.essaiSql([sql('UPDATE "FactureLigne" SET "prixUnitaireHt" = 11, "totalHt" = 11, "totalTtc" = 13.2 WHERE "id" = $1', [ligneHA.id])], { immediat: true }), null, 'témoin : ligne d’un brouillon hors affaire');
+      assert.deepEqual(await b.lignesFacture(f.id), lignes, 'lignes de la facture d’échéance inchangées');
+    });
+
+    // Contrainte différée (v3, § 3.2.9) : une facture d'échéance insérée en SQL direct, complète et cohérente, passe toutes les
+    // contraintes à la validation (témoin) ; la même, avec une ligne de facture sans échéance, avec une ligne dont le montant
+    // diffère de celui de l'échéance, ou avec une échéance d'une autre période que `echeanceDebut`, est refusée à la validation ;
+    // une échéance rattachée à une facture d'une autre origine aussi.
+    test('contrainte différée : facture d’échéance cohérente admise en SQL ; ligne sans échéance, montant différent, période différente ou autre origine refusés à la validation', async () => {
+      const contrat = await contratMensuel('TEST Différée');
+      const base = { contratId: contrat.id, ligneId: contrat.lignes[0].id, echeanceDebut: '2025-08-01' };
+      assert.equal(await b.essaiSql(factureSql(base), { immediat: true }), null, 'témoin : facture d’échéance cohérente');
+      for (const [variante, quoi] of [
+        [{ sansEcheance: true }, 'ligne de facture sans échéance'],
+        [{ montantLigne: '101.00' }, 'montant de la ligne différent de celui de l’échéance'],
+        [{ debut: '2025-09-01' }, 'échéance d’une autre période que echeanceDebut'],
+      ]) {
+        const requetes = factureSql({ ...base, ...variante });
+        assert.equal(await b.essaiSql(requetes, { immediat: false }), null, `${quoi} : rien n’est refusé avant la validation`);
+        assert.ok(await b.essaiSql(requetes, { immediat: true }), `${quoi} : refusé à la validation`);
+      }
+      const horsAffaire = await b.factureHorsAffaire();
+      const [ligneHA] = await b.lignesFacture(horsAffaire.id);
+      const autreOrigine = await b.essaiSql([echeanceSql({ ...base, factureId: horsAffaire.id, factureLigneId: ligneHA.id, debut: '2025-08-01', montant: '10.00' })], { immediat: true });
+      assert.ok(autreOrigine, 'échéance rattachée à une facture hors affaire');
+    });
+
+    // Audit des montants de #821 (auditeur-montants, passage sur a30cbcc) : trois gardes de montant de la base qu'aucun test
+    // n'éprouvait (leur retrait laissait la suite verte). Chaque variante ne viole que la garde visée, le témoin cohérent
+    // étant admis : total HT de la ligne seul différent du montant de l'échéance (prix unitaire égal) ; taux de TVA de la ligne
+    // différent de celui de la ligne du contrat (10 % au lieu de 20 %) ; base de l'échéance différente du net + remise
+    // (CHECK EcheanceFacturee_montants_check, refusé dès l'écriture, 23514). Le refus à la validation est celui de la cohérence
+    // facture-échéances (verifier_echeances_de_la_facture, message vérifié), et le refus immédiat celui du CHECK nommé : un refus
+    // venu d'une autre garde ne passerait pas pour celui-ci.
+    test('audit des montants : en base, total HT de la ligne, taux de TVA de la ligne et base de l’échéance (net + remise) gardés, chacun seul', async () => {
+      const contrat = await contratMensuel('TEST Gardes montants');
+      const base = { contratId: contrat.id, ligneId: contrat.lignes[0].id, echeanceDebut: '2025-10-01' };
+      assert.equal(await b.essaiSql(factureSql(base), { immediat: true }), null, 'témoin : facture d’échéance cohérente');
+      for (const [variante, quoi] of [
+        [{ totalLigne: '101.00' }, 'total HT de la ligne seul différent du montant de l’échéance'],
+        [{ tauxLigne: '10' }, 'taux de TVA de la ligne différent de celui de la ligne du contrat'],
+      ]) {
+        const requetes = factureSql({ ...base, ...variante });
+        assert.equal(await b.essaiSql(requetes, { immediat: false }), null, `${quoi} : rien n’est refusé avant la validation`);
+        const refus = await b.essaiSql(requetes, { immediat: true });
+        assert.equal(refus?.code, '23514', `${quoi} : refusé à la validation (${JSON.stringify(refus)})`);
+        assert.match(refus.message, /^Une échéance facturée ne concorde pas avec sa facture /, `${quoi} : refus de la cohérence facture-échéances`);
+      }
+      const erreur = await b.essaiSql(factureSql({ ...base, baseEcheance: '120.00' }), { immediat: false });
+      assert.deepEqual([erreur?.code, erreur?.constraint], ['23514', 'EcheanceFacturee_montants_check'], `base de l’échéance différente du net + remise : refusée dès l’écriture (${JSON.stringify(erreur)})`);
+    });
+
+    // --- Insertion SQL complète d'une facture d'échéance mensuelle (brouillon), pour les essais de contraintes ---
+    function echeanceSql({ contratId, ligneId, factureId, factureLigneId, debut, montant = '100.00', base = montant }) {
+      const fin = finDuMois(debut);
+      return sql(`INSERT INTO "EcheanceFacturee" ("id", "contratRecurrentId", "contratRecurrentLigneId", "factureId", "factureLigneId", "periodeDebut", "periodeFin",
+        "dateFacturationPrevue", "debut", "fin", "montantBaseHt", "remiseHt", "montantHt", "regularisation", "quantite", "unite", "prixUnitaireHt", "periodePrix", "prixAnnuelHt",
+        "annulee", "createdById") VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $6::date, $6::date, $7::date, $10::numeric, 0, $8::numeric, false, 1, NULL, 100, 'MOIS', NULL, false, $9)`,
+      [randomUUID(), contratId, ligneId, factureId, factureLigneId, debut, fin, montant, b.secours.id, base]);
+    }
+    // Montants en texte (HT, TVA à 20 %, TTC), calculés en centimes entiers.
+    const montants = (ht) => {
+      const c = centimes(ht); const tva = (c * 20n + 50n) / 100n;
+      const texte = (x) => `${x / 100n}.${String(x % 100n).padStart(2, '0')}`;
+      return [texte(c), texte(tva), texte(c + tva)];
+    };
+    function factureSql({ contratId, ligneId, echeanceDebut, debut = echeanceDebut, montantLigne = '100.00', totalLigne = montantLigne, tauxLigne = '20', baseEcheance, sansEcheance = false }) {
+      const idF = randomUUID(); const idL = randomUUID();
+      const fin = finDuMois(echeanceDebut);
+      const [ht, tva, ttc] = montants(montantLigne);
+      const requetes = [
+        sql(`INSERT INTO "Facture" ("id", "clientId", "clientRaisonSociale", "statut", "type", "dateEmission", "dateEcheance", "totalHt", "totalTva", "totalTtc", "origine",
+          "contratRecurrentId", "echeanceDebut", "periodeDebut", "periodeFin", "datePrestation", "creeParType", "createdById", "updatedAt")
+          VALUES ($1, $2, 'TEST SQL', 'BROUILLON', 'FACTURE', $3::date, $3::date, $4::numeric, $5::numeric, $6::numeric, 'CONTRAT_RECURRENT', $7, $8::date, $8::date, $9::date, $9::date,
+          'SUPERADMIN', $10, now())`,
+        [idF, b.client.id, b.jour, ht, tva, ttc, contratId, echeanceDebut, fin, b.secours.id]),
+        sql(`INSERT INTO "FactureLigne" ("id", "factureId", "ordre", "designation", "nature", "quantite", "prixUnitaireHt", "tauxTva", "totalHt", "totalTtc")
+          VALUES ($1, $2, 0, 'TEST SQL', 'PRESTATION', 1, $3::numeric, $5::numeric, $6::numeric, $4::numeric)`, [idL, idF, ht, ttc, tauxLigne, totalLigne]),
+      ];
+      if (!sansEcheance) requetes.push(echeanceSql({ contratId, ligneId, factureId: idF, factureLigneId: idL, debut, ...(baseEcheance ? { base: baseEcheance } : {}) }));
+      return requetes;
+    }
+  });
+}
