@@ -1,8 +1,10 @@
-// Scénarios du relevé : les trois écrans à découper (docs/DECOUPAGE-ECRANS-CIBLE.md), chaque
-// onglet, chaque modale et chaque section que les PR A, B et C déplacent, pour chaque type de
-// compte concerné. Aucune action n'écrit : les modales sont ouvertes puis abandonnées
+// Scénarios du relevé : les quatre écrans à découper (docs/DECOUPAGE-ECRANS-CIBLE.md), chaque
+// onglet, chaque modale et chaque section que les PR A à D déplacent, pour chaque type de
+// compte concerné. Aucune écriture n'aboutit : les modales sont ouvertes puis abandonnées
 // (« Annuler », « Fermer »), les champs seulement modifiés quand cela change le rendu sans rien
-// envoyer (saisie dans une édition en ligne, filtres, tri, choix d'une nature ou d'un type).
+// envoyer (saisie dans une édition en ligne, filtres, tri, choix d'une nature ou d'un type). Deux
+// formulaires des factures sont soumis avec une ligne invalide, que l'écran refuse avant tout envoi ;
+// une seule étape soumet un avoir, que l'outil bloque, pour relever la demande en suspens.
 const main = (page) => page.locator('main');
 const bouton = (page, name, rang = 0) => main(page).getByRole('button', { name, exact: true }).nth(rang);
 const modale = (page) => main(page).locator('.fixed.inset-0').last();
@@ -20,8 +22,29 @@ const fermerModale = { nom: 'fermer', faire: (page) => cliquer(modale(page).getB
 const formulaireCorrection = (page) => main(page).locator('form').filter({ has: page.locator('[name="motifCorrection"]') });
 const ligneDeFile = (page, texte) => main(page).getByRole('region', { name: 'Interventions à planifier' }).getByRole('row').filter({ hasText: texte });
 
-export function scenarios({ comptes, noms, chantiers, planning }) {
+// Écran Factures : une pièce émise se trouve par son bouton d'envoi, dont le nom porte son numéro,
+// unique ; un brouillon, par le nom du client du relevé, propre à l'exécution, et par ce qui le
+// distingue. Les champs d'une ligne se trouvent par leur nom accessible, exact.
+const lignePiece = (page, nomEnvoi) => main(page).locator('tbody tr').filter({ has: page.getByRole('button', { name: nomEnvoi, exact: true }) });
+const ligneFacture = (page, numero) => lignePiece(page, `Envoyer la facture ${numero}`);
+const ligneAvoir = (page, numero) => lignePiece(page, `Envoyer l’avoir ${numero}`);
+const boutonDe = (ligne, name) => ligne.getByRole('button', { name, exact: true });
+const champ = (page, libelle) => main(page).getByLabel(libelle, { exact: true });
+const formulaire = (page, titre) => main(page).locator('form').filter({ has: page.getByRole('heading', { name: titre, exact: true }) });
+// La recherche de clients part 250 ms après la saisie : l'action attend son envoi, sans compter sur
+// la seule durée de calme de l'outil.
+const rechercherClient = async (page, texte) => {
+  const envoi = page.waitForRequest((requete) => requete.url().includes('/api/clients?q='));
+  await champ(page, 'Rechercher un client').fill(texte);
+  await envoi;
+};
+
+export function scenarios({ comptes, noms, chantiers, planning, factures }) {
   const ficheA = `/chantiers/${chantiers.A}`;
+  const { numeros } = factures;
+  const ligneTempsPasse = (page) => main(page).locator('tbody tr').filter({ hasText: factures.client.nom }).filter({ hasText: 'Au temps passé' });
+  const ligneEcheanceBrouillon = (page) => main(page).locator('tbody tr').filter({ hasText: factures.client.nom })
+    .filter({ has: page.getByRole('button', { name: 'Mentions de l’échéance', exact: true }) });
   return [
     // Administration : les neuf onglets du super administrateur, l'édition en ligne des
     // référentiels, le formulaire d'autorisation et le choix d'un responsable hiérarchique ;
@@ -125,5 +148,95 @@ export function scenarios({ comptes, noms, chantiers, planning }) {
     ] },
     { nom: 'planning-conducteur', compte: comptes.conducteur, url: '/planning', actions: [] },
     { nom: 'planning-technicien', compte: comptes.technicien, url: '/planning', actions: [] },
+
+    // Factures (PR D) : pagination, origine de chaque sorte, mentions d'une échéance, identité à
+    // l'émission, règlements et envoi, pour l'administration.
+    { nom: 'factures-admin', compte: comptes.superAdmin, url: '/factures', actions: [
+      { nom: 'page-suivante', faire: (page) => cliquer(bouton(page, 'Page suivante')) },
+      { nom: 'page-precedente', faire: (page) => cliquer(bouton(page, 'Page précédente')) },
+      { nom: 'origine-chantier', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F1), 'Voir l’origine')) },
+      { nom: 'origine-intervention-affaire', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F9), 'Voir l’origine')) },
+      { nom: 'origine-temps-passe', faire: (page) => cliquer(boutonDe(ligneTempsPasse(page), 'Voir l’origine')) },
+      { nom: 'origine-contrat', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F10), 'Voir l’origine')) },
+      { nom: 'origine-contrat-recurrent', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F8), 'Voir l’origine')) },
+      { nom: 'origine-hors-affaire', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F2), 'Voir l’origine')) },
+      { nom: 'origine-fermer', faire: (page) => cliquer(main(page).getByRole('region', { name: 'Origine de la facture' }).getByRole('button', { name: 'Fermer', exact: true })) },
+      { nom: 'mentions-echeance', faire: (page) => cliquer(boutonDe(ligneEcheanceBrouillon(page), 'Mentions de l’échéance')) },
+      { nom: 'identite-facture', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F1), 'Identité à l’émission')) },
+      { nom: 'identite-avoir', faire: (page) => cliquer(boutonDe(ligneAvoir(page, numeros.AV1), 'Identité à l’émission')) },
+      { nom: 'reglements', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F3), 'Règlements')) },
+      { nom: 'envoi', faire: (page) => cliquer(bouton(page, `Envoyer la facture ${numeros.F2}`)) },
+      { nom: 'envoi-fermer', faire: (page) => cliquer(page.getByTestId('fermer-envoi')) },
+    ] },
+    // Avoir partiel : saisie, lignes ajoutée, changée et supprimée, avoirs précédents, échéance, ligne
+    // refusée par l'écran, puis envoi bloqué par l'outil (demande en suspens, lignes figées).
+    { nom: 'factures-avoir', compte: comptes.superAdmin, url: '/factures', actions: [
+      { nom: 'avoir-ouvrir', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F2), 'Créer un avoir partiel')) },
+      { nom: 'avoir-saisie', faire: async (page) => {
+        await champ(page, 'Désignation ligne avoir 1').fill('Remise du relevé');
+        await champ(page, 'Quantité ligne avoir 1').fill('1');
+        await champ(page, 'Prix unitaire HT ligne avoir 1').fill('10');
+      } },
+      { nom: 'avoir-ajouter-ligne', faire: (page) => cliquer(bouton(page, 'Ajouter une ligne d’avoir')) },
+      { nom: 'avoir-nature-ligne', faire: (page) => champ(page, 'Nature ligne avoir 2').selectOption('ARTICLE') },
+      // La première ligne, remplie, disparaît : reste la seconde, vide, en article.
+      { nom: 'avoir-supprimer-ligne', faire: (page) => cliquer(bouton(page, 'Supprimer la ligne d’avoir 1')) },
+      { nom: 'avoir-annuler', faire: (page) => cliquer(boutonDe(formulaire(page, 'Nouvel avoir partiel'), 'Annuler')) },
+      { nom: 'avoir-precedents', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F1), 'Créer un avoir partiel')) },
+      { nom: 'avoir-precedents-saisie', faire: async (page) => {
+        await champ(page, 'Désignation ligne avoir 1').fill('Remise du relevé');
+        await champ(page, 'Prix unitaire HT ligne avoir 1').fill('10');
+      } },
+      { nom: 'avoir-echeance', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.F8), 'Créer un avoir partiel')) },
+      { nom: 'avoir-ligne-invalide', faire: async (page) => {
+        await champ(page, 'Désignation ligne avoir 1').fill('Remise sur l’échéance');
+        await champ(page, 'Quantité ligne avoir 1').fill('0');
+        await champ(page, 'Prix unitaire HT ligne avoir 1').fill('10');
+        await cliquer(bouton(page, 'Créer l’avoir partiel'));
+      } },
+      { nom: 'avoir-envoi-bloque', faire: async (page) => {
+        await champ(page, 'Quantité ligne avoir 1').fill('1');
+        await cliquer(bouton(page, 'Créer l’avoir partiel'));
+      } },
+    ] },
+    // Nouveau brouillon : recherche de clients, chaque origine et son rattachement (repère « déjà
+    // facturée », temps passé, contrat rattaché à un contrat récurrent), lignes refusées par l'écran.
+    { nom: 'factures-nouveau-brouillon', compte: comptes.superAdmin, url: '/factures', actions: [
+      { nom: 'nouvelle-facture', faire: (page) => cliquer(bouton(page, 'Nouvelle facture')) },
+      { nom: 'ajouter-ligne', faire: (page) => cliquer(bouton(page, 'Ajouter une ligne')) },
+      { nom: 'recherche-sans-resultat', faire: (page) => rechercherClient(page, 'Introuvable') },
+      { nom: 'recherche-client', faire: (page) => rechercherClient(page, factures.client.nom) },
+      { nom: 'choix-client', faire: (page) => champ(page, 'Client de la facture').selectOption(factures.client.id) },
+      { nom: 'origine-chantier', faire: (page) => main(page).locator('select[name="origine"]').selectOption('CHANTIER') },
+      { nom: 'chantier-deja-facture', faire: (page) => main(page).locator('select[name="chantierId"]').selectOption(chantiers.A) },
+      { nom: 'origine-intervention', faire: (page) => main(page).locator('select[name="origine"]').selectOption('INTERVENTION') },
+      { nom: 'intervention-deja-facturee', faire: (page) => champ(page, 'Intervention facturée').selectOption(factures.interventions.E) },
+      { nom: 'intervention-temps-passe', faire: (page) => champ(page, 'Intervention facturée').selectOption(factures.interventions.TP2) },
+      { nom: 'intervention-temps-passe-facturee', faire: (page) => champ(page, 'Intervention facturée').selectOption(factures.interventions.TP1) },
+      { nom: 'origine-contrat', faire: (page) => main(page).locator('select[name="origine"]').selectOption('CONTRAT') },
+      { nom: 'contrat-deja-facture', faire: (page) => main(page).locator('select[name="contratMaintenanceId"]').selectOption(factures.contrats.visite) },
+      { nom: 'contrat-rattache', faire: (page) => main(page).locator('select[name="contratMaintenanceId"]').selectOption(factures.contrats.rattache) },
+      // Tous les champs requis remplis, pour que la validation du navigateur laisse passer l'envoi :
+      // seule la quantité de la ligne 1 est invalide, et l'écran refuse sans requête.
+      { nom: 'hors-affaire-ligne-invalide', faire: async (page) => {
+        await main(page).locator('select[name="origine"]').selectOption('HORS_AFFAIRE');
+        await main(page).locator('input[name="motifHorsAffaire"]').fill('Motif du relevé');
+        await champ(page, 'Désignation ligne 1').fill('Prestation du relevé');
+        await champ(page, 'Quantité ligne 1').fill('abc');
+        await champ(page, 'Prix unitaire HT ligne 1').fill('10');
+        await champ(page, 'Désignation ligne 2').fill('Article du relevé');
+        await champ(page, 'Prix unitaire HT ligne 2').fill('5');
+        await cliquer(bouton(page, 'Créer le brouillon'));
+      } },
+      { nom: 'nature-ligne', faire: (page) => champ(page, 'Nature ligne 2').selectOption('ARTICLE') },
+      // La première ligne disparaît : reste la seconde, en article.
+      { nom: 'supprimer-ligne', faire: (page) => cliquer(main(page).getByTitle('Supprimer cette ligne', { exact: true }).first()) },
+      { nom: 'annuler', faire: (page) => cliquer(boutonDe(formulaire(page, 'Nouveau brouillon'), 'Annuler')) },
+    ] },
+    // Assistante technique : ses seules pièces, sans export comptable ni saisie de règlement.
+    { nom: 'factures-assistante', compte: comptes.assistante, url: '/factures', actions: [
+      { nom: 'origine', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.AT), 'Voir l’origine')) },
+      { nom: 'avoir-ouvrir', faire: (page) => cliquer(boutonDe(ligneFacture(page, numeros.AT), 'Créer un avoir partiel')) },
+    ] },
   ];
 }
