@@ -1151,7 +1151,8 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Critère 5 : « L'adresse copiée sur une facture d'un site français est inchangée » (formaterAdresseFacturation omet
-    // « France » ; FE-2 traitera le pays dans l'adresse copiée). Le pays d'un site étranger, dérivé de son code, est copié comme
+    // « France » ; depuis FE-2a-2, le code pays du site est copié à part, dans clientSiteCodePays, et l'adresse imprimée
+    // clientAdresse ne change pas : copies-identite-emission.test.mjs, critère 4). Le pays d'un site étranger, dérivé de son code, est copié comme
     // le pays libre l'était. Écarte un « France » ajouté à l'adresse copiée, le code (FR, BE) copié au lieu du libellé, un pays
     // étranger perdu.
     test('critère 5 : l’adresse copiée sur la facture et sur le devis signé d’un site français reste sans pays ; celle d’un site belge porte « Belgique »', async () => {

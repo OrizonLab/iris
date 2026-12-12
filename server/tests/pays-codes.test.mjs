@@ -426,9 +426,13 @@ if (!TEST_DATABASE_URL) {
     // IdentiteEmetteur d'avant. » Contrat : « copieIdentite copie libellePays(codePays) dans IdentiteEmetteur.pays : « France »
     // pour FR, donc la même empreinte et la même ligne IdentiteEmetteur réutilisée pour une société inchangée ». La ligne posée
     // avant la migration porte l'empreinte d'avant le lot. Écarte : le code (FR) copié au lieu du libellé, ou le pays omis pour
-    // FR (empreinte changée : une seconde ligne serait créée, et l'en-tête n'imprimerait plus « France ») ; codePays ajouté à la
-    // copie (FE-2a-2) ; une reprise du pays en texte par la migration (la société garde FR).
-    test('critère 7 : une émission et une signature après la migration reprennent la ligne IdentiteEmetteur d’avant le lot, et l’en-tête imprime « France »', async () => {
+    // FR (l'en-tête n'imprimerait plus « France ») ; une reprise du pays en texte par la migration (la société garde FR).
+    // Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.1 et choix par défaut 2, à confirmer) : la copie porte aussi le code pays, le
+    // SIREN et l'adresse de réception des statuts, compris dans l'empreinte ; « codePays étant toujours renseigné, la première
+    // émission après le lot crée une ligne nouvelle, même sans autre changement ; les lignes d'avant le lot restent, immuables ».
+    // Cette base étant migrée jusqu'au bout, l'émission et la signature partagent donc une ligne nouvelle, qui porte les mêmes
+    // données imprimées que celle d'avant FE-2a-1 (pays « France »), et le code FR.
+    test('critère 7 : une émission et une signature après la migration partagent une même ligne IdentiteEmetteur, aux données de celle d’avant le lot (« France »), nouvelle depuis FE-2a-2, et l’en-tête imprime « France »', async () => {
       assert.equal(empreinteCopie(copieSociete('France')), EMPREINTE_AVANT, 'empreinte d’avant le lot (formule du lot 6a-1)');
       const avant = await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: IDENTITE_AVANT_ID } });
       assert.equal(avant.empreinte, EMPREINTE_AVANT);
@@ -436,10 +440,15 @@ if (!TEST_DATABASE_URL) {
       const nombre = await prisma.identiteEmetteur.count();
       const { client } = await clientFacturable(SITE_FR);
       const emise = await emettre(client.id);
-      assert.equal(emise.identiteEmetteurId, IDENTITE_AVANT_ID, 'facture : ligne IdentiteEmetteur d’avant le lot reprise');
+      assert.notEqual(emise.identiteEmetteurId, IDENTITE_AVANT_ID, 'facture : ligne nouvelle depuis FE-2a-2 (code pays dans l’empreinte)');
       const signature = await signer((await devisEnvoye(client.id)).id);
-      assert.equal(signature.identiteEmetteurId, IDENTITE_AVANT_ID, 'devis signé : ligne IdentiteEmetteur d’avant le lot reprise');
-      assert.equal(await prisma.identiteEmetteur.count(), nombre, 'aucune ligne IdentiteEmetteur nouvelle');
+      assert.equal(signature.identiteEmetteurId, emise.identiteEmetteurId, 'devis signé : même ligne que la facture');
+      assert.equal(await prisma.identiteEmetteur.count(), nombre + 1, 'une seule ligne IdentiteEmetteur nouvelle');
+      const nouvelle = await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: emise.identiteEmetteurId } });
+      const { id: _id, empreinte: _empreinte, createdAt: _cree, siren, codePays, adresseReceptionStatuts, ...imprimees } = nouvelle;
+      const { id: _ida, empreinte: _empreintea, createdAt: _creea, siren: _sirena, codePays: _codea, adresseReceptionStatuts: _adressea, ...imprimeesAvant } = avant;
+      assert.deepEqual(imprimees, imprimeesAvant, 'mêmes données imprimées que la ligne d’avant le lot, pays « France » compris');
+      assert.deepEqual({ siren, codePays, adresseReceptionStatuts }, { siren: null, codePays: 'FR', adresseReceptionStatuts: null }, 'copies de FE-2a-2 (société sans SIREN ni adresse BT-34)');
       assert.deepEqual(await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: IDENTITE_AVANT_ID } }), avant, 'ligne d’avant le lot inchangée');
       // En-tête : « France » après la ville de la société ; l'adresse du client (site français) l'omet : une seule occurrence.
       const lignes = await lignesPdf(`/api/factures/${emise.id}/document.pdf`);
@@ -456,8 +465,9 @@ if (!TEST_DATABASE_URL) {
     // Critère 1 : « Une base migrée a codePays = FR et n'a plus de colonne pays, ni sur CompanySettings ni sur ClientSite. »
     // Contrat : « CompanySettings.codePays TEXT NOT NULL DEFAULT 'FR' » ; « IdentiteEmetteur.pays reste (copie figée) ; FE-2a-1
     // n'ajoute aucune colonne à IdentiteEmetteur ». Écarte : une colonne nullable ou sans défaut ; un défaut autre que FR ; une
-    // colonne `pays` gardée (deux sources) ; IdentiteEmetteur.pays retiré (copies émises perdues) ou un codePays ajouté à la copie.
-    test('critère 1 : la base migrée donne à la société un code pays FR, NOT NULL, FR par défaut, et n’a plus de colonne pays ni sur la société ni sur les sites ; l’identité figée garde son pays', async () => {
+    // colonne `pays` gardée (deux sources) ; IdentiteEmetteur.pays retiré (copies émises perdues). Lot FE-2a-2 (cadrage v3 du
+    // 12-12-2026, § 3.1) : l'identité figée reçoit en plus le code pays copié, facultatif (NULL pour les lignes d'avant le lot).
+    test('critère 1 : la base migrée donne à la société un code pays FR, NOT NULL, FR par défaut, et n’a plus de colonne pays ni sur la société ni sur les sites ; l’identité figée garde son pays, et reçoit son code (FE-2a-2)', async () => {
       const [migration] = await prisma.$queryRaw`SELECT "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = ${MIGRATION}`;
       assert.ok(migration?.finished_at && !migration.rolled_back_at, `migration ${MIGRATION} appliquée`);
       const colonnes = async (table) => Object.fromEntries((await prisma.$queryRaw`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns
@@ -470,7 +480,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(Object.hasOwn(site, 'pays'), false, 'ClientSite.pays retirée');
       const identite = await colonnes('IdentiteEmetteur');
       assert.deepEqual(identite.pays, ['text', 'YES', null], 'IdentiteEmetteur.pays reste');
-      assert.equal(Object.hasOwn(identite, 'codePays'), false, 'aucun code pays sur l’identité figée (FE-2a-2)');
+      assert.deepEqual(identite.codePays, ['text', 'YES', null], 'code pays copié sur l’identité figée (FE-2a-2), facultatif, sans défaut');
       assert.equal(await codePaysSociete(), 'FR', 'ligne existante à FR');
     });
 
@@ -982,8 +992,12 @@ if (!TEST_DATABASE_URL) {
     // inchangés ». Une facture et un devis signés pour un site français ; puis le site passe en Belgique (en session, entrée de
     // FE-1c) et la société aussi : la pièce émise (montants, numéro, lignes, ventilation, adresse copiée, identité figée) et son
     // document ne changent pas ; la pièce suivante copie le nouvel état (« Belgique » dans l'adresse, identité figée nouvelle au
-    // pays « Belgique ») ; la société revenue en France, une nouvelle émission reprend la ligne IdentiteEmetteur d'avant le lot.
-    // Écarte : une copie relue de la fiche ou de la société vivantes ; une empreinte qui dépendrait d'autre chose que le contenu.
+    // pays « Belgique ») ; la société revenue en France, une nouvelle émission reprend la ligne IdentiteEmetteur française.
+    // Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.1 et choix par défaut 2, à confirmer ; instruction nominative complémentaire
+    // de Claude Code au `redacteur-tests`) : la copie porte le SIREN, le code pays et l'adresse de réception des statuts, compris
+    // dans l'empreinte ; la ligne française reprise est donc celle que crée la première émission après le lot (code FR), et
+    // non plus la ligne d'avant le lot, qui reste inchangée. Écarte : une copie relue de la fiche ou de la société vivantes ; une
+    // empreinte qui dépendrait d'autre chose que le contenu ; le code pays absent de la copie (FE-2a-2).
     test('copies figées et critère 10 : un pays changé après coup, sur le site ou sur la société, ne change ni la pièce émise ni son document ; la pièce suivante copie le nouvel état', async () => {
       try {
         const { client, site } = await clientFacturable(SITE_FR);
@@ -992,7 +1006,13 @@ if (!TEST_DATABASE_URL) {
         const pieceAvant = await pieceEnBase(emise.id);
         const documentAvant = await lignesPdf(`/api/factures/${emise.id}/document.pdf`);
         assert.deepEqual([Number(pieceAvant.totalHt), Number(pieceAvant.totalTva), Number(pieceAvant.totalTtc)], [100, 20, 120], 'montants émis');
-        assert.equal(pieceAvant.identiteEmetteur.id, IDENTITE_AVANT_ID);
+        // FE-2a-2 : la copie de la société (sans SIREN ni adresse des statuts) porte en fin le code pays ; la ligne figée française
+        // est celle de cette copie, et non la ligne d'avant le lot.
+        const copieFe2a2 = (pays, codePays) => ({ ...copieSociete(pays), siren: null, codePays, adresseReceptionStatuts: null });
+        const identiteFrance = pieceAvant.identiteEmetteur;
+        assert.notEqual(identiteFrance.id, IDENTITE_AVANT_ID, 'ligne française nouvelle depuis FE-2a-2');
+        assert.deepEqual([identiteFrance.pays, identiteFrance.codePays, identiteFrance.empreinte], ['France', 'FR', empreinteCopie(copieFe2a2('France', 'FR'))], 'identité figée française de FE-2a-2');
+        const ligneAvantLot = await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: IDENTITE_AVANT_ID } });
         await ok(modifierSite(client.id, site.id, { codePays: 'BE' }));
         await ok(ecrireSociete({ codePays: 'BE' }));
         assert.deepEqual(await pieceEnBase(emise.id), pieceAvant, 'pièce émise inchangée');
@@ -1003,9 +1023,12 @@ if (!TEST_DATABASE_URL) {
         const identiteBelge = await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: suivante.identiteEmetteurId } });
         assert.notEqual(identiteBelge.id, IDENTITE_AVANT_ID, 'identité figée nouvelle');
         assert.equal(identiteBelge.pays, 'Belgique');
-        assert.equal(identiteBelge.empreinte, empreinteCopie(copieSociete('Belgique')), 'empreinte de la société belge');
+        assert.equal(identiteBelge.codePays, 'BE', 'code pays de la société belge copié (FE-2a-2)');
+        assert.equal(identiteBelge.empreinte, empreinteCopie(copieFe2a2('Belgique', 'BE')), 'empreinte de la société belge');
         await ok(ecrireSociete({ codePays: 'FR' }));
-        assert.equal((await emettre(client.id)).identiteEmetteurId, IDENTITE_AVANT_ID, 'société revenue en France : ligne d’avant le lot reprise');
+        assert.equal((await emettre(client.id)).identiteEmetteurId, identiteFrance.id, 'société revenue en France : ligne française reprise');
+        assert.deepEqual(await prisma.identiteEmetteur.findUniqueOrThrow({ where: { id: IDENTITE_AVANT_ID } }), ligneAvantLot, 'ligne d’avant le lot inchangée');
+        assert.equal(ligneAvantLot.empreinte, EMPREINTE_AVANT, 'ligne d’avant le lot : empreinte d’avant');
       } finally {
         await remettreSociete();
       }

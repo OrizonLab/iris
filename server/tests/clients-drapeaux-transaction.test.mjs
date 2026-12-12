@@ -193,11 +193,11 @@ if (!TEST_DATABASE_URL) {
     // la durée de la fenêtre sont inchangés.
     //
     // `pendant` : une pièce (signature d'un devis, émission d'une facture), lancée une fois les écritures en attente.
-    // Elle lit les sites dans la fenêtre, puis soit elle aboutit avant que le verrou soit rendu (signature d'un devis),
-    // soit elle attend à son tour la fiche client (relevé : une attente de plus). L'émission d'une facture est dans ce
-    // second cas, constaté par une sonde du rédacteur : elle met à jour deux fois la facture dans sa transaction, et à la
-    // seconde, la ligne venant d'être écrite par elle-même, PostgreSQL revérifie la clé étrangère `clientId` (`FOR KEY
-    // SHARE` sur la fiche client, qui attend la connexion témoin) ; elle a lu le site de facturation avant (exigerIdentiteClient).
+    // Soit elle aboutit avant que le verrou soit rendu (`finiePendant`), soit elle attend à son tour la fiche client (relevé :
+    // une attente de plus, `bloqueePendant`). Avant FE-2a-2, la signature aboutissait dans la fenêtre, et l'émission lisait
+    // le site puis attendait la revérification de la clé étrangère `clientId` (`FOR KEY SHARE`). Depuis FE-2a-2 (cadrage v3
+    // du 12-12-2026, § 3.2 et critère 9), exigerIdentiteClient verrouille la fiche `FOR SHARE` avant de la lire, pour les
+    // deux parcours : la pièce attend dès sa lecture, derrière l'écriture du site déjà en file.
     const attentesDeVerrou = (pidTemoin) => arbreDeBlocage(administrationPg, pidTemoin);
     const sousBarriere = async (clientId, envois, { attendues = envois.length, pendant = null } = {}) => {
       const temoin = new pg.Client({ connectionString: cible.toString() });
@@ -628,22 +628,28 @@ if (!TEST_DATABASE_URL) {
       assert.equal(await prisma.clientContact.count({ where: { clientId: client.id } }), 2 + contacts.length, 'tous les contacts sont créés');
     });
 
-    // Cadrage, « Critères métier observables », dernier point (« Une facture émise pendant le changement de site de
+    // Cadrage de #306, « Critères métier observables », dernier point (« Une facture émise pendant le changement de site de
     // facturation copie l'ancienne adresse ou la nouvelle, jamais une troisième ») et « Mutants à tuer » (« La même
-    // barrière rend déterministe le critère de la pièce : un devis signé (ou une facture émise) pendant que la création
-    // d'un nouveau site de facturation attend fige l'ancienne adresse ; sur `main`, il fige celle du site principal, une
-    // troisième adresse »). Le client a un site de facturation (ancienne adresse) et un autre site, principal (troisième
-    // adresse, retenue par SITE_FACTURATION_ORDRE faute de site de facturation). Le nouveau site de facturation (nouvelle
-    // adresse) est créé, ou un site existant modifié, pendant que la connexion témoin tient le verrou ; la pièce est signée
-    // ou émise pendant l'attente : elle fige l'ancienne adresse. La signature aboutit dans la fenêtre ; l'émission y lit
-    // le site, puis attend elle-même la fiche client (clé étrangère revérifiée, voir sousBarriere) et aboutit après la
-    // libération, avec l'adresse lue. Après la libération, une seconde pièce fige la nouvelle.
-    // Écarte : la troisième adresse (état intermédiaire visible : libération validée avant l'écriture du site, `main`) ;
-    // la nouvelle adresse pendant l'attente (la pièce aurait attendu l'écriture, ou lu une écriture non validée).
+    // barrière rend déterministe le critère de la pièce [...] ; sur `main`, il fige celle du site principal, une troisième
+    // adresse »). Le client a un site de facturation (ancienne adresse) et un autre site, principal (troisième adresse,
+    // retenue par SITE_FACTURATION_ORDRE faute de site de facturation). Le nouveau site de facturation (nouvelle adresse) est
+    // créé, ou un site existant modifié, pendant que la connexion témoin tient le verrou ; la pièce est signée ou émise
+    // pendant l'attente.
+    // Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.2 : « exigerIdentiteClient lit le client et le site de facturation sous
+    // FOR SHARE, pour que le contrôle et la copie portent sur le même état. Elle sert aussi à la signature d'un devis : le
+    // verrou vaut pour les deux parcours » ; critère 9 ; instruction nominative complémentaire de Claude Code au
+    // `redacteur-tests`, qui remplace l'attendu d'avant, l'ancienne adresse lue sans attendre) : la pièce, signature comme
+    // émission, attend dans la fenêtre derrière l'écriture du site, déjà en file sur la fiche ; la libération rendue,
+    // l'écriture du site passe la première, puis la pièce lit l'état validé et fige la nouvelle adresse, avec les copies du
+    // client de ce même état. Une seconde pièce, après la libération, fige aussi la nouvelle.
+    // Écarte : la troisième adresse (état intermédiaire visible : libération validée avant l'écriture du site, `main`
+    // d'avant #306) ; l'ancienne adresse (site lu avant le verrou de la fiche, ou sans verrou : la pièce figerait un état
+    // que l'écriture concurrente change aussitôt, ce que le verrou de FE-2a-2 exclut) ; une pièce qui aboutirait dans la
+    // fenêtre (fiche lue sans `FOR SHARE`).
     for (const piece of ['devis signé', 'facture émise']) {
       for (const ecriture of ['création', 'modification']) {
         const quelleEcriture = ecriture === 'création' ? 'la création d’un nouveau site de facturation' : 'le passage d’un site existant en site de facturation';
-        test(`barrière : ${piece === 'devis signé' ? 'un devis signé' : 'une facture émise'} pendant ${quelleEcriture} fige l’ancienne adresse, jamais celle du site principal ; la pièce suivante fige la nouvelle`, async () => {
+        test(`barrière : ${piece === 'devis signé' ? 'un devis signé' : 'une facture émise'} pendant ${quelleEcriture} attend la fin de cette écriture et fige la nouvelle adresse, jamais l’ancienne ni celle du site principal (FE-2a-2) ; la pièce suivante fige la nouvelle`, async () => {
           const SA = entete(session);
           const at = porte('session de l’assistante technique');
           const { client } = await nouveauClient(`pièce ${piece} ${ecriture}`, { avecSiren: true, siteA: { nom: 'TEST A facturation', estSiegeSocial: false, principal: false } });
@@ -674,23 +680,28 @@ if (!TEST_DATABASE_URL) {
             : () => modifierSite(at, client.id, existant.id, { estSiteFacturation: true });
           const barriere = await sousBarriere(client.id, [ecrire], { attendues: 1, pendant: () => pendant.lire().then((res) => res) });
           assert.equal(barriere.enAttente, 1, `l’écriture du site attend le verrou du client : ${decrire(barriere)}`);
-          // La pièce a lu les sites dans la fenêtre : elle a abouti avant que le verrou soit rendu (devis), ou elle attendait
-          // à son tour la fiche client, après sa lecture (facture, voir sousBarriere).
-          assert.ok(barriere.lu && (barriere.lu.finiePendant || barriere.lu.bloqueePendant), `la pièce lit les sites pendant l’attente : ${decrire(barriere)}`);
-          if (piece === 'devis signé') assert.equal(barriere.lu.finiePendant, true, `la signature n’attend pas la fiche client : ${decrire(barriere)}`);
+          // FE-2a-2 : la pièce attend à son tour la fiche client dans la fenêtre (une attente de plus), et n'y aboutit pas.
+          assert.ok(barriere.lu, `la pièce est lancée pendant l’attente : ${decrire(barriere)}`);
+          assert.deepEqual([barriere.lu.finiePendant, barriere.lu.bloqueePendant], [false, true], `la pièce attend la fiche client (FE-2a-2, § 3.2) : ${decrire(barriere)}`);
           assert.equal(barriere.lu.valeur.status, pendant.statut, JSON.stringify(barriere.lu.valeur.body));
           assert.deepEqual(barriere.reponses.map((r) => r.status), [ecriture === 'création' ? 201 : 200], decrire(barriere));
           const figee = await pendant.adresseFigee();
           assert.notEqual(figee, copieAdresse(ADRESSE_TROISIEME), `${piece} : jamais la troisième adresse (site principal)`);
-          assert.equal(figee, copieAdresse(ADRESSE_ANCIENNE), `${piece} pendant l’attente : l’ancienne adresse`);
+          assert.notEqual(figee, copieAdresse(ADRESSE_ANCIENNE), `${piece} : jamais l’ancienne adresse, lue avant la fin de l’écriture`);
+          assert.equal(figee, copieAdresse(ADRESSE_NOUVELLE), `${piece} pendant l’attente : la nouvelle adresse, après l’écriture du site`);
+          if (piece === 'facture émise') {
+            // Les copies structurées du site (FE-2a-2) viennent du même état que l'adresse imprimée : le nouveau site.
+            const f = await prisma.facture.findUniqueOrThrow({ where: { id: barriere.lu.valeur.body.id } });
+            assert.deepEqual([f.clientSiteAdresse, f.clientSiteCodePostal, f.clientSiteVille, f.clientSiteCodePays], [ADRESSE_NOUVELLE.adresse, ADRESSE_NOUVELLE.codePostal, ADRESSE_NOUVELLE.ville, 'FR'], `${piece} : copies du site du même état`);
+          }
           const porteurs = await drapeaux(client.id);
           assert.deepEqual(porteurs.facturation, [ecriture === 'création' ? 'TEST N nouveau' : 'TEST N existant'], JSON.stringify(porteurs));
-          // Après la libération, une nouvelle pièce copie la nouvelle adresse, et la première garde l'ancienne.
+          // Après la libération, une nouvelle pièce copie la nouvelle adresse, et la première garde la sienne.
           const suivante = await preparer();
           const res = await suivante.lire();
           assert.equal(res.status, suivante.statut, JSON.stringify(res.body));
           assert.equal(await suivante.adresseFigee(), copieAdresse(ADRESSE_NOUVELLE), `${piece} après la libération : la nouvelle adresse`);
-          assert.equal(await pendant.adresseFigee(), copieAdresse(ADRESSE_ANCIENNE), `${piece} pendant l’attente : toujours l’ancienne adresse`);
+          assert.equal(await pendant.adresseFigee(), copieAdresse(ADRESSE_NOUVELLE), `${piece} pendant l’attente : toujours la nouvelle adresse`);
         });
       }
     }

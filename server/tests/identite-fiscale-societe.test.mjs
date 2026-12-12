@@ -55,11 +55,13 @@ const COLONNES_AVANT = [
 // `codePays` et perd `pays`. La base de ce fichier est migrée jusqu'au bout : ses colonnes sont celles d'avant FE-1a, ainsi
 // changées, plus les neuf de FE-1a. pays-codes.test.mjs éprouve ce changement.
 const COLONNES_AVANT_FE2A1 = [...COLONNES_AVANT.filter((colonne) => colonne !== 'pays'), 'codePays'];
-// Colonnes de IdentiteEmetteur à 94b049f : la copie des champs nouveaux sur la pièce relève de FE-2 (cadrage, « Hors périmètre » :
-// « Copie sur IdentiteEmetteur et sur la facture : FE-2 »).
+// Colonnes de IdentiteEmetteur à 94b049f : la copie des champs nouveaux sur la pièce relevait de FE-2 (cadrage, « Hors périmètre » :
+// « Copie sur IdentiteEmetteur et sur la facture : FE-2 »). Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.1 ; migration
+// 20261212130000_copies_identite_emission) : l'identité figée reçoit le SIREN, le code pays et l'adresse de réception des statuts ;
+// copies-identite-emission.test.mjs éprouve ces copies.
 const COLONNES_IDENTITE_EMETTEUR = [
   'id', 'empreinte', 'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'pays', 'telephone',
-  'email', 'siteWeb', 'piedDocument', 'couleurPrimaire', 'logoId', 'createdAt',
+  'email', 'siteWeb', 'piedDocument', 'couleurPrimaire', 'logoId', 'createdAt', 'siren', 'codePays', 'adresseReceptionStatuts',
 ];
 // Champs nouveaux lus par tout compte connecté et par la clé company:read (cadrage, « Lecture » : « Les champs nouveaux suivent
 // ces lignes : SIREN, catégorie, date d'obligation, régime, option pour les débits, adresses, moyen de paiement »), et les deux
@@ -900,13 +902,15 @@ if (!TEST_DATABASE_URL) {
     // ------------------------------------------------------------------------------------------------------------------
 
     // Critère 7 : « L'émission est inchangée quand les champs nouveaux sont vides. » Garde-fou général : « Aucun champ nouveau ne
-    // bloque une émission. » Hors périmètre : « Copie sur IdentiteEmetteur et sur la facture : FE-2 ». Écarte un champ nouveau
-    // exigé à l'émission, et une copie de l'un d'eux sur l'identité figée (la facture suivante, champs renseignés, reprend la même
-    // identité figée : son empreinte ne les porte pas).
-    test('une facture s’émet comme avant quand les champs nouveaux sont vides, et les champs renseignés ne sont pas copiés sur la pièce', async () => {
+    // bloque une émission. » Hors périmètre de FE-1a : « Copie sur IdentiteEmetteur et sur la facture : FE-2 ». Écarte un champ
+    // nouveau exigé à l'émission. Lot FE-2a-2 (cadrage v3 du 12-12-2026, critères 3, 5 et 6 ; Q1 A, Q2 A et Q4 A) : la facture
+    // suivante, champs renseignés, les copie : une identité figée nouvelle, dont l'empreinte porte le SIREN et l'adresse de
+    // réception des statuts, l'option pour les débits et, pour un virement, le moyen, l'IBAN et le BIC ; champs vides, l'option
+    // est copiée « non renseignée » et le bloc paiement reste vide, sans refus.
+    test('une facture s’émet comme avant quand les champs nouveaux sont vides, et les champs renseignés sont copiés sur la pièce suivante (FE-2a-2)', async () => {
       await remettre();
       const colonnes = (await prisma.$queryRaw`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'IdentiteEmetteur'`).map((c) => c.column_name).sort();
-      assert.deepEqual(colonnes, [...COLONNES_IDENTITE_EMETTEUR].sort(), 'identité figée sans colonne nouvelle (FE-2)');
+      assert.deepEqual(colonnes, [...COLONNES_IDENTITE_EMETTEUR].sort(), 'identité figée : colonnes de FE-2a-2 comprises');
       const sequenceAvant = (await prisma.sequenceFacture.findUnique({ where: { annee: jour().annee } }))?.dernierNumero ?? 0;
       const premiere = await emettre();
       assert.equal(premiere.statut, 'EMISE', JSON.stringify(premiere));
@@ -917,12 +921,18 @@ if (!TEST_DATABASE_URL) {
         [identite.raisonSociale, identite.siret, identite.tvaIntra, identite.adresse, identite.codePostal, identite.ville],
         [IDENTITE.raisonSociale, SIRET_A, null, IDENTITE.adresse, IDENTITE.codePostal, IDENTITE.ville],
       );
+      // FE-2a-2 : champs vides, copiés vides ; l'option non renseignée est copiée telle quelle.
+      assert.deepEqual([identite.siren, identite.codePays, identite.adresseReceptionStatuts], [null, 'FR', null], 'identité figée, champs vides');
+      assert.deepEqual([enBase.optionDebitsEmission, enBase.paiementMoyenAttendu, enBase.paiementIban, enBase.paiementBic], ['NON_RENSEIGNE', null, null, null], 'facture, champs vides');
       await ok(enregistrer({ ...SAISIE }));
       const seconde = await emettre();
       assert.equal(seconde.statut, 'EMISE');
       assert.equal(seconde.numero, `F${jour().annee}-${String(sequenceAvant + 2).padStart(4, '0')}`);
-      const secondeEnBase = await prisma.facture.findUniqueOrThrow({ where: { id: seconde.id } });
-      assert.equal(secondeEnBase.identiteEmetteurId, enBase.identiteEmetteurId, 'même identité figée : les champs nouveaux n’y entrent pas');
+      const secondeEnBase = await prisma.facture.findUniqueOrThrow({ where: { id: seconde.id }, include: { identiteEmetteur: true } });
+      assert.notEqual(secondeEnBase.identiteEmetteurId, enBase.identiteEmetteurId, 'identité figée nouvelle : le SIREN et l’adresse de réception des statuts entrent dans l’empreinte (FE-2a-2)');
+      const identiteSeconde = secondeEnBase.identiteEmetteur;
+      assert.deepEqual([identiteSeconde.siren, identiteSeconde.codePays, identiteSeconde.adresseReceptionStatuts], [SIREN_A, 'FR', SAISIE.adresseReceptionStatuts], 'identité figée, champs renseignés');
+      assert.deepEqual([secondeEnBase.optionDebitsEmission, secondeEnBase.paiementMoyenAttendu, secondeEnBase.paiementIban, secondeEnBase.paiementBic], ['OUI', 'VIREMENT', IBAN_1, BIC_1], 'facture, champs renseignés');
       await remettre();
     });
   });

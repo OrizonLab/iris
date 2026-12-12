@@ -13,6 +13,7 @@ import EnvoiDocument, { type DocumentAEnvoyer } from '../components/EnvoiDocumen
 import { nombreFr, totauxApercuAvoir, type AvoirPrecedent } from '../lib/apercuAvoir';
 import FactureTempsPasse from '../components/FactureTempsPasse';
 import ReglementsFacture from '../components/ReglementsFacture';
+import IdentiteEmission, { BoutonIdentiteEmission } from '../components/IdentiteEmission';
 import RepereDejaFacturee from '../components/RepereDejaFacturee';
 import { corpsFactureTempsPasse, type ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
 import { sourcesFacturables } from '../lib/sourcesFacture';
@@ -162,6 +163,7 @@ export default function Factures() {
   const [factureMentionsId, setFactureMentionsId] = useState<string | null>(null);
   // Facture dont les règlements reçus sont affichés, en lecture, sous la liste.
   const [factureReglements, setFactureReglements] = useState<Facture | null>(null);
+  const [factureIdentite, setFactureIdentite] = useState<Facture | null>(null);
   // Lectures réussies de la liste : le panneau des règlements ouvert est relu avec elle (un avoir partiel créé ou une facture
   // annulée depuis cet écran, « Actualiser ») ; sinon ses lignes et son pied resteraient ceux d'avant, à côté du reste dû relu
   // de la liste (audit des montants de #534, R1).
@@ -720,6 +722,7 @@ export default function Factures() {
                   {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" onClick={() => void telechargerDocument(facture)}><Download size={16} /> PDF</button>}
                   {facture.type === 'FACTURE' && facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-expanded={factureReglements?.id === facture.id} aria-controls="reglements-facture" onClick={() => setFactureReglements(factureReglements?.id === facture.id ? null : facture)}><Receipt size={16} /> Règlements</button>}
                   {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-label={`Envoyer ${libellePiece(facture)}`} onClick={() => ouvrirEnvoi(facture)}><Mail size={16} /> Envoyer</button>}
+                  <BoutonIdentiteEmission piece={facture} ouvert={factureIdentite?.id === facture.id} onBasculer={() => setFactureIdentite(factureIdentite?.id === facture.id ? null : facture)} />
                 </div></td>
               </tr>
             ))}
@@ -734,6 +737,7 @@ export default function Factures() {
         <button type="button" className="btn btn-secondary" disabled={page >= nombrePages} onClick={() => changerPage(page + 1)}>Page suivante</button>
       </nav>
       {factureMentions && <MentionsBrouillonEcheance key={factureMentions.id} facture={factureMentions} onFermer={() => setFactureMentionsId(null)} onEnregistre={() => void charger()} />}
+      {factureIdentite && <IdentiteEmission key={factureIdentite.id} piece={factureIdentite} onFermer={() => setFactureIdentite(null)} />}
       {factureReglements && <ReglementsFacture key={`${factureReglements.id}:${lecturesListe}`} factureId={factureReglements.id} numero={factureReglements.numero} fuseauHoraire={fuseauHoraire} onFermer={() => setFactureReglements(null)} />}
       {factureTraceId && (
         <section id="origine-facture" role="region" aria-label="Origine de la facture" className="rounded-xl border bg-white p-5 space-y-3">
