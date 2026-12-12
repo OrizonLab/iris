@@ -632,6 +632,41 @@ describe('CI — le workflow ci.yml', () => {
     assert.match(etapes[unitaires], /^ {8}working-directory: client\s*$/m);
     assert.match(etapes[unitaires], /^ {10}npm ci\s*$/m);
   });
+  // Mesure 1 de Nelson du 12-12-2026 (audit droits et sécurité de #830, T1) : les parcours sont répartis en N parts.
+  // Chaque part joue sa tranche, `--shard=<part>/N`, sur autant de tranches que de parts : une part oubliée, exclue, un
+  // dénominateur faux ou une tranche fixe laisseraient des parcours sans jamais les jouer, synthèse verte. Aucun travail
+  // ne tolère son propre échec (`continue-on-error` au niveau du travail) : la synthèse ne lit que le résultat agrégé.
+  it('les parcours sont répartis en parts 1..N, chacune jouant --shard=<part>/N, sans échec toléré', () => {
+    const lignes = travail('parcours');
+    const debut = lignes.indexOf('    strategy:');
+    assert.notEqual(debut, -1, 'bloc « strategy: » du travail parcours introuvable');
+    const bloc = [];
+    for (const ligne of lignes.slice(debut + 1)) {
+      if (!/^ {6}/.test(ligne)) break;
+      bloc.push(ligne.trim());
+    }
+    assert.ok(bloc.includes('fail-fast: false'), `fail-fast: false attendu : ${bloc.join(' | ')}`);
+    assert.deepEqual(bloc.filter((l) => /^-?\s*(include|exclude):/.test(l)), [], 'ni include ni exclude dans la matrice');
+    const parts = bloc.filter((l) => l.startsWith('part:'));
+    assert.equal(parts.length, 1, `une seule clé part : ${bloc.join(' | ')}`);
+    const liste = /^part: \[(.*)\]$/.exec(parts[0]);
+    assert.ok(liste, `parts en liste entre crochets : ${parts[0]}`);
+    const valeurs = liste[1].split(',').map((v) => v.trim());
+    const total = valeurs.length;
+    assert.ok(total >= 2, `au moins deux parts : ${parts[0]}`);
+    assert.deepEqual(valeurs, Array.from({ length: total }, (_, i) => String(i + 1)), `parts 1..${total} : ${parts[0]}`);
+    const etapes = etapesDuTravail(lignes);
+    const e2e = etapes.filter((e) => /npm run test:e2e/.test(e));
+    assert.equal(e2e.length, 1, 'une seule étape des parcours');
+    const attendu = new RegExp(`^ {8}run: npm run test:e2e -- --shard=\\$\\{\\{ matrix\\.part \\}\\}/${total}\\s*$`, 'm');
+    assert.match(e2e[0], attendu, `tranche --shard=\${{ matrix.part }}/${total}`);
+    const rapport = etapes.find((e) => /uses: actions\/upload-artifact@/.test(e));
+    assert.ok(rapport, 'dépôt du rapport des parcours introuvable');
+    assert.match(rapport, /^ {10}name: parcours-rapport-\$\{\{ matrix\.part \}\}\s*$/m);
+    for (const nom of ['perimetre', ...LOURDS]) {
+      assert.deepEqual(cleDuTravail(travail(nom), 'continue-on-error'), [], `${nom} : pas d'échec toléré au niveau du travail`);
+    }
+  });
   // Cadrage, point 6 (N6) : le jeton de saut ne s'écrit pas en clair. La chaîne est construite ici, jamais écrite.
   it('ne contient aucun jeton de saut de CI entre crochets', () => {
     const jetons = [['skip', 'ci'], ['ci', 'skip'], ['no', 'ci'], ['skip', 'actions'], ['actions', 'skip']];

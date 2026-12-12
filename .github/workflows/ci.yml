@@ -370,11 +370,26 @@ jobs:
       - name: Navigateur de test
         if: steps.cache-navigateur.outputs.cache-hit != 'true'
         working-directory: client
-        run: npx playwright install --with-deps chromium
+        # Trois essais : `apt-get update` peut être refusé un instant par un dépôt du runner, et les quatre parts
+        # multiplient d'autant ce risque (N-4 du contrôle de cohérence de #830). Aucun test n'est rejoué.
+        run: |
+          for essai in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "::warning::Navigateur de test : essai $essai en échec"
+            sleep $((essai * 20))
+          done
+          exit 1
       - name: Dépendances système du navigateur
         if: steps.cache-navigateur.outputs.cache-hit == 'true'
         working-directory: client
-        run: npx playwright install-deps chromium
+        # Mêmes trois essais que ci-dessus.
+        run: |
+          for essai in 1 2 3; do
+            npx playwright install-deps chromium && exit 0
+            echo "::warning::Dépendances système du navigateur : essai $essai en échec"
+            sleep $((essai * 20))
+          done
+          exit 1
       # playwright.config.ts démarre le backend compilé et Vite.
       - name: Parcours E2E (part ${{ matrix.part }} sur 4)
         working-directory: client

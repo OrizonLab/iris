@@ -59,7 +59,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
    - Un mutant qui laisse passer une fuite ou une écriture non autorisée sans faire échouer un test révèle un test manquant.
    - D'après la décision du 23-10-2026, un test manquant seul, hors montants, est **non bloquant** (T). Une fuite ou une écriture non autorisée constatée dans le code est une erreur **bloquante** (R).
 10. **Exécutions.**
-    - Suites backend du lot et celles qu'il peut affecter, deux fois sur une même base jetable neuve. La suite complète tourne en CI, sur la SHA exacte (décision de Nelson du 12-12-2026, `CLAUDE.md`, « Vitesse des tests ») ; lance-la en local seulement si un constat le demande, et dis pourquoi.
+    - Suites backend du lot et celles qu'il peut affecter, deux fois sur une même base jetable neuve. La suite complète tourne en CI, sur la SHA exacte (décision de Nelson du 12-12-2026, `CLAUDE.md`, « Vitesse des tests ») ; lance-la en local seulement si un constat le demande ou si Claude Code te le demande, et dis pourquoi (choix par défaut, à confirmer).
     - Tests client et E2E du parcours touché.
     - `node scripts/routes.mjs --verifier`, lancé dans `server/` après compilation.
     - `git diff --check`.

@@ -51,7 +51,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
    - Livre en une fois tous les tests manquants qui touchent les montants, chacun éprouvé : il passe sur le code de la PR et tue son mutant.
    - Si tu ne trouves aucune règle plausible non séparée, dis-le.
 9. **Exécutions.**
-   - Suites backend du lot et celles qu'il peut affecter, deux fois sur une même base jetable neuve. La suite complète tourne en CI, sur la SHA exacte (décision de Nelson du 12-12-2026, `CLAUDE.md`, « Vitesse des tests ») ; lance-la en local seulement si un constat le demande, et dis pourquoi.
+   - Suites backend du lot et celles qu'il peut affecter, deux fois sur une même base jetable neuve. La suite complète tourne en CI, sur la SHA exacte (décision de Nelson du 12-12-2026, `CLAUDE.md`, « Vitesse des tests ») ; lance-la en local seulement si un constat le demande ou si Claude Code te le demande, et dis pourquoi (choix par défaut, à confirmer).
    - Tests client et E2E du parcours touché.
    - `node scripts/routes.mjs --verifier`, lancé dans `server/` après compilation.
    - `git diff --check`.

@@ -10881,12 +10881,12 @@ Les en-têtes remplacés (état, PR ouvertes, ordre de travail, prochaine action
 *Rédigé le 12-12-2026.* Question de Nelson, mot pour mot : « Comment aller plus vite dans les test et dans le developpement, beaucoup de test ralentissent le developpement, on doit pouvoir faure mieux tout en garantissant la qualité de codage ».
 
 **Mesures présentées par Claude Code, chiffres du 12-12-2026 à l'appui** :
-- une série de CI d'une PR de code durait de 40 à 45 minutes. Les parcours E2E en prenaient environ 39 : 450 tests dans 127 fichiers, joués un par un. Les tests serveur en prenaient 7, leurs fichiers étant joués en parallèle ;
+- une série de CI d'une PR de code durait de 40 à 45 minutes. Les parcours E2E en prenaient de 39 à 45, joués un par un : 436 tests dans 126 fichiers sur `main` (série de #824, 39 minutes), 450 dans 127 sur la branche de #829 (lot K-1b-3, 45 minutes). Les tests serveur en prenaient 7, leurs fichiers étant joués en parallèle ;
 - en local, la suite serveur complète prenait environ 19 minutes par passage, jouée deux fois par Claude Code et deux fois par chaque auditeur, fichiers un par un sur un PostgreSQL partagé ;
-- chacun des 60 fichiers de tests serveur qui créent leur base rejouait les 135 migrations, en 2,1 s, contre 0,05 s pour une copie d'une base modèle ;
+- chacun des fichiers de tests serveur qui créent leur base, plus de 60 (60 par `CREATE DATABASE`, les autres par `aides/facture-echeance.mjs` ou `createdb`), rejouait les 134 migrations, en 2,1 s, contre 0,05 s pour une copie d'une base modèle (le message à Nelson disait 60 fichiers et 135 migrations ; ce dernier compte incluait `migration_lock.toml`) ;
 - 28 des 60 dernières PR fusionnées étaient documentaires.
 
-**Réponse de Nelson** (question à choix multiple) : il a retenu « 1-2-3 Technique (Recommandé) », soit les trois mesures qui ne changent aucun contrôle :
+**Réponse de Nelson** (question à choix multiple) : il a retenu « 1-2-3 Technique (Recommandé) », soit les trois mesures qui ne retirent aucun test (présentées comme ne changeant aucun contrôle ; seul le second passage local de la suite complète, sur une base conservée, disparaît : la CI la joue une fois, sur une base neuve) :
 1. en CI, répartir les parcours E2E sur quatre travaux parallèles, chacun avec sa base et ses serveurs ;
 2. ne jouer la suite serveur complète qu'une fois, en CI. En local, agents compris, on joue les suites du lot et celles qu'il peut affecter, deux fois ;
 3. créer les bases de test depuis une base modèle migrée une fois.
@@ -10895,9 +10895,11 @@ Il n'a pas retenu les trois mesures qui changeaient le circuit de `CLAUDE.md` : 
 
 **Mise en œuvre** :
 - mesures 1 et 2 dans la PR `ci/parcours-repartis` : `.github/workflows/ci.yml`, `CLAUDE.md` (puce « Vitesse des tests »), consignes de l'`auditeur-montants`, de l'`auditeur-droits-securite` et du `redacteur-tests`, et [`CONFIGURATION-ENVIRONNEMENT.md`](CONFIGURATION-ENVIRONNEMENT.md#consommation-de-la-ci) ;
-- mesure 3 dans une PR technique à part.
+- mesure 3, **prévue**, dans une PR technique à part.
 
-La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour toute fusion. Elle comprend la suite serveur complète et tous les parcours.
+Choix par défaut de Claude Code, à confirmer par Nelson : un agent ne lance la suite complète en local que si un constat le demande ou si Claude Code le lui demande, et dit pourquoi.
+
+La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour toute fusion. Elle comprend la suite serveur complète et tous les parcours, sauf pour une série de documentation seule ou un arbre déjà attesté, où les travaux lourds sont sautés ([configuration](CONFIGURATION-ENVIRONNEMENT.md#consommation-de-la-ci)).
 
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
