@@ -63,8 +63,9 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
 
 ## Exécution
 
-- Suite backend : deux fois sur une même base jetable conservée.
+- Suites backend du lot et celles qu'il peut affecter : deux fois sur une même base jetable conservée. La suite complète tourne en CI, sur la SHA exacte (décision de Nelson du 12-12-2026, `CLAUDE.md`, « Vitesse des tests ») ; lance-la en local seulement si un constat le demande ou si Claude Code te le demande, et dis pourquoi (choix par défaut, à confirmer).
 - Tests unitaires du client.
+- Un parcours E2E ne dépend d'aucune donnée créée par un autre fichier : en CI, les fichiers sont répartis en quatre parts, chacune sur sa base neuve (`docs/CONFIGURATION-ENVIRONNEMENT.md`, « Parcours répartis en quatre parts »).
 - E2E du parcours, deux fois, selon la méthode que t'indique Claude Code (base migrée, `server/dist` compilé). `npm run test:e2e:local` régénère Prisma : ne la lance qu'avec son accord.
 - Bases PostgreSQL jetables à ton nom, dont le nom porte `test` ou `e2e` comme mot, en bord de nom ou séparé par `_` ou `-`, et ne s'écrit qu'en lettres sans accent, chiffres, `_` et `-` (règle de `client/scripts/base-jetable.mjs`), jamais celles d'autrui, et supprimées à la fin.
 - Ports que te donne Claude Code.
