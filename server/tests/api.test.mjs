@@ -26012,11 +26012,14 @@ if (!TEST_DATABASE_URL) {
     // Audit n° 2 de #361, T4 (montants) : la relecture sous verrou partagé tient l'origine jusqu'à la fin de la création ou
     // de l'émission (passation, section 4 : « relisent chaque statut sous verrou partagé, dans leur transaction » ;
     // refuserOrigineAnnulee : « L'intervention verrouillée garde son contrat et son affaire »). Une transaction de test
-    // arrête la requête après son contrôle (le client, dont la facture créée vérifie la clé ; l'identité de la société,
-    // que l'émission fige), puis tente de prendre sans attendre le verrou d'une annulation sur chaque origine : il est
+    // arrête la requête après son contrôle en tenant la fiche du client (FOR UPDATE) : la création l'attend quand la facture
+    // créée en vérifie la clé, l'émission quand elle la relit sous verrou partagé (exigerIdentiteClient), après le contrôle
+    // de l'origine. Elle tente ensuite de prendre sans attendre le verrou d'une annulation sur chaque origine : il est
     // refusé tant que la facture n'est pas validée. Tue les mutants qui relisent l'annulation hors de la transaction de
     // création ou d'émission, ou sans verrou : une annulation validée entre le contrôle et la fin laisserait une facture,
-    // émise et numérotée, sur une origine annulée.
+    // émise et numérotée, sur une origine annulée. La société n'arrête plus l'émission au bon endroit : depuis FE-2a-2
+    // (cadrage, § 3.3), son verrou partagé est pris en tête de l'émission, avant le contrôle de l'origine. Un arrêt placé
+    // avant ce contrôle ne laisse pas passer le test : chaque origine y serait lue libre.
     test('concurrence : la création et l’émission tiennent leur origine sous verrou partagé jusqu’à leur fin', async () => {
       await assurerFacturation();
       const verrouLibre = async (table, id) => {
@@ -26056,7 +26059,6 @@ if (!TEST_DATABASE_URL) {
         return { reponse: await requete, etats };
       };
       const bloquerClient = (tx) => tx.$queryRawUnsafe('SELECT 1 FROM "Client" WHERE "id" = $1 FOR UPDATE', client.id);
-      const bloquerSociete = (tx) => tx.$queryRawUnsafe(`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`);
 
       const contrat = await envoyer('post', '/api/contrats-maintenance', { clientId: client.id, titre: `TEST Contrat tenu pendant la facture ${suffixe}`, periodiciteMois: 6, dureePrevisionnelleMinutes: 90, dateDebut: '01-01-2026' });
       assert.equal(contrat.status, 201, JSON.stringify(contrat.body));
@@ -26075,7 +26077,8 @@ if (!TEST_DATABASE_URL) {
         assert.equal(reponse.status, 201, JSON.stringify(reponse.body));
       }
 
-      // Émission : les brouillons du contrat, de l'affaire et de l'intervention rattachée.
+      // Émission : les brouillons du contrat, de l'affaire et de l'intervention rattachée. Aucune étape de l'émission ne
+      // verrouille la fiche du client avant le contrôle de l'origine.
       const surContrat = await brouillon('CONTRAT', { contratMaintenanceId: contrat.body.id });
       const surAffaire = await brouillon('CHANTIER', { chantierId: chantier.id });
       const surRattachee = await brouillon('INTERVENTION', { interventionId: rattachee.id });
@@ -26084,7 +26087,7 @@ if (!TEST_DATABASE_URL) {
         [surAffaire, [['Chantier', chantier.id]]],
         [surRattachee, [['Intervention', rattachee.id], ['Chantier', chantier.id]]],
       ]) {
-        const { reponse, etats } = await apresControle(bloquerSociete, () => emettre(facture.id), origines, `émission ${facture.origine}`);
+        const { reponse, etats } = await apresControle(bloquerClient, () => emettre(facture.id), origines, `émission ${facture.origine}`);
         assert.deepEqual(etats, origines.map(([table]) => `${table} tenu`), `émission ${facture.origine}`);
         assert.equal(reponse.status, 200, JSON.stringify(reponse.body));
         assert.equal(reponse.body.statut, 'EMISE');

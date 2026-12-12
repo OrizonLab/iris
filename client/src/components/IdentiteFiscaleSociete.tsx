@@ -10,7 +10,8 @@ import {
  * la facturation électronique : aucune n'est exigée pour émettre une facture aujourd'hui (« Prêt à facturer » les signale
  * sans bloquer), sauf l'option pour les débits, à « Non », pour émettre une facture d'échéance d'un contrat récurrent
  * (K-1b-1 ; aide et texte de K-1b-3, choix C14, à confirmer). L'IBAN et le BIC ne sont montrés que s'ils ont été lus
- * (administration seule, côté serveur).
+ * (administration seule, côté serveur). Leur copie sur une facture émise (lot FE-2a-2, moyen « virement ») se lit avec la
+ * facture : l'aide le dit (docs/MODELE-DROITS-COMPTES.md, bloc « Identité fiscale de la société »).
  */
 export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, coordonneesBancaires }: {
   valeurs: SaisieIdentiteFiscale;
@@ -93,11 +94,11 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
 
         {coordonneesBancaires ? (
           <>
-            {texte('iban', 'IBAN', 'Lu par l’administration seule.')}
-            {texte('bic', 'BIC', 'Lu par l’administration seule.')}
+            {texte('iban', 'IBAN', 'Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.')}
+            {texte('bic', 'BIC', 'Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.')}
           </>
         ) : (
-          <p className="md:col-span-2 text-sm text-gray-500">L’IBAN et le BIC sont réservés à l’administration.</p>
+          <p className="md:col-span-2 text-sm text-gray-500">L’IBAN et le BIC de la société sont réservés à l’administration ; ceux copiés sur une facture émise se lisent avec la facture.</p>
         )}
 
         <div className="form-group min-w-0">
