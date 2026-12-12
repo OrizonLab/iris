@@ -1,38 +1,60 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { fmtMontantDocument } from '../lib/formats';
 import { jourDe, periodeLisible, tvaLisible, type Echeancier } from '../lib/contratsRecurrents';
+import { libelleStatutFacturation, peutPreparer } from '../lib/factureEcheance';
+import PreparationFactureEcheance from './PreparationFactureEcheance';
 
 // ---------------------------------------------------------------------------
-// Échéancier de facturation prévisionnel de la fiche d'un contrat récurrent (lot (k), sous-lot K-1a-4) : une ligne par
-// période, avec sa date de facturation prévue, le montant HT de chaque ligne du contrat et le total HT. Le serveur
-// calcule tout (server/src/domaines/contratsRecurrents/echeancier.ts) ; l'écran n'additionne rien. Rien n'est facturé :
-// la facture d'une échéance viendra avec K-1b. « Échéancier de facturation » et « date de facturation prévue » plutôt
-// que « échéance », qui désigne déjà les visites d'un contrat de maintenance et l'échéance de paiement d'une facture.
+// Échéancier de facturation de la fiche d'un contrat récurrent (lot (k), sous-lot K-1a-4) : une ligne par période, avec sa
+// date de facturation prévue, le montant HT de chaque ligne du contrat et le montant de l'échéance (total HT de la
+// période). Le serveur calcule tout (server/src/domaines/contratsRecurrents/echeancier.ts) ; l'écran n'additionne rien.
 // Correctif des montants (05-12-2026) : la période qui porte l'écart d'arrondi d'une année entière à prix annuel est
 // signalée « régularisation de fin d'année » (mots de QK-01 A ; maintenance) ; pour un abonnement remisable, la base et
 // la remise de chaque ligne de la période sont montrées, telles que les rend le serveur.
+// Facture d'une échéance (K-1b-3, écrans de K-1b-1) : colonne « Facture », en dernière position (statut de facturation,
+// numéro et lien vers Factures si la facture est dans le périmètre du lecteur, sinon le statut seul ; choix 2) ; montants
+// d'une échéance qui a une facture, brouillon compris, recopiés de la facture par le serveur (« figé par la facture ») ;
+// message de concordance V-1 au-dessus du tableau ; « Préparer la facture » ouvre l'aperçu sous le tableau, un seul à la
+// fois. Choix d'affichage par défaut, à confirmer (cadrage K-1b-3, C1 à C6).
+// Trois sens du mot « échéance » dans le client (N3 du contrôle de cohérence de K-1b-3), à ne pas confondre :
+// - l'échéance d'un contrat récurrent, ici : une période de l'échéancier, facturée par une facture d'échéance (« Montant de
+//   l’échéance (HT) », « Facture de l’échéance du … au … ») ;
+// - l'échéance de paiement d'une facture : « Échéance de paiement » sur les écrans de K-1b, « Date d’échéance » au
+//   formulaire générique de Factures, « Échéance : » au PDF (choix 7) ;
+// - l'échéance des visites d'un contrat de maintenance (GenerationVisites, « Anticipation (jours avant l’échéance) »).
+// D'où « Échéancier de facturation » et « date de facturation prévue » pour la période et sa date.
 // ---------------------------------------------------------------------------
-export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false }: {
+export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false, contratId, peutFacturer = false, onModifie }: {
   echeancier: Echeancier | null; erreur: string; contratAnnule: boolean; remisable?: boolean;
+  // Facture d'une échéance : identifiant du contrat, droit du compte (gereLesFactures ; le serveur reste juge) et relecture
+  // de la fiche et de l'échéancier après une création ou un refus.
+  contratId: string; peutFacturer?: boolean; onModifie: () => void;
 }) {
-  return <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0" aria-labelledby="titre-echeancier">
+  const [periodeOuverte, setPeriodeOuverte] = useState<{ debut: string; fin: string } | null>(null);
+  // Le panneau de préparation suit la section, hors d'elle : le tableau de l'échéancier reste le seul de la section.
+  return <><section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0" aria-labelledby="titre-echeancier">
     <h2 id="titre-echeancier" className="text-lg font-semibold m-0">Échéancier de facturation (prévisionnel)</h2>
     {erreur ? <p role="alert" className="text-red-700 m-0">{erreur}</p> : !echeancier ? null : <>
       <div className="text-sm text-gray-600 space-y-1">
-        <p className="m-0">Montants hors taxes, calculés depuis les options et les lignes du contrat. Rien n’est encore facturé.</p>
+        <p className="m-0">Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture, brouillon compris, sont figés par elle.</p>
         {echeancier.finFacturation && <p className="m-0">Facturation jusqu’au {jourDe(echeancier.finFacturation)} inclus : fin de l’engagement, sans reconduction tacite.</p>}
         {echeancier.finEngagement && !echeancier.finFacturation && <p className="m-0">Engagement jusqu’au {jourDe(echeancier.finEngagement)} inclus, puis reconduction tacite.</p>}
         {echeancier.sansFinConnue && echeancier.calculeJusquAu && <p className="m-0">Une ligne court sans date de fin : l’échéancier est calculé jusqu’au {jourDe(echeancier.calculeJusquAu)}.</p>}
       </div>
+      {echeancier.ecartConcordance && <p role="alert" className="m-0 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{echeancier.ecartConcordance}</p>}
       {echeancier.periodes.length === 0
         ? <p className="text-gray-600 m-0">{contratAnnule ? 'Contrat annulé : aucune facturation prévue.' : 'Aucune période à facturer.'}</p>
         : <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-gray-500 border-b">
               <th className="py-2 pr-3">Période</th><th className="py-2 pr-3">Date de facturation prévue</th>
-              <th className="py-2 pr-3">Détail par ligne (HT)</th><th className="py-2 text-right">Total HT</th>
+              <th className="py-2 pr-3">Détail par ligne (HT)</th><th className="py-2 pr-3 text-right">Montant de l’échéance (HT)</th>
+              <th className="py-2">Facture</th>
             </tr></thead>
-            <tbody>{echeancier.periodes.map((p) => (
-              <tr key={p.debut} className="border-b last:border-0 align-top">
+            <tbody>{echeancier.periodes.map((p) => {
+              const ouverte = periodeOuverte?.debut === p.debut;
+              return <tr key={p.debut} className="border-b last:border-0 align-top">
                 <td className="py-2 pr-3 whitespace-nowrap">{periodeLisible(p.debut, p.fin)}</td>
                 <td className="py-2 pr-3 whitespace-nowrap">{jourDe(p.dateFacturationPrevue)}</td>
                 <td className="py-2 pr-3"><ul className="m-0 p-0 list-none space-y-0.5">{p.lignes.map((l) => (
@@ -40,10 +62,21 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
                     {l.designation} : <span className="whitespace-nowrap">{fmtMontantDocument(l.montantHt)}</span>
                     <span className="text-gray-500"> (TVA {tvaLisible(l.tauxTva)}{l.debut !== p.debut || l.fin !== p.fin ? `, ${periodeLisible(l.debut, l.fin)}` : ''}{l.regularisation ? ', régularisation de fin d’année' : ''}{remisable ? `, base ${fmtMontantDocument(l.montantBaseHt)}, remise ${fmtMontantDocument(l.remiseHt)}` : ''})</span>
                   </li>))}</ul></td>
-                <td className="py-2 text-right whitespace-nowrap font-medium">{fmtMontantDocument(p.totalHt)}</td>
-              </tr>))}</tbody>
+                <td className="py-2 pr-3 text-right whitespace-nowrap font-medium">{fmtMontantDocument(p.totalHt)}{p.montantsFiges && <span className="block text-xs font-normal text-gray-500">figé par la facture</span>}</td>
+                <td className="py-2 space-y-1">
+                  <span className="block whitespace-nowrap">{libelleStatutFacturation(p.statutFacturation)}{p.facture?.numero ? ` ${p.facture.numero}` : ''}</span>
+                  {p.facture && <Link to="/factures" className="block text-sm underline whitespace-nowrap">Ouvrir Factures</Link>}
+                  {peutFacturer && peutPreparer(p.statutFacturation, contratAnnule) && <button type="button" className="btn btn-secondary whitespace-nowrap"
+                    aria-expanded={ouverte} aria-controls="preparation-facture-echeance"
+                    onClick={() => setPeriodeOuverte(ouverte ? null : { debut: p.debut, fin: p.fin })}>Préparer la facture</button>}
+                </td>
+              </tr>;
+            })}</tbody>
           </table>
         </div>}
     </>}
-  </section>;
+  </section>
+  {periodeOuverte && echeancier && !erreur && <PreparationFactureEcheance key={periodeOuverte.debut} contratId={contratId} periode={periodeOuverte}
+    onFermer={() => setPeriodeOuverte(null)} onModifie={onModifie} />}
+  </>;
 }

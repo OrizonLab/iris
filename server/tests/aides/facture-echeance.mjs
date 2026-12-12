@@ -57,9 +57,13 @@ export const REFUS = {
   contratIntrouvable: 'Contrat récurrent introuvable.',
   factureIntrouvable: 'Facture introuvable.',
   clientIntrouvable: 'Client introuvable.',
-  // § 3.2.4, création, point 1 (mêmes refus que POST /api/factures, factures/routes.ts:223-229).
+  // § 3.2.4, création, point 1 (mêmes refus que POST /api/factures, factures/routes.ts:223-229), sauf l'échéance de paiement :
+  // depuis K-1b-3 (cadrage K-1b-3 v2, § 3.8 ; N3 de #822 ; P2 a, choix par défaut, à confirmer), les routes d'échéance (création
+  // et mentions du brouillon) disent « L’échéance de paiement ne peut pas précéder la date de la facture. », mots de leurs écrans ;
+  // POST /api/factures garde son message (`echeanceAvantEmissionGenerique`).
   dates: 'Les dates doivent être valides au format JJ-MM-AAAA.',
-  echeanceAvantEmission: 'L’échéance ne peut pas précéder la date d’émission.',
+  echeanceAvantEmission: 'L’échéance de paiement ne peut pas précéder la date de la facture.',
+  echeanceAvantEmissionGenerique: 'L’échéance ne peut pas précéder la date d’émission.',
   dateFuture: 'La date d’émission ne peut pas être future.',
   // § 3.2.4, création, point 2.
   contratAnnule: 'Un contrat récurrent annulé ne se facture pas.',

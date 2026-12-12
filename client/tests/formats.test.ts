@@ -485,6 +485,11 @@ const FAMILLES_MONTANT: Record<string, string> = {
   formatPrixFacultatif: 'forme des documents',
   // Lot K-1a-3 : prix unitaire HT d'une ligne de contrat récurrent, suivi de sa base (lib/contratsRecurrents.ts).
   prixUnitaireLisible: 'centime en devise',
+  // Lot K-1b-3 (cadrage K-1b-3 v2, § 3.2 et § 3.6 a ; choix C7 et C13, choix par défaut, à confirmer) : colonnes « PU HT » et
+  // « Total HT » d'une ligne de l'aperçu de la facture d'une échéance, et aperçu du texte de régularisation à 1 000,00 €, à la
+  // forme des documents, celle du PDF de la facture (lib/factureEcheance.ts).
+  colonnesLigneApercu: 'forme des documents',
+  apercuMentionRegularisation: 'forme des documents',
 };
 // Relevé par le parseur TypeScript : seuls les identifiants du code comptent (N9 de la vérification de l'audit de #500).
 // Un commentaire, une chaîne, une expression régulière ou un texte JSX peuvent nommer une famille, ou contenir « /* » et
@@ -633,6 +638,14 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // saisie d'une ligne d'abonnement (SaisieLigneContrat.tsx), au centime en devise comme les prix des lignes de la même fiche.
   // Lecture écartée : la forme des documents, réservée à l'échéancier (et à la facture d'une échéance, K-1b).
   ['components/SaisieLigneContrat.tsx', 'centime en devise'],
+  // Lot (k), sous-lot K-1b-3 (cadrage K-1b-3 v2, § 3.2 : « Totaux : mêmes libellés que le PDF […] Formatés par
+  // fmtMontantDocument » ; choix C1, point 8, et C7 : l'aperçu montre ce que le PDF imprimera ; § 3.6 a : aperçu du texte de
+  // régularisation « comme mentionRegularisationImprimee côté serveur ») : l'aperçu de la facture d'une échéance, ses fonctions
+  // pures et le réglage du texte de régularisation, à la forme des documents (formatMontantFacture du PDF). Lecture écartée :
+  // le centime en devise de la liste des factures (une espace insécable avant « € »), qui ferait différer l'aperçu du PDF.
+  ['lib/factureEcheance.ts', 'forme des documents'],
+  ['components/PreparationFactureEcheance.tsx', 'forme des documents'],
+  ['components/ReglageMentionRegularisation.tsx', 'forme des documents'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

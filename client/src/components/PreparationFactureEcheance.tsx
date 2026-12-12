@@ -1,0 +1,161 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { apiFetch } from '../api';
+import { fmtMontantDocument } from '../lib/formats';
+import { jourDe, tvaLisible } from '../lib/contratsRecurrents';
+import {
+  colonnesLigneApercu, groupesAlertes, periodeCouverteLisible, periodeDuAu, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION,
+  type ApercuFactureEcheance,
+} from '../lib/factureEcheance';
+
+// ---------------------------------------------------------------------------
+// Préparation de la facture d'une échéance (lot (k), K-1b-3), sous l'échéancier de la fiche d'un contrat récurrent :
+// aperçu rendu par le serveur (GET …/echeances/:periodeDebut/apercu-facture), puis création du brouillon (POST
+// …/echeances/:periodeDebut/facture, avec le total HT de l'aperçu lu : un changement entre les deux est refusé). Les colonnes,
+// la sous-ligne, la mention de régularisation et les libellés des totaux sont ceux du PDF (choix C7) ; l'écran n'additionne
+// rien et ne recompose aucun texte de montant. Alertes en deux groupes, messages du serveur tels quels (C8). Dates
+// préremplies au jour de la société rendu par l'aperçu (choix 7 de la v3). Avertissement avant la création (C9) : un
+// brouillon d'échéance ne se supprime pas et fige le contrat (QN-5). Le serveur reste juge de tout refus.
+// ---------------------------------------------------------------------------
+type Props = { contratId: string; periode: { debut: string; fin: string }; onFermer: () => void; onModifie: () => void };
+
+export default function PreparationFactureEcheance({ contratId, periode, onFermer, onModifie }: Props) {
+  const id = useId();
+  const [apercu, setApercu] = useState<ApercuFactureEcheance | null>(null);
+  const [erreurLecture, setErreurLecture] = useState('');
+  const [chargement, setChargement] = useState(true);
+  const [relecture, setRelecture] = useState(0);
+  const [dates, setDates] = useState({ dateEmission: '', dateEcheance: '' });
+  // Verrou synchrone : un double clic n'envoie qu'une demande, avant même que l'état n'ait désactivé le bouton.
+  const envoiEnCours = useRef(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const [cree, setCree] = useState(false);
+  const chemin = `/contrats-recurrents/${encodeURIComponent(contratId)}/echeances/${encodeURIComponent(periode.debut)}`;
+
+  useEffect(() => {
+    let actif = true;
+    setChargement(true);
+    setErreurLecture('');
+    (async () => {
+      try {
+        const res = await apiFetch(`${chemin}/apercu-facture`);
+        const data = await res.json().catch(() => ({}));
+        if (!actif) return;
+        if (!res.ok) { setApercu(null); setErreurLecture(data.error || 'Aperçu de la facture de l’échéance impossible.'); return; }
+        const lu = data as ApercuFactureEcheance;
+        setApercu(lu);
+        // Jour de la société (AAAA-MM-JJ), et non du navigateur ; une saisie déjà faite est gardée à la relecture.
+        setDates((actuelles) => ({ dateEmission: actuelles.dateEmission || jourDe(lu.aujourdhui), dateEcheance: actuelles.dateEcheance || jourDe(lu.aujourdhui) }));
+      } catch (e) {
+        if (actif) { setApercu(null); setErreurLecture(e instanceof Error && e.message ? e.message : 'Aperçu de la facture de l’échéance impossible.'); }
+      } finally {
+        if (actif) setChargement(false);
+      }
+    })();
+    return () => { actif = false; };
+  }, [chemin, relecture]);
+
+  const relire = () => { setRelecture((n) => n + 1); onModifie(); };
+
+  const creer = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!apercu || envoiEnCours.current) return;
+    envoiEnCours.current = true;
+    setEnvoi(true);
+    setErreur('');
+    try {
+      const corps = { dateEmission: dates.dateEmission.trim(), dateEcheance: dates.dateEcheance.trim(), totalHtAttendu: apercu.totalHt };
+      const res = await apiFetch(`${chemin}/facture`, { method: 'POST', body: JSON.stringify(corps) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { setCree(true); onModifie(); return; }
+      if (res.status < 500 && data.error) {
+        setErreur(data.error);
+        // L'échéance, sa facture ou le contrat ont changé depuis l'aperçu : aperçu et échéancier relus.
+        if (res.status === 409) relire();
+        return;
+      }
+      setErreur(data.error || 'La création du brouillon n’a pas pu être confirmée : relisez l’échéancier avant de réessayer.');
+      relire();
+    } catch {
+      setErreur('La création du brouillon n’a pas pu être confirmée : relisez l’échéancier avant de réessayer.');
+      relire();
+    } finally {
+      envoiEnCours.current = false;
+      setEnvoi(false);
+    }
+  };
+
+  const alertes = groupesAlertes(apercu?.alertes ?? []);
+  return (
+    <section id="preparation-facture-echeance" role="region" aria-label="Préparation de la facture de l’échéance" className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-base font-semibold m-0">Facture de l’échéance {periodeDuAu(periode.debut, periode.fin)}</h3>
+        <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer</button>
+      </div>
+      {chargement && <p role="status" className="text-sm m-0">Chargement de l’aperçu…</p>}
+      {erreurLecture && <p role="alert" className="text-sm text-red-700 m-0">{erreurLecture}</p>}
+      {apercu && <>
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm" aria-label="Lignes de la facture de l’échéance">
+            <thead className="bg-gray-50 text-left text-gray-500">
+              <tr><th className="p-2">Désignation</th><th className="p-2">Qté</th><th className="p-2">PU HT</th><th className="p-2">TVA</th><th className="p-2">Total HT</th></tr>
+            </thead>
+            <tbody>{apercu.lignes.map((ligne) => {
+              const colonnes = colonnesLigneApercu(ligne);
+              return <tr key={ligne.ligneId} className="border-t align-top">
+                <td className="p-2 min-w-48">{ligne.designation}
+                  {ligne.sousLigne && <span className="block text-xs text-gray-600">{ligne.sousLigne}</span>}
+                  {ligne.mentionRegularisation && <span className="block text-xs text-gray-600">{ligne.mentionRegularisation}</span>}
+                </td>
+                <td className="p-2">{colonnes.quantite}</td>
+                <td className="p-2 whitespace-nowrap">{colonnes.prixUnitaireHt}</td>
+                <td className="p-2 whitespace-nowrap">{colonnes.tva}</td>
+                <td className="p-2 whitespace-nowrap">{colonnes.totalHt}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+        <div aria-label="Totaux de la facture de l’échéance" className="text-sm text-right space-y-0.5">
+          <p className="m-0">Total HT : {fmtMontantDocument(apercu.totalHt)}</p>
+          {apercu.ventilationTva.map((v) => <p key={v.tauxTva} className="m-0">TVA {tvaLisible(v.tauxTva)} sur {fmtMontantDocument(v.totalHt)} : {fmtMontantDocument(v.totalTva)}</p>)}
+          <p className="m-0">TVA totale : {fmtMontantDocument(apercu.totalTva)}</p>
+          <p className="m-0 font-semibold">Total TTC : {fmtMontantDocument(apercu.totalTtc)}</p>
+        </div>
+        <div className="text-sm space-y-0.5">
+          <p className="m-0">{periodeCouverteLisible(apercu.mentions.periodeDebut, apercu.mentions.periodeFin)}</p>
+          <p className="m-0">Date de la prestation : {jourDe(apercu.mentions.datePrestation)}</p>
+          <p className="m-0 text-gray-600">Elles se modifient sur le brouillon, depuis Factures.</p>
+        </div>
+        {alertes.creation.length > 0 && <div role="alert" aria-label="Refus de la création" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          <p className="m-0 font-medium">{TITRE_ALERTES_CREATION}</p>
+          <ul className="m-0 list-disc pl-5">{alertes.creation.map((a) => <li key={a.code}>{a.message}</li>)}</ul>
+        </div>}
+        {alertes.emission.length > 0 && <div role="status" aria-label="Refus de l’émission" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+          <p className="m-0 font-medium">{TITRE_ALERTES_EMISSION}</p>
+          <ul className="m-0 list-disc pl-5">{alertes.emission.map((a) => <li key={a.code}>{a.message}</li>)}</ul>
+        </div>}
+      </>}
+      {cree ? <p role="status" className="text-sm text-emerald-700 m-0">
+        Brouillon créé : il ne porte aucun numéro tant qu’il n’est pas émis. Ses mentions se modifient et il s’émet depuis Factures.{' '}
+        <Link to="/factures" className="underline">Ouvrir Factures</Link>
+      </p> : apercu && <form onSubmit={creer} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1 min-w-0">
+            <label htmlFor={`${id}-emission`} className="block text-sm font-medium">Date de la facture</label>
+            <input id={`${id}-emission`} required pattern="\d{2}-\d{2}-\d{4}" inputMode="numeric" placeholder="JJ-MM-AAAA" className="form-input w-full"
+              value={dates.dateEmission} onChange={(e) => setDates((d) => ({ ...d, dateEmission: e.target.value }))} />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <label htmlFor={`${id}-echeance`} className="block text-sm font-medium">Échéance de paiement</label>
+            <input id={`${id}-echeance`} required pattern="\d{2}-\d{2}-\d{4}" inputMode="numeric" placeholder="JJ-MM-AAAA" className="form-input w-full"
+              value={dates.dateEcheance} onChange={(e) => setDates((d) => ({ ...d, dateEcheance: e.target.value }))} />
+          </div>
+        </div>
+        <p className="text-sm text-amber-800 m-0">Une fois créé, le brouillon ne se supprime pas, et le contrat ne se modifie plus.</p>
+        <button type="submit" className="btn btn-primary" disabled={envoi || chargement || alertes.creation.length > 0}>Créer le brouillon</button>
+      </form>}
+      {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
+    </section>
+  );
+}
