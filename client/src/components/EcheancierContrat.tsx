@@ -37,7 +37,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
     <h2 id="titre-echeancier" className="text-lg font-semibold m-0">Échéancier de facturation (prévisionnel)</h2>
     {erreur ? <p role="alert" className="text-red-700 m-0">{erreur}</p> : !echeancier ? null : <>
       <div className="text-sm text-gray-600 space-y-1">
-        <p className="m-0">Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture, brouillon compris, sont figés par elle.</p>
+        <p className="m-0">Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris, sont figés par elle.</p>
         {echeancier.finFacturation && <p className="m-0">Facturation jusqu’au {jourDe(echeancier.finFacturation)} inclus : fin de l’engagement, sans reconduction tacite.</p>}
         {echeancier.finEngagement && !echeancier.finFacturation && <p className="m-0">Engagement jusqu’au {jourDe(echeancier.finEngagement)} inclus, puis reconduction tacite.</p>}
         {echeancier.sansFinConnue && echeancier.calculeJusquAu && <p className="m-0">Une ligne court sans date de fin : l’échéancier est calculé jusqu’au {jourDe(echeancier.calculeJusquAu)}.</p>}

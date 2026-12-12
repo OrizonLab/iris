@@ -43,7 +43,7 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
       <div>
         <h2 id={`${id}-titre`} className="font-semibold flex items-center gap-2 text-gray-800"><Landmark size={18} /> Identité fiscale</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Données attendues pour la facturation électronique. Aucune n’est exigée aujourd’hui pour émettre une facture, sauf
+          Données attendues pour la facturation électronique. Iris n’en exige aucune pour émettre une facture, sauf
           l’option pour les débits pour une facture d’échéance d’un contrat récurrent ; « Prêt à facturer » signale celles qui manquent.
         </p>
       </div>

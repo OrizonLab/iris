@@ -47,7 +47,8 @@ export default function ReglageMentionRegularisation({ valeur, onEnregistre }: {
       aria-describedby={`${id}-aide`} onChange={(e) => setTexte(e.target.value)} />
     <div id={`${id}-aide`} className="text-xs text-muted space-y-0.5">
       <p className="m-0">{REPERE_PRIX_ANNUEL} est remplacé par le prix annuel de la ligne.</p>
-      <p className="m-0">Ce texte s’imprime sous chaque ligne régularisée de la facture de fin d’année. Faites-le valider par votre cabinet comptable.</p>
+      <p className="m-0">Ce texte s’imprime sous chaque ligne régularisée de la facture de la dernière échéance de l’année. Faites-le valider par votre cabinet comptable.</p>
+      <p className="m-0">Le texte en vigueur à l’émission est figé sur la facture ; un changement ne touche pas les factures déjà émises.</p>
     </div>
     <div aria-label="Aperçu de la mention de régularisation" className="rounded-lg border bg-gray-50 p-3 text-sm">
       <p className="m-0 text-gray-600">Aperçu pour un prix annuel de {fmtMontantDocument(PRIX_ANNUEL_APERCU)} :</p>

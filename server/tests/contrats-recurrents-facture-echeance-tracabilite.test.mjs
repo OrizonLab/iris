@@ -14,14 +14,16 @@
 //
 // Aujourd'hui, `gereLesFactures` et `gereLesContratsRecurrents` couvrent les mêmes comptes (administration et assistante
 // technique, `server/src/droits/roles.ts:80` et `:104`) : la condition C12 ne peut pas être mise en défaut par une requête
-// HTTP tant que les deux listes coïncident. Ce fichier prouve ce qui est observable : les cinq comptes de l'administration et
-// les deux assistantes techniques reçoivent les champs, les sept autres types un 403 sans rien lire. La présence de la
-// condition dans le code relève de la relecture de l'`auditeur-droits-securite` (risque R10 du cadrage).
+// HTTP tant que les deux listes coïncident. Ce fichier prouve ce qui est observable : les quatre comptes de l'administration et
+// les deux assistantes techniques reçoivent les champs, les sept autres types un 403 sans rien lire. La condition elle-même
+// est éprouvée par un test qui remplace `gereLesContratsRecurrents` le temps du test (risque R10 du cadrage ; audit des droits
+// de K-1b-3, mutants « condition retirée » et « clé hors de la condition »).
 //
 // Chaque lecture est prouvée sans écriture (empreinte de toute la base), chaque refus avec son statut et son message exacts.
 // Fichier propre au lot, avec sa base jetable (banc de K-1b-1, tests/aides/facture-echeance.mjs) ; sans TEST_DATABASE_URL, il
 // s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import test, { describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc, fr, randomUUID } from './aides/facture-echeance.mjs';
 
@@ -36,6 +38,9 @@ const periodeEcheancier = (debut, fin) => [{ periodeDebut: instant(debut), perio
 // Message de N3 de #822 (P2 a) et message gardé par la création générique.
 const ECHEANCE_DE_PAIEMENT = 'L’échéance de paiement ne peut pas précéder la date de la facture.';
 const ECHEANCE_GENERIQUE = 'L’échéance ne peut pas précéder la date d’émission.';
+// Module des capacités, tel que le serveur compilé le charge (CommonJS, même instance que dist/index.js) : remplacé le temps d'un
+// test pour simuler un compte qui gère les factures sans gérer les contrats récurrents (aucun aujourd'hui).
+const roles = createRequire(import.meta.url)('../dist/src/droits/roles.js');
 
 if (!process.env.TEST_DATABASE_URL) {
   describe(TITRE, { skip: 'TEST_DATABASE_URL absent — voir tests/README.md' }, () => {
@@ -181,6 +186,32 @@ if (!process.env.TEST_DATABASE_URL) {
       const v1 = await b.request(b.app).get(`/api/v1/factures/${facture.id}/tracabilite`).set({ Authorization: `Bearer ${cle.apiKey}` });
       assert.ok([401, 404].includes(v1.status), `/api/v1 : ${v1.status}`);
       assert.equal(v1.body?.facture, undefined, '/api/v1 : aucune traçabilité rendue');
+    });
+
+    // Choix C12 (le plus restrictif) : un compte qui gère les factures sans gérer les contrats récurrents ne reçoit ni
+    // `contratRecurrent` ni `echeancesFacturees`. Aucun type de compte n'est dans ce cas aujourd'hui (les deux capacités couvrent
+    // les mêmes comptes) : le test remplace `gereLesContratsRecurrents`, le temps du test, par une capacité qui refuse
+    // l'administrateur. La garde du registre, qui lit la même capacité, le refuse alors (preuve que le remplacement porte) ; la
+    // traçabilité lui répond 200, sans les deux clés, le reste du corps identique ; les autres comptes gardent les clés. Écarte
+    // une condition retirée (clés rendues à tout compte qui passe la garde des factures) et une clé posée hors de la condition.
+    test('compte qui gère les factures sans gérer les contrats récurrents (simulé) : traçabilité sans `contratRecurrent` ni `echeancesFacturees`, reste du corps identique ; les autres comptes gardent les clés ; rien d’écrit', async (t) => {
+      const { contrat, facture } = await brouillonAvril();
+      const avant = await lue(facture.id, 'AD');
+      assert.deepEqual(avant.facture.contratRecurrent, { id: contrat.id, libelle: contrat.libelle }, 'avant le remplacement : clés rendues');
+      const capacite = roles.gereLesContratsRecurrents;
+      t.mock.method(roles, 'gereLesContratsRecurrents', (role) => role !== 'ADMIN' && capacite(role));
+      await b.refuse(() => b.appeler('get', `/contrats-recurrents/${contrat.id}`, undefined, b.par('AD')), 403, REFUS.garde, 'registre refusé à l’administrateur (simulé)');
+      for (const code of ['AD', 'AD-COM']) {
+        const sans = await lue(facture.id, code);
+        assert.equal(Object.hasOwn(sans.facture, 'contratRecurrent'), false, `${code} : contratRecurrent absent`);
+        assert.equal(Object.hasOwn(sans.facture, 'echeancesFacturees'), false, `${code} : echeancesFacturees absent`);
+        const { contratRecurrent: _c, echeancesFacturees: _e, ...reste } = avant.facture;
+        assert.deepEqual(sans, { ...avant, facture: reste }, `${code} : reste du corps identique`);
+      }
+      for (const code of ['SA', 'DIR']) {
+        const avec = await lue(facture.id, code);
+        assert.deepEqual([avec.facture.contratRecurrent, avec.facture.echeancesFacturees], [{ id: contrat.id, libelle: contrat.libelle }, periodeEcheancier('2025-04-01', '2025-04-30')], `${code} : clés gardées`);
+      }
     });
 
     // Périmètre inchangé : une facture inexistante répond 404, comme avant.

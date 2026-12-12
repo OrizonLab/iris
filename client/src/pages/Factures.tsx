@@ -567,7 +567,7 @@ export default function Factures() {
             <button type="button" className="btn btn-secondary" onClick={() => setFactureAvoir(null)}>Annuler</button>
           </div>
           <p className="text-sm text-gray-600">Les plafonds cumulés et les taux autorisés sont contrôlés par le serveur lors de la création.</p>
-          {factureAvoir.origine === 'CONTRAT_RECURRENT' && <p className="text-sm text-amber-800">Un avoir partiel ne libère pas l’échéance : elle reste facturée, et la facture ne pourra plus être annulée en totalité.</p>}
+          {factureAvoir.origine === 'CONTRAT_RECURRENT' && <p className="text-sm text-amber-800">Un avoir partiel ne libère pas l’échéance : elle reste facturée et ne pourra pas être refacturée ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.</p>}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-medium">Lignes à créditer</h3>

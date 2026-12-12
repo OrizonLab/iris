@@ -7,7 +7,8 @@ import { test, expect, choisirClient, dateDuJour, horsDuPassageDeMinuit } from '
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Lot (k), sous-lot K-1b-3 : écrans de la facture d'une échéance d'un contrat récurrent (cadrage K-1b-3 v2, § 3 et § 7 ;
-// tests prévus § 8.3, scénarios 1 à 14 ; remise en état de l'état partagé, § 8.5 et risque R2). Le serveur est celui de
+// tests prévus § 8.3, scénarios 1 à 14 ; scénarios 15 et 16 ajoutés par C1 et T1 de l'audit des montants de #829 ; remise en
+// état de l'état partagé, § 8.5 et risque R2). Le serveur est celui de
 // K-1b-1 (#821) ; les écrans affichent ses montants et ses messages tels quels (choix C7 et C8, règle « le client ne recompose
 // aucun texte de montant »). Décisions appliquées : choix 2 (facture hors périmètre : statut seul, sans numéro ni lien), 5
 // (« Montant de l’échéance (HT) »), 6 (origine « Contrat récurrent »), 7 (dates préremplies au jour de la société), 9 (statuts
@@ -34,8 +35,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const NNBSP = ' '; // espace fine insécable d'Intl, séparateur des milliers en fr-FR (forme des documents)
 const TITRE_ECHEANCIER = 'Échéancier de facturation (prévisionnel)';
 // Texte d'introduction de l'échéancier (texte de N6 du contrôle de cohérence de K-1b-3, retenu par Claude Code à la place du
-// texte C2 du cadrage, § 3.1 d : « brouillon compris »).
-const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture, brouillon compris, sont figés par elle.';
+// texte C2 du cadrage, § 3.1 d : « brouillon compris » ; « facture non annulée » depuis N2 de l'audit des montants de #829 : la
+// facture annulée d'une échéance « Annulée, à refacturer » ne fige plus ses montants, recalculés).
+const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris, sont figés par elle.';
 const EN_TETES_ECHEANCIER = ['Période', 'Date de facturation prévue', 'Détail par ligne (HT)', 'Montant de l’échéance (HT)', 'Facture'];
 const EN_TETES_APERCU = ['Désignation', 'Qté', 'PU HT', 'TVA', 'Total HT'];
 // Messages du serveur (server/src/domaines/contratsRecurrents/facturation.ts, facturationCalcul.ts), nommés comme ses
@@ -55,7 +57,9 @@ const TITRE_ALERTES_EMISSION = 'Le brouillon peut être créé, mais son émissi
 const SUCCES_BROUILLON = 'Brouillon créé : il ne porte aucun numéro tant qu’il n’est pas émis. Ses mentions se modifient et il s’émet depuis Factures.';
 const AVERTISSEMENT_CREATION = 'Une fois créé, le brouillon ne se supprime pas, et le contrat ne se modifie plus.';
 const ECART_PERIODE = 'La période couverte s’écarte de celle de l’échéancier : elle s’imprimera telle quelle sur la facture.';
-const TEXTE_AVOIR_PARTIEL = 'Un avoir partiel ne libère pas l’échéance : elle reste facturée, et la facture ne pourra plus être annulée en totalité.';
+// Texte de l'avoir partiel (C11), précisé par RC-13 de l'expert-comptable : l'échéance ne se refacture pas, et seuls d'autres
+// avoirs partiels restent possibles.
+const TEXTE_AVOIR_PARTIEL = 'Un avoir partiel ne libère pas l’échéance : elle reste facturée et ne pourra pas être refacturée ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.';
 const SUITE_ECHEANCE = ' ; l’échéance reste facturée';
 const AVERTISSEMENT_Q7 = 'Ce contrat est facturé par les échéances du contrat récurrent.';
 
@@ -321,6 +325,9 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await expect(panneau.getByText('Période couverte : du 01-01-2025 au 31-03-2025', { exact: true })).toBeVisible();
       await expect(panneau.getByText('Date de la prestation : 31-03-2025', { exact: true })).toBeVisible();
       await expect(panneau.getByText('Elles se modifient sur le brouillon, depuis Factures.', { exact: true })).toBeVisible();
+      // RC-12 de l'expert-comptable (et N3 de l'audit des montants de #829) : l'aperçu ne montre que les lignes et les totaux ; le
+      // PDF y ajoute les mentions légales et l'escompte, et imprime le texte de régularisation en vigueur à l'émission.
+      await expect(panneau.getByText('Aperçu des lignes et des totaux : les mentions légales et les conditions d’escompte s’y ajouteront, et le texte de régularisation imprimé sera celui en vigueur à l’émission.', { exact: true })).toBeVisible();
       // Scénario 5 : aucune alerte de création ; les deux refus de l'émission, dans l'ordre du serveur, sous leur titre.
       await expect(alertesCreation(panneau)).toHaveCount(0);
       await expect(alertesEmission(panneau).locator('p')).toHaveText(TITRE_ALERTES_EMISSION);
@@ -931,7 +938,15 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const texte = formulaire.getByRole('textbox', { name: 'Texte de la mention de régularisation de fin d’année' });
       await expect(texte).toHaveValue(etat.mentionRegularisation);
       await expect(formulaire.getByText('{prix annuel} est remplacé par le prix annuel de la ligne.', { exact: true })).toBeVisible();
-      await expect(formulaire.getByText('Ce texte s’imprime sous chaque ligne régularisée de la facture de fin d’année. Faites-le valider par votre cabinet comptable.', { exact: true })).toBeVisible();
+      // Aide du réglage, revue par RC-15 de l'expert-comptable : la facture de la dernière échéance de l'année, et le texte figé
+      // à l'émission (K-1b-1 : l'émission copie le texte en vigueur ; un changement ne touche pas les factures déjà émises).
+      await expect(formulaire.getByText('Ce texte s’imprime sous chaque ligne régularisée de la facture de la dernière échéance de l’année. Faites-le valider par votre cabinet comptable.', { exact: true })).toBeVisible();
+      await expect(formulaire.getByText('Le texte en vigueur à l’émission est figé sur la facture ; un changement ne touche pas les factures déjà émises.', { exact: true })).toBeVisible();
+      await expect(formulaire.locator(`[id="${await texte.getAttribute('aria-describedby')}"] p`)).toHaveText([
+        '{prix annuel} est remplacé par le prix annuel de la ligne.',
+        'Ce texte s’imprime sous chaque ligne régularisée de la facture de la dernière échéance de l’année. Faites-le valider par votre cabinet comptable.',
+        'Le texte en vigueur à l’émission est figé sur la facture ; un changement ne touche pas les factures déjà émises.',
+      ]);
       const apercu = formulaire.locator('[aria-label="Aperçu de la mention de régularisation"]');
       const nouveau = `Ajustement annuel du parcours ${suffixe} ({prix annuel} HT)`;
       await texte.fill(nouveau);
@@ -1044,5 +1059,172 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
     await expect(champMention(mentions, 'Date de la facture')).toHaveValue(dateDuJour());
     await mentions.getByRole('button', { name: 'Enregistrer les mentions' }).scrollIntoViewIfNeeded();
     await tientDansLaLargeur(mentions, 'mentions', avantMentions);
+  });
+
+  // Scénario 15 (audit des montants de #829) : aperçu de plusieurs lignes, à deux taux, dont une de quantité 2, comparé au PDF
+  // émis. Contrat de maintenance mensuel à terme échu, trois lignes à prix annuel, closes au 31-12-2025 : A, 1 × 1 000,00 € HT
+  // par an à 20 % ; B, 2 × 500,00 € HT par an à 20 % ; C, 1 × 120,00 € HT par an à 10 %. Janvier 2025 : 83,33 €, 83,33 € et
+  // 10,00 € HT, soit 176,66 € HT. Lectures écartées, chacune possible avec les seules données à une ligne et de quantité 1 des
+  // scénarios 1 à 14 :
+  //  - « Qté » 2 sur la ligne B (quantité de la ligne du contrat, `quantite` de l'aperçu) : la ligne de facture porte 1 et le
+  //    montant de l'échéance (choix C7), comme le PDF ;
+  //  - une TVA ligne par ligne (16,67 € + 16,67 € + 1,00 € = 34,34 €), ou un TTC égal à la somme des `totalTtc` des lignes
+  //    (100,00 € + 100,00 € + 11,00 € = 211,00 €) : la TVA est arrondie sur la base HT cumulée de chaque taux (règle C-07 du
+  //    serveur, totauxPiece : 33,33 € à 20 %, 1,00 € à 10 %, 34,33 €, TTC 210,99 €) ;
+  //  - une ventilation par ligne : une ligne par taux, dans l'ordre croissant des taux, comme le PDF.
+  test('aperçu de trois lignes à deux taux, dont une de quantité 2 : colonnes, ventilation et totaux du serveur, imprimés tels quels sur le PDF émis', async ({ connexion, request, session, creerClient }) => {
+    await horsDuPassageDeMinuit();
+    const a = outilsApi(request, session.token);
+    const etat = await lireEtat(a);
+    try {
+      const suffixe = suffixeUnique();
+      await preparerEmission(a, suffixe);
+      const client = await creerClient(`trois lignes K1B3 ${suffixe}`);
+      const designations = [`Maintenance A K1B3 ${suffixe}`, `Maintenance B K1B3 ${suffixe}`, `Option C K1B3 ${suffixe}`];
+      const contrat = await a.envoyer<{ id: string; lignes: { id: string }[] }>('post', '/contrats-recurrents', {
+        clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance à trois lignes K1B3 ${suffixe}`, dateDebut: '01-01-2025',
+        periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, tauxRemise: null,
+        lignes: [
+          { designation: designations[0], nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-01-2025' },
+          { designation: designations[1], nature: 'PRESTATION', quantite: '2', prixUnitaireHt: '500', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-01-2025' },
+          { designation: designations[2], nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '120', periodePrix: 'AN', tauxTva: '10', dateDebut: '01-01-2025' },
+        ],
+      });
+      for (const ligne of contrat.lignes) {
+        await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${ligne.id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin du parcours à trois lignes' });
+      }
+      const page = await connexion('SA');
+      await ouvrirFiche(page, contrat.id);
+      const rang = rangEcheance(page, 'du 01-01-2025 au 31-01-2025');
+      await expect(celluleMontant(rang)).toHaveText('176,66 €');
+      const panneau = await preparer(page, rang);
+      const lignes = await lignesApercu(panneau);
+      expect(lignes).toEqual([
+        { designation: `${designations[0]} du 01-01-2025 au 31-01-2025`, dessous: [], colonnes: ['1', '83,33 €', '20 %', '83,33 €'] },
+        { designation: `${designations[1]} (2) du 01-01-2025 au 31-01-2025`, dessous: ['2 × 500,00 € HT par an'], colonnes: ['1', '83,33 €', '20 %', '83,33 €'] },
+        { designation: `${designations[2]} du 01-01-2025 au 31-01-2025`, dessous: [], colonnes: ['1', '10,00 €', '10 %', '10,00 €'] },
+      ]);
+      expect(await totauxApercu(panneau)).toEqual([
+        'Total HT : 176,66 €', 'TVA 10 % sur 10,00 € : 1,00 €', 'TVA 20 % sur 166,66 € : 33,33 €', 'TVA totale : 34,33 €', 'Total TTC : 210,99 €',
+      ]);
+
+      const creation = page.waitForResponse((r) => /\/echeances\/[^/]+\/facture$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
+      await panneau.getByRole('button', { name: 'Créer le brouillon', exact: true }).click();
+      const reponse = await creation;
+      expect(reponse.status(), await reponse.text()).toBe(201);
+      expect(reponse.request().postDataJSON()).toMatchObject({ totalHtAttendu: 176.66 });
+      const brouillon = await reponse.json() as Facture;
+      expect([brouillon.totalHt, brouillon.totalTva, brouillon.totalTtc]).toEqual([176.66, 34.33, 210.99]);
+      await expect(celluleMontant(rang)).toHaveText(/^176,66 €\s*figé par la facture$/);
+
+      await ouvrirFactures(page);
+      const emission = await emettreDepuisLaListe(page, await ligneDe(page, client.raisonSociale, 'Brouillon'));
+      expect(emission.status(), await emission.text()).toBe(200);
+      const emise = await emission.json() as Facture;
+      await expect(page.getByText(`Facture ${emise.numero} émise et figée.`, { exact: true })).toBeVisible();
+      const pdf = await textePdf(page, await ligneFacture(page, client, emise.numero!), emise.numero!);
+      for (const attendu of ['2 × 500,00 € HT par an', 'Total HT : 176,66 €', 'TVA 10 % sur 10,00 € : 1,00 €', 'TVA 20 % sur 166,66 € : 33,33 €', 'TVA totale : 34,33 €', 'Total TTC : 210,99 €']) {
+        expect(pdf, attendu).toContain(attendu);
+      }
+      // C2 : chaque ligne de l'aperçu est imprimée avec les mêmes colonnes (deux fois 83,33 € à 20 %, une fois 10,00 € à 10 %).
+      expect(pdf.split(suiteColonnes(lignes[0].colonnes)).length - 1, 'colonnes des lignes A et B').toBe(2);
+      expect(pdf.split(suiteColonnes(lignes[2].colonnes)).length - 1, 'colonnes de la ligne C').toBe(1);
+    } finally {
+      await retablirEtat(a, etat);
+    }
+  });
+
+  // Scénario 16 (T1 de l'audit des montants de #829, correctif de `relire()` dans PreparationFactureEcheance.tsx) : l'échéance
+  // change pendant que l'aperçu est ouvert (une ligne de 1 × 50,00 € HT par mois ajoutée au contrat par l'API) ; la création
+  // envoie le total HT lu (291,00 €), que le serveur refuse (409, message affiché tel quel). « Créer le brouillon » reste alors
+  // désactivé sans interruption jusqu'à la fin de la relecture de l'aperçu : la relecture est retenue (interception) le temps de
+  // le vérifier, et un observateur du DOM relève chaque changement de l'attribut `disabled` depuis le clic. Lectures écartées :
+  //  - bouton actif pendant la relecture, sur l'aperçu périmé (mutant CM9 de l'audit : `chargement` retiré de `disabled`) ;
+  //  - bouton réactivé le temps d'un rendu, entre la fin de l'envoi et l'effet qui lance la relecture (code d'avant le
+  //    correctif : l'observateur relève alors trois changements au lieu d'un).
+  // Après la relecture, l'aperçu montre le nouveau total, le bouton se réactive et la création envoie ce total. Ces montants
+  // (base 450,00 €, remise de 3 % : 436,50 € HT, TVA 87,30 €, TTC 523,80 €) sont exacts au centime sous toute lecture de
+  // l'arrondi : ils prouvent la relecture, et non une règle de calcul (celles-ci sont aux scénarios 1, 6 et 15).
+  test('un refus 409 de la création, l’échéance ayant changé depuis l’aperçu, laisse « Créer le brouillon » désactivé jusqu’à la fin de la relecture, puis la création envoie le nouveau total', async ({ connexion, request, session, creerClient }) => {
+    await horsDuPassageDeMinuit();
+    const a = outilsApi(request, session.token);
+    const suffixe = suffixeUnique();
+    const client = await creerClient(`relecture K1B3 ${suffixe}`);
+    const contrat = await abonnementTrimestriel(a, client, suffixe);
+    const page = await connexion('SA');
+    await ouvrirFiche(page, contrat.id);
+    const rang = rangEcheance(page, 'du 01-01-2025 au 31-03-2025');
+    const panneau = await preparer(page, rang);
+    expect(await totauxApercu(panneau)).toEqual(['Total HT : 291,00 €', 'TVA 20 % sur 291,00 € : 58,20 €', 'TVA totale : 58,20 €', 'Total TTC : 349,20 €']);
+    const bouton = panneau.getByRole('button', { name: 'Créer le brouillon', exact: true });
+    await expect(bouton).toBeEnabled();
+
+    // L'échéance change, l'aperçu ouvert.
+    await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes`, {
+      designation: `Option ajoutée K1B3 ${suffixe}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '50', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025', motif: 'Ligne ajoutée pendant l’aperçu',
+    }, 201);
+
+    // Relecture de l'aperçu retenue jusqu'à la vérification ; observateur des changements de `disabled` posé avant le clic
+    // (valeur d'avant chaque changement : null quand le bouton était actif).
+    let liberer = () => {};
+    const retenue = new Promise<void>((resolve) => { liberer = resolve; });
+    let relectures = 0;
+    await page.route(/\/apercu-facture$/, async (route) => { relectures += 1; await retenue; await route.continue(); });
+    try {
+      await bouton.evaluate((b) => {
+        const w = window as unknown as { changementsDisabled: (string | null)[]; observateurDisabled: MutationObserver };
+        w.changementsDisabled = [];
+        w.observateurDisabled = new MutationObserver((releves) => { for (const r of releves) w.changementsDisabled.push(r.oldValue); });
+        w.observateurDisabled.observe(b, { attributes: true, attributeFilter: ['disabled'], attributeOldValue: true });
+      });
+      const estCreation = (r: { url: () => string; request: () => { method: () => string } }) => /\/echeances\/[^/]+\/facture$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST';
+      const premiere = page.waitForResponse(estCreation);
+      const relectureDemandee = page.waitForRequest((r) => /\/apercu-facture$/.test(new URL(r.url()).pathname));
+      await bouton.click();
+      const refus = await premiere;
+      expect(refus.status(), await refus.text()).toBe(409);
+      expect(refus.request().postDataJSON()).toMatchObject({ totalHtAttendu: 291 });
+      const message = 'L’échéance a changé depuis l’aperçu (total HT 436,50 € au lieu de 291,00 €) : relisez l’aperçu.';
+      expect(await refus.json()).toEqual({ error: message });
+      await relectureDemandee;
+
+      // Pendant la relecture : refus affiché, aperçu périmé encore visible, bouton désactivé, et jamais réactivé depuis le clic.
+      await expect(panneau.getByRole('alert').filter({ hasText: message })).toHaveText(message);
+      await expect(panneau.getByRole('status').filter({ hasText: 'Chargement de l’aperçu…' })).toBeVisible();
+      expect(await totauxApercu(panneau)).toEqual(['Total HT : 291,00 €', 'TVA 20 % sur 291,00 € : 58,20 €', 'TVA totale : 58,20 €', 'Total TTC : 349,20 €']);
+      await expect(bouton).toBeDisabled();
+      const changements = await bouton.evaluate(() => {
+        const w = window as unknown as { changementsDisabled: (string | null)[]; observateurDisabled: MutationObserver };
+        const restants = w.observateurDisabled.takeRecords().map((r) => r.oldValue);
+        w.observateurDisabled.disconnect();
+        return [...w.changementsDisabled, ...restants];
+      });
+      expect(changements, 'un seul changement depuis le clic : actif, puis désactivé').toEqual([null]);
+      expect(relectures, 'une relecture de l’aperçu').toBe(1);
+      expect(await facturesDuContrat(a, contrat.id), 'refus : aucune facture créée').toEqual([]);
+
+      // Fin de la relecture : nouvel aperçu, bouton réactivé ; la création envoie le nouveau total.
+      const relue = page.waitForResponse((r) => /\/apercu-facture$/.test(new URL(r.url()).pathname));
+      liberer();
+      expect((await relue).status()).toBe(200);
+      await page.unroute(/\/apercu-facture$/);
+      await expect(panneau.getByRole('status').filter({ hasText: 'Chargement de l’aperçu…' })).toHaveCount(0);
+      expect(await totauxApercu(panneau)).toEqual(['Total HT : 436,50 €', 'TVA 20 % sur 436,50 € : 87,30 €', 'TVA totale : 87,30 €', 'Total TTC : 523,80 €']);
+      await expect(celluleMontant(rang)).toHaveText('436,50 €');
+      await expect(bouton).toBeEnabled();
+      const seconde = page.waitForResponse(estCreation);
+      await bouton.click();
+      const creee = await seconde;
+      expect(creee.status(), await creee.text()).toBe(201);
+      expect(creee.request().postDataJSON()).toMatchObject({ totalHtAttendu: 436.5 });
+      const brouillon = await creee.json() as Facture;
+      expect([brouillon.totalHt, brouillon.totalTva, brouillon.totalTtc]).toEqual([436.5, 87.3, 523.8]);
+      await expect(panneau.getByRole('status').filter({ hasText: SUCCES_BROUILLON })).toBeVisible();
+      await expect(statutEcheance(rang)).toHaveText('Brouillon');
+      const factures = await facturesDuContrat(a, contrat.id);
+      expect(factures.map((f) => [f.id, f.statut, f.echeanceDebut?.slice(0, 10)])).toEqual([[brouillon.id, 'BROUILLON', '2025-01-01']]);
+    } finally {
+      liberer(); // jamais de relecture retenue après le test, même en échec
+    }
   });
 });

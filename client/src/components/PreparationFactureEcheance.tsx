@@ -56,7 +56,8 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
     return () => { actif = false; };
   }, [chemin, relecture]);
 
-  const relire = () => { setRelecture((n) => n + 1); onModifie(); };
+  // Bouton désactivé dès la demande de relecture, dans le même rendu que la fin de l'envoi (T1 de l'audit des montants).
+  const relire = () => { setChargement(true); setRelecture((n) => n + 1); onModifie(); };
 
   const creer = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -126,6 +127,7 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
           <p className="m-0">{periodeCouverteLisible(apercu.mentions.periodeDebut, apercu.mentions.periodeFin)}</p>
           <p className="m-0">Date de la prestation : {jourDe(apercu.mentions.datePrestation)}</p>
           <p className="m-0 text-gray-600">Elles se modifient sur le brouillon, depuis Factures.</p>
+          <p className="m-0 text-gray-600">Aperçu des lignes et des totaux : les mentions légales et les conditions d’escompte s’y ajouteront, et le texte de régularisation imprimé sera celui en vigueur à l’émission.</p>
         </div>
         {alertes.creation.length > 0 && <div role="alert" aria-label="Refus de la création" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           <p className="m-0 font-medium">{TITRE_ALERTES_CREATION}</p>
