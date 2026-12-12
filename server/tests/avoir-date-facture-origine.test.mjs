@@ -17,8 +17,10 @@
 // datées de J-3 (J : jour de la société), avec une échéance à J+27. Elles sont émises sous une horloge figée à J-1, 11 h UTC
 // (`mock.timers`, `Date` seulement, ni les minuteries ni la base ; l'horloge ne part jamais dans le futur, où la session de
 // secours serait expirée : modèle prefixes-numerotation.test.mjs), si bien que leur `emisLe` tombe à J-1, à Paris comme en UTC.
-// Les avoirs sont créés ensuite, à l'heure réelle : ils sont datés de J. Le premier test vérifie, en relisant la base, que ces
-// dates sont deux à deux distinctes, sans quoi les attendus des PDF ne départageraient pas les lectures suivantes :
+// Les avoirs sont créés ensuite, à l'heure réelle : ils sont datés de J. Le test témoin vérifie, en relisant la base, que la date
+// de la facture d'origine (J-3), le jour de son `emisLe` (J-1, le même à Paris et en UTC), la date de l'avoir (J) et l'échéance
+// d'origine (J+27) sont deux à deux distincts, et que le jour de création des pièces (J) se distingue de la date de la facture
+// d'origine ; sans quoi les attendus des PDF ne départageraient pas les lectures suivantes :
 //  - la date de l'avoir (J) à la place de celle de la facture d'origine ;
 //  - le jour de l'`emisLe` de la facture d'origine (J-1) ;
 //  - l'échéance de la facture d'origine (J+27) ;
@@ -183,8 +185,10 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // T1 : témoin. Pour chaque avoir, relus en base : la date d'émission de la facture d'origine (J-3), le jour de son `emisLe`
-    // (J-1, à Paris comme en UTC), la date de l'avoir (J) et l'échéance de la facture d'origine (J+27) sont deux à deux distincts ;
-    // sans quoi un PDF qui imprimerait l'une à la place de l'autre passerait les tests suivants.
+    // (J-1, le même à Paris et en UTC), la date de l'avoir (J) et l'échéance de la facture d'origine (J+27) sont deux à deux
+    // distincts (six comparaisons, chacune pour le jour de l'`emisLe` à Paris et en UTC) ; le jour de création de la facture
+    // d'origine (J) se distingue de sa date d'émission. Sans quoi un PDF qui imprimerait l'une à la place de l'autre passerait les
+    // tests suivants. Audit des montants de #824, N5 : le jour de l'`emisLe` est aussi comparé à l'échéance d'origine.
     test('témoin : date de la facture d’origine (J-3), jour de son émission effective (J-1), date de l’avoir (J) et échéance d’origine (J+27), relus en base, deux à deux distincts', async () => {
       for (const [quoi, avoir, origine] of p.paires) {
         const o = await b.facture(origine.id);
@@ -203,6 +207,9 @@ if (!process.env.TEST_DATABASE_URL) {
         }
         for (const autre of ['emisLeUtc', 'emisLeParis', 'echeanceOrigine']) {
           assert.notEqual(dates.avoir, dates[autre], `${quoi} : la date de l’avoir se distingue de ${autre} (${JSON.stringify(dates)})`);
+        }
+        for (const emis of ['emisLeUtc', 'emisLeParis']) {
+          assert.notEqual(dates[emis], dates.echeanceOrigine, `${quoi} : le jour de l’émission effective (${emis}) se distingue de l’échéance d’origine (${JSON.stringify(dates)})`);
         }
       }
     });
