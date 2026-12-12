@@ -10945,7 +10945,7 @@ Choix par défaut de Claude Code, à confirmer par Nelson : un agent ne lance la
 
 La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour toute fusion. Elle comprend la suite serveur complète et tous les parcours, sauf pour une série de documentation seule ou un arbre déjà attesté, où les travaux lourds sont sautés ([configuration](CONFIGURATION-ENVIRONNEMENT.md#consommation-de-la-ci)).
 
-**Livraison de #830** (ajouté le 12-12-2026, `main` à `6706c6a`) : [#830](https://github.com/OrizonLab/iris/pull/830), « CI : parcours E2E répartis en quatre parts, suites locales du lot (vitesse des tests, 12-12-2026) », fusionnée par commit de fusion `6706c6a` ; mesures 1 et 2 **implémentées**, mesure 3 **prévue**. Audits : `controleur-coherence` (`CLAUDE.md`, consignes des agents, documentation) et `auditeur-droits-securite` (configuration de la CI), **fusionnables sur `8af0d33`**. Séries mesurées : `506ab3f`, 13 minutes ; `c6bef39`, essai 2 vert après une erreur P2028 (nouvelle occurrence suivie dans [#442](https://github.com/OrizonLab/iris/issues/442)) ; `8af0d33`, 14 minutes 25 secondes. Notes reportées : [#834](https://github.com/OrizonLab/iris/issues/834). Retiré de la passation : la mention « #830 ouverte » des PR ouvertes (l. 15 et de l'encadré), archivée mot pour mot ci-dessous.
+**Livraison de #830** (ajouté le 12-12-2026, `main` à `6706c6a`) : [#830](https://github.com/OrizonLab/iris/pull/830), « CI : parcours E2E répartis en quatre parts, suites locales du lot (vitesse des tests, 12-12-2026) », fusionnée par commit de fusion `6706c6a` ; mesures 1 et 2 **implémentées**, mesure 3 **prévue**. Audits : `controleur-coherence` (`CLAUDE.md`, consignes des agents, documentation) et `auditeur-droits-securite` (configuration de la CI), **fusionnables sur `8af0d33`**. Séries mesurées : `506ab3f`, 13 minutes ; `c6bef39`, essai 2 vert, l'essai 1 ayant échoué sur deux tests (erreur P2028) (nouvelle occurrence suivie dans [#442](https://github.com/OrizonLab/iris/issues/442)) ; `8af0d33`, 14 minutes 25 secondes. Notes reportées : [#834](https://github.com/OrizonLab/iris/issues/834).
 
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
@@ -11100,7 +11100,11 @@ Réserves de QK-01 (avis du 06-12-2026, § 4.3) : **QK-R1** (date de prestation 
 
 - **Section 4, bloc #821 (choix 21 et 22)** : « **Choix 21 et 22, aides à la saisie** (le libellé de référence des débits, avec Q5 A ou B ; l'aide sous « Escompte éventuel », avec Q8 A) : écrans, K-1b-3. »
 
-- **PR ouvertes (#830 ouverte, avant sa fusion)** : « **[#830](https://github.com/OrizonLab/iris/pull/830) est ouverte** (CI : parcours E2E répartis en quatre parts, mesures 1 et 2 de la décision de Nelson du 12-12-2026 sur la vitesse des tests ; non traitée par cette passation, qui sera complétée à sa fusion), hors la PR documentaire » ; encadré : « > - Au relevé du 12-12-2026, après la fusion de #829 : [#830](https://github.com/OrizonLab/iris/pull/830) est ouverte (CI : parcours E2E répartis en quatre parts ; non traitée ici), »
+- **Réponses de Nelson du 04-12-2026, note du 12-12-2026** : « **note du 12-12-2026** : K-1b-1 est **implémenté** par #821, K-1b-3 reste **prévu**. »
+
+- **Prochaine action, « Restent en vigueur », point (c)** : « (c) **lot (k)** : K-1a-1 à K-1a-4 **implémentés** (#709, #712, #715, #718 ; #712 et #718 corrigés par #790), K-1b-1 **implémenté** (#821), K-1b-3 **prévu**, le reste **prévu** ; »
+
+- **Ordre de travail de Nelson du 05-12-2026, statut de K-1b et texte de la mention** : « K-1b, à sa livraison, sera « implémenté, non validé comptablement, non validé pour mise en service » » ; « la proposition de texte de la mention de régularisation viendra avec K-1b (QK-R3 : Nelson choisit parmi les options licites) »
 
 ## En-tête de la passation au 30-10-2026
 
