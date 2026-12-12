@@ -827,6 +827,128 @@ if (!process.env.TEST_DATABASE_URL) {
       const v1Creation = await b.request(b.app).post(`/api/v1${ROUTES_V1.creation(contrat.id)}`).set(b.entete(cle.apiKey)).send({ totalHtAttendu: 100 });
       assert.deepEqual([v1Apercu.status, v1Creation.status], [404, 404], 'aucune route /api/v1');
     });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Audit des montants de #821 (auditeur-montants, passage sur a30cbcc) : tests ajoutés à la PR.
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // TTC de chaque ligne de facture et lignes de l'aperçu. Le TTC d'une ligne suit la règle existante de POST /api/factures
+    // (`centimesTtcLigne` : arrondi(net × (1 + taux)), demi au-dessus), calculé sur le net de l'échéance, jamais sur sa base
+    // avant remise ; l'aperçu, que l'écran de K-1b-3 affichera avant la création, rend ligne par ligne la base, la remise, le net,
+    // le TTC, la sous-ligne, le prix annuel et la mention résolue, égaux à ce que la création fige puis que le PDF imprime.
+    // Cas F (trimestriel à 3 %) : 291,00 € à 20 % → 349,20 € TTC (sur la base de 300,00 € : 360,00 €) ; 74,35 € à 10 % → 81,785
+    // → 81,79 € (sur la base de 76,65 € : 84,32 € ; tronqué : 81,78 €). Maintenance à 1 000 € par an, décembre 2025 : 83,37 €,
+    // prix annuel 1 000,00 €, mention résolue. Écarte : un TTC de ligne pris sur la base, tronqué ou oublié ; un aperçu dont la
+    // base, la remise, la sous-ligne, le prix annuel ou la mention s'écarteraient de la facture créée (mention non résolue).
+    test('audit des montants : TTC de chaque ligne sur le net (en base et dans l’aperçu) ; aperçu ligne par ligne égal aux copies figées (base, remise, net, sous-ligne, prix annuel, mention résolue)', async () => {
+      const cas = CAS.F;
+      const contrat = await nouveauContrat(cas);
+      const ttc = cas.attendu.lignes.map((x) => x.ht + exact.tva(x.ht, x.taux));
+      assert.deepEqual(ttc, [34920n, 8179n], 'témoin : TTC de chaque ligne sur le net');
+      assert.notDeepEqual(cas.attendu.lignes.map((x) => x.base + exact.tva(x.base, x.taux)), ttc, 'lecture écartée : TTC sur la base');
+      assert.notDeepEqual(cas.attendu.lignes.map((x) => x.ht + exact.tva(x.ht, x.taux, exact.tronque)), ttc, 'lecture écartée : TVA de ligne tronquée');
+      const apercu = await b.sansEcriture(() => b.apercu(contrat.id, cas.periode), 200, 'aperçu du cas F');
+      assert.deepEqual(
+        apercu.lignes.map((x) => [x.designation, centimes(x.montantBaseHt), centimes(x.remiseHt), centimes(x.montantHt), centimes(x.totalTtc), x.regularisation, x.prixAnnuelHt, x.mentionRegularisation]),
+        cas.attendu.lignes.map((x, i) => [`${x.designation} du ${fr(x.debut)} au ${fr(x.fin)}`, x.base, x.remise, x.ht, ttc[i], false, null, null]),
+        'aperçu : lignes du cas F',
+      );
+      assert.deepEqual(apercu.lignes.map((x) => aplatir(x.sousLigne)), [TEXTES.baseRemiseNet('300,00 €', '9,00 €', '291,00 €'), TEXTES.baseRemiseNet('76,65 €', '2,30 €', '74,35 €')].map(aplatir), 'aperçu : sous-lignes du cas F');
+      const facture = await b.ok(b.creer(contrat.id, cas.periode, { totalHtAttendu: apercu.totalHt }), 201);
+      assert.deepEqual((await b.lignesFacture(facture.id)).map((x) => centimes(x.totalTtc)), ttc, 'base : TTC de chaque ligne de la facture');
+      const maint = await b.creerContrat({ ...MAINT(1), lignes: [an('Maint AUD', '1000')] });
+      const decembre = await b.sansEcriture(() => b.apercu(maint.id, '2025-12-01'), 200, 'aperçu de décembre');
+      assert.deepEqual(
+        decembre.lignes.map((x) => [centimes(x.montantHt), centimes(x.totalTtc), x.regularisation, centimes(x.prixAnnuelHt), aplatir(x.mentionRegularisation), x.sousLigne]),
+        [[8337n, 10004n, true, 100000n, aplatir(TEXTES.regularisation('1 000,00 €')), null]],
+        'aperçu de décembre : régularisation, prix annuel et mention résolue',
+      );
+      const janvier = await b.ok(b.apercu(maint.id, '2025-01-01'));
+      assert.deepEqual(janvier.lignes.map((x) => [centimes(x.montantHt), x.regularisation, x.prixAnnuelHt, x.mentionRegularisation]), [[8333n, false, null, null]], 'aperçu de janvier : ni prix annuel ni mention');
+    });
+
+    // TVA d'une facture d'échéance à plusieurs lignes au même taux : la règle existante (C-07, « La TVA se calcule à la facture,
+    // par la règle existante », cadrage § 0) l'arrondit une fois par taux, sur la base HT cumulée du taux, et non ligne par ligne.
+    // Deux lignes à 1,03 € par mois à 20 %, avril 2025 : HT 2,06 € ; TVA arrondi(0,412) = 0,41 € ; TTC 2,47 €. Ligne par ligne
+    // (TVA de chaque ligne arrondie, ou somme des TTC de ligne) : 0,21 + 0,21 = 0,42 €, TTC 2,48 €. Aucun cas du tableau n'a deux
+    // lignes au même taux : sans ce cas, les deux lectures donnent les mêmes montants.
+    test('audit des montants : TVA arrondie par taux sur la base cumulée (deux lignes au même taux), et non ligne par ligne, dans l’aperçu, en base et sur le PDF', async () => {
+      const ht = 103n + 103n;
+      const parTaux = exact.tva(ht, '20');
+      const parLigne = exact.tva(103n, '20') + exact.tva(103n, '20');
+      assert.deepEqual([parTaux, parLigne], [41n, 42n], 'témoin : les deux lectures donnent deux montants');
+      const contrat = await b.creerContrat({ ...ABO(1), lignes: [ligne('TEST TVA 1', '1,03'), ligne('TEST TVA 2', '1,03')] });
+      const apercu = await b.ok(b.apercu(contrat.id, '2025-04-01'));
+      assert.deepEqual([centimes(apercu.totalHt), centimes(apercu.totalTva), centimes(apercu.totalTtc)], [ht, parTaux, ht + parTaux], 'aperçu : totaux');
+      const facture = await b.ok(b.creer(contrat.id, '2025-04-01', { totalHtAttendu: apercu.totalHt }), 201);
+      const f = await b.facture(facture.id);
+      assert.deepEqual([centimes(f.totalHt), centimes(f.totalTva), centimes(f.totalTtc)], [ht, parTaux, ht + parTaux], 'base : totaux');
+      assert.deepEqual((await b.ventilation(facture.id)).map((v) => [String(Number(v.tauxTva)), centimes(v.totalHt), centimes(v.totalTva), centimes(v.totalTtc)]), [['20', ht, parTaux, ht + parTaux]], 'base : ventilation');
+      await b.emise(facture.id);
+      const texte = await b.pdf(facture.id);
+      for (const attendu of ['TVA 20 % sur 2,06 € : 0,41 €', 'Total TTC : 2,47 €']) assert.ok(texte.includes(aplatir(attendu)), `PDF : « ${attendu} » absent de ${texte}`);
+    });
+
+    // Date de la prestation préremplie (QK-R1 ; lecture retenue de K-1b Q4 A, choix 16 : le dernier jour couvert par les lignes
+    // de la facture) sur une période qui n'est pas tronquée : la ligne A finit le 20-05-2025, la ligne B commence le
+    // 01-07-2025 ; le 2e trimestre va du 01-04 au 30-06 (l'horizon est plus loin), et seule A le couvre, jusqu'au 20-05. La date
+    // préremplie est le 20-05-2025, et non le 30-06-2025, fin de la période (lettre de l'option A posée le 05-12-2026). Les
+    // tests existants ne départagent pas ces deux lectures : leurs périodes finissent au dernier jour couvert.
+    test('audit : date de la prestation au dernier jour couvert par les lignes, et non à la fin d’une période non tronquée ; période et date imprimées depuis la pièce', async () => {
+      const contrat = await b.creerContrat({ ...ABO(3, '3'), lignes: [ligne('TEST DP A', '100'), ligne('TEST DP B', '100', { dateDebut: '01-07-2025' })] });
+      await b.ok(b.cloturerLigne(contrat.id, contrat.lignes[0].id, '20-05-2025'));
+      const periode = await b.periode(contrat.id, '2025-04-01');
+      assert.deepEqual([periode.fin, periode.lignes.map((x) => [x.debut, x.fin])], ['2025-06-30', [['2025-04-01', '2025-05-20']]], 'période non tronquée, une seule ligne');
+      const apercu = await b.ok(b.apercu(contrat.id, '2025-04-01'));
+      assert.deepEqual([apercu.mentions.periodeFin, apercu.mentions.datePrestation], ['2025-06-30', '2025-05-20'], 'aperçu');
+      const facture = await b.facturer(contrat.id, '2025-04-01');
+      const f = await b.facture(facture.id);
+      assert.deepEqual([f.periodeFin, f.datePrestation], ['2025-06-30', '2025-05-20'], 'brouillon');
+      // Document : la date de la prestation imprimée est celle de la pièce (20-05-2025), et la période couverte celle du brouillon,
+      // ici raccourcie au 31-05-2025 avant l'émission (mention modifiable, § 3.2.8), et non celle de l'échéance (30-06-2025).
+      await b.ok(b.modifierBrouillon(facture.id, { periodeFin: '31-05-2025' }));
+      await b.emise(facture.id);
+      const texte = await b.pdf(facture.id);
+      for (const attendu of ['Période couverte : du 01-04-2025 au 31-05-2025', 'Date de la prestation : 20-05-2025']) {
+        assert.ok(texte.includes(aplatir(attendu)), `PDF : « ${attendu} » absent de ${texte}`);
+      }
+    });
+
+    // PDF de l'avoir total d'une facture d'échéance régularisée (non éprouvé jusqu'ici) : le document de l'avoir se produit,
+    // recopie les lignes (désignation avec la période) et les totaux de la facture, sans les mentions propres à l'échéance (ni
+    // période couverte, ni date de la prestation, ni sous-ligne, ni mention de régularisation : l'avoir ne porte ni échéance ni
+    // période, § 3.2.3) ; la facture annulée garde son document, mention comprise.
+    test('audit : PDF de l’avoir total d’une facture d’échéance régularisée, aux totaux de la facture, sans mentions d’échéance', async () => {
+      const contrat = await b.creerContrat({ ...MAINT(1), lignes: [an('Mnt AV', '1000')] });
+      const decembre = await b.facturer(contrat.id, '2025-12-01');
+      await b.emise(decembre.id);
+      const { avoir } = await b.ok(b.avoirTotal(decembre.id));
+      const a = await b.facture(avoir.id);
+      assert.deepEqual([a.type, centimes(a.totalHt), centimes(a.totalTva), centimes(a.totalTtc), a.mentionRegularisation, a.optionDebitsEmission], ['AVOIR', 8337n, 1667n, 10004n, null, null], 'avoir en base : totaux de la facture, sans mention ni option figées');
+      const texte = await b.pdf(avoir.id);
+      for (const attendu of ['Mnt AV du 01-12-2025 au 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
+        assert.ok(texte.includes(aplatir(attendu)), `PDF de l’avoir : « ${attendu} » absent de ${texte}`);
+      }
+      assert.doesNotMatch(texte, /Période couverte|Date de la prestation|Régularisation|Prix de base/, 'PDF de l’avoir : aucune mention propre à l’échéance');
+      const facture = await b.pdf(decembre.id);
+      assert.ok(facture.includes(aplatir(TEXTES.regularisation('1 000,00 €'))), `PDF de la facture annulée : mention absente de ${facture}`);
+    });
+
+    // Copies figées d'une ligne à prix de période saisi (contrat remisable) et de quantité 2 : l'échéance facturée copie le prix
+    // unitaire de la ligne du contrat (100,00 € par mois), et non le prix de la période saisi (290,00 €), que le net applique
+    // déjà ; la sous-ligne du document, imprimée depuis ces copies, dit « 2 × 100,00 € HT par mois », puis la base (2 × 100 × 3 =
+    // 600,00 €), la remise (20,00 €) et le net (2 × 290 = 580,00 €). Aucun test ne portait une quantité avec un prix de période.
+    test('audit des montants : ligne à prix de période saisi et quantité 2 : prix unitaire du contrat copié et imprimé, et non le prix de la période', async () => {
+      const contrat = await b.creerContrat({ ...ABO(3, '3'), lignes: [ligne('TEST PS2', '100', { quantite: '2', prixPeriodeHt: '290' })] });
+      const sousLigne = `${TEXTES.quantitePrix('2', '100,00 €', 'mois')} · ${TEXTES.baseRemiseNet('600,00 €', '20,00 €', '580,00 €')}`;
+      const apercu = await b.ok(b.apercu(contrat.id, '2025-04-01'));
+      assert.deepEqual(apercu.lignes.map((x) => [centimes(x.montantHt), centimes(x.montantBaseHt), centimes(x.remiseHt), aplatir(x.sousLigne)]), [[58000n, 60000n, 2000n, aplatir(sousLigne)]], 'aperçu');
+      const facture = await b.facturer(contrat.id, '2025-04-01');
+      const [e] = await b.echeancesDeFacture(facture.id);
+      assert.deepEqual([e.quantite, e.prixUnitaireHt, e.periodePrix, centimes(e.montantHt), centimes(e.montantBaseHt), centimes(e.remiseHt)], ['2.000', '100.00', 'MOIS', 58000n, 60000n, 2000n], 'copies figées');
+      await b.emise(facture.id);
+      const texte = await b.pdf(facture.id);
+      assert.ok(texte.includes(aplatir(sousLigne)), `PDF : sous-ligne « ${sousLigne} » absente de ${texte}`);
+    });
   });
 }
-

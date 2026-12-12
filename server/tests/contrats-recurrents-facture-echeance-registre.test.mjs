@@ -348,13 +348,38 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.ok(autreOrigine, 'échéance rattachée à une facture hors affaire');
     });
 
+    // Audit des montants de #821 (auditeur-montants, passage sur a30cbcc) : trois gardes de montant de la base qu'aucun test
+    // n'éprouvait (leur retrait laissait la suite verte). Chaque variante ne viole que la garde visée, le témoin cohérent
+    // étant admis : total HT de la ligne seul différent du montant de l'échéance (prix unitaire égal) ; taux de TVA de la ligne
+    // différent de celui de la ligne du contrat (10 % au lieu de 20 %) ; base de l'échéance différente du net + remise
+    // (CHECK EcheanceFacturee_montants_check, refusé dès l'écriture, 23514). Le refus à la validation est celui de la cohérence
+    // facture-échéances (verifier_echeances_de_la_facture, message vérifié), et le refus immédiat celui du CHECK nommé : un refus
+    // venu d'une autre garde ne passerait pas pour celui-ci.
+    test('audit des montants : en base, total HT de la ligne, taux de TVA de la ligne et base de l’échéance (net + remise) gardés, chacun seul', async () => {
+      const contrat = await contratMensuel('TEST Gardes montants');
+      const base = { contratId: contrat.id, ligneId: contrat.lignes[0].id, echeanceDebut: '2025-10-01' };
+      assert.equal(await b.essaiSql(factureSql(base), { immediat: true }), null, 'témoin : facture d’échéance cohérente');
+      for (const [variante, quoi] of [
+        [{ totalLigne: '101.00' }, 'total HT de la ligne seul différent du montant de l’échéance'],
+        [{ tauxLigne: '10' }, 'taux de TVA de la ligne différent de celui de la ligne du contrat'],
+      ]) {
+        const requetes = factureSql({ ...base, ...variante });
+        assert.equal(await b.essaiSql(requetes, { immediat: false }), null, `${quoi} : rien n’est refusé avant la validation`);
+        const refus = await b.essaiSql(requetes, { immediat: true });
+        assert.equal(refus?.code, '23514', `${quoi} : refusé à la validation (${JSON.stringify(refus)})`);
+        assert.match(refus.message, /^Une échéance facturée ne concorde pas avec sa facture /, `${quoi} : refus de la cohérence facture-échéances`);
+      }
+      const erreur = await b.essaiSql(factureSql({ ...base, baseEcheance: '120.00' }), { immediat: false });
+      assert.deepEqual([erreur?.code, erreur?.constraint], ['23514', 'EcheanceFacturee_montants_check'], `base de l’échéance différente du net + remise : refusée dès l’écriture (${JSON.stringify(erreur)})`);
+    });
+
     // --- Insertion SQL complète d'une facture d'échéance mensuelle (brouillon), pour les essais de contraintes ---
-    function echeanceSql({ contratId, ligneId, factureId, factureLigneId, debut, montant = '100.00' }) {
+    function echeanceSql({ contratId, ligneId, factureId, factureLigneId, debut, montant = '100.00', base = montant }) {
       const fin = finDuMois(debut);
       return sql(`INSERT INTO "EcheanceFacturee" ("id", "contratRecurrentId", "contratRecurrentLigneId", "factureId", "factureLigneId", "periodeDebut", "periodeFin",
         "dateFacturationPrevue", "debut", "fin", "montantBaseHt", "remiseHt", "montantHt", "regularisation", "quantite", "unite", "prixUnitaireHt", "periodePrix", "prixAnnuelHt",
-        "annulee", "createdById") VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $6::date, $6::date, $7::date, $8::numeric, 0, $8::numeric, false, 1, NULL, 100, 'MOIS', NULL, false, $9)`,
-      [randomUUID(), contratId, ligneId, factureId, factureLigneId, debut, fin, montant, b.secours.id]);
+        "annulee", "createdById") VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $6::date, $6::date, $7::date, $10::numeric, 0, $8::numeric, false, 1, NULL, 100, 'MOIS', NULL, false, $9)`,
+      [randomUUID(), contratId, ligneId, factureId, factureLigneId, debut, fin, montant, b.secours.id, base]);
     }
     // Montants en texte (HT, TVA à 20 %, TTC), calculés en centimes entiers.
     const montants = (ht) => {
@@ -362,7 +387,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const texte = (x) => `${x / 100n}.${String(x % 100n).padStart(2, '0')}`;
       return [texte(c), texte(tva), texte(c + tva)];
     };
-    function factureSql({ contratId, ligneId, echeanceDebut, debut = echeanceDebut, montantLigne = '100.00', sansEcheance = false }) {
+    function factureSql({ contratId, ligneId, echeanceDebut, debut = echeanceDebut, montantLigne = '100.00', totalLigne = montantLigne, tauxLigne = '20', baseEcheance, sansEcheance = false }) {
       const idF = randomUUID(); const idL = randomUUID();
       const fin = finDuMois(echeanceDebut);
       const [ht, tva, ttc] = montants(montantLigne);
@@ -373,9 +398,9 @@ if (!process.env.TEST_DATABASE_URL) {
           'SUPERADMIN', $10, now())`,
         [idF, b.client.id, b.jour, ht, tva, ttc, contratId, echeanceDebut, fin, b.secours.id]),
         sql(`INSERT INTO "FactureLigne" ("id", "factureId", "ordre", "designation", "nature", "quantite", "prixUnitaireHt", "tauxTva", "totalHt", "totalTtc")
-          VALUES ($1, $2, 0, 'TEST SQL', 'PRESTATION', 1, $3::numeric, 20, $3::numeric, $4::numeric)`, [idL, idF, ht, ttc]),
+          VALUES ($1, $2, 0, 'TEST SQL', 'PRESTATION', 1, $3::numeric, $5::numeric, $6::numeric, $4::numeric)`, [idL, idF, ht, ttc, tauxLigne, totalLigne]),
       ];
-      if (!sansEcheance) requetes.push(echeanceSql({ contratId, ligneId, factureId: idF, factureLigneId: idL, debut }));
+      if (!sansEcheance) requetes.push(echeanceSql({ contratId, ligneId, factureId: idF, factureLigneId: idL, debut, ...(baseEcheance ? { base: baseEcheance } : {}) }));
       return requetes;
     }
   });

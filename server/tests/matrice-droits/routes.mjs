@@ -143,7 +143,8 @@ export const ROUTES_SESSION = {
   // requireGestionFactures (administration et assistante technique), sans contrôle de droit ni de périmètre après elles
   // (un contrat récurrent n'a pas de périmètre). `:periodeDebut` : le début de la première période de
   // contrat-recurrent-actif (identifiant de la cible), une date fixe sans échéance pour la cible inexistante (VALEURS_FIXES,
-  // donnees.mjs). L'aperçu rend des montants (matrice des montants). La création, écriture (a) : un corps vide est refusé
+  // donnees.mjs). L'aperçu rend des montants à ses seuls lecteurs, qui les voient : sa forme est décrite par donnees.txt, et
+  // il n'entre pas dans la matrice des montants masqués (montants.txt). La création, écriture (a) : un corps vide est refusé
   // (400 des dates) avant toute écriture, même sur un contrat inexistant. Leurs réponses sont éprouvées par
   // contrats-recurrents-facture-echeance.test.mjs.
   'GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture': L('contrat-recurrent'),

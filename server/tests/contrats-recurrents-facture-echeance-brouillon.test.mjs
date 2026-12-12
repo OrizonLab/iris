@@ -28,6 +28,7 @@ import test, { describe } from 'node:test';
 import {
   ADMINISTRATION, AUTRES_TYPES, ESCOMPTE, MENTION_REGULARISATION_DEFAUT, REFUS, TEXTES, aplatir, banc, centimes, fr, randomUUID,
 } from './aides/facture-echeance.mjs';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE = 'Lot K-1b-1 : facture d’une échéance d’un contrat récurrent — brouillon, mentions, émission, débits, escompte, régularisation et document (cadrage v4.1)';
 
@@ -232,7 +233,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // conservée dix ans sans code nouveau), avant → après. L'assistante technique, qui ne règle pas les paramètres, reçoit 403.
     // Écarte : un défaut vide ou différent ; un jeton répété admis ; une accolade quelconque admise ; un changement non journalisé
     // ou journalisé sous un autre type (non protégé par la conservation des référentiels).
-    test('paramètre mentionRegularisation : défaut sans réponse, refus 400 (jeton répété, autre accolade, vide, plus de 300 caractères), 300 caractères admis, journal REGLAGES/PARAMETRES avant → après', async () => {
+    test('paramètre mentionRegularisation : défaut sans réponse, refus 400 (jeton répété, autre accolade, vide, plus de 300 caractères, caractère de contrôle ou de mise en forme invisible), 300 caractères admis, journal REGLAGES/PARAMETRES avant → après', async () => {
       const lu = await b.ok(b.appeler('get', '/parametres'));
       assert.equal(lu.mentionRegularisation, MENTION_REGULARISATION_DEFAUT);
       assert.equal(await parametreEnBase(), MENTION_REGULARISATION_DEFAUT);
@@ -246,6 +247,12 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const [texte, quoi] of [['', 'texte vide'], ['   ', 'espaces seules'], ['R'.repeat(301), '301 caractères'], [null, 'null']]) {
         const res = await b.refuse(() => reglerParametre(texte), 400, undefined, quoi);
         assert.ok(res.body.error, `${quoi} : un message`);
+      }
+      // Audit des droits de #821, T3 : caractères de contrôle et de mise en forme invisibles (\p{Cc}, \p{Cf} : inversion de sens
+      // U+202E, espace sans chasse U+200B, trait d'union conditionnel U+00AD) refusés en 400 par l'API, sans écriture. La base ne
+      // refuse que [[:cntrl:]] : sans ce contrôle, un texte imprimé sur chaque facture régularisée pourrait s'afficher à l'envers.
+      for (const [texte, quoi] of [['TEST\u0007 sonnerie', 'BEL'], ['TEST \u202Eesrevne', 'U+202E'], ['TEST\u200Binvisible', 'U+200B'], ['TEST\u00ADtiret', 'U+00AD']]) {
+        await b.refuse(() => reglerParametre(texte), 400, REFUS.mentionTexte, quoi);
       }
       await b.refuse(() => reglerParametre('TEST {prix annuel}', b.par('AT')), 403, undefined, 'assistante technique');
       try {
@@ -404,6 +411,16 @@ if (!process.env.TEST_DATABASE_URL) {
       const vuPar = async (code) => (await b.echeancier(contratAdmin.id, b.par(code))).periodes.find((p) => p.debut === '2025-04-01');
       assert.deepEqual([(await vuPar('AT')).statutFacturation, (await vuPar('AT')).facture], ['BROUILLON', null]);
       assert.deepEqual([(await vuPar('AD')).statutFacturation, (await vuPar('AD')).facture?.id, (await vuPar('AD')).facture?.numero], ['BROUILLON', admin.id, null]);
+      // Aperçu (cadrage v4.1, § 3.2.4, choix par défaut 2) : même règle que l'échéancier. L'assistante technique y lit le statut de
+      // la période et l'alerte « déjà facturée », jamais la facture de l'administration ; l'administration la lit. Audit des droits
+      // de #821, T1 : écarte un aperçu qui rendrait la facture non annulée de la période sans filtrer le périmètre du lecteur.
+      const apercuPar = (code) => b.ok(b.apercu(contratAdmin.id, '2025-04-01', b.par(code)));
+      for (const code of ['AT', 'AT2']) {
+        const ap = await apercuPar(code);
+        assert.deepEqual([ap.statutFacturation, ap.facture, ap.alertes.some((a) => a.code === 'DEJA_FACTUREE')], ['BROUILLON', null, true], `${code} : aperçu sans la facture de l’administration`);
+        assert.ok(!JSON.stringify(ap).includes(admin.id), `${code} : aucun identifiant de la facture de l’administration dans l’aperçu`);
+      }
+      assert.equal((await apercuPar('AD')).facture?.id, admin.id, 'administration : aperçu avec la facture de la période');
       for (const code of ['AT', 'AT2']) {
         await b.refuse(() => b.modifierBrouillon(admin.id, { datePrestation: '29-06-2025' }, b.par(code)), 404, REFUS.factureIntrouvable, `${code} : modification du brouillon de l’administration`);
         await b.refuse(() => b.emettre(admin.id, b.par(code)), 404, REFUS.factureIntrouvable, `${code} : émission du brouillon de l’administration`);
@@ -412,9 +429,47 @@ if (!process.env.TEST_DATABASE_URL) {
       }
       const emiseAdmin = await b.emise(admin.id, b.par('AD'));
       assert.deepEqual([(await vuPar('AT2')).statutFacturation, (await vuPar('AT2')).facture], ['FACTUREE', null], 'assistante technique : « Facturée », sans numéro');
+      // T1 (suite) : ni le numéro ni l'identifiant de la facture émise par l'administration, dans l'aperçu ou l'échéancier entiers.
+      for (const code of ['AT', 'AT2']) {
+        const ap = await apercuPar(code);
+        assert.deepEqual([ap.statutFacturation, ap.facture], ['FACTUREE', null], `${code} : aperçu « Facturée », sans la facture`);
+        for (const [quoi, corps] of [['aperçu', ap], ['échéancier', await b.echeancier(contratAdmin.id, b.par(code))]]) {
+          const texte = JSON.stringify(corps);
+          assert.ok(!texte.includes(emiseAdmin.numero) && !texte.includes(admin.id), `${code} : ${quoi} sans le numéro ni l’identifiant de la facture de l’administration`);
+        }
+      }
+      assert.equal((await apercuPar('DIR')).facture?.numero, emiseAdmin.numero, 'directeur : aperçu avec le numéro');
       assert.deepEqual([(await vuPar('DIR')).statutFacturation, (await vuPar('DIR')).facture?.numero], ['FACTUREE', emiseAdmin.numero]);
       const vuDuPoste = (await b.echeancier(contratAT.id, b.par('AT2'))).periodes.find((p) => p.debut === '2025-04-01');
       assert.deepEqual([vuDuPoste.statutFacturation, vuDuPoste.facture?.id], ['FACTUREE', facture.id], 'facture du poste : visible de l’autre assistante technique');
+    });
+
+    // Audit des droits de #821, T2 : l'émission et la modification du brouillon prennent le verrou de ligne de la facture avant
+    // toute lecture (factures/routes.ts, contratsRecurrents/facturation.ts) ; chacune attend donc la transaction qui tient cette
+    // ligne `FOR UPDATE`, puis aboutit une fois la ligne libérée. Écarte un verrou retiré de l'une ou de l'autre route : une date
+    // modifiée pourrait sinon se valider entre le contrôle de chronologie de l'émission et le passage à EMISE.
+    test('verrou : la modification du brouillon et l’émission attendent la transaction qui tient la ligne de la facture, puis aboutissent', async () => {
+      const { facture } = await brouillonTrimestre();
+      const verrou = 'FROM "Facture" WHERE "id" = \\$1 FOR UPDATE';
+      for (const [quoi, appel] of [
+        ['modification du brouillon', () => b.modifierBrouillon(facture.id, { datePrestation: '29-06-2025' })],
+        ['émission', () => b.emettre(facture.id)],
+      ]) {
+        const tenu = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT "id" FROM "Facture" WHERE "id" = ${facture.id} FOR UPDATE`, { contexte: quoi });
+        let fini = false;
+        const reponse = Promise.resolve(appel()).finally(() => { fini = true; });
+        let attend;
+        try {
+          attend = await attendreArbre(b.prisma, tenu.pid, { fini: () => fini, requete: verrou });
+        } finally {
+          tenu.liberer();
+          await tenu.fin;
+        }
+        const res = await reponse;
+        assert.ok(attend, `${quoi} : attend le verrou de la ligne de la facture, pris par sa première requête`);
+        assert.equal(res.status, 200, `${quoi} : ${res.status} ${JSON.stringify(res.body)}`);
+      }
+      assert.equal((await b.facture(facture.id)).statut, 'EMISE');
     });
 
     // Modification du brouillon : administration (directeur compris) admise ; les sept autres types 403 au message de la garde,

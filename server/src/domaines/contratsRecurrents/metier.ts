@@ -149,7 +149,9 @@ export function lireSaisieCreation(body: Record<string, unknown>, reglages: Born
 export const CHAMPS_FIGES = ['clientId', 'type', 'dateDebut'] as const;
 
 // Modification : libellé, date de signature et options de facturation (réponse de Nelson du 28-11-2026 à la
-// question 12, « A » : modifiables, avec un motif, tant qu'aucune facture n'est émise sur le contrat). Seuls
+// question 12, « A » : modifiables, avec un motif, tant qu'aucune facture n'est émise sur le contrat ; depuis
+// K-1b-1, lecture plus stricte, appliquée sans réponse à K-1b Q6 b (option A) : tant qu'aucune facture
+// d'échéance n'existe, brouillon compris, garde de routes.ts et de la base). Seuls
 // les champs envoyés changent ; l'engagement et la reconduction restent cohérents avec l'état résultant :
 // passer à « sans engagement » retire la reconduction (elle n'a plus d'objet), passer d'aucun engagement à
 // un engagement exige de la choisir, et la choisir sans engagement est refusé. Aucune valeur par défaut.

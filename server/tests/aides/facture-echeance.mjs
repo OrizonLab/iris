@@ -87,6 +87,8 @@ export const REFUS = {
   emissionNonBrouillon: 'Seul un brouillon peut être émis.',
   // § 3.2.3, paramètre `mentionRegularisation`.
   jeton: 'Le texte de la mention de régularisation n’admet que le repère {prix annuel}, une fois au plus.',
+  // Même paramètre : longueur, caractère de contrôle ou de mise en forme invisible (\p{Cc}, \p{Cf}) ; message du code existant.
+  mentionTexte: 'Le texte de la mention de régularisation doit contenir de 1 à 300 caractères, sans caractère de contrôle.',
   // § 3.2.4, gardes du registre (v3, inchangées, et borne corrigée de la v4).
   contratFacture: 'Ce contrat a une facture d’échéance : il ne se modifie plus.',
   ligneAvantFacture: (finFr, lendemainFr) => `Le contrat est facturé jusqu’au ${finFr} : la ligne commence au plus tôt le ${lendemainFr}.`,
