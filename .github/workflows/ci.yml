@@ -319,6 +319,14 @@ jobs:
     if: needs.perimetre.outputs.lourds != 'false'
     # Même PostgreSQL 16 du runner que le travail `tests`.
     runs-on: ubuntu-24.04
+    # Mesure 1 de Nelson du 12-12-2026 : les parcours sont répartis en quatre parts, chacune sur son runner, avec sa
+    # base, son backend et son Vite. Mêmes tests, même configuration ; l'ordre des fichiers reste séquentiel dans une part
+    # (`workers: 1`, `fullyParallel: false`). `fail-fast: false` : chaque part rend son verdict, même si une autre échoue.
+    # La synthèse lit le résultat agrégé du travail `parcours`, en échec dès qu'une part échoue.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     # Les tests API et jsdom ne reproduisent pas la saisie du navigateur : ce travail
     # pilote Chromium contre la SPA, le proxy Vite, le backend et PostgreSQL.
     env:
@@ -368,13 +376,13 @@ jobs:
         working-directory: client
         run: npx playwright install-deps chromium
       # playwright.config.ts démarre le backend compilé et Vite.
-      - name: Parcours E2E
+      - name: Parcours E2E (part ${{ matrix.part }} sur 4)
         working-directory: client
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.part }}/4
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: parcours-rapport
+          name: parcours-rapport-${{ matrix.part }}
           path: client/playwright-report/
           retention-days: 7
       - name: Journal de PostgreSQL

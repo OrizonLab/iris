@@ -10876,6 +10876,29 @@ Les en-têtes remplacés (état, PR ouvertes, ordre de travail, prochaine action
 - **Suite** : prochain lot, K-1b-3 (écrans, aperçu, E2E de la facture d'une échéance) ; NC-1, NC-3, AVO-1 et AVO-2 restent à lever (cadrage de FE-2 ou PR dédiée).
 - **Passation et historique** : la PR documentaire qui suit #824 (`documentaliste`).
 
+## Décision du 12-12-2026 sur la vitesse des tests
+
+*Rédigé le 12-12-2026.* Question de Nelson, mot pour mot : « Comment aller plus vite dans les test et dans le developpement, beaucoup de test ralentissent le developpement, on doit pouvoir faure mieux tout en garantissant la qualité de codage ».
+
+**Mesures présentées par Claude Code, chiffres du 12-12-2026 à l'appui** :
+- une série de CI d'une PR de code durait de 40 à 45 minutes. Les parcours E2E en prenaient environ 39 : 450 tests dans 127 fichiers, joués un par un. Les tests serveur en prenaient 7, leurs fichiers étant joués en parallèle ;
+- en local, la suite serveur complète prenait environ 19 minutes par passage, jouée deux fois par Claude Code et deux fois par chaque auditeur, fichiers un par un sur un PostgreSQL partagé ;
+- chacun des 60 fichiers de tests serveur qui créent leur base rejouait les 135 migrations, en 2,1 s, contre 0,05 s pour une copie d'une base modèle ;
+- 28 des 60 dernières PR fusionnées étaient documentaires.
+
+**Réponse de Nelson** (question à choix multiple) : il a retenu « 1-2-3 Technique (Recommandé) », soit les trois mesures qui ne changent aucun contrôle :
+1. en CI, répartir les parcours E2E sur quatre travaux parallèles, chacun avec sa base et ses serveurs ;
+2. ne jouer la suite serveur complète qu'une fois, en CI. En local, agents compris, on joue les suites du lot et celles qu'il peut affecter, deux fois ;
+3. créer les bases de test depuis une base modèle migrée une fois.
+
+Il n'a pas retenu les trois mesures qui changeaient le circuit de `CLAUDE.md` : circuit gradué selon le risque, passation mise à jour dans la PR du lot, E2E réduits à quelques scénarios par lot. Le circuit reste donc inchangé.
+
+**Mise en œuvre** :
+- mesures 1 et 2 dans la PR `ci/parcours-repartis` : `.github/workflows/ci.yml`, `CLAUDE.md` (puce « Vitesse des tests »), consignes de l'`auditeur-montants`, de l'`auditeur-droits-securite` et du `redacteur-tests`, et [`CONFIGURATION-ENVIRONNEMENT.md`](CONFIGURATION-ENVIRONNEMENT.md#consommation-de-la-ci) ;
+- mesure 3 dans une PR technique à part.
+
+La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour toute fusion. Elle comprend la suite serveur complète et tous les parcours.
+
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
 *Rédigé le 12-12-2026, `main` à `e917578`.* **K-1b-0** était, dans le cadrage de K-1b v3, une PR documentaire qui portait le texte de QK-01 « prêt à envoyer » au cabinet. Depuis le 06-12-2026, l'`expert-comptable` rend la validation du cabinet (message de Nelson de 07:31:16 UTC : [section](#réponses-de-nelson-du-06-12-2026-073116-utc)) et a répondu à QK-01 (objet 3 de son avis du 06-12-2026 sur #790, [commentaire 7454487359](https://github.com/OrizonLab/iris/pull/790#issuecomment-7454487359), qui note, écart E-2, que ce texte n'était pas encore dans la passation). **Lecture retenue (cadrage K-1b v4.1, § 3.1), à corriger par Nelson si besoin** : K-1b-0 n'est plus une PR à part ; la présente PR documentaire archive le texte tel que préparé et la réponse de l'agent, par point. Le texte n'est pas envoyé à un cabinet (message à Nelson du 11-12-2026 : [section](#message-à-nelson-du-11-12-2026-sur-k-1b-q2-q8-q9)) ; **Nelson peut demander en plus l'avis d'un cabinet inscrit à l'Ordre** : non demandé à ce jour, rien n'est présumé.
