@@ -10922,13 +10922,13 @@ Les en-têtes remplacés (état, PR ouvertes, ordre de travail, prochaine action
 
 ## Lot du 12-12-2026 (#837)
 
-*Rédigé le 12-12-2026, `main` à `d8a536b` (après la fusion de #837).* Une PR de code fusionnée le 12-12-2026 après #830 : [#837](https://github.com/OrizonLab/iris/pull/837) (**implémentée**, **aucun montant calculé ni changé**, **non validée comptablement**, **non validée pour mise en service**). [#836](https://github.com/OrizonLab/iris/pull/836) (documentaire, commit de fusion `9b236ef`) l'a précédée. Aucune décision de Nelson n'est consignée par ce lot ; ses questions FE-2a-2 Q1 à Q4, écrites avant le code et reposées en clair à Nelson après la correction de #841, restent **sans réponse** ([section](#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse)).
+*Rédigé le 12-12-2026, `main` à `d8a536b` (après la fusion de #837).* Une PR de code fusionnée le 12-12-2026 après #830 : [#837](https://github.com/OrizonLab/iris/pull/837) (**implémentée**, **aucun montant calculé ni changé**, **non validée comptablement**, **non validée pour mise en service**). [#836](https://github.com/OrizonLab/iris/pull/836) (documentaire, commit de fusion `9b236ef`) l'a précédée. Aucune décision de Nelson n'est consignée par ce lot ; ses questions FE-2a-2 Q1 à Q4, écrites avant le code et reposées en clair à Nelson après le commit `fdc68e4` de #841, restent **sans réponse** ([section](#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse)).
 
 ### #837 : FE-2a-2, copies figées des identités à l'émission
 
 - **PR fusionnée** : [#837](https://github.com/OrizonLab/iris/pull/837), « FE-2a-2 : copies figées des identités à l'émission », fusionnée le 12-12-2026 (14:50:29 UTC) par commit de fusion `d8a536b` (tête `f0b2391` ; base `main` à `9b236ef`). Deux commits : `8e8b325` (le lot) et `f0b2391` (corrections de l'audit interne).
 - **Statut.** **Implémenté** ; **aucun montant calculé ni changé** (le critère 8 du lot rejoue un jeu de factures et d'avoirs et retrouve les montants d'avant le lot, test rejoué aussi contre `main`) ; touche des droits (l'IBAN et le BIC copiés se lisent avec la facture), des données de la société et des clients et des documents figés (règle 2) ; **non validé comptablement** (avis de l'`expert-comptable` du 12-12-2026 sur le code, favorable sous réserves, **R1 non levée**) ; **non validé pour mise en service**. Une migration (`20261212130000_copies_identite_emission`), aucune variable d'environnement, aucune donnée existante reprise (règle 4 : les pièces émises avant le lot gardent des copies nulles, restent annulables et réglables).
-- **Cadrage.** Cadrage v2 passé en contrôle de cohérence (mode 1) : « à reprendre » (R 0, C 6, T 1, N 14), C1 à C6 appliquées au cadrage v3 ([commentaire 7653586120](https://github.com/OrizonLab/iris/pull/837#issuecomment-7653586120)) ; avis de l'`expert-comptable` du 12-12-2026 sur le cadrage ([commentaire 7653585927](https://github.com/OrizonLab/iris/pull/837#issuecomment-7653585927)) : favorable sous réserves (R1, R2). Les quatre questions FE-2a-2 Q1 à Q4 sont écrites avant le code, dans un fichier de travail, puis reposées en clair à Nelson après la correction de #841 ([section](#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse)).
+- **Cadrage.** Cadrage v2 passé en contrôle de cohérence (mode 1) : « à reprendre » (R 0, C 6, T 1, N 14), C1 à C6 appliquées au cadrage v3 ([commentaire 7653586120](https://github.com/OrizonLab/iris/pull/837#issuecomment-7653586120)) ; avis de l'`expert-comptable` du 12-12-2026 sur le cadrage ([commentaire 7653585927](https://github.com/OrizonLab/iris/pull/837#issuecomment-7653585927)) : favorable sous réserves (R1, R2). Les quatre questions FE-2a-2 Q1 à Q4 sont écrites avant le code, dans un fichier de travail, puis reposées en clair à Nelson après le commit `fdc68e4` de #841 ([section](#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse)).
 - **Périmètre livré** (corps de la PR).
   - **Émetteur** : `IdentiteEmetteur` gagne `siren` (BT-30), `codePays` (BT-40, forme contrôlée) et `adresseReceptionStatuts` (BT-34), copiés de la société et compris dans l'empreinte ; la première émission après le lot crée donc une ligne nouvelle, les lignes d'avant restent, immuables.
   - **Client** : dix colonnes nouvelles de `Facture` posées à l'émission, au nom repris de leur source : `clientTypeClient`, `clientSiren`, `clientSiret`, `clientTvaIntra`, `clientAdresseFacturationElectronique` (BT-49), et l'adresse structurée du site de facturation retenu (`clientSiteAdresse`, `clientSiteComplementAdresse`, `clientSiteCodePostal`, `clientSiteVille`, `clientSiteCodePays`, BT-55 ; code tel qu'il est saisi, DOM et Monaco compris, sans conversion).
@@ -10967,7 +10967,7 @@ Les en-têtes remplacés (état, PR ouvertes, ordre de travail, prochaine action
 
 ## Questions FE-2a-2 Q1 à Q4 posées à Nelson le 12-12-2026 (sans réponse)
 
-*Rédigé le 12-12-2026, `main` à `d8a536b`.* Message de Claude Code à Nelson écrit le 12-12-2026 à 13:10:15 UTC, avant le code de [#837](https://github.com/OrizonLab/iris/pull/837), avec la mention « Sans réponse : A » de chaque question (cadrage v3, § 10 : précédent des questions de K-1b). **Précision** (N1 du contrôle de cohérence de [#841](https://github.com/OrizonLab/iris/pull/841)) : à 13:10:15 UTC, le texte n'a été écrit que dans un fichier de travail de la session ; le message suivant de Claude Code qui les mentionne (13:11:39 UTC) les disait « posées ci-dessus » sans en montrer le texte. Il n'est donc pas établi que Nelson les ait lues avant le code. Elles lui ont été **reposées en clair** le 12-12-2026, dans le compte rendu de Claude Code qui suit le commit `fdc68e4` de #841 : mêmes questions, mêmes options dans le même ordre, mention « Sans réponse : A » de chacune ; la formulation des options y est légèrement reprise, sans en changer le sens (le texte ci-dessous reste celui de 13:10:15 UTC). **Aucune réponse de Nelson à ce jour** : l'option A, recommandée chaque fois par l'`expert-comptable`, est appliquée par #837 (choix par défaut, à confirmer), et se change tant qu'aucune facture réelle n'existe. Ces questions ne sont pas les réponses « Q1 A » à « Q13 A » du [06-12-2026](#réponses-de-nelson-du-06-12-2026-073116-utc) : leurs numéros se recouvrent, mais les unes sont des questions encore ouvertes, les autres des réponses de Nelson.
+*Rédigé le 12-12-2026, `main` à `d8a536b`.* Message de Claude Code à Nelson écrit le 12-12-2026 à 13:10:15 UTC, avant le code de [#837](https://github.com/OrizonLab/iris/pull/837), avec la mention « Sans réponse : A » de chaque question (cadrage v3, § 10 : précédent des questions de K-1b). **Précision** (N1 du contrôle de cohérence de [#841](https://github.com/OrizonLab/iris/pull/841)) : à 13:10:15 UTC, le texte n'a été écrit que dans un fichier de travail de la session ; le message suivant de Claude Code qui les mentionne (13:11:39 UTC) les disait « posées ci-dessus » sans en montrer le texte. Il n'est donc pas établi que Nelson les ait lues avant le code. Elles lui ont été **reposées en clair** le 12-12-2026, dans le compte rendu de Claude Code qui suit le commit `fdc68e4` de #841 : mêmes questions, mêmes options dans le même ordre, mention « Sans réponse : A » de chacune ; l'intitulé de Q2 et la formulation des options y sont légèrement repris, sans en changer le sens (le texte ci-dessous reste celui de 13:10:15 UTC). **Aucune réponse de Nelson à ce jour** : l'option A, recommandée chaque fois par l'`expert-comptable`, est appliquée par #837 (choix par défaut, à confirmer), et se change tant qu'aucune facture réelle n'existe. Ces questions ne sont pas les réponses « Q1 A » à « Q13 A » du [06-12-2026](#réponses-de-nelson-du-06-12-2026-073116-utc) : leurs numéros se recouvrent, mais les unes sont des questions encore ouvertes, les autres des réponses de Nelson.
 
 Texte du message, mot pour mot :
 
@@ -11017,13 +11017,137 @@ Il n'a pas retenu les trois mesures qui changeaient le circuit de `CLAUDE.md` : 
 
 **Mise en œuvre** :
 - mesures 1 et 2 dans la PR `ci/parcours-repartis` : `.github/workflows/ci.yml`, `CLAUDE.md` (puce « Vitesse des tests »), consignes de l'`auditeur-montants`, de l'`auditeur-droits-securite` et du `redacteur-tests`, et [`CONFIGURATION-ENVIRONNEMENT.md`](CONFIGURATION-ENVIRONNEMENT.md#consommation-de-la-ci) ;
-- mesure 3, **prévue**, dans une PR technique à part.
+- mesure 3, **prévue** à la date de la décision, dans une PR technique à part ; **implémentée** depuis par #840 ([section](#lot-du-12-12-2026-840-et-841)).
 
 Choix par défaut de Claude Code, à confirmer par Nelson : un agent ne lance la suite complète en local que si un constat le demande ou si Claude Code le lui demande, et dit pourquoi.
 
 La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour toute fusion. Elle comprend la suite serveur complète et tous les parcours, sauf pour une série de documentation seule ou un arbre déjà attesté, où les travaux lourds sont sautés ([configuration](CONFIGURATION-ENVIRONNEMENT.md#consommation-de-la-ci)).
 
 **Livraison de #830** (ajouté le 12-12-2026, `main` à `6706c6a`) : [#830](https://github.com/OrizonLab/iris/pull/830), « CI : parcours E2E répartis en quatre parts, suites locales du lot (vitesse des tests, 12-12-2026) », fusionnée par commit de fusion `6706c6a` ; mesures 1 et 2 **implémentées**, mesure 3 **prévue**. Audits : `controleur-coherence` (`CLAUDE.md`, consignes des agents, documentation) et `auditeur-droits-securite` (configuration de la CI), **fusionnables sur `8af0d33`**. Séries mesurées : `506ab3f`, 13 minutes ; `c6bef39`, essai 2 vert, l'essai 1 ayant échoué sur deux tests (erreur P2028) (nouvelle occurrence suivie dans [#442](https://github.com/OrizonLab/iris/issues/442)) ; `8af0d33`, 14 minutes 25 secondes. Notes reportées : [#834](https://github.com/OrizonLab/iris/issues/834).
+
+## Lot du 12-12-2026 (#840 et #841)
+
+*Rédigé le 12-12-2026, `main` à `1869d13` (après la fusion de #840).* Deux PR fusionnées le 12-12-2026 après #837 : [#841](https://github.com/OrizonLab/iris/pull/841) (documentaire, `4726745`), puis [#840](https://github.com/OrizonLab/iris/pull/840) (lot technique, `1869d13`, **implémenté**, **non validé pour mise en service**). Ce lot ne consigne aucune décision de Nelson ; les choix par défaut de #840 sont à confirmer (passation, section 4). Le message groupé du lot K-1b envoyé à Nelson le même jour et sa réponse sur K-1b Q9 ont leurs sections : [message](#message-à-nelson-du-12-12-2026-sur-k-1b-questions-groupées), [réponse](#réponse-de-nelson-du-12-12-2026-sur-k-1b-q9-date-de-clôture-de-lexercice).
+
+### #840 : mesure 3, bases de test copiées d'une base modèle migrée une fois
+
+- **PR fusionnée** : [#840](https://github.com/OrizonLab/iris/pull/840), « Mesure 3 : bases de test copiées d'une base modèle migrée une fois », fusionnée le 12-12-2026 (16:48:02 UTC) par commit de fusion `1869d13` (tête `c6dd6bc`). Trois commits : `f6798b8` (le lot), `de0bbbb` (fusion de `main` à `d8a536b`, fusion de #837) et `c6dd6bc` (notes N4 et N5 de l'audit des droits). Avant elle : #841 (`4726745`, tête `3d898db`) et #837 (`d8a536b`). Elle applique la mesure 3 de la [décision du 12-12-2026 sur la vitesse des tests](#décision-du-12-12-2026-sur-la-vitesse-des-tests) (« 1-2-3 Technique (Recommandé) »).
+- **Statut.** **Implémenté** ; aucun montant, aucun droit applicatif, aucun écran, aucun code applicatif ; **non validé pour mise en service** ; aucune donnée réelle concernée (règle 4).
+- **Périmètre livré** (corps de la PR) :
+  - `server/tests/aides/base-modele.mjs` : `creerBaseMigree` copie la base jetable (`CREATE DATABASE … TEMPLATE`) d'un modèle `<base de TEST_DATABASE_URL>_modele_<empreinte>` (en CI, `iris_test_modele_<empreinte>`), migré une fois par `prisma migrate deploy` sous un nom de construction, fermé aux connexions, puis renommé ; construction et copie sous `pg_advisory_lock(1230129491, hashtext('<modèle>'))` ; empreinte de 12 caractères hexadécimaux (migrations, aide, CLI Prisma, `server_version_num`) ; `supprimerModeles` supprime les modèles de la base de l'agent et ses bases de construction restées d'un arrêt brutal ;
+  - `server/tests/aides/empreinte-base.mjs` : l'empreinte complète d'une base, extraite de `restauration-sauvegarde.test.mjs` sans changer aucune de ses assertions ;
+  - conversion, sur liste nominative : 40 fichiers à base unique, la base principale de 4 fichiers mixtes, et les aides `banc` et `baseJetable` (15 fichiers), soit 59 bases ; seules sont retirées les lignes de création et de migration et ce qui ne servait qu'à elles ;
+  - documentation : `server/tests/README.md`, `docs/CONFIGURATION-ENVIRONNEMENT.md`, `server/.env.example`, consignes des quatre agents qui créent des bases, `CLAUDE.md` (sous-puce « Vitesse des tests » : la mesure 3 passe de « prévue » à « implémentée »).
+- **Hors périmètre** : les fichiers qui éprouvent une migration restent migrés par eux-mêmes (les 15 fichiers `*-migration`, `pays-codes`, `copies-identite-emission`, la seconde base des 4 fichiers mixtes, `restauration-sauvegarde`) ; la base de `TEST_DATABASE_URL`, les bases des parcours E2E, le code applicatif et la CI ne changent pas. Aucun test retiré, affaibli, sauté ni regroupé ; la preuve qu'une base vide se migre en entier reste en place.
+- **Variable d'environnement** (règle permanente 3) : `TEST_DATABASE_URL`, **format seulement** (nom de base en `[a-z0-9_]`, 21 octets au plus, pour que le nom de construction tienne dans les 63 octets de PostgreSQL) ; aucune variable ajoutée ni retirée ; décrit dans `server/.env.example` et `docs/CONFIGURATION-ENVIRONNEMENT.md`.
+- **Choix par défaut, à confirmer** (reportés en section 4 de la passation, bloc « Vitesse des tests ») :
+  1. un modèle par agent, à son nom, que l'agent supprime à la fin de son passage (option la plus simple et la plus restrictive) ; l'aide ne supprime pas d'elle-même un modèle d'une ancienne empreinte ;
+  2. pas de variable pour revenir à l'ancien comportement : un fichier qui doit éprouver la migration complète l'appelle lui-même ;
+  3. limite de 21 octets pour le nom de la base de `TEST_DATABASE_URL` (plutôt qu'un aléa plus court) ;
+  4. `supprimerModeles` supprime aussi les bases de construction orphelines, sous le verrou de leur modèle.
+- **Tests** : `server/tests/base-modele.test.mjs` (11 tests : équivalence avec une base migrée, isolement, empreinte, concurrence, échec de construction sans `SKIP`, reprise après un arrêt brutal, noms et limite, suppression) ; 33 mutants sur 33 tués ; suite serveur complète, avant la retouche finale de l'aide, deux passages sur la même base conservée : 2 446 tests sur 2 446, 0 sauté.
+- **Mesures** (une mesure, sans conclusion). Préparation d'une base, 6 paires alternées : migration 1 489 ms, copie 43 ms (médianes) ; gain attendu : environ 86 s par passage séquentiel de la suite (59 bases). Durée du travail « Backend — tests » de la CI : avant le lot, de 391 à 607 s sur les 19 dernières séries réussies (médiane 437 s) ; avec le lot, 451 s (`f6798b8`) et 506 s (`c6dd6bc`), toutes deux dans la plage d'avant : **aucun gain n'est encore constaté**, l'écart entre séries (environ 200 s) dépassant le gain attendu.
+- **CI** : verte sur `f6798b8` et sur `c6dd6bc`.
+- **Audits** (commentaires de #840) :
+  - `auditeur-droits-securite` sur `f6798b8` : fusionnable, R 0, C 0, T 3, N 5 ([commentaire 7655573109](https://github.com/OrizonLab/iris/pull/840#issuecomment-7655573109)) ; T1 à T3, N1 et N2 : issue `suivi-audit` [#843](https://github.com/OrizonLab/iris/issues/843) ; N3 : rien à faire ; N4 et N5 : traitées par `c6dd6bc` ;
+  - passage de vérification de l'`auditeur-droits-securite` sur `c6dd6bc` : fusionnable ([commentaire 7655866584](https://github.com/OrizonLab/iris/pull/840#issuecomment-7655866584)) ;
+  - `controleur-coherence`, mode 2, sur `c6dd6bc` : fusionnable, R 0, C 0, T 0, N 3 ([commentaire 7655855829](https://github.com/OrizonLab/iris/pull/840#issuecomment-7655855829)) ; N1 : issue `suivi-audit` [#844](https://github.com/OrizonLab/iris/issues/844) ; N2 : la présente mise à jour de la passation et de l'historique (état « prévue » de la mesure 3 devenu « implémentée », choix par défaut en section 4) ; N3 : `main` avancé à `4726745` sans fichier commun, fusion sans conflit relue avant la fusion, sans nouvelle mise à jour de la branche.
+- **Suivis ouverts** : [#843](https://github.com/OrizonLab/iris/issues/843) (tests manquants de l'aide `base-modele`, T1 à T3, et durcissement facultatif, N1 et N2) ; [#844](https://github.com/OrizonLab/iris/issues/844) (préciser « qui n'éprouvent pas une migration » dans trois passages).
+
+### #841 : passation et historique après #837 (FE-2a-2)
+
+- **PR fusionnée** : [#841](https://github.com/OrizonLab/iris/pull/841), « Passation et historique après #837 (FE-2a-2) », documentaire, fusionnée le 12-12-2026 (16:35:15 UTC) par commit de fusion `4726745` (tête `3d898db`).
+- **Audit** : trois passages du `controleur-coherence` : non fusionnable (C3) sur `bcc427a`, non fusionnable (C1) sur `fdc68e4`, **fusionnable** sur `3d898db`. Issue ouverte : [#842](https://github.com/OrizonLab/iris/issues/842) (FE-1a : « Prêt à facturer » demande l'IBAN et le BIC quel que soit le moyen de paiement, N-2 de l'avis sur le cadrage de #837).
+- **Précisions renvoyées à la mise à jour qui suit #840** (notes N1 et N3 du second passage de vérification, [commentaire 7655670888](https://github.com/OrizonLab/iris/pull/841#issuecomment-7655670888)) : « après la correction de #841 » devient « après le commit `fdc68e4` de #841 », et l'intitulé de Q2 et la formulation des options des questions FE-2a-2 reposées en clair sont dits « légèrement repris » ; appliquées dans la passation et dans la section [Questions FE-2a-2 Q1 à Q4](#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse) et le [lot #837](#lot-du-12-12-2026-837).
+
+## Message à Nelson du 12-12-2026 sur K-1b (questions groupées)
+
+*Rédigé le 12-12-2026, `main` à `1869d13`.* Message de Claude Code à Nelson, envoyé le 12-12-2026, dans le compte rendu de Claude Code qui suit la fusion de #840. Il pose pour la première fois RC-3, RC-6, RC-10, RC-11, RC-17 et QN-1 à QN-5, et rappelle K-1b Q1 à Q9 (Q2 avec (a') et (c), recommandation (c)). Texte cité mot pour mot ; **sans réponse** à ce jour, aucune réponse n'est présumée, sauf K-1b Q9, répondue ensuite ([section](#réponse-de-nelson-du-12-12-2026-sur-k-1b-q9-date-de-clôture-de-lexercice)). « Sans réponse : » dit ce qui s'applique en l'absence de réponse (le message : « Chaque question indique l'option que je recommande et ce qui s'applique sans réponse. ») : ce n'est pas une décision de Nelson.
+
+> **Questions du lot K-1b (factures des échéances des contrats récurrents), en un seul message**
+>
+> Les écrans et le serveur sont en place (#821, #824, #829). Chaque question indique l'option que je recommande et ce qui s'applique sans réponse. Une question sans réponse ne bloque que ce qu'elle touche. Tout reste modifiable tant qu'aucune facture réelle n'existe. Aucune n'est encore validée pour la mise en service.
+>
+> *A. Nouvelles questions, jamais posées*
+>
+> - **RC-3, libellé de la remise de périodicité sur la facture.** Aujourd'hui : « Remise pour paiement d'avance ». L'`expert-comptable` relève qu'on peut la confondre avec un escompte.
+>   - A (recommandée, par l'avis) : « Remise pour facturation à échoir ».
+>   - B : garder « Remise pour paiement d'avance ».
+>   - Sans réponse : B.
+> - **RC-6, ligne à prix mensuel avec une quantité décimale.** Elle n'est pas régularisée en fin d'année. Exemple : 2,5 × 33,33 € par mois donne 999,96 € sur l'année en mensuel et 999,92 € en trimestriel, au lieu de 999,90 €. Avec une quantité entière, il n'y a aucun écart.
+>   - A (recommandée) : n'accepter qu'une quantité entière sur une ligne à prix mensuel.
+>   - B : régulariser aussi ces lignes sur la dernière échéance de l'année. C'est une règle de montant : il faudrait un lot, l'`auditeur-montants` et un avis de l'`expert-comptable`.
+>   - C : laisser l'écart de quelques centimes.
+>   - Sans réponse : C.
+> - **RC-10, mention « · Échéance : <date> » sur le PDF d'un avoir.** L'échéance d'un avoir est sa propre date.
+>   - A (recommandée, par l'avis) : retirer la mention du PDF de l'avoir. La date reste en base.
+>   - B : la garder.
+>   - C : la remplacer par une phrase sur l'usage de l'avoir (imputation, remboursement). C'est à vous d'en donner le texte.
+>   - Sans réponse : B.
+> - **RC-11, totaux d'un avoir.** Si l'on imprime sur un avoir le hors-taxes et la TVA restant dus après réduction, faut-il les calculer comme la différence des montants figés (facture moins avoirs émis) ? Exemple de l'avis : 10,01 € et non 10,00 €.
+>   - Oui (recommandée).
+>   - Non.
+>   - Sans réponse : aucun de ces totaux n'est imprimé (état actuel).
+> - **RC-17, délai de paiement par défaut.** L'échéance de paiement est préremplie à la date de la facture (paiement à réception). Si vos CGV prévoient un autre délai, la facture les contredit.
+>   - A (recommandée) : un réglage « délai de paiement par défaut », vide à l'installation, que la société remplit selon ses CGV.
+>   - B : rien ne change ; le délai se saisit à la main sur chaque facture.
+>   - Sans réponse : B.
+> - **QN-1, bornes de la période d'une facture d'échéance.**
+>   - A (recommandée, par l'avis) : la période facturée doit contenir celle de chaque ligne et rester dans l'échéancier ; refus sinon.
+>   - B : simple rappel au moment de l'émission.
+>   - C : état actuel, un rappel permanent dans le panneau des mentions.
+>   - Sans réponse : C.
+> - **QN-2, prix d'une ligne remisée sur le PDF.**
+>   - 1 (recommandée) : intituler la colonne « PU HT net ».
+>   - 2 : commencer la sous-ligne par « PU HT avant remise : … ».
+>   - Sans réponse : rien ne change.
+> - **QN-3, aide sur la date d'effet de l'option pour les débits.** L'option prend effet le premier jour du mois qui suit son exercice (BOI-TVA-BASE-20-50-10 § 50).
+>   - A (recommandée, par l'avis) : afficher cette aide près du réglage.
+>   - B : pas d'aide.
+>   - Sans réponse : B.
+> - **QN-4, borne de l'échéance de paiement (art. L441-10 du Code de commerce).** L'article n'a pas été relu sur le texte officiel.
+>   - A : un avertissement non bloquant au-delà d'un seuil, que vous paramétrez, après relecture de l'article.
+>   - B (recommandée tant que l'article n'est pas relu) : aucune borne.
+>   - Sans réponse : B.
+> - **QN-5, brouillon d'échéance créé par erreur.** Il ne se supprime pas et bloque la modification et l'annulation du contrat.
+>   - A (recommandée) : permettre d'abandonner un brouillon non numéroté, avec une trace au journal. Selon l'avis, rien ne l'interdit.
+>   - B : état actuel ; un avertissement avant la création.
+>   - Sans réponse : B.
+>
+> *B. Questions déjà posées les 05-12 et 11-12, toujours sans réponse (rappel court)*
+>
+> - **K-1b Q1**, facture d'échéance quand l'option pour les débits n'est pas renseignée : recommandée A, émission refusée. Sans réponse : A (en place).
+> - **K-1b Q2**, texte de la régularisation de fin d'année. Le 12-12, j'ai rectifié la recommandation du 11-12 : l'avis ne recommande plus (a).
+>   - (a') « Régularisation de fin d'année : cette échéance porte l'écart d'arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l'année. »
+>   - (c) « Régularisation de fin d'année (prix annuel : {prix annuel} HT) ».
+>   - Je recommande (c) : il est déjà en place, licite, et n'affirme rien que le total facturé puisse démentir.
+>   - Sans réponse : (c). La mise en service attend votre choix.
+> - **K-1b Q3**, ligne ajoutée dans une période déjà facturée : recommandée A, une facture complémentaire pour cette seule ligne. Sans réponse : C, refus (en place).
+> - **K-1b Q4**, date de prestation préremplie : A, le dernier jour de la période (seule option retenue par l'avis). Sans réponse : A (en place).
+> - **K-1b Q5**, texte de la mention de l'option pour les débits : recommandée C, aucun réglage nouveau ; la mention va dans les mentions légales. Sans réponse : émission refusée tant que l'option vaut « oui ».
+> - **K-1b Q6**, cycle d'une facture d'échéance (points a à f) : la recommandation pour chaque point, déjà en place.
+> - **K-1b Q7**, facture manuelle d'un contrat déjà facturé par échéances : A, possible avec un avertissement. Sans réponse : A (en place).
+> - **K-1b Q8**, conditions d'escompte : A, émission refusée tant que les mentions légales n'ont pas de texte d'escompte. Sans réponse : A (en place).
+> - **K-1b Q9**, question de fait : votre exercice comptable va-t-il du 01-01 au 31-12 ? Sans réponse, rien ne change dans le code, mais le point des produits constatés d'avance reste ouvert avant la mise en service.
+>
+> Pour répondre en une ligne, par exemple : « RC-3 A, RC-6 A, RC-10 A, RC-11 oui, RC-17 A, QN-1 A, QN-2 1, QN-3 A, QN-4 B, QN-5 A, Q2 c, Q9 oui ».
+
+## Réponse de Nelson du 12-12-2026 sur K-1b Q9 (date de clôture de l'exercice)
+
+*Rédigé le 12-12-2026, `main` à `1869d13`.* Nelson a répondu à K-1b Q9 le 12-12-2026, vers 16:50 UTC (message relevé à 16:50:49 UTC dans la session de travail), après le message groupé K-1b ci-dessus. Texte mot pour mot :
+
+> K-1b Q9 (exercice comptable) : la date de clôture de l'exercice n'est pas forcément le 31-12. Elle varie selon la société. Elle doit donc être un paramètre de la société, modifiable dans les paramètres de la société, et non une valeur écrite en dur.
+>
+> Conséquences que je demande de traiter :
+>
+> • créer un paramètre « date de clôture de l'exercice » dans les paramètres de la société, dans un lot dédié, avec le circuit habituel (cadrage, tests, audits) ;
+> • tant qu'il n'est pas renseigné, Iris ne suppose aucune date. Proposez-moi la valeur à l'installation (vide ou 31-12) dans le cadrage ;
+> • les produits constatés d'avance (V-2) restent ouverts avant la mise en service et passent à l'expert-comptable (QK-04) ;
+> • vérifiez ce qui dépend aujourd'hui de l'« année civile » et doit peut-être suivre l'exercice : régularisation de fin d'année des contrats récurrents (#790), archive annuelle du catalogue (QC5), conservation du journal (R4, #815). Posez-moi ces questions en un seul message, avec votre recommandation.
+
+**Lecture retenue, à corriger par Nelson si besoin** : Q9 n'est répondue ni par « oui » ni par « non » ; Nelson décide que la date de clôture de l'exercice est un paramètre de la société (règle permanente 1), créé par un lot dédié ; tant qu'il n'est pas renseigné, Iris ne suppose aucune date.
+
+**Ce que la passation en reprend** : K-1b Q9 est « répondue le 12-12-2026 » (et non « sans réponse ») ; V-2 reste ouvert avant la mise en service et passe à l'`expert-comptable` (QK-04), sur décision de Nelson ; un lot **prévu** « Date de clôture de l'exercice » (rien n'est implémenté), dont la valeur à l'installation (vide ou 31-12) est à proposer à Nelson dans le cadrage (**question ouverte**, aucune valeur présumée) ; trois questions **à poser** à Nelson en un seul message, avec recommandation (non posées à ce jour, aucune réponse présumée) : la régularisation de fin d'année des contrats récurrents (#790), l'archive annuelle du catalogue (QC5) et la conservation du journal (R4, #815).
 
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
@@ -11222,6 +11346,32 @@ Réserves de QK-01 (avis du 06-12-2026, § 4.3) : **QK-R1** (date de prestation 
 - **FACTURATION-ELECTRONIQUE-CIBLE.md, l. 479, section 11.2 (fin de la puce « Suite, 06-12-2026 »)** : « FE-2 reste **prévu**, rien n'est implémenté. »
 - **MODELE-DROITS-COMPTES.md, puce « Identité fiscale de la société » (N2 du contrôle de cohérence)** : « toutes en session, derrière `requireGestionFactures` et `pieceVisible` ; jamais par une clé d'intégration »
 - **ACCES-SANS-MICROSOFT.md, ligne `company:read`** : « sans l'IBAN ni le BIC, réservés à l'administration en session (lot FE-1a ; choix par défaut, à confirmer : `MODELE-DROITS-COMPTES.md`, bloc « Identité fiscale de la société ») »
+
+## Fragments remplacés de la passation (12-12-2026, après #840)
+
+*Archivé le 12-12-2026.* Textes de `docs/ROADMAP-PASSATION.md` remplacés ou complétés par la mise à jour qui suit la fusion de #840 et la réponse de Nelson sur K-1b Q9, copiés mot pour mot ; le texte en vigueur est celui de la passation. Les mentions « prévue » et « une PR ouverte » de la mesure 3 s'entendent à la date de leur rédaction (avant #840). Les mentions « non posées » de RC-3, RC-6, RC-10, RC-11, RC-17 et QN-1 à QN-5 s'entendent avant le message groupé du 12-12-2026.
+
+- **État (début de la puce)** : « - **État** : `main` au commit `d8a536b` (12-12-2026, fusion de [#837](https://github.com/OrizonLab/iris/pull/837), lot de code « FE-2a-2 : copies figées des identités à l'émission »), après `9b236ef` »
+- **État (dernier commit de code)** : « Dernier commit de code : `d8a536b`. **[#837] »
+- **PR ouvertes (début)** : « (état relevé par l'API de GitHub le 12-12-2026, après la fusion de #837) : **une PR ouverte** au relevé, hors la PR documentaire de ce point de reprise : [#840](https://github.com/OrizonLab/iris/pull/840) (mesure 3 de la décision du 12-12-2026 sur la vitesse des tests, bases de test copiées d'une base modèle migrée une fois ; PR technique, ouverte le 12-12-2026, non fusionnée : la mesure 3 reste **prévue**) ; #837, FE-2a-2, est fusionnée après #830 (puce suivante) »
+- **Décision du 12-12-2026, mesure 3 (point de reprise)** : « **mesure 3** (bases de test créées depuis une base modèle migrée une fois) **prévue**, dans une PR technique à part, cadrée : [#840](https://github.com/OrizonLab/iris/pull/840), ouverte le 12-12-2026, non fusionnée. »
+- **Blockquote d'état (début)** : « > **État de `main` au commit `d8a536b` (12-12-2026), après [#837](https://github.com/OrizonLab/iris/pull/837) (lot « FE-2a-2 : copies figées des identités à l'émission »), fusionnée après [#836] »
+- **Blockquote d'état (#840)** : « **#837 : implémenté, aucun montant calculé ni changé »
+- **Blockquote d'état (statut)** : « #821, #824, #829 et #837 sont **implémentés** »
+- **Blockquote d'état (montants)** : « **#810, #811, #824, #829 et #837 ne changent aucun montant calculé** »
+- **Blockquote PR ouvertes** : « > - Au relevé du 12-12-2026, après la fusion de #837 : une PR ouverte, [#840](https://github.com/OrizonLab/iris/pull/840) (mesure 3 de la vitesse des tests, technique, non fusionnée), hors la PR documentaire de cette passation. »
+- **Blockquote PR fusionnées** : «  et #837 (lot « FE-2a-2 », `d8a536b`). Les PR plus anciennes »
+- **Section 4, titre du bloc « Vitesse des tests »** : « **Vitesse des tests (#830, décision du 12-12-2026 ; mesures 1 et 2 implémentées, mesure 3 prévue)** »
+- **Questions prioritaires, point 14** : « Q2 reposée et Q8 et Q9 posées le 11-12-2026 ; **sans réponse** ; QN-1 à QN-5 s'y ajoutent, point 21) »
+- **Questions prioritaires, point 21 (texte d'avant le message groupé)** : «   21. **K-1b-1, correctif NC-A et K-1b-3, suites des avis de l'`expert-comptable` du 12-12-2026 (#821, #824, #829), non posées à Nelson à ce jour, sauf mention contraire** (aucune réponse n'est présumée) : **RC-6** (une ligne de maintenance à prix mensuel avec une quantité décimale n'est pas régularisée en fin d'année : 2,5 × 33,33 € par mois donne 999,96 € au mois et 999,92 € au trimestre, pour 999,90 € attendus ; règle à poser, une telle ligne peut-elle exister ?) ; **RC-3** (libellé de la remise) ; **RC-4** (texte de K-1b Q2 : l'avis ne recommande plus (a) telle quelle et recommande (a') ou (c) ; la recommandation (a) du message du 11-12-2026 a été rectifiée auprès de Nelson le 12-12-2026, avant sa réponse) ; **NC-A** (signalée à Nelson le 12-12-2026 ; **levée** par #824, section 5) ; **RC-10** (la mention « · Échéance : » sur le PDF d'un avoir : choix de l'entreprise entre les options (a), (b) et (c) de l'avis du 12-12-2026 sur #824 ; section 3, bloc « K-1b ») ; **RC-11** (si les totaux dus après la réduction sont imprimés sur un avoir : les calculer comme différences des montants figés ; section 3, bloc « K-1b ») ; réserves R-1, V-2 (K-1b Q9, posée), AV-1 et AV-2 (avis sur #821), puis AVO-1 et AVO-2 (avis sur #824) : section 5 ; K-1b Q2, Q8 et Q9 sont posées (message du 11-12-2026) : section 3, bloc « K-1b ». **K-1b-3 (#829)** : **QN-1** (borner la période couverte et la date de la prestation), **QN-2** (« PU HT net » sur une ligne remisée), **QN-3** (aide sur la date d'effet de l'option pour les débits), **QN-4** (échéance de paiement et art. L441-10, « à vérifier »), **QN-5** (abandon d'un brouillon d'échéance, #352) et **RC-17** (délai de paiement par défaut) : non posées ; le cadrage prévoit un seul message groupé avec RC-3, RC-4, RC-6, RC-10, RC-11 et K-1b Q1 à Q9 ; aucune réponse n'est présumée ; section 3, bloc « K-1b », puce « Suites de l'avis de l'`expert-comptable` du 12-12-2026 sur #829 ». »
+- **Section 3, K-1b, intro (rappel)** : « **toutes sans réponse** au 12-12-2026 ; »
+- **Section 3, K-1b Q2 (fin)** : « Claude Code a signalé ce constat à Nelson le 12-12-2026. »
+- **Section 3, K-1b, suites de #821 (début)** : « **Suites de l'avis de l'`expert-comptable` du 12-12-2026 sur #821, à poser ou à confirmer (non posées à Nelson à ce jour ; »
+- **Section 3, K-1b, RC-10 et RC-11 (intitulé)** : « **Questions RC-10 et RC-11, à poser à Nelson (non posées à ce jour ; »
+- **Section 3, K-1b, suites de #829 (début)** : « **non posées à Nelson à ce jour** : le cadrage prévoit un seul message groupé avec RC-3, RC-4, RC-6, RC-10, RC-11, RC-17 et K-1b Q1 à Q9 ; »
+- **Section 3, K-1b, RC-17** : « **Non codé** ; aucune valeur n'est inventée. »
+- **Section 3, K-1b Q9 (fin)** : « ; **sans réponse : rien ne change dans le code ; V-2 reste ouvert avant la mise en service** (section 5). »
+- **Section 5, V-2** : « selon la réponse de Nelson à **K-1b Q9** (posée le 11-12-2026, **sans réponse** ; sans réponse, rien ne change dans le code) : « oui », levée par un nouvel avis ; « non », QK-04 à l'`expert-comptable` ; »
 
 ## En-tête de la passation au 30-10-2026
 
