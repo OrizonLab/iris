@@ -30,7 +30,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
    - les règles 2, 4 et 5 de la méthode ;
    - les règles permanentes de conception ;
    - la règle selon laquelle les factures émises sont figées.
-2. Dans `docs/ROADMAP-PASSATION.md` :
+2. Dans `docs/ROADMAP-PASSATION.md`, par recherche ciblée (`grep -n`, puis les lignes voisines) tant qu'elle dépasse 60 Ko (`CLAUDE.md`, puce « Coût du circuit », piste 1) :
    - la section 1, bloc « Facturation et comptabilité » ;
    - la section 3 (questions ouvertes, dont celles destinées au cabinet) ;
    - le bloc de la section 4 qui porte sur l'objet de l'avis ;

@@ -11899,6 +11899,43 @@ Source : cadrage de FE-2c-1b du 13-12-2026 (hors dépôt, non publié ; lot en c
 
 MC-2 de #868 est remplacé par QF-3 A ; MC-10 est revu dans FE-2c-2.
 
+## Décision du 13-12-2026 sur le coût du circuit
+
+*Rédigé le 13-12-2026, `main` à `d0930d9`.* Messages de Nelson, mot pour mot : « Que faudrait il pour accelerer le developpement ? » (12:15:40 UTC), puis « Je ne te demande pas de coder mais d’apporter des solution et des idees pour avcelerer le developpement, il y a t il trop de test intermediaire au detriment du codage sacahnt que c’est claude code qui code avec un abonnement team premium et il ne faut pas non plus cramer les token trop rapidement non plus. La pour l’instant je ne tz demande que des solutions pour l’instant. » (12:22:21 UTC).
+
+**Mesures présentées par Claude Code** (lots de code des 12 et 13-12-2026, #821 à #868) :
+- par lot, 1 à 3 h de code et de tests, puis 40 min à 2 h d'audits, de corrections et de vérifications, puis 15 à 20 min de PR de passation ;
+- 3 lignes de test ajoutées pour 1 ligne de code (15 800 contre 5 200, sur huit PR) ; une série de CI dure 13 à 16 min depuis #830 ;
+- 8 lots sur 9 déclarés au moins une fois « non fusionnable », sans remarque R dans les décomptes publiés ; les blocages relus venaient de textes (corps de PR, `server/tests/README.md`), de `git diff --check` et de tests de montants manquants ;
+- 12 à 15 passages d'agents par lot ; 50 000 à 170 000 caractères de rapports d'audit par PR ;
+- `docs/ROADMAP-PASSATION.md` pèse 1,3 Mo (+25 % en 12 jours) ; ses sections 1 à 3, que le `controleur-coherence` devait lire à chaque passage, font environ 460 Ko, soit jusqu'à 130 000 tokens (estimation), 4 à 5 fois par lot.
+
+**Pistes présentées par Claude Code** (texte du message, mot pour mot) :
+
+> 1. **Raccourcir la passation** à une page de reprise d'environ 30 Ko, le détail allant dans l'historique, et faire de même pour le README des tests (254 Ko). La lecture coûterait 5 à 10 fois moins cher aux agents, et il y aurait moins de remarques sur les textes. Le risque est faible, et CLAUDE.md demande déjà une passation courte.
+> 2. **Une seule PR de passation par jour** au lieu d'une par lot. Cela ferait environ un tiers de PR en moins, et 2 ou 3 passages d'agents en moins par lot. Risque faible : la passation a quelques heures de retard.
+> 3. **Sonnet pour les passages de vérification et pour le contrôle des PR de passation.** Le modèle le plus cher resterait pour le premier audit des montants et des droits, et pour l'expert-comptable. Environ la moitié des passages coûteraient moins. Risque faible, car ces passages ne vérifient que des corrections.
+> 4. **Des rapports d'audit courts** : les remarques bloquantes en détail, les notes en une ligne, et une seule issue de suivi par PR. On écrirait moins de tokens, et la pile de 170 issues cesserait de grossir.
+> 5. **Un contrôle automatique avant chaque push** (`git diff --check`, statuts écrits dans le corps de la PR). Il éviterait une boucle d'audit sur une bonne partie des lots, sans aucun risque.
+> 6. **Ne plus bloquer une fusion pour un texte hors du code**, comme le corps de PR ou le README des tests, et le corriger dans la passation suivante. On gagnerait 30 à 60 min et 3 passages par lot. Le risque est modéré : un texte faux reste en place quelques heures.
+> 7. **Les mesures que vous avez écartées le 12-12** (circuit gradué selon le risque, moins d'E2E hors montants et droits) restent les plus gros leviers sur les tests, mais avec un vrai risque.
+>
+> **Ma recommandation** : commencer par les pistes 1 à 5. Elles ne retirent aucun test et ne touchent ni aux montants ni aux droits. J'estime qu'elles réduiraient le temps par lot de 20 à 30 % et les tokens de 40 à 60 %, à mesurer sur une semaine. Les pistes 3 et 4 changent des règles de CLAUDE.md, c'est donc à vous de les valider. Faites-les avant de travailler en parallèle : plusieurs threads consomment le quota plus vite.
+
+**Message de Nelson** (12:59:41 UTC), mot pour mot : « Si l’on choisi les piste 1 a 5 pour l’avancement et compte tenu de l’avancement acteul et que mon autre compte claude code est arrivee a la limite hebdomadaire et sera reinitialisé vendredi a 4h00 saurais tu reprendre ou il s’est arreté ? »
+
+**Réponse de Nelson** (13:01:26 UTC), choisie dans une question à choix multiple, « Reprendre le développement d'Iris ici jusqu'à vendredi ? » : « Oui, pistes 1 à 5 d'abord », dont la conséquence annoncée était : « Je finis #872, j'applique les pistes 1 à 5 (CLAUDE.md, passation courte, contrôle avant push), puis je reprends FE-2c-1b. » Les deux autres options étaient « Oui, les lots d'abord » et « Non, attendre vendredi ».
+
+**Mise en œuvre** ([`CLAUDE.md`](../CLAUDE.md#mode-de-livraison), puce « Coût du circuit » ; choix par défaut de Claude Code, à confirmer par Nelson) :
+- piste 1 : plafond de 60 Ko pour la passation et pour `server/tests/README.md`, la cible annoncée restant d'environ 30 Ko ; tant qu'un fichier le dépasse, les agents le lisent par recherche ciblée ; le raccourcissement lui-même fait l'objet d'une PR documentaire à part ;
+- piste 2 : la PR documentaire du jour s'ouvre après la dernière fusion de la journée et, en tout cas, avant qu'une session ne s'arrête ; elle reste menée jusqu'à sa fusion avant toute nouvelle branche ;
+- piste 3 : Sonnet, par le paramètre de modèle de l'appel, pour les passages de vérification de chaque auditeur, y compris sur une tête rafraîchie sur `main`, et pour l'audit de la PR de passation du jour par le `controleur-coherence` et sa vérification, comme le dit la piste présentée ; le premier passage des deux auditeurs, le cadrage et le contrôle avant fusion du `controleur-coherence`, l'audit de toute autre PR uniquement documentaire, le `redacteur-tests` et l'`expert-comptable` restent sur le modèle de la session ;
+- piste 4 : elle vaut pour les auditeurs et le `controleur-coherence` ; l'issue `suivi-audit` de la PR est rédigée d'après le rapport complet ; l'avis de l'`expert-comptable` n'est pas un audit et garde sa forme (question à Nelson : lui appliquer aussi le format court ?) ;
+- piste 5 : `.github/scripts/controle-avant-push.mjs`, testé par `.github/scripts/controle-avant-push.test.mjs` dans le travail « Périmètre des changements » de la CI. Lecture retenue : les « statuts écrits dans le corps de la PR » ne se vérifient pas par programme ; le script contrôle ce qui est mécanique (jeton de saut dans le titre, issues fermées par « Closes », mention des variables d'environnement) et les statuts restent vérifiés par les auditeurs. Chaque auditeur relance le script lui-même sur la SHA qu'il audite, en lecture seule (`--tete`), sans s'en remettre à la sortie de Claude Code ;
+- mesure : durée, passages d'agents et jetons déclarés par les agents, relevés lot par lot, compte rendu à Nelson après une semaine.
+
+**Relais de session.** Le développement reprend dans une autre session de Claude Code jusqu'à la remise à zéro du compte habituel, vendredi 18-12-2026 à 4 h. À la reprise, #872 était ouverte et a été fusionnée (`d0930d9`). Le code et le cadrage de FE-2c-1b, en cours dans la session précédente, n'avaient pas été poussés : seuls ses choix MC-13 à MC-19 sont consignés ([réponses du 13-12-2026 à QB-1 et QF-4](#réponses-de-nelson-du-13-12-2026-qb-1-et-qf-4)), et le lot repart de ce cadrage.
+
 ## Fragments remplacés de la passation (12-12-2026)
 
 *Archivé le 12-12-2026.* Textes de `docs/ROADMAP-PASSATION.md` remplacés par la mise à jour qui suit la fusion de #821, copiés mot pour mot ; le texte en vigueur est celui de la passation. Les renvois « ci-dessus » et les mentions « prévu » s'entendent à la date de leur rédaction (11-12-2026).

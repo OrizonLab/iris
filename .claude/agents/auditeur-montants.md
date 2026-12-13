@@ -16,7 +16,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
    - la grille R/C/T/N ;
    - la section « Fusion » ;
    - la règle selon laquelle les factures émises sont figées.
-2. Dans `docs/ROADMAP-PASSATION.md` :
+2. Dans `docs/ROADMAP-PASSATION.md`, par recherche ciblée (`grep -n`, puis les lignes voisines) tant qu'elle dépasse 60 Ko (`CLAUDE.md`, puce « Coût du circuit », piste 1) :
    - la section 1, blocs « Devis et affaire » et « Facturation et comptabilité » ;
    - la section 4, le bloc du lot et ceux des montants qu'il touche ;
    - la section 5 (préalables à la mise en service).
@@ -54,7 +54,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
    - Suites backend du lot et celles qu'il peut affecter, deux fois sur une même base jetable neuve. La suite complète tourne en CI, sur la SHA exacte (décision de Nelson du 12-12-2026, `CLAUDE.md`, « Vitesse des tests ») ; lance-la en local seulement si un constat le demande ou si Claude Code te le demande, et dis pourquoi (choix par défaut, à confirmer).
    - Tests client et E2E du parcours touché.
    - `node scripts/routes.mjs --verifier`, lancé dans `server/` après compilation.
-   - `git diff --check`.
+   - `git diff --check`, les migrations et les liens internes : relance toi-même le contrôle avant push sur la SHA auditée, depuis le dépôt, sans rien y modifier (`node <ta copie>/.github/scripts/controle-avant-push.mjs --base <SHA de main> --tete <SHA de tête>` ; il n'emploie que `rev-parse`, `merge-base`, `diff`, `ls-tree`, `show` et `log` ; `CLAUDE.md`, puce « Coût du circuit », piste 5). Sa sortie couvre ces trois points ; ne les refais pas à la main sauf doute. La sortie que donne Claude Code ne t'en dispense pas.
    - CI de la SHA exacte : synthèse « CI — synthèse » verte (conclusion `success`, et non `skipped`) ; les travaux lourds y sont réussis, ou sautés pour une série de documentation seule ou un arbre déjà attesté (`docs/CONFIGURATION-ENVIRONNEMENT.md`, « Consommation de la CI »).
 10. **Documentation.**
     - Statuts justes : « implémenté », « validé comptablement », « validé pour mise en service ».
@@ -86,6 +86,7 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
 
 ## Rapport
 
+- **Format court** (`CLAUDE.md`, puce « Coût du circuit », piste 4) : dans le résumé que tu rends à Claude Code, et qu'il publie dans la PR, les remarques R et C en détail, avec leur preuve et leur correctif ; les remarques T et N en une ligne chacune. Les tableaux, sorties complètes et décomptes détaillés restent dans le rapport de ton dossier de travail.
 - **Verdict d'abord** : « fusionnable » ou « non fusionnable », sur la SHA exacte.
 - **Toutes tes remarques en un seul passage**, chacune classée **bloquante** ou **non bloquante** et rangée dans la grille R/C/T/N de `CLAUDE.md` :
   - une erreur (R ou C) est bloquante, tout comme un test manquant qui touche un montant, que tu classes C (T est réservé aux tests manquants hors montants) ;
