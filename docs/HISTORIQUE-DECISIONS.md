@@ -11544,7 +11544,7 @@ Numerotation apres restauration : ok pour toutes tes recommandations
 
 ### Lectures retenues par Claude Code, question par question (lecture retenue, à corriger par Nelson si besoin)
 
-Les sections de la réponse suivent celles du message de questions ; une ligne sans numéro de section, en tête, porte sur la section 1 (QF-1 à QF-4) ; les numéros Q1 à Q4 de la section « 2. » sont ceux de FE-2b, ceux de la « 4. » ceux de FE-1, ceux de la « 5. » ceux de K-1b. États : « déjà appliqué » (la réponse confirme le comportement livré, le choix par défaut devient une décision), « lot à faire » (le code doit changer ; statut **prévu**), « reste ouvert ». Les mentions « reposé à Nelson » du premier jet sont remplacées par la suite « Précisions du 13-12-2026 », plus bas.
+Les sections de la réponse suivent celles du message de questions ; une ligne sans numéro de section, en tête, porte sur la section 1 (QF-1 à QF-4) ; les numéros Q1 à Q4 de la section « 2. » sont ceux de FE-2b, ceux de la « 4. » ceux de FE-1, ceux de la « 5. » ceux de K-1b. États : « déjà appliqué » (la réponse confirme le comportement livré, le choix par défaut devient une décision), « lot à faire » (le code doit changer ; statut **prévu**), « reste ouvert ». Les mentions « reposé à Nelson » du premier jet (hors dépôt) sont remplacées par la suite « Précisions du 13-12-2026 », plus bas.
 
 #### Section 1 : FE-2c (en-tête de la facture)
 
@@ -11553,7 +11553,7 @@ Les sections de la réponse suivent celles du message de questions ; une ligne s
 | QF-1 | A | Imprimer sur le PDF l'indemnité forfaitaire pour frais de recouvrement (texte des mentions en vigueur, sauf sur la facture d'un client « Particulier ») et la référence du bon de commande, quand elle est saisie. | lot à faire (FE-2c-1b) ; RF-4 reste ouverte jusqu'à la relecture humaine des articles L441-9, L441-10, L441-16 et D441-5 C. com. |
 | QF-2 | A | La société renseigne toujours le site de l'intervention ou l'adresse du chantier ; procédure écrite de la société ; signal de FE-2d. Aucun champ « Lieu des travaux » saisi sur le brouillon. | le code de FE-2c-1 suit A, mais FE-2c-1 est la PR [#868](https://github.com/OrizonLab/iris/pull/868), **ouverte, en audit** : ce code n'est pas dans `main` ; le signal relève de FE-2d (prévu) ; RF-3 reste ouverte jusqu'à la procédure et au signal |
 | QF-3 | A | La catégorie d'opération déduite des lignes devient une proposition ; un choix B, S ou M est admis sur tout brouillon et gardé à l'émission. Remplace Q9 A et MC-2 sur ce point. | lot à faire (FE-2c-1b serveur, FE-2c-2 écrans) ; RF-1 levable après un nouvel avis de l'`expert-comptable` sur le code |
-| QF-4 | A | Refus, avant le numéro, de l'émission d'une facture d'intervention ou de chantier à un client « Particulier » sans date de la prestation. Le périmètre exact (origines, contrat de maintenance, facture hors affaire) est cadré dans FE-2c-1b, par l'option la plus restrictive en cas de doute. | lot à faire (FE-2c-1b) ; RF-2 b et V-7 levables après un nouvel avis |
+| QF-4 | A | Refus, avant le numéro, de l'émission d'une facture de travaux à un client « Particulier » sans date de la prestation. Le périmètre exact (origines, contrat de maintenance, facture hors affaire) est cadré dans FE-2c-1b : lecture retenue, à confirmer par Nelson, les factures d'intervention, de contrat de maintenance et de chantier, les trois origines de travaux dont le PDF d'un particulier imprime le lieu ; la facture hors affaire et la facture d'échéance n'y sont pas soumises. | lot à faire (FE-2c-1b) ; RF-2 b et V-7 levables après un nouvel avis |
 
 #### Section 2 : FE-2b (lignes : unité et TVA à 0 %)
 
@@ -11583,7 +11583,7 @@ Réponse : « je valide tous les A ».
 | Q2 | A | Champ « régime de TVA » de la société, liste fermée de quatre valeurs, sans valeur par défaut. Les valeurs sont à confirmer par le cabinet (Q-10). | lot à faire |
 | Q3 | A | Garde-fou à la lettre, plus un refus à l'émission quand le préfixe diffère de celui des pièces déjà numérotées dans l'année de la facture. Sous-question : une pièce compte pour l'année de son numéro (A, déjà livrée, appliquée sans réponse). | lot à faire ; l'extension aux avoirs, non tranchée par la réponse, est **répondue le 13-12-2026** (« Précisions », point 2 : « A ») : A étendu aux avoirs, lot FE-2d |
 | Q4 | A | Contrôles en plus : IBAN avec sa clé, BIC, TVA française dont les 9 derniers chiffres sont le SIREN, pas de numéro de TVA pour un particulier. | lot à faire |
-| Q5 | (pas de réponse) | En pratique réglée par FE-2a-1 (code pays de la société dans FE-2). | sans objet |
+| Q5 | (pas de réponse) | En pratique réglée par FE-2a-1 (code pays de la société dans FE-2). | à confirmer par Nelson (aucune réponse ; la question disait « à confirmer ») |
 
 #### Section 5 : K-1b (contrats récurrents) et suites des avis
 
@@ -11600,11 +11600,11 @@ Réponse : « je valide tous les A ».
 | RC-3 | « on garde » | Option B : le libellé « Remise pour paiement d'avance » est gardé. | déjà appliqué |
 | RC-6 | A | Quantité entière seulement sur une ligne à prix mensuel. | lot à faire |
 | RC-10 | a | « · Échéance : <date> » retirée du PDF d'un avoir ; la date reste en base. | lot à faire (lot PDF) |
-| RC-11 | « les calculer comme différence des montants figés » | Si les totaux d'un avoir (HT et TVA restant dus après réduction) sont imprimés (AVO-1), ils sont calculés comme la différence des montants figés : facture moins avoirs émis, avoir courant compris. | lot à faire avec AVO-1 (montants : `auditeur-montants`, avis de l'`expert-comptable`, validation comptable de Nelson) |
+| RC-11 | « les calculer comme difference des mintant figés » | Si les totaux d'un avoir (HT et TVA restant dus après réduction) sont imprimés (AVO-1), ils sont calculés comme la différence des montants figés : facture moins avoirs émis, avoir courant compris. | lot à faire avec AVO-1 (montants : `auditeur-montants`, avis de l'`expert-comptable`, qui vaut validation comptable s'il est favorable sans réserve : QC1 A du 06-12-2026) |
 | QN-1 | A | Borne à l'API : la période facturée contient celle de chaque ligne et reste dans l'échéancier ; la date de la prestation reste dans la période ; refus sinon. | lot à faire |
 | QN-2 | option 1 | Colonne « PU HT net » sur une ligne remisée. | lot à faire (lot PDF) |
 | QN-3 | « recommandée » | Aide affichée près du réglage de l'option pour les débits. Elle ne dit que sa source : l'option prend effet le premier jour du mois qui suit son exercice (BOI-TVA-BASE-20-50-10 § 50). | lot à faire |
-| QN-4 | « avertissement paramétrable » | Option A : avertissement non bloquant quand l'échéance de paiement dépasse un seuil paramétré par la société. **Valeur par défaut du seuil : non donnée dans le premier message** ; **répondue le 13-12-2026** (« Précisions », point 3 : « A ») : seuil vide à l'installation, aucun avertissement tant que la société ne l'a pas réglé. L'article L441-10 reste à relire par une personne. | lot à faire |
+| QN-4 | « avertissement parametrable » | Option A : avertissement non bloquant quand l'échéance de paiement dépasse un seuil paramétré par la société. **Valeur par défaut du seuil : non donnée dans le premier message** ; **répondue le 13-12-2026** (« Précisions », point 3 : « A ») : seuil vide à l'installation, aucun avertissement tant que la société ne l'a pas réglé. L'article L441-10 reste à relire par une personne. | lot à faire |
 | QN-5 | « abandonn avec trace au journal » | Option A : un brouillon d'échéance non numéroté peut être abandonné, avec une trace au journal. | lot à faire |
 | RC-17 | « 30jours par defaut mais reste parametrable » | Réglage « délai de paiement par défaut » ; **valeur par défaut décidée par Nelson : 30 jours** (règle permanente 1 : valeur décidée par Nelson) ; modifiable par la société ; journalisé. L'échéance d'une nouvelle facture est préremplie à la date de la facture plus ce délai. | lot à faire |
 
@@ -11614,13 +11614,13 @@ Réponse : « je valide tous les A ».
 |---|---|---|---|
 | E1 à E3 | ok | E1 A (vide à l'installation), E2 A (dates complètes), E3 A (lot mené maintenant, hors pilote). | déjà appliqué (#846) ; ces choix deviennent des décisions |
 | E4 | « 31-12 pour la societe pilote mais reste parametrable » | La société pilote clôt son exercice le 31-12. Le paramètre reste saisi par le super administrateur à l'installation (E1 A) ; aucune valeur par défaut n'est ajoutée au code. | fait de la société consigné ; aucun code |
-| E5 | A | État des périodes à cheval sur la clôture (export CSV, données sans calcul), à livrer avant la première clôture concernée. V-2 n'est plus une condition de mise en service en elle-même ; l'état doit exister avant la première clôture concernée. | lot à faire |
-| E6 | ok | Les six recommandations sont confirmées : archive du catalogue à la clôture de l'exercice, conservation du journal dix ans depuis la clôture de l'exercice de l'entrée, numérotation, références et statistiques sur l'année civile, export découpé par exercice avec le lot de l'export comptable. | (1) archive à la clôture de l'exercice : lot à faire (**prévu**), débloqué ; (2) conservation du journal, option (c) de l'avis (dix ans depuis la clôture de l'exercice de l'entrée, aucune suppression tant que l'exercice n'est pas connu) : **lot à faire, prévu**, en parallèle des lots des factures (aujourd'hui : dix ans depuis l'entrée, #811, aucune entrée supprimable avant 2036) ; (3) à (5) année civile : inchangés, déjà appliqués ; (6) export découpé par exercice : avec le lot de l'export comptable, prévu. *Correction de Claude Code : « le reste est déjà appliqué ou prévu » était inexact pour (2).* |
+| E5 | A | Si la clôture n'est pas au 31-12 (le paramètre reste modifiable), l'état des périodes à cheval sur la clôture (export CSV, données sans calcul) devient un lot à livrer avant la première clôture d'un exercice tenu dans Iris qui coupe une période facturée, et non avant la mise en service. Au 31-12 (société pilote, E4), V-2 se lève par un court avis de l'`expert-comptable` (message E4 : « V-2 devient sans objet après un court avis de l'expert ») ; d'ici là, elle reste ouverte avant la mise en service. | lot à faire (pour une clôture autre que le 31-12) |
+| E6 | ok | Les six recommandations sont confirmées : archive du catalogue à la clôture de l'exercice, conservation du journal dix ans depuis la clôture de l'exercice de l'entrée, numérotation, références et statistiques sur l'année civile, export découpé par exercice avec le lot de l'export comptable. | (1) archive à la clôture de l'exercice : lot à faire (**prévu**), débloqué ; (2) conservation du journal, option (c) de l'avis (dix ans depuis la clôture de l'exercice de l'entrée, aucune suppression tant que l'exercice n'est pas connu) : **lot à faire, prévu**, en parallèle des lots des factures (aujourd'hui : dix ans depuis l'entrée, #811, aucune entrée supprimable avant 2036) ; (3) à (5) année civile : inchangés, déjà appliqués ; (6) export découpé par exercice : avec le lot de l'export comptable, prévu. *Correction de Claude Code : « le reste est déjà appliqué ou prévu » (premier jet, hors dépôt) était inexact pour (2).* |
 
 #### Section 7 : actions de Nelson
 
 - « Ok » : la relecture humaine des articles L441-9, L441-10, L441-16 et D441-5 du Code de commerce revient à Nelson. Elle n'est pas faite ; AV-1 et RF-4 restent ouvertes jusqu'à ce qu'il en donne le résultat.
-- « Validation : Ok » : il prend acte que la validation comptable des montants avec le cabinet et la décision de mise en production lui reviennent. Rien n'est validé par cette réponse.
+- « Validation : Ok » : le message (section 7) disait que la validation des montants avec le cabinet et la décision de mise en production « restent à toi seul ». Pour la validation des montants, c'était inexact : depuis la réponse de Nelson du 06-12-2026 à QC1 (« Reponse pour QC1 : A, oui il elle m'en dispense »), un avis favorable de l'`expert-comptable`, qui tient le rôle du cabinet, vaut validation comptable ([CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026)). Lecture retenue, à corriger par Nelson si besoin : « Ok » ne revient pas sur QC1 ; la décision de mise en production reste à Nelson ; l'inexactitude du message est à lui signaler. Rien n'est validé par cette réponse.
 - « Microsoft 365: ok » : il ajoutera les permissions Graph `Mail.Send` et `User.Read`. Elles ne sont pas encore constatées comme ajoutées.
 - Facturation électronique, mot pour mot : « il faut plusieur choix de plateforme a parametrer, celle qui sera choisi et parametrer sera celke valider par le cabinet comptable ». Lecture retenue :
   - Iris prévoit plusieurs plateformes agréées au choix, par un paramètre ;
@@ -11637,7 +11637,7 @@ Réponse : « je valide tous les A ».
   - état : reste ouvert jusqu'au cadrage, avec un principe décidé.
 - **Acompte** (« ok ») : même lecture.
   - Pour l'acompte constaté et le reste dû, et pour l'acompte constaté au-delà du devis, aucune recommandation n'était écrite. Claude Code les rédigera au cadrage du lot qui les traite, et les présentera à Nelson avant le code (montants).
-  - Les lectures déjà appliquées sont confirmées : case « acompte exigé » `null` refusée (#592) ; encaissement d'un chantier en `true` ou `false` strict (#598).
+  - Les lectures de #592 (case « acompte exigé » `null` refusée) et de #598 (encaissement d'un chantier en `true` ou `false` strict) ne sont pas visées par la ligne du message (« Acompte constaté et reste dû ; acompte constaté au-delà du devis. ») : elles restent des lectures retenues, à confirmer par Nelson.
 - **Augmentation automatique**, mot pour mot : « pour les abonnement et non les financement , un pourcentage a parametrer sera dans les parametre. Si 0 pas d'augmentation automatique ».
   - Lecture retenue : un paramètre général « pourcentage d'augmentation automatique des abonnements », appliqué aux abonnements et non aux financements ; aucun indice de révision.
   - Valeur à l'installation : 0 %, c'est-à-dire aucune augmentation. C'est la lecture de « Si 0 pas d'augmentation automatique », qui n'invente aucune valeur.
@@ -11658,7 +11658,7 @@ Réponse : « je valide tous les A ».
     - un essai de restauration sur une base isolée n'en exige pas ;
     - `SequenceIntervention` et `SequenceAffaire` ne sont pas couvertes ;
     - état : à documenter (guide), sans code.
-  - **TVA recalculée en base et TTC de ligne** : on garde le choix par défaut, qui ne compare ni l'un ni l'autre. On le revoit avec FE-2d et le cabinet (tolérance de BR-CO-17). État : confirmé.
+  - **TVA recalculée en base et TTC de ligne** : on garde le choix par défaut, qui ne compare ni l'un ni l'autre. On le revoit avec FE-2d et le cabinet (tolérance de BR-CO-17). État : confirmé pour la TVA recalculée, seule nommée par la recommandation retenue (« la TVA recalculée reste non comparée jusqu'à FE-2d », « Précisions du 13-12-2026 », plus bas). Pour le TTC de ligne, qui touche un montant, c'est une lecture de Claude Code, à confirmer par Nelson ; le code ne change pas.
   - **Règle de clôture d'une intervention** :
     - elle reste dans le code, comme preuve de l'intervention (un compte rendu toujours exigé), avec ses quatre motifs ;
     - une liste de motifs paramétrable pourra venir avec le lot du paramétrage qui la classe (`PARAMETRAGE-CIBLE.md`) ;
@@ -11681,9 +11681,9 @@ Réponse : « je valide tous les A ».
 - **AVO-1** : RC-11 est décidée ; le lot est à faire.
 - **AVO-2** : levée par l'avis de l'`expert-comptable` sur #868 (13-12-2026), **après la fusion de #868** (ouverte, en audit à la date de cette section).
 - **AV-1** et **RF-4** : la relecture humaine des articles L441-9, L441-10, L441-16 et D441-5 du Code de commerce revient à Nelson (« Ok ») ; elle n'est pas faite, ces points restent ouverts jusqu'à ce qu'il en donne le résultat. (RF-1 à RF-4 et V-7 sont des points de l'avis sur le cadrage de FE-2c, porté par #868 : absents de `main`.)
-- **V-2** : E4 donne 31-12 pour la société pilote ; E5 A est décidée. V-2 se lève par l'état des périodes à cheval, livré avant la première clôture concernée.
+- **V-2** : E4 donne 31-12 pour la société pilote : V-2 se lève pour elle par un court avis de l'`expert-comptable` constatant qu'elle est sans objet pour les factures à échoir (voie (2) de la section 5 de la passation) ; elle reste ouverte avant la mise en service jusqu'à cet avis. E5 A est décidée : pour une clôture autre que le 31-12, l'état des périodes à cheval est livré avant la première clôture concernée, et non avant la mise en service.
 - **R-1** et **AV-2** : inchangées.
-- La validation comptable par le cabinet et la décision de mise en production restent à Nelson ; rien n'est validé par cette réponse.
+- La validation comptable est rendue par l'`expert-comptable` (QC1 A du 06-12-2026 ; section 7 ci-dessus) et la décision de mise en production reste à Nelson ; rien n'est validé par cette réponse.
 
 ### Ordre des lots proposé par Claude Code (à confirmer par Nelson ; tous **prévus**)
 
@@ -11695,7 +11695,7 @@ Réponse : « je valide tous les A ».
 4. Lot « PDF des factures et des avoirs » : FE-2b Q3 A, RC-10 a, QN-2 option 1, AVO-1 avec RC-11 (montants).
 5. Lot « contrats récurrents, suites » : K-1b Q2 a', Q3 A (montants), Q5 C, FE-2b Q4 A, RC-6 A, QN-1 A, QN-3, QN-5 A.
 6. Lot « paramètres de facturation » : RC-17 (30 jours), QN-4 (seuil d'avertissement).
-7. Exercice : état des périodes à cheval (E5 A).
+7. Exercice : état des périodes à cheval (E5 A), pour une clôture autre que le 31-12.
 8. Lots indépendants, menés en parallèle quand le domaine le permet :
    - archive datée du catalogue ;
    - conservation du journal depuis la clôture de l'exercice de l'entrée (E6 (2), option (c) ; aujourd'hui dix ans depuis l'entrée, #811 ; domaine de l'administration et du journal, en parallèle des lots des factures) ;
