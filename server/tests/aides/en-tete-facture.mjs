@@ -5,7 +5,8 @@
 // d'une intervention par ses heures puis son planning, d'un chantier terminé seulement, libellé « Référence du bon de
 // commande » ; messages exacts transmis avec le code). Ce fichier n'est pas un fichier de tests (pas de suffixe
 // « .test.mjs ») : le lanceur (run.mjs) ne l'exécute pas. Il sert aux fichiers du lot (en-tete-facture,
-// mentions-legales-indemnite, montants-fe2c-invariance), chacun sur sa propre base jetable, ouverte par le banc de K-1b-1
+// mentions-legales-indemnite, montants-fe2c-invariance ; depuis FE-2c-1b, date-prestation-particulier et
+// impression-reference-indemnite), chacun sur sa propre base jetable, ouverte par le banc de K-1b-1
 // (aides/facture-echeance.mjs) : comptes de chaque type, société complète (fuseau de Paris), paramétrage comptable, mentions
 // légales publiées, client professionnel complet.
 //
@@ -27,7 +28,8 @@ export const CHAMPS_EN_TETE = ['periodeDebut', 'periodeFin', 'datePrestation', .
 export const LIEU_NUL = Object.fromEntries(COLONNES_LIEU.map((c) => [c, null]));
 export const EN_TETE_NUL = Object.fromEntries(CHAMPS_EN_TETE.map((c) => [c, null]));
 
-// Libellés de la catégorie (BT-23), au journal et dans le refus d'un choix sur des natures homogènes.
+// Libellés de la catégorie (BT-23), au journal. Depuis FE-2c-1b (« Qf-3:A »), aucun refus ne les cite : le choix se pose sur
+// tout brouillon.
 export const LIBELLES_CATEGORIE = { B: 'Livraison de biens', S: 'Prestation de services', M: 'Livraison de biens et prestation de services' };
 
 // Messages exacts (apostrophe typographique), transmis avec le code le 13-12-2026, ou du code existant.
@@ -53,7 +55,9 @@ export const MESSAGES = {
   referenceLongueur: 'La référence du bon de commande compte au plus 100 caractères.',
   referenceControle: 'La référence du bon de commande ne doit pas contenir de caractère de contrôle.',
   categorieValeur: 'La catégorie d’opération est B (livraison de biens), S (prestation de services) ou M (les deux).',
-  categorieDeduite: (code) => `La catégorie d’opération se déduit des lignes : « ${LIBELLES_CATEGORIE[code]} ». Elle ne se choisit que pour un brouillon qui mêle des articles et des prestations.`,
+  // Émission (FE-2c-1b ; « Qf-4: A », « QF-4: ok » et « QB-1: B » de Nelson du 13-12-2026 ; message de MC-21, choix par défaut,
+  // à confirmer, cadrage FE-2c-1b v2, périmètre 3).
+  datePrestationParticulier: 'La facture d’un client particulier doit porter la date de la prestation : renseignez-la sur le brouillon avant de l’émettre.',
   // Mentions légales (§ 2.5 ; Q10 A).
   mentionsObligatoires: 'Les mentions, les CGV, les pénalités, les conditions d’escompte et l’indemnité forfaitaire sont obligatoires.',
 };
@@ -80,6 +84,16 @@ export const detail = (...lesParties) => lesParties.join(' ; ');
 export const LIEU_DES_TRAVAUX = 'Lieu des travaux';
 export const ligneLieu = (morceaux) => `${LIEU_DES_TRAVAUX} : ${morceaux.filter(Boolean).join(', ')}`;
 export const ligneLieuSite = (site, libellePays = null) => ligneLieu([site.adresse, site.complementAdresse, `${site.codePostal} ${site.ville}`, libellePays]);
+
+// FE-2c-1b (« QF-1: A » de Nelson du 13-12-2026 ; cadrage FE-2c-1b v2, périmètre 2) : ligne de la référence du bon de commande
+// (libellé de la norme, MC-11) et ligne de l'indemnité forfaitaire (libellé de l'écran des mentions, MC-20), choix d'affichage
+// par défaut, à confirmer.
+export const ligneReference = (reference) => `Référence du bon de commande : ${reference}`;
+export const LIBELLE_INDEMNITE = 'Indemnité forfaitaire pour frais de recouvrement';
+export const ligneIndemnite = (texte) => `${LIBELLE_INDEMNITE} : ${texte}`;
+// Origines dont la facture d'un particulier exige la date de la prestation (MC-18 confirmée par « QF-4: ok », étendue par
+// « QB-1: B ») ; la facture d'échéance d'un contrat récurrent n'en est pas (règles K-1b).
+export const ORIGINES_DATE_EXIGEE = ['HORS_AFFAIRE', 'INTERVENTION', 'CONTRAT', 'CHANTIER'];
 
 // Mentions légales : les cinq textes d'une version nouvelle (Q10 A).
 export const TEXTES_MENTIONS = ['mentions', 'cgv', 'penalites', 'escompte', 'indemniteForfaitaire'];

@@ -294,6 +294,13 @@ if (!TEST_DATABASE_URL) {
       lignes: [{ designation: 'TEST FE-1c maintenance', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }],
     }, sa()), 201);
     const emettre = (id) => appeler('post', `/api/factures/${id}/emettre`, {}, sa());
+    // Brouillon d'un particulier, sa date de la prestation posée par PATCH …/brouillon : depuis FE-2c-1b (« Qf-4: A », « QB-1: B »
+    // de Nelson du 13-12-2026), la facture hors affaire d'un particulier ne s'émet qu'avec elle.
+    const brouillonDate = async (clientId) => {
+      const facture = await brouillon(clientId);
+      await ok(appeler('patch', `/api/factures/${facture.id}/brouillon`, { datePrestation: '15-03-2025' }, sa()));
+      return facture;
+    };
     const devisEnvoye = async (clientId) => {
       const devis = await ok(appeler('post', '/api/devis', { clientId, objet: `TEST FE-1c devis ${suffixe()}`, lignes: [{ designation: 'TEST FE-1c pose', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] }, sa()), 201);
       await ok(appeler('put', `/api/devis/${devis.id}/statut`, { statut: 'ENVOYE' }, sa()));
@@ -1080,7 +1087,8 @@ if (!TEST_DATABASE_URL) {
     // Critère 3 : « Une facture d'un client sans SIREN, hors « Particulier », reste refusée à l'émission tant que Q1 n'a pas de
     // réponse » ; Q1 = C, « même règle à la signature d'un devis » ; contrat : « Libellé du SIREN manquant : SIREN (ou type
     // « Particulier ») ». Écarte la réponse A ou B de Q1 livrée sans décision (B2B UE, B2B hors UE ou Association facturés sans
-    // SIREN), un particulier refusé, un refus qui écrirait (numéro consommé, identité de la société figée, signature).
+    // SIREN), un particulier refusé, un refus qui écrirait (numéro consommé, identité de la société figée, signature). Le
+    // particulier reçoit sa date de la prestation avant l'émission (FE-2c-1b).
     test('Q1 = C : sans SIREN, l’émission d’une facture et la signature d’un devis sont refusées pour chacun des cinq types professionnels, sans rien écrire, et acceptées pour un particulier', async () => {
       for (const typeClient of TYPES_PROFESSIONNELS) {
         const client = await insererClient({ typeClient, raisonSociale: `TEST FE-1c ${typeClient} sans SIREN ${suffixe()}` });
@@ -1097,7 +1105,7 @@ if (!TEST_DATABASE_URL) {
       }
       const particulier = await insererClient({ typeClient: 'PARTICULIER', raisonSociale: `TEST FE-1c particulier facturé ${suffixe()}` });
       await insererSite(particulier.id);
-      const emise = await ok(emettre((await brouillon(particulier.id)).id));
+      const emise = await ok(emettre((await brouillonDate(particulier.id)).id));
       assert.equal(emise.statut, 'EMISE');
       assert.equal(emise.clientRaisonSociale, particulier.raisonSociale);
       assert.equal((await signer((await devisEnvoye(particulier.id)).id)).status, 201);
@@ -1107,12 +1115,12 @@ if (!TEST_DATABASE_URL) {
     // un particulier n'a besoin que de son nom complet et de son adresse. Écarte un contrôle ajouté à l'émission ou à la
     // signature : un particulier qui porte une TVA traité en professionnel (SIREN exigé, qu'un particulier ne peut pas avoir),
     // ou la lecture « pas de TVA pour un particulier » (Q4 (4)) appliquée à l'émission plutôt qu'à la fiche. Audit des montants
-    // de #799, mutant MA8.
+    // de #799, mutant MA8. Date de la prestation posée avant l'émission (FE-2c-1b).
     test('Q4 sans réponse : un particulier qui porte une TVA intracommunautaire émet sa facture et signe son devis comme tout particulier, sans SIREN, adresse copiée', async () => {
       const particulier = await ok(creer({ raisonSociale: `TEST FE-1c particulier avec TVA facturé ${suffixe()}`, typeClient: 'PARTICULIER', tvaIntra: 'BE0123456789' }), 201);
       await ok(creerSite(particulier.id, SITE), 201);
       const adresse = '8 rue du Client\nBâtiment C\n75008 Paris';
-      const emise = await ok(emettre((await brouillon(particulier.id)).id));
+      const emise = await ok(emettre((await brouillonDate(particulier.id)).id));
       assert.deepEqual([emise.statut, emise.clientRaisonSociale, emise.clientAdresse], ['EMISE', particulier.raisonSociale, adresse]);
       const devis = await devisEnvoye(particulier.id);
       assert.equal((await signer(devis.id)).status, 201);

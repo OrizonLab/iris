@@ -7,7 +7,10 @@ import { libellePays } from '../clients/pays';
 // 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026, « favorable sous réserves », sur le
 // cadrage). Préremplissage de la période et de la date de la prestation à la création du brouillon, catégorie d'opération
 // (BT-23), référence du bon de commande (BT-13) et lieu d'exécution (BG-15) copiés à l'émission, ligne « Lieu des travaux » du
-// PDF. Aucun montant n'est lu ni changé ; aucun refus d'émission (Q1 A : FE-2d signalera les manques).
+// PDF. Aucun montant n'est lu ni changé. FE-2c-1b (réponses de Nelson du 13-12-2026, « Qf-3:A », « QF-1: A », « Qf-4: A »,
+// « QF-4: ok » et « QB-1: B ») : catégorie choisie sur tout brouillon, ligne de la référence du bon de commande et de
+// l'indemnité forfaitaire au PDF (./pdf.ts), refus d'émettre la facture d'un particulier sans date de la prestation ; les
+// autres manques ne refusent rien (Q1 A : FE-2d les signalera).
 
 type Tx = Prisma.TransactionClient;
 const enDate = (jour: string) => new Date(`${jour}T00:00:00.000Z`);
@@ -67,14 +70,14 @@ export async function datesPreremplies(
   return AUCUNE_DATE;
 }
 
-// --- Catégorie d'opération (BT-23 ; Q9 A : « par la nature des lignes. Quand une facture mêle les deux, la catégorie se
-// choisit sur le brouillon, sans valeur par défaut. ») ---
-// Correspondance de la fiche, à valider par le cabinet (Q-05) : toutes les lignes PRESTATION → S, toutes ARTICLE → B. Sur
-// un brouillon, la colonne ne porte que le choix d'une facture aux natures mêlées (PATCH …/brouillon refuse un choix sur des
-// natures homogènes, MC-2) ; à l'émission, natures homogènes → la valeur déduite (qui écrase une valeur posée en SQL),
-// natures mêlées → le choix, ou rien (Q1 A ; FE-2d le signalera). Réserve RF-1 de l'avis (« non conforme » : des pièces
-// posées ou un équipement loué sont des prestations de services) : question QF-3 posée à Nelson le 13-12-2026 ; sans
-// réponse, Q9 A telle qu'elle est décidée.
+// --- Catégorie d'opération (BT-23) ---
+// Réponse de Nelson du 13-12-2026, « Qf-3:A » ; option A du message de questions : « la déduction devient une simple
+// proposition, et l'on peut choisir B, S ou M sur tout brouillon » (remplace Q9 A et MC-2 sur ce point ; réserve RF-1 de
+// l'avis : des pièces posées ou un équipement loué sont des prestations de services). Proposition, d'après la
+// correspondance de la fiche, à valider par le cabinet (Q-05) : toutes les lignes PRESTATION → S, toutes ARTICLE → B. Sur un
+// brouillon, la colonne porte le choix, admis sur tout brouillon (PATCH …/brouillon) ; la proposition n'est ni stockée ni
+// renvoyée (MC-13, choix par défaut, à confirmer). À l'émission : le choix s'il existe, sinon la proposition, sinon rien pour
+// des natures mêlées sans choix (Q1 A ; FE-2d le signalera). La catégorie ne pèse sur aucun montant ni aucune écriture.
 export const CATEGORIES_OPERATION = ['B', 'S', 'M'] as const;
 export type CategorieOperation = typeof CATEGORIES_OPERATION[number];
 export const LIBELLES_CATEGORIE: Record<CategorieOperation, string> = {
@@ -88,13 +91,9 @@ export function categorieDeduite(natures: string[]): 'B' | 'S' | null {
   if (natures.every((nature) => nature === 'ARTICLE')) return 'B';
   return null;
 }
-export const naturesMelees = (natures: string[]) => natures.length > 0 && categorieDeduite(natures) === null;
 export function categorieALEmission(natures: string[], choix: string | null): string | null {
-  return categorieDeduite(natures) ?? (naturesMelees(natures) ? choix : null);
+  return choix ?? categorieDeduite(natures);
 }
-export const REFUS_CATEGORIE_DEDUITE = (deduite: 'B' | 'S') =>
-  `La catégorie d’opération se déduit des lignes : « ${LIBELLES_CATEGORIE[deduite]} ». Elle ne se choisit que pour un brouillon qui mêle des articles et des prestations.`;
-export const REFUS_CATEGORIE_SANS_LIGNE = 'La catégorie d’opération se déduit des lignes : ajoutez d’abord les lignes du brouillon.';
 
 // --- Saisie du brouillon : référence du bon de commande et catégorie ---
 // Référence (BT-13) : texte rogné, 1 à 100 caractères (borne technique et non valeur de la norme, MC-3 ; l'avis, EC-7, la
@@ -186,4 +185,43 @@ export function lieuDesTravauxImprime(piece: PieceLieu): string[] {
     lieu = piece.lieuExecutionTexte.split(/\s*\r?\n\s*/).filter(Boolean).join(', ');
   }
   return lieu ? [`Lieu des travaux : ${lieu}`] : [];
+}
+
+// --- Date de la prestation d'une facture d'un particulier (réponses de Nelson du 13-12-2026) ---
+// « Qf-4: A » (option A : « refuser l'émission sans date de la prestation »), « QF-4: ok » sur trois lectures (une période
+// seule ne remplace pas la date, MC-16 ; le refus vise les factures d'intervention, de contrat de maintenance et de chantier,
+// MC-18 ; il s'applique sans réglage à activer, par exception à Q1 A du 06-12-2026) et « QB-1: B » (option B : « le refus
+// s'étend à toute facture hors affaire d'un particulier »). Règle fiscale gardée dans le code (règle permanente 1) : la date
+// des travaux est une mention obligatoire de la note d'un particulier. Le type du client est celui que l'émission copie,
+// lu sous verrou par exigerIdentiteClient. La facture d'échéance d'un contrat récurrent n'est pas visée : sa date est déjà
+// exigée sur son brouillon (K-1b). Un avoir naît émis et recopie la date de sa facture : aucun refus. Place et message
+// (MC-21, choix par défaut, à confirmer) : juste après exigerIdentiteClient, avant les écritures et le numéro ; une erreur
+// annule la transaction, aucun numéro n'est consommé et le brouillon reste tel quel. Jusqu'à FE-2c-2, l'écran ne saisit pas
+// la date : elle se pose par PATCH …/brouillon (MC-19, choix par défaut, à confirmer). Le contrôle avant le numéro de FE-2d
+// reprendra ce refus sans le dupliquer.
+export const ORIGINES_DATE_PRESTATION_EXIGEE = ['INTERVENTION', 'CONTRAT', 'CHANTIER', 'HORS_AFFAIRE'];
+export const REFUS_DATE_PRESTATION_PARTICULIER = 'La facture d’un client particulier doit porter la date de la prestation : renseignez-la sur le brouillon avant de l’émettre.';
+export class DatePrestationManquanteError extends Error {
+  constructor() { super(REFUS_DATE_PRESTATION_PARTICULIER); this.name = 'DatePrestationManquanteError'; }
+}
+export function exigerDatePrestation(facture: { origine: string; datePrestation: Date | null }, typeClient: string | null): void {
+  if (typeClient === TYPE_CLIENT_PARTICULIER && ORIGINES_DATE_PRESTATION_EXIGEE.includes(facture.origine) && !facture.datePrestation) {
+    throw new DatePrestationManquanteError();
+  }
+}
+
+// --- Référence du bon de commande et indemnité forfaitaire au PDF (« QF-1: A » ; option A : « les deux, quand elles sont
+// remplies ; l'indemnité, sauf sur la facture d'un particulier ») ---
+// Référence : pour tout client, « Référence du bon de commande : … » (libellé de la norme, MC-11), en tête du groupe
+// « période, date de la prestation, lieu des travaux » (MC-15) ; un avoir la recopie et l'imprime aussi (choix d'affichage
+// par défaut, à confirmer). Indemnité : le texte figé de la version des mentions légales de la pièce, tel quel, sauf pour un
+// particulier (copie clientTypeClient) ; une copie nulle, d'une pièce émise avant FE-2a-2, vaut professionnel (MC-17) ; un
+// avoir l'imprime comme une facture (MC-14) ; dans le bloc des mentions, en dernier, sous le libellé de l'écran des mentions
+// (MC-20). Choix par défaut, à confirmer.
+export function referenceAchatImprimee(piece: { referenceAchat?: string | null }): string[] {
+  return piece.referenceAchat ? [`Référence du bon de commande : ${piece.referenceAchat}`] : [];
+}
+export function indemniteImprimee(piece: { clientTypeClient?: string | null }, indemniteForfaitaire: string | null | undefined): string | null {
+  if (piece.clientTypeClient === TYPE_CLIENT_PARTICULIER || !indemniteForfaitaire) return null;
+  return `Indemnité forfaitaire pour frais de recouvrement : ${indemniteForfaitaire}`;
 }

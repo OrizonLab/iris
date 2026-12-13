@@ -11,7 +11,8 @@ import { journaliserAdministration } from '../../commun/journal-administration';
 // - Q10 A de Nelson du 06-12-2026 : un texte d'indemnité forfaitaire pour frais de recouvrement ; dès FE-2, toute version
 //   nouvelle exige les mentions, les CGV, les pénalités, les conditions d'escompte (K-1b Q8 A) et l'indemnité forfaitaire,
 //   rognés et non vides. Aucun texte par défaut : la société écrit les siens (Q-23 du cabinet). Les versions existantes ne
-//   changent pas. L'impression de l'indemnité attend la réponse de Nelson à QF-1 (sans réponse : rien au PDF, Q12 A).
+//   changent pas. Depuis FE-2c-1b (« QF-1: A ») : l'indemnité figée avec la version est imprimée sur les factures et les
+//   avoirs, sauf ceux d'un client particulier (./enTete.ts, ./pdf.ts).
 // - Journal des paramètres et des droits (choix 4.6 du cadrage FE-2 v2 et MC-8, choix par défaut, à confirmer ; passation,
 //   « L'auteur de la création et de la publication des mentions légales […] sont journalisés. À appliquer. ») : domaine
 //   REGLAGES, type PARAMETRES (gardé dix ans, NC-2), cible « Mentions légales, version N », dans la même transaction :

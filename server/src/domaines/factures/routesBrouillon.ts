@@ -10,7 +10,7 @@ import { type DatesBrouillonEcheance, REFUS_PERIODE_INVERSEE, controlerDatesBrou
 import { FactureRattachementRefuse, factureInclude } from './metier';
 import { pieceVisible } from './droits';
 import {
-  type CategorieOperation, LIBELLES_CATEGORIE, REFUS_CATEGORIE_DEDUITE, REFUS_CATEGORIE_SANS_LIGNE, categorieDeduite, lireCategorie, lireReferenceAchat,
+  type CategorieOperation, LIBELLES_CATEGORIE, lireCategorie, lireReferenceAchat,
 } from './enTete';
 
 // En-tête du brouillon d'une facture (PATCH /api/factures/:id/brouillon ; K-1b-1 pour la facture d'échéance, ouverte à toute
@@ -19,8 +19,8 @@ import {
 // dans le périmètre du lecteur (pieceVisible, 404 sinon), brouillon seulement (409), sous le verrou de la facture, que
 // l'émission prend aussi. Les montants, les lignes, l'origine et le client ne s'y modifient pas.
 // - Toute origine : période couverte (les deux bornes), date de la prestation, référence du bon de commande (BT-13) et
-//   catégorie d'opération (BT-23, seulement pour des natures de lignes mêlées, Q9 A et MC-2 ; 409 sinon). `null` efface la
-//   référence et la catégorie ; hors échéance, il efface aussi une date. Les dates se jugent sur l'état obtenu.
+//   catégorie d'opération (BT-23, B, S ou M sur tout brouillon, facture d'échéance comprise : « Qf-3:A » du 13-12-2026,
+//   FE-2c-1b, qui remplace Q9 A et MC-2 sur ce point). `null` efface la référence et la catégorie ; hors échéance, il efface aussi une date. Les dates se jugent sur l'état obtenu.
 // - Brouillon d'échéance : date de la facture et échéance de paiement en plus, toutes les dates obligatoires, contrôles,
 //   avertissements et action du journal de K-1b inchangés (MODIFICATION_BROUILLON_ECHEANCE).
 // - Autre origine : date de la facture et échéance refusées (400 ; #352 reste ouverte), bornes de la période par paire, date
@@ -85,10 +85,7 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
         const facture = await tx.facture.findFirst({
           where: pieceVisible(paramId(req), req.user?.role),
-          include: {
-            echeancesFacturees: { select: { periodeDebut: true, periodeFin: true, dateFacturationPrevue: true, fin: true } },
-            lignes: { select: { nature: true } },
-          },
+          include: { echeancesFacturees: { select: { periodeDebut: true, periodeFin: true, dateFacturationPrevue: true, fin: true } } },
         });
         if (!facture) return refuser(404, 'Facture introuvable.');
         if (facture.statut !== 'BROUILLON') return refuser(409, 'Seul un brouillon se modifie.');
@@ -96,13 +93,6 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
         if (echeance && (facture.type !== 'FACTURE' || !facture.echeancesFacturees.length)) return refuser(409, 'Ce brouillon d’échéance n’a pas d’échéance facturée : il ne se modifie pas ici.');
         if (!echeance && CHAMPS_DATES_ECHEANCE.some((champ) => champ in demande)) return refuser(400, REFUS_DATES_HORS_ECHEANCE);
         if (echeance && [...CHAMPS_DATES, ...CHAMPS_DATES_ECHEANCE].some((champ) => champ in demande && demande[champ] === null)) return refuser(400, REFUS_DATE_OBLIGATOIRE_ECHEANCE);
-        // Catégorie : un choix (B, S ou M) seulement sur des natures de lignes mêlées ; `null` l'efface toujours.
-        if (demande.categorieOperation) {
-          const natures = facture.lignes.map((ligne) => ligne.nature);
-          if (!natures.length) return refuser(409, REFUS_CATEGORIE_SANS_LIGNE);
-          const deduite = categorieDeduite(natures);
-          if (deduite) return refuser(409, REFUS_CATEGORIE_DEDUITE(deduite));
-        }
         const avant: Record<Champ, string | null> = {
           periodeDebut: jourOuNul(facture.periodeDebut), periodeFin: jourOuNul(facture.periodeFin), datePrestation: jourOuNul(facture.datePrestation),
           dateEmission: dateSeuleEnJourCivil(facture.dateEmission), dateEcheance: dateSeuleEnJourCivil(facture.dateEcheance),
