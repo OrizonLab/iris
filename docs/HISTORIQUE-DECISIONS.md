@@ -15891,3 +15891,81 @@ Les deux puces de la section 3 qui décrivaient la case « Pas de SIRET (particu
   - « **Écart d'écran** de FE-2c-1b jusqu'à FE-2c-2 : une facture d'un particulier sans date de la prestation, hors affaire comprise, ne s'émet plus à l'écran ; la date se pose par l'API (`PATCH /api/factures/:id/brouillon`). » (levé par #878, MC-19).
 - **Documentation** : `docs/FACTURATION-ELECTRONIQUE-CIBLE.md` mis à jour (FE-2c-1b et FE-2c-2 implémentés, Q3 et Q4 de FE-2b répondues A le 13-12-2026 et prévues, note de suite de la ligne 5 du tableau : #880).
 - **Statuts** : aucun lot n'est validé comptablement ni pour mise en service.
+
+## Lots du 13-12-2026 (nuit) : #884
+
+*Rédigé le 13-12-2026, `main` à `6883a0b`, après la passation #882 (`e1e34d3`).* Un lot de code fusionné, [#884](https://github.com/OrizonLab/iris/pull/884) (FE-2d-1, `6883a0b`, dernière tête `0a7eeed`) : **implémenté**, **non validé comptablement** (avis de l'`expert-comptable` « favorable sous réserves »), **non validé pour mise en service**. Aucun montant ne change. Les choix de mise en œuvre sont des **choix par défaut, à confirmer** ; leur texte complet est dans le corps de la PR.
+
+### Décision de Nelson du 13-12-2026 : refus d'une ligne à 0 % sans cas de TVA
+
+- **Carte posée par Claude Code le 13-12-2026 à 18:45 UTC** (texte de la carte, tel que donné par Claude Code). Question : « Refuser toujours une ligne à 0 % sans cas de TVA, ou via un réglage ? » Options :
+  - « Refus toujours actif » : « Une facture ou un avoir avec une ligne à 0 % sans cas est refusé avant le numéro, sans réglage. La société saisit d'abord ses cas de TVA à 0 %. » (option recommandée par Claude Code) ;
+  - « Réglage actif à l'installation » : « Même refus, mais l'administrateur peut le désactiver (journalisé). La non-conformité NC-1 revient tant qu'il est désactivé. » ;
+  - « Réglage laissé à chaque société » : « Chaque installation choisit, sans valeur imposée. Déconseillé par l'expert-comptable : la conformité dépend du réglage. »
+- **Raison de la recommandation, donnée par Claude Code** : « Même logique que votre réponse sur la date chez un particulier : la mention est obligatoire, et la réserve de l'expert-comptable se lève sans dépendre d'un réglage. »
+- **Réponse de Nelson, 13-12-2026 à 19:07:58 UTC, sur la carte** : « Refus toujours actif ».
+- **Portée** : c'est une exception décidée au réglage de FE-2 Q1 A du 06-12-2026 (refus avant le numéro seulement si un réglage de la société est activé), comme QF-4 et MQ-4 ; elle correspond à l'option (b) de l'avis de l'`expert-comptable` sur #880 ([#881](https://github.com/OrizonLab/iris/issues/881)).
+- **Lecture retenue par Claude Code, à corriger par Nelson si besoin** : « facture ou avoir » est rempli par construction. Aucun refus n'est propre aux avoirs : toute facture émise depuis le lot porte le même cas sur chacune de ses lignes à 0 %, l'avoir total recopie ses lignes et l'avoir partiel reprend son cas (avis, P-6, sous la condition de fait F-1 ci-dessous).
+
+### Cadrage
+
+- Cadrage v2 du 13-12-2026, après le contrôle de cohérence de mode 1 (« à reprendre ») : les remarques B1 à B3 et N1 à N16 y sont appliquées.
+- **Découpage de FE-2d** (choix par défaut de Claude Code, à confirmer), trois sous-lots en série :
+  - **FE-2d-1** : #884, fait ;
+  - **FE-2d-2** : identité (FE-1 Q1 A, Q3 A avoirs compris, Q4 A ; signal de cohérence entre le type de client et le pays) ;
+  - **FE-2d-3** : modèle canonique EN16931, contrôle des données obligatoires avec le réglage de FE-2 Q1 A, reports de FE-2b-1 ; la TVA recalculée (BR-CO-17) touche un montant et sera présentée à Nelson avant le code.
+
+### Périmètre de #884
+
+- **Serveur** (`lignesTva.ts`) : à l'émission, refus (409) avant la séquence, donc sans numéro consommé, dans l'ordre : deux cas, mélange, sans cas. Aucun refus à la création ni au PATCH d'une ligne ; le cas se pose sur tout brouillon, échéance comprise, par `PATCH /api/factures/:id/lignes/:ligneId`.
+- **Avoirs** : aucun refus propre (lecture ci-dessus).
+- **Signal du lieu des travaux** (QF-2 A) : champ `signalLieuTravaux` de `GET /api/factures` pour le brouillon d'un particulier, origine intervention, contrat de maintenance ou chantier, dont l'émission ne copierait aucun lieu. Hors affaire et échéance : aucun signal (choix par défaut, à confirmer ; question QL-1).
+- **Client** : panneau « Lignes et TVA » (mélange, puis absence de cas, avec ajout quand la liste des cas est vide) ; signal du lieu sous l'origine d'un brouillon et dans « En-tête de la facture ».
+- **Textes** (choix par défaut, à confirmer) réécrits d'après N-24 et N6 de #881.
+- **Documentation** : fiche FE, guide de déploiement § 4.1, inventaire du paramétrage ; matrice des droits régénérée (la clé `signalLieuTravaux` s'ajoute, sans droit nouveau).
+- **Variables d'environnement** : aucune.
+- **Hors périmètre** : FE-2d-2, FE-2d-3, PDF, contenu de la liste des cas, débours (N-26), lieu saisi sur le brouillon (exclu par QF-2 A), « Prêt à facturer ».
+
+### Audits
+
+- **`auditeur-montants`** ([commentaire](https://github.com/OrizonLab/iris/pull/884#issuecomment-7680199713), `5fbeed0`) : aucune remarque R. **C1** (test manquant touchant un montant) : le refus d'une ligne offerte à 0,00 € et d'une facture entièrement à 0,00 € n'était pas exigé par un test (deux mutants survivants) ; test ajouté par le patch de l'auditeur, appliqué par `7f5e19b`, vérifié. N2 (statuts de la documentation) corrigé par `7f5e19b`. N1, N3, N4, N5 : suivi [#885](https://github.com/OrizonLab/iris/issues/885).
+- **Avis de l'`expert-comptable`** ([commentaire](https://github.com/OrizonLab/iris/pull/884#issuecomment-7680201145), `5fbeed0`) : **favorable sous réserves**, aucun point du diff non conforme.
+  - NC-1/2 remplie par le code, levée sous la condition de fait **F-1** (base de mise en service sans pièce émise avant le lot ; requête de contrôle : aucune ligne à 0 % d'une pièce émise, réglée ou annulée sans catégorie copiée) ; **R-1 (NC-1) reste non conforme pour la mise en service**, par la seule NC-1/1 (liste des cas à saisir, puis nouvel avis).
+  - NC-3 reste ouverte pour le lieu ; RF-3 levée en partie (signal codé pour l'intervention, le contrat de maintenance et le chantier) ; restent la procédure écrite de QF-2 A, QL-1 et un nouvel avis.
+  - N-24 levée. QL-1 : lieu des travaux d'une facture hors affaire ou d'échéance d'un particulier (BOI-TVA-DECLA-30-20-20-30 § 180 et 200). AV-4 : débours (BOI-TVA-BASE-10-10-30 § 200 à 230), avec la question pour la société (§ 5 de l'avis). N-27 à N-31 : textes, signal du lieu, brouillon à 0 % par erreur, ligne offerte, garde en base facultative ; suivi #885.
+  - Sources non relues : CGI (Légifrance, défi anti-robot), BR-O-11, XP Z12-014 V1.4.
+- **`controleur-coherence`** avant fusion ([commentaire](https://github.com/OrizonLab/iris/pull/884#issuecomment-7680447039), `7f5e19b`) : parcours cohérents ; **C1** (`server/tests/README.md` décrivait l'ancien comportement des tests de montants), corrigée par `0a7eeed` ; N7 corrigé par `0a7eeed`. N1 et N2 : questions pour Nelson (passation, section 3) ; N5 et N9 : la fiche FE et la passation du jour ; N3, N4, N6, N8, T1 : suivi #885.
+- **Vérifications sur `0a7eeed`** ([commentaire](https://github.com/OrizonLab/iris/pull/884#issuecomment-7680458646), Sonnet) : C1 levée pour chacun des deux auditeurs, aucune nouvelle remarque R ou C.
+- **CI** verte sur `0a7eeed`. La part 2 des parcours E2E avait échoué sur `7f5e19b` avant tout test (installation des dépendances du navigateur : 403 d'un dépôt de paquets), cause d'infrastructure ; le push de `0a7eeed` a lancé une nouvelle série.
+
+### Suivis non bloquants
+
+- [#885](https://github.com/OrizonLab/iris/issues/885) (suivi de #884) : textes (N-27), ordre des refus (N5 des montants), signal du lieu (N-28), correction d'un brouillon à 0 % (N-29), garde en base (N-31), libellé « Adresse du site (optionnel) » de la modale du chantier (N3 du contrôle), § 1.14 de `PARAMETRAGE-INVENTAIRE.md` (N4), procédure écrite de QF-2 A au guide de déploiement (N6), cas d'essai sur une ligne offerte (N8), test E2E par la modale du chantier (T1).
+- [#883](https://github.com/OrizonLab/iris/issues/883) (suivi de #882) : N-1, note de suite de la ligne 5 du tableau de la fiche FE, allégée dans cette passation.
+
+### Question posée à Nelson, sans réponse
+
+**QL-1** (carte du 13-12-2026, 21:25 UTC environ ; aucune réponse présumée) : « Comment traiter le lieu des travaux d'un particulier hors affaire ou en échéance ? » Options :
+- « Rappel et site du contrat » : « Hors affaire : rappel non bloquant sur le brouillon. Échéance d'un contrat de maintenance : lieu tiré de son site (lot à venir). Abonnement : procédure écrite. » (option recommandée ; raison donnée par Claude Code : « Recommandation de l'expert-comptable : le lieu n'est dû que s'il diffère du domicile, donc un rappel suffit hors affaire, et Iris connaît déjà le site du contrat de maintenance. ») ;
+- « Procédure écrite seule » : « Aucun code : la société facture depuis l'intervention ou le chantier tout travail fait ailleurs qu'au domicile du client. » ;
+- « Champ lieu sur le brouillon » : « Un champ « Lieu des travaux » se saisit sur ces brouillons. Revient en partie sur votre réponse QF-2 et change le modèle de données. »
+
+En attendant : aucun signal pour ces origines (choix par défaut, à confirmer).
+
+Autres points portés à Nelson, sans réponse présumée : AV-4 (message de Claude Code du 13-12-2026 : « votre société facture-t-elle de vrais débours (frais payés au nom du client) ? » ; si oui, lot dédié sur décision de Nelson) ; brouillon mis à 0 % par erreur sans voie de correction ni d'abandon (N-29, N1 du contrôle) ; route pour renseigner le site manquant d'une intervention ou d'un contrat de maintenance, avec journal (N-28, N2 du contrôle : lot entier).
+
+### Effets sur les préalables à la mise en service
+
+NC-1/2 remplie (sous F-1) ; R-1 (NC-1) reste non conforme, par la seule NC-1/1. NC-3 reste ouverte pour le lieu ; RF-3 levée en partie. N-24 levée. RF-4 inchangée (relecture humaine de Nelson, non faite).
+
+### Documentation
+
+`docs/FACTURATION-ELECTRONIQUE-CIBLE.md` : ligne 5 du tableau (note de suite allégée, état actuel seul, statuts et numéros de PR gardés ; ferme N-1 de #883) et suite de la section FE-2 (FE-2d-1 implémenté, exception « Refus toujours actif » ; N5 du contrôle).
+
+### Textes retirés de la passation (point de reprise, copiés mot pour mot)
+
+- « **Lots suivants, dans l'ordre proposé par Claude Code (à confirmer par Nelson)** : FE-2d (modèle canonique et contrôle avant le numéro ; son cadrage traite les options a, b et c de l'avis sur #880, issue #881), puis les lots de la section 2 ([lots prévus par les réponses du 13-12-2026](PASSATION-ARCHIVE-2026-12-13.md#lots-prévus-par-les-réponses-du-13-12-2026-ordre-proposé-par-claude-code-à-confirmer-par-nelson)). L'écart d'écran de FE-2c-1b (date de la prestation d'un particulier posée par l'API seulement) est levé par #878 (MC-19). » (FE-2d-1 est fait ; la passation reprend FE-2d-2 comme prochain lot.)
+
+### Statuts
+
+FE-2d-1 (#884) **implémenté** ; non validé comptablement (avis « favorable sous réserves ») ; non validé pour mise en service. Aucun lot n'est validé pour mise en service par ce lot.
