@@ -3,7 +3,7 @@ import { ligneColonnes, ouvrirDocumentPdf, replierTexte, type IdentiteImprimee }
 import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { comparerReperes } from '../reglements/lectureFacture';
 import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
-import { mentionRepliee, placementMentionTvaZero, quantiteImprimee } from './lignesTva';
+import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee } from './lignesTva';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -107,7 +107,7 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
       for (const morceau of replierTexte(texte, 80)) ligne(morceau, { taille: 8 });
     }
     const mention = mentionTvaZero.parLigne[rang];
-    if (mention) for (const morceau of mentionRepliee(mention)) ligne(morceau, { taille: 8 });
+    if (mention) for (const morceau of mentionSousLigne(mention)) ligne(morceau, { taille: 8 });
   });
   pdf.font('Helvetica');
   pdf.moveDown();

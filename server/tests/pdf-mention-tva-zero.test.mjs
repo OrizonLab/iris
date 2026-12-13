@@ -9,6 +9,12 @@
 // Le texte du PDF émis est lu par l'API (GET /api/factures/:id/document.pdf) ; celui d'un brouillon, que l'API refuse
 // (refusDocumentFacture, 409), par la fonction de rendu compilée, appelée directement (N13 du contrôle). Les textes sont
 // comparés espaces regroupées et apostrophes droites (`normal`), comme le texte extrait du PDF les rend.
+//
+// Sous-lot FE-2b-2 (cadrage FE-2b-2 v2 du 13-12-2026, § 2.8, critère D13 ; MB-2, #861 N-13, choix d'affichage par défaut, à
+// confirmer), en fin de fichier, sans base : la mention imprimée sous une ligne est décalée de deux caractères et repliée à
+// 78 ; celle du sous-total reste repliée à 80, sans retrait. L'extraction du texte (texteDuPdf) écrase les blancs : le retrait
+// se prouve par les fonctions pures (T1 du contrôle de la v1), puis par la position des glyphes d'un PDF rendu, lue par
+// pdfjs-dist (dépendance de pdf-parse, déjà installée), qui rend chaque morceau de texte avec son abscisse et sa ligne.
 import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';
 import { ROUTES, banc, texteDuPdf } from './aides/facture-echeance.mjs';
@@ -64,6 +70,162 @@ describe('FE-2b-1 : rendu d’un brouillon qui porte un cas, sans base — aucun
     dansLOrdre(emise, ['TVA 0 % sur 1 200,00 € : 0,00 €', normal(MENTION_RENDU), 'TVA 20 % sur 135,00 € : 27,00 €', 'TVA totale : 27,00 €'], 'témoin émis');
     // Unité non imprimée (Q3 B) : ni le texte de la société, ni le code.
     for (const texte of [brouillon, emise]) assert.ok(!/\bforfait\b|\bheure\b|\bHUR\b/.test(texte), `unité imprimée\n${texte}`);
+  });
+});
+
+// --- FE-2b-2 : retrait de la mention sous une ligne (MB-2, D13), sans base ---
+// Mentions d'essai (textes de test, aucune mention fiscale proposée) choisies pour que chaque autre lecture du repli donne un
+// autre découpage :
+//  - M80 compte 80 caractères : une ligne à 80, deux à 78 ;
+//  - M78 compte 82 caractères, dont une première ligne de 78 exactement à 78 (borne admise), qu'un repli à 77 ou moins coupe
+//    autrement ;
+//  - LONGUE s'étend sur plusieurs lignes.
+const M80 = 'TEST Autoliquidation : TVA due par le preneur assujetti, article 283-2 nonies du';
+const M78 = 'TEST Autoliquidation : TVA due par le preneur assujetti, articles 283-2 nonies CGI';
+const LONGUE = `TEST Autoliquidation longue : ${Array.from({ length: 24 }, (_, i) => `segment${i + 1}`).join(' ')} fin de la mention d’essai`;
+// Largeur d'un caractère de Courier (police des lignes, pdf.ts) : 600 millièmes du corps ; la mention s'imprime en corps 8.
+const CHASSE_COURIER = 0.6;
+const CORPS_MENTION = 8;
+
+// Lignes de texte d'un PDF, page par page, de haut en bas : texte reconstitué (morceaux pris dans l'ordre des abscisses) et
+// abscisse du premier glyphe visible (les blancs de tête d'un morceau, s'il en garde, sont comptés à la chasse du morceau).
+async function lignesDuPdf(octets) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const document = await pdfjs.getDocument({ data: new Uint8Array(octets), verbosity: 0 }).promise;
+  try {
+    const lignes = [];
+    for (let numero = 1; numero <= document.numPages; numero += 1) {
+      const { items } = await (await document.getPage(numero)).getTextContent();
+      const parY = new Map();
+      for (const item of items) {
+        if (typeof item.str !== 'string' || item.str === '') continue;
+        const y = Math.round(item.transform[5] * 10) / 10;
+        if (!parY.has(y)) parY.set(y, []);
+        parY.get(y).push({ x: item.transform[4], str: item.str, largeur: item.width, corps: item.transform[0] });
+      }
+      for (const [y, morceaux] of [...parY.entries()].sort(([a], [b]) => b - a)) {
+        morceaux.sort((a, b) => a.x - b.x);
+        const premier = morceaux.find((m) => m.str.trim() !== '');
+        if (!premier) continue;
+        const blancs = premier.str.length - premier.str.trimStart().length;
+        lignes.push({ page: numero, y, x: premier.x + (blancs ? (blancs * premier.largeur) / premier.str.length : 0), corps: premier.corps, texte: morceaux.map((m) => m.str).join('').trim() });
+      }
+    }
+    return lignes;
+  } finally {
+    await document.destroy();
+  }
+}
+
+// Pièce émise rendue directement (même forme que pieceRendue) : chaque ligne porte ses copies, la mention donnée.
+function pieceEmise(lignes) {
+  const jour = new Date('2026-12-13T00:00:00.000Z');
+  const ventilation = new Map();
+  for (const l of lignes) {
+    const v = ventilation.get(l.tauxTva) ?? { tauxTva: l.tauxTva, totalHt: 0, totalTva: 0, totalTtc: 0 };
+    v.totalHt += l.totalHt; v.totalTva += l.totalTtc - l.totalHt; v.totalTtc += l.totalTtc;
+    ventilation.set(l.tauxTva, v);
+  }
+  const ventilationTva = [...ventilation.values()].sort((a, b) => a.tauxTva - b.tauxTva);
+  return {
+    type: 'FACTURE', statut: 'EMISE', numero: 'TEST-F-FE2B2-0001', dateEmission: jour, dateEcheance: jour, factureOrigine: null,
+    identiteEmetteur: null, mentionsLegalesVersion: { version: 1, mentions: 'TEST mentions FE-2b-2', cgv: 'TEST CGV FE-2b-2', penalites: 'TEST pénalités FE-2b-2', escompte: null },
+    clientRaisonSociale: 'TEST Client FE-2b-2', clientAdresse: '1 rue du Retrait\n14000 Caen',
+    lignes: lignes.map((l) => ({ quantite: 1, prixUnitaireHt: l.totalHt, echeanceFacturee: null, unite: null, casTvaZeroId: l.tvaMention ? 'TEST-CAS-FE2B2' : null, casTvaZero: null,
+      uniteCode: null, tvaCategorie: l.tvaMention ? 'AE' : null, tvaMotifCode: l.tvaMention ? 'VATEX-EU-AE' : null, tvaMotifTexte: l.tvaMention ? 'TEST motif' : null, ...l })),
+    ventilationTva,
+    totalHt: ventilationTva.reduce((s, v) => s + v.totalHt, 0), totalTva: ventilationTva.reduce((s, v) => s + v.totalTva, 0), totalTtc: ventilationTva.reduce((s, v) => s + v.totalTtc, 0),
+  };
+}
+
+describe('FE-2b-2 : mention imprimée sous une ligne décalée de deux caractères et repliée à 78, mention du sous-total repliée à 80 sans retrait (MB-2, D13), sans base', () => {
+  // D13 par les fonctions pures (T1) : chaque morceau de mentionSousLigne commence par deux espaces exactement, compte 80
+  // caractères au plus, et le texte qui suit le retrait est celui de replierTexte(mention, 78) ; mentionRepliee (sous-total)
+  // reste replierTexte(mention, 80), sans aucun blanc de tête. Lectures écartées, chacune par un attendu :
+  //  - repli à 80 puis retrait : M80 donnerait un morceau de 82 caractères ;
+  //  - repli à 78 sans retrait : aucun morceau ne commencerait par deux espaces ;
+  //  - retrait compté deux fois (repli à 76) : M78 se couperait avant « nonies » ;
+  //  - retrait appliqué au sous-total (mutant du § 8.4) : mentionRepliee(M80) serait repliée à 78, avec des blancs de tête ;
+  //  - texte perdu ou dupliqué au repli : les mots de LONGUE se retrouvent tous, une fois, dans l'ordre.
+  test('mentionSousLigne : deux espaces en tête de chaque morceau, 80 caractères au plus, repli à 78 ; mentionRepliee inchangée, repliée à 80 sans retrait', async () => {
+    const { mentionSousLigne, mentionRepliee, LARGEUR_MENTION, LARGEUR_MENTION_LIGNE } = await import('../dist/src/domaines/factures/lignesTva.js');
+    const { replierTexte } = await import('../dist/src/domaines/documents/gabarit.js');
+    assert.equal(LARGEUR_MENTION, 80, 'largeur du sous-total inchangée');
+    assert.equal(LARGEUR_MENTION_LIGNE, 78, 'largeur sous une ligne');
+    // Préalables des mentions d'essai : sans eux, le test ne départagerait pas les lectures.
+    assert.equal(M80.length, 80);
+    assert.deepEqual(replierTexte(M80, 80), [M80]);
+    assert.equal(replierTexte(M80, 78).length, 2);
+    assert.deepEqual(replierTexte(M78, 78).map((m) => m.length), [78, 3]);
+    assert.notDeepEqual(replierTexte(M78, 76), replierTexte(M78, 78));
+
+    assert.deepEqual(mentionSousLigne(M80), ['  TEST Autoliquidation : TVA due par le preneur assujetti, article 283-2 nonies', '  du']);
+    assert.deepEqual(mentionSousLigne(M78), ['  TEST Autoliquidation : TVA due par le preneur assujetti, articles 283-2 nonies', '  CGI']);
+    assert.equal(mentionSousLigne(M78)[0].length, 80, 'borne : 78 caractères de texte et deux de retrait');
+    for (const mention of [M80, M78, LONGUE, 'TEST Autoliquidation']) {
+      const morceaux = mentionSousLigne(mention);
+      assert.ok(morceaux.length >= 1);
+      for (const morceau of morceaux) {
+        assert.match(morceau, /^ {2}\S/, `deux espaces exactement en tête : ${JSON.stringify(morceau)}`);
+        assert.ok(morceau.length <= 80, `80 caractères au plus : ${morceau.length} ${JSON.stringify(morceau)}`);
+      }
+      assert.deepEqual(morceaux.map((m) => m.slice(2)), replierTexte(mention, 78), `repli à 78 : ${mention}`);
+      assert.equal(morceaux.map((m) => m.slice(2)).join(' '), mention.split(/\s+/).join(' '), 'texte entier, dans l’ordre');
+    }
+    assert.ok(mentionSousLigne(LONGUE).length >= 3, 'LONGUE s’étend sur plusieurs lignes');
+
+    // Sous-total : inchangé, à 80, sans retrait.
+    assert.deepEqual(mentionRepliee(M80), [M80]);
+    assert.deepEqual(mentionRepliee(M78), replierTexte(M78, 80));
+    for (const mention of [M80, M78, LONGUE]) {
+      assert.deepEqual(mentionRepliee(mention), replierTexte(mention, 80));
+      for (const morceau of mentionRepliee(mention)) assert.match(morceau, /^\S/, `sous-total sans retrait : ${JSON.stringify(morceau)}`);
+    }
+  });
+
+  // D13 sur le PDF rendu (pdf.ts) : la fonction pure ne suffit pas, l'impression pourrait ne pas l'appeler. Deux pièces émises,
+  // rendues directement :
+  //  - lignes à 0 % mêlées, avec et sans cas (Q2 B, option appliquée sans réponse : mention sous la ligne qui porte le cas) :
+  //    sous la ligne, M80 s'imprime sur deux lignes (repli à 78), et le premier glyphe de chacune est décalé de deux chasses
+  //    de Courier en corps 8 (2 × 0,6 × 8 = 9,6 points) par rapport au début de la ligne de la facture ;
+  //  - toutes les lignes à 0 % portent le cas : M80 s'imprime une fois, sous « TVA 0 % sur … », sur une seule ligne (repli
+  //    à 80).
+  // Lectures écartées : l'impression qui garderait mentionRepliee sous la ligne (aucun décalage, une seule ligne) ; le retrait
+  // appliqué au sous-total (mutant du § 8.4 : M80 s'y couperait en deux) ; un décalage d'un seul caractère, ou de deux en
+  // corps 9.
+  test('PDF rendu : sous une ligne, la mention commence deux chasses de Courier plus loin que la ligne et se replie à 78 ; sous « TVA 0 % sur … », elle se replie à 80', async () => {
+    const { rendreDocumentFacturePdf } = await import('../dist/src/domaines/factures/pdf.js');
+    const { replierTexte } = await import('../dist/src/domaines/documents/gabarit.js');
+    assert.equal(replierTexte(M80, 78).length, 2, 'préalable : M80 se replie en deux à 78');
+    const melee = await lignesDuPdf(await rendreDocumentFacturePdf(pieceEmise([
+      { designation: 'TEST Retrait ligne avec cas', tauxTva: 0, totalHt: 100, totalTtc: 100, tvaMention: M80 },
+      { designation: 'TEST Retrait ligne sans cas', tauxTva: 0, totalHt: 80, totalTtc: 80, tvaMention: null },
+      { designation: 'TEST Retrait ligne à 20', tauxTva: 20, totalHt: 10, totalTtc: 12, tvaMention: null },
+    ])));
+    const rang = (debut) => {
+      const trouves = melee.map((l, i) => [l, i]).filter(([l]) => l.texte.startsWith(debut));
+      assert.equal(trouves.length, 1, `« ${debut} » attendu une fois\n${melee.map((l) => `${l.x.toFixed(1)} ${l.texte}`).join('\n')}`);
+      return trouves[0][1];
+    };
+    const ligneAvecCas = rang('TEST Retrait ligne avec cas');
+    const ligneSansCas = rang('TEST Retrait ligne sans cas');
+    assert.deepEqual(melee.slice(ligneAvecCas + 1, ligneSansCas).map((l) => l.texte), replierTexte(M80, 78), `deux lignes de mention, repliée à 78\n${melee.map((l) => l.texte).join('\n')}`);
+    const decalage = 2 * CHASSE_COURIER * CORPS_MENTION;
+    for (const mention of melee.slice(ligneAvecCas + 1, ligneSansCas)) {
+      assert.equal(mention.corps, CORPS_MENTION, 'corps 8 inchangé');
+      assert.ok(Math.abs(mention.x - melee[ligneAvecCas].x - decalage) < 0.2, `décalage de deux caractères : ${(mention.x - melee[ligneAvecCas].x).toFixed(2)} points au lieu de ${decalage}`);
+    }
+
+    const sousTotal = await lignesDuPdf(await rendreDocumentFacturePdf(pieceEmise([
+      { designation: 'TEST Sous-total ligne A', tauxTva: 0, totalHt: 100, totalTtc: 100, tvaMention: M80 },
+      { designation: 'TEST Sous-total ligne B', tauxTva: 0, totalHt: 80, totalTtc: 80, tvaMention: M80 },
+    ])));
+    const textes = sousTotal.map((l) => l.texte);
+    const tva0 = textes.indexOf('TVA 0 % sur 180,00 € : 0,00 €');
+    assert.ok(tva0 > 0, `ligne « TVA 0 % sur … »\n${textes.join('\n')}`);
+    assert.equal(textes[tva0 + 1], M80, `mention du sous-total sur une seule ligne, repliée à 80\n${textes.join('\n')}`);
+    assert.ok(textes[tva0 + 2].startsWith('TVA totale'), `rien d’autre sous « TVA 0 % sur … »\n${textes.join('\n')}`);
+    assert.equal(textes.filter((t) => t.includes('TEST Autoliquidation')).length, 1, 'aucune mention sous les lignes');
   });
 });
 

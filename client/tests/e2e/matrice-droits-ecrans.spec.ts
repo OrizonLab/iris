@@ -557,8 +557,13 @@ test.describe('Matrice des droits à l’écran (lot D1a-6)', () => {
       ['« 12 € », normalisée', `CT | devis | hors lignes | défaut | boutons : ${normaliser('12 €')}`, ['€']],
       ['« 15 % », normalisée', `CT | devis | hors lignes | défaut | boutons : ${normaliser('15 %')}`, ['%']],
       ['ligne propre', 'CT | fiche chantier | chantier-en-cours | défaut | titre « Écrans en cours <s> » ; boutons : Modifier, Semaine #', []],
+      // Liste fermée (LIBELLES_MENU_SANS_MONTANT) : l'entrée exacte passe ; un autre libellé à chiffre et « % », ou le même texte hors
+      // du menu, reste arrêté.
+      ['entrée « TVA à 0 % et unités » du menu', 'AD | route /tva-zero-et-unites | — | défaut | menu « Facturation › TVA à 0 % et unités » ; accessible', []],
+      ['autre libellé de menu à « 5 % »', 'AD | route /tva-zero-et-unites | — | défaut | menu « Facturation › TVA à 5 % et unités » ; accessible', ['chiffre', '%']],
+      ['même texte hors du menu', 'AD | factures | hors lignes | défaut | boutons : TVA à 0 % et unités', ['chiffre', '%']],
     ];
     for (const [nom, ligne, attendu] of temoins) expect(branchesMontant(ligne), nom).toEqual(attendu);
-    expect(gardeAucunMontant(temoins.map(([, ligne]) => ligne)).length, 'la garde arrête chaque témoin d’un montant, et laisse passer la ligne propre').toBe(temoins.length - 1);
+    expect(gardeAucunMontant(temoins.map(([, ligne]) => ligne)).length, 'la garde arrête chaque témoin d’un montant, et laisse passer les lignes propres').toBe(temoins.length - 2);
   });
 });

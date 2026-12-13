@@ -6,7 +6,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Award, BookOpen, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarRange, CheckCircle2, Clock, FileText, FolderOpen,
-  HandCoins, KeyRound, Landmark, LayoutDashboard, PieChart, Receipt, Repeat, ScrollText, Settings, ShoppingCart, TrendingUp, Wrench,
+  HandCoins, KeyRound, Landmark, LayoutDashboard, Percent, PieChart, Receipt, Repeat, ScrollText, Settings, ShoppingCart, TrendingUp, Wrench,
 } from 'lucide-react';
 import {
   gereLesContrats, gereLesContratsRecurrents, gereLesFactures, isAdminRole, isSuperAdminRole, peutAccederAuxDevis, peutConsulterAnnuaire, peutConsulterPlanning, peutOuvrirAdministration, peutVoirInterventions,
@@ -68,6 +68,8 @@ export function sectionsMenu(user: CurrentUser | null | undefined, planningActif
       { to: '/reglements', libelle: 'Règlements', icone: HandCoins, visible: isAdmin },
       { to: '/mentions-legales', libelle: 'Mentions & CGV', icone: ScrollText, visible: isAdmin },
       { to: '/comptabilite', libelle: 'Plan comptable', icone: Landmark, visible: isAdmin },
+      // Cas de TVA à 0 % et codes d'unité (lot FE-2b-2) : l'administration, comme la route (ROLES_ADMIN) et ses routes d'API.
+      { to: '/tva-zero-et-unites', libelle: 'TVA à 0 % et unités', icone: Percent, visible: isAdmin },
     ] },
     { titre: 'Pilotage', entrees: [
       { to: '/statistiques', libelle: 'Statistiques', icone: PieChart, visible: peutVoirStatistiques(user) },

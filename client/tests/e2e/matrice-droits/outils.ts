@@ -140,7 +140,14 @@ export const BRANCHES_MONTANT: [string, RegExp][] = [
   ['%', /%/u],
   ['#,#', /#[,.]#/u],
 ];
-export const branchesMontant = (ligne: string) => BRANCHES_MONTANT.filter(([, motif]) => motif.test(ligne)).map(([nom]) => nom);
+// Liste fermée des libellés du menu qui portent un chiffre ou « % » sans être un montant : retirés de la ligne avant la
+// garde, chacun avec sa raison. Toute autre occurrence reste arrêtée (témoins de la spec).
+export const LIBELLES_MENU_SANS_MONTANT: { libelle: string; raison: string }[] = [
+  // Lot FE-2b-2, D1 du cadrage : entrée « TVA à 0 % et unités » de la Facturation ; « 0 % » y nomme le cas de TVA, et non un taux saisi.
+  { libelle: 'menu « Facturation › TVA à 0 % et unités »', raison: 'nom de l’entrée de menu de la page des cas de TVA à 0 % (lot FE-2b-2, D1)' },
+];
+const sansLibellesDuMenu = (ligne: string) => LIBELLES_MENU_SANS_MONTANT.reduce((reste, { libelle }) => reste.split(libelle).join('menu « … »'), ligne);
+export const branchesMontant = (ligne: string) => BRANCHES_MONTANT.filter(([, motif]) => motif.test(sansLibellesDuMenu(ligne))).map(([nom]) => nom);
 export const gardeAucunMontant = (lignes: string[]) => lignes.filter((ligne) => branchesMontant(ligne).length > 0).map((ligne) => `${ligne}  ⟵ ${branchesMontant(ligne).join(', ')}`);
 
 // --- Routes du client (cadrage §5, « Couverture ») ---

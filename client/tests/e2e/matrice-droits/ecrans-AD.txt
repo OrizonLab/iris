@@ -49,3 +49,4 @@ AD | route /reglements | — | défaut | menu « Facturation › Règlements » 
 AD | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 AD | route /societe | — | défaut | menu « Réglages › Société » ; accessible
 AD | route /statistiques | — | défaut | menu « Pilotage › Statistiques » ; accessible
+AD | route /tva-zero-et-unites | — | défaut | menu « Facturation › TVA à 0 % et unités » ; accessible

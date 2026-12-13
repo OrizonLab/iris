@@ -178,3 +178,32 @@ test('au journal, les dates de l’exercice se lisent en JJ-MM-AAAA et sa règle
   assert.deepEqual([lisible(true, 'optionDebits'), lisible(false, 'planningActif')], ['oui', 'non']);
   for (const libelle of ['Début de l’exercice', 'Clôture de l’exercice', 'Clôture en fin février']) assert.ok(!libelle.includes('\''), libelle);
 });
+
+// Lot FE-2b-2 (cadrage FE-2b-2 v2, § 2.5 et § 8.1, D9 ; #862, N5 ; contrat commun du lot, § 1) : les champs d'un cas de TVA
+// à 0 % et d'un code d'unité, journalisés sous le type PARAMETRES depuis FE-2b-1, se lisent en clair : « Libellé », « Catégorie
+// de TVA », « Code VATEX », « Motif d’exonération », « Mention imprimée », « Code d’unité » ; `unite` et `actif` gardent leurs
+// libellés communs. La catégorie se lit « libellé (code) », comme à l'écran, jamais par son code seul. Chaque champ que le
+// serveur journalise (CHAMPS_CAS et `actif`, CHAMPS_CORRESPONDANCE) a son libellé : un champ ajouté d'un seul côté fait
+// échouer ce test. Lectures écartées : la clé brute (« tvaCategorie »), le code seul (« AE »), le libellé de catégorie appliqué
+// à un autre champ (« Code VATEX : VATEX-EU-AE (VATEX-EU-AE) »).
+test('au journal, les champs d’un cas de TVA à 0 % et d’un code d’unité se lisent en clair, la catégorie « libellé (code) »', async () => {
+  const { CHAMPS_CAS, CHAMPS_CORRESPONDANCE } = await import('../../server/src/domaines/tvaZeroUnites/metier.ts');
+  assert.deepEqual(
+    ['libelle', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention', 'actif', 'unite', 'uniteCode'].map((champ) => CHAMPS_JOURNAL[champ]),
+    ['Libellé', 'Catégorie de TVA', 'Code VATEX', 'Motif d’exonération', 'Mention imprimée', 'Actif', 'Unité', 'Code d’unité'],
+  );
+  for (const champ of [...CHAMPS_CAS, 'actif', ...CHAMPS_CORRESPONDANCE]) assert.ok(CHAMPS_JOURNAL[champ], champ);
+  assert.deepEqual(
+    ['E', 'AE', 'K', 'G', 'O', 'Z'].map((code) => lisible(code, 'tvaCategorie')),
+    ['Exonération (E)', 'Autoliquidation (AE)', 'Livraison intracommunautaire (K)', 'Export (G)', 'Hors champ (O)', 'Taux zéro (Z)'],
+  );
+  assert.deepEqual([lisible(null, 'tvaCategorie'), lisible('', 'tvaCategorie')], ['—', '—']);
+  // Les autres champs du cas gardent leur valeur telle quelle ; le motif nul se lit « — ».
+  assert.equal(lisible('VATEX-EU-AE', 'tvaMotifCode'), 'VATEX-EU-AE');
+  assert.equal(lisible('AE', 'libelle'), 'AE');
+  assert.deepEqual([lisible(null, 'tvaMotifCode'), lisible(null, 'tvaMotifTexte')], ['—', '—']);
+  assert.deepEqual([lisible('HUR', 'uniteCode'), lisible('heure', 'unite'), lisible(false, 'actif')], ['HUR', 'heure', 'non']);
+  // « Catégorie de TVA : Autoliquidation (AE) → Exonération (E) » : libellé du champ, valeur avant, valeur après.
+  assert.equal(`${CHAMPS_JOURNAL.tvaCategorie} : ${lisible('AE', 'tvaCategorie')} → ${lisible('E', 'tvaCategorie')}`, 'Catégorie de TVA : Autoliquidation (AE) → Exonération (E)');
+  for (const champ of ['tvaMotifTexte', 'uniteCode']) assert.ok(!CHAMPS_JOURNAL[champ].includes('\''), champ);
+});

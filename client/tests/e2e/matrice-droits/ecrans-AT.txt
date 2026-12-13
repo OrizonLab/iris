@@ -48,3 +48,4 @@ AT | route /reglements | — | défaut | hors menu ; redirigée vers /
 AT | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 AT | route /societe | — | défaut | hors menu ; redirigée vers /
 AT | route /statistiques | — | défaut | hors menu ; redirigée vers /
+AT | route /tva-zero-et-unites | — | défaut | hors menu ; redirigée vers /

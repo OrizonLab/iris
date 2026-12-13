@@ -46,3 +46,4 @@ COM | route /reglements | — | défaut | hors menu ; redirigée vers /
 COM | route /resultat-commercial | — | défaut | menu « Pilotage › Résultat commercial » ; accessible
 COM | route /societe | — | défaut | hors menu ; redirigée vers /
 COM | route /statistiques | — | défaut | hors menu ; redirigée vers /
+COM | route /tva-zero-et-unites | — | défaut | hors menu ; redirigée vers /

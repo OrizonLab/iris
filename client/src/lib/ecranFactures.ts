@@ -1,6 +1,7 @@
 import type { AvoirPrecedent } from './apercuAvoir';
 import { formatDateOnly } from './dateFormatting';
 import type { EcheanceTracee } from './factureEcheance';
+import type { LigneTva } from './lignesEtTva';
 
 export type Client = { id: string; raisonSociale: string };
 // CONTRAT_RECURRENT : facture d'une échéance (K-1b), créée depuis la fiche du contrat récurrent ; POST /api/factures la refuse.
@@ -11,7 +12,9 @@ export type Source = {
   statut?: string; contratMaintenanceId?: string | null; chantier?: { statut?: string } | null;
   numeroDevis?: string | null; site?: { nom: string } | null; dateDebut?: string; contratRecurrentId?: string | null;
 };
-export type Ligne = { designation: string; nature: NatureLigne; quantite: string; prixUnitaireHt: string; tauxTva: string };
+// Ligne saisie (nouveau brouillon et avoir partiel). Lot FE-2b-2 : unité (texte libre, MB-7) et cas de TVA à 0 % choisi
+// (identifiant, vide = aucun ; brouillon seulement, l'avoir partiel ne l'envoie pas).
+export type Ligne = { designation: string; nature: NatureLigne; quantite: string; prixUnitaireHt: string; tauxTva: string; unite: string; casTvaZeroId: string };
 export type Trace = {
   facture: { id: string; origine: Origine; motifHorsAffaire: string | null; client: Client;
     chantier: { id: string; nom: string; numeroDevis: string | null; statut: string } | null;
@@ -48,10 +51,11 @@ export type Facture = {
   // Facture d'une échéance d'un contrat récurrent : période couverte et date de la prestation (modifiables sur le brouillon).
   contratRecurrentId?: string | null; echeanceDebut?: string | null; periodeDebut?: string | null; periodeFin?: string | null; datePrestation?: string | null;
   client: Client;
-  lignes: Ligne[];
+  // Lignes enregistrées, avec leur unité, leur cas et, une fois la pièce émise, leurs copies (lot FE-2b-2).
+  lignes: LigneTva[];
 };
 
-export const nouvelleLigne = (): Ligne => ({ designation: '', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '', tauxTva: '20' });
+export const nouvelleLigne = (): Ligne => ({ designation: '', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '', tauxTva: '20', unite: '', casTvaZeroId: '' });
 export const formatDate = (date: string) => formatDateOnly(date);
 // Un contrat, sans numéro, se désigne par son titre, son site (omis en son absence) et sa date de début, comme dans sa
 // liste (choix de #450, repris par le panneau d'origine, #452).

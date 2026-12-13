@@ -15,12 +15,23 @@
 // Chaque refus est prouvé sans aucune écriture (empreinte de toute la base, aides/facture-echeance.mjs). Le contrat de l'API
 // (chemins ; statuts et forme des réponses que le cadrage ne fixe pas, vérifiés sur le code) est dans aides/lignes-tva-zero.mjs.
 // Fichier propre au lot, avec sa base jetable ; sans TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
+//
+// Sous-lot FE-2b-2 (cadrage FE-2b-2 v2 du 13-12-2026, § 2.6, § 2.7, critères D11 et D12, tests du § 8.1), en fin de fichier :
+//  - MB-1 (#861, N-12 de l'avis de l'expert-comptable sur le code de FE-2b-1 ; règle 5, choix par défaut, à confirmer) : la
+//    catégorie et le code VATEX d'un cas porté par un brouillon ne changent pas (409, message du § 2.7), sans écriture ni
+//    journal ; le libellé, le texte du motif et la mention se changent, même quand le corps renvoie la catégorie et le code
+//    inchangés ; une fois le cas retiré du brouillon, ou le brouillon émis, la catégorie se change ; une écriture concurrente
+//    qui pose le cas sur un brouillon fait attendre la modification, qui refuse ensuite (§ 2.7, « Concurrence ») ;
+//  - messages de #862, N2 et N3 (D12) : catégorie inconnue et catégorie S en « libellé (code) », taux en écriture française ;
+//    « code d’unité » pour le doublon, le refus des clés et le journal (MB-3, choix par défaut, à confirmer) ; « « actif »
+//    doit valoir true ou false. » gardé (MB-4, choix par défaut, à confirmer).
+// Aucune option sans réponse de Nelson (FE-2b Q1 à Q4) n'est en jeu ici.
 import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, banc, randomUUID } from './aides/facture-echeance.mjs';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 import {
-  CATEGORIES_CAS, CHAMPS_CAS, CODE_DE_CATEGORIE, MESSAGES, PAIRES_AVIS, ROUTES_FE2B, STATUTS, chargerListes, donneesCas, insererCasSql, normal,
+  CATEGORIES_CAS, CHAMPS_CAS, CODE_DE_CATEGORIE, MESSAGES, PAIRES_AVIS, ROUTES_FE2B, STATUTS, chargerListes, donneesCas, insererCasSql, ligneSaisie, normal,
   normaliserPaires, outilsFe2b,
 } from './aides/lignes-tva-zero.mjs';
 
@@ -634,6 +645,207 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual([...chaines].filter((c) => c.startsWith('VATEX-ES-')), [], `${code} : aucun code espagnol`);
         assert.deepEqual(normaliserPaires(corps.paires), PAIRES_AVIS, `${code} : paires de l’avis`);
       }
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // FE-2b-2 : MB-1, un cas porté par un brouillon garde sa catégorie et son code VATEX (cadrage FE-2b-2 v2, § 2.7, D11).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Message exact du § 2.7 (apostrophe typographique du module, § 2.6).
+    const REFUS_MB1 = 'Ce cas est choisi sur un brouillon de facture : retirez-le du brouillon avant de changer sa catégorie ou son code VATEX.';
+    // Lignes d'essai d'un brouillon hors affaire ; les montants ne comptent pas ici (Q8 A : aucun calcul ne lit le cas).
+    const L0 = (quoi, casTvaZeroId) => ligneSaisie({ designation: `TEST FE-2b-2 ${quoi} ${b.suffixe()}`, quantite: '1', prixUnitaireHt: '100.00', tauxTva: '0', ...(casTvaZeroId ? { casTvaZeroId } : {}) });
+    const L20 = (quoi) => ligneSaisie({ designation: `TEST FE-2b-2 ${quoi} ${b.suffixe()}`, quantite: '1', prixUnitaireHt: '10.00', tauxTva: '20' });
+    const natureEnBase = async (id) => { const c = await o.casEnBase(id); return [c.tvaCategorie, c.tvaMotifCode]; };
+
+    // D11, refus. Un brouillon porte un cas AE (VATEX-EU-AE). Chaque changement de valeur de la catégorie ou du code est refusé en
+    // 409, au message exact, sans aucune écriture (empreinte de toute la base : ni le cas, ni sa version, ni le journal
+    // d'administration ne bougent) : catégorie vers E avec un code admis pour E, vers Z sans motif, code vers VATEX-FR-AE dans
+    // la même catégorie, en corps complet comme en corps partiel, par le super administrateur comme par l'administrateur ; un
+    // changement de catégorie accompagné d'une mention nouvelle n'écrit pas non plus la mention. Lectures écartées : le refus
+    // limité à la catégorie (mutant du § 8.4 : le code VATEX-FR-AE passerait) ; un refus réservé au corps complet ; une
+    // écriture partielle de la mention.
+    // D11, admis. Le libellé, le texte du motif et la mention se changent, le brouillon portant toujours le cas : en corps
+    // complet (o.putCas renvoie la catégorie et le code inchangés, T2 du § 2.7), avec la catégorie et le code entourés
+    // d'espaces (comparaison sur les valeurs relues par lireContenuCas, codes nettoyés), et en corps partiel. Lectures
+    // écartées : le refus déclenché dès que la clé est présente (mutant du § 8.4) ; la comparaison du corps brut, avant
+    // nettoyage. Chaque modification admise est journalisée avec les seuls champs changés.
+    test('MB-1 (D11) : la catégorie ou le code VATEX d’un cas porté par un brouillon ne se change pas (409, message exact), en corps complet comme partiel, sans écriture ni journal ; le libellé, le texte du motif et la mention se changent, même quand le corps renvoie la catégorie et le code inchangés ou entourés d’espaces', async () => {
+      let cas = await o.creerCas('AE');
+      const brouillon = await o.brouillon([L20('MB-1 ligne 20 %'), L0('MB-1 ligne 0 %', cas.id)]);
+      const casDuBrouillon = async () => (await o.lignes(brouillon.id)).map((l) => [l.casTvaZeroId, l.tvaCategorie, l.tvaMotifCode, l.tvaMention]);
+      assert.deepEqual(await casDuBrouillon(), [[null, null, null, null], [cas.id, null, null, null]], 'le brouillon porte le cas, sans copie');
+      const version = cas.updatedAt;
+      const refus = [
+        ['catégorie AE → E, avec un code admis pour E (corps complet)', () => o.putCas(cas, { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D' })],
+        ['catégorie AE → Z, sans motif (corps complet)', () => o.putCas(cas, { tvaCategorie: 'Z', tvaMotifCode: null, tvaMotifTexte: null })],
+        ['code VATEX-EU-AE → VATEX-FR-AE, catégorie inchangée (corps complet)', () => o.putCas(cas, { tvaMotifCode: 'VATEX-FR-AE' })],
+        ['code seul, en corps partiel', () => b.appeler('put', ROUTES_FE2B.unCas(cas.id), { tvaMotifCode: 'VATEX-FR-AE', expectedUpdatedAt: version })],
+        ['catégorie et code, en corps partiel', () => b.appeler('put', ROUTES_FE2B.unCas(cas.id), { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D', expectedUpdatedAt: version })],
+        ['catégorie changée avec une mention nouvelle', () => o.putCas(cas, { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D', tvaMention: `TEST mention refusée ${b.suffixe()}` })],
+        ['code changé avec un libellé nouveau, par l’administrateur', () => o.putCas(cas, { tvaMotifCode: 'VATEX-FR-AE', libelle: `TEST libellé refusé ${b.suffixe()}` }, b.par('AD'))],
+        ['catégorie changée par le directeur', () => o.putCas(cas, { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D' }, b.par('DIR'))],
+      ];
+      for (const [quoi, appel] of refus) await b.refuse(appel, 409, REFUS_MB1, `MB-1 : ${quoi}`);
+      assert.deepEqual(await o.casEnBase(cas.id), { id: cas.id, ...Object.fromEntries(CHAMPS_CAS.map((c) => [c, cas[c]])), actif: true }, 'cas inchangé');
+
+      // Mention nouvelle, corps complet : catégorie et code renvoyés inchangés.
+      let depuis = await o.instant();
+      const ancienneMention = cas.tvaMention;
+      const mention = `TEST Autoliquidation : mention corrigée ${b.suffixe()}`;
+      cas = await o.modifierCas(cas, { tvaMention: mention });
+      assert.deepEqual([cas.tvaCategorie, cas.tvaMotifCode, cas.tvaMention], ['AE', 'VATEX-EU-AE', mention]);
+      assert.equal((await o.casEnBase(cas.id)).tvaMention, mention);
+      let [entree, ...reste] = await o.journalAdmin(depuis);
+      assert.deepEqual(reste, [], 'une seule entrée');
+      verifierEntree(entree, { action: 'MODIFICATION', cibleId: cas.id, cible: cibleCas(cas.libelle), auteurId: b.secours.id });
+      assert.deepEqual([entree.avant, entree.apres], [{ tvaMention: ancienneMention }, { tvaMention: mention }]);
+
+      // Texte du motif nouveau, catégorie et code renvoyés entourés d'espaces : mêmes valeurs une fois nettoyées.
+      depuis = await o.instant();
+      const ancienMotif = cas.tvaMotifTexte;
+      const motif = `TEST motif corrigé ${b.suffixe()}`;
+      cas = await o.modifierCas(cas, { tvaCategorie: ' AE ', tvaMotifCode: ' VATEX-EU-AE ', tvaMotifTexte: motif }, b.par('AD'));
+      assert.deepEqual(await natureEnBase(cas.id), ['AE', 'VATEX-EU-AE'], 'catégorie et code enregistrés nettoyés');
+      assert.equal((await o.casEnBase(cas.id)).tvaMotifTexte, motif);
+      [entree, ...reste] = await o.journalAdmin(depuis);
+      assert.deepEqual(reste, []);
+      verifierEntree(entree, { action: 'MODIFICATION', cibleId: cas.id, cible: cibleCas(cas.libelle), auteurId: b.comptes.AD.id });
+      assert.deepEqual([entree.avant, entree.apres], [{ tvaMotifTexte: ancienMotif }, { tvaMotifTexte: motif }], 'ni la catégorie ni le code au journal');
+
+      // Libellé nouveau, corps complet.
+      const libelle = `TEST Cas AE renommé ${b.suffixe()}`;
+      cas = await o.modifierCas(cas, { libelle }, b.par('DIR'));
+      assert.equal((await o.casEnBase(cas.id)).libelle, libelle);
+
+      // Libellé, texte du motif et mention ensemble, en corps partiel (sans catégorie ni code).
+      const ensemble = { libelle: `TEST Cas AE partiel ${b.suffixe()}`, tvaMotifTexte: `TEST motif partiel ${b.suffixe()}`, tvaMention: `TEST Autoliquidation partielle ${b.suffixe()}` };
+      cas = await b.ok(b.appeler('put', ROUTES_FE2B.unCas(cas.id), { ...ensemble, expectedUpdatedAt: cas.updatedAt }));
+      assert.deepEqual(await o.casEnBase(cas.id), { id: cas.id, ...ensemble, tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', actif: true });
+
+      // Le brouillon porte toujours le cas, sans copie : seule l'émission copie le contenu du jour.
+      assert.deepEqual(await casDuBrouillon(), [[null, null, null, null], [cas.id, null, null, null]]);
+    });
+
+    // D11, « une fois le cas retiré du brouillon, la catégorie se change ». Deux brouillons portent le cas, le second sur deux
+    // lignes : le refus demeure tant qu'une seule ligne d'un seul brouillon le porte ; le cas retiré de toutes (PATCH de la
+    // ligne, § 2.3), la catégorie et le code se changent, journalisés ; puis le code seul, dans la nouvelle catégorie. Écarte
+    // un refus qui ne lirait que le premier brouillon ou la première ligne, et un refus qui survivrait au retrait.
+    test('MB-1 (D11) : tant qu’une ligne d’un brouillon porte le cas, le refus demeure ; le cas retiré de toutes, sa catégorie puis son code se changent, journalisés', async () => {
+      let cas = await o.creerCas('AE');
+      const premier = await o.brouillon([L0('MB-1 retrait A', cas.id)]);
+      const second = await o.brouillon([L0('MB-1 retrait B1', cas.id), L20('MB-1 retrait B 20 %'), L0('MB-1 retrait B2', cas.id)]);
+      const changement = { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D' };
+      await b.refuse(() => o.putCas(cas, changement), 409, REFUS_MB1, 'deux brouillons portent le cas');
+      const [lA] = await o.lignes(premier.id);
+      await b.ok(o.patch(premier.id, lA.id, { casTvaZeroId: null }));
+      await b.refuse(() => o.putCas(cas, changement), 409, REFUS_MB1, 'le second brouillon porte encore le cas, sur deux lignes');
+      const [lB1, , lB2] = await o.lignes(second.id);
+      await b.ok(o.patch(second.id, lB1.id, { casTvaZeroId: null }));
+      await b.refuse(() => o.putCas(cas, changement), 409, REFUS_MB1, 'la dernière ligne du second brouillon porte encore le cas');
+      await b.ok(o.patch(second.id, lB2.id, { casTvaZeroId: null }));
+
+      const depuis = await o.instant();
+      cas = await o.modifierCas(cas, changement);
+      assert.deepEqual([cas.tvaCategorie, cas.tvaMotifCode], ['E', 'VATEX-EU-D']);
+      assert.deepEqual(await natureEnBase(cas.id), ['E', 'VATEX-EU-D']);
+      const [entree, ...reste] = await o.journalAdmin(depuis);
+      assert.deepEqual(reste, []);
+      verifierEntree(entree, { action: 'MODIFICATION', cibleId: cas.id, cible: cibleCas(cas.libelle), auteurId: b.secours.id });
+      assert.deepEqual([entree.avant, entree.apres], [{ tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE' }, { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D' }]);
+      cas = await o.modifierCas(cas, { tvaMotifCode: 'VATEX-EU-F' });
+      assert.deepEqual(await natureEnBase(cas.id), ['E', 'VATEX-EU-F']);
+    });
+
+    // D11 et § 2.7 (« même requête que la désactivation ») : seul un brouillon retient le cas, quel que soit le compte qui l'a
+    // créé. Le brouillon d'une assistante technique bloque le changement demandé par l'administration ; une fois ce brouillon
+    // émis, la pièce n'est plus un brouillon : la catégorie se change, et la pièce émise garde les copies posées à son
+    // émission (copie figée, D8). Écarte un refus limité aux brouillons de l'administration, et un refus étendu aux pièces
+    // émises, qui interdirait toute correction d'un cas déjà facturé.
+    test('MB-1 (D11) : le brouillon d’une assistante technique retient le cas ; une fois émis, il ne le retient plus, la catégorie se change, et la pièce émise garde ses copies', async () => {
+      let cas = await o.creerCas('AE');
+      const brouillon = await o.brouillon([L0('MB-1 assistante', cas.id)], b.par('AT'));
+      await b.refuse(() => o.putCas(cas, { tvaMotifCode: 'VATEX-FR-AE' }), 409, REFUS_MB1, 'brouillon de l’assistante technique');
+      await b.emise(brouillon.id, b.par('AT'));
+      const copies = o.copies((await o.lignes(brouillon.id))[0]);
+      assert.deepEqual(copies, o.copiesDuCas(cas), 'copies posées à l’émission');
+      cas = await o.modifierCas(cas, { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D', tvaMention: `TEST Exonération après l’émission ${b.suffixe()}` });
+      assert.deepEqual(await natureEnBase(cas.id), ['E', 'VATEX-EU-D']);
+      assert.deepEqual(o.copies((await o.lignes(brouillon.id))[0]), copies, 'la pièce émise garde ses copies');
+    });
+
+    // § 2.7, « Concurrence » : la modification prend le verrou du paramétrage, puis le cas FOR UPDATE, comme la désactivation.
+    // Une transaction qui tient le cas en partage (comme la création d'un brouillon) et le pose sur un brouillon, sans encore
+    // valider, fait attendre le changement de catégorie ; validée, elle laisse le changement voir le brouillon, qui refuse
+    // (409). Écarte une lecture des brouillons faite avant le verrou du cas : elle ne verrait pas le brouillon en cours, et le
+    // changement passerait sur un cas que ce brouillon porte désormais.
+    test('MB-1 (§ 2.7, concurrence) : un changement de catégorie concurrent d’une transaction qui pose le cas sur un brouillon attend le cas, voit le brouillon et refuse (409) ; le cas est inchangé', async () => {
+      const cas = await o.creerCas('AE');
+      const f = await o.brouillon([L0('MB-1 concurrence')]);
+      const [ligne] = await o.lignes(f.id);
+      const tenu = await tenirVerrou(b.prisma, async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "CasTvaZero" WHERE "id" = ${cas.id} FOR SHARE`;
+        await tx.$executeRaw`UPDATE "FactureLigne" SET "casTvaZeroId" = ${cas.id} WHERE "id" = ${ligne.id}`;
+      }, { contexte: 'cas tenu en partage et posé sur un brouillon' });
+      let fini = false;
+      const reponse = Promise.resolve(o.putCas(cas, { tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D' })).finally(() => { fini = true; });
+      let attend;
+      try {
+        attend = await attendreArbre(b.prisma, tenu.pid, { fini: () => fini });
+      } finally {
+        tenu.liberer();
+        await tenu.fin;
+      }
+      const res = await reponse;
+      assert.ok(attend, 'le changement attend la ligne du cas');
+      assert.equal(res.status, 409, `${res.status} ${JSON.stringify(res.body)}`);
+      assert.equal(res.body?.error, REFUS_MB1);
+      assert.deepEqual(await natureEnBase(cas.id), ['AE', 'VATEX-EU-AE'], 'cas inchangé');
+      assert.equal((await o.lignes(f.id))[0].casTvaZeroId, cas.id);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // FE-2b-2 : messages de #862, N2 et N3 (cadrage FE-2b-2 v2, § 2.6, D12).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Textes exacts du § 2.6, apostrophe typographique ; chaque refus sans écriture. N2 : la catégorie inconnue nomme les six
+    // catégories d'un cas en « libellé (code) », dans l'ordre de la liste du code ; S, « Taux non nul (S) », avec les taux non
+    // nuls écrits à la française (5,5 et non 5.5) ; « « actif » doit valoir true ou false. » est gardé (MB-4). N3 (MB-3) :
+    // l'objet s'appelle « code d’unité » dans le doublon (création et modification), dans le refus des clés d'une création et
+    // dans le libellé du journal. Lectures écartées : les anciens messages (« choisissez E, AE, K, G, O, Z », « La catégorie S
+    // (taux normal) … », « Une correspondance existe déjà … », « Une correspondance se crée … ») ; une apostrophe droite.
+    test('messages de #862 (D12) : catégorie inconnue et catégorie S en « libellé (code) », taux à la française ; « code d’unité » au doublon, au refus des clés et au journal ; « « actif » doit valoir true ou false. » gardé ; rien d’écrit', async () => {
+      const INCONNUE = 'Catégorie de TVA inconnue : choisissez Exonération (E), Autoliquidation (AE), Livraison intracommunautaire (K), Export (G), Hors champ (O) ou Taux zéro (Z).';
+      const CATEGORIE_S = 'La catégorie Taux non nul (S) couvre les lignes à 5,5 %, 10 % et 20 % : elle ne s’emploie pas pour un cas de TVA à 0 %.';
+      const DOUBLON = 'Un code d’unité existe déjà pour cette unité.';
+      const CLES = 'Un code d’unité se crée par son unité et son code (liste UN/ECE).';
+      const ACTIF = '« actif » doit valoir true ou false.';
+
+      const existant = await o.creerCas('AE');
+      for (const [quoi, categorie] of [['hors liste', 'X'], ['en minuscules', 'ae'], ['vide', ''], ['de blancs', '  ']]) {
+        await b.refuse(() => o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), tvaCategorie: categorie }), 400, INCONNUE, `création, catégorie ${quoi}`);
+        await b.refuse(() => o.putCas(existant, { tvaCategorie: categorie }), 400, INCONNUE, `modification, catégorie ${quoi}`);
+      }
+      const sansCategorie = donneesCas(b.suffixe(), 'E');
+      delete sansCategorie.tvaCategorie;
+      await b.refuse(() => o.ecrireCas(sansCategorie), 400, INCONNUE, 'création sans catégorie');
+      await b.refuse(() => o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), tvaCategorie: 'S' }), 400, CATEGORIE_S, 'création, catégorie S');
+      await b.refuse(() => o.putCas(existant, { tvaCategorie: 'S' }), 400, CATEGORIE_S, 'modification, catégorie S');
+      for (const actif of ['oui', 'true', 1, null]) await b.refuse(() => o.putCas(existant, { actif }), 400, ACTIF, `« actif » à ${JSON.stringify(actif)}`);
+
+      const unite = o.unite('heure');
+      const depuis = await o.instant();
+      const code = await o.creerCorrespondance(unite, 'HUR');
+      const [entree, ...reste] = await o.journalAdmin(depuis);
+      assert.deepEqual(reste, []);
+      assert.equal(entree.cibleId, code.id);
+      assert.equal(entree.cibleLibelle, `Code d’unité « ${unite} »`, 'journal : « code d’unité », apostrophe typographique');
+      await b.refuse(() => o.ecrireCorrespondance(unite, 'C62'), 409, DOUBLON, 'doublon à la création');
+      await b.refuse(() => o.ecrireCorrespondance(` ${unite} `, 'C62'), 409, DOUBLON, 'doublon à la création, après nettoyage des espaces de bord');
+      const autre = await o.creerCorrespondance(o.unite('jour'), 'DAY');
+      await b.refuse(() => o.modifierCorrespondance(autre.id, unite, 'DAY'), 409, DOUBLON, 'doublon à la modification');
+      await b.refuse(() => b.appeler('post', ROUTES_FE2B.correspondances, { unite: o.unite('cles'), uniteCode: 'C62', code: 'C62' }), 400, CLES, 'clé en trop à la création');
+      await b.refuse(() => b.appeler('post', ROUTES_FE2B.correspondances, { unite: o.unite('cles'), uniteCode: 'C62', id: randomUUID() }), 400, CLES, 'identifiant imposé à la création');
     });
   });
 }

@@ -50,7 +50,8 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
     await page.getByRole('button', { name: 'Journal', exact: true }).click();
     const tableau = page.getByRole('table', { name: 'Entrées du journal' });
     const ligne = tableau.locator('tr', { hasText: `Admin journal ${suffixe}` }).filter({ hasText: 'Jours sans saisie' }).first();
-    await expect(ligne).toContainText('Paramètres (marge, acompte, alertes, destinataires)');
+    // Lot FE-2b-2 (cadrage v2, § 2.5, D9) : le type PARAMETRES nomme aussi les cas de TVA à 0 % et les codes d'unité.
+    await expect(ligne).toContainText('Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes d’unité)');
     await expect(ligne).toContainText(`Jours sans saisie : ${avant.joursSansSaisie ?? '—'}`);
     await expect(ligne).toContainText(`Jours sans saisie : ${jours}`);
     await expect(ligne.locator('td').first()).toHaveText(/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}$/);
@@ -72,7 +73,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
     // un auteur dont le nom contient « Type » (comptes de types-compte.spec.ts, restés sur une base conservée) ferait
     // désigner deux champs par getByLabel('Type').
     await filtres.getByLabel(/^Auteur/).selectOption({ label: `Admin journal ${suffixe}` });
-    await filtres.getByLabel(/^Type/).selectOption({ label: 'Paramètres (marge, acompte, alertes, destinataires)' });
+    await filtres.getByLabel(/^Type/).selectOption({ label: 'Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes d’unité)' });
     await filtres.getByRole('button', { name: 'Filtrer' }).click();
     await expect(tableau.locator('tbody tr')).toHaveCount(1);
     await expect(tableau.locator('tbody tr')).toContainText(`Jours sans saisie : ${jours}`);

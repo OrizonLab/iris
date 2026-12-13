@@ -1,6 +1,7 @@
 import {
   CATEGORIES_TVA_CAS, CODES_UNITE, CODES_VATEX_AVOIRS_SEULS, CODES_VATEX_CAS, PAIRES_VATEX_CATEGORIE,
 } from '../../commun/listesFacturationElectronique';
+import { TAUX_TVA_FRANCAIS, tauxFr } from '../../commun/tva';
 
 // Cas de TVA à 0 % et correspondance des unités (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 4.2 à § 4.4 ; réponses
 // Q5 A et Q6 A de Nelson du 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026). Les deux
@@ -116,6 +117,14 @@ export function lireCorrespondance(corps: Record<string, unknown>): Correspondan
 export type ContenuCas = { libelle: string; tvaCategorie: string; tvaMotifCode: string | null; tvaMotifTexte: string | null; tvaMention: string };
 export const CHAMPS_CAS = ['libelle', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'] as const;
 
+// Messages des catégories refusées, en français métier (lot FE-2b-2 ; #862, N2) : chaque catégorie par son libellé suivi
+// du code, jamais le code seul (cadrage FE-2b v3, § 8) ; S couvre tous les taux non nuls (réponse E-4 de l'avis du
+// 13-12-2026), tirés de la liste des taux français.
+const enumeration = (elements: string[]) => (elements.length > 1 ? `${elements.slice(0, -1).join(', ')} ou ${elements[elements.length - 1]}` : elements.join(''));
+const enumerationEt = (elements: string[]) => (elements.length > 1 ? `${elements.slice(0, -1).join(', ')} et ${elements[elements.length - 1]}` : elements.join(''));
+export const REFUS_CATEGORIE_S = `La catégorie Taux non nul (S) couvre les lignes à ${enumerationEt(TAUX_TVA_FRANCAIS.filter((taux) => taux !== 0).map((taux) => `${tauxFr(taux)} %`))} : elle ne s’emploie pas pour un cas de TVA à 0 %.`;
+export const REFUS_CATEGORIE_INCONNUE = `Catégorie de TVA inconnue : choisissez ${enumeration(CATEGORIES_TVA_CAS.map((code) => libelleCategorie(code)))}.`;
+
 // Lit et contrôle le contenu d'un cas : `corps` porte les champs saisis, `courant` le cas enregistré (modification : un champ
 // absent garde sa valeur).
 export function lireContenuCas(corps: Record<string, unknown>, courant?: ContenuCas): ContenuCas {
@@ -128,8 +137,8 @@ export function lireContenuCas(corps: Record<string, unknown>, courant?: Contenu
   const tvaMotifCode = typeof code === 'string' && code.trim() ? code.trim() : null;
   const categorie = champ('tvaCategorie');
   const tvaCategorie = typeof categorie === 'string' ? categorie.trim() : '';
-  if (tvaCategorie === 'S') throw new SaisieReglageInvalide('La catégorie S (taux normal) exige un taux de TVA non nul : elle ne s’emploie pas pour un cas de TVA à 0 %.');
-  if (!CATEGORIES_TVA_CAS.includes(tvaCategorie)) throw new SaisieReglageInvalide(`Catégorie de TVA inconnue : choisissez ${CATEGORIES_TVA_CAS.join(', ')}.`);
+  if (tvaCategorie === 'S') throw new SaisieReglageInvalide(REFUS_CATEGORIE_S);
+  if (!CATEGORIES_TVA_CAS.includes(tvaCategorie)) throw new SaisieReglageInvalide(REFUS_CATEGORIE_INCONNUE);
   const cas = { libelle, tvaCategorie, tvaMotifCode, tvaMotifTexte, tvaMention };
   const refus = refusContenuCas(cas);
   if (refus) throw new SaisieReglageInvalide(refus);

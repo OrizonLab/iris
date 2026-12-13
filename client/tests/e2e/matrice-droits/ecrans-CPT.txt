@@ -46,3 +46,4 @@ CPT | route /reglements | — | défaut | hors menu ; redirigée vers /
 CPT | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 CPT | route /societe | — | défaut | hors menu ; redirigée vers /
 CPT | route /statistiques | — | défaut | hors menu ; redirigée vers /
+CPT | route /tva-zero-et-unites | — | défaut | hors menu ; redirigée vers /

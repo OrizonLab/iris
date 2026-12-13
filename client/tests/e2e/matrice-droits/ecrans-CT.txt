@@ -46,3 +46,4 @@ CT | route /reglements | — | défaut | hors menu ; redirigée vers /
 CT | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 CT | route /societe | — | défaut | hors menu ; redirigée vers /
 CT | route /statistiques | — | défaut | menu « Pilotage › Statistiques » ; accessible
+CT | route /tva-zero-et-unites | — | défaut | hors menu ; redirigée vers /

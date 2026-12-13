@@ -51,7 +51,9 @@ export const uniteReprise = (unite: string | null | undefined) => unite?.trim() 
 
 // FE-2b Q4, option B appliquée sans réponse (M-5) : l'unité d'une ligne d'échéance d'un contrat récurrent est nulle à la
 // création et se saisit sur le brouillon (la ligne vaut 1 × le montant de la période ; quantité et unité du contrat restent
-// dans sa désignation et dans le registre des échéances). Une autre réponse se code ici, depuis la ligne du contrat.
+// dans sa désignation et dans le registre des échéances). Une réponse A se code ici : la ligne porterait le texte fixe
+// « période » (cadrage FE-2b v3, § 12.1) ; jamais l'unité du contrat avec une quantité de 1 (avis du 13-12-2026 sur le
+// cadrage, § 3.3).
 export function uniteLigneEcheance(_ligneContrat: { unite: string | null }): string | null {
   return null;
 }
@@ -176,3 +178,10 @@ export function placementMentionTvaZero(lignes: LigneImprimee[]): { sousTotal: s
   return { sousTotal: null, parLigne: lignes.map((l) => (Number(l.tauxTva) === 0 && l.tvaMention ? l.tvaMention : null)) };
 }
 export const mentionRepliee = (mention: string) => replierTexte(mention, LARGEUR_MENTION);
+// Sous une ligne (MB-2, lot FE-2b-2 ; #861, N-13 ; choix d'affichage par défaut, à confirmer) : la mention est décalée de
+// deux caractères, dans la police à chasse fixe des lignes, pour se rattacher visiblement à sa ligne, et repliée à 78 pour
+// garder la largeur totale de 80. Corps inchangé (8 ; l'avis déconseille plus petit, N-15). La mention du sous-total garde
+// mentionRepliee, sans retrait.
+export const LARGEUR_MENTION_LIGNE = 78;
+export const RETRAIT_MENTION_LIGNE = '  ';
+export const mentionSousLigne = (mention: string) => replierTexte(mention, LARGEUR_MENTION_LIGNE).map((morceau) => `${RETRAIT_MENTION_LIGNE}${morceau}`);
