@@ -11301,7 +11301,7 @@ La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour t
 
 ## Lot du 13-12-2026 (#859)
 
-*Rédigé le 13-12-2026, `main` à `e515516` (après la fusion de #859).* Une PR de code fusionnée le 13-12-2026 à 05:42:39 UTC, après #852 (`4473770`) : [#859](https://github.com/OrizonLab/iris/pull/859), « FE-2b-1 : unité et cas de TVA à 0 % des lignes de facture (serveur) », par commit de fusion `e515516` (tête `a4ce158`, cinq commits : `8b869a9`, `686c82f`, `6aece14`, `d9679c1`, `a4ce158`). Elle livre le sous-lot FE-2b-1 du cadrage FE-2b v3 du 13-12-2026 (contrôle de cohérence en mode 1 : « prêt à coder » ; avis de l'`expert-comptable` sur le cadrage : « favorable sous réserves »). **Ce lot ne consigne aucune nouvelle décision de Nelson** : les questions FE-2b Q1 à Q4 et la lecture M-13, envoyées à Nelson le 13-12-2026, sont **sans réponse** ; le lot applique les options A, B, B, B sans réponse (choix par défaut, à confirmer), qui ne sont pas des réponses de Nelson. Le cadrage FE-2b v3 n'est pas dans le dépôt, alors que le code en cite les paragraphes (D8 du contrôle de cohérence ; même sujet que [#806](https://github.com/OrizonLab/iris/issues/806)).
+*Rédigé le 13-12-2026, `main` à `e515516` (après la fusion de #859).* Une PR de code fusionnée le 13-12-2026 à 05:42:39 UTC, après #857 (`cb88cd0`, documentaire) et #852 (`4473770`) : [#859](https://github.com/OrizonLab/iris/pull/859), « FE-2b-1 : unité et cas de TVA à 0 % des lignes de facture (serveur) », par commit de fusion `e515516` (tête `a4ce158`, cinq commits : `8b869a9`, `686c82f`, `6aece14`, `d9679c1`, `a4ce158`). Elle livre le sous-lot FE-2b-1 du cadrage FE-2b v3 du 13-12-2026 (contrôle de cohérence en mode 1 : « prêt à coder » ; avis de l'`expert-comptable` sur le cadrage : « favorable sous réserves »). **Ce lot ne consigne aucune nouvelle décision de Nelson** : les questions FE-2b Q1 à Q4 et la lecture M-13, envoyées à Nelson le 13-12-2026, sont **sans réponse** ; le lot applique les options A, B, B, B sans réponse (choix par défaut, à confirmer), qui ne sont pas des réponses de Nelson. Le cadrage FE-2b v3 n'est pas dans le dépôt, alors que le code en cite les paragraphes (D8 du contrôle de cohérence ; même sujet que [#806](https://github.com/OrizonLab/iris/issues/806)).
 
 ### #859 : unité et cas de TVA à 0 % des lignes de facture (FE-2b-1, serveur)
 
@@ -11343,7 +11343,7 @@ La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour t
 - **Corrections après audits.** Un seul push correctif à chaque étape : `d9679c1` (C1, T1, T2, N1 à N3, N-11 avec ses tests) puis `a4ce158` (commentaires et documentation : C1 et C2 du contrôle, N4, N7).
 - **Issues de suivi** (toutes `suivi-audit`, ouvertes) : [#860](https://github.com/OrizonLab/iris/issues/860) (unité d'une ligne de devis : caractères de contrôle non filtrés, repris au temps passé ; N3 de l'audit des droits, N4 des montants) ; [#861](https://github.com/OrizonLab/iris/issues/861) (notes N-12 à N-14 de l'avis comptable) ; [#862](https://github.com/OrizonLab/iris/issues/862) (FE-2b-2 : listes officielles, messages et noms des réglages ; N1, N2, N3 et N5 du contrôle) ; [#858](https://github.com/OrizonLab/iris/issues/858) (provenance des listes, créée avant le lot). **Commentaire d'état** sur [#809](https://github.com/OrizonLab/iris/issues/809) : [7666898715](https://github.com/OrizonLab/iris/issues/809#issuecomment-7666898715) (NC-1 traitée en partie, toujours ouverte pour la mise en service).
 - **Notes du contrôle de cohérence versées par la PR documentaire** (D1 à D9) : **D1** note ajoutée à la passation (section 4, deux endroits du bloc « TVA française ») et à ce fichier (entrée « Pas de mention pour l'instant », [citation d'origine](#décisions-du-29-10-2026-nuit-sur-la-tva-française) inchangée) : remplacée pour NC-1 par QC2 A depuis FE-2b-1 ; **D2** statuts (FE-2b-1 implémenté, non validé pour mise en service, non validé comptablement ; FE-2 partiel) ; **D3** NC-1 ; **D4** à reporter à FE-2d (ci-dessus) ; **D5** questions sans réponse ; **D6** choix par défaut ; **D7** suivis ; **D8** cadrage FE-2b v3 absent du dépôt, signalé là où [#806](https://github.com/OrizonLab/iris/issues/806) est suivi ; **D9** FE-2b-2 renvoie à [#862](https://github.com/OrizonLab/iris/issues/862) ; la section 4.1 de `FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md` existe mais s'intitule « Identité fiscale de la société » et ne décrit pas encore, à `e515516`, la saisie des cas de TVA à 0 % ni des codes d'unité : le cadrage FE-2b v3 (§ 5) la confie à FE-2b-2, au point 1 et sans treizième point (choix par défaut, à confirmer).
-- **Documentation mise à jour par la PR de code.** `FACTURATION-ELECTRONIQUE-CIBLE.md` § 6, lignes 5 et 10 du tableau (suites du 13-12-2026) ; `MODELE-DROITS-COMPTES.md` (droits des routes du lot). Passation (point de reprise, sections 3 à 5) et ce fichier : PR documentaire qui suit ; textes remplacés de la passation : [archive](#fragments-remplacés-de-la-passation-13-12-2026-après-859).
+- **Documentation mise à jour par la PR de code.** `FACTURATION-ELECTRONIQUE-CIBLE.md` § 6, lignes 5 et 10 du tableau (suites du 13-12-2026) ; `MODELE-DROITS-COMPTES.md` (droits des routes du lot). Passation (point de reprise, sections 1 à 5) et ce fichier : PR documentaire qui suit ; textes remplacés de la passation : [archive](#fragments-remplacés-de-la-passation-13-12-2026-après-859).
 
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
@@ -11650,6 +11650,30 @@ Réserves de QK-01 (avis du 06-12-2026, § 4.3) : **QK-R1** (date de prestation 
 - **Passation, section 3, bloc « FE-2 » (statut, texte remplacé, après #859)** :
 
   > **Statut : FE-2 est partiel** : FE-2a-1 ([#810](https://github.com/OrizonLab/iris/pull/810)) et FE-2a-2 ([#837](https://github.com/OrizonLab/iris/pull/837)) sont **implémentés**, non validés pour mise en service ; FE-2b à FE-2d restent **prévus** ;
+
+- **Passation, point de reprise, réponses du 06-12-2026 (mise à jour datée, texte remplacé, après #859)** :
+
+  > *(État du 06-12-2026, mis à jour le 12-12-2026 : FE-2a-1 et FE-2a-2 sont implémentés par #810 et #837, FE-2b à FE-2d restent prévus, et les premiers avis de l'agent sont rendus : section 5.)*
+
+- **Passation, section 1, facturation électronique (libellé, texte remplacé, après #859)** :
+
+  > **Prévu, hors FE-1a, FE-1b, FE-1c, FE-2a-1 et FE-2a-2** :
+
+- **Passation, section 1, facturation électronique (fin, texte remplacé, après #859)** :
+
+  > FE-2 est ainsi **partiel** ; le reste de FE-2 (FE-2b à FE-2d ; cadré le 06-12-2026, treize questions répondues par Nelson le 06-12-2026 : section 3) à FE-12 sont **prévus**.
+
+- **Passation, section 2, facturation électronique (texte remplacé, après #859)** :
+
+  > FE-2a-1 est **implémenté** par [#810](https://github.com/OrizonLab/iris/pull/810) et FE-2a-2 par [#837](https://github.com/OrizonLab/iris/pull/837) (non validés pour mise en service), le reste (FE-2b à FE-2d) est **prévu**
+
+- **Passation, section 4, bloc « TVA française », puce « Facturation électronique » (statut, texte remplacé, après #859)** :
+
+  > - **Facturation électronique** (**prévu**, rien n'est implémenté ni validé ; la proposition ne tranche rien) : « 0 % sans catégorie, sans motif, sans mention »
+
+- **Passation, section 4, titre du bloc « FE-2 : points tranchés » (texte remplacé, après #859)** :
+
+  > FE-2a-1 et FE-2a-2 implémentés par [#810](https://github.com/OrizonLab/iris/pull/810) et [#837](https://github.com/OrizonLab/iris/pull/837), le reste prévu**
 
 ## En-tête de la passation au 30-10-2026
 
