@@ -56,6 +56,8 @@ import { enregistrerRoutesPlanning } from './src/domaines/planning/routes';
 export { libelleComptableValide } from './src/domaines/comptabilite/metier';
 import { enregistrerRoutesFactures, enregistrerRoutesEmissionFactures } from './src/domaines/factures/routes';
 import { enregistrerRoutesFactureTempsPasse } from './src/domaines/factures/routesTempsPasse';
+import { enregistrerRoutesLignesFacture } from './src/domaines/factures/routesLignes';
+import { enregistrerRoutesTvaZeroUnites } from './src/domaines/tvaZeroUnites/routes';
 import { enregistrerRoutesReglements } from './src/domaines/reglements/routes';
 import { enregistrerRoutesComptabilite } from './src/domaines/comptabilite/routes';
 import { weekBoundsFrom, periodBounds } from './src/domaines/statistiques/metier';
@@ -96,6 +98,11 @@ enregistrerRoutesEmissionFactures(app);
 
 // --- Facture au temps passé d'une intervention : aperçu et brouillon (src/domaines/factures/routesTempsPasse.ts) ---
 enregistrerRoutesFactureTempsPasse(app);
+
+// --- Unité et cas de TVA à 0 % d'une ligne de brouillon (src/domaines/factures/routesLignes.ts) ; réglages des cas et des
+// codes d'unité, listes officielles (src/domaines/tvaZeroUnites/routes.ts) ---
+enregistrerRoutesLignesFacture(app);
+enregistrerRoutesTvaZeroUnites(app);
 
 // --- Règlements clients (src/domaines/reglements/routes.ts) ---
 enregistrerRoutesReglements(app);

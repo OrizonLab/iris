@@ -1055,8 +1055,47 @@ model FactureLigne {
   totalTtc       Decimal @db.Decimal(12, 2)
   // Échéance facturée d'une ligne de facture d'échéance (lot (k), K-1b-1), une au plus.
   echeanceFacturee EcheanceFacturee?
+  // Lot FE-2b-1 (cadrage FE-2b v3, § 4.1) : unité de la société et cas de TVA à 0 % choisis sur le brouillon (le cas sur une
+  // ligne à 0 % seulement, CHECK) ; code d'unité et copies du cas posés à l'émission (src/domaines/factures/lignesTva.ts),
+  // figés ensuite (facture_ligne_figee). Nuls sur les pièces d'avant le lot (règle 4).
+  unite          String?
+  casTvaZeroId   String?
+  casTvaZero     CasTvaZero? @relation(fields: [casTvaZeroId], references: [id], onDelete: Restrict)
+  uniteCode      String?
+  tvaCategorie   String?
+  tvaMotifCode   String?
+  tvaMotifTexte  String?
+  tvaMention     String?
 
   @@unique([factureId, ordre])
+  @@index([casTvaZeroId])
+}
+
+// Cas de TVA à 0 % de la société (lot FE-2b-1 ; réponse Q6 A de Nelson du 06-12-2026, lecture retenue, à confirmer ; cadrage
+// FE-2b v3, § 4.2) : vide à l'installation, tenu par l'administration (src/domaines/tvaZeroUnites/), journalisé (type
+// PARAMETRES). Un cas ne se supprime pas : il se désactive. Catégorie et motif : règles de la norme en CHECK et dans l'API.
+model CasTvaZero {
+  id            String         @id @default(uuid())
+  libelle       String         @unique
+  tvaCategorie  String
+  tvaMotifCode  String?
+  tvaMotifTexte String?
+  tvaMention    String
+  actif         Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  lignes        FactureLigne[]
+}
+
+// Correspondance « unité de la société → code officiel » (lot FE-2b-1 ; réponse Q5 A de Nelson du 06-12-2026, lecture
+// retenue, à confirmer ; cadrage FE-2b v3, § 4.3) : vide à l'installation, tenue par l'administration, journalisée. Le texte
+// de l'unité est comparé exactement, majuscules comprises.
+model CorrespondanceUnite {
+  id        String   @id @default(uuid())
+  unite     String   @unique
+  uniteCode String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model FactureVentilationTva {

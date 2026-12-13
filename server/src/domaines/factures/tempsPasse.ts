@@ -4,6 +4,7 @@ import { PLAFOND_MONTANT, arrondiCommercialLigneHt, centimesTtcLigne, totauxPiec
 import { dateEmissionEstFuture, dateIsoStricte } from '../../commun/dates';
 import { estTauxTvaFrancais } from '../../commun/tva';
 import { ventilationTvaDerivee } from './metier';
+import { uniteReprise } from './lignesTva';
 import { FACTURE_VIVANTE } from './repere';
 import { isAdminRole } from '../../droits/roles';
 
@@ -128,7 +129,7 @@ async function verrouillerChaine(db: Db, interventionId: string): Promise<string
 
 export type LigneFactureTempsPasse = {
   ordre: number; designation: string; nature: string; quantite: number; prixUnitaireHt: number; tauxTva: number;
-  totalHt: number; totalTtc: number; tempsPasse: boolean;
+  totalHt: number; totalTtc: number; tempsPasse: boolean; unite: string | null;
 };
 
 // role : celui du lecteur. Une assistante technique ne voit pas les factures de l'administration : le refus
@@ -220,6 +221,8 @@ export async function preparerFactureTempsPasse(db: Db, interventionId: string, 
     return {
       ordre, designation: ligne.designation, nature: ligne.nature === 'FOURNITURE' ? 'ARTICLE' : 'PRESTATION',
       quantite: quantite.toNumber(), prixUnitaireHt: ligne.prixUnitaireHt.toNumber(), tauxTva: ligne.tauxTva.toNumber(), totalHt, totalTtc, tempsPasse: ligne.tempsPasse,
+      // Unité de la ligne du devis (lot FE-2b-1, cadrage § 2.2) ; aucun cas de TVA à 0 % : il se choisit sur le brouillon.
+      unite: uniteReprise(ligne.unite),
     };
   });
   // La TVA légale s'arrondit sur la base HT cumulée de chaque taux, comme pour toute facture ; les sommes sont exactes (#684).

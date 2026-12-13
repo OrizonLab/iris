@@ -1,0 +1,178 @@
+import { Prisma } from '@prisma/client';
+import { FactureInvalideError } from '../../commun/montants';
+import { replierTexte } from '../documents/gabarit';
+import { SaisieReglageInvalide, lireUnite } from '../tvaZeroUnites/metier';
+import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
+
+// Unité et cas de TVA à 0 % des lignes de facture (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 2 ; réponses Q5 A, Q6 A,
+// Q7 B et Q8 A de Nelson du 06-12-2026). Aucun montant ne change : aucun calcul ne lit ces colonnes, chacun reste indexé par
+// le seul taux (cadrage, § 6).
+// - Sur un brouillon : l'unité (texte de la société) et le cas choisi, à la création ou par PATCH …/lignes/:ligneId.
+// - À l'émission, avant le passage à EMISE (le déclencheur facture_ligne_figee fige ensuite la ligne) : le code d'unité, tiré
+//   de la correspondance du jour, et les quatre champs du cas, ses valeurs du jour. Aucune copie sur un brouillon (M-10).
+// Options appliquées faute de réponse de Nelson (cadrage, § 12.1), chacune isolée dans une petite fonction ci-dessous :
+// FE-2b Q1 A (au plus un cas par facture), Q2 B (mélange de lignes à 0 % avec et sans cas admis), Q3 B (unité non imprimée),
+// Q4 B (unité d'une ligne d'échéance vide à la création). Le refus d'un second cas agit sans réglage (M-13, à confirmer).
+
+export const REFUS_CAS_INVALIDE = 'Cas de TVA à 0 % invalide.';
+export const REFUS_CAS_TAUX = 'Un cas de TVA à 0 % ne se choisit que sur une ligne dont la TVA vaut 0 %.';
+export const REFUS_CAS_INACTIF = 'Cas de TVA à 0 % introuvable ou désactivé : choisissez un cas actif.';
+// Q7 B étendue par FE-2b Q1 (option A) : règle d'intégrité de la ventilation, unique par taux (règle permanente 1).
+export const REFUS_PLUSIEURS_CAS = 'Une facture porte au plus un cas de TVA à 0 % : choisissez le même cas pour toutes ses lignes à 0 %.';
+
+type LigneAvecCas = { tauxTva: Prisma.Decimal | number; casTvaZeroId: string | null };
+const aZero = (tauxTva: Prisma.Decimal | number) => (typeof tauxTva === 'number' ? tauxTva === 0 : tauxTva.isZero());
+
+// --- Saisie ---
+// Unité d'une ligne : texte nettoyé, 40 caractères au plus, sinon nulle (même borne que le devis).
+export function lireUniteLigne(valeur: unknown): string | null {
+  try { return lireUnite(valeur); } catch (error) {
+    if (error instanceof SaisieReglageInvalide) throw new FactureInvalideError(error.message);
+    throw error;
+  }
+}
+// Cas choisi sur une ligne : identifiant, ou nul (absent, nul ou vide).
+export function lireCasLigne(valeur: unknown): string | null {
+  if (valeur === undefined || valeur === null) return null;
+  if (typeof valeur !== 'string') throw new FactureInvalideError(REFUS_CAS_INVALIDE);
+  return valeur.trim() || null;
+}
+// Unité et cas d'une ligne saisie à la création d'un brouillon (POST /api/factures) ; le cas, sur une ligne à 0 % seulement.
+export function uniteEtCasSaisis(ligne: { unite?: unknown; casTvaZeroId?: unknown } | null | undefined, tauxTva: number) {
+  const unite = lireUniteLigne(ligne?.unite);
+  const casTvaZeroId = lireCasLigne(ligne?.casTvaZeroId);
+  if (casTvaZeroId !== null && tauxTva !== 0) throw new FactureInvalideError(REFUS_CAS_TAUX);
+  return { unite, casTvaZeroId };
+}
+
+// Unité reprise d'une ligne source (ligne de devis d'une facture au temps passé, cadrage § 2.2) : nettoyée des espaces de
+// bord, vide → nulle. Le devis la borne déjà à 40 caractères (devis/metier.ts).
+export const uniteReprise = (unite: string | null | undefined) => unite?.trim() || null;
+
+// FE-2b Q4, option B appliquée sans réponse (M-5) : l'unité d'une ligne d'échéance d'un contrat récurrent est nulle à la
+// création et se saisit sur le brouillon (la ligne vaut 1 × le montant de la période ; quantité et unité du contrat restent
+// dans sa désignation et dans le registre des échéances). Une autre réponse se code ici, depuis la ligne du contrat.
+export function uniteLigneEcheance(_ligneContrat: { unite: string | null }): string | null {
+  return null;
+}
+
+// --- Règle d'un cas par facture (Q1 A) et mélange (Q2) ---
+export const casDistincts = (lignes: { casTvaZeroId: string | null }[]) => [...new Set(lignes.flatMap((l) => (l.casTvaZeroId ? [l.casTvaZeroId] : [])))].sort();
+export const plusieursCas = (lignes: { casTvaZeroId: string | null }[]) => casDistincts(lignes).length > 1;
+// Lignes à 0 % dont certaines portent un cas et d'autres non.
+export function lignesAZeroMelees(lignes: LigneAvecCas[]): boolean {
+  const zero = lignes.filter((l) => aZero(l.tauxTva));
+  return zero.some((l) => l.casTvaZeroId !== null) && zero.some((l) => l.casTvaZeroId === null);
+}
+// FE-2b Q2, option B appliquée sans réponse : le mélange reste admis (son refus relève de FE-2d, avec le réglage de Q1 A).
+// Si Nelson répond A, cette fonction rend un refus quand `lignesAZeroMelees` est vrai, à la création d'un brouillon saisi
+// (400) et à l'émission (409), et non au PATCH d'une ligne (cadrage, § 2.4).
+export function refusMelangeCas(_lignes: LigneAvecCas[]): string | null {
+  return null;
+}
+// Création d'un brouillon saisi : refus 400 (FactureInvalideError).
+export function exigerCasCoherents(lignes: LigneAvecCas[]) {
+  if (plusieursCas(lignes)) throw new FactureInvalideError(REFUS_PLUSIEURS_CAS);
+  const melange = refusMelangeCas(lignes);
+  if (melange) throw new FactureInvalideError(melange);
+}
+
+// Cas choisis, lus en partage (FOR SHARE) avant l'écriture du brouillon ou de la ligne : une désactivation concurrente
+// (paramétrage, puis cas FOR UPDATE) attend la fin de l'écriture et voit alors le brouillon, ou passe d'abord, et le cas,
+// relu, est refusé ici (cadrage, § 5, N14). Inconnu ou désactivé : 400.
+export async function exigerCasChoisissables(tx: Prisma.TransactionClient, ids: string[]) {
+  if (!ids.length) return;
+  const lus = await tx.$queryRaw<Array<{ id: string; actif: boolean }>>(Prisma.sql`SELECT "id", "actif" FROM "CasTvaZero"
+    WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR SHARE`);
+  if (lus.length !== ids.length || lus.some((cas) => !cas.actif)) throw new FactureRattachementRefuse(400, REFUS_CAS_INACTIF);
+}
+
+// --- Émission ---
+type CasLu = { tvaCategorie: string; tvaMotifCode: string | null; tvaMotifTexte: string | null; tvaMention: string };
+const copiesDuCas = (cas: CasLu) => ({ tvaCategorie: cas.tvaCategorie, tvaMotifCode: cas.tvaMotifCode, tvaMotifTexte: cas.tvaMotifTexte, tvaMention: cas.tvaMention });
+
+// Code officiel de chaque unité, d'après la correspondance du jour (texte exact, M-4) ; nul sans unité ou sans correspondance.
+async function codesUnite(tx: Prisma.TransactionClient, unites: (string | null)[]) {
+  const distinctes = [...new Set(unites.filter((u): u is string => u !== null))];
+  if (!distinctes.length) return new Map<string, string>();
+  const lues = await tx.correspondanceUnite.findMany({ where: { unite: { in: distinctes } }, select: { unite: true, uniteCode: true } });
+  return new Map(lues.map((c) => [c.unite, c.uniteCode]));
+}
+
+// Dans la transaction de l'émission, sous le verrou du paramétrage comptable (que toute écriture d'un cas ou d'une
+// correspondance prend d'abord) et de la facture, avant la séquence : un refus (409) ne consomme aucun numéro. Les copies
+// sont écrites avant le passage à EMISE, seule fenêtre où les déclencheurs admettent la modification de la ligne. Elles sont
+// toutes réécrites, aux valeurs du jour ou nulles : une valeur posée sur le brouillon hors de l'API (SQL direct, M-10) ne
+// survit pas à l'émission.
+const CHAMPS_COPIES = ['uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'] as const;
+type Copies = Record<(typeof CHAMPS_COPIES)[number], string | null>;
+const SANS_COPIE = { tvaCategorie: null, tvaMotifCode: null, tvaMotifTexte: null, tvaMention: null };
+export async function copierLignesALEmission(tx: Prisma.TransactionClient, facture: { lignes: Array<LigneAvecCas & Copies & { id: string; unite: string | null }> }) {
+  if (plusieursCas(facture.lignes)) throw new FactureRattachementRefuse(409, REFUS_PLUSIEURS_CAS);
+  const melange = refusMelangeCas(facture.lignes);
+  if (melange) throw new FactureRattachementRefuse(409, melange);
+  const [casId] = casDistincts(facture.lignes);
+  const cas = casId ? await tx.casTvaZero.findUniqueOrThrow({ where: { id: casId }, select: { tvaCategorie: true, tvaMotifCode: true, tvaMotifTexte: true, tvaMention: true } }) : null;
+  const codes = await codesUnite(tx, facture.lignes.map((l) => l.unite));
+  for (const ligne of facture.lignes) {
+    const copies: Copies = {
+      uniteCode: ligne.unite === null ? null : codes.get(ligne.unite) ?? null,
+      ...(ligne.casTvaZeroId !== null && cas ? copiesDuCas(cas) : SANS_COPIE),
+    };
+    if (CHAMPS_COPIES.every((champ) => ligne[champ] === copies[champ])) continue;
+    await tx.factureLigne.update({ where: { id: ligne.id }, data: copies });
+  }
+}
+
+// --- Avoir partiel ---
+// Lignes saisies, normalisées par lignesAvoirPartiel (montants inchangés), avec leur unité.
+export function lignesAvoirAvecUnite(brutes: unknown) {
+  const lignes = lignesAvoirPartiel(brutes);
+  const saisies = Array.isArray(brutes) ? brutes : [];
+  return lignes.map((ligne, index) => ({ ...ligne, unite: lireUniteLigne(saisies[index]?.unite) }));
+}
+type LigneOrigine = LigneAvecCas & { tvaCategorie: string | null; tvaMotifCode: string | null; tvaMotifTexte: string | null; tvaMention: string | null };
+// L'avoir partiel naît émis : code d'unité de la correspondance du jour ; une ligne à 0 % reprend le cas et les copies figées
+// de la facture d'origine si toutes ses lignes à 0 % portent ce cas, sinon aucun (M-6 ; cadrage, § 2.2).
+export async function lignesAvoirAvecCopies<L extends { tauxTva: number; unite: string | null }>(tx: Prisma.TransactionClient, lignes: L[], origine: LigneOrigine[]) {
+  const zero = origine.filter((l) => aZero(l.tauxTva));
+  const repris = zero.length && zero.every((l) => l.casTvaZeroId !== null && l.casTvaZeroId === zero[0].casTvaZeroId) ? zero[0] : null;
+  const codes = await codesUnite(tx, lignes.map((l) => l.unite));
+  return lignes.map((ligne) => ({
+    ...ligne,
+    uniteCode: ligne.unite === null ? null : codes.get(ligne.unite) ?? null,
+    ...(repris && ligne.tauxTva === 0 ? {
+      casTvaZeroId: repris.casTvaZeroId, tvaCategorie: repris.tvaCategorie, tvaMotifCode: repris.tvaMotifCode, tvaMotifTexte: repris.tvaMotifTexte, tvaMention: repris.tvaMention,
+    } : {}),
+  }));
+}
+
+// --- Journal du PATCH d'une ligne (MODIFICATION_BROUILLON_LIGNE) ---
+// Modèle du cadrage (§ 2.3) : « Ligne 2 : unité « h » → « heure » ; cas de TVA à 0 % « — » → « <libellé> » ».
+const texteJournal = (valeur: string | null) => `« ${valeur ?? '—'} »`;
+export function detailModificationLigne(ordre: number, avant: { unite: string | null; cas: string | null }, apres: { unite: string | null; cas: string | null }) {
+  const changes: string[] = [];
+  if (avant.unite !== apres.unite) changes.push(`unité ${texteJournal(avant.unite)} → ${texteJournal(apres.unite)}`);
+  if (avant.cas !== apres.cas) changes.push(`cas de TVA à 0 % ${texteJournal(avant.cas)} → ${texteJournal(apres.cas)}`);
+  return `Ligne ${ordre + 1} : ${changes.join(' ; ')}`;
+}
+
+// --- Impression (NC-1 ; QC2 A) ---
+// FE-2b Q3, option B appliquée sans réponse : l'unité n'est pas imprimée (Q12 A). Si Nelson répond A, cette fonction ajoute
+// l'unité à la quantité.
+export function quantiteImprimee(ligne: { quantite: unknown; unite?: string | null }): string {
+  return String(ligne.quantite);
+}
+
+// Mention copiée du cas, imprimée depuis les copies de la pièce, jamais depuis le cas vivant : rien sur un brouillon (copie
+// nulle). Si toutes les lignes à 0 % portent la même mention, elle s'imprime une fois sous « TVA 0 % sur … » ; sinon (Q2 B :
+// lignes à 0 % avec et sans cas), sous chaque ligne qui la porte (M-7 ; placement soumis au nouvel avis sur le code, § 2.7).
+export const LARGEUR_MENTION = 80;
+type LigneImprimee = { tauxTva: unknown; tvaMention?: string | null };
+export function placementMentionTvaZero(lignes: LigneImprimee[]): { sousTotal: string | null; parLigne: (string | null)[] } {
+  const zero = lignes.filter((l) => Number(l.tauxTva) === 0);
+  const mentions = new Set(zero.map((l) => l.tvaMention ?? null));
+  if (zero.length && mentions.size === 1 && !mentions.has(null)) return { sousTotal: zero[0].tvaMention!, parLigne: lignes.map(() => null) };
+  return { sousTotal: null, parLigne: lignes.map((l) => (Number(l.tauxTva) === 0 && l.tvaMention ? l.tvaMention : null)) };
+}
+export const mentionRepliee = (mention: string) => replierTexte(mention, LARGEUR_MENTION);

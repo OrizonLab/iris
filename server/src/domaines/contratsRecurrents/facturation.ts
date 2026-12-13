@@ -10,6 +10,7 @@ import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { estTauxTvaFrancais, REFUS_TAUX_TVA } from '../../commun/tva';
 import { FactureRattachementRefuse, factureInclude, formatMontantFacture, ventilationTvaDerivee } from '../factures/metier';
 import { facturesVisibles, pieceVisible } from '../factures/droits';
+import { uniteLigneEcheance } from '../factures/lignesTva';
 import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
 import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, calculerEcheancier } from './echeancier';
 import {
@@ -90,7 +91,7 @@ function preparerFacture(periode: PeriodeEcheancier, lignesContrat: LigneContrat
       facture: {
         ordre, designation: designationLigneFacture({ designation: contrat.designation, quantite: contrat.quantite, unite: contrat.unite }, echeance.debut, echeance.fin),
         nature: contrat.nature, quantite: 1, prixUnitaireHt: echeance.montantHt, tauxTva: echeance.tauxTva,
-        totalHt: echeance.montantHt, totalTtc: centimesTtcLigne(echeance.montantHt, echeance.tauxTva),
+        totalHt: echeance.montantHt, totalTtc: centimesTtcLigne(echeance.montantHt, echeance.tauxTva), unite: uniteLigneEcheance(contrat),
       },
       sousLigne: sousLigneEcheance({ quantite: contrat.quantite, prixUnitaireHt: contrat.prixUnitaireHt, periodePrix: contrat.periodePrix, montantBaseHt: echeance.montantBaseHt, remiseHt: echeance.remiseHt, montantHt: echeance.montantHt }),
       mentionRegularisation: prixAnnuelHt === null ? null : mentionRegularisationImprimee(mentionRegularisation, prixAnnuelHt),
