@@ -35,7 +35,7 @@ Claude Code répartit son travail entre les sous-agents de [`.claude/agents/`](.
 - la validation comptable des lots de montants, par l'`expert-comptable` (décision de Nelson du 06-12-2026) ;
 - la documentation, après la fusion.
 
-Ces sous-agents ne fusionnent rien et ne poussent rien. Chaque auditeur rend toutes ses remarques en un seul passage, classées bloquantes ou non, qui suivent la règle 3 de la méthode ci-dessous.
+Ces sous-agents ne fusionnent rien et ne poussent rien. Chaque auditeur rend toutes ses remarques en un seul passage, classées bloquantes ou non, qui suivent la règle 3 de la méthode ci-dessous ; les remarques bloquantes en détail, les autres en une ligne chacune ([`CLAUDE.md`](../CLAUDE.md#mode-de-livraison), puce « Coût du circuit », décision du 13-12-2026).
 
 ## Méthode de travail (décision du 16-10-2026)
 
@@ -51,7 +51,7 @@ Ce qui ne change pas : une PR par lot, jamais de push direct sur `main`, l'audit
 
 **Ordre pendant le pilote** (décision de Nelson du 19-10-2026) : « La prochaine PR fonctionnelle est le lot 3b. Jusqu'à la fin du pilote, un correctif ne passe avant un lot que s'il est bloquant ou s'il touche un montant. Tout le reste devient une issue, traitée après le pilote. » Le 21-10-2026, le lot 3 étant implémenté, Nelson a placé les lots pilotes 4 à 6 avant le premier jour, et #179, #181 et le lot P0 du paramétrage avant la fin du pilote ; pour P0, la lecture retenue est avant le premier jour ([historique](../docs/HISTORIQUE-DECISIONS.md#décisions-du-21-10-2026)).
 
-Choix de mise en œuvre de la règle 3 (choix par défaut, à confirmer) : l'étiquette s'appelle `suivi-audit` ; l'issue reprend le constat, sa preuve et le correctif proposé, et la PR la cite. Une revue classe ses remarques en R (défaut de comportement ou de sûreté), C (autre erreur à corriger avant fusion : documentation inexacte, test existant faux ou instable, procédure), T (test manquant seulement, hors montants) et N (notes).
+Choix de mise en œuvre de la règle 3 (choix par défaut, à confirmer) : l'étiquette s'appelle `suivi-audit` ; depuis la décision du 13-12-2026 ([`CLAUDE.md`](../CLAUDE.md#mode-de-livraison), puce « Coût du circuit »), une seule issue par PR regroupe ses remarques non bloquantes, chacune avec son constat, sa preuve et le correctif proposé, en quelques lignes, et la PR la cite. Une revue classe ses remarques en R (défaut de comportement ou de sûreté), C (autre erreur à corriger avant fusion : documentation inexacte, test existant faux ou instable, procédure), T (test manquant seulement, hors montants) et N (notes).
 
 ## Règles permanentes de conception (décision du 17-10-2026)
 
