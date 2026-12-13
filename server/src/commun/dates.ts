@@ -43,6 +43,15 @@ export function dateSeuleEnJourCivil(dateSeule: Date | string): string {
   return (typeof dateSeule === 'string' ? dateSeule : dateSeule.toISOString()).slice(0, 10);
 }
 
+// Le début d'un chantier converti avant #130 est un instant (lu dans le fuseau de l'entreprise) ;
+// depuis, la conversion pose une date-seule, comme une date corrigée à la main : stockée à minuit
+// UTC et lue telle quelle. Fonction pure, ici depuis le lot FE-2c-1 pour que le rendu des factures
+// (factures/pdf.ts, par factures/enTete.ts) ne charge pas la base ; chantiers/suivi.ts la réexporte.
+export function jourCivilDeDebut(dateDebut: Date | string, fuseauHoraire: string): string {
+  const iso = new Date(dateDebut).toISOString();
+  return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : jourCivilEntreprise(new Date(dateDebut), fuseauHoraire);
+}
+
 export function dateIsoStricte(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   // Le format métier français est JJ-MM-AAAA. YYYY-MM-DD reste accepté pour les champs

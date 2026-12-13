@@ -530,7 +530,7 @@ if (!TEST_DATABASE_URL) {
         await reussi(appeler('put', `/comptabilite/regles/${cle}`, { ...donnees, motif }));
       }
       await reussi(appeler('put', '/comptabilite/tva/20', { compteId: tva.id, motif }));
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1b v1', cgv: 'TEST CGV 6b1b v1', penalites: 'TEST pénalités 6b1b v1' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1b v1', cgv: 'TEST CGV 6b1b v1', penalites: 'TEST pénalités 6b1b v1', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await reussi(appeler('post', `/mentions-legales/${version.version}/publier`));
     };
 
@@ -725,7 +725,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(pdfFacture.nomFichier, `${facture.numero}.pdf`);
       assert.equal(pdfAvoir.nomFichier, `${avoir.numero}.pdf`);
 
-      const nouvellesMentions = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1b v2', cgv: 'TEST CGV 6b1b v2', penalites: 'TEST pénalités 6b1b v2' }), 201);
+      const nouvellesMentions = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1b v2', cgv: 'TEST CGV 6b1b v2', penalites: 'TEST pénalités 6b1b v2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await reussi(appeler('post', `/mentions-legales/${nouvellesMentions.version}/publier`));
       await ok(appeler('put', `/clients/${client.id}`, { raisonSociale: `TEST Client renommé après l’émission ${s}` }));
       await prisma.clientSite.update({ where: { id: client.siteFacturation.id }, data: { adresse: '99 avenue du Déménagement', codePostal: '13001', ville: 'Marseille' } });

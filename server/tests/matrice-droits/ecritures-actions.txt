@@ -296,9 +296,9 @@ AD | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et lig
 AD | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 AD | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-AD | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 AD | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-AD | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 AD | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
 AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
@@ -492,7 +492,7 @@ AD | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut, corps signataire, confirmation et tracé | 409 « Ce compte rendu est déjà signé. » inchangé
-AD | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (MentionsLegalesVersion)
+AD | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 AD | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 AD | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 AD | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
@@ -557,9 +557,9 @@ AD-COM | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et
 AD-COM | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 AD-COM | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD-COM | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-AD-COM | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 AD-COM | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-AD-COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AD-COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 AD-COM | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
 AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
@@ -753,7 +753,7 @@ AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut, corps signataire, confirmation et tracé | 409 « Ce compte rendu est déjà signé. » inchangé
-AD-COM | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (MentionsLegalesVersion)
+AD-COM | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 AD-COM | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 AD-COM | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 AD-COM | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
@@ -818,7 +818,7 @@ AT | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et lig
 AT | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 AT | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
 AT | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-AT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+AT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 AT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
 AT | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
@@ -2645,9 +2645,9 @@ DIR | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et li
 DIR | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 DIR | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 DIR | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-DIR | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 DIR | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-DIR | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+DIR | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 DIR | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
 DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
@@ -2841,7 +2841,7 @@ DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-an
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut, corps signataire, confirmation et tracé | 409 « Ce compte rendu est déjà signé. » inchangé
-DIR | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (MentionsLegalesVersion)
+DIR | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 DIR | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 DIR | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 DIR | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
@@ -3428,9 +3428,9 @@ SA | PATCH /api/devis/:id | devis-converti | défaut, corps client, objet et lig
 SA | PATCH /api/devis/:id | devis-signe | défaut, corps client, objet et ligne | 409 « Ce devis est signé : créez une nouvelle révision brouillon pour le modifier. » inchangé
 SA | PATCH /api/factures/:id/brouillon | avoir-emis | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 SA | PATCH /api/factures/:id/brouillon | avoir-facture-at | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-SA | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+SA | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 SA | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
-SA | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
+SA | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture)
 SA | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
 SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
@@ -3624,7 +3624,7 @@ SA | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier)
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut, corps signataire, confirmation et tracé | 409 « Ce compte rendu est déjà signé. » inchangé
-SA | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (MentionsLegalesVersion)
+SA | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 SA | POST /api/mentions-legales/:version/publier | version-publiee | défaut | 200 inchangé
 SA | PUT /api/intervenants/:id/compte | fiche-libre | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)
 SA | PUT /api/intervenants/:id/compte | fiche-tech | défaut, corps compte=TECH-SANS-FICHE | 200 écrit (Intervenant,JournalAdministration)

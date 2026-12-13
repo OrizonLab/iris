@@ -828,12 +828,29 @@ model Facture {
   contratRecurrentId   String?
   contratRecurrent     ContratRecurrent? @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
   echeanceDebut        DateTime? @db.Date
-  // Période couverte et date de la prestation (dates seules) : portées par une facture d'échéance (préremplies,
-  // modifiables sur le brouillon, figées à l'émission), la date dans la période (CHECK, toute facture) ; FE-2 les
-  // étendra aux autres origines (Q12 A).
+  // Période couverte et date de la prestation (dates seules) : obligatoires sur une facture d'échéance ; sur toute autre
+  // pièce (FE-2c-1, Q12 A), facultatives, les deux bornes par paire (Facture_periode_check). Préremplies à la création du
+  // brouillon (intervention, chantier, échéance : factures/enTete.ts), modifiables sur le brouillon, figées à
+  // l'émission, la date dans la période (CHECK, toute facture) ; un avoir recopie celles de sa facture d'origine (AVO-2).
   periodeDebut         DateTime? @db.Date
   periodeFin           DateTime? @db.Date
   datePrestation       DateTime? @db.Date
+  // En-tête de la facture (lot FE-2c-1, migration 20261213150000_en_tete_facture), figé à l'émission ; un avoir recopie
+  // celui de sa facture d'origine :
+  // - `categorieOperation` (BT-23 : B, S ou M ; CHECK) : sur un brouillon, le seul choix d'une facture aux natures de
+  //   lignes mêlées ; à l'émission, la catégorie déduite des lignes, ou ce choix, ou rien (Q9 A, Q1 A) ;
+  // - `referenceAchat` (BT-13) : saisie facultative sur le brouillon, 1 à 100 caractères (CHECK) ;
+  // - lieu d'exécution (BG-15 ; Q11 A, QC2 A), copie posée à l'émission (nulle sur un brouillon,
+  //   Facture_copies_emission_check) : site de l'affaire (intervention, contrat de maintenance) en adresse structurée,
+  //   ou adresse d'un chantier en texte (`lieuExecutionTexte`), jamais les deux (Facture_lieuExecution_exclusif_check).
+  categorieOperation             String?
+  referenceAchat                 String?
+  lieuExecutionAdresse           String?
+  lieuExecutionComplementAdresse String?
+  lieuExecutionCodePostal        String?
+  lieuExecutionVille             String?
+  lieuExecutionCodePays          String?
+  lieuExecutionTexte             String?
   // Copies posées à l'émission, puis figées (Facture_copies_emission_check : aucune sur un brouillon) :
   // - `mentionRegularisation` : sur une facture d'échéance seulement, le texte de la mention de régularisation (paramètre,
   //   repère compris), si une ligne est régularisée (K-1b-1) ;
@@ -1118,6 +1135,9 @@ model MentionsLegalesVersion {
   cgv       String
   penalites String
   escompte  String?
+  // Texte de l'indemnité forfaitaire pour frais de recouvrement (lot FE-2c-1, Q10 A) : exigé par l'API pour toute version
+  // nouvelle, nul sur les versions d'avant le lot ; figé avec la version publiée (déclencheur).
+  indemniteForfaitaire String?
   actif     Boolean   @default(false)
   publieeLe DateTime?
   createdAt DateTime  @default(now())

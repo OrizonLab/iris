@@ -29,6 +29,8 @@ const NNBSP = ' '; // espace fine insécable d'Intl, séparateur des milliers 
 const racineServeur = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'server');
 const source = (relatif: string) => readFileSync(path.join(racineServeur, relatif), 'utf8');
 const FACTURATION = source('src/domaines/contratsRecurrents/facturation.ts');
+// Route du brouillon, déplacée par FE-2c-1 (MC-4) : libellés du journal et refus des dates.
+const BROUILLON = source('src/domaines/factures/routesBrouillon.ts');
 const CALCUL = source('src/domaines/contratsRecurrents/facturationCalcul.ts');
 // Valeur d'une constante « const NOM = '…'; » (exportée ou non) des sources du serveur.
 const constanteDuServeur = (texte: string, nom: string) => {
@@ -155,11 +157,13 @@ const mentions = (extra: Partial<SaisieMentions> = {}): SaisieMentions => ({
   periodeDebut: '01-01-2025', periodeFin: '31-03-2025', datePrestation: '31-03-2025', dateEmission: '12-12-2026', dateEcheance: '12-12-2026', ...extra,
 });
 
-test('champs des mentions : les cinq du serveur, avec les libellés exacts de son journal (LIBELLES_BROUILLON)', () => {
-  const objet = FACTURATION.match(/const LIBELLES_BROUILLON: Record<ChampBrouillon, string> = \{([^}]+)\};/);
-  assert.ok(objet, 'LIBELLES_BROUILLON relevée dans facturation.ts');
+// Depuis FE-2c-1, les libellés sont ceux de la route du brouillon (factures/routesBrouillon.ts, LIBELLES), qui ajoute la
+// référence du bon de commande et la catégorie d'opération : les cinq champs de l'échéance y gardent leurs libellés.
+test('champs des mentions : les cinq du serveur, avec les libellés exacts de son journal (LIBELLES de la route du brouillon)', () => {
+  const objet = BROUILLON.match(/const LIBELLES: Record<Champ, string> = \{([^}]+)\};/);
+  assert.ok(objet, 'LIBELLES relevée dans routesBrouillon.ts');
   const duServeur = Object.fromEntries([...objet[1].matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual({ ...LIBELLES_MENTIONS }, duServeur);
+  assert.deepEqual({ ...LIBELLES_MENTIONS }, Object.fromEntries(CHAMPS_MENTIONS.map((champ) => [champ, duServeur[champ]])));
   assert.deepEqual([...CHAMPS_MENTIONS], ['periodeDebut', 'periodeFin', 'datePrestation', 'dateEmission', 'dateEcheance']);
   assert.equal(LIBELLES_MENTIONS.dateEmission, 'Date de la facture');
   assert.equal(LIBELLES_MENTIONS.dateEcheance, 'Échéance de paiement');
@@ -178,9 +182,9 @@ test('mentions préremplies depuis la facture, en JJ-MM-AAAA, sans décalage de 
 // prestation le premier ou le dernier jour de la période est admise (lecture écartée : « < » au lieu de « <= »). Lendemain de la
 // fin et veille du début refusés avec la période saisie (lecture écartée : la période de l'échéancier dans le message).
 test('mentions : date de la prestation admise aux deux bornes de la période, refusée le lendemain de la fin et la veille du début, avec le message exact du serveur', () => {
-  assert.equal(REFUS_DATES_MENTIONS, constanteDuServeur(FACTURATION, 'REFUS_DATES'));
+  assert.equal(REFUS_DATES_MENTIONS, constanteDuServeur(BROUILLON, 'REFUS_DATES'));
   assert.ok(FACTURATION.includes(`'${REFUS_PERIODE_INVERSEE}'`), 'message de la période inversée relevé dans facturation.ts');
-  assert.ok(FACTURATION.includes('`La date de la prestation doit tomber dans la période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}).`'), 'message de la date de la prestation relevé dans facturation.ts');
+  assert.ok(FACTURATION.includes('`La date de la prestation doit tomber dans la période couverte (du ${jourFr(debut)} au ${jourFr(fin)}).`'), 'message de la date de la prestation relevé dans facturation.ts');
   assert.equal(controleMentions(mentions({ datePrestation: '01-01-2025' })), null, 'premier jour');
   assert.equal(controleMentions(mentions({ datePrestation: '31-03-2025' })), null, 'dernier jour');
   assert.equal(controleMentions(mentions({ datePrestation: '15-03-2025' })), null, 'jour intérieur');

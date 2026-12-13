@@ -417,7 +417,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
     await api(SA, 'PUT', `/api/comptabilite/regles/${cle}`, { ...valeurs, motif: motifParametrage }, [200, 201]);
   }
   await api(SA, 'PUT', '/api/comptabilite/tva/20', { compteId: tva445.id, motif: motifParametrage }, [200, 201]);
-  const mentions = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice v1', cgv: 'TEST CGV matrice v1', penalites: 'TEST pénalités matrice v1' }, 201);
+  const mentions = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice v1', cgv: 'TEST CGV matrice v1', penalites: 'TEST pénalités matrice v1', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }, 201);
   await api(SA, 'POST', `/api/mentions-legales/${mentions.version}/publier`, {});
   fixer('compte-comptable', 'compte-comptable-clients', { id: clients411.id });
 

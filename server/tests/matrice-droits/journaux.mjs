@@ -205,8 +205,9 @@ export const TABLES_DE_JOURNAL = {
     nature: (l) => l.type, action: (l) => l.action,
     lectures: (l) => [{ route: 'GET /api/comptabilite/regles/journal', chemin: '/api/comptabilite/regles/journal', refuse: 'CT', present: presentParId(l.id) }],
   },
-  // Versions des mentions légales, sans auteur (écart connu, « à appliquer », passation section 4) : une version créée,
-  // ou changée par une publication (la version publiée devient active, l'ancienne inactive).
+  // Versions des mentions légales, sans auteur dans leur table : une version créée, ou changée par une publication (la
+  // version publiée devient active, l'ancienne inactive). Depuis FE-2c-1 (cadrage FE-2c, § 2.5 ; MC-8), l'auteur de la
+  // création, de la publication et de l'activation est au journal des paramètres et des droits (type PARAMETRES).
   MentionsLegalesVersion: {
     auteur: null, ajoutSeul: false,
     nature: () => 'VERSION',

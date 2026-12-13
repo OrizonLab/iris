@@ -42,7 +42,9 @@ const EN_TETES_ECHEANCIER = ['Période', 'Date de facturation prévue', 'Détail
 const EN_TETES_APERCU = ['Désignation', 'Qté', 'PU HT', 'TVA', 'Total HT'];
 // Messages du serveur (server/src/domaines/contratsRecurrents/facturation.ts, facturationCalcul.ts), nommés comme ses
 // constantes (risque R8).
-const REFUS_ESCOMPTE = 'Les mentions légales en vigueur ne portent pas de conditions d’escompte : l’administration doit en publier une version qui les indique (écran Mentions & CGV) avant d’émettre une facture d’échéance.';
+// Le refus d'émission sans escompte (K-1b Q8 A) ne se joue plus dans le navigateur : depuis FE-2c-1 (Q10 A), aucune version
+// sans escompte ne se crée par l'API ; il reste prouvé par l'API, sur une version écrite en base comme une version d'avant le
+// lot (contrats-recurrents-facture-echeance-brouillon.test.mjs).
 const REFUS_DEBITS_NON_RENSEIGNE = 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.';
 const REFUS_DEBITS_OUI = 'La société a opté pour le paiement de la TVA d’après les débits : l’émission des factures d’échéance attend le choix du texte de cette mention.';
 const REFUS_DEJA_FACTUREE = 'Cette échéance a déjà une facture (brouillon ou émise).';
@@ -111,11 +113,12 @@ async function retablirEtat(a: Api, etat: Etat) {
   const relu = await lireEtat(a);
   expect(relu, 'état partagé rétabli').toEqual(etat);
 }
-// Version des mentions légales publiée et activée, avec ou sans conditions d'escompte (textes de parcours, et non textes
-// légaux proposés).
-async function publierMentions(a: Api, escompte: string | null) {
+// Version des mentions légales publiée et activée, avec les cinq textes qu'exige toute version nouvelle depuis FE-2c-1 (Q10 A :
+// conditions d'escompte et indemnité forfaitaire comprises ; textes de parcours, et non textes légaux proposés).
+async function publierMentions(a: Api, escompte: string) {
   const version = await a.envoyer<{ version: number }>('post', '/mentions-legales', {
-    mentions: 'IRIS E2E — 1 rue des Tests, 14000 Caen', cgv: 'CGV de parcours', penalites: 'Pénalités de parcours', ...(escompte ? { escompte } : {}),
+    mentions: 'IRIS E2E — 1 rue des Tests, 14000 Caen', cgv: 'CGV de parcours', penalites: 'Pénalités de parcours', escompte,
+    indemniteForfaitaire: 'Indemnité forfaitaire de parcours',
   }, 201);
   await a.envoyer('post', `/mentions-legales/${version.version}/publier`);
   return version.version;
@@ -272,9 +275,9 @@ const suiteColonnes = (colonnes: string[]) => ` ${colonnes.map(aplatir).join(' '
 test.describe('contrats récurrents : facture d’une échéance, de l’aperçu au PDF (K-1b-3)', () => {
   test.slow();
 
-  // Scénario 1 (§ 8.3), avec le scénario 5 (alertes de l'émission dans l'aperçu : escompte absent, option pour les débits non
-  // renseignée), T2 du contrôle en mode 1 (ligne « Brouillon » figée de l'échéancier) et C2 (colonnes de l'aperçu égales à celles
-  // du PDF). Critères 1 à 9 du § 7. Montants de l'aperçu, de la liste et du PDF, lectures écartées :
+  // Scénario 1 (§ 8.3), avec le scénario 5 (alerte de l'émission dans l'aperçu : option pour les débits non renseignée ; le
+  // refus sans escompte n'est plus jouable par l'API depuis FE-2c-1, voir le commentaire des refus, plus haut), T2 du contrôle
+  // en mode 1 (ligne « Brouillon » figée de l'échéancier) et C2 (colonnes de l'aperçu égales à celles du PDF). Critères 1 à 9 du § 7. Montants de l'aperçu, de la liste et du PDF, lectures écartées :
   //  - « PU HT » 291,00 € et « Qté » 1 : la ligne de facture porte le montant HT de l'échéance (choix C7). Écarte le prix
   //    mensuel de la ligne du contrat (100,00 €, `prixUnitaireHt` de l'aperçu) et une quantité de 3 mois : l'aperçu ne
   //    montrerait plus ce que le PDF imprime ;
@@ -282,13 +285,14 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
   //    349,20 € (et non 360,00 €) ;
   //  - sous-ligne « Prix de base 300,00 € HT · Remise pour paiement d’avance 9,00 € HT · Prix net 291,00 € HT », texte du
   //    serveur repris tel quel (aucun texte de montant recomposé par l'écran).
-  test('l’administration prépare l’échéance d’un abonnement trimestriel remisé, crée le brouillon, en change la date de la prestation, voit l’émission refusée sans escompte puis sans option pour les débits, l’émet, et lit les mêmes montants et mentions dans l’aperçu, la liste, l’échéancier et le PDF', async ({ connexion, request, session, creerClient }) => {
+  test('l’administration prépare l’échéance d’un abonnement trimestriel remisé, crée le brouillon, en change la date de la prestation, voit l’émission refusée sans option pour les débits, l’émet, et lit les mêmes montants et mentions dans l’aperçu, la liste, l’échéancier et le PDF', async ({ connexion, request, session, creerClient }) => {
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
     const etat = await lireEtat(a);
     try {
       const suffixe = suffixeUnique();
-      await publierMentions(a, null);
+      const escompte = `Conditions d’escompte du parcours E2E ${suffixe}`;
+      await publierMentions(a, escompte);
       await a.envoyer('put', '/company', { optionDebits: null });
       const client = await creerClient(`échéance K1B3 ${suffixe}`);
       const contrat = await abonnementTrimestriel(a, client, suffixe);
@@ -331,7 +335,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       // Scénario 5 : aucune alerte de création ; les deux refus de l'émission, dans l'ordre du serveur, sous leur titre.
       await expect(alertesCreation(panneau)).toHaveCount(0);
       await expect(alertesEmission(panneau).locator('p')).toHaveText(TITRE_ALERTES_EMISSION);
-      await expect(alertesEmission(panneau).locator('li')).toHaveText([REFUS_ESCOMPTE, REFUS_DEBITS_NON_RENSEIGNE]);
+      await expect(alertesEmission(panneau).locator('li')).toHaveText([REFUS_DEBITS_NON_RENSEIGNE]);
       // Dates préremplies au jour de la société (choix 7), avertissement avant la création (C9).
       await expect(panneau.getByRole('textbox', { name: 'Date de la facture', exact: true })).toHaveValue(dateDuJour());
       await expect(panneau.getByRole('textbox', { name: 'Échéance de paiement', exact: true })).toHaveValue(dateDuJour());
@@ -394,15 +398,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await expect(mentions.getByRole('status').locator('p')).toHaveText(['Mentions enregistrées.', 'La date de la prestation (15-03-2025) diffère du dernier jour couvert par les lignes (31-03-2025).']);
       await expect(champMention(mentions, 'Date de la prestation')).toHaveValue('15-03-2025');
 
-      // 1.6 : émission refusée sans escompte, message du serveur en tête de page ; rien n'est numéroté.
-      const refusEscompte = await emettreDepuisLaListe(page, await ligneDe(page, client.raisonSociale, 'Brouillon'));
-      expect(refusEscompte.status()).toBe(409);
-      await expect(refusEnTete(page, REFUS_ESCOMPTE)).toHaveText(REFUS_ESCOMPTE);
-      await expect(refusEnTete(page, REFUS_ESCOMPTE)).toBeInViewport();
-      expect(await facturesDuContrat(a, contrat.id)).toMatchObject([{ id: brouillon.id, numero: null, statut: 'BROUILLON' }]);
-      // 1.7 : version publiée avec escompte ; refus tant que l'option pour les débits est vide.
-      const escompte = `Conditions d’escompte du parcours E2E ${suffixe}`;
-      await publierMentions(a, escompte);
+      // 1.6 et 1.7 : version publiée avec escompte dès le début (FE-2c-1, Q10 A) ; émission refusée tant que l'option pour les
+      // débits est vide, message du serveur en tête de page ; rien n'est numéroté.
       const refusDebits = await emettreDepuisLaListe(page, await ligneDe(page, client.raisonSociale, 'Brouillon'));
       expect(refusDebits.status()).toBe(409);
       await expect(refusEnTete(page, REFUS_DEBITS_NON_RENSEIGNE)).toHaveText(REFUS_DEBITS_NON_RENSEIGNE);
@@ -583,18 +580,18 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
     }
   });
 
-  // Scénario 5 (§ 8.3) ; choix C8 (alertes en deux groupes, messages du serveur repris mot pour mot) ; K-1b Q1 A et Q5. Escompte
-  // absent et option pour les débits à « Oui » : les deux refus vont sous « … son émission sera refusée : », la création reste
-  // possible. Une alerte DEJA_FACTUREE (réponse simulée, l'échéancier ne proposant pas le bouton sur une échéance facturée) va
+  // Scénario 5 (§ 8.3) ; choix C8 (alertes en deux groupes, messages du serveur repris mot pour mot) ; K-1b Q1 A et Q5. Option
+  // pour les débits à « Oui » : le refus va sous « … son émission sera refusée : », la création reste possible (l'escompte
+  // absent ne se joue plus par l'API depuis FE-2c-1, Q10 A : la version publiée porte ses cinq textes). Une alerte DEJA_FACTUREE (réponse simulée, l'échéancier ne proposant pas le bouton sur une échéance facturée) va
   // sous « La création sera refusée : » et désactive le bouton ; un code inconnu reste affiché, avec l'émission, sans rien
   // bloquer.
-  test('l’aperçu range les refus du serveur : escompte absent et débits à « Oui » pour l’émission, échéance déjà facturée pour la création, qui désactive le bouton', async ({ connexion, request, session, creerClient }) => {
+  test('l’aperçu range les refus du serveur : débits à « Oui » pour l’émission, échéance déjà facturée pour la création, qui désactive le bouton', async ({ connexion, request, session, creerClient }) => {
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
     const etat = await lireEtat(a);
     try {
       const suffixe = suffixeUnique();
-      await publierMentions(a, null);
+      await publierMentions(a, `Conditions d’escompte du parcours E2E ${suffixe}`);
       await a.envoyer('put', '/company', { optionDebits: true });
       const client = await creerClient(`alertes K1B3 ${suffixe}`);
       const contrat = await abonnementTrimestriel(a, client, suffixe);
@@ -603,7 +600,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const panneau = await preparer(page, rangEcheance(page, 'du 01-01-2025 au 31-03-2025'));
       await expect(alertesCreation(panneau)).toHaveCount(0);
       await expect(alertesEmission(panneau).locator('p')).toHaveText(TITRE_ALERTES_EMISSION);
-      await expect(alertesEmission(panneau).locator('li')).toHaveText([REFUS_ESCOMPTE, REFUS_DEBITS_OUI]);
+      await expect(alertesEmission(panneau).locator('li')).toHaveText([REFUS_DEBITS_OUI]);
       await expect(panneau.getByRole('button', { name: 'Créer le brouillon', exact: true })).toBeEnabled();
       await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
       await expect(panneau).toHaveCount(0);
@@ -617,7 +614,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const panneauT2 = await preparer(page, rangEcheance(page, 'du 01-04-2025 au 30-06-2025'));
       await expect(alertesCreation(panneauT2).locator('p')).toHaveText(TITRE_ALERTES_CREATION);
       await expect(alertesCreation(panneauT2).locator('li')).toHaveText([REFUS_DEJA_FACTUREE]);
-      await expect(alertesEmission(panneauT2).locator('li')).toHaveText(['Alerte future du serveur, affichée telle quelle.', REFUS_ESCOMPTE, REFUS_DEBITS_OUI]);
+      await expect(alertesEmission(panneauT2).locator('li')).toHaveText(['Alerte future du serveur, affichée telle quelle.', REFUS_DEBITS_OUI]);
       await expect(panneauT2.getByRole('button', { name: 'Créer le brouillon', exact: true })).toBeDisabled();
       expect(await facturesDuContrat(a, contrat.id)).toEqual([]);
     } finally {
@@ -752,7 +749,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
 
   // Scénario 9 (§ 8.3) ; critères 11 et 12 du § 7 ; N7 de #822 et RC-7, choix C11 (constats, et non règles nouvelles).
   //  - Annulation par l'avoir total : l'échéance redevient « Annulée, à refacturer » et « Préparer la facture » reparaît ; la ligne
-  //    de l'avoir ne montre que « Contrat récurrent » (ni période, ni échéance).
+  //    de l'avoir montre « Contrat récurrent », sans échéance. Depuis FE-2c-1 (AVO-2, cadrage FE-2c v2, § 2.1 et § 2.6) l'avoir
+  //    recopie la période couverte de sa facture d'origine : la liste la montre sous l'origine, comme pour la facture.
   //  - Avoir partiel : le formulaire explique que l'échéance reste facturée ; les trois textes d'annulation impossible (avoir
   //    partiel, règlement reçu, facture à 0,00 €) portent « ; l’échéance reste facturée », et une facture d'une autre origine ne
   //    le porte pas (témoin : écarte un suffixe ajouté à toutes les factures).
@@ -815,7 +813,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const annulee = await reponseAnnulation.json() as { numero: string; avoir: { numero: string } };
       await expect(page.getByText(`Facture ${emises['2025-01-01'].numero} annulée ; avoir ${annulee.avoir.numero} disponible.`, { exact: true })).toBeVisible();
       const ligneAvoir = (await ligneDe(page, client.raisonSociale, annulee.avoir.numero)).filter({ hasText: 'Origine :' });
-      await expect(celluleOrigine(ligneAvoir)).toHaveText('Contrat récurrent');
+      await expect(celluleOrigine(ligneAvoir)).toHaveText(/^Contrat récurrent\s*Période couverte : du 01-01-2025 au 31-03-2025$/);
+      await expect(celluleOrigine(ligneAvoir).locator('span')).toHaveText('Période couverte : du 01-01-2025 au 31-03-2025');
 
       // L'échéancier : premier trimestre à refacturer, avec son bouton ; les deux autres restent facturés.
       await ouvrirFiche(page, contrat.id);
@@ -834,7 +833,9 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
   // Scénario 10 (§ 8.3) ; critère 10 du § 7 ; § 3.4 g et § 3.5 (traçabilité étendue : période de l'échéancier, et non période
   // couverte, N5). La période couverte du brouillon est déplacée (02-01-2025 au 30-03-2025) : la liste montre la période
   // couverte, le panneau d'origine l'échéance de l'échéancier (01-01-2025 au 31-03-2025). Le lien ouvre la fiche. L'avoir total
-  // ne montre que le contrat. Navigateur au fuseau de Los Angeles : aucune date décalée d'un jour (critère 16).
+  // ne montre que le contrat dans le panneau d'origine. Depuis FE-2c-1 (AVO-2, cadrage FE-2c v2, § 2.1 et § 2.6), sa ligne de la
+  // liste montre la période couverte recopiée de la facture (02-01-2025 au 30-03-2025), et non l'échéance de l'échéancier.
+  // Navigateur au fuseau de Los Angeles : aucune date décalée d'un jour (critère 16).
   test('« Voir l’origine » d’une facture d’échéance montre le contrat récurrent en lien et l’échéance de l’échéancier ; celui de son avoir, le contrat seul', async ({ connexion, request, session, creerClient }) => {
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
@@ -868,7 +869,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
 
       await ouvrirFactures(page);
       const ligneAvoir = (await ligneDe(page, client.raisonSociale, annulation.avoir.numero)).filter({ hasText: 'Origine :' });
-      await expect(celluleOrigine(ligneAvoir)).toHaveText('Contrat récurrent');
+      await expect(celluleOrigine(ligneAvoir)).toHaveText(/^Contrat récurrent\s*Période couverte : du 02-01-2025 au 30-03-2025$/);
+      await expect(celluleOrigine(ligneAvoir).locator('span')).toHaveText('Période couverte : du 02-01-2025 au 30-03-2025');
       await ligneAvoir.getByRole('button', { name: 'Voir l’origine', exact: true }).click();
       await expect(origine.locator('p', { hasText: 'Origine :' })).toHaveText('Origine : Contrat récurrent');
       await expect(origine.locator('p', { hasText: 'Contrat récurrent :' })).toHaveText(`Contrat récurrent : ${contrat.libelle}`);

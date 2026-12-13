@@ -207,3 +207,24 @@ test('au journal, les champs d’un cas de TVA à 0 % et d’un code d’unité 
   assert.equal(`${CHAMPS_JOURNAL.tvaCategorie} : ${lisible('AE', 'tvaCategorie')} → ${lisible('E', 'tvaCategorie')}`, 'Catégorie de TVA : Autoliquidation (AE) → Exonération (E)');
   for (const champ of ['tvaMotifTexte', 'uniteCode']) assert.ok(!CHAMPS_JOURNAL[champ].includes('\''), champ);
 });
+
+// Lot FE-2c-1 (cadrage FE-2c v2, § 2.5 ; MC-8, choix par défaut, à confirmer) : la création, la publication et l'activation
+// d'une version des mentions légales s'écrivent au journal des paramètres (type PARAMETRES) ; chaque champ que le serveur y
+// écrit (après d'une CREATION : version et cinq textes ; d'une PUBLICATION : actif et publieeLe) se lit sous un libellé
+// français, l'indemnité sous celui de l'écran ; le jour de première publication, écrit AAAA-MM-JJ (jour civil de la société),
+// se lit en JJ-MM-AAAA sans conversion : sous TZ=Pacific/Gambier (UTC−9), une date relue au fuseau du poste reculerait d'un
+// jour (13-12-2026 → 12-12-2026). Lectures écartées : la clé brute (« indemniteForfaitaire », « publieeLe »), la date ISO brute.
+test('au journal, les champs d’une version des mentions légales se lisent sous leur libellé, le jour de publication en JJ-MM-AAAA', () => {
+  assert.deepEqual(
+    ['version', 'mentions', 'cgv', 'penalites', 'escompte', 'indemniteForfaitaire', 'actif', 'publieeLe'].map((champ) => CHAMPS_JOURNAL[champ]),
+    ['Version', 'Mentions légales', 'CGV', 'Pénalités', 'Conditions d’escompte', 'Indemnité forfaitaire pour frais de recouvrement', 'Actif', 'Publiée le'],
+  );
+  assert.deepEqual(['CREATION', 'PUBLICATION', 'ACTIVATION'].map((action) => ACTIONS_JOURNAL[action]), ['Création', 'Publication', 'Activation']);
+  assert.equal(lisible('2026-12-13', 'publieeLe'), '13-12-2026');
+  assert.equal(lisible('2027-01-01', 'publieeLe'), '01-01-2027');
+  assert.deepEqual([lisible(null, 'publieeLe'), lisible('', 'publieeLe')], ['—', '—']);
+  const texte = 'TEST Texte de l’indemnité forfaitaire, saisi par la société.';
+  assert.equal(lisible(texte, 'indemniteForfaitaire'), texte);
+  assert.deepEqual([lisible(true, 'actif'), lisible(false, 'actif')], ['oui', 'non']);
+  for (const champ of ['escompte', 'indemniteForfaitaire']) assert.ok(!CHAMPS_JOURNAL[champ].includes('\''), champ);
+});

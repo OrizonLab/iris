@@ -628,18 +628,19 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await b.echeancesDuContrat(autre.id)).length, 1);
     });
 
-    // Critère 3 : après un avoir total, l'échéance se refacture ; l'avoir porte `contratRecurrentId` sans `echeanceDebut` ni
-    // période ni date de prestation (§ 3.2.3 : « Les deux routes d'avoir recopient `contratRecurrentId`, et aucun autre champ de
-    // K-1b ») ; après un avoir partiel, même couvrant toute la facture (« réglée » par ses avoirs, #524), l'échéance reste
+    // Critère 3 : après un avoir total, l'échéance se refacture ; l'avoir porte `contratRecurrentId` sans `echeanceDebut`
+    // (§ 3.2.3 : « Les deux routes d'avoir recopient `contratRecurrentId`, et aucun autre champ de K-1b ») ; depuis FE-2c-1
+    // (cadrage FE-2c, § 2.6, AVO-2), il recopie aussi la période et la date de la prestation de sa facture (avril : du 01-04 au
+    // 30-04-2025, date au 30-04 ; mai : du 01-05 au 31-05-2025) ; après un avoir partiel, même couvrant toute la facture (« réglée » par ses avoirs, #524), l'échéance reste
     // facturée. Écarte un index sans filtre sur le type (l'avoir heurterait la facture refaite), une échéance libérée par un avoir
     // partiel, un avoir qui recopierait l'échéance.
-    test('avoir total : l’échéance se refacture, l’avoir porte le contrat sans échéance ni période ; avoir partiel, même total : l’échéance reste facturée (409)', async () => {
+    test('avoir total : l’échéance se refacture, l’avoir porte le contrat et la période de sa facture, sans échéance ; avoir partiel, même total : l’échéance reste facturée (409)', async () => {
       const contrat = await b.creerContrat({ ...ABO(1), lignes: [ligne('Abo AV', '100')] });
       const avril = await b.facturer(contrat.id, '2025-04-01');
       await b.emise(avril.id);
       const { avoir } = await b.ok(b.avoirTotal(avril.id));
       const a = await b.facture(avoir.id);
-      assert.deepEqual([a.type, a.origine, a.contratRecurrentId, a.echeanceDebut, a.periodeDebut, a.periodeFin, a.datePrestation], ['AVOIR', 'CONTRAT_RECURRENT', contrat.id, null, null, null, null], 'avoir total');
+      assert.deepEqual([a.type, a.origine, a.contratRecurrentId, a.echeanceDebut, a.periodeDebut, a.periodeFin, a.datePrestation], ['AVOIR', 'CONTRAT_RECURRENT', contrat.id, null, '2025-04-01', '2025-04-30', '2025-04-30'], 'avoir total');
       assert.deepEqual((await b.echeancesDeFacture(avril.id)).map((e) => e.annulee), [true], 'échéance libérée');
       const refaite = await b.facturer(contrat.id, '2025-04-01');
       await b.emise(refaite.id);
@@ -648,7 +649,7 @@ if (!process.env.TEST_DATABASE_URL) {
       // Avoir partiel couvrant toute la facture de mai (100,00 € HT) : elle devient « réglée », son échéance reste facturée.
       const partiel = await b.ok(b.avoirPartiel(mai.id, [{ ordre: 0, designation: 'TEST Reprise de mai', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }]), 201);
       const p = await b.facture(partiel.id);
-      assert.deepEqual([p.type, p.contratRecurrentId, p.echeanceDebut, p.periodeDebut], ['AVOIR', contrat.id, null, null], 'avoir partiel');
+      assert.deepEqual([p.type, p.contratRecurrentId, p.echeanceDebut, p.periodeDebut, p.periodeFin, p.datePrestation], ['AVOIR', contrat.id, null, '2025-05-01', '2025-05-31', '2025-05-31'], 'avoir partiel');
       assert.equal((await b.facture(mai.id)).statut, 'REGLEE');
       assert.deepEqual((await b.echeancesDeFacture(mai.id)).map((e) => e.annulee), [false]);
       await b.refuse(() => b.creer(contrat.id, '2025-05-01', { totalHtAttendu: 100 }), 409, REFUS.dejaFacturee, 'mai couvert par un avoir partiel');
@@ -915,14 +916,14 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // PDF de l'avoir total d'une facture d'échéance régularisée (non éprouvé jusqu'ici) : le document de l'avoir se produit,
-    // recopie les lignes (désignation avec la période) et les totaux de la facture, sans les mentions propres à l'échéance (ni
-    // période couverte, ni date de la prestation, ni sous-ligne, ni mention de régularisation : l'avoir ne porte ni échéance ni
-    // période, § 3.2.3) ; la facture annulée garde son document, mention comprise. Depuis FE-2a-2, l'avoir recopie l'option pour
+    // recopie les lignes (désignation avec la période) et les totaux de la facture, sans sous-ligne ni mention de régularisation
+    // (l'avoir ne porte pas d'échéance, § 3.2.3) ; depuis FE-2c-1 (cadrage FE-2c, § 2.6, AVO-2 ; Q12 A), il recopie et imprime la
+    // période couverte et la date de la prestation de sa facture (du 01-12-2025 au 31-12-2025, date au 31-12-2025) ; la facture annulée garde son document, mention comprise. Depuis FE-2a-2, l'avoir recopie l'option pour
     // les débits de sa facture d'origine, ici `NON` (seule valeur admise à l'émission d'une facture d'échéance, K-1b Q1 et Q5) :
     // cadrage FE-2a-2 v3 du 12-12-2026, § 3.5 et critère 7 (question Q2, option A), et instruction nominative au
     // `redacteur-tests` (ce test verrouillait l'option nulle, l. 927). Écarte : un avoir sans option (avant FE-2a-2) ; l'option
     // du jour plutôt que celle de l'origine (Q2 B, réglage inchangé ici : copies-identite-emission.test.mjs les départage).
-    test('audit : PDF de l’avoir total d’une facture d’échéance régularisée, aux totaux de la facture, sans mentions d’échéance, option pour les débits de l’origine recopiée (FE-2a-2)', async () => {
+    test('audit : PDF de l’avoir total d’une facture d’échéance régularisée, aux totaux de la facture, avec la période et la date de la prestation de la facture (FE-2c-1), sans sous-ligne ni régularisation, option pour les débits de l’origine recopiée (FE-2a-2)', async () => {
       const contrat = await b.creerContrat({ ...MAINT(1), lignes: [an('Mnt AV', '1000')] });
       const decembre = await b.facturer(contrat.id, '2025-12-01');
       await b.emise(decembre.id);
@@ -942,7 +943,10 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.ok(texte.includes(` Émis le ${fr(a.dateEmission)} · Échéance : ${fr(a.dateEcheance)} ${ligneOrigine} `), `PDF de l’avoir : « Émis le … » puis « ${ligneOrigine} » absents de ${texte}`);
       assert.equal(texte.split('Facture d’origine').length, 2, `PDF de l’avoir : une seule mention de la facture d’origine dans ${texte}`);
       assert.doesNotMatch(texte, /Émise le/u, 'PDF de l’avoir : « Émis le », et non « Émise le »');
-      assert.doesNotMatch(texte, /Période couverte|Date de la prestation|Régularisation|Prix de base/, 'PDF de l’avoir : aucune mention propre à l’échéance');
+      for (const attendu of [TEXTES.periodeCouverte('01-12-2025', '31-12-2025'), TEXTES.datePrestation('31-12-2025')]) {
+        assert.ok(texte.includes(aplatir(attendu)), `PDF de l’avoir : « ${attendu} » absent de ${texte}`);
+      }
+      assert.doesNotMatch(texte, /Régularisation|Prix de base/, 'PDF de l’avoir : ni sous-ligne ni mention de régularisation');
       const facture = await b.pdf(decembre.id);
       assert.ok(facture.includes(aplatir(TEXTES.regularisation('1 000,00 €'))), `PDF de la facture annulée : mention absente de ${facture}`);
     });
