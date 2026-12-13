@@ -37,6 +37,16 @@ export function aZero(taux: number | string | null | undefined): boolean {
   return nombreFr(taux) === 0;
 }
 
+// Correctif FE-2b Q2 A (réponse de Nelson du 13-12-2026, « Q2:A ») : le serveur refuse l'émission d'une facture dont les
+// lignes à 0 % mêlent lignes avec et sans cas (REFUS_MELANGE_CAS), mais pas le PATCH d'une ligne, pour corriger ligne à ligne.
+// Copie de lignesAZeroMelees (server/src/domaines/factures/lignesTva.ts), sur les lignes enregistrées ; le panneau d'un
+// brouillon mêlé affiche SIGNAL_MELANGE_CAS en permanence (MQ-2, choix d'affichage par défaut, à confirmer).
+export const SIGNAL_MELANGE_CAS = 'L’émission sera refusée : choisissez le même cas sur chacune des lignes à 0 %.';
+export function lignesAZeroMelees(lignes: readonly Pick<LigneTva, 'tauxTva' | 'casTvaZeroId'>[]): boolean {
+  const zero = lignes.filter((l) => aZero(l.tauxTva));
+  return zero.some((l) => (l.casTvaZeroId ?? null) !== null) && zero.some((l) => (l.casTvaZeroId ?? null) === null);
+}
+
 // Motif d'une ligne copiée : son texte, sinon « Code VATEX » suivi du code ; « Sans objet » pour un cas Z.
 export function motifLisible(ligne: Pick<LigneTva, 'tvaCategorie' | 'tvaMotifCode' | 'tvaMotifTexte'>): string {
   if (ligne.tvaCategorie === CATEGORIE_SANS_MOTIF) return SANS_OBJET;

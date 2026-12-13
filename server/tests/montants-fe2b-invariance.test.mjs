@@ -4,8 +4,11 @@
 //
 // Décisions appliquées : Q7 B (un total par taux) et Q8 A (« non dans FE-2, qui ne change aucun montant »), réponses de
 // Nelson du 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026, § 1 : « aucun montant ne
-// change, et aucun montant n'est faux ». Options appliquées faute de réponse (consigne de Claude Code) : FE-2b Q1 A (X3
-// refusé), Q2 B (L4 admis). « Cas A » et « AE-BTP » sont des libellés de test, non des valeurs fiscales (§ 6).
+// change, et aucun montant n'est faux ». Option appliquée faute de réponse (consigne de Claude Code) : FE-2b Q1 A (X3
+// refusé). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ; depuis le correctif FE-2b Q2 A (cadrage v2 du
+// 13-12-2026, § 5), L4 « avec » (lignes à 0 % avec et sans cas) est refusé à la création (400, message exact) ; L4 garde son
+// témoin exact et sa série « sans », et le critère 3 du correctif (L4 mêlé par le PATCH, émission refusée, puis corrigé et
+// émis aux attendus de L4) a son test. « Cas A » et « AE-BTP » sont des libellés de test, non des valeurs fiscales (§ 6).
 //
 // Méthode (§ 6, « Test d'invariance ») : une même série de pièces est créée sans unité ni cas, puis avec — factures saisies,
 // au temps passé et d'échéance, avoirs total et partiel — et sont comparés, au centime : les totaux, les lignes, les lignes de
@@ -18,7 +21,7 @@
 import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';
 import { ADMINISTRATION, banc, exact } from './aides/facture-echeance.mjs';
-import { ROUTES_FE2B, ligneSaisie, outilsFe2b } from './aides/lignes-tva-zero.mjs';
+import { MESSAGES, ROUTES_FE2B, ligneSaisie, outilsFe2b } from './aides/lignes-tva-zero.mjs';
 
 const TITRE = 'FE-2b-1 : invariance des montants — totaux, ventilation, écritures et plafonds identiques sans et avec unité ni cas (cadrage FE-2b v3, § 6, C1 et C12)';
 
@@ -96,10 +99,11 @@ const EXEMPLES = [
     ventilation: [['0.00', '250.00', '0.00', '250.00'], ['10.00', '39.98', '4.00', '43.98'], ['20.00', '37.04', '7.41', '44.45']],
     ecritures: [['CLIENT', '411000', '338.43', '0.00'], ['VENTE_PRESTATION', '706000', '0.00', '327.02'], ['TVA:10', '445711', '0.00', '4.00'], ['TVA:20', '445710', '0.00', '7.41']],
   }, ecarte: [['troncature de la ligne', { ligne: exact.tronque }], ['troncature de la TVA', { tva: exact.tronque }], ['ligne à cas sortie de la base', { exclureCas: true }]] },
-  // L4 : 1 × 100,00 € à 0 % (AE-BTP) ; 1 × 80,00 € à 0 % sans cas. HT 180,00 € ; TVA 0,00 € ; TTC 180,00 € ; admis (Q2 B).
-  // Écarte une ventilation par catégorie (deux lignes de ventilation à 0 %, 100,00 € et 80,00 €) et la ligne à cas sortie de la
-  // base (HT 80,00 €).
-  { nom: 'L4', lignes: [l('1', '100.00', '0', { cas: 'BTP' }), l('1', '80.00', '0')], attendu: {
+  // L4 : 1 × 100,00 € à 0 % (AE-BTP) ; 1 × 80,00 € à 0 % sans cas. HT 180,00 € ; TVA 0,00 € ; TTC 180,00 €. Série « avec »
+  // refusée à la création depuis le correctif FE-2b Q2 A (`melee` : lignes à 0 % avec et sans cas) ; la série « sans » et le
+  // brouillon corrigé (critère 3 du correctif) gardent ces attendus. Écarte une ventilation par catégorie (deux lignes de
+  // ventilation à 0 %, 100,00 € et 80,00 €) et la ligne à cas sortie de la base (HT 80,00 €).
+  { nom: 'L4', melee: true, lignes: [l('1', '100.00', '0', { cas: 'BTP' }), l('1', '80.00', '0')], attendu: {
     lignes: [['100.00', '100.00'], ['80.00', '80.00']], totaux: ['180.00', '0.00', '180.00'], ventilation: [['0.00', '180.00', '0.00', '180.00']],
     ecritures: [['CLIENT', '411000', '180.00', '0.00'], ['VENTE_PRESTATION', '706000', '0.00', '180.00']],
   }, ecarte: [['ventilation par catégorie', { cle: (x) => `${x.taux}|${x.cas ?? ''}` }], ['ligne à cas sortie de la base', { exclureCas: true }]] },
@@ -223,14 +227,20 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // C12 : factures saisies. Chaque exemple est émis deux fois, sans puis avec unité et cas ; au brouillon comme émis, les deux
     // pièces ont les mêmes lignes, totaux, ventilation et écritures, égaux aux attendus du § 6. La série « avec » porte bien ses
-    // copies (sinon l'invariance ne prouverait rien).
-    test('factures saisies X1, X2, L1 à L6 : mêmes lignes, totaux, ventilation et écritures, au brouillon et émises, sans puis avec unité et cas (C12)', async () => {
+    // copies (sinon l'invariance ne prouverait rien). Correctif FE-2b Q2 A : la série « avec » de L4 (lignes à 0 % avec et sans
+    // cas) est refusée à la création (400, message exact, rien d'écrit) ; sa série « sans » garde ses attendus.
+    test('factures saisies X1, X2, L1 à L6 : mêmes lignes, totaux, ventilation et écritures, au brouillon et émises, sans puis avec unité et cas ; L4 « avec », mêlée, refusée (400) (C12, FE-2b Q2 A)', async () => {
       for (const ex of EXEMPLES) {
         const sans = await emettreExemple(ex, false);
-        const avec = await emettreExemple(ex, true);
         assert.deepEqual(sans.brouillon, sansEcritures(ex.attendu), `${ex.nom} sans : brouillon`);
-        assert.deepEqual(avec.brouillon, sans.brouillon, `${ex.nom} : brouillon identique avec unité et cas`);
         assert.deepEqual(sans.emise, ex.attendu, `${ex.nom} sans : émise`);
+        for (const ligne of await o.lignes(sans.id)) assert.deepEqual([ligne.unite, ligne.uniteCode, ligne.casTvaZeroId, ligne.tvaCategorie], [null, null, null, null], `${ex.nom} : série « sans »`);
+        if (ex.melee) {
+          await b.refuse(() => o.creerBrouillon(lignesDe(ex, true)), 400, MESSAGES.melangeCas, `${ex.nom} avec : lignes à 0 % avec et sans cas`);
+          continue;
+        }
+        const avec = await emettreExemple(ex, true);
+        assert.deepEqual(avec.brouillon, sans.brouillon, `${ex.nom} : brouillon identique avec unité et cas`);
         assert.deepEqual(avec.emise, sans.emise, `${ex.nom} : émise identique avec unité et cas`);
         const lignesAvec = await o.lignes(avec.id);
         const codeAttendu = { [uniteEssai]: 'HUR', h: 'HUR', jour: 'DAY' };
@@ -239,7 +249,38 @@ if (!process.env.TEST_DATABASE_URL) {
           assert.deepEqual([lignesAvec[i].unite, lignesAvec[i].uniteCode, lignesAvec[i].casTvaZeroId, lignesAvec[i].tvaCategorie],
             [unite, unite === null ? null : codeAttendu[unite], x.cas ? cas[x.cas].id : null, x.cas ? 'AE' : null], `${ex.nom} ligne ${i + 1} : unité, code et cas de la série « avec »`);
         });
-        for (const ligne of await o.lignes(sans.id)) assert.deepEqual([ligne.unite, ligne.uniteCode, ligne.casTvaZeroId, ligne.tvaCategorie], [null, null, null, null], `${ex.nom} : série « sans »`);
+      }
+      assert.ok(EXEMPLES.filter((ex) => ex.melee).map((ex) => ex.nom).join() === 'L4', 'seule L4 mêle des lignes à 0 % avec et sans cas');
+    });
+
+    // Correctif FE-2b Q2 A, critère 3 (cadrage v2 du 13-12-2026, § 4) : L4 saisi sans cas, mêlé par le PATCH de sa ligne 1
+    // (cas BTP, admis : MQ-3). Montants du brouillon inchangés (attendus de L4) ; émission refusée (409, message exact), sans
+    // numéro consommé ni écriture comptable (empreinte de toute la base) ; corrigé, le cas posé sur sa ligne 2 aussi, ou retiré
+    // de sa ligne 1, il s'émet au numéro suivant avec les attendus écrits en dur de L4 (lignes, totaux, ventilation,
+    // écritures), égaux à ceux de son brouillon. Lectures écartées, comme pour L4 : une ventilation par catégorie après le PATCH
+    // (deux lignes à 0 % de 100,00 € et 80,00 € au lieu d'une de 180,00 €) ; la ligne à cas sortie de la base (HT 80,00 €,
+    // écritures de 80,00 €) ; un montant recalculé par la correction (le PATCH ne touche que l'unité et le cas).
+    test('L4 mêlé par le PATCH : émission refusée (409, message exact) sans numéro ni écriture ; corrigé (cas sur chaque ligne à 0 %, ou retiré de toutes), émis au numéro suivant aux montants écrits en dur de L4 (FE-2b Q2 A, critère 3)', async () => {
+      const l4 = exemple('L4');
+      const annee = o.annee();
+      for (const correction of ['cas posé sur chaque ligne à 0 %', 'cas retiré de toutes les lignes']) {
+        const f = await o.brouillon(lignesDe(l4, false, `L4 ${correction}`));
+        const [l1, l2] = await o.lignes(f.id);
+        await b.ok(o.patch(f.id, l1.id, { casTvaZeroId: cas.BTP.id }));
+        assert.deepEqual(await montants(f.id, { ecritures: false }), sansEcritures(l4.attendu), `${correction} : brouillon mêlé aux montants de L4`);
+        const sequence = await b.sequence(annee);
+        await b.refuse(() => b.emettre(f.id), 409, MESSAGES.melangeCas, `${correction} : émission du brouillon mêlé`);
+        assert.equal(await b.sequence(annee), sequence, `${correction} : aucun numéro consommé`);
+        if (correction === 'cas posé sur chaque ligne à 0 %') await b.ok(o.patch(f.id, l2.id, { casTvaZeroId: cas.BTP.id }));
+        else await b.ok(o.patch(f.id, l1.id, { casTvaZeroId: null }));
+        const brouillon = await montants(f.id, { ecritures: false });
+        const emise = await b.emise(f.id);
+        assert.equal(await b.sequence(annee), sequence + 1, `${correction} : numéro suivant`);
+        assert.ok(emise.numero.endsWith(`-${String(sequence + 1).padStart(4, '0')}`), `${correction} : ${emise.numero}`);
+        assert.deepEqual(brouillon, sansEcritures(l4.attendu), `${correction} : brouillon corrigé aux montants de L4`);
+        assert.deepEqual(await montants(f.id), l4.attendu, `${correction} : émise aux montants écrits en dur de L4`);
+        const attenduCas = correction === 'cas posé sur chaque ligne à 0 %' ? [cas.BTP.id, cas.BTP.id] : [null, null];
+        assert.deepEqual((await o.lignes(f.id)).map((x) => x.casTvaZeroId), attenduCas, `${correction} : cas des lignes émises`);
       }
     });
 

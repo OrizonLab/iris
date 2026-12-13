@@ -272,7 +272,7 @@ export function enregistrerRoutesFactures(app: Express): void {
         if (totalTtc > PLAFOND_MONTANT) throw new FactureInvalideError('Montant de ligne hors des limites acceptées.');
         return { ordre, designation, nature, quantite, prixUnitaireHt, tauxTva, totalHt, totalTtc, ...uniteEtCasSaisis(ligne, tauxTva) };
       });
-      exigerCasCoherents(lignes); // FE-2b-1 : au plus un cas de TVA à 0 % par facture (./lignesTva.ts)
+      exigerCasCoherents(lignes); // FE-2b-1 : au plus un cas de TVA à 0 % par facture ; FE-2b Q2 A : pas de mélange, à 0 %, avec et sans cas (./lignesTva.ts)
       // La TVA légale s'arrondit sur la base HT cumulée de chaque taux, jamais ligne par ligne ; les sommes sont exactes (#684).
       const ventilationTva = ventilationTvaDerivee(lignes);
       const { totalHt, totalTva, totalTtc } = totauxPiece(lignes);
@@ -410,7 +410,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // Facture d'échéance (K-1b-1) : concordance, escompte, option pour les débits, puis copies figées. Un refus
         // laisse le brouillon en brouillon et ne consomme aucun numéro.
         const copiesEcheance = await controlerEtFigerEcheance(tx, facture, mentions);
-        // FE-2b-1 : un cas de TVA à 0 % au plus (409), puis code d'unité et copies du cas sur les lignes, avant EMISE.
+        // FE-2b-1 : un cas de TVA à 0 % au plus (409), pas de mélange à 0 % avec et sans cas (409, FE-2b Q2 A), puis code
+        // d'unité et copies du cas sur les lignes, avant EMISE.
         await copierLignesALEmission(tx, facture);
         // Avant le numéro : un refus ne consomme aucun numéro de la séquence, et annule la copie de
         // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.

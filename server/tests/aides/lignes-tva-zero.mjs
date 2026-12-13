@@ -6,11 +6,13 @@
 // chacun sur sa propre base jetable, ouverte par le banc des tests de K-1b-1 (aides/facture-echeance.mjs), repris sans rien y
 // changer : comptes de chaque type, société complète, paramétrage comptable, mentions légales publiées, client complet.
 //
-// Options appliquées faute de réponse de Nelson (consigne de Claude Code, § 12.1 du cadrage) : FE-2b Q1 A (au plus un cas de
-// 0 % par facture, refusé à la création, au PATCH et à l'émission) ; Q2 B (mélange de lignes à 0 % avec et sans cas admis ;
-// mention imprimée une fois sous « TVA 0 % sur … » si toutes les lignes à 0 % portent le cas, sinon sous chaque ligne qui le
-// porte) ; Q3 B (unité non imprimée) ; Q4 B (unité d'une ligne d'échéance vide à la création) ; M-13 (le refus d'un second cas
-// agit toujours, sans réglage).
+// Options du cadrage (§ 12.1) : FE-2b Q1 A (au plus un cas de 0 % par facture, refusé à la création, au PATCH et à
+// l'émission) ; Q2 A, réponse de Nelson du 13-12-2026 (« Q2:A ») et correctif FE-2b Q2 A (cadrage v2 du 13-12-2026) : le
+// mélange, à 0 %, de lignes avec et sans cas est refusé à la création d'un brouillon saisi (400) et à l'émission (409), et non
+// au PATCH d'une ligne (MQ-3) ; la mention s'imprime une fois sous « TVA 0 % sur … » si toutes les lignes à 0 % portent le
+// cas, sous chaque ligne qui la porte pour une pièce émise avant le correctif (règle 4 : sans portée faute de données
+// réelles) ; Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance vide à la création), appliquées jusqu'à leurs
+// lots ; M-13 (le refus d'un second cas agit toujours, sans réglage ; « Oui » de Nelson du 13-12-2026).
 //
 // Il porte, en un seul endroit, le contrat de l'API que les tests exigent. Écrit avant le code d'après le cadrage seul, il a été
 // confronté au code du lot une fois celui-ci livré (13-12-2026). Chemins et champs viennent du cadrage (§ 2.1, § 2.3, § 4.2,
@@ -71,6 +73,11 @@ export const MESSAGES = {
   // Rejeu d'un avoir partiel pour une autre demande (factures/routes.ts, repondreExistant).
   cleDejaServie: 'Cette clé d’envoi a déjà servi pour une autre demande d’avoir : rouvrez le formulaire.',
   emissionNonBrouillon: REFUS.emissionNonBrouillon,
+  // Refus d'un second cas (FE-2b Q1 A, texte du code de #859, lignesTva.ts) : création 400, PATCH et émission 409.
+  plusieursCas: 'Une facture porte au plus un cas de TVA à 0 % : choisissez le même cas pour toutes ses lignes à 0 %.',
+  // Refus du mélange, à 0 %, de lignes avec et sans cas (correctif FE-2b Q2 A ; texte MQ-1 du cadrage v2, § 2.1, choix par
+  // défaut, à confirmer) : création d'un brouillon saisi 400, émission 409.
+  melangeCas: 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : choisissez le même cas sur chacune de ses lignes à 0 %.',
 };
 
 // Action du journal de la facture pour le PATCH d'une ligne (§ 2.3, N14 du contrôle).

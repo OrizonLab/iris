@@ -10,9 +10,10 @@ import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
 // - Sur un brouillon : l'unité (texte de la société) et le cas choisi, à la création ou par PATCH …/lignes/:ligneId.
 // - À l'émission, avant le passage à EMISE (le déclencheur facture_ligne_figee fige ensuite la ligne) : le code d'unité, tiré
 //   de la correspondance du jour, et les quatre champs du cas, ses valeurs du jour. Aucune copie sur un brouillon (M-10).
-// Options appliquées faute de réponse de Nelson (cadrage, § 12.1), chacune isolée dans une petite fonction ci-dessous :
-// FE-2b Q1 A (au plus un cas par facture), Q2 B (mélange de lignes à 0 % avec et sans cas admis), Q3 B (unité non imprimée),
-// Q4 B (unité d'une ligne d'échéance vide à la création). Le refus d'un second cas agit sans réglage (M-13, à confirmer).
+// Options du cadrage (§ 12.1), chacune isolée dans une petite fonction ci-dessous : FE-2b Q1 A (au plus un cas par facture) ;
+// Q2 A, réponse de Nelson du 13-12-2026 (« Q2:A ») : le mélange, à 0 %, de lignes avec et sans cas est refusé (correctif FE-2b
+// Q2 A) ; Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance vide à la création), appliquées jusqu'à leurs lots
+// (Q3 A et Q4 A répondues le 13-12-2026). Le refus d'un second cas agit sans réglage (M-13, « Oui » de Nelson du 13-12-2026).
 
 export const REFUS_CAS_INVALIDE = 'Cas de TVA à 0 % invalide.';
 export const REFUS_CAS_TAUX = 'Un cas de TVA à 0 % ne se choisit que sur une ligne dont la TVA vaut 0 %.';
@@ -66,11 +67,17 @@ export function lignesAZeroMelees(lignes: LigneAvecCas[]): boolean {
   const zero = lignes.filter((l) => aZero(l.tauxTva));
   return zero.some((l) => l.casTvaZeroId !== null) && zero.some((l) => l.casTvaZeroId === null);
 }
-// FE-2b Q2, option B appliquée sans réponse : le mélange reste admis (son refus relève de FE-2d, avec le réglage de Q1 A).
-// Si Nelson répond A, cette fonction rend un refus quand `lignesAZeroMelees` est vrai, à la création d'un brouillon saisi
-// (400) et à l'émission (409), et non au PATCH d'une ligne (cadrage, § 2.4).
-export function refusMelangeCas(_lignes: LigneAvecCas[]): string | null {
-  return null;
+// FE-2b Q2, réponse de Nelson du 13-12-2026 (« Q2:A ») ; lecture consignée : « Une facture qui mêle, à 0 %, des lignes avec un
+// cas et des lignes sans cas est refusée tout de suite. On n'attend pas FE-2d. » Règle fiscale (mention du cas de TVA à 0 %,
+// NC-1/2 de l'avis de l'expert-comptable), gardée dans le code (règle permanente 1). Refus à la création d'un brouillon saisi
+// (400) et à l'émission (409, avant la séquence : aucun numéro consommé), et non au PATCH d'une ligne, pour corriger ligne à
+// ligne (cadrage FE-2b v3, § 2.4 ; MQ-3, choix par défaut, à confirmer). Il agit sans réglage à activer, par exception à FE-2
+// Q1 A du 06-12-2026 : lecture retenue de l'option A, sur le modèle de M-13 et de QF-4, à confirmer par Nelson (MQ-4). Texte
+// du refus : MQ-1, choix par défaut, à confirmer. Une facture dont toutes les lignes à 0 % sont sans cas passe encore : son
+// refus relève de FE-2d (FE-2 Q1 A, avec réglage).
+export const REFUS_MELANGE_CAS = 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : choisissez le même cas sur chacune de ses lignes à 0 %.';
+export function refusMelangeCas(lignes: LigneAvecCas[]): string | null {
+  return lignesAZeroMelees(lignes) ? REFUS_MELANGE_CAS : null;
 }
 // Création d'un brouillon saisi : refus 400 (FactureInvalideError).
 export function exigerCasCoherents(lignes: LigneAvecCas[]) {
@@ -167,8 +174,9 @@ export function quantiteImprimee(ligne: { quantite: unknown; unite?: string | nu
 }
 
 // Mention copiée du cas, imprimée depuis les copies de la pièce, jamais depuis le cas vivant : rien sur un brouillon (copie
-// nulle). Si toutes les lignes à 0 % portent la même mention, elle s'imprime une fois sous « TVA 0 % sur … » ; sinon (Q2 B :
-// lignes à 0 % avec et sans cas), sous chaque ligne qui la porte (M-7 ; placement soumis au nouvel avis sur le code, § 2.7).
+// nulle). Si toutes les lignes à 0 % portent la même mention, elle s'imprime une fois sous « TVA 0 % sur … » ; sinon (lignes à
+// 0 % avec et sans cas, admises avant le correctif FE-2b Q2 A, qui les refuse depuis : une pièce émise avant lui, sans portée
+// faute de données réelles, règle 4), sous chaque ligne qui la porte (M-7 ; placement soumis au nouvel avis sur le code, § 2.7).
 export const LARGEUR_MENTION = 80;
 type LigneImprimee = { tauxTva: unknown; tvaMention?: string | null };
 export function placementMentionTvaZero(lignes: LigneImprimee[]): { sousTotal: string | null; parLigne: (string | null)[] } {

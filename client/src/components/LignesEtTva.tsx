@@ -4,14 +4,16 @@ import { apiFetch } from '../api';
 import { libelleCategorie } from '../lib/categoriesTva';
 import { fmtPourcentage, fmtQuantite } from '../lib/formats';
 import {
-  AIDE_UN_CAS_PAR_FACTURE, PHRASE_BROUILLON, PHRASE_COPIES, aZero, changementsLigne, copiesLigne, estBrouillon, type LigneTva,
+  AIDE_UN_CAS_PAR_FACTURE, PHRASE_BROUILLON, PHRASE_COPIES, SIGNAL_MELANGE_CAS, aZero, changementsLigne, copiesLigne, estBrouillon, lignesAZeroMelees,
+  type LigneTva,
 } from '../lib/lignesEtTva';
 import { useCasActifs } from './useCasActifs';
 
 // Panneau « Lignes et TVA » d'une pièce (lot FE-2b-2 ; cadrage, § 2.3), sous la liste des factures, comme « Identité à
 // l'émission ». Toute pièce, facture ou avoir, brouillon ou non (MB-6), dans les droits de la facture.
 // - Brouillon : l'unité et le cas de TVA à 0 % de chaque ligne se modifient (PATCH /api/factures/:id/lignes/:ligneId, champs
-//   changés seuls) ; le cas ne se propose que sur une ligne à 0 %. Un refus de l'API s'affiche tel quel.
+//   changés seuls) ; le cas ne se propose que sur une ligne à 0 %. Un refus de l'API s'affiche tel quel. Lignes à 0 % enregistrées
+//   avec et sans cas : signal permanent, l'émission étant refusée (correctif FE-2b Q2 A ; MQ-2, choix par défaut, à confirmer).
 // - Autre pièce : les copies figées à l'émission, en lecture (copiesLigne) ; les réglages du jour ne sont jamais lus (D8).
 export type PieceLignes = { id: string; statut: string; lignes: LigneTva[] };
 type Saisie = { unite: string; casTvaZeroId: string };
@@ -81,6 +83,7 @@ export default function LignesEtTva({ piece, titre, onFermer, onLignes, onRelire
       </div>
       <p className="text-sm text-gray-600">{brouillon ? PHRASE_BROUILLON : PHRASE_COPIES}</p>
       {brouillon && <p className="text-sm text-gray-600">{AIDE_UN_CAS_PAR_FACTURE}</p>}
+      {brouillon && lignesAZeroMelees(piece.lignes) && <p className="text-sm text-amber-800">{SIGNAL_MELANGE_CAS}</p>}
       {erreur && <p role="alert" className="text-sm text-red-700">{erreur}</p>}
       {succes && <p role="status" className="text-sm text-emerald-700">{succes}</p>}
       {brouillon && erreurCas && (
