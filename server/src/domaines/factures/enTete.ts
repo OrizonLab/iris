@@ -137,24 +137,43 @@ const AUCUN_LIEU: CopiesLieuExecution = {
 };
 type SiteLieu = { id: string; adresse: string; complementAdresse: string | null; codePostal: string; ville: string; codePays: string };
 
+// Décision du lieu, fonction pure commune à la copie de l'émission (copiesLieuExecution) et au signal du brouillon
+// (signalLieuTravaux) : une seule règle (cadrage FE-2d-1, § 2.4). `siteAffaireId` est le site de l'intervention ou du contrat
+// de maintenance, `adresseChantier` l'adresse du chantier (lue pour un particulier seulement), `siteFacturationId` le site
+// de facturation retenu par exigerIdentiteClient (inconnu sur un brouillon : sans effet pour un particulier).
+type SourceLieu = { origine: string; particulier: boolean; siteAffaireId: string | null; adresseChantier: string | null; siteFacturationId: string | null };
+export type DecisionLieu = { type: 'SITE'; siteId: string } | { type: 'TEXTE'; texte: string } | { type: 'AUCUN' };
+export function decisionLieu(source: SourceLieu): DecisionLieu {
+  if (source.origine === 'CHANTIER') {
+    const texte = source.particulier ? source.adresseChantier?.trim() || null : null;
+    return texte ? { type: 'TEXTE', texte } : { type: 'AUCUN' };
+  }
+  if (source.origine !== 'INTERVENTION' && source.origine !== 'CONTRAT') return { type: 'AUCUN' };
+  const siteId = source.siteAffaireId;
+  if (!siteId || (siteId === source.siteFacturationId && !source.particulier)) return { type: 'AUCUN' };
+  return { type: 'SITE', siteId };
+}
+
 export async function copiesLieuExecution(
   tx: Tx,
   facture: { origine: string; interventionId: string | null; contratMaintenanceId: string | null; chantierId: string | null },
   identiteClient: { siteFacturation: { id: string }; identiteFiscale: { typeClient: string | null } },
 ): Promise<CopiesLieuExecution> {
   const particulier = identiteClient.identiteFiscale.typeClient === TYPE_CLIENT_PARTICULIER;
-  let siteId: string | null = null;
+  let siteAffaireId: string | null = null;
+  let adresseChantier: string | null = null;
   if (facture.origine === 'INTERVENTION' && facture.interventionId) {
-    siteId = (await tx.intervention.findUnique({ where: { id: facture.interventionId }, select: { siteId: true } }))?.siteId ?? null;
+    siteAffaireId = (await tx.intervention.findUnique({ where: { id: facture.interventionId }, select: { siteId: true } }))?.siteId ?? null;
   } else if (facture.origine === 'CONTRAT' && facture.contratMaintenanceId) {
-    siteId = (await tx.contratMaintenance.findUnique({ where: { id: facture.contratMaintenanceId }, select: { siteId: true } }))?.siteId ?? null;
+    siteAffaireId = (await tx.contratMaintenance.findUnique({ where: { id: facture.contratMaintenanceId }, select: { siteId: true } }))?.siteId ?? null;
   } else if (facture.origine === 'CHANTIER' && facture.chantierId && particulier) {
-    const adresse = (await tx.chantier.findUnique({ where: { id: facture.chantierId }, select: { adresse: true } }))?.adresse?.trim() || null;
-    return { ...AUCUN_LIEU, lieuExecutionTexte: adresse };
+    adresseChantier = (await tx.chantier.findUnique({ where: { id: facture.chantierId }, select: { adresse: true } }))?.adresse ?? null;
   }
-  if (!siteId || (siteId === identiteClient.siteFacturation.id && !particulier)) return AUCUN_LIEU;
+  const decision = decisionLieu({ origine: facture.origine, particulier, siteAffaireId, adresseChantier, siteFacturationId: identiteClient.siteFacturation.id });
+  if (decision.type === 'AUCUN') return AUCUN_LIEU;
+  if (decision.type === 'TEXTE') return { ...AUCUN_LIEU, lieuExecutionTexte: decision.texte };
   const [site] = await tx.$queryRaw<SiteLieu[]>(Prisma.sql`
-    SELECT "id", "adresse", "complementAdresse", "codePostal", "ville", "codePays" FROM "ClientSite" WHERE "id" = ${siteId} FOR SHARE`);
+    SELECT "id", "adresse", "complementAdresse", "codePostal", "ville", "codePays" FROM "ClientSite" WHERE "id" = ${decision.siteId} FOR SHARE`);
   if (!site) return AUCUN_LIEU;
   return {
     ...AUCUN_LIEU,
@@ -166,11 +185,48 @@ export async function copiesLieuExecution(
   };
 }
 
+// --- Signal du lieu des travaux (FE-2d-1 ; QF-2, réponse « A » de Nelson du 13-12-2026 à l'option « la société renseigne
+// toujours le site ou l'adresse, puis FE-2d le signale » ; aucun champ « Lieu des travaux » sur le brouillon) ---
+// Non bloquant. Brouillon d'un client particulier (type de la fiche, que l'émission copiera), d'une origine dont le PDF
+// imprime le lieu (ORIGINES_LIEU_IMPRIME), dont l'émission ne copierait aucun lieu (decisionLieu). Hors affaire et facture
+// d'échéance : aucun signal, Iris n'ayant rien à faire renseigner (question posée avec l'avis de l'expert-comptable, choix par
+// défaut, à confirmer). Aucune route ne change le site d'une intervention ou d'un contrat de maintenance existants : leur
+// texte constate le manque ; celui du chantier dit le remède (PATCH /api/chantiers/:id). Textes : choix par défaut, à
+// confirmer (cadrage FE-2d-1, § 2.4).
+export const SIGNAL_LIEU_TRAVAUX: Record<'INTERVENTION' | 'CONTRAT' | 'CHANTIER', string> = {
+  INTERVENTION: 'Lieu des travaux absent : l’intervention n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
+  CONTRAT: 'Lieu des travaux absent : le contrat de maintenance n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
+  CHANTIER: 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.',
+};
+export type BrouillonLieu = {
+  statut: string; origine: string; client?: { typeClient: string | null } | null;
+  intervention?: { siteId: string | null } | null; contratMaintenance?: { siteId: string | null } | null; chantier?: { adresse: string | null } | null;
+};
+export function signalLieuTravaux(piece: BrouillonLieu): string | null {
+  if (piece.statut !== 'BROUILLON' || piece.client?.typeClient !== TYPE_CLIENT_PARTICULIER) return null;
+  if (piece.origine !== 'INTERVENTION' && piece.origine !== 'CONTRAT' && piece.origine !== 'CHANTIER') return null;
+  const siteAffaireId = piece.origine === 'INTERVENTION' ? piece.intervention?.siteId ?? null : piece.origine === 'CONTRAT' ? piece.contratMaintenance?.siteId ?? null : null;
+  const decision = decisionLieu({ origine: piece.origine, particulier: true, siteAffaireId, adresseChantier: piece.chantier?.adresse ?? null, siteFacturationId: null });
+  return decision.type === 'AUCUN' ? SIGNAL_LIEU_TRAVAUX[piece.origine] : null;
+}
+// Lecture propre à la liste des factures (sans élargir factureInclude) : ce qu'il faut à signalLieuTravaux.
+export const SELECTION_SIGNAL_LIEU = {
+  id: true, statut: true, origine: true, client: { select: { typeClient: true } }, intervention: { select: { siteId: true } },
+  contratMaintenance: { select: { siteId: true } }, chantier: { select: { adresse: true } },
+} as const;
+// Ajoute `signalLieuTravaux` (texte ou null) à chaque pièce de la liste, en une lecture pour tous ses brouillons.
+export async function avecSignalLieu<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null }>> {
+  const ids = factures.filter((f) => f.statut === 'BROUILLON').map((f) => f.id);
+  const lus = ids.length ? await tx.facture.findMany({ where: { id: { in: ids } }, select: SELECTION_SIGNAL_LIEU }) : [];
+  const signaux = new Map(lus.map((piece) => [piece.id, signalLieuTravaux(piece)]));
+  return factures.map((f) => ({ ...f, signalLieuTravaux: signaux.get(f.id) ?? null }));
+}
+
 // Ligne imprimée (QC2 A, NC-3 ; libellé MC-7, choix d'affichage, à confirmer, confirmé comme choix par défaut par l'avis) :
 // pour une pièce d'un particulier (copie clientTypeClient) dont l'origine est une intervention, un contrat de maintenance ou
 // un chantier, « Lieu des travaux : » suivi de l'adresse copiée sur une ligne (adresse, complément, code postal et ville,
 // pays sauf la France, comme l'adresse du client) ou du texte du chantier. Rien pour un autre client (Q12 A), ni sans lieu
-// copié (FE-2d le signalera, Q1 A). Un avoir recopie l'origine, le type du client et le lieu : il imprime la même ligne.
+// copié (signalé sur le brouillon depuis FE-2d-1 : signalLieuTravaux, plus haut). Un avoir recopie l'origine, le type du client et le lieu : il imprime la même ligne.
 const ORIGINES_LIEU_IMPRIME = ['INTERVENTION', 'CONTRAT', 'CHANTIER'];
 const CODE_PAYS_FRANCE = 'FR';
 type PieceLieu = Partial<CopiesLieuExecution> & { origine?: string | null; clientTypeClient?: string | null };

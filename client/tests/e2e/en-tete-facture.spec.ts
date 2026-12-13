@@ -17,6 +17,11 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //   brouillon de facture), MC-24 (proposition calculée à l'écran), MC-25 (« Proposition d’après les lignes » vaut absence de
 //   choix ; rappels), MC-27 (aide de la date, note (b) de l'avis sur #876), MC-29 (catégorie sur la ligne du brouillon).
 //
+// - Lot FE-2d-1 (cadrage FE-2d-1 v2 du 13-12-2026, § 2.4, critère 8 ; QF-2 A de Nelson du 13-12-2026 : « A » à « la société
+//   renseigne toujours le site ou l'adresse, puis FE-2d le signale ») : sous l'origine d'un brouillon d'un particulier, dans
+//   la liste et dans le panneau « En-tête de la facture », le signal du lieu des travaux absent (textes du § 2.4, choix par
+//   défaut, à confirmer ; celui de l'intervention changé par Claude Code) ; non bloquant ; dernier parcours.
+//
 // Parcours dans Chromium, libellés français, dates JJ-MM-AAAA. Aucun montant ne change (cadrage, § 3) : les montants saisis ne
 // servent qu'à créer des pièces valides. Base conservée : clients, comptes et références suffixés ; chaque parcours crée ses
 // propres pièces, sans dépendre d'un autre fichier (parcours répartis en quatre parts). Les dates de 2025 sont des données de
@@ -37,6 +42,12 @@ const REFUS_PERIODE_INVERSEE = 'La période couverte commence au plus tard le jo
 const horsPeriode = (debut: string, fin: string) => `La date de la prestation doit tomber dans la période couverte (du ${debut} au ${fin}).`;
 const REFUS_REFERENCE_LONGUE = 'La référence du bon de commande compte au plus 100 caractères.';
 const SEUL_UN_BROUILLON = 'Seul un brouillon se modifie.';
+// FE-2d-1 (cadrage v2, § 2.4) : signal du lieu des travaux, un texte par cause (server/src/domaines/factures/enTete.ts) ; celui
+// de l'intervention, changé par Claude Code (13-12-2026) par rapport au cadrage, constate le manque, aucune route ne
+// changeant le site d'une intervention existante.
+const SIGNAL_LIEU_INTERVENTION = 'Lieu des travaux absent : l’intervention n’a pas de site, la facture n’imprimera aucun lieu des travaux.';
+const SIGNAL_LIEU_CHANTIER = 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.';
+const DEBUT_SIGNAL_LIEU = 'Lieu des travaux absent';
 
 type Compte = { id: string; name: string };
 type Piece = {
@@ -487,5 +498,82 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     await lecture.getByRole('button', { name: 'Fermer', exact: true }).scrollIntoViewIfNeeded();
     await tientDansLaLargeur(page, lecture, 'lecture seule');
     await sansCodeNiDateIso(lecture, 'lecture seule');
+  });
+
+  // FE-2d-1 (cadrage v2, § 2.4, critère 8 ; QF-2 A). Un particulier : brouillon d'une intervention sans site, brouillon d'un
+  // chantier ouvert par la conversion d'un devis (né sans adresse) ; un professionnel : brouillon d'une intervention sans site.
+  // La ligne de chaque brouillon du particulier porte, sous l'origine, le texte de sa cause, que répète le panneau « En-tête de
+  // la facture » ; celle du professionnel n'en porte aucun. L'adresse du chantier renseignée (PATCH /api/chantiers/:id), la
+  // liste relue n'a plus le signal du chantier ; émise (date de la prestation posée d'abord, FE-2c-1b), la pièce n'en a pas.
+  // Lectures écartées : un signal pour un professionnel ; un seul texte pour toutes les causes ; un signal figé à la création
+  // du brouillon ; un signal sur une pièce émise.
+  test('signal du lieu des travaux : le brouillon d’un particulier sur une intervention sans site ou un chantier sans adresse le porte sous l’origine et dans « En-tête de la facture » ; l’adresse du chantier renseignée, il disparaît ; aucun signal pour un professionnel ni sur la pièce émise', async ({ connexion, request, session, creerClient }) => {
+    await horsDuPassageDeMinuit();
+    const a = outilsApi(request, session.token);
+    const suffixe = suffixeUnique();
+    const particulier = await a.envoyer<{ id: string; raisonSociale: string }>('post', '/clients', { raisonSociale: `E2E particulier lieu ${suffixe}`, typeClient: 'PARTICULIER' }, 201);
+    await a.envoyer('post', `/clients/${particulier.id}/sites`, { nom: 'Domicile', adresse: '4 rue du Particulier', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }, 201);
+    const pro = await creerClient(`en-tête lieu professionnel ${suffixe}`);
+    const ligneSimple = (designation: string) => ({ designation, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 });
+    const brouillonSurAffaire = (clientId: string, rattachement: object, designation: string) => a.envoyer<Piece>('post', '/factures', {
+      clientId, dateEmission: dateDuJour(), dateEcheance: dateDuJour(), ...rattachement, lignes: [ligneSimple(designation)],
+    }, 201);
+    const interventionPart = await a.envoyer<{ id: string }>('post', '/interventions', { clientId: particulier.id, titre: `Dépannage lieu E2E ${suffixe}` }, 201);
+    const fIntervention = await brouillonSurAffaire(particulier.id, { origine: 'INTERVENTION', interventionId: interventionPart.id }, `Dépannage lieu E2E ${suffixe}`);
+    const devis = await a.envoyer<{ id: string }>('post', '/devis', { clientId: particulier.id, objet: `Rénovation lieu E2E ${suffixe}`, lignes: [{ designation: 'Pose et mise en service', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] }, 201);
+    await a.envoyer('put', `/devis/${devis.id}/statut`, { statut: 'ENVOYE' });
+    await a.envoyer('post', `/devis/${devis.id}/signature`, { signataire: 'Client E2E', confirme: true }, 201);
+    const chantier = await a.envoyer<{ id: string; adresse: string | null }>('post', `/devis/${devis.id}/convertir`, { cible: 'CHANTIER' }, 201);
+    expect(chantier.adresse, 'chantier né sans adresse').toBeNull();
+    const fChantier = await brouillonSurAffaire(particulier.id, { origine: 'CHANTIER', chantierId: chantier.id }, `Rénovation lieu E2E ${suffixe}`);
+    const interventionPro = await a.envoyer<{ id: string }>('post', '/interventions', { clientId: pro.id, titre: `Dépannage professionnel E2E ${suffixe}` }, 201);
+    await brouillonSurAffaire(pro.id, { origine: 'INTERVENTION', interventionId: interventionPro.id }, `Dépannage professionnel E2E ${suffixe}`);
+
+    const page = await connexion('SA');
+    const erreursPage: string[] = [];
+    page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
+    await ouvrirFactures(page);
+    // Liste : sous l'origine, le texte de chaque cause ; le professionnel, aucun.
+    const lignesPart = await ligneDe(page, particulier.raisonSociale, 'Brouillon');
+    await expect(lignesPart).toHaveCount(2);
+    const ligneIntervention = lignesPart.filter({ hasText: SIGNAL_LIEU_INTERVENTION });
+    const ligneChantier = lignesPart.filter({ hasText: SIGNAL_LIEU_CHANTIER });
+    await expect(ligneIntervention).toHaveCount(1);
+    await expect(ligneChantier).toHaveCount(1);
+    await expect(sousOrigine(ligneIntervention).filter({ hasText: SIGNAL_LIEU_INTERVENTION })).toHaveText(SIGNAL_LIEU_INTERVENTION);
+    await expect(sousOrigine(ligneChantier).filter({ hasText: SIGNAL_LIEU_CHANTIER })).toHaveText(SIGNAL_LIEU_CHANTIER);
+    await expect(ligneIntervention.getByText(SIGNAL_LIEU_CHANTIER)).toHaveCount(0);
+    await expect((await ligneDe(page, pro.raisonSociale, 'Brouillon')).getByText(DEBUT_SIGNAL_LIEU)).toHaveCount(0);
+    // Panneau « En-tête de la facture » : le même texte.
+    let panneau = await ouvrirEnTete(ligneIntervention, 'la facture');
+    await expect(panneau.getByText(SIGNAL_LIEU_INTERVENTION, { exact: true })).toBeVisible();
+    await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+    panneau = await ouvrirEnTete(ligneChantier, 'la facture');
+    await expect(panneau.getByText(SIGNAL_LIEU_CHANTIER, { exact: true })).toBeVisible();
+    await expect(panneau.getByText(SIGNAL_LIEU_INTERVENTION)).toHaveCount(0);
+    await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+    // L'adresse du chantier renseignée : la liste relue n'a plus le signal du chantier ; celui de l'intervention reste.
+    await a.envoyer('patch', `/chantiers/${chantier.id}`, { adresse: '7 rue Neuve, 14000 Caen' });
+    await ouvrirFactures(page);
+    const relues = await ligneDe(page, particulier.raisonSociale, 'Brouillon');
+    await expect(relues).toHaveCount(2);
+    await expect(relues.filter({ hasText: SIGNAL_LIEU_CHANTIER })).toHaveCount(0);
+    await expect(relues.filter({ hasText: SIGNAL_LIEU_INTERVENTION })).toHaveCount(1);
+    const ligneChantierRenseigne = relues.filter({ hasNotText: DEBUT_SIGNAL_LIEU });
+    await expect(ligneChantierRenseigne).toHaveCount(1);
+    panneau = await ouvrirEnTete(ligneChantierRenseigne, 'la facture');
+    await expect(panneau.getByText(DEBUT_SIGNAL_LIEU)).toHaveCount(0);
+    await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+    // Émise (date de la prestation posée d'abord) : la pièce n'a pas de signal, ni dans la liste ni dans le panneau.
+    await a.envoyer('patch', `/factures/${fChantier.id}/brouillon`, { datePrestation: '15-03-2025' });
+    const emise = await emettreDepuisLaListe(page, ligneChantierRenseigne, fChantier.id);
+    const ligneEmise = await ligneDe(page, particulier.raisonSociale, emise.numero!);
+    await expect(ligneEmise.getByText(DEBUT_SIGNAL_LIEU)).toHaveCount(0);
+    panneau = await ouvrirEnTete(ligneEmise, `la facture ${emise.numero}`);
+    await expect(panneau.getByText(DEBUT_SIGNAL_LIEU)).toHaveCount(0);
+    expect((await lirePiece(a, fIntervention.id)).statut).toBe('BROUILLON');
+    expect(erreursPage, 'aucune erreur de la page').toEqual([]);
   });
 });

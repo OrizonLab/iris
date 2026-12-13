@@ -12,7 +12,11 @@
 // au PATCH d'une ligne (MQ-3) ; la mention s'imprime une fois sous « TVA 0 % sur … » si toutes les lignes à 0 % portent le
 // cas, sous chaque ligne qui la porte pour une pièce émise avant le correctif (règle 4 : sans portée faute de données
 // réelles) ; Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance vide à la création), appliquées jusqu'à leurs
-// lots ; M-13 (le refus d'un second cas agit toujours, sans réglage ; « Oui » de Nelson du 13-12-2026).
+// lots ; M-13 (« le refus de deux catégories de TVA au même taux reste actif dès maintenant », « Oui » de Nelson du
+// 13-12-2026 : le refus d'un second cas sur une facture agit sans réglage). FE-2d-1 (cadrage v2 du 13-12-2026, § 2.1 et
+// § 2.5) : une ligne à 0 % sans cas refuse l'émission (409, avant la séquence), sans réglage (réponse de Nelson du
+// 13-12-2026 : « Refus toujours actif », option (b)) ; textes des refus réécrits (N-24 et N6 de #881, choix par défaut, à
+// confirmer).
 //
 // Il porte, en un seul endroit, le contrat de l'API que les tests exigent. Écrit avant le code d'après le cadrage seul, il a été
 // confronté au code du lot une fois celui-ci livré (13-12-2026). Chemins et champs viennent du cadrage (§ 2.1, § 2.3, § 4.2,
@@ -73,11 +77,17 @@ export const MESSAGES = {
   // Rejeu d'un avoir partiel pour une autre demande (factures/routes.ts, repondreExistant).
   cleDejaServie: 'Cette clé d’envoi a déjà servi pour une autre demande d’avoir : rouvrez le formulaire.',
   emissionNonBrouillon: REFUS.emissionNonBrouillon,
-  // Refus d'un second cas (FE-2b Q1 A, texte du code de #859, lignesTva.ts) : création 400, PATCH et émission 409.
-  plusieursCas: 'Une facture porte au plus un cas de TVA à 0 % : choisissez le même cas pour toutes ses lignes à 0 %.',
-  // Refus du mélange, à 0 %, de lignes avec et sans cas (correctif FE-2b Q2 A ; texte MQ-1 du cadrage v2, § 2.1, choix par
-  // défaut, à confirmer) : création d'un brouillon saisi 400, émission 409.
-  melangeCas: 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : choisissez le même cas sur chacune de ses lignes à 0 %.',
+  // Textes réécrits par FE-2d-1 (cadrage FE-2d-1 v2 du 13-12-2026, § 2.5 : propositions N-24 et N6 de l'avis de
+  // l'expert-comptable sur #880, issue #881 ; choix par défaut, à confirmer ; apostrophe typographique). Le remède ne suggère
+  // plus de poser « le même cas » sur une ligne qu'il ne justifie pas (N-24), et les deux refus disent la même chose (N6).
+  // Refus d'un second cas (FE-2b Q1 A ; M-13) : création 400, PATCH et émission 409.
+  plusieursCas: 'Une facture porte au plus un cas de TVA à 0 % : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture), ou facturez à part l’opération qui relève d’un autre cas.',
+  // Refus du mélange, à 0 %, de lignes avec et sans cas (correctif FE-2b Q2 A) : création d'un brouillon saisi 400, émission 409.
+  melangeCas: 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture), ou facturez à part l’opération qui relève d’un autre cas.',
+  // FE-2d-1 (cadrage v2, § 2.1 ; réponse de Nelson du 13-12-2026, « Refus toujours actif » : sans réglage, par exception à
+  // FE-2 Q1 A sur le modèle de QF-4) : une ligne à 0 % au moins sans cas refuse l'émission (409, avant la séquence), après le refus d'un
+  // second cas puis celui du mélange. Aucun refus à la création ni au PATCH d'une ligne. Texte soumis à l'avis.
+  sansCas: 'Chaque ligne à 0 % porte le cas de TVA à 0 % qui la justifie : indiquez-le (le même pour toute la facture) ; si aucun cas ne convient, l’administration l’ajoute dans « TVA à 0 % et unités ».',
 };
 
 // Action du journal de la facture pour le PATCH d'une ligne (§ 2.3, N14 du contrôle).

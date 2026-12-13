@@ -23,6 +23,12 @@
 //    particulier, même sur son site de facturation ; texte de l'adresse du chantier d'un particulier) ; « Lieu des travaux »
 //    imprimé pour un particulier seulement (MC-7) ;
 //  - § 2.6 (AVO-2, NC-3 ; EC-1 et EC-2 de l'avis, en attente) : les deux avoirs recopient l'en-tête de leur origine.
+//  - FE-2d-1 (cadrage FE-2d-1 v2 du 13-12-2026, § 2.4, critère 8 ; QF-2 A de Nelson du 13-12-2026 : « A » à « la société
+//    renseigne toujours le site ou l'adresse, puis FE-2d le signale ») : la liste des factures expose `signalLieuTravaux`,
+//    non nul pour le brouillon d'un particulier d'origine intervention, contrat de maintenance ou chantier dont l'émission ne
+//    copierait aucun lieu ; nul sinon (professionnel, hors affaire, échéance, pièce émise). Textes du § 2.4, choix par défaut,
+//    à confirmer, ceux de l'intervention et du contrat changés par Claude Code (aucune route ne change leur site). Section
+//    « Signal du lieu des travaux », en fin de fichier.
 //
 // Chaque refus est prouvé sans écriture (empreinte de toute la base). Les factures émises sont datées du jour de la société
 // (chronologie globale) ; les jours de prestation sont en 2025. Fichier propre au lot, avec sa base jetable ; sans
@@ -799,6 +805,157 @@ if (!process.env.TEST_DATABASE_URL) {
         const texteAvoir = await b.pdf(avoir.id);
         for (const attendu of attendus) assert.ok(texteAvoir.includes(attendu), `${quoi} : « ${attendu} »`);
       }
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Signal du lieu des travaux (FE-2d-1, cadrage v2, § 2.4 et critère 8 ; QF-2 A de Nelson du 13-12-2026)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Textes du § 2.4 (choix par défaut, à confirmer), un par cause, apostrophe typographique. Ceux de l'intervention et du
+    // contrat de maintenance sont changés par Claude Code (13-12-2026) par rapport au cadrage : aucune route d'Iris ne change
+    // le site d'une intervention ou d'un contrat existants (constat du premier passage de ces tests), si bien qu'ils
+    // constatent le manque au lieu d'inviter à renseigner le site ; celui du chantier, qui se renseigne par
+    // PATCH /api/chantiers/:id, est celui du cadrage.
+    const SIGNAL_LIEU = {
+      INTERVENTION: 'Lieu des travaux absent : l’intervention n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
+      CONTRAT: 'Lieu des travaux absent : le contrat de maintenance n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
+      CHANTIER: 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.',
+    };
+    // Signal de chaque pièce `ids`, lu par `code` dans la liste complète et dans la liste paginée (toutes les pages), sans
+    // écriture : le champ figure sur chaque pièce des deux listes, texte ou nul, et vaut la même chose dans les deux.
+    const signaux = async (ids, code = 'SA') => {
+      const complete = await b.sansEcriture(() => b.appeler('get', '/factures', undefined, b.par(code)), 200, `liste complète, ${code}`);
+      const paginee = [];
+      for (let page = 1; ; page += 1) {
+        const lue = await b.sansEcriture(() => b.appeler('get', `/factures?page=${page}&pageSize=100`, undefined, b.par(code)), 200, `liste paginée, page ${page}, ${code}`);
+        paginee.push(...lue.items);
+        if (page * 100 >= lue.total) break;
+      }
+      for (const piece of [...complete, ...paginee]) {
+        assert.ok('signalLieuTravaux' in piece, `${piece.id} : champ signalLieuTravaux absent de la liste`);
+        assert.ok(piece.signalLieuTravaux === null || typeof piece.signalLieuTravaux === 'string', `${piece.id} : texte ou nul`);
+      }
+      const lus = {};
+      for (const id of ids) {
+        const a = complete.find((f) => f.id === id);
+        const p = paginee.find((f) => f.id === id);
+        assert.ok(a && p, `${id} absente d’une liste lue par ${code}`);
+        assert.equal(p.signalLieuTravaux, a.signalLieuTravaux, `${id} : même signal dans les deux listes`);
+        lus[id] = a.signalLieuTravaux;
+      }
+      return lus;
+    };
+    // Date de la prestation posée avant l'émission d'un brouillon d'un particulier (FE-2c-1b) : dans la période préremplie des
+    // chantiers de cette section (du 03-02-2025 au 28-02-2025), sans effet sur le lieu.
+    const DATE_SIGNAL = '20-02-2025';
+    // Brouillons d'un client sur chaque origine visée, sans lieu à copier ou avec ; `cle` → brouillon.
+    const brouillonsDuSignal = async (client, sites) => {
+      const [facturation, autre] = sites;
+      const surIntervention = async (siteId) => o.brouillon({ client, affaire: { origine: 'INTERVENTION', id: (await o.intervention(client, { siteId })).id } });
+      const surContrat = async (siteId) => o.brouillon({ client, affaire: { origine: 'CONTRAT', id: (await o.contrat(client, { siteId })).id } });
+      const surChantier = async (adresse) => o.brouillon({ client, affaire: { origine: 'CHANTIER', id: (await o.chantier(client, { dateFin: '2025-02-28', adresse })).id } });
+      const echeance = await b.facturer((await b.creerContrat({ client, lignes: [b.ligne()] })).id, '2025-04-01');
+      return {
+        interventionSansSite: await surIntervention(null),
+        interventionSiteFacturation: await surIntervention(facturation.id),
+        interventionAutreSite: await surIntervention(autre.id),
+        contratSansSite: await surContrat(null),
+        contratSiteFacturation: await surContrat(facturation.id),
+        chantierSansAdresse: await surChantier(null),
+        chantierAdresseEspaces: await surChantier('  \n  '),
+        chantierAdresse: await surChantier('  5 impasse des Lilas\n14000 Caen  '),
+        horsAffaire: await o.brouillon({ client }),
+        echeance,
+      };
+    };
+
+    // Critère 8 et § 2.4 : pour un particulier, l'intervention ou le contrat de maintenance sans site, le chantier sans adresse
+    // ou à l'adresse faite d'espaces portent le texte de leur cause ; un site, même le site de facturation, ou une adresse :
+    // aucun signal ; hors affaire et échéance : aucun signal. Pour un professionnel, aucun signal, quelle que soit l'origine.
+    // Mêmes signaux pour chaque compte de l'administration. Lectures écartées : un signal pour un professionnel (la copie d'un
+    // professionnel ne prend que le site différent du site de facturation, et son PDF n'imprime aucun lieu) ; un signal sur le
+    // site de facturation d'un particulier (copié pour un particulier, NC-3) ; une adresse d'espaces prise pour une adresse
+    // (la copie la rogne) ; un seul texte pour toutes les causes ; un signal hors affaire ou sur une échéance.
+    test('signal du lieu, particulier : intervention ou contrat de maintenance sans site, chantier sans adresse ou d’espaces signalés selon la cause ; site ou adresse, hors affaire, échéance et professionnel sans signal (critère 8)', async () => {
+      const part = await brouillonsDuSignal(c.part.client, [c.partFacturation, c.partBe]);
+      const pro = await brouillonsDuSignal(c.pro.client, [c.proFacturation, c.proBe]);
+      const attendus = {
+        [part.interventionSansSite.id]: SIGNAL_LIEU.INTERVENTION,
+        [part.interventionSiteFacturation.id]: null,
+        [part.interventionAutreSite.id]: null,
+        [part.contratSansSite.id]: SIGNAL_LIEU.CONTRAT,
+        [part.contratSiteFacturation.id]: null,
+        [part.chantierSansAdresse.id]: SIGNAL_LIEU.CHANTIER,
+        [part.chantierAdresseEspaces.id]: SIGNAL_LIEU.CHANTIER,
+        [part.chantierAdresse.id]: null,
+        [part.horsAffaire.id]: null,
+        [part.echeance.id]: null,
+        ...Object.fromEntries(Object.values(pro).map((f) => [f.id, null])),
+      };
+      for (const code of ADMINISTRATION) assert.deepEqual(await signaux(Object.keys(attendus), code), attendus, `signaux lus par ${code}`);
+    });
+
+    // § 2.4 : « une seule fonction pure de décision du lieu, dont copiesLieuExecution et le signal tirent tous deux leur
+    // règle ». Chaque brouillon d'un particulier est émis (date de la prestation posée d'abord, FE-2c-1b) : le signal était non
+    // nul si et seulement si l'émission ne copie aucun lieu (intervention, contrat de maintenance, chantier ; hors affaire et
+    // échéance : ni signal ni lieu). Émise, la pièce n'a plus de signal, ni ses avoirs. Écarte une
+    // seconde copie de la règle qui divergerait de la copie à l'émission, et un signal laissé sur une pièce émise.
+    test('signal du lieu : non nul si et seulement si l’émission ne copie aucun lieu ; aucun signal sur une pièce émise ni sur ses avoirs (critère 8)', async () => {
+      const part = await brouillonsDuSignal(c.part.client, [c.partFacturation, c.partBe]);
+      const ids = Object.values(part).map((f) => f.id);
+      const avant = await signaux(ids);
+      for (const id of ids) {
+        const origine = (await b.facture(id)).origine;
+        if (origine !== 'CONTRAT_RECURRENT') await b.ok(o.patch(id, { datePrestation: DATE_SIGNAL }));
+        await o.emise(id);
+        const lieu = await o.lieu(id);
+        const aucunLieu = JSON.stringify(lieu) === JSON.stringify(LIEU_NUL);
+        // Hors affaire et échéance (hors de la portée du § 2.4) : aucun lieu copié, et aucun signal.
+        if (['HORS_AFFAIRE', 'CONTRAT_RECURRENT'].includes(origine)) assert.deepEqual([avant[id], aucunLieu], [null, true], origine);
+        else assert.equal(avant[id] !== null, aucunLieu, `${origine} : signal ${JSON.stringify(avant[id])}, lieu copié ${JSON.stringify(lieu)}`);
+      }
+      assert.deepEqual(ids.filter((id) => avant[id] !== null).length, 4, 'témoin : quatre brouillons signalés parmi ceux émis');
+      const total = await o.avoirTotal(part.interventionSansSite.id);
+      const partiel = await o.avoirPartiel(part.chantierSansAdresse.id, PARTIEL);
+      const apres = await signaux([...ids, total.id, partiel.id]);
+      assert.deepEqual(Object.values(apres), Array(ids.length + 2).fill(null), 'pièces émises et avoirs : aucun signal');
+    });
+
+    // Critère 8 : « il disparaît quand le site ou l'adresse est renseigné ». L'adresse du chantier se renseigne par
+    // PATCH /api/chantiers/:id (administration, chantier terminé) : une adresse d'espaces le laisse ; une adresse le retire, et
+    // l'émission copie alors cette adresse. Aucune route d'Iris ne change le site d'une intervention ou d'un contrat de
+    // maintenance existants (création seulement) : le site est posé ici par Prisma, pour éprouver la seule lecture du signal
+    // (leur texte constate le manque, sans inviter à renseigner un site). Écarte un signal figé à la création du brouillon, au
+    // lieu d'être relu à chaque lecture de la liste.
+    test('signal du lieu : disparaît quand l’adresse du chantier est renseignée par l’API, ou le site de l’intervention ou du contrat posé ; une adresse d’espaces le laisse (critère 8)', async () => {
+      const chantier = await o.chantier(c.part.client, { dateFin: '2025-02-28' });
+      const fChantier = await o.brouillon({ client: c.part.client, affaire: { origine: 'CHANTIER', id: chantier.id } });
+      const intervention = await o.intervention(c.part.client);
+      const fIntervention = await o.brouillon({ client: c.part.client, affaire: { origine: 'INTERVENTION', id: intervention.id } });
+      const contrat = await o.contrat(c.part.client);
+      const fContrat = await o.brouillon({ client: c.part.client, affaire: { origine: 'CONTRAT', id: contrat.id } });
+      const ids = [fChantier.id, fIntervention.id, fContrat.id];
+      assert.deepEqual(Object.values(await signaux(ids)), [SIGNAL_LIEU.CHANTIER, SIGNAL_LIEU.INTERVENTION, SIGNAL_LIEU.CONTRAT]);
+      await b.ok(b.appeler('patch', `/chantiers/${chantier.id}`, { adresse: '   ' }));
+      assert.equal((await signaux([fChantier.id]))[fChantier.id], SIGNAL_LIEU.CHANTIER, 'adresse d’espaces : signal maintenu');
+      await b.ok(b.appeler('patch', `/chantiers/${chantier.id}`, { adresse: '7 rue Neuve\n14000 Caen' }));
+      await b.prisma.intervention.update({ where: { id: intervention.id }, data: { siteId: c.partBe.id } });
+      await b.prisma.contratMaintenance.update({ where: { id: contrat.id }, data: { siteId: c.partFacturation.id } });
+      assert.deepEqual(Object.values(await signaux(ids)), [null, null, null], 'adresse et sites renseignés : aucun signal');
+      await b.ok(o.patch(fChantier.id, { datePrestation: DATE_SIGNAL }));
+      await o.emise(fChantier.id);
+      assert.deepEqual(await o.lieu(fChantier.id), { ...LIEU_NUL, lieuExecutionTexte: '7 rue Neuve\n14000 Caen' }, 'adresse renseignée copiée à l’émission');
+    });
+
+    // Droits : l'assistante technique lit le signal de son brouillon (périmètre du poste, AT-3), comme l'administration ; le
+    // brouillon de l'administration n'est pas dans sa liste ; les sept autres types ne lisent pas la liste (403), sans écriture.
+    test('signal du lieu, droits : l’assistante technique lit le signal de son brouillon comme l’administration ; autres types 403 sur la liste (critère 8)', async () => {
+      const intervention = await o.intervention(c.part.client);
+      const at = await o.brouillon({ client: c.part.client, affaire: { origine: 'INTERVENTION', id: intervention.id }, auth: b.par('AT') });
+      for (const code of [...ASSISTANTES, 'SA']) assert.equal((await signaux([at.id], code))[at.id], SIGNAL_LIEU.INTERVENTION, `lu par ${code}`);
+      const sa = await o.brouillon({ client: c.part.client, affaire: { origine: 'INTERVENTION', id: (await o.intervention(c.part.client)).id } });
+      const listeAt = await b.sansEcriture(() => b.appeler('get', '/factures', undefined, b.par('AT')), 200, 'liste de l’assistante');
+      assert.ok(!listeAt.some((f) => f.id === sa.id), 'brouillon de l’administration hors du périmètre du poste');
+      for (const code of AUTRES_TYPES) await b.refuse(() => b.appeler('get', '/factures', undefined, b.par(code)), 403, REFUS.garde, `liste, ${code}`);
     });
   });
 }

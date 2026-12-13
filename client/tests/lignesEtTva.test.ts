@@ -4,8 +4,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  ABSENT, ABSENTE, AIDE_UN_CAS_PAR_FACTURE, CAS_LISTE_INDISPONIBLE, PHRASE_BROUILLON, PHRASE_COPIES, SANS_OBJET, SIGNAL_MELANGE_CAS, aZero,
-  changementsLigne, copiesLigne, estBrouillon, ligneAvecTaux, lignesAZeroMelees, motifLisible, phraseCasRepris, uniteEtCasEnvoyes, type LigneTva,
+  ABSENT, ABSENTE, AIDE_UN_CAS_PAR_FACTURE, AJOUT_AUCUN_CAS, CAS_LISTE_INDISPONIBLE, PHRASE_BROUILLON, PHRASE_COPIES, SANS_OBJET, SIGNAL_MELANGE_CAS, SIGNAL_SANS_CAS, aZero,
+  changementsLigne, copiesLigne, estBrouillon, ligneAvecTaux, lignesAZeroMelees, lignesAZeroSansCas, motifLisible, phraseCasRepris, signalCasTvaZero,
+  uniteEtCasEnvoyes, type LigneTva,
 } from '../src/lib/lignesEtTva.ts';
 
 // Lot FE-2b-2, écrans de l'unité et du cas de TVA à 0 % des lignes de facture (cadrage FE-2b-2 v2, § 2.2 à 2.4, § 8.1 ;
@@ -15,6 +16,10 @@ import {
 // v2 du 13-12-2026, § 2.2 et § 5) : le serveur refuse l'émission d'une facture dont les lignes à 0 % mêlent lignes avec et
 // sans cas, et le panneau d'un brouillon mêlé le signale (MQ-2, choix d'affichage par défaut, à confirmer) ; une pièce mêlée
 // déjà émise ne peut l'avoir été qu'avant le correctif (sans portée faute de données réelles, règle 4).
+// Lot FE-2d-1 (cadrage FE-2d-1 v2 du 13-12-2026, § 2.3 et § 2.5 ; réponse de Nelson du 13-12-2026, « Refus toujours actif »,
+// option (b) de l'avis sur #880) : le serveur refuse aussi l'émission d'une facture dont une ligne à 0 %
+// est sans cas ; le panneau d'un brouillon le signale (mélange d'abord, puis absence de cas, avec un ajout quand la liste
+// des cas actifs est vide) ; les textes sont réécrits (N-24 et N6 de #881 : ne jamais suggérer de retirer le cas).
 
 const AE = {
   casTvaZeroId: 'cas-ae', tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE',
@@ -29,7 +34,10 @@ test('les textes du panneau, du nouveau brouillon et des absences sont ceux du c
   assert.equal(ABSENTE, 'Non renseignée');
   assert.equal(ABSENT, 'Non renseigné');
   assert.equal(SANS_OBJET, 'Sans objet');
-  assert.equal(AIDE_UN_CAS_PAR_FACTURE, 'Une facture porte au plus un cas de TVA à 0 % : pour changer de cas, retirez d’abord le cas des autres lignes.');
+  // FE-2d-1, § 2.3 : l'aide est relue au regard de N-24 (#881 : ne jamais suggérer le retrait du cas) ; le cadrage n'en fixe
+  // pas le nouveau texte. Elle dit toujours la règle d'un cas par facture, sans inviter à retirer un cas.
+  assert.ok(AIDE_UN_CAS_PAR_FACTURE.includes('cas de TVA à 0 %'), AIDE_UN_CAS_PAR_FACTURE);
+  assert.ok(!/retir/i.test(AIDE_UN_CAS_PAR_FACTURE), `N-24 : aucune invitation à retirer le cas (${AIDE_UN_CAS_PAR_FACTURE})`);
   assert.equal(PHRASE_BROUILLON, 'Unité et cas de TVA à 0 % modifiables tant que la pièce est un brouillon ; ils sont copiés à l’émission.');
   assert.equal(PHRASE_COPIES, 'Données copiées à l’émission : une modification ultérieure des réglages ne les change pas.');
   assert.equal(CAS_LISTE_INDISPONIBLE, 'Liste des cas de TVA à 0 % indisponible : actualisez avant de choisir un cas.');
@@ -183,11 +191,16 @@ test('phrase de l’avoir partiel : « Non renseigné » si une ligne à 0 % n�
 });
 
 // --- Correctif FE-2b Q2 A (cadrage v2 du 13-12-2026, § 2.2, critère 5 du § 4, § 5 « Unitaires du client ») ---
-// Signal du panneau d'un brouillon mêlé (MQ-2, choix d'affichage par défaut, à confirmer) : texte exact du cadrage, apostrophe
-// typographique.
-test('signal du brouillon mêlé : texte exact du cadrage (MQ-2), en apostrophe typographique', () => {
-  assert.equal(SIGNAL_MELANGE_CAS, 'L’émission sera refusée : choisissez le même cas sur chacune des lignes à 0 %.');
-  assert.ok(!SIGNAL_MELANGE_CAS.includes('\''), SIGNAL_MELANGE_CAS);
+// Signal du panneau d'un brouillon mêlé (MQ-2) ou dont une ligne à 0 % est sans cas (FE-2d-1) : texte réécrit par FE-2d-1
+// (cadrage v2, § 2.5 : SIGNAL_SANS_CAS = SIGNAL_MELANGE_CAS, N-24 ; choix par défaut, à confirmer), apostrophe typographique.
+test('signaux du brouillon mêlé et du brouillon sans cas : un même texte, celui du cadrage FE-2d-1 (§ 2.5), en apostrophe typographique', () => {
+  const attendu = 'L’émission sera refusée : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture).';
+  assert.equal(SIGNAL_MELANGE_CAS, attendu);
+  assert.equal(SIGNAL_SANS_CAS, attendu);
+  for (const texte of [SIGNAL_MELANGE_CAS, SIGNAL_SANS_CAS]) {
+    assert.ok(!texte.includes('\''), texte);
+    assert.ok(!/retir/i.test(texte), texte);
+  }
 });
 
 // lignesAZeroMelees, sur les lignes enregistrées : vrai quand les lignes à 0 % mêlent lignes avec et sans cas, quel que soit
@@ -243,4 +256,96 @@ test('lignesAZeroMelees du client donne, ligne pour ligne, le résultat de celle
   }
   // Préalable : les jeux départagent (les deux résultats sont représentés).
   assert.deepEqual([...new Set(jeux.map(([, lignes]) => lignesAZeroMelees(lignes.map((l) => ({ tauxTva: l.taux, casTvaZeroId: l.cas })))))].sort(), [false, true]);
+});
+
+// FE-2d-1 (cadrage v2, § 2.1 et § 2.3) : lignesAZeroSansCas, sur les lignes enregistrées, dit si une ligne à 0 % au moins n'a
+// pas de cas, quel que soit le reste ; le taux se lit comme l'écran le reçoit ou le saisit (aZero). Lectures écartées : « toutes
+// les lignes à 0 % sans cas » (une ligne au cas et une sans rendrait faux) ; une ligne taxée sans cas comptée ; un taux vide
+// ou illisible lu comme 0 % ; un identifiant omis compté comme un cas.
+test('lignes à 0 % sans cas : vrai dès qu’une ligne à 0 % n’a pas de cas, même à côté d’une ligne au cas ; faux sans ligne à 0 % ou quand chacune porte un cas', () => {
+  const avec = L0({ casTvaZeroId: 'cas-ae' });
+  const sans = L0({});
+  assert.equal(lignesAZeroSansCas([sans]), true, 'une ligne à 0 % sans cas');
+  assert.equal(lignesAZeroSansCas([L0({ tauxTva: 20 }), L0({ tauxTva: '0.00' })]), true, 'taux en texte rendu par l’API, ligne taxée à côté');
+  assert.equal(lignesAZeroSansCas([L0({ tauxTva: '0,0', casTvaZeroId: undefined })]), true, 'taux saisi à virgule ; identifiant omis = sans cas');
+  assert.equal(lignesAZeroSansCas([avec, sans]), true, 'mélange : une ligne sans cas suffit');
+  assert.equal(lignesAZeroSansCas([sans, avec]), true, 'mélange, sans cas d’abord');
+  assert.equal(lignesAZeroSansCas([avec, L0({ tauxTva: 20 }), L0({ tauxTva: '0.00', casTvaZeroId: 'cas-ae' })]), false, 'chaque ligne à 0 % au cas, ligne taxée sans cas');
+  assert.equal(lignesAZeroSansCas([L0({ tauxTva: 20 }), L0({ tauxTva: '5,5' })]), false, 'lignes taxées seules');
+  assert.equal(lignesAZeroSansCas([avec, L0({ tauxTva: '' }), L0({ tauxTva: '0abc' }), L0({ tauxTva: '   ' })]), false, 'taux vide ou illisible : pas une ligne à 0 %');
+  assert.equal(lignesAZeroSansCas([]), false, 'aucune ligne');
+});
+
+// Copie de lignesAZeroSansCas du serveur (lignesTva.ts), comparée à sa source comme lignesAZeroMelees : le corps de la fonction
+// du serveur est relevé et joué, avec un aZero au sens du serveur ; une règle changée d'un côté sans l'autre fait échouer le
+// test (cadrage v2, § 2.3 : « même règle que le serveur »).
+test('lignesAZeroSansCas du client donne, ligne pour ligne, le résultat de celle du serveur (corps relevé dans ses sources)', () => {
+  const trouvee = LIGNES_TVA.match(/export function lignesAZeroSansCas\([^)]*\)[^{]*\{\n([\s\S]*?)\n\}/);
+  assert.ok(trouvee, 'fonction lignesAZeroSansCas relevée dans les sources du serveur');
+  type LigneServeur = { tauxTva: number | { isZero: () => boolean }; casTvaZeroId: string | null };
+  const duServeur = new Function('lignes', 'aZero', trouvee[1]) as (lignes: LigneServeur[], aZero: (t: LigneServeur['tauxTva']) => boolean) => boolean;
+  const aZeroServeur = (t: LigneServeur['tauxTva']) => (typeof t === 'number' ? t === 0 : t.isZero());
+  const decimal = (valeur: number) => ({ isZero: () => valeur === 0 });
+  const jeux: [string, { taux: number; cas: string | null }[]][] = [
+    ['une ligne à 0 % sans cas', [{ taux: 0, cas: null }]],
+    ['cas puis sans cas', [{ taux: 0, cas: 'a' }, { taux: 0, cas: null }]],
+    ['sans cas puis cas, ligne taxée entre', [{ taux: 0, cas: null }, { taux: 20, cas: null }, { taux: 0, cas: 'a' }]],
+    ['toutes au même cas, ligne taxée sans cas', [{ taux: 0, cas: 'a' }, { taux: 20, cas: null }, { taux: 0, cas: 'a' }]],
+    ['deux cas, chaque ligne au cas', [{ taux: 0, cas: 'a' }, { taux: 0, cas: 'k' }]],
+    ['taxées seules', [{ taux: 20, cas: null }, { taux: 5.5, cas: null }]],
+    ['aucune ligne', []],
+  ];
+  for (const [quoi, lignes] of jeux) {
+    const client = lignesAZeroSansCas(lignes.map((l) => ({ tauxTva: l.taux, casTvaZeroId: l.cas })));
+    assert.equal(duServeur(lignes.map((l) => ({ tauxTva: l.taux, casTvaZeroId: l.cas })), aZeroServeur), client, `${quoi} : taux en nombres`);
+    assert.equal(duServeur(lignes.map((l) => ({ tauxTva: decimal(l.taux), casTvaZeroId: l.cas })), aZeroServeur), client, `${quoi} : taux en décimaux`);
+    assert.equal(lignesAZeroSansCas(lignes.map((l) => ({ tauxTva: l.taux.toFixed(2), casTvaZeroId: l.cas }))), client, `${quoi} : taux en texte`);
+  }
+  assert.deepEqual([...new Set(jeux.map(([, lignes]) => lignesAZeroSansCas(lignes.map((l) => ({ tauxTva: l.taux, casTvaZeroId: l.cas })))))].sort(), [false, true]);
+});
+
+// FE-2d-1 (cadrage v2, § 2.3) : signal du panneau d'un brouillon. Mélange d'abord (même texte que l'absence de cas), puis
+// absence de cas ; quand la liste des cas actifs est vide, le signal de l'absence de cas porte un ajout (texte non fixé par
+// le cadrage : il commence par le signal, puis le complète) ; aucun signal quand chaque ligne à 0 % porte un cas ou sans ligne
+// à 0 %. Lectures écartées : un signal réservé au mélange (avant FE-2d-1) ; l'ajout donné alors que des cas sont choisissables ;
+// un signal sur une pièce dont chaque ligne à 0 % porte son cas.
+test('signal du panneau : mélange d’abord, puis absence de cas, avec un ajout quand la liste des cas actifs est vide ; aucun signal sinon', () => {
+  const casActifs = [{ id: 'cas-ae', ...AE, libelle: 'Autoliquidation', actif: true }] as unknown as Parameters<typeof signalCasTvaZero>[1];
+  const aucunCas = [] as unknown as Parameters<typeof signalCasTvaZero>[1];
+  const avec = L0({ casTvaZeroId: 'cas-ae' });
+  const sans = L0({});
+  assert.equal(signalCasTvaZero([avec, sans], casActifs), SIGNAL_MELANGE_CAS, 'mélange');
+  assert.equal(signalCasTvaZero([sans, L0({ tauxTva: '0.00' })], casActifs), SIGNAL_SANS_CAS, 'toutes sans cas, des cas choisissables');
+  assert.equal(signalCasTvaZero([L0({ tauxTva: 20 }), sans], casActifs), SIGNAL_SANS_CAS, 'une ligne à 0 % sans cas, ligne taxée à côté');
+  const vide = signalCasTvaZero([sans], aucunCas);
+  assert.equal(typeof vide, 'string');
+  assert.ok(vide!.startsWith(SIGNAL_SANS_CAS) && vide!.length > SIGNAL_SANS_CAS.length, `liste des cas vide : le signal, puis un ajout (${vide})`);
+  assert.ok(!vide!.includes('\'') && !/retir/i.test(vide!), vide!);
+  assert.equal(signalCasTvaZero([avec, L0({ tauxTva: 20 }), L0({ tauxTva: '0.00', casTvaZeroId: 'cas-ae' })], casActifs), null, 'chaque ligne à 0 % au cas');
+  assert.equal(signalCasTvaZero([L0({ tauxTva: 20 }), L0({ tauxTva: '5,5' })], casActifs), null, 'lignes taxées seules');
+  assert.equal(signalCasTvaZero([L0({ tauxTva: 20 })], aucunCas), null, 'sans ligne à 0 %, même sans cas actif');
+  assert.equal(signalCasTvaZero([], aucunCas), null, 'aucune ligne');
+});
+
+// FE-2d-1 (cadrage v2, § 2.3) : l'ajout ne vaut que pour une liste des cas actifs LUE vide. Une liste non encore lue ou
+// illisible (`null` : useCasActifs met la liste à vide en cas d'erreur, MB-10) donne le signal seul : une panne de lecture ne
+// fait pas dire qu'aucun cas n'est saisi. L'ajout renvoie à l'administration et nomme la page « TVA à 0 % et unités »
+// (réservée à l'administration, MB-1 : le texte n'envoie pas l'assistante technique ouvrir une page qui lui est fermée) ; son
+// texte exact n'est pas fixé par le cadrage. Un seul signal à la fois : le mélange garde son texte seul, même liste vide.
+// Lectures écartées : une liste illisible prise pour une liste vide (`[]` au lieu de `null`) ; l'ajout accolé au signal du
+// mélange ; un ajout qui inviterait à ouvrir soi-même la page.
+test('signal sans cas : liste non lue ou illisible (null), signal seul ; liste lue vide, signal suivi de l’ajout qui renvoie à l’administration ; le mélange garde son texte seul', () => {
+  const sans = L0({});
+  const aucunCas = [] as unknown as Parameters<typeof signalCasTvaZero>[1];
+  assert.equal(signalCasTvaZero([sans], null), SIGNAL_SANS_CAS, 'liste non lue ou illisible : aucun ajout');
+  assert.equal(signalCasTvaZero([sans, L0({ tauxTva: 20 })], null), SIGNAL_SANS_CAS, 'liste non lue, ligne taxée à côté');
+  assert.equal(signalCasTvaZero([sans], aucunCas), `${SIGNAL_SANS_CAS}${AJOUT_AUCUN_CAS}`, 'liste lue vide : signal puis ajout');
+  assert.equal(signalCasTvaZero([L0({ casTvaZeroId: 'cas-ae' }), sans], aucunCas), SIGNAL_MELANGE_CAS, 'mélange, liste lue vide : texte du mélange seul');
+  assert.equal(signalCasTvaZero([L0({ casTvaZeroId: 'cas-ae' }), sans], null), SIGNAL_MELANGE_CAS, 'mélange, liste non lue');
+  assert.equal(signalCasTvaZero([L0({ casTvaZeroId: 'cas-ae' })], null), null, 'chaque ligne à 0 % au cas, liste non lue : aucun signal');
+  assert.ok(AJOUT_AUCUN_CAS.startsWith(' '), `l’ajout se sépare du signal par une espace (${JSON.stringify(AJOUT_AUCUN_CAS)})`);
+  assert.ok(AJOUT_AUCUN_CAS.includes('l’administration'), `l’ajout renvoie à l’administration (MB-1) : ${AJOUT_AUCUN_CAS}`);
+  assert.ok(AJOUT_AUCUN_CAS.includes('« TVA à 0 % et unités »'), `l’ajout nomme la page des cas : ${AJOUT_AUCUN_CAS}`);
+  assert.ok(!AJOUT_AUCUN_CAS.includes('\''), `apostrophe typographique : ${AJOUT_AUCUN_CAS}`);
+  assert.ok(!/retir/i.test(AJOUT_AUCUN_CAS), AJOUT_AUCUN_CAS);
 });

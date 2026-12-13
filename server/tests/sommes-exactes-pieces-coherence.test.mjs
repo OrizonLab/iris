@@ -225,9 +225,14 @@ if (!TEST_DATABASE_URL) {
         break;
       }
       await ok(appeler('post', `/clients/${client.id}/sites`, { nom: 'TEST Facturation sommes exactes', adresse: '68 rue des Centimes', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
+      // FE-2d-1 (cadrage v2 du 13-12-2026, § 2.1 et § 5) : une ligne à 0 % sans cas de TVA à 0 % refuse l'émission ; la ligne de
+      // la première facture porte un cas d'essai (libellé et textes de test, et non valeurs fiscales). Aucun montant ne change.
+      const casEssai = await ok(appeler('post', '/cas-tva-zero', {
+        libelle: `TEST Cas sommes exactes ${suffixe()}`, tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', tvaMotifTexte: 'TEST motif d’essai sommes exactes', tvaMention: 'TEST Autoliquidation : mention d’essai sommes exactes',
+      }), 201);
       const brouillon = await ok(appeler('post', '/factures', {
         clientId: client.id, dateEmission: jour(), dateEcheance: jour(), origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST sommes exactes, première émission ${suffixe()}`,
-        lignes: [{ designation: 'TEST sommes exactes, première émission', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 0 }],
+        lignes: [{ designation: 'TEST sommes exactes, première émission', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 0, casTvaZeroId: casEssai.id }],
       }), 201);
       await ok(appeler('post', `/factures/${brouillon.id}/emettre`));
       identite = (await db.query('SELECT "id" FROM "IdentiteEmetteur" LIMIT 1')).rows[0]?.id;

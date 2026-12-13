@@ -53,6 +53,8 @@ export type Facture = {
   // (panneau « En-tête de la facture » ; dates d'un brouillon d'échéance : « Mentions de l’échéance »).
   contratRecurrentId?: string | null; echeanceDebut?: string | null; periodeDebut?: string | null; periodeFin?: string | null; datePrestation?: string | null;
   referenceAchat?: string | null; categorieOperation?: string | null;
+  // Signal du lieu des travaux d'un brouillon d'un particulier (lot FE-2d-1 ; GET /api/factures, server/src/domaines/factures/enTete.ts).
+  signalLieuTravaux?: string | null;
   client: Client;
   // Lignes enregistrées, avec leur unité, leur cas et, une fois la pièce émise, leurs copies (lot FE-2b-2).
   lignes: LigneTva[];

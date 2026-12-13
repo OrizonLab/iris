@@ -21,7 +21,9 @@ export const ABSENT = 'Non renseigné';
 export const SANS_OBJET = 'Sans objet';
 const CATEGORIE_SANS_MOTIF = 'Z';
 
-export const AIDE_UN_CAS_PAR_FACTURE = 'Une facture porte au plus un cas de TVA à 0 % : pour changer de cas, retirez d’abord le cas des autres lignes.';
+// Texte relu par FE-2d-1 au regard de N-24 de l'avis sur #880 (issue #881 : ne jamais suggérer le retrait du cas comme
+// remède) ; choix d'affichage par défaut, à confirmer.
+export const AIDE_UN_CAS_PAR_FACTURE = 'Une facture porte au plus un cas de TVA à 0 % : pour changer de cas, passez les autres lignes à « non renseigné », puis indiquez le nouveau cas sur chaque ligne à 0 %.';
 export const PHRASE_BROUILLON = 'Unité et cas de TVA à 0 % modifiables tant que la pièce est un brouillon ; ils sont copiés à l’émission.';
 export const PHRASE_COPIES = 'Données copiées à l’émission : une modification ultérieure des réglages ne les change pas.';
 export const CAS_LISTE_INDISPONIBLE = 'Liste des cas de TVA à 0 % indisponible : actualisez avant de choisir un cas.';
@@ -40,11 +42,29 @@ export function aZero(taux: number | string | null | undefined): boolean {
 // Correctif FE-2b Q2 A (réponse de Nelson du 13-12-2026, « Q2:A ») : le serveur refuse l'émission d'une facture dont les
 // lignes à 0 % mêlent lignes avec et sans cas (REFUS_MELANGE_CAS), mais pas le PATCH d'une ligne, pour corriger ligne à ligne.
 // Copie de lignesAZeroMelees (server/src/domaines/factures/lignesTva.ts), sur les lignes enregistrées ; le panneau d'un
-// brouillon mêlé affiche SIGNAL_MELANGE_CAS en permanence (MQ-2, choix d'affichage par défaut, à confirmer).
-export const SIGNAL_MELANGE_CAS = 'L’émission sera refusée : choisissez le même cas sur chacune des lignes à 0 %.';
+// brouillon mêlé affiche SIGNAL_MELANGE_CAS en permanence (MQ-2, choix d'affichage par défaut, à confirmer). Texte réécrit par
+// FE-2d-1 d'après N-24 de l'avis sur #880 (issue #881), choix par défaut, à confirmer.
+export const SIGNAL_MELANGE_CAS = 'L’émission sera refusée : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture).';
 export function lignesAZeroMelees(lignes: readonly Pick<LigneTva, 'tauxTva' | 'casTvaZeroId'>[]): boolean {
   const zero = lignes.filter((l) => aZero(l.tauxTva));
   return zero.some((l) => (l.casTvaZeroId ?? null) !== null) && zero.some((l) => (l.casTvaZeroId ?? null) === null);
+}
+
+// FE-2d-1 (réponse de Nelson du 13-12-2026, « Refus toujours actif ») : le serveur refuse aussi l'émission d'une facture
+// dont une ligne à 0 % au moins n'a pas de cas (REFUS_SANS_CAS). Copie de lignesAZeroSansCas (même fichier du serveur).
+// Signal du panneau d'un brouillon : un seul à la fois, le mélange d'abord (même texte), puis l'absence de cas ; quand la
+// liste des cas actifs a été lue vide (`casActifs` vide ; `null` quand elle n'est pas lue ou illisible, MB-10), un ajout dit
+// que l'administration saisit d'abord un cas (page réservée à l'administration, MB-1). Choix d'affichage par défaut, à
+// confirmer (cadrage FE-2d-1, § 2.3).
+export const SIGNAL_SANS_CAS = SIGNAL_MELANGE_CAS;
+export const AJOUT_AUCUN_CAS = ' Aucun cas n’est saisi : l’administration doit d’abord en saisir un dans « TVA à 0 % et unités ».';
+export function lignesAZeroSansCas(lignes: readonly Pick<LigneTva, 'tauxTva' | 'casTvaZeroId'>[]): boolean {
+  return lignes.some((l) => aZero(l.tauxTva) && (l.casTvaZeroId ?? null) === null);
+}
+export function signalCasTvaZero(lignes: readonly Pick<LigneTva, 'tauxTva' | 'casTvaZeroId'>[], casActifs: readonly unknown[] | null): string | null {
+  if (lignesAZeroMelees(lignes)) return SIGNAL_MELANGE_CAS;
+  if (!lignesAZeroSansCas(lignes)) return null;
+  return casActifs !== null && casActifs.length === 0 ? `${SIGNAL_SANS_CAS}${AJOUT_AUCUN_CAS}` : SIGNAL_SANS_CAS;
 }
 
 // Motif d'une ligne copiée : son texte, sinon « Code VATEX » suivi du code ; « Sans objet » pour un cas Z.

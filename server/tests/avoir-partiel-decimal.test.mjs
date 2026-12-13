@@ -217,6 +217,10 @@ if (!TEST_DATABASE_URL) {
     let rang = 0;
     const suffixe = () => `${Date.now()}${(rang += 1)}`;
     let client = null;
+    // FE-2d-1 (cadrage v2 du 13-12-2026, § 2.1 et § 5) : une ligne à 0 % sans cas de TVA à 0 % refuse l'émission ; chaque ligne à
+    // 0 % d'une facture de ce fichier porte un cas d'essai (libellé et textes de test, et non valeurs fiscales). Aucun montant,
+    // aucun plafond ni aucun message ne change (le cas ne pèse sur aucun calcul).
+    let casEssai = null;
 
     // --- Appels ---
     const entete = (jeton) => ({ Authorization: `Bearer ${jeton}` });
@@ -280,7 +284,8 @@ if (!TEST_DATABASE_URL) {
       comptes[cle] = await prisma.user.create({ data: { email: `decimal.${cle.toLowerCase()}.${s}@iris.test`, name: `TEST décimal ${cle} ${s}`, role } });
     };
     const brouillon = (auth, motif, lignes) => ok(appeler('post', '/factures', {
-      clientId: client.id, dateEmission: jour().fr, dateEcheance: jour().fr, lignes, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST décimal ${motif} ${suffixe()}`,
+      clientId: client.id, dateEmission: jour().fr, dateEcheance: jour().fr, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST décimal ${motif} ${suffixe()}`,
+      lignes: lignes.map((l) => (Number(l.tauxTva) === 0 ? { ...l, casTvaZeroId: casEssai.id } : l)),
     }, auth), 201);
     const factureEmise = async (auth, motif, lignes) => ok(appeler('post', `/factures/${(await brouillon(auth, motif, lignes)).id}/emettre`, {}, auth));
     const avoir = (id, lignes, auth) => appeler('post', `/factures/${id}/avoirs`, { lignes }, auth);
@@ -396,6 +401,9 @@ if (!TEST_DATABASE_URL) {
       await ok(appeler('put', '/comptabilite/tva/5.5', { compteId: tva55.id, motif }));
       const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions décimal', cgv: 'TEST CGV décimal', penalites: 'TEST pénalités décimal', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
+      casEssai = await ok(appeler('post', '/cas-tva-zero', {
+        libelle: `TEST Cas décimal ${suffixe()}`, tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', tvaMotifTexte: 'TEST motif d’essai décimal', tvaMention: 'TEST Autoliquidation : mention d’essai décimal',
+      }), 201);
       for (const [cle, role] of [['AT', ROLE.AT], ['AD', ROLE.AD], ['DIR', ROLE.DIR], ...AUTRES_TYPES]) await creerCompte(cle, role);
       for (let essai = 1; ; essai += 1) {
         const res = await appeler('post', '/clients', { raisonSociale: `TEST Client décimal ${suffixe()}`, siren: String(randomInt(100_000_000, 1_000_000_000)) });

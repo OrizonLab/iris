@@ -13955,7 +13955,11 @@ if (!TEST_DATABASE_URL) {
     });
 
     test('émet et exporte une facture entièrement offerte sans écriture déséquilibrée', async () => {
-      const brouillon = await request(app).post('/api/factures').set('Authorization', `Bearer ${session}`).send({ clientId, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST remise totale', dateEmission: '08-09-2026', dateEcheance: '08-10-2026', lignes: [{ designation: 'TEST offerte', quantite: 1, prixUnitaireHt: 0, tauxTva: 0 }] });
+      // FE-2d-1 (cadrage v2 du 13-12-2026, § 2.1 et § 5) : une ligne à 0 % sans cas de TVA à 0 % refuse l'émission ; la ligne
+      // offerte porte un cas d'essai (libellé et textes de test, et non valeurs fiscales). Aucun montant ne change.
+      const cas = await request(app).post('/api/cas-tva-zero').set('Authorization', `Bearer ${session}`).send({ libelle: `TEST Cas remise totale ${Date.now()}`, tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', tvaMotifTexte: 'TEST motif d’essai remise totale', tvaMention: 'TEST Autoliquidation : mention d’essai remise totale' });
+      assert.equal(cas.status, 201, JSON.stringify(cas.body));
+      const brouillon = await request(app).post('/api/factures').set('Authorization', `Bearer ${session}`).send({ clientId, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST remise totale', dateEmission: '08-09-2026', dateEcheance: '08-10-2026', lignes: [{ designation: 'TEST offerte', quantite: 1, prixUnitaireHt: 0, tauxTva: 0, casTvaZeroId: cas.body.id }] });
       assert.equal(brouillon.status, 201, JSON.stringify(brouillon.body));
       const emission = await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`);
       assert.equal(emission.status, 200, JSON.stringify(emission.body));
@@ -15006,10 +15010,16 @@ if (!TEST_DATABASE_URL) {
       assert.equal(controle(apres.body, 'ADRESSES_CLIENTS').pret, false);
       assert.equal(controle(apres.body, 'ADRESSES_CLIENTS').bloquant, false);
       assert.equal(apres.body.pret, avant.body.pret);
-      const brouillon = await request(app).post('/api/factures').set('Authorization', `Bearer ${session}`).send({ clientId: client.body.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST autoliquidation', dateEmission: '10-09-2026', dateEcheance: '10-10-2026', lignes: [{ designation: 'TEST sous-traitance', quantite: 1, prixUnitaireHt: 5000, tauxTva: 0 }] });
+      // FE-2d-1 (cadrage v2 du 13-12-2026, § 2.1 et § 5) : une ligne à 0 % sans cas de TVA à 0 % refuse l'émission (409, avant
+      // l'identité du client) ; la ligne porte un cas d'essai, et le premier refus est attendu pour l'adresse de facturation, et
+      // non pour le cas (les deux répondent 409).
+      const cas = await request(app).post('/api/cas-tva-zero').set('Authorization', `Bearer ${session}`).send({ libelle: `TEST Cas autoliquidation BTP ${Date.now()}`, tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', tvaMotifTexte: 'TEST motif d’essai autoliquidation', tvaMention: 'TEST Autoliquidation : mention d’essai' });
+      assert.equal(cas.status, 201, JSON.stringify(cas.body));
+      const brouillon = await request(app).post('/api/factures').set('Authorization', `Bearer ${session}`).send({ clientId: client.body.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST autoliquidation', dateEmission: '10-09-2026', dateEcheance: '10-10-2026', lignes: [{ designation: 'TEST sous-traitance', quantite: 1, prixUnitaireHt: 5000, tauxTva: 0, casTvaZeroId: cas.body.id }] });
       assert.equal(brouillon.status, 201, JSON.stringify(brouillon.body));
       const refus = await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`);
       assert.equal(refus.status, 409, JSON.stringify(refus.body));
+      assert.match(refus.body.error, /adresse de facturation/i);
       await request(app).post(`/api/clients/${client.body.id}/sites`).set('Authorization', `Bearer ${session}`).send({ nom: 'TEST site', adresse: '1 rue du Test', codePostal: '14000', ville: 'Caen', estSiteFacturation: true });
       assert.equal((await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`)).status, 200);
       const compteTva = await prisma.compteComptable.findFirst({ where: { nature: 'TVA', actif: true } });
