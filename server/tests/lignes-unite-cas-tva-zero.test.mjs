@@ -9,14 +9,19 @@
 // facture »), Q8 A (aucun montant ne change), réponses de Nelson du 06-12-2026, lecture retenue, à confirmer. Réponses de
 // Nelson du 13-12-2026 : FE-2b Q1 A (au plus un cas de 0 % par facture : refus à la création 400, au PATCH 409, à l'émission
 // 409 ; déjà appliquée) ; Q4 A, lot prévu, jusqu'auquel Q4 B (unité d'une ligne d'échéance vide à la création) reste
-// appliquée ; M-13, « Oui » (le refus d'un second cas agit toujours). FE-2b Q2 : réponse A de Nelson du 13-12-2026
+// appliquée ; M-13, « Oui » à « le refus de deux catégories de TVA au même taux reste actif dès maintenant » (refus d'un
+// second cas sur une facture, sans réglage ; formulation précisée par #881 N5). FE-2b Q2 : réponse A de Nelson du 13-12-2026
 // (« Q2:A » ; lecture consignée : « Une facture qui mêle, à 0 %, des lignes avec un cas et des lignes sans cas est refusée
 // tout de suite. On
 // n'attend pas FE-2d. ») ; correctif FE-2b Q2 A (cadrage v2 du 13-12-2026) : refus à la création d'un brouillon saisi (400) et
 // à l'émission (409, aucun numéro consommé), aucun au PATCH d'une ligne (MQ-3), message MQ-1 (choix par défaut, à confirmer),
 // sans réglage (MQ-4) ; ses tests sont en fin de fichier, et les tests de FE-2b-1 qui créaient ou émettaient une pièce mêlée
 // (option B appliquée sans réponse) sont adaptés (cadrage du correctif, § 5). Choix par défaut, à confirmer : M-3, M-5, M-6,
-// M-10 (absence de copie sur un brouillon garantie par l'API), M-14.
+// M-10 (absence de copie sur un brouillon garantie par l'API), M-14. FE-2d-1 (cadrage v2 du 13-12-2026, § 2.1, § 2.5 et § 5 ;
+// réponse de Nelson du 13-12-2026, « Refus toujours actif ») : une ligne à 0 % sans cas refuse l'émission (409), après le refus
+// d'un second cas puis celui du mélange ; les tests qui émettaient une pièce à 0 % sans cas lui donnent un cas actif, ou
+// prennent une pièce sans ligne à 0 % quand ils éprouvaient une pièce « sans copie » ; textes des refus réécrits (N-24, N6).
+// Les tests propres à FE-2d-1 sont dans lignes-tva-zero-sans-cas.test.mjs.
 //
 // Chaque refus est prouvé sans aucune écriture (empreinte de toute la base). Le contrat de l'API (chemins ; statuts non fixés
 // par le cadrage, vérifiés sur le code) est dans aides/lignes-tva-zero.mjs. Fichier propre au lot, avec sa base jetable ; sans
@@ -34,7 +39,7 @@ const L = (designation, quantite, prixUnitaireHt, tauxTva, extra = {}) => ligneS
 
 // Correctif FE-2b Q2 A (cadrage v2 du 13-12-2026, § 5, « Avoir partiel d'une origine mêlée ») : une facture mêlée ne s'émet
 // plus, mais une pièce émise avant le correctif peut l'être (sans portée faute de données réelles, règle 4). L'avoir partiel
-// d'une telle origine ne reprend aucun cas (M-6 ; cadrage FE-2b v3, § 2.2 ; réserve NC-1/3) : prouvé ici sans base, par la
+// d'une telle origine ne reprend aucun cas (M-6 ; cadrage FE-2b v3, § 2.2 ; le cas que réservait NC-1/3) : prouvé ici sans base, par la
 // fonction compilée qu'appelle la route (factures/routes.ts, création de l'avoir partiel), avec une transaction réduite à
 // `correspondanceUnite.findMany` et des taux d'origine en décimaux Prisma, comme les lignes lues en base. Témoin : la même
 // origine, sa ligne à 0 % sans cas passée au même cas, reprend le cas et ses copies. Écarte : un cas repris d'une facture
@@ -305,10 +310,11 @@ if (!process.env.TEST_DATABASE_URL) {
     // C7 : refus du PATCH, sans écriture : pièce émise (409, au lieu de l'exception du déclencheur facture_ligne_figee), avoir
     // (409), ligne d'une autre pièce (404, N14 : « comme une pièce hors périmètre »), pièce ou ligne inconnue (404), cas sur une
     // ligne à 20 % (C5), cas désactivé (C5), unité de 41 caractères. Écarte : un PATCH qui retrouverait la ligne par son seul
-    // identifiant (la `ligneId` d'une autre pièce serait modifiée) ; un 500 sur une pièce émise.
+    // identifiant (la `ligneId` d'une autre pièce serait modifiée) ; un 500 sur une pièce émise. FE-2d-1 : la pièce émise
+    // porte le cas sur sa ligne à 0 % (sans cas, son émission serait refusée).
     test('PATCH refusé sans écriture : pièce émise ou avoir (409), ligne d’une autre pièce ou inconnue (404), pièce inconnue (404), cas sur une ligne à 20 %, cas désactivé, unité trop longue (C7, C5)', async () => {
       const cas = await o.creerCas('AE');
-      const emise = await o.brouillon([L('0 % émise', 1, 100, 0)]);
+      const emise = await o.brouillon([L('0 % émise', 1, 100, 0, { casTvaZeroId: cas.id })]);
       await b.emise(emise.id);
       const [ligneEmise] = await o.lignes(emise.id);
       await o.refus(() => o.patch(emise.id, ligneEmise.id, { unite: 'heure', casTvaZeroId: cas.id }), 409, 'pièce émise');
@@ -600,8 +606,9 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Avoir total : il recopie toute colonne des lignes d'origine (routes.ts:526), unités, cas et copies, telles qu'émises, même
     // après que le cas et la correspondance ont changé ; une pièce sans copie donne un avoir sans copie. Écarte un avoir total
-    // qui relirait le cas ou la correspondance du jour, ou qui perdrait l'unité.
-    test('avoir total : unités, cas et copies de la facture d’origine recopiés, même après un changement du cas ; une pièce sans copie donne un avoir sans copie (C10)', async () => {
+    // qui relirait le cas ou la correspondance du jour, ou qui perdrait l'unité. FE-2d-1 : une pièce dont une ligne à 0 % est
+    // sans cas ne s'émet plus ; la pièce sans copie est une pièce sans ligne à 0 % ni unité.
+    test('avoir total : unités, cas et copies de la facture d’origine recopiés, même après un changement du cas ; une pièce sans copie (lignes taxées sans unité) donne un avoir sans copie (C10)', async () => {
       let cas = await o.creerCas('AE');
       const u = o.unite('heure');
       const correspondance = await o.creerCorrespondance(u, 'HUR');
@@ -615,7 +622,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual((await o.lignes(avoir.id)).map(o.choixEtCopies), origine.map(o.choixEtCopies), 'colonnes du lot recopiées');
       assert.equal((await o.lignes(avoir.id))[1].tvaMention, origine[1].tvaMention, 'mention de l’origine, non celle du jour');
 
-      const sansCopie = await o.brouillon([L('0 % sans rien', 1, 80, 0), L('20 % sans rien', 1, 10, 20)]);
+      const sansCopie = await o.brouillon([L('10 % sans rien', 1, 80, 10), L('20 % sans rien', 1, 10, 20)]);
       await b.emise(sansCopie.id);
       const { avoir: avoirSansCopie } = await b.ok(b.avoirTotal(sansCopie.id));
       for (const l of await o.lignes(avoirSansCopie.id)) assert.deepEqual(sansChoix(l), [null, null, COPIES_NULLES]);
@@ -623,11 +630,13 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Avoir partiel (§ 2.2, M-6) : l'unité est saisie ; son code est tiré de la correspondance DU JOUR (l'avoir naît émis) ; une
     // ligne à 0 % reprend le cas et les copies de la facture d'origine si toutes les lignes à 0 % de l'origine le portent, sans
-    // choix possible ; une ligne à 20 % n'a ni cas ni catégorie. L'origine qui n'a pas de cas donne des lignes à 0 % sans cas.
-    // Écarte : le code d'unité de l'origine recopié (au lieu du jour) ; le cas du jour (mention changée) au lieu des copies de
-    // l'origine. Correctif FE-2b Q2 A : une origine mêlée ne s'émet plus ; l'avoir partiel d'une pièce mêlée émise avant le
-    // correctif (aucun cas repris, NC-1/3) est prouvé sans base par lignesAvoirAvecCopies, en tête de fichier.
-    test('avoir partiel : code d’unité du jour ; cas et copies de la facture d’origine si toutes ses lignes à 0 % le portent ; aucun cas pour une origine sans cas (C10, M-6)', async () => {
+    // choix possible ; une ligne à 20 % n'a ni cas ni catégorie. Écarte : le code d'unité de l'origine recopié (au lieu du
+    // jour) ; le cas du jour (mention changée) au lieu des copies de l'origine. Correctif FE-2b Q2 A : une origine mêlée ne
+    // s'émet plus ; l'avoir partiel d'une pièce mêlée émise avant le correctif (aucun cas repris, NC-1/3) est prouvé sans base
+    // par lignesAvoirAvecCopies, en tête de fichier. FE-2d-1 : une origine dont une ligne à 0 % est sans cas ne s'émet plus ;
+    // une origine sans ligne à 0 % donne une ligne d'avoir à 20 % sans cas, et sa ligne d'avoir à 0 % reste refusée (400,
+    // inchangé : cadrage FE-2d-1, § 2.2, critère 5).
+    test('avoir partiel : code d’unité du jour ; cas et copies de la facture d’origine si toutes ses lignes à 0 % le portent ; origine sans ligne à 0 % : ligne à 20 % sans cas, ligne à 0 % refusée (C10, M-6)', async () => {
       let cas = await o.creerCas('AE');
       const u1 = o.unite('heure');
       const u2 = o.unite('sans-code');
@@ -646,11 +655,12 @@ if (!process.env.TEST_DATABASE_URL) {
       ]);
       assert.notEqual(copiesOrigine.tvaMention, cas.tvaMention, 'témoin : la mention du jour diffère de celle de l’origine');
 
-      const sansCas = await o.brouillon([L('0 % sans cas', 1, 80, 0)]);
-      await b.emise(sansCas.id);
-      const avoirSansCas = await b.ok(o.avoirPartiel(sansCas.id, [L('avoir 0 %', 1, 30, 0)]), 201);
-      assert.deepEqual((await o.lignes(avoirSansCas.id)).map(sansChoix), [[null, null, COPIES_NULLES]]);
-      await o.refus(() => o.avoirPartiel(sansCas.id, [L('avoir 0 %', 1, 5, 0, { unite: `TEST-${'u'.repeat(36)}` })]), 400, 'unité de 41 caractères sur un avoir partiel');
+      const sansZero = await o.brouillon([L('20 % sans cas', 1, 80, 20)]);
+      await b.emise(sansZero.id);
+      const avoirSansZero = await b.ok(o.avoirPartiel(sansZero.id, [L('avoir 20 %', 1, 30, 20)]), 201);
+      assert.deepEqual((await o.lignes(avoirSansZero.id)).map(sansChoix), [[null, null, COPIES_NULLES]]);
+      await b.refuse(() => o.avoirPartiel(sansZero.id, [L('avoir 0 %', 1, 30, 0)]), 400, 'Le taux de TVA d’une ligne d’avoir doit être présent sur la facture d’origine.', 'ligne d’avoir à 0 % sur une origine sans ligne à 0 %');
+      await o.refus(() => o.avoirPartiel(f.id, [L('avoir 0 %', 1, 5, 0, { unite: `TEST-${'u'.repeat(36)}` })]), 400, 'unité de 41 caractères sur un avoir partiel');
     });
 
     // T2 du contrôle et N6 : repondreExistant compare aussi l'unité. Une demande rejouée avec la même clé et les mêmes lignes rend
@@ -658,7 +668,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // confondue avec lui : 409, rien d'écrit. Écarte `unite` retirée de repondreExistant (mutant du § 10.2) : l'écran annoncerait
     // un avoir qui ne porte pas l'unité saisie.
     test('T2 : un avoir partiel rejoué avec une autre unité, ou sans unité, n’est pas rendu comme l’avoir existant (409) ; avec la même, il l’est (200) (C10, N6)', async () => {
-      const f = await o.brouillon([L('0 %', 1, 500, 0)]);
+      // FE-2d-1 : l'origine porte le cas sur sa ligne à 0 % (sans cas, elle ne s'émettrait pas).
+      const cas = await o.creerCas('AE');
+      const f = await o.brouillon([L('0 %', 1, 500, 0, { casTvaZeroId: cas.id })]);
       await b.emise(f.id);
       const cleEnvoi = randomUUID();
       const lignes = [L('avoir rejoué', 1, 20, 0, { unite: 'h' })];
@@ -674,7 +686,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // d'une ligne d'avoir ne viennent que de la facture d'origine (M-6 ; cadrage, § 2.2 : « Non choisi ») et le code d'unité que
     // de la correspondance du jour : un cas, une catégorie, un motif, une mention ou un code d'unité envoyés par l'écran sont
     // ignorés, que l'origine porte un cas ou non. Écarte une ligne d'avoir qui reprendrait le cas saisi (lecture de la création
-    // d'un brouillon, uniteEtCasSaisis) : il serait figé sur une pièce émise sans être passé par aucun contrôle.
+    // d'un brouillon, uniteEtCasSaisis) : il serait figé sur une pièce émise sans être passé par aucun contrôle. FE-2d-1 : une
+    // origine à 0 % sans cas ne s'émet plus ; l'origine sans cas est une facture sans ligne à 0 %, dont la ligne d'avoir à 20 %
+    // reçoit la même saisie de l'écran (le cas y serait de plus refusé en base, FactureLigne_casTvaZero_check).
     test('avoir partiel : cas, copies et code d’unité envoyés par l’écran ignorés ; seuls le cas de l’origine et le code du jour sont posés (C10, M-6)', async () => {
       const cas = await o.creerCas('AE');
       const autre = await o.creerCas('E');
@@ -689,9 +703,9 @@ if (!process.env.TEST_DATABASE_URL) {
         { unite: u, casTvaZeroId: cas.id, ...o.copies(origine0), uniteCode: 'HUR' },
         { unite: null, casTvaZeroId: cas.id, ...o.copies(origine0), uniteCode: null },
       ], 'origine avec cas : cas et copies de l’origine, code d’unité du jour');
-      const sansCas = await o.brouillon([L('0 % sans cas', 1, 80, 0)]);
+      const sansCas = await o.brouillon([L('20 % sans cas', 1, 80, 20)]);
       await b.emise(sansCas.id);
-      const avoirSansCas = await b.ok(o.avoirPartiel(sansCas.id, [{ ...L('avoir 0 % saisi', 1, 30, 0), ...saisieEcran }]), 201);
+      const avoirSansCas = await b.ok(o.avoirPartiel(sansCas.id, [{ ...L('avoir 20 % saisi', 1, 30, 20), ...saisieEcran }]), 201);
       assert.deepEqual((await o.lignes(avoirSansCas.id)).map(o.choixEtCopies), [{ unite: null, casTvaZeroId: null, ...COPIES_NULLES }], 'origine sans cas : ni cas ni copie');
       // Création d'un brouillon : les copies envoyées par l'écran sont ignorées comme celles d'un avoir (aucune copie sur un brouillon).
       const brouillon = await o.brouillon([{ ...L('0 % brouillon saisi', 1, 10, 0, { unite: u, casTvaZeroId: cas.id }), ...saisieEcran, casTvaZeroId: cas.id }]);
@@ -702,9 +716,14 @@ if (!process.env.TEST_DATABASE_URL) {
     // (lignesTva.ts, copierLignesALEmission ; M-10 : l'absence de copie sur un brouillon n'est tenue que par l'API). Des copies
     // posées sur le brouillon hors de l'API (SQL direct) ne survivent pas à l'émission : code d'unité de la correspondance du
     // jour, copies du cas choisi, rien sur une ligne sans unité ni cas. Écarte une émission qui garderait une copie déjà présente.
-    // Correctif FE-2b Q2 A : la ligne à 0 % sans unité ni cas, qui rendait la pièce mêlée, passe dans une seconde pièce sans
-    // aucun cas (cadrage du correctif, § 5) ; elle y garde le rôle de ligne à 0 % sans cas dont la copie s'efface (M-9).
-    test('émission : copies posées sur le brouillon en SQL direct remplacées par celles du jour, ou effacées (C9, M-10)', async () => {
+    // Correctif FE-2b Q2 A : la ligne à 0 % sans unité ni cas, qui rendait la pièce mêlée, passait dans une seconde pièce sans
+    // aucun cas (cadrage du correctif, § 5). FE-2d-1 (cadrage v2, § 2.1) : cette seconde pièce ne s'émet plus ; ses copies
+    // posées en SQL sur une ligne à 0 % sans cas (catégorie, motif, mention) ne la font pas passer pour une ligne qui porte un
+    // cas : émission refusée (409, message exact), sans écriture (les copies injectées restent sur le brouillon). Écarte un refus
+    // qui lirait les copies au lieu du cas choisi. La copie qui s'efface (M-9) est éprouvée sur une troisième pièce, sans ligne
+    // à 0 % : motif, mention et code d'unité posés en SQL sur ses lignes taxées (la base y refuse une catégorie,
+    // FactureLigne_tvaCategorie_check) sont effacés à l'émission.
+    test('émission : copies posées sur le brouillon en SQL direct remplacées par celles du jour, ou effacées ; copies sans cas choisi refusées (C9, M-10, FE-2d-1)', async () => {
       const cas = await o.creerCas('AE');
       const u = o.unite('heure');
       const sansCode = o.unite('sans-code');
@@ -714,23 +733,36 @@ if (!process.env.TEST_DATABASE_URL) {
         L('20 % unité sans correspondance', 1, 10, 20, { unite: sansCode }),
       ]);
       const sansAucunCas = await o.brouillon([L('0 % sans unité ni cas', 1, 80, 0), L('20 % sans unité', 1, 10, 20)]);
+      const sansZero = await o.brouillon([L('20 % sans unité ni cas', 1, 80, 20), L('10 % sans unité', 1, 10, 10)]);
       const [l1, l3] = await o.lignes(f.id);
       const [l2, l4] = await o.lignes(sansAucunCas.id);
+      const [l5, l6] = await o.lignes(sansZero.id);
       const injecter = (id, valeurs) => b.sql.query(`UPDATE "FactureLigne" SET ${Object.keys(valeurs).map((c, i) => `"${c}" = $${i + 2}`).join(', ')} WHERE "id" = $1`, [id, ...Object.values(valeurs)]);
       const injectees = { uniteCode: 'DAY', tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D', tvaMotifTexte: 'TEST motif injecté', tvaMention: 'TEST Autoliquidation injectée' };
+      const { tvaCategorie: _categorie, ...injecteesSansCategorie } = injectees;
       await injecter(l1.id, injectees);
       await injecter(l2.id, injectees);
       await injecter(l3.id, { uniteCode: 'LS' });
       await injecter(l4.id, { uniteCode: 'LS' });
+      await injecter(l5.id, injecteesSansCategorie);
+      await injecter(l6.id, { uniteCode: 'LS' });
       assert.equal((await o.lignes(f.id))[0].tvaMention, 'TEST Autoliquidation injectée', 'témoin : copies posées sur le brouillon');
       assert.equal((await o.lignes(sansAucunCas.id))[0].tvaMention, 'TEST Autoliquidation injectée', 'témoin : copies posées sur le brouillon sans cas');
+      assert.equal((await o.lignes(sansZero.id))[0].tvaMention, 'TEST Autoliquidation injectée', 'témoin : copies posées sur une ligne taxée');
       await b.emise(f.id);
-      await b.emise(sansAucunCas.id);
+      const sequence = await b.sequence(o.annee());
+      await b.refuse(() => b.emettre(sansAucunCas.id), 409, MESSAGES.sansCas, 'ligne à 0 % sans cas, copies posées en SQL');
+      assert.equal(await b.sequence(o.annee()), sequence, 'aucun numéro consommé');
+      assert.deepEqual([(await b.facture(sansAucunCas.id)).statut, (await o.lignes(sansAucunCas.id)).map(o.choixEtCopies)], ['BROUILLON', [
+        { unite: null, casTvaZeroId: null, ...injectees },
+        { unite: null, casTvaZeroId: null, ...COPIES_NULLES, uniteCode: 'LS' },
+      ]], 'brouillon refusé laissé tel quel, copies injectées comprises');
+      await b.emise(sansZero.id);
       assert.deepEqual((await o.lignes(f.id)).map(o.choixEtCopies), [
         { unite: u, casTvaZeroId: cas.id, ...o.copiesDuCas(cas, 'HUR') },
         { unite: sansCode, casTvaZeroId: null, ...COPIES_NULLES },
       ]);
-      assert.deepEqual((await o.lignes(sansAucunCas.id)).map(o.choixEtCopies), [
+      assert.deepEqual((await o.lignes(sansZero.id)).map(o.choixEtCopies), [
         { unite: null, casTvaZeroId: null, ...COPIES_NULLES },
         { unite: null, casTvaZeroId: null, ...COPIES_NULLES },
       ]);
@@ -788,16 +820,17 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const code of AUTRES_TYPES) await b.refuse(() => o.creerBrouillon(variantes[0][1], b.par(code)), 403, MESSAGES.gestion, `garde avant le contrôle, ${code}`);
     });
 
-    // Critère 4 : lignes à 0 % toutes au même cas (une ligne taxée à côté), toutes sans cas, lignes taxées seulement, une ligne
-    // à 0 % au cas et une ligne à 20 % sans cas : aucun refus, ni à la création ni à l'émission, par l'administration comme par
-    // l'assistante technique (création par l'une, émission par l'autre). Lectures écartées : une ligne taxée sans cas comptée
-    // dans le mélange (filtre des taux à 0 % retiré) ; une ligne à 0 % sans cas refusée sur une pièce sans aucun cas (refus de
-    // FE-2d, hors périmètre) ; le refus d'un second cas étendu au même cas sur plusieurs lignes.
-    test('Q2 A : lignes à 0 % toutes au même cas, toutes sans cas, lignes taxées seulement, ou cas à 0 % avec une ligne à 20 % sans cas : créées et émises sans refus (critère 4)', async () => {
+    // Critère 4 : lignes à 0 % toutes au même cas (une ligne taxée à côté), lignes taxées seulement, une ligne à 0 % au cas et
+    // une ligne à 20 % sans cas : aucun refus, ni à la création ni à l'émission, par l'administration comme par l'assistante
+    // technique (création par l'une, émission par l'autre). Lectures écartées : une ligne taxée sans cas comptée dans le mélange
+    // (filtre des taux à 0 % retiré) ; le refus d'un second cas étendu au même cas sur plusieurs lignes. FE-2d-1 (cadrage v2,
+    // § 2.1) : des lignes à 0 % toutes sans cas, admises par le correctif, se créent toujours (aucun refus à la création) mais
+    // ne s'émettent plus (409, message du refus sans cas, et non celui du mélange) ; lignes-tva-zero-sans-cas.test.mjs en
+    // éprouve le reste.
+    test('Q2 A : lignes à 0 % toutes au même cas, lignes taxées seulement, ou cas à 0 % avec une ligne à 20 % sans cas : créées et émises sans refus ; toutes sans cas : créées, émission refusée sans cas (critère 4, FE-2d-1)', async () => {
       const a = await o.creerCas('AE');
       for (const [quoi, lignes] of [
         ['toutes au même cas, ligne taxée à côté', [L('Q2 admis cas 1', 1, 100, 0, { casTvaZeroId: a.id }), L('Q2 admis 20 %', 1, 10, 20), L('Q2 admis cas 2', 1, 50, 0, { casTvaZeroId: a.id })]],
-        ['toutes sans cas', [L('Q2 admis sans 1', 1, 80, 0), L('Q2 admis sans 2', 1, 30, '0.00'), L('Q2 admis 20 %', 1, 10, 20)]],
         ['lignes taxées seulement', [L('Q2 admis 20 %', 1, 10, 20), L('Q2 admis 10 %', 1, 10, 10)]],
         ['cas à 0 %, ligne à 20 % sans cas', [L('Q2 admis cas', 1, 100, 0, { casTvaZeroId: a.id }), L('Q2 admis 20 % sans cas', 1, 10, 20)]],
       ]) {
@@ -807,6 +840,12 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.emise(at.id, b.par('AT2'));
         for (const id of [f.id, at.id]) assert.equal((await b.facture(id)).statut, 'EMISE', `${quoi} : émise`);
       }
+      const toutesSans = [L('Q2 sans 1', 1, 80, 0), L('Q2 sans 2', 1, 30, '0.00'), L('Q2 sans 20 %', 1, 10, 20)];
+      const f = await o.brouillon(toutesSans);
+      const at = await o.brouillon(toutesSans, b.par('AT'));
+      await b.refuse(() => b.emettre(f.id), 409, MESSAGES.sansCas, 'toutes sans cas, émission par l’administration');
+      await b.refuse(() => b.emettre(at.id, b.par('AT2')), 409, MESSAGES.sansCas, 'toutes sans cas, émission par l’assistante');
+      for (const id of [f.id, at.id]) assert.deepEqual([(await b.facture(id)).statut, (await b.facture(id)).numero], ['BROUILLON', null], 'toutes sans cas : brouillon');
     });
 
     // Critère 6 : deux cas différents et une ligne à 0 % sans cas. Le refus d'un second cas (FE-2b Q1 A) passe avant celui du
@@ -834,11 +873,13 @@ if (!process.env.TEST_DATABASE_URL) {
     // Critère 2, brouillon saisi : il naît sans cas, le PATCH pose le cas sur une seule de ses lignes à 0 % (admis, journalisé :
     // MQ-3, correction ligne à ligne) ; l'émission est refusée à chaque compte de l'administration (409, message exact), sans
     // numéro consommé ni écriture ; corrigé (cas posé sur chaque ligne à 0 %), il s'émet au numéro suivant, avec les copies du
-    // cas sur ses deux lignes à 0 % et aucune sur la ligne taxée. Un second brouillon mêlé, corrigé en retirant le cas de toutes
-    // ses lignes, s'émet au numéro d'après : la séquence reste continue. Lectures écartées : un refus au PATCH (la correction
-    // ligne à ligne deviendrait impossible) ; un refus rendu après la séquence, sans lever d'erreur (le numéro serait
-    // consommé) ; un contrôle absent à l'émission (seule la création refuserait).
-    test('Q2 A, brouillon saisi mêlé par le PATCH : PATCH admis, émission refusée (409, message exact) sans numéro consommé ; corrigé (cas sur chaque ligne à 0 %, ou retiré de toutes), émis aux numéros suivants (critère 2)', async () => {
+    // cas sur ses deux lignes à 0 % et aucune sur la ligne taxée. Un second brouillon mêlé, dont le cas est retiré de toutes
+    // ses lignes, était admis par le correctif ; depuis FE-2d-1 (cadrage v2, § 2.1 et § 2.5 : le remède n'est plus le retrait du
+    // cas, N-24), son émission est refusée sans cas (409, aucun numéro) ; le cas posé sur ses deux lignes, il s'émet au numéro
+    // d'après : la séquence reste continue. Lectures écartées : un refus au PATCH (la correction ligne à ligne deviendrait
+    // impossible) ; un refus rendu après la séquence, sans lever d'erreur (le numéro serait consommé) ; un contrôle absent à
+    // l'émission (seule la création refuserait) ; le retrait du cas de toutes les lignes accepté comme correction.
+    test('Q2 A, brouillon saisi mêlé par le PATCH : PATCH admis, émission refusée (409, message exact) sans numéro consommé ; corrigé (cas sur chaque ligne à 0 %), émis aux numéros suivants ; cas retiré de toutes : refusé sans cas (critère 2, FE-2d-1)', async () => {
       const a = await o.creerCas('AE');
       const f = await o.brouillon([L('Q2 saisi 0 % 1', 1, 100, 0), L('Q2 saisi 0 % 2', 1, 80, 0), L('Q2 saisi 20 %', 1, 10, 20)]);
       const [l1, l2] = await o.lignes(f.id);
@@ -857,8 +898,14 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.ok(o.patch(retrait.id, r1.id, { casTvaZeroId: a.id }));
       await emissionMeleeRefusee(retrait.id, ['DIR'], 'second brouillon mêlé');
       await b.ok(o.patch(retrait.id, r1.id, { casTvaZeroId: null }));
-      await emiseALaSuite(retrait.id, sequence + 1, 'cas retiré de toutes les lignes');
+      await b.refuse(() => b.emettre(retrait.id, b.par('DIR')), 409, MESSAGES.sansCas, 'cas retiré de toutes les lignes');
+      assert.equal(await b.sequence(o.annee()), sequence + 1, 'cas retiré : aucun numéro consommé');
       for (const l of await o.lignes(retrait.id)) assert.deepEqual([l.casTvaZeroId, o.copies(l)], [null, COPIES_NULLES]);
+      const [, r2] = await o.lignes(retrait.id);
+      await b.ok(o.patch(retrait.id, r1.id, { casTvaZeroId: a.id }));
+      await b.ok(o.patch(retrait.id, r2.id, { casTvaZeroId: a.id }));
+      await emiseALaSuite(retrait.id, sequence + 1, 'cas posé sur chaque ligne à 0 %, après le refus sans cas');
+      assert.deepEqual((await o.lignes(retrait.id)).map((l) => [l.casTvaZeroId, l.tvaMention]), [[a.id, a.tvaMention], [a.id, a.tvaMention]]);
     });
 
     // Critère 2, droits : l'assistante technique crée son brouillon sans cas, l'autre assistante (même poste) le mêle par le
@@ -899,8 +946,9 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Critère 2, facture au temps passé : ses lignes naissent sans cas (§ 2.2) ; deux fournitures à 0 % et la main d'œuvre à
     // 20 % ; le PATCH pose le cas sur une fourniture (admis) ; l'émission est refusée (409, message exact), sans numéro
-    // consommé ; corrigée en retirant le cas, elle s'émet au numéro suivant, montants égaux à ceux du brouillon.
-    test('Q2 A, facture au temps passé mêlée par le PATCH : émission refusée (409, message exact) sans numéro consommé ; corrigée (cas retiré), émise au numéro suivant, montants inchangés (critère 2)', async () => {
+    // consommé. FE-2d-1 : le cas retiré, l'émission reste refusée, sans cas cette fois (409, aucun numéro) ; corrigée (cas posé
+    // sur les deux fournitures), elle s'émet au numéro suivant, montants égaux à ceux du brouillon.
+    test('Q2 A, facture au temps passé mêlée par le PATCH : émission refusée (409, message exact) sans numéro consommé ; cas retiré : refusée sans cas ; corrigée (cas sur chaque fourniture), émise au numéro suivant, montants inchangés (critère 2, FE-2d-1)', async () => {
       const a = await o.creerCas('AE');
       const { intervention } = await o.interventionTempsPasse('Q2 A', '1', [
         { designation: 'TEST Q2 fourniture 0 % 1', nature: 'FOURNITURE', quantite: 1, prixUnitaireHt: 30, tauxTva: 0 },
@@ -913,6 +961,10 @@ if (!process.env.TEST_DATABASE_URL) {
       const avant = await montantsDe(f.id);
       const sequence = await emissionMeleeRefusee(f.id, ['SA', 'AD-COM'], 'temps passé mêlé');
       await b.ok(o.patch(f.id, zeros[0].id, { casTvaZeroId: null }));
+      await b.refuse(() => b.emettre(f.id, b.par('AD-COM')), 409, MESSAGES.sansCas, 'temps passé, cas retiré');
+      assert.equal(await b.sequence(o.annee()), sequence, 'temps passé, cas retiré : aucun numéro consommé');
+      await b.ok(o.patch(f.id, zeros[0].id, { casTvaZeroId: a.id }));
+      await b.ok(o.patch(f.id, zeros[1].id, { casTvaZeroId: a.id }));
       await emiseALaSuite(f.id, sequence, 'temps passé corrigé');
       assert.deepEqual(await montantsDe(f.id), avant, 'montants du temps passé inchangés');
     });

@@ -4,7 +4,7 @@ import { apiFetch } from '../api';
 import { libelleCategorie } from '../lib/categoriesTva';
 import { fmtPourcentage, fmtQuantite } from '../lib/formats';
 import {
-  AIDE_UN_CAS_PAR_FACTURE, PHRASE_BROUILLON, PHRASE_COPIES, SIGNAL_MELANGE_CAS, aZero, changementsLigne, copiesLigne, estBrouillon, lignesAZeroMelees,
+  AIDE_UN_CAS_PAR_FACTURE, PHRASE_BROUILLON, PHRASE_COPIES, aZero, changementsLigne, copiesLigne, estBrouillon, signalCasTvaZero,
   type LigneTva,
 } from '../lib/lignesEtTva';
 import { useCasActifs } from './useCasActifs';
@@ -34,7 +34,9 @@ export default function LignesEtTva({ piece, titre, onFermer, onLignes, onRelire
   piece: PieceLignes; titre: string; onFermer: () => void; onLignes: (lignes: LigneTva[]) => void; onRelire: () => void;
 }) {
   const brouillon = estBrouillon(piece);
-  const { cas, erreur: erreurCas, actualiser } = useCasActifs(brouillon);
+  const { cas, erreur: erreurCas, lue: casLus, actualiser } = useCasActifs(brouillon);
+  // FE-2d-1 : signal du mélange ou d'une ligne à 0 % sans cas (refus de l'émission), avec l'ajout d'une liste lue vide.
+  const signalCas = brouillon ? signalCasTvaZero(piece.lignes, casLus && !erreurCas ? cas : null) : null;
   const [saisies, setSaisies] = useState<Record<string, Saisie>>(() => Object.fromEntries(piece.lignes.map((l) => [l.id, saisieDe(l)])));
   const envoiEnCours = useRef(false);
   const [envoi, setEnvoi] = useState(false);
@@ -83,7 +85,7 @@ export default function LignesEtTva({ piece, titre, onFermer, onLignes, onRelire
       </div>
       <p className="text-sm text-gray-600">{brouillon ? PHRASE_BROUILLON : PHRASE_COPIES}</p>
       {brouillon && <p className="text-sm text-gray-600">{AIDE_UN_CAS_PAR_FACTURE}</p>}
-      {brouillon && lignesAZeroMelees(piece.lignes) && <p className="text-sm text-amber-800">{SIGNAL_MELANGE_CAS}</p>}
+      {signalCas && <p className="text-sm text-amber-800">{signalCas}</p>}
       {erreur && <p role="alert" className="text-sm text-red-700">{erreur}</p>}
       {succes && <p role="status" className="text-sm text-emerald-700">{succes}</p>}
       {brouillon && erreurCas && (

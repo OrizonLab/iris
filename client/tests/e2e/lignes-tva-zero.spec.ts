@@ -12,7 +12,12 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // choix par défaut du cadrage, à confirmer : MB-1 à MB-10 (dont MB-3, « code d’unité », MB-6, panneau sur toute pièce, MB-8,
 // phrase de l'avoir, MB-9, champs de TVA des seules lignes à 0 %). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ;
 // correctif FE-2b Q2 A (cadrage v2 du 13-12-2026) : le mélange, à 0 %, de lignes avec et sans cas est refusé à la création et
-// à l'émission, et signalé dans le panneau d'un brouillon mêlé (MQ-1 et MQ-2, choix par défaut, à confirmer ; dernier parcours).
+// à l'émission, et signalé dans le panneau d'un brouillon mêlé (MQ-1 et MQ-2, choix par défaut, à confirmer ; parcours du
+// brouillon mêlé). Lot FE-2d-1 (cadrage FE-2d-1 v2 du 13-12-2026, § 2.1, § 2.3 et § 2.5 ; critères 1 et 7 ; réponse de
+// Nelson du 13-12-2026, « Refus toujours actif », option (b) de l'avis sur #880) : l'émission d'une facture dont une
+// ligne à 0 % est sans cas est refusée (409), et le panneau d'un tel brouillon le signale, avec un ajout quand la liste des
+// cas actifs est vide ; textes réécrits (N-24 et N6 de #881). Toute pièce émise ici porte donc un cas sur ses lignes à 0 %
+// (scénario 7 compris) ; dernier parcours.
 //
 // Parcours dans Chromium, libellés français, dates JJ-MM-AAAA. Aucun montant ne change (cadrage FE-2b, § 6) : les montants
 // saisis ici ne servent qu'à créer des pièces valides. Base conservée : libellés, unités et clients suffixés ; un cas ne se
@@ -25,18 +30,25 @@ const AIDE_CAS_AE = 'La mention doit contenir « Autoliquidation ». Un contrat 
 const AIDE_UNITES = 'L’unité est comparée au texte exact, majuscules comprises : saisissez chaque graphie employée, par exemple « heure » et « Heure ».';
 const VIDE_CAS = 'Aucun cas saisi : le contenu se saisit à l’installation, sur avis du cabinet.';
 const VIDE_UNITES = 'Aucun code d’unité saisi : le contenu se saisit à l’installation, sur avis du cabinet.';
-const AIDE_UN_CAS_PAR_FACTURE = 'Une facture porte au plus un cas de TVA à 0 % : pour changer de cas, retirez d’abord le cas des autres lignes.';
+// Aide relue par FE-2d-1 au regard de N-24 (cadrage v2, § 2.3, texte non fixé par le cadrage ; choix d'affichage par défaut, à
+// confirmer) : texte de client/src/lib/lignesEtTva.ts ; « non renseigné » est l'option vide du choix du cas.
+const AIDE_UN_CAS_PAR_FACTURE = 'Une facture porte au plus un cas de TVA à 0 % : pour changer de cas, passez les autres lignes à « non renseigné », puis indiquez le nouveau cas sur chaque ligne à 0 %.';
 const PHRASE_BROUILLON = 'Unité et cas de TVA à 0 % modifiables tant que la pièce est un brouillon ; ils sont copiés à l’émission.';
 const PHRASE_COPIES = 'Données copiées à l’émission : une modification ultérieure des réglages ne les change pas.';
-// Correctif FE-2b Q2 A (cadrage v2, § 2.2, MQ-2) : signal du panneau d'un brouillon mêlé.
-const SIGNAL_MELANGE_CAS = 'L’émission sera refusée : choisissez le même cas sur chacune des lignes à 0 %.';
+// Signal du panneau d'un brouillon mêlé (correctif FE-2b Q2 A, MQ-2) ou dont une ligne à 0 % est sans cas (FE-2d-1) : un même
+// texte, réécrit par FE-2d-1 (cadrage v2, § 2.5, N-24 ; choix par défaut, à confirmer).
+const SIGNAL_MELANGE_CAS = 'L’émission sera refusée : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture).';
+const SIGNAL_SANS_CAS = SIGNAL_MELANGE_CAS;
+const CAS_LISTE_INDISPONIBLE = 'Liste des cas de TVA à 0 % indisponible : actualisez avant de choisir un cas.';
 const CATEGORIES = ['Catégorie…', 'Exonération (E)', 'Autoliquidation (AE)', 'Livraison intracommunautaire (K)', 'Export (G)', 'Hors champ (O)', 'Taux zéro (Z)'];
 // Messages du serveur (server/src/domaines/tvaZeroUnites/metier.ts et routes.ts, factures/routesLignes.ts).
 const REFUS_MENTION_AE = 'La mention d’un cas de catégorie Autoliquidation (AE) doit contenir « Autoliquidation ».';
 const DOUBLON_UNITE = 'Un code d’unité existe déjà pour cette unité.';
 const SEUL_UN_BROUILLON = 'Seul un brouillon se modifie.';
-// Correctif FE-2b Q2 A (server/src/domaines/factures/lignesTva.ts ; cadrage v2, § 2.1, MQ-1) : création 400, émission 409.
-const REFUS_MELANGE_CAS = 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : choisissez le même cas sur chacune de ses lignes à 0 %.';
+// Correctif FE-2b Q2 A (server/src/domaines/factures/lignesTva.ts ; MQ-1) : création 400, émission 409 ; texte réécrit par
+// FE-2d-1 (cadrage v2, § 2.5, N-24). FE-2d-1 (§ 2.1) : refus de l'émission d'une facture dont une ligne à 0 % est sans cas.
+const REFUS_MELANGE_CAS = 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture), ou facturez à part l’opération qui relève d’un autre cas.';
+const REFUS_SANS_CAS = 'Chaque ligne à 0 % porte le cas de TVA à 0 % qui la justifie : indiquez-le (le même pour toute la facture) ; si aucun cas ne convient, l’administration l’ajoute dans « TVA à 0 % et unités ».';
 const MENU_ADMINISTRATION = ['Prêt à facturer', 'Factures', 'Règlements', 'Mentions & CGV', 'Plan comptable', 'TVA à 0 % et unités'];
 
 type Compte = { id: string; name: string };
@@ -563,7 +575,8 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
     }
   });
 
-  // Scénario 7 (D7, T3) : la pièce émise par l'API pendant que le panneau est ouvert.
+  // Scénario 7 (D7, T3) : la pièce émise par l'API pendant que le panneau est ouvert. Depuis FE-2d-1 (§ 2.1), la ligne à 0 %
+  // porte un cas, sans quoi l'émission serait refusée : la pièce émise montre les copies du cas.
   test('panneau ouvert sur un brouillon émis entre-temps par l’API : l’enregistrement suivant est refusé (409) avec le message de l’API, et le panneau passe aux copies de la pièce relue', async ({ connexion, request, session, creerClient }) => {
     test.slow();
     await horsDuPassageDeMinuit();
@@ -575,7 +588,7 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       const ae = await a.envoyer<Cas>('post', '/cas-tva-zero', donneesAe(suffixe), 201);
       casIds.push(ae.id);
       const client = await creerClient(`TVA zéro D7 E2E ${suffixe}`);
-      const brouillon = await brouillonParApi(a, client.id, `Refus D7 ${suffixe}`, [{ designation: `Ligne D7 E2E ${suffixe}`, quantite: 1, prixUnitaireHt: 60, tauxTva: 0 }]);
+      const brouillon = await brouillonParApi(a, client.id, `Refus D7 ${suffixe}`, [{ designation: `Ligne D7 E2E ${suffixe}`, quantite: 1, prixUnitaireHt: 60, tauxTva: 0, casTvaZeroId: ae.id }]);
       brouillonIds.push(brouillon.id);
       const page = await connexion('SA');
       await ouvrirFactures(page);
@@ -593,8 +606,8 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       await expect(panneau.getByRole('heading', { level: 2 })).toHaveText(`Lignes et TVA de la facture ${emise.numero}`);
       await expect(panneau.getByRole('textbox')).toHaveCount(0);
       await expect(panneau.getByRole('alert')).toHaveText(SEUL_UN_BROUILLON);
-      expect(await copiesDuPanneau(panneau)).toEqual([[['Unité', 'Non renseignée'], ['Code d’unité', 'Non renseigné'], ['Catégorie de TVA', 'Non renseignée'], ['Code VATEX', 'Non renseigné'], ['Motif', 'Non renseigné'], ['Mention', 'Non renseignée']]]);
-      expect((await lirePiece(a, brouillon.id)).lignes.map((l) => [l.unite, l.casTvaZeroId])).toEqual([[null, null]]);
+      expect(await copiesDuPanneau(panneau)).toEqual([[['Unité', 'Non renseignée'], ['Code d’unité', 'Non renseigné'], ['Catégorie de TVA', 'Autoliquidation (AE)'], ['Code VATEX', 'VATEX-EU-AE'], ['Motif', motifAe], ['Mention', ae.tvaMention]]]);
+      expect((await lirePiece(a, brouillon.id)).lignes.map((l) => [l.unite, l.casTvaZeroId])).toEqual([[null, ae.id]]);
     } finally {
       await remettreEnEtat(a, casIds, brouillonIds, []);
     }
@@ -660,7 +673,8 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
 
   // Correctif FE-2b Q2 A (réponse de Nelson du 13-12-2026, « Q2:A » ; cadrage v2 du 13-12-2026, § 2.1 à 2.3, critères 1, 2 et
   // 5 du § 4 ; MQ-1 et MQ-2, choix par défaut, à confirmer). Le formulaire de création, inchangé, affiche tel quel le refus 400
-  // d'un brouillon mêlé, rien n'est écrit. Un brouillon sans cas n'a pas de signal ; mêlé par le panneau (le PATCH reste
+  // d'un brouillon mêlé, rien n'est écrit. Un brouillon sans cas porte le signal depuis FE-2d-1 (§ 2.3 : même texte que le
+  // mélange) ; mêlé par le panneau (le PATCH reste
   // admis, MQ-3), il porte le signal permanent ; « Émettre » est refusé (409), le message de l'API s'affiche en tête de page,
   // la pièce reste brouillon et garde le signal ; corrigé (cas sur chaque ligne à 0 %), le signal disparaît et la facture
   // s'émet ; émise, aucun signal. Lectures écartées : un signal calculé sur la saisie en cours plutôt que sur les lignes
@@ -705,7 +719,8 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       await expect(page.getByRole('alert').filter({ hasText: REFUS_MELANGE_CAS })).toHaveText(REFUS_MELANGE_CAS);
       expect((await a.lire<{ items: { client: { id: string } }[] }>('/factures?page=1&pageSize=100')).items.filter((f) => f.client.id === client.id), 'aucun brouillon écrit').toEqual([]);
 
-      // 2. Brouillon sans cas (deux lignes à 0 %, une à 20 %) : aucun signal ; le cas posé sur la ligne 1 seule, le signal paraît.
+      // 2. Brouillon sans cas (deux lignes à 0 %, une à 20 %) : signal de l'absence de cas (FE-2d-1, même texte) ; le cas posé sur
+      // la ligne 1 seule, le signal reste, pour le mélange.
       const brouillon = await brouillonParApi(a, client.id, `Mélange FE-2b Q2 A ${suffixe}`, [
         { designation: `Pose mêlée E2E ${suffixe}`, quantite: 1, prixUnitaireHt: 100, tauxTva: 0 },
         { designation: `Fourniture mêlée E2E ${suffixe}`, quantite: 1, prixUnitaireHt: 80, tauxTva: 0 },
@@ -715,10 +730,10 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       await ouvrirFactures(page);
       let panneau = await ouvrirPanneau(await ligneDe(page, client.raisonSociale, 'Brouillon'), 'la facture');
       await expect(panneau.getByText(PHRASE_BROUILLON, { exact: true })).toBeVisible();
-      await expect(panneau.getByText(SIGNAL_MELANGE_CAS, { exact: true })).toHaveCount(0);
+      await expect(panneau.getByText(SIGNAL_SANS_CAS, { exact: true })).toBeVisible();
       // Choisi sans être enregistré : le signal suit les lignes enregistrées, pas la saisie.
       await panneau.getByRole('combobox', { name: 'Cas de TVA à 0 % de la ligne 1', exact: true }).selectOption({ label: optionCas(ae, 'Autoliquidation (AE)') });
-      await expect(panneau.getByText(SIGNAL_MELANGE_CAS, { exact: true })).toHaveCount(0);
+      await expect(panneau.getByText(SIGNAL_SANS_CAS, { exact: true })).toBeVisible();
       let modification = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${brouillon.id}/lignes/${brouillon.lignes[0].id}` && r.request().method() === 'PATCH');
       await panneau.getByRole('button', { name: 'Enregistrer la ligne 1', exact: true }).click();
       let reponse = await modification;
@@ -756,6 +771,115 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       panneau = await ouvrirPanneau(await ligneDe(page, client.raisonSociale, emise.numero!), `la facture ${emise.numero}`);
       await expect(panneau.getByText(PHRASE_COPIES, { exact: true })).toBeVisible();
       await expect(panneau.getByText(SIGNAL_MELANGE_CAS, { exact: true })).toHaveCount(0);
+      expect(erreursPage, 'aucune erreur de la page').toEqual([]);
+    } finally {
+      await remettreEnEtat(a, casIds, brouillonIds, []);
+    }
+  });
+
+  // FE-2d-1 (cadrage v2, § 2.1 et § 2.3 ; critères 1 et 7 ; réponse de Nelson du 13-12-2026, « Refus toujours actif »,
+  // option (b) de l'avis sur #880). Un brouillon dont les lignes à 0 % sont sans cas porte le signal dans « Lignes et
+  // TVA » ; « Émettre » est refusé (409), le message de l'API s'affiche en tête de page, la pièce reste brouillon, sans numéro
+  // ni copie ; le cas choisi sur la ligne 1 seule, le signal reste (mélange) ; sur chaque ligne à 0 %, il disparaît, et la
+  // facture s'émet avec les copies du cas. Liste des cas actifs vide (réponse interceptée, la base gardant des cas) : le signal
+  // porte un ajout, aucun choix ne s'affiche. Liste illisible : le message de la liste s'affiche, le signal reste. Lectures
+  // écartées : un brouillon sans cas émis (refus réservé au mélange) ; un refus non affiché ; un signal resté après la
+  // correction ; l'ajout absent quand aucun cas n'est choisissable.
+  test('brouillon aux lignes à 0 % sans cas : signal dans « Lignes et TVA » ; « Émettre » refusé (409, message affiché), la pièce reste brouillon ; le cas choisi sur chaque ligne à 0 %, le signal disparaît et la facture s’émet ; sans cas actif, le signal porte un ajout', async ({ connexion, request, session, creerClient }) => {
+    test.slow();
+    await horsDuPassageDeMinuit();
+    const a = outilsApi(request, session.token);
+    const suffixe = suffixeUnique();
+    const casIds: string[] = [];
+    const brouillonIds: string[] = [];
+    try {
+      const ae = await a.envoyer<Cas>('post', '/cas-tva-zero', donneesAe(suffixe), 201);
+      casIds.push(ae.id);
+      const client = await creerClient(`TVA zéro sans cas E2E ${suffixe}`);
+      const brouillon = await brouillonParApi(a, client.id, `Sans cas FE-2d-1 ${suffixe}`, [
+        { designation: `Pose sans cas E2E ${suffixe}`, quantite: 1, prixUnitaireHt: 120, tauxTva: 0 },
+        { designation: `Fourniture sans cas E2E ${suffixe}`, quantite: 2, prixUnitaireHt: 15, tauxTva: 0 },
+        { designation: `Déplacement sans cas E2E ${suffixe}`, quantite: 1, prixUnitaireHt: 10, tauxTva: 20 },
+      ]);
+      brouillonIds.push(brouillon.id);
+      const page = await connexion('SA');
+      const erreursPage: string[] = [];
+      page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
+
+      // 1. Signal de l'absence de cas dans le panneau du brouillon (des cas sont choisissables : texte seul, sans ajout).
+      await ouvrirFactures(page);
+      let panneau = await ouvrirPanneau(await ligneDe(page, client.raisonSociale, 'Brouillon'), 'la facture');
+      await expect(panneau.getByText(SIGNAL_SANS_CAS, { exact: true })).toBeVisible();
+      await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+      // 2. « Émettre » : refus 409, message de l'API en tête de page ; la pièce reste brouillon, sans numéro ni copie.
+      const emission = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${brouillon.id}/emettre` && r.request().method() === 'POST');
+      await (await ligneDe(page, client.raisonSociale, 'Brouillon')).getByRole('button', { name: 'Émettre', exact: true }).click();
+      const refusEmission = await emission;
+      expect(refusEmission.status()).toBe(409);
+      expect(await refusEmission.json()).toEqual({ error: REFUS_SANS_CAS });
+      await expect(page.getByRole('alert').filter({ hasText: REFUS_SANS_CAS })).toHaveText(REFUS_SANS_CAS);
+      const relue = await lirePiece(a, brouillon.id);
+      expect([relue.statut, relue.numero, relue.lignes.map((l) => [l.casTvaZeroId, l.tvaCategorie, l.tvaMention])]).toEqual(['BROUILLON', null, [[null, null, null], [null, null, null], [null, null, null]]]);
+
+      // 3. Le cas sur la ligne 1 seule : le signal reste (mélange) ; sur la ligne 2 aussi : il disparaît.
+      panneau = await ouvrirPanneau(await ligneDe(page, client.raisonSociale, 'Brouillon'), 'la facture');
+      await expect(panneau.getByText(SIGNAL_SANS_CAS, { exact: true })).toBeVisible();
+      for (const [rang, signalAttendu] of [[1, 1], [2, 0]] as const) {
+        await panneau.getByRole('combobox', { name: `Cas de TVA à 0 % de la ligne ${rang}`, exact: true }).selectOption({ label: optionCas(ae, 'Autoliquidation (AE)') });
+        const modification = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${brouillon.id}/lignes/${brouillon.lignes[rang - 1].id}` && r.request().method() === 'PATCH');
+        await panneau.getByRole('button', { name: `Enregistrer la ligne ${rang}`, exact: true }).click();
+        const reponse = await modification;
+        expect(reponse.status(), await reponse.text()).toBe(200);
+        await expect(panneau.getByRole('status')).toHaveText(`Ligne ${rang} enregistrée.`);
+        await expect(panneau.getByText(SIGNAL_MELANGE_CAS, { exact: true }), `après la ligne ${rang}`).toHaveCount(signalAttendu);
+      }
+      await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+      // 4. Émission acceptée, copies du cas sur les deux lignes à 0 % ; la pièce émise n'a pas de signal.
+      const emise = await emettreDepuisLaListe(page, await ligneDe(page, client.raisonSociale, 'Brouillon'), brouillon.id);
+      expect(emise.lignes.map((l) => [l.casTvaZeroId, l.tvaCategorie, l.tvaMention])).toEqual([[ae.id, 'AE', ae.tvaMention], [ae.id, 'AE', ae.tvaMention], [null, null, null]]);
+      panneau = await ouvrirPanneau(await ligneDe(page, client.raisonSociale, emise.numero!), `la facture ${emise.numero}`);
+      await expect(panneau.getByText(PHRASE_COPIES, { exact: true })).toBeVisible();
+      await expect(panneau.getByText(SIGNAL_SANS_CAS)).toHaveCount(0);
+      await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+      // 5. Liste des cas actifs vide (réponse interceptée, retenue d'abord) : tant que la liste n'est pas lue, le signal est seul
+      //    (`lue` de useCasActifs) ; lue vide, il est suivi de l'ajout (texte non fixé par le cadrage : il renvoie à
+      //    l'administration et nomme « TVA à 0 % et unités », MB-1) ; aucun choix de cas ne s'affiche.
+      const second = await brouillonParApi(a, client.id, `Sans cas FE-2d-1 bis ${suffixe}`, [{ designation: `Dépannage sans cas E2E ${suffixe}`, quantite: 1, prixUnitaireHt: 70, tauxTva: 0 }]);
+      brouillonIds.push(second.id);
+      let liberer: () => void = () => {};
+      const retenue = new Promise<void>((resolve) => { liberer = resolve; });
+      let demandee = false;
+      await page.route((url) => url.pathname === '/api/cas-tva-zero/actifs', async (route) => { demandee = true; await retenue; await route.fulfill({ json: [] }); });
+      await ouvrirFactures(page);
+      panneau = await ouvrirPanneau(await ligneDe(page, client.raisonSociale, 'Brouillon'), 'la facture');
+      await expect.poll(() => demandee, { message: 'liste des cas demandée' }).toBe(true);
+      await expect(panneau.getByText(SIGNAL_SANS_CAS, { exact: true }), 'liste pas encore lue : signal seul').toBeVisible();
+      liberer();
+      const signalVide = panneau.getByText(SIGNAL_SANS_CAS);
+      await expect(panneau.getByText(SIGNAL_SANS_CAS, { exact: true }), 'liste lue vide : plus de signal seul').toHaveCount(0);
+      await expect(signalVide).toHaveCount(1);
+      await expect(panneau.getByRole('combobox', { name: 'Cas de TVA à 0 % de la ligne 1', exact: true })).toHaveCount(0);
+      const texteVide = ((await signalVide.textContent()) || '').replace(/\s+/g, ' ').trim();
+      expect(texteVide.startsWith(`${SIGNAL_SANS_CAS} `) && texteVide.length > SIGNAL_SANS_CAS.length + 1, `signal avec ajout : « ${texteVide} »`).toBeTruthy();
+      const ajout = texteVide.slice(SIGNAL_SANS_CAS.length);
+      expect(ajout.includes('l’administration') && ajout.includes('« TVA à 0 % et unités »'), `l’ajout renvoie à l’administration et nomme la page : « ${ajout} »`).toBeTruthy();
+      expect(texteVide.includes('\''), 'apostrophe typographique').toBeFalsy();
+      await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+      await page.unrouteAll();
+
+      // 6. Liste illisible (réponse 500 interceptée) : le message de la liste s'affiche, et le signal reste, seul (une panne de
+      //    lecture ne fait pas dire qu'aucun cas n'est saisi : MB-10).
+      await page.route((url) => url.pathname === '/api/cas-tva-zero/actifs', (route) => route.fulfill({ status: 500, json: { error: 'Lecture impossible.' } }));
+      await ouvrirFactures(page);
+      panneau = await ouvrirPanneau(await ligneDe(page, client.raisonSociale, 'Brouillon'), 'la facture');
+      await expect(panneau.getByText(CAS_LISTE_INDISPONIBLE)).toBeVisible();
+      await expect(panneau.getByText(SIGNAL_SANS_CAS, { exact: true }), 'liste illisible : signal seul, sans ajout').toBeVisible();
+      await expect(panneau.getByText(SIGNAL_SANS_CAS)).toHaveCount(1);
+      await page.unrouteAll();
+      expect([(await lirePiece(a, second.id)).statut]).toEqual(['BROUILLON']);
       expect(erreursPage, 'aucune erreur de la page').toEqual([]);
     } finally {
       await remettreEnEtat(a, casIds, brouillonIds, []);

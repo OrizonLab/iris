@@ -252,7 +252,7 @@ describe('FE-2b-2 et correctif FE-2b Q2 A : placement de la mention (placementMe
     assert.deepEqual(placementMentionTvaZero([{ tauxTva: 20, tvaMention: null }, { tauxTva: 10, tvaMention: null }]), { sousTotal: null, parLigne: [null, null] }, 'aucune ligne à 0 %');
   });
 
-  // Avoir partiel d'une facture mêlée émise avant le correctif (réserve NC-1/3, § 2.7) : l'ancien test émettait l'origine
+  // Avoir partiel d'une facture mêlée émise avant le correctif (le cas que réservait NC-1/3, § 2.7) : l'ancien test émettait l'origine
   // mêlée sous l'option B ; il passe par lignesAvoirAvecCopies (fonction compilée qu'appelle la route), transaction réduite à
   // `correspondanceUnite.findMany`, puis par le rendu direct de l'avoir (cadrage du correctif, § 5). L'avoir ne reprend aucun
   // cas ni aucune copie, et son PDF n'imprime aucune mention ; témoin : la même origine au même cas sur toutes ses lignes à
@@ -353,23 +353,27 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([entre(l1, l2), entre(l2, l3), entre(l3, l4), entre(l4, tva0), entre(tva0, tva20), entre(tva20, totale)], [0, 0, 0, 0, 1, 0], `placement\n${texte}`);
     });
 
-    // C11 et NC-1/2 : une pièce dont aucune ligne à 0 % ne porte de cas n'imprime aucune mention ; une pièce sans ligne à 0 %
-    // non plus.
-    test('aucune ligne à 0 % avec cas : aucune mention (C11)', async () => {
+    // C11 et NC-1/2 : une pièce sans ligne à 0 % n'imprime aucune mention. FE-2d-1 (cadrage v2, § 2.1) : une pièce dont aucune
+    // ligne à 0 % ne porte de cas, qui s'émettait sans mention avant ce lot (condition NC-1/2 non remplie), ne s'émet plus :
+    // refus 409 au message exact, sans écriture, et son PDF reste refusé comme celui de tout brouillon (409). Le placement
+    // d'une telle pièce, émise avant le lot, reste éprouvé sans base (placementMentionTvaZero, plus haut).
+    test('aucune ligne à 0 % avec cas : émission refusée sans cas (409), PDF d’un brouillon refusé ; pièce sans ligne à 0 % : aucune mention (C11, FE-2d-1)', async () => {
       const s = b.suffixe();
       const sansCas = await o.brouillon([L(`TEST Sans cas ${s}`, '1', '80.00', '0', { unite: uniteEssai }), L(`TEST Sans cas 20 ${s}`, '1', '10.00', '20')]);
       const sansZero = await o.brouillon([L(`TEST Sans zéro ${s}`, '1', '10.00', '20')]);
-      for (const f of [sansCas, sansZero]) {
-        await b.emise(f.id);
-        const texte = await pdf(f.id);
-        assert.ok(!texte.includes(MENTION_ESSAI) && !texte.includes('Autoliquidation'), `aucune mention\n${texte}`);
-      }
-      dansLOrdre(await pdf(sansCas.id), ['TVA 0 % sur 80,00 € : 0,00 €', 'TVA 20 % sur 10,00 € : 2,00 €', 'TVA totale : 2,00 €'], 'sans cas');
+      await b.refuse(() => b.emettre(sansCas.id), 409, MESSAGES.sansCas, 'ligne à 0 % sans cas');
+      assert.equal((await b.facture(sansCas.id)).statut, 'BROUILLON');
+      await b.sansEcriture(() => b.appeler('get', ROUTES.pdf(sansCas.id)), 409, 'PDF d’un brouillon refusé');
+      await b.emise(sansZero.id);
+      const texte = await pdf(sansZero.id);
+      assert.ok(!texte.includes(MENTION_ESSAI) && !texte.includes('Autoliquidation'), `aucune mention\n${texte}`);
+      dansLOrdre(texte, ['TVA 20 % sur 10,00 € : 2,00 €', 'TVA totale : 2,00 €'], 'sans ligne à 0 %');
+      assert.ok(!texte.includes('TVA 0 %'), `aucune ligne de TVA à 0 %\n${texte}`);
     });
 
     // C11 et NC-1/3 : l'avoir total recopie la mention ; l'avoir partiel d'une facture dont toutes les lignes à 0 % portent le
     // cas la reprend et l'imprime sous « TVA 0 % sur … » ; un avoir partiel à 20 % seul n'en imprime aucune. L'avoir partiel
-    // d'une facture mêlée (réserve de NC-1/3, § 2.7), dont l'origine ne s'émet plus depuis le correctif FE-2b Q2 A, est
+    // d'une facture mêlée (le cas que réservait NC-1/3, § 2.7), dont l'origine ne s'émet plus depuis le correctif FE-2b Q2 A, est
     // éprouvé sans base, plus haut (lignesAvoirAvecCopies et rendu direct ; cadrage du correctif, § 5).
     test('avoirs : l’avoir total et l’avoir partiel impriment la mention copiée ; un avoir partiel à 20 % seul, aucune (C11, NC-1/3)', async () => {
       const s = b.suffixe();

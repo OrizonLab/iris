@@ -13,13 +13,17 @@ import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
 // Options du cadrage (§ 12.1), chacune isolée dans une petite fonction ci-dessous : FE-2b Q1 A (au plus un cas par facture) ;
 // Q2 A, réponse de Nelson du 13-12-2026 (« Q2:A ») : le mélange, à 0 %, de lignes avec et sans cas est refusé (correctif FE-2b
 // Q2 A) ; Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance vide à la création), appliquées jusqu'à leurs lots
-// (Q3 A et Q4 A répondues le 13-12-2026). Le refus d'un second cas agit sans réglage (M-13, « Oui » de Nelson du 13-12-2026).
+// (Q3 A et Q4 A répondues le 13-12-2026). Le refus d'un second cas agit sans réglage, comme la règle d'une catégorie par taux
+// dont il découle (M-13 : refus de deux catégories au même taux sur une même facture, « Oui » de Nelson du 13-12-2026).
+// FE-2d-1 : une ligne à 0 % sans cas est refusée à l'émission, sans réglage (réponse de Nelson du 13-12-2026, « Refus toujours
+// actif »).
 
 export const REFUS_CAS_INVALIDE = 'Cas de TVA à 0 % invalide.';
 export const REFUS_CAS_TAUX = 'Un cas de TVA à 0 % ne se choisit que sur une ligne dont la TVA vaut 0 %.';
 export const REFUS_CAS_INACTIF = 'Cas de TVA à 0 % introuvable ou désactivé : choisissez un cas actif.';
 // Q7 B étendue par FE-2b Q1 (option A) : règle d'intégrité de la ventilation, unique par taux (règle permanente 1).
-export const REFUS_PLUSIEURS_CAS = 'Une facture porte au plus un cas de TVA à 0 % : choisissez le même cas pour toutes ses lignes à 0 %.';
+// Texte : N-24 et N6 de l'avis et du contrôle de #880 (issue #881), choix par défaut, à confirmer.
+export const REFUS_PLUSIEURS_CAS = 'Une facture porte au plus un cas de TVA à 0 % : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture), ou facturez à part l’opération qui relève d’un autre cas.';
 
 type LigneAvecCas = { tauxTva: Prisma.Decimal | number; casTvaZeroId: string | null };
 const aZero = (tauxTva: Prisma.Decimal | number) => (typeof tauxTva === 'number' ? tauxTva === 0 : tauxTva.isZero());
@@ -73,11 +77,24 @@ export function lignesAZeroMelees(lignes: LigneAvecCas[]): boolean {
 // (400) et à l'émission (409, avant la séquence : aucun numéro consommé), et non au PATCH d'une ligne, pour corriger ligne à
 // ligne (cadrage FE-2b v3, § 2.4 ; MQ-3, choix par défaut, à confirmer). Il agit sans réglage à activer, par exception à FE-2
 // Q1 A du 06-12-2026 : lecture retenue de l'option A, sur le modèle de M-13 et de QF-4, à confirmer par Nelson (MQ-4). Texte
-// du refus : MQ-1, choix par défaut, à confirmer. Une facture dont toutes les lignes à 0 % sont sans cas passe encore : son
-// refus relève de FE-2d (FE-2 Q1 A, avec réglage).
-export const REFUS_MELANGE_CAS = 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : choisissez le même cas sur chacune de ses lignes à 0 %.';
+// du refus : MQ-1 réécrit d'après N-24 de l'avis sur #880 (issue #881), choix par défaut, à confirmer. Une facture dont toutes
+// les lignes à 0 % sont sans cas est refusée à l'émission par FE-2d-1 (REFUS_SANS_CAS, plus bas).
+export const REFUS_MELANGE_CAS = 'Une facture ne mêle pas, à 0 %, des lignes avec et sans cas de TVA à 0 % : indiquez sur chaque ligne à 0 % le cas qui la justifie (le même pour toute la facture), ou facturez à part l’opération qui relève d’un autre cas.';
 export function refusMelangeCas(lignes: LigneAvecCas[]): string | null {
   return lignesAZeroMelees(lignes) ? REFUS_MELANGE_CAS : null;
+}
+// FE-2d-1 : refus, à l'émission, d'une facture dont une ligne à 0 % au moins ne porte aucun cas (reste de NC-1/2 de l'avis de
+// l'expert-comptable sur #809 et #880 : aucune pièce émise ne porte une ligne à 0 % sans cas). Réponse de Nelson du 13-12-2026,
+// sur la carte « Refuser toujours une ligne à 0 % sans cas de TVA, ou via un réglage ? » : « Refus toujours actif » (sans
+// réglage, par exception à FE-2 Q1 A du 06-12-2026, comme QF-4). Règle fiscale gardée dans le code (règle permanente 1 :
+// mention due sans condition). Refus à l'émission seulement (409, avant la séquence : aucun numéro consommé), et non à la
+// création ni au PATCH d'une ligne : un brouillon né d'un devis, d'une intervention ou d'une échéance n'a pas de cas, qui se
+// pose par PATCH …/lignes/:ligneId (cadrage FE-2d-1, § 2.1). Les avoirs n'ont pas de refus propre : une facture émise depuis
+// ce lot porte le même cas sur chacune de ses lignes à 0 %, que son avoir total recopie et que son avoir partiel reprend
+// (lignesAvoirAvecCopies ; cadrage, § 2.2). Texte : choix par défaut, à confirmer (cadrage, § 2.5).
+export const REFUS_SANS_CAS = 'Chaque ligne à 0 % porte le cas de TVA à 0 % qui la justifie : indiquez-le (le même pour toute la facture) ; si aucun cas ne convient, l’administration l’ajoute dans « TVA à 0 % et unités ».';
+export function lignesAZeroSansCas(lignes: LigneAvecCas[]): boolean {
+  return lignes.some((l) => aZero(l.tauxTva) && l.casTvaZeroId === null);
 }
 // Création d'un brouillon saisi : refus 400 (FactureInvalideError).
 export function exigerCasCoherents(lignes: LigneAvecCas[]) {
@@ -120,6 +137,7 @@ export async function copierLignesALEmission(tx: Prisma.TransactionClient, factu
   if (plusieursCas(facture.lignes)) throw new FactureRattachementRefuse(409, REFUS_PLUSIEURS_CAS);
   const melange = refusMelangeCas(facture.lignes);
   if (melange) throw new FactureRattachementRefuse(409, melange);
+  if (lignesAZeroSansCas(facture.lignes)) throw new FactureRattachementRefuse(409, REFUS_SANS_CAS);
   const [casId] = casDistincts(facture.lignes);
   const cas = casId ? await tx.casTvaZero.findUniqueOrThrow({ where: { id: casId }, select: { tvaCategorie: true, tvaMotifCode: true, tvaMotifTexte: true, tvaMention: true } }) : null;
   const codes = await codesUnite(tx, facture.lignes.map((l) => l.unite));

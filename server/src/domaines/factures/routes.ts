@@ -36,7 +36,7 @@ import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
-import { DatePrestationManquanteError, datesPreremplies, exigerDatePrestation } from './enTete';
+import { DatePrestationManquanteError, avecSignalLieu, datesPreremplies, exigerDatePrestation } from './enTete';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
 import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 
@@ -86,7 +86,7 @@ export function enregistrerRoutesFactures(app: Express): void {
   });
 
   // Liste : toutes les pièces pour l'administration, celles de son poste pour l'assistante technique (AT-3,
-  // factures/droits.ts) ; le total paginé compte les mêmes.
+  // factures/droits.ts) ; le total paginé compte les mêmes. Chaque pièce porte `signalLieuTravaux` (FE-2d-1, ./enTete.ts).
   app.get('/api/factures', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     const pageQuery = req.query.page, tailleQuery = req.query.pageSize;
     const entierStrict = (valeur: unknown): number | null => {
@@ -102,14 +102,14 @@ export function enregistrerRoutesFactures(app: Express): void {
       const where = facturesVisibles(req.user?.role);
       if (!pagine) {
         // Liste complète : délai explicite, une base réelle dépasse vite les 5 s par défaut de Prisma.
-        const factures = await transactionVerifiee(async tx => avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy })), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
+        const factures = await transactionVerifiee(async tx => avecSignalLieu(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy }))), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
         return res.json(decimalToNumber(factures));
       }
       const skip = (page! - 1) * pageSize!;
       // Une seule photo de la base : le total, la page et les soldes de ses factures.
       const { total, items } = await transactionVerifiee(async tx => {
         const total = await tx.facture.count({ where });
-        const items = skip >= total ? [] : await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! }));
+        const items = skip >= total ? [] : await avecSignalLieu(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! })));
         return { total, items };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       return res.json({ items: decimalToNumber(items), page, pageSize, total });
@@ -410,8 +410,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // Facture d'échéance (K-1b-1) : concordance, escompte, option pour les débits, puis copies figées. Un refus
         // laisse le brouillon en brouillon et ne consomme aucun numéro.
         const copiesEcheance = await controlerEtFigerEcheance(tx, facture, mentions);
-        // FE-2b-1 : un cas de TVA à 0 % au plus (409), pas de mélange à 0 % avec et sans cas (409, FE-2b Q2 A), puis code
-        // d'unité et copies du cas sur les lignes, avant EMISE.
+        // FE-2b-1 : un cas de TVA à 0 % au plus (409), pas de mélange à 0 % avec et sans cas (409, FE-2b Q2 A), aucune ligne
+        // à 0 % sans cas (409, FE-2d-1), puis code d'unité et copies du cas sur les lignes, avant EMISE.
         await copierLignesALEmission(tx, facture);
         // Avant le numéro : un refus ne consomme aucun numéro de la séquence, et annule la copie de
         // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.
