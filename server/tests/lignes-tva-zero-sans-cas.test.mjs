@@ -242,6 +242,31 @@ if (!process.env.TEST_DATABASE_URL) {
       await copiesEmises(f.id, a);
     });
 
+    // Montant nul (audit des montants de FE-2d-1) : le refus lit le taux de la ligne, et non son montant. Une facture
+    // entièrement offerte (1 × 0,00 € à 0 %, TTC 0,00 €) et une ligne offerte à 0 % (2 × 0,00 €) à côté d'une ligne payante à
+    // 20 % (TTC 12,00 €) sont refusées sans cas (409, aucun numéro) ; le cas posé sur la ligne à 0 %, elles s'émettent au numéro
+    // suivant (une pièce à montant nul s'émet), copies du cas sur la ligne à 0 %, montants inchangés. Lectures écartées, qu'une
+    // lecture de la décision de Nelson du 19-10-2026 (« #243 on ne refuse pas une piece a emise a montant nul ») pourrait
+    // porter : une ligne à 0 % de montant nul exemptée du cas ; une facture à 0,00 € exemptée du refus. L'une ou l'autre
+    // laisserait émettre une ligne à 0 % sans mention.
+    test('montant nul : facture entièrement offerte à 0 % et ligne offerte à 0 % à côté d’une ligne payante refusées sans cas (409, aucun numéro) ; le cas posé, émises au numéro suivant aux mêmes montants', async () => {
+      const cas = await o.creerCas('AE');
+      const offerte = await o.brouillon([L('offerte à 0 %', 1, 0, 0)]);
+      const mixte = await o.brouillon([L('payante à 20 %', 1, 10, 20), L('offerte à 0 %', 2, 0, 0)]);
+      for (const [quoi, f, totaux] of [
+        ['facture entièrement offerte', offerte, ['0.00', '0.00', '0.00']],
+        ['ligne offerte à 0 % à côté d’une ligne payante', mixte, ['10.00', '2.00', '12.00']],
+      ]) {
+        const avant = await montantsDe(f.id);
+        assert.deepEqual(avant.totaux, totaux, `${quoi} : totaux du brouillon`);
+        const sequence = await refusSansCas(f.id, ['SA', 'AD'], quoi);
+        await poserCas(f.id, cas);
+        await emiseALaSuite(f.id, sequence, quoi);
+        await copiesEmises(f.id, cas);
+        assert.deepEqual(await montantsDe(f.id), avant, `${quoi} : montants inchangés`);
+      }
+    });
+
     // Copies posées en SQL sur la ligne à 0 % sans cas d'un brouillon (catégorie, motif et mention, comme une émission
     // antérieure les aurait laissées : M-10, l'absence de copie sur un brouillon n'est tenue que par l'API) : le refus lit le cas
     // choisi, et non les copies ; émission refusée sans cas (409), copies laissées telles quelles. Écarte une règle qui lirait
