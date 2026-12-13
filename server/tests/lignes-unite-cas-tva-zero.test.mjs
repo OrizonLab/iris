@@ -12,8 +12,8 @@
 // d'échéance vide à la création), M-13 (le refus d'un second cas agit toujours). Choix par défaut, à confirmer : M-3, M-5, M-6,
 // M-10 (absence de copie sur un brouillon garantie par l'API), M-14.
 //
-// Chaque refus est prouvé sans aucune écriture (empreinte de toute la base). Le contrat supposé de l'API (chemins, statuts non
-// fixés par le cadrage) est dans aides/lignes-tva-zero.mjs. Fichier propre au lot, avec sa base jetable ; sans
+// Chaque refus est prouvé sans aucune écriture (empreinte de toute la base). Le contrat de l'API (chemins ; statuts non fixés
+// par le cadrage, vérifiés sur le code) est dans aides/lignes-tva-zero.mjs. Fichier propre au lot, avec sa base jetable ; sans
 // TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';

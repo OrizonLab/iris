@@ -5,8 +5,8 @@ import { SaisieReglageInvalide, lireUnite } from '../tvaZeroUnites/metier';
 import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
 
 // Unité et cas de TVA à 0 % des lignes de facture (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 2 ; réponses Q5 A, Q6 A,
-// Q7 B et Q8 A de Nelson du 06-12-2026). Aucun montant ne change : aucun calcul ne lit ces colonnes, chacun reste indexé par
-// le seul taux (cadrage, § 6).
+// Q7 B et Q8 A de Nelson du 06-12-2026, lecture retenue, à confirmer). Aucun montant ne change : aucun calcul ne lit ces
+// colonnes, chacun reste indexé par le seul taux (cadrage, § 6).
 // - Sur un brouillon : l'unité (texte de la société) et le cas choisi, à la création ou par PATCH …/lignes/:ligneId.
 // - À l'émission, avant le passage à EMISE (le déclencheur facture_ligne_figee fige ensuite la ligne) : le code d'unité, tiré
 //   de la correspondance du jour, et les quatre champs du cas, ses valeurs du jour. Aucune copie sur un brouillon (M-10).

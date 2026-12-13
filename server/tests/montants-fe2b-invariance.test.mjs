@@ -2,10 +2,10 @@
 // montants », exemples X1 à X4 et L1 à L5, « Test d'invariance » ; critères C1 et C12 du § 10.1 ; fichier prévu au § 10.2,
 // « montants-fe2b-invariance.test.mjs », pour l'auditeur-montants).
 //
-// Décisions appliquées : Q7 B (un total par taux) et Q8 A (« aucun montant ne change dans FE-2 »), réponses de Nelson du
-// 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026, § 1 : « aucun montant ne change, et
-// aucun montant n'est faux ». Options appliquées faute de réponse (consigne de Claude Code) : FE-2b Q1 A (X3 refusé), Q2 B
-// (L4 admis). « Cas A » et « AE-BTP » sont des libellés de test, non des valeurs fiscales (§ 6).
+// Décisions appliquées : Q7 B (un total par taux) et Q8 A (« non dans FE-2, qui ne change aucun montant »), réponses de
+// Nelson du 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026, § 1 : « aucun montant ne
+// change, et aucun montant n'est faux ». Options appliquées faute de réponse (consigne de Claude Code) : FE-2b Q1 A (X3
+// refusé), Q2 B (L4 admis). « Cas A » et « AE-BTP » sont des libellés de test, non des valeurs fiscales (§ 6).
 //
 // Méthode (§ 6, « Test d'invariance ») : une même série de pièces est créée sans unité ni cas, puis avec — factures saisies,
 // au temps passé et d'échéance, avoirs total et partiel — et sont comparés, au centime : les totaux, les lignes, les lignes de

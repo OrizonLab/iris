@@ -8,12 +8,13 @@
 // « au moins six ans », mis en œuvre à dix ans par #811). Choix par défaut, à confirmer : M-1 (écriture, liste complète,
 // correspondances et listes officielles réservées à l'administration ; cas actifs lus par la gestion des factures), M-2 (type
 // PARAMETRES), M-3 (un cas se désactive, il ne se supprime pas), M-4 (unité exacte, nettoyée des espaces de bord, sensible à la
-// casse), N-1, N-2 et N-3 de l'avis de l'expert-comptable du 13-12-2026 (§ 4.2 et § 4.4), M-15 (« Autoliquidation », casse
-// comprise).
+// casse), M-11 (libellé d'un cas unique, mention obligatoire, textes de 500 caractères au plus), N-1, N-2 et N-3 de l'avis de
+// l'expert-comptable du 13-12-2026 (§ 4.2 et § 4.4), M-15 (« Autoliquidation », casse comprise), N-11 de son avis sur le code
+// du même jour (AE limité aux deux codes de l'autoliquidation, refusés avec E).
 //
-// Chaque refus est prouvé sans aucune écriture (empreinte de toute la base, aides/facture-echeance.mjs). Le contrat supposé de
-// l'API (chemins, statuts non fixés par le cadrage, forme des réponses) est dans aides/lignes-tva-zero.mjs. Fichier propre au
-// lot, avec sa base jetable ; sans TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
+// Chaque refus est prouvé sans aucune écriture (empreinte de toute la base, aides/facture-echeance.mjs). Le contrat de l'API
+// (chemins ; statuts et forme des réponses que le cadrage ne fixe pas, vérifiés sur le code) est dans aides/lignes-tva-zero.mjs.
+// Fichier propre au lot, avec sa base jetable ; sans TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, banc, randomUUID } from './aides/facture-echeance.mjs';
@@ -47,7 +48,7 @@ if (!process.env.TEST_DATABASE_URL) {
       journalExports = await import('../dist/src/commun/journal-administration.js');
     });
 
-    // Corps envoyés en lecture par les routes de liste : HYPOTHÈSE, un tableau.
+    // Corps rendus par les routes de liste : un tableau (forme non fixée par le cadrage, celle du code).
     const liste = async (chemin, code) => {
       const corps = await b.ok(b.appeler('get', chemin, undefined, b.par(code)));
       assert.ok(Array.isArray(corps), `${chemin} par ${code} : un tableau est attendu (${JSON.stringify(corps).slice(0, 200)})`);
@@ -141,7 +142,8 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Contrôle de version « comme les règles TVA » (§ 4.2, `updatedAt`) : une écriture sur une version périmée, ou sans version,
     // est refusée sans écriture, modification comme désactivation. Écarte une écriture « dernier arrivé gagne », qui effacerait
-    // en silence le changement d'un autre administrateur. Statuts : HYPOTHÈSE (STATUTS.versionManquante, versionPerimee).
+    // en silence le changement d'un autre administrateur. Statuts non fixés par le cadrage, ceux du code (STATUTS.versionManquante,
+    // versionPerimee).
     test('contrôle de version d’un cas : version absente ou périmée refusée, modification comme désactivation, sans écriture', async () => {
       const initial = await o.creerCas('AE');
       const courant = await o.modifierCas(initial, { tvaMotifTexte: `TEST motif changé ${b.suffixe()}` });
@@ -319,7 +321,8 @@ if (!process.env.TEST_DATABASE_URL) {
         // K, G et O n'admettent que le code que l'annexe A leur réserve (BR-IC-10, BR-G-10, BR-O-10 ; N-2 de l'avis) : un code non
         // réservé leur est refusé (point tranché par Claude Code le 13-12-2026, conforme au code), alors qu'il est admis avec E
         // (test suivant ; AE n'admet plus que les deux codes de l'autoliquidation depuis N-11, test « N-11 » plus bas). Écarte la
-        // lecture « aucune autre combinaison n'est refusée » appliquée à K, G et O.
+        // lecture selon laquelle un code que l'annexe A ne réserve à aucune catégorie serait admis avec toute catégorie qui exige
+        // un motif, K, G et O compris.
         ['code non réservé VATEX-EU-132 avec K', { tvaCategorie: 'K', tvaMotifCode: 'VATEX-EU-132' }],
         ['code non réservé VATEX-FR-CGI261-1 avec G', { tvaCategorie: 'G', tvaMotifCode: 'VATEX-FR-CGI261-1' }],
         ['code non réservé VATEX-EU-79-C avec O', { tvaCategorie: 'O', tvaMotifCode: 'VATEX-EU-79-C' }],
@@ -350,10 +353,11 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([borne.libelle.length, borne.tvaMention.length, borne.tvaMotifTexte.length], [100, 500, 500]);
     });
 
-    // Témoins admis : chaque code réservé avec sa catégorie (§ 4.2), un code non réservé avec E (« aucune autre combinaison
-    // n'est refusée »), VATEX-FR-AE avec AE (second code de l'autoliquidation, N-11), Z sans motif, une mention hors AE sans
-    // « Autoliquidation », et une mention AE qui le contient. Écarte un contrôle des paires si large qu'il refuserait les
-    // combinaisons non sourcées, et une exigence « Autoliquidation » étendue à toutes les catégories.
+    // Témoins admis : chaque code réservé avec sa catégorie (§ 4.2) ; un code que l'annexe A ne réserve à aucune catégorie, avec
+    // E, qui admet tous ces codes sauf les deux de l'autoliquidation (N-11, test « N-11 » plus bas) ; VATEX-FR-AE avec AE (second
+    // code de l'autoliquidation, N-11) ; Z sans motif ; une mention hors AE sans « Autoliquidation », et une mention AE qui le
+    // contient. Écarte un contrôle des paires si large qu'il refuserait avec E les codes non réservés, et une exigence
+    // « Autoliquidation » étendue à toutes les catégories.
     test('cas admis : chaque code réservé avec sa catégorie, un code non réservé avec E, VATEX-FR-AE avec AE, Z sans motif, mention hors AE libre (C4, N-2, N-11)', async () => {
       for (const [code, categorie] of Object.entries(PAIRES_AVIS)) {
         const cas = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), categorie), tvaMotifCode: code }), 201);
@@ -424,7 +428,7 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Libellé unique (§ 4.2, `@unique`) : un second cas du même libellé est refusé, sans écriture ; une unité déjà
-    // correspondante aussi (§ 4.3). Statut : HYPOTHÈSE (STATUTS.doublon).
+    // correspondante aussi (§ 4.3). Statut non fixé par le cadrage, celui du code (STATUTS.doublon).
     test('libellé de cas et unité déjà pris : refusés sans écriture', async () => {
       const cas = await o.creerCas('AE');
       await o.refus(() => o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), libelle: cas.libelle }), STATUTS.doublon, 'libellé de cas déjà pris');
@@ -615,7 +619,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // GET /api/listes-officielles (requireAdmin ; les refus sont au test des droits) : la réponse porte les 2 162 codes d'unité et
     // les 87 codes VATEX admis pour un cas, ni VATEX-FR-CNWVAT ni aucun VATEX-ES-* ; ses paires sont celles de l'avis (vérification,
     // N5 : le client ne recopie aucune règle de la norme). La forme de la réponse n'est pas fixée par le cadrage : les codes sont
-    // cherchés parmi toutes ses chaînes ; les paires, sous `paires` (HYPOTHÈSE). Lecture sans écriture.
+    // cherchés parmi toutes ses chaînes ; les paires, sous `paires` (forme du code). Lecture sans écriture.
     test('listes officielles : l’administration lit les codes d’unité, les 87 codes VATEX admis et les paires de l’avis, sans écriture', async () => {
       for (const code of ADMINISTRATION) {
         const corps = await b.sansEcriture(() => b.appeler('get', ROUTES_FE2B.listes, undefined, b.par(code)), 200, `listes par ${code}`);

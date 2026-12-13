@@ -12,10 +12,11 @@
 // porte) ; Q3 B (unité non imprimée) ; Q4 B (unité d'une ligne d'échéance vide à la création) ; M-13 (le refus d'un second cas
 // agit toujours, sans réglage).
 //
-// Il porte, en un seul endroit, le CONTRAT SUPPOSÉ de l'API : écrit avant le code, d'après le cadrage seul. Chemins et champs
-// viennent du cadrage (§ 2.1, § 2.3, § 4.2, § 4.3, § 7) ; les statuts que le cadrage ne fixe pas, et la forme des réponses, sont
-// des hypothèses, marquées « HYPOTHÈSE » ci-dessous, à confronter au code : un écart se corrige ici et se signale dans le compte
-// rendu des tests, sans affaiblir un attendu.
+// Il porte, en un seul endroit, le contrat de l'API que les tests exigent. Écrit avant le code d'après le cadrage seul, il a été
+// confronté au code du lot une fois celui-ci livré (13-12-2026). Chemins et champs viennent du cadrage (§ 2.1, § 2.3, § 4.2,
+// § 4.3, § 7). Les statuts que le cadrage ne fixe pas, la forme des réponses et les noms des exports sont ceux du code, vérifiés
+// par les tests du lot : ils restent nommés ici, en un seul endroit, pour qu'un changement du code s'y lise. Un écart à venir
+// se corrige ici et se signale dans le compte rendu des tests, sans affaiblir un attendu.
 import assert from 'node:assert/strict';
 import { REFUS, fr, randomUUID } from './facture-echeance.mjs';
 
@@ -40,7 +41,7 @@ export const COPIES_NULLES = Object.fromEntries(COPIES_LIGNE.map((c) => [c, null
 // Champs d'un cas (§ 4.2), nommés comme les copies de la ligne.
 export const CHAMPS_CAS = ['libelle', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'];
 
-// Statuts que le cadrage ne fixe pas. HYPOTHÈSES, à confronter au code :
+// Statuts que le cadrage ne fixe pas, choisis par le code et vérifiés par les tests du lot :
 //  - contrôle de version d'un cas « comme les règles TVA » (§ 4.2, comptabilite/routes.ts:398-400) : version absente 400,
 //    version périmée 409 ;
 //  - libellé de cas ou unité déjà pris (colonnes `@unique`) : 409 ;
@@ -117,8 +118,8 @@ export function outilsFe2b(b) {
   // --- Cas de TVA à 0 % ---
   o.ecrireCas = (corps, auth = sa()) => b.appeler('post', ROUTES_FE2B.cas, corps, auth);
   o.creerCas = async (categorie = 'AE', extra = {}, auth = sa()) => b.ok(o.ecrireCas(donneesCas(b.suffixe(), categorie, extra), auth), 201);
-  // PUT complet (HYPOTHÈSE : la route reçoit l'état entier du cas, avec `actif` et `expectedUpdatedAt`, § 7) : chaque appel
-  // renvoie tous les champs, si bien qu'une route qui lirait un corps partiel recevrait les mêmes valeurs.
+  // PUT complet (§ 7) : chaque appel envoie l'état entier du cas, avec `actif` et `expectedUpdatedAt`. Le code admet aussi un corps
+  // partiel (un champ absent garde sa valeur) : il reçoit ici les mêmes valeurs dans les deux lectures.
   o.corpsPut = (cas, changements = {}) => ({ ...Object.fromEntries(CHAMPS_CAS.map((c) => [c, cas[c]])), actif: cas.actif, expectedUpdatedAt: cas.updatedAt, ...changements });
   o.putCas = (cas, changements = {}, auth = sa()) => b.appeler('put', ROUTES_FE2B.unCas(cas.id), o.corpsPut(cas, changements), auth);
   o.modifierCas = async (cas, changements, auth = sa()) => b.ok(o.putCas(cas, changements, auth));
@@ -218,9 +219,10 @@ export function outilsFe2b(b) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Listes officielles gardées dans le code (§ 4.4)
 // ---------------------------------------------------------------------------------------------------------------------
-// Le cadrage nomme le fichier « par exemple » `server/src/commun/listesFacturationElectronique.ts`. Noms des exports :
-// HYPOTHÈSE, à confronter au code. `vatex` : les 88 codes retenus ; `vatexCas` : les 87 admis pour un cas ; `categories` : les
-// sept de BR-FR-15 ; `categoriesCas` : les six admises pour un cas (sans S) ; `paires` : code VATEX → catégorie.
+// Le cadrage nomme le fichier « par exemple » `server/src/commun/listesFacturationElectronique.ts`. Noms des exports : ceux du
+// code, vérifiés par listes-facturation-electronique.test.mjs. `vatex` : les 88 codes retenus ; `vatexCas` : les 87 admis pour
+// un cas ; `categories` : les sept de BR-FR-15 ; `categoriesCas` : les six admises pour un cas (sans S) ; `paires` : code
+// VATEX → catégorie.
 export const FICHIER_LISTES = 'src/commun/listesFacturationElectronique.ts';
 export const MODULE_LISTES = '../../dist/src/commun/listesFacturationElectronique.js';
 export const NOMS_LISTES = {

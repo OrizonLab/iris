@@ -3,9 +3,10 @@ import {
 } from '../../commun/listesFacturationElectronique';
 
 // Cas de TVA à 0 % et correspondance des unités (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 4.2 à § 4.4 ; réponses
-// Q5 A et Q6 A de Nelson du 06-12-2026 ; avis de l'expert-comptable du 13-12-2026). Les deux listes sont vides à
-// l'installation et se saisissent par l'administration : aucun cas, aucun code d'unité, aucun motif ni aucune mention n'est
-// écrit ici. Le fichier ne garde que les règles de la norme et les choix de l'avis, contrôlés à la saisie d'un cas.
+// Q5 A et Q6 A de Nelson du 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026). Les deux
+// listes sont vides à l'installation et se saisissent par l'administration : aucun cas, aucun code d'unité, aucun motif ni
+// aucune mention n'est écrit ici. Le fichier ne garde que les règles de la norme et les choix de l'avis, contrôlés à la
+// saisie d'un cas.
 //
 // Règles de la norme (règle permanente 1 : règles fiscales, gardées dans le code ; aussi posées par les CHECK de la
 // migration 20261213120000_lignes_unite_cas_tva_zero) :
