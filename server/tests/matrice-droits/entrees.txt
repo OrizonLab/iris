@@ -26,6 +26,7 @@ AC | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au 
 AC | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AC | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AC | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+AC | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | DELETE /api/fournisseurs/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 AC | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -42,6 +43,8 @@ AC | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 AC | GET /api/achats | — | défaut | 200
 AC | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AC | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AC | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/categories | — | défaut | 200
@@ -148,6 +151,7 @@ AC | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 «
 AC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/devis | — | défaut | 200
 AC | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AC | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -285,6 +289,7 @@ AC | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 404
 AC | GET /api/interventions/journee | — | défaut | 200
 AC | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/me | — | défaut | 200
 AC | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/modules | — | défaut | 200
@@ -400,6 +405,11 @@ AC | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « Acc
 AC | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
 AC | PATCH /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:write »
 AC | PATCH /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
@@ -469,6 +479,7 @@ AC | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 AC | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AC | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AC | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/categories | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
@@ -536,6 +547,7 @@ AC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-r
 AC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/devis | — | défaut | 400 validation-avant-droit
 AC | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -715,6 +727,8 @@ AC | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 AC | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+AC | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
@@ -739,6 +753,8 @@ AC | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv�
 AC | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AC | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+AC | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+AC | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 AC | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 AC | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -836,6 +852,7 @@ AD | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au 
 AD | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
+AD | DELETE /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 AD | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AD | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 AD | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
@@ -852,6 +869,8 @@ AD | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvab
 AD | GET /api/achats | — | défaut | 200
 AD | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AD | GET /api/cas-tva-zero | — | défaut | 200
+AD | GET /api/cas-tva-zero/actifs | — | défaut | 200
 AD | GET /api/catalogue/:family | family=prestations | défaut | 200
 AD | GET /api/catalogue/categories | — | défaut | 200
 AD | GET /api/categories | — | défaut | 200
@@ -958,6 +977,7 @@ AD | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 «
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AD | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD | GET /api/contrats-recurrents/remises | — | défaut | 200
+AD | GET /api/correspondances-unites | — | défaut | 200
 AD | GET /api/devis | — | défaut | 200
 AD | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AD | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -1095,6 +1115,7 @@ AD | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 200
 AD | GET /api/interventions/journee | — | défaut | 200
 AD | GET /api/journal-administration | — | défaut | 200
 AD | GET /api/journal-administration/export.csv | — | défaut | 200
+AD | GET /api/listes-officielles | — | défaut | 200
 AD | GET /api/me | — | défaut | 200
 AD | GET /api/mentions-legales | — | défaut | 200
 AD | GET /api/modules | — | défaut | 200
@@ -1210,6 +1231,11 @@ AD | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 400 valida
 AD | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 400 validation-avant-droit
 AD | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 400 validation-avant-droit
 AD | PATCH /api/factures/:id/brouillon | inexistant | défaut | 400 validation-avant-droit
+AD | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 400 validation-avant-droit
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 400 validation-avant-droit
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 400 validation-avant-droit
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 400 validation-avant-droit
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 400 validation-avant-droit
 AD | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Un pointage archivé ne peut plus être corrigé. »
 AD | PATCH /api/heures/:id | heure-chantier-autre | défaut | 400
 AD | PATCH /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -1279,6 +1305,7 @@ AD | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 « 
 AD | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 AD | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/cas-tva-zero | — | défaut | 400
 AD | POST /api/catalogue/:family | family=prestations | défaut | 400
 AD | POST /api/catalogue/categories | — | défaut | 400
 AD | POST /api/categories | — | défaut | 400
@@ -1346,6 +1373,7 @@ AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-r
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 AD | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
+AD | POST /api/correspondances-unites | — | défaut | 400
 AD | POST /api/devis | — | défaut | 400 validation-avant-droit
 AD | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 AD | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -1525,6 +1553,8 @@ AD | POST /api/reglements | — | défaut | 400
 AD | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 AD | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 AD | POST /api/users | — | défaut | 400
+AD | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
+AD | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 AD | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 AD | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 AD | PUT /api/categories/:id | categorie | défaut | 200
@@ -1549,6 +1579,8 @@ AD | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv�
 AD | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AD | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
+AD | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 409 « Le code d’unité est inchangé. »
+AD | PUT /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 AD | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 AD | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 AD | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -1646,6 +1678,7 @@ AD-COM | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé
 AD-COM | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD-COM | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
+AD-COM | DELETE /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 AD-COM | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AD-COM | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 AD-COM | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
@@ -1662,6 +1695,8 @@ AD-COM | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur intro
 AD-COM | GET /api/achats | — | défaut | 200
 AD-COM | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | GET /api/cas-tva-zero | — | défaut | 200
+AD-COM | GET /api/cas-tva-zero/actifs | — | défaut | 200
 AD-COM | GET /api/catalogue/:family | family=prestations | défaut | 200
 AD-COM | GET /api/catalogue/categories | — | défaut | 200
 AD-COM | GET /api/categories | — | défaut | 200
@@ -1768,6 +1803,7 @@ AD-COM | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 40
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD-COM | GET /api/contrats-recurrents/remises | — | défaut | 200
+AD-COM | GET /api/correspondances-unites | — | défaut | 200
 AD-COM | GET /api/devis | — | défaut | 200
 AD-COM | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AD-COM | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -1905,6 +1941,7 @@ AD-COM | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut |
 AD-COM | GET /api/interventions/journee | — | défaut | 200
 AD-COM | GET /api/journal-administration | — | défaut | 200
 AD-COM | GET /api/journal-administration/export.csv | — | défaut | 200
+AD-COM | GET /api/listes-officielles | — | défaut | 200
 AD-COM | GET /api/me | — | défaut | 200
 AD-COM | GET /api/mentions-legales | — | défaut | 200
 AD-COM | GET /api/modules | — | défaut | 200
@@ -2020,6 +2057,11 @@ AD-COM | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 400 va
 AD-COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/factures/:id/brouillon | inexistant | défaut | 400 validation-avant-droit
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 400 validation-avant-droit
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 400 validation-avant-droit
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 400 validation-avant-droit
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 400 validation-avant-droit
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Un pointage archivé ne peut plus être corrigé. »
 AD-COM | PATCH /api/heures/:id | heure-chantier-autre | défaut | 400
 AD-COM | PATCH /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -2089,6 +2131,7 @@ AD-COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409
 AD-COM | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 AD-COM | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/cas-tva-zero | — | défaut | 400
 AD-COM | POST /api/catalogue/:family | family=prestations | défaut | 400
 AD-COM | POST /api/catalogue/categories | — | défaut | 400
 AD-COM | POST /api/categories | — | défaut | 400
@@ -2156,6 +2199,7 @@ AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contr
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
+AD-COM | POST /api/correspondances-unites | — | défaut | 400
 AD-COM | POST /api/devis | — | défaut | 400 validation-avant-droit
 AD-COM | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 AD-COM | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -2335,6 +2379,8 @@ AD-COM | POST /api/reglements | — | défaut | 400
 AD-COM | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 AD-COM | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 AD-COM | POST /api/users | — | défaut | 400
+AD-COM | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
+AD-COM | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 AD-COM | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 AD-COM | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 AD-COM | PUT /api/categories/:id | categorie | défaut | 200
@@ -2359,6 +2405,8 @@ AD-COM | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès rés
 AD-COM | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 AD-COM | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
+AD-COM | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 409 « Le code d’unité est inchangé. »
+AD-COM | PUT /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 AD-COM | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 AD-COM | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 AD-COM | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -2437,6 +2485,7 @@ ANONYME | DELETE /api/company/exercices | — | défaut | 401 « Authentificatio
 ANONYME | DELETE /api/company/logo | — | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Authentification requise »
+ANONYME | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/heures/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Authentification requise »
@@ -2446,6 +2495,8 @@ ANONYME | DELETE /api/users/:id | inexistant | défaut | 401 « Authentification
 ANONYME | GET /api/achats | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/admin/api-keys | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/admin/api-scopes | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/cas-tva-zero | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/catalogue/:family | family=prestations | défaut | 401 « Authentification requise »
 ANONYME | GET /api/catalogue/categories | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/categories | — | défaut | 401 « Authentification requise »
@@ -2479,6 +2530,7 @@ ANONYME | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-factur
 ANONYME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/remises | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/correspondances-unites | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Authentification requise »
@@ -2508,6 +2560,7 @@ ANONYME | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 40
 ANONYME | GET /api/interventions/journee | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/journal-administration | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/journal-administration/export.csv | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/listes-officielles | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/me | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/mentions-legales | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/modules | — | défaut | 401 « Authentification requise »
@@ -2542,6 +2595,7 @@ ANONYME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Aut
 ANONYME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/devis/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/factures/:id/brouillon | inexistant | défaut | 401 « Authentification requise »
+ANONYME | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/heures/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Authentification requise »
@@ -2556,6 +2610,7 @@ ANONYME | POST /api/achats | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/admin/api-keys | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/cas-tva-zero | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/catalogue/:family | family=prestations | défaut | 401 « Authentification requise »
 ANONYME | POST /api/catalogue/categories | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/categories | — | défaut | 401 « Authentification requise »
@@ -2580,6 +2635,7 @@ ANONYME | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | in
 ANONYME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/correspondances-unites | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Authentification requise »
@@ -2616,6 +2672,7 @@ ANONYME | POST /api/planning/types | — | défaut | 401 « Authentification req
 ANONYME | POST /api/reglements | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/users | — | défaut | 401 « Authentification requise »
+ANONYME | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/categories/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 401 « Authentification requise »
@@ -2627,6 +2684,7 @@ ANONYME | PUT /api/company/exercice-en-cours | — | défaut | 401 « Authentifi
 ANONYME | PUT /api/company/logo | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Authentification requise »
+ANONYME | PUT /api/correspondances-unites/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/devis/:id/statut | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/fournisseurs/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/intervenants/:id | inexistant | défaut | 401 « Authentification requise »
@@ -2669,6 +2727,7 @@ AT | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au 
 AT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+AT | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 AT | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -2685,6 +2744,8 @@ AT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 AT | GET /api/achats | — | défaut | 200
 AT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AT | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AT | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/cas-tva-zero/actifs | — | défaut | 200
 AT | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/categories | — | défaut | 200
@@ -2791,6 +2852,7 @@ AT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 «
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AT | GET /api/contrats-recurrents/remises | — | défaut | 200
+AT | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/devis | — | défaut | 200
 AT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 AT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -2928,6 +2990,7 @@ AT | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 200
 AT | GET /api/interventions/journee | — | défaut | 200
 AT | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/me | — | défaut | 200
 AT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/modules | — | défaut | 200
@@ -3043,6 +3106,11 @@ AT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 400 valida
 AT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 400 validation-avant-droit
 AT | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 400 validation-avant-droit
 AT | PATCH /api/factures/:id/brouillon | inexistant | défaut | 400 validation-avant-droit
+AT | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 400 validation-avant-droit
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 400 validation-avant-droit
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 400 validation-avant-droit
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 400 validation-avant-droit
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 400 validation-avant-droit
 AT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Un pointage archivé ne peut plus être corrigé. »
 AT | PATCH /api/heures/:id | heure-chantier-autre | défaut | 400
 AT | PATCH /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -3112,6 +3180,7 @@ AT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 AT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/categories | — | défaut | 400
@@ -3179,6 +3248,7 @@ AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-r
 AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 AT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 AT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
+AT | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/devis | — | défaut | 400 validation-avant-droit
 AT | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -3358,6 +3428,8 @@ AT | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 AT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+AT | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/categories/:id | categorie | défaut | 200
@@ -3382,6 +3454,8 @@ AT | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv�
 AT | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 AT | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+AT | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+AT | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 AT | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 AT | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -3479,6 +3553,7 @@ COM | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au
 COM | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 COM | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 COM | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+COM | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | DELETE /api/fournisseurs/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 COM | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -3495,6 +3570,8 @@ COM | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux
 COM | GET /api/achats | — | défaut | 200
 COM | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 COM | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+COM | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/categories | — | défaut | 200
@@ -3601,6 +3678,7 @@ COM | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 �
 COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/devis | — | défaut | 200
 COM | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 COM | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -3738,6 +3816,7 @@ COM | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 40
 COM | GET /api/interventions/journee | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/me | — | défaut | 200
 COM | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/modules | — | défaut | 200
@@ -3853,6 +3932,11 @@ COM | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « Ac
 COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
 COM | PATCH /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:write »
 COM | PATCH /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
@@ -3922,6 +4006,7 @@ COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 «
 COM | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 COM | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 COM | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/categories | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
@@ -3989,6 +4074,7 @@ COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-
 COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/devis | — | défaut | 400 validation-avant-droit
 COM | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -4168,6 +4254,8 @@ COM | POST /api/reglements | — | défaut | 403 « Accès réservé aux adminis
 COM | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+COM | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte commercial. »
@@ -4192,6 +4280,8 @@ COM | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv
 COM | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 COM | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+COM | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+COM | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 COM | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 COM | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -4289,6 +4379,7 @@ CPT | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au
 CPT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CPT | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | DELETE /api/fournisseurs/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 CPT | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -4305,6 +4396,8 @@ CPT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux
 CPT | GET /api/achats | — | défaut | 200
 CPT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CPT | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/categories | — | défaut | 200
@@ -4411,6 +4504,7 @@ CPT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 �
 CPT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/devis | — | défaut | 200
 CPT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 CPT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -4548,6 +4642,7 @@ CPT | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 40
 CPT | GET /api/interventions/journee | — | défaut | 200
 CPT | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/me | — | défaut | 200
 CPT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/modules | — | défaut | 200
@@ -4663,6 +4758,11 @@ CPT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « Ac
 CPT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
 CPT | PATCH /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:write »
 CPT | PATCH /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
@@ -4732,6 +4832,7 @@ CPT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 «
 CPT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/categories | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -4799,6 +4900,7 @@ CPT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-
 CPT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/devis | — | défaut | 400 validation-avant-droit
 CPT | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -4978,6 +5080,8 @@ CPT | POST /api/reglements | — | défaut | 403 « Accès réservé aux adminis
 CPT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+CPT | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -5002,6 +5106,8 @@ CPT | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv
 CPT | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CPT | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+CPT | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 CPT | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 CPT | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -5099,6 +5205,7 @@ CPT-FINANCE | DELETE /api/company/exercices | — | défaut | 403 « Accès rés
 CPT-FINANCE | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT-FINANCE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | DELETE /api/fournisseurs/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -5115,6 +5222,8 @@ CPT-FINANCE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès rése
 CPT-FINANCE | GET /api/achats | — | défaut | 200
 CPT-FINANCE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/categories | — | défaut | 200
@@ -5221,6 +5330,7 @@ CPT-FINANCE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut
 CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/devis | — | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -5358,6 +5468,7 @@ CPT-FINANCE | GET /api/interventions/:id/journal-saisies | visite-contrat | déf
 CPT-FINANCE | GET /api/interventions/journee | — | défaut | 200
 CPT-FINANCE | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/me | — | défaut | 200
 CPT-FINANCE | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/modules | — | défaut | 200
@@ -5473,6 +5584,11 @@ CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 4
 CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
 CPT-FINANCE | PATCH /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:write »
 CPT-FINANCE | PATCH /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
@@ -5542,6 +5658,7 @@ CPT-FINANCE | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut 
 CPT-FINANCE | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/categories | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -5609,6 +5726,7 @@ CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-
 CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/devis | — | défaut | 400 validation-avant-droit
 CPT-FINANCE | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -5788,6 +5906,8 @@ CPT-FINANCE | POST /api/reglements | — | défaut | 403 « Accès réservé aux
 CPT-FINANCE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -5812,6 +5932,8 @@ CPT-FINANCE | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès
 CPT-FINANCE | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 CPT-FINANCE | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 CPT-FINANCE | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -5909,6 +6031,7 @@ CT | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au 
 CT | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CT | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 CT | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -5925,6 +6048,8 @@ CT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 CT | GET /api/achats | — | défaut | 200
 CT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CT | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/categories | — | défaut | 200
@@ -6031,6 +6156,7 @@ CT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 «
 CT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -6168,6 +6294,7 @@ CT | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 404
 CT | GET /api/interventions/journee | — | défaut | 200
 CT | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/me | — | défaut | 200
 CT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/modules | — | défaut | 200
@@ -6283,6 +6410,11 @@ CT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « Acc
 CT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Un pointage archivé ne peut plus être corrigé. »
 CT | PATCH /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
 CT | PATCH /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -6352,6 +6484,7 @@ CT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 CT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/categories | — | défaut | 400
@@ -6419,6 +6552,7 @@ CT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-r
 CT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 CT | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -6598,6 +6732,8 @@ CT | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 CT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+CT | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/categories/:id | categorie | défaut | 200
@@ -6622,6 +6758,8 @@ CT | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv�
 CT | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CT | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CT | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+CT | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/devis/:id/statut | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 CT | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission requise : devis:write »
 CT | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -6719,6 +6857,7 @@ CT-N1 | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé 
 CT-N1 | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 CT-N1 | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -6735,6 +6874,8 @@ CT-N1 | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé a
 CT-N1 | GET /api/achats | — | défaut | 200
 CT-N1 | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/categories | — | défaut | 200
@@ -6841,6 +6982,7 @@ CT-N1 | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403
 CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -6978,6 +7120,7 @@ CT-N1 | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 
 CT-N1 | GET /api/interventions/journee | — | défaut | 200
 CT-N1 | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/me | — | défaut | 200
 CT-N1 | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/modules | — | défaut | 200
@@ -7093,6 +7236,11 @@ CT-N1 | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « 
 CT-N1 | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
 CT-N1 | PATCH /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
 CT-N1 | PATCH /api/heures/:id | heure-chantier-ct | défaut | 404 « Chantier introuvable »
@@ -7162,6 +7310,7 @@ CT-N1 | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 
 CT-N1 | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/categories | — | défaut | 400
@@ -7229,6 +7378,7 @@ CT-N1 | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contra
 CT-N1 | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 CT-N1 | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -7408,6 +7558,8 @@ CT-N1 | POST /api/reglements | — | défaut | 403 « Accès réservé aux admin
 CT-N1 | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/categories/:id | categorie | défaut | 200
@@ -7432,6 +7584,8 @@ CT-N1 | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès rése
 CT-N1 | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/devis/:id/statut | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 CT-N1 | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission requise : devis:write »
 CT-N1 | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -7529,6 +7683,7 @@ DC | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au 
 DC | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DC | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 DC | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+DC | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | DELETE /api/fournisseurs/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 DC | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -7545,6 +7700,8 @@ DC | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 DC | GET /api/achats | — | défaut | 200
 DC | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DC | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+DC | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/categories | — | défaut | 200
@@ -7651,6 +7808,7 @@ DC | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 «
 DC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/devis | — | défaut | 200
 DC | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 DC | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -7788,6 +7946,7 @@ DC | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 404
 DC | GET /api/interventions/journee | — | défaut | 200
 DC | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/me | — | défaut | 200
 DC | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/modules | — | défaut | 200
@@ -7903,6 +8062,11 @@ DC | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « Acc
 DC | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
 DC | PATCH /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:write »
 DC | PATCH /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
@@ -7972,6 +8136,7 @@ DC | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 DC | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 DC | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DC | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/categories | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
@@ -8039,6 +8204,7 @@ DC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-r
 DC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/devis | — | défaut | 400 validation-avant-droit
 DC | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -8218,6 +8384,8 @@ DC | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 DC | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+DC | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
@@ -8242,6 +8410,8 @@ DC | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv�
 DC | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 DC | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+DC | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+DC | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 DC | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 DC | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -8320,6 +8490,7 @@ DESACTIVE | DELETE /api/company/exercices | — | défaut | 401 COMPTE_DESACTIVE
 DESACTIVE | DELETE /api/company/logo | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/heures/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/intervenants/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8329,6 +8500,8 @@ DESACTIVE | DELETE /api/users/:id | inexistant | défaut | 401 COMPTE_DESACTIVE 
 DESACTIVE | GET /api/achats | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/admin/api-keys | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/admin/api-scopes | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/cas-tva-zero | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/cas-tva-zero/actifs | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/catalogue/:family | family=prestations | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/catalogue/categories | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/categories | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8362,6 +8535,7 @@ DESACTIVE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-fact
 DESACTIVE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/remises | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/correspondances-unites | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8391,6 +8565,7 @@ DESACTIVE | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 
 DESACTIVE | GET /api/interventions/journee | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/journal-administration | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/journal-administration/export.csv | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/listes-officielles | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/me | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/mentions-legales | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/modules | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8425,6 +8600,7 @@ DESACTIVE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 COMP
 DESACTIVE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/devis/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/factures/:id/brouillon | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/heures/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8439,6 +8615,7 @@ DESACTIVE | POST /api/achats | — | défaut | 401 COMPTE_DESACTIVE « Ce compte
 DESACTIVE | POST /api/achats/:id/restaurer | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/admin/api-keys | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/cas-tva-zero | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/catalogue/:family | family=prestations | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/catalogue/categories | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/categories | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8463,6 +8640,7 @@ DESACTIVE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | 
 DESACTIVE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/correspondances-unites | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis/:id/acompte | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis/:id/annulation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8499,6 +8677,7 @@ DESACTIVE | POST /api/planning/types | — | défaut | 401 COMPTE_DESACTIVE « C
 DESACTIVE | POST /api/reglements | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/users | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/categories/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8510,6 +8689,7 @@ DESACTIVE | PUT /api/company/exercice-en-cours | — | défaut | 401 COMPTE_DESA
 DESACTIVE | PUT /api/company/logo | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PUT /api/correspondances-unites/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/devis/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/fournisseurs/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/intervenants/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8552,6 +8732,7 @@ DIR | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé au
 DIR | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DIR | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 DIR | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
+DIR | DELETE /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 DIR | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 DIR | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 DIR | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
@@ -8568,6 +8749,8 @@ DIR | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuva
 DIR | GET /api/achats | — | défaut | 200
 DIR | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+DIR | GET /api/cas-tva-zero | — | défaut | 200
+DIR | GET /api/cas-tva-zero/actifs | — | défaut | 200
 DIR | GET /api/catalogue/:family | family=prestations | défaut | 200
 DIR | GET /api/catalogue/categories | — | défaut | 200
 DIR | GET /api/categories | — | défaut | 200
@@ -8674,6 +8857,7 @@ DIR | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 �
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 DIR | GET /api/contrats-recurrents/remises | — | défaut | 200
+DIR | GET /api/correspondances-unites | — | défaut | 200
 DIR | GET /api/devis | — | défaut | 200
 DIR | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 DIR | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -8811,6 +8995,7 @@ DIR | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 20
 DIR | GET /api/interventions/journee | — | défaut | 200
 DIR | GET /api/journal-administration | — | défaut | 200
 DIR | GET /api/journal-administration/export.csv | — | défaut | 200
+DIR | GET /api/listes-officielles | — | défaut | 200
 DIR | GET /api/me | — | défaut | 200
 DIR | GET /api/mentions-legales | — | défaut | 200
 DIR | GET /api/modules | — | défaut | 200
@@ -8926,6 +9111,11 @@ DIR | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 400 valid
 DIR | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 400 validation-avant-droit
 DIR | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 400 validation-avant-droit
 DIR | PATCH /api/factures/:id/brouillon | inexistant | défaut | 400 validation-avant-droit
+DIR | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 400 validation-avant-droit
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 400 validation-avant-droit
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 400 validation-avant-droit
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 400 validation-avant-droit
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 400 validation-avant-droit
 DIR | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Un pointage archivé ne peut plus être corrigé. »
 DIR | PATCH /api/heures/:id | heure-chantier-autre | défaut | 400
 DIR | PATCH /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -8995,6 +9185,7 @@ DIR | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 «
 DIR | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 DIR | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/cas-tva-zero | — | défaut | 400
 DIR | POST /api/catalogue/:family | family=prestations | défaut | 400
 DIR | POST /api/catalogue/categories | — | défaut | 400
 DIR | POST /api/categories | — | défaut | 400
@@ -9062,6 +9253,7 @@ DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
+DIR | POST /api/correspondances-unites | — | défaut | 400
 DIR | POST /api/devis | — | défaut | 400 validation-avant-droit
 DIR | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 DIR | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -9241,6 +9433,8 @@ DIR | POST /api/reglements | — | défaut | 400
 DIR | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 DIR | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 DIR | POST /api/users | — | défaut | 400
+DIR | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
+DIR | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 DIR | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 DIR | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 DIR | PUT /api/categories/:id | categorie | défaut | 200
@@ -9265,6 +9459,8 @@ DIR | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réserv
 DIR | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 DIR | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
+DIR | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 409 « Le code d’unité est inchangé. »
+DIR | PUT /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 DIR | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 DIR | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 DIR | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -9343,6 +9539,7 @@ JETON-INVALIDE | DELETE /api/company/exercices | — | défaut | 401 « Session 
 JETON-INVALIDE | DELETE /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/heures/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9352,6 +9549,8 @@ JETON-INVALIDE | DELETE /api/users/:id | inexistant | défaut | 401 « Session e
 JETON-INVALIDE | GET /api/achats | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/admin/api-scopes | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/cas-tva-zero | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/catalogue/:family | family=prestations | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/catalogue/categories | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/categories | — | défaut | 401 « Session expirée ou invalide »
@@ -9385,6 +9584,7 @@ JETON-INVALIDE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/remises | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/correspondances-unites | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9414,6 +9614,7 @@ JETON-INVALIDE | GET /api/interventions/:id/journal-saisies | inexistant | défa
 JETON-INVALIDE | GET /api/interventions/journee | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/journal-administration | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/journal-administration/export.csv | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/listes-officielles | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/me | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/mentions-legales | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/modules | — | défaut | 401 « Session expirée ou invalide »
@@ -9448,6 +9649,7 @@ JETON-INVALIDE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401
 JETON-INVALIDE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/devis/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/factures/:id/brouillon | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/heures/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9462,6 +9664,7 @@ JETON-INVALIDE | POST /api/achats | — | défaut | 401 « Session expirée ou i
 JETON-INVALIDE | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/cas-tva-zero | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/catalogue/:family | family=prestations | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/catalogue/categories | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/categories | — | défaut | 401 « Session expirée ou invalide »
@@ -9486,6 +9689,7 @@ JETON-INVALIDE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/factu
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/correspondances-unites | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9522,6 +9726,7 @@ JETON-INVALIDE | POST /api/planning/types | — | défaut | 401 « Session expir
 JETON-INVALIDE | POST /api/reglements | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/users | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/categories/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9533,6 +9738,7 @@ JETON-INVALIDE | PUT /api/company/exercice-en-cours | — | défaut | 401 « Ses
 JETON-INVALIDE | PUT /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PUT /api/correspondances-unites/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/devis/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/fournisseurs/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/intervenants/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9579,6 +9785,7 @@ RESP | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé a
 RESP | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+RESP | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 RESP | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
 RESP | DELETE /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
@@ -9595,6 +9802,8 @@ RESP | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé au
 RESP | GET /api/achats | — | défaut | 200
 RESP | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+RESP | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/categories | — | défaut | 200
@@ -9701,6 +9910,7 @@ RESP | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 
 RESP | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -9838,6 +10048,7 @@ RESP | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 4
 RESP | GET /api/interventions/journee | — | défaut | 200
 RESP | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/me | — | défaut | 200
 RESP | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/modules | — | défaut | 200
@@ -9953,6 +10164,11 @@ RESP | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « A
 RESP | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
 RESP | PATCH /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
 RESP | PATCH /api/heures/:id | heure-chantier-ct | défaut | 404 « Chantier introuvable »
@@ -10022,6 +10238,7 @@ RESP | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 404 �
 RESP | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 RESP | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/categories | — | défaut | 400
@@ -10089,6 +10306,7 @@ RESP | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat
 RESP | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 RESP | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -10268,6 +10486,8 @@ RESP | POST /api/reglements | — | défaut | 403 « Accès réservé aux admini
 RESP | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+RESP | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/categories/:id | categorie | défaut | 200
@@ -10292,6 +10512,8 @@ RESP | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réser
 RESP | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+RESP | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+RESP | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/devis/:id/statut | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 RESP | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission requise : devis:write »
 RESP | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -10389,6 +10611,7 @@ RESP-SANS-BRANCHE | DELETE /api/company/exercices | — | défaut | 403 « Accè
 RESP-SANS-BRANCHE | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | DELETE /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
@@ -10405,6 +10628,8 @@ RESP-SANS-BRANCHE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès
 RESP-SANS-BRANCHE | GET /api/achats | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/categories | — | défaut | 200
@@ -10511,6 +10736,7 @@ RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/echeancier | inexistant | d
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -10648,6 +10874,7 @@ RESP-SANS-BRANCHE | GET /api/interventions/:id/journal-saisies | visite-contrat 
 RESP-SANS-BRANCHE | GET /api/interventions/journee | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/me | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/modules | — | défaut | 200
@@ -10763,6 +10990,11 @@ RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-at-emise | défa
 RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | PATCH /api/heures/:id | heure-chantier-autre | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | PATCH /api/heures/:id | heure-chantier-ct | défaut | 404 « Chantier introuvable »
@@ -10832,6 +11064,7 @@ RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-termine | d�
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 RESP-SANS-BRANCHE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/categories | — | défaut | 400
@@ -10899,6 +11132,7 @@ RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | 
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -11078,6 +11312,8 @@ RESP-SANS-BRANCHE | POST /api/reglements | — | défaut | 403 « Accès réserv
 RESP-SANS-BRANCHE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/categories/:id | categorie | défaut | 200
@@ -11102,6 +11338,8 @@ RESP-SANS-BRANCHE | PUT /api/company/exercice-en-cours | — | défaut | 403 « 
 RESP-SANS-BRANCHE | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/devis/:id/statut | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -11199,6 +11437,7 @@ SA | DELETE /api/company/exercices | — | défaut | 200 inchangé
 SA | DELETE /api/company/logo | — | défaut | 200 écrit
 SA | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 SA | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 400
+SA | DELETE /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 SA | DELETE /api/fournisseurs/:id | inexistant | défaut | 404 « Fournisseur introuvable. »
 SA | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Ce pointage est déjà archivé. »
 SA | DELETE /api/heures/:id | heure-chantier-autre | défaut | 400
@@ -11215,6 +11454,8 @@ SA | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvab
 SA | GET /api/achats | — | défaut | 200
 SA | GET /api/admin/api-keys | — | défaut | 200
 SA | GET /api/admin/api-scopes | — | défaut | 200
+SA | GET /api/cas-tva-zero | — | défaut | 200
+SA | GET /api/cas-tva-zero/actifs | — | défaut | 200
 SA | GET /api/catalogue/:family | family=prestations | défaut | 200
 SA | GET /api/catalogue/categories | — | défaut | 200
 SA | GET /api/categories | — | défaut | 200
@@ -11321,6 +11562,7 @@ SA | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 «
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 SA | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 SA | GET /api/contrats-recurrents/remises | — | défaut | 200
+SA | GET /api/correspondances-unites | — | défaut | 200
 SA | GET /api/devis | — | défaut | 200
 SA | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 200
 SA | GET /api/devis/:id/document.pdf | devis-converti | défaut | 200
@@ -11458,6 +11700,7 @@ SA | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 200
 SA | GET /api/interventions/journee | — | défaut | 200
 SA | GET /api/journal-administration | — | défaut | 200
 SA | GET /api/journal-administration/export.csv | — | défaut | 200
+SA | GET /api/listes-officielles | — | défaut | 200
 SA | GET /api/me | — | défaut | 200
 SA | GET /api/mentions-legales | — | défaut | 200
 SA | GET /api/modules | — | défaut | 200
@@ -11573,6 +11816,11 @@ SA | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 400 valida
 SA | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 400 validation-avant-droit
 SA | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 400 validation-avant-droit
 SA | PATCH /api/factures/:id/brouillon | inexistant | défaut | 400 validation-avant-droit
+SA | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 400 validation-avant-droit
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 400 validation-avant-droit
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 400 validation-avant-droit
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 400 validation-avant-droit
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 400 validation-avant-droit
 SA | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 409 « Un pointage archivé ne peut plus être corrigé. »
 SA | PATCH /api/heures/:id | heure-chantier-autre | défaut | 400
 SA | PATCH /api/heures/:id | heure-chantier-ct | défaut | 400
@@ -11642,6 +11890,7 @@ SA | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 « 
 SA | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 SA | POST /api/admin/api-keys | — | défaut | 400
 SA | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 404 « Clé API introuvable. »
+SA | POST /api/cas-tva-zero | — | défaut | 400
 SA | POST /api/catalogue/:family | family=prestations | défaut | 400
 SA | POST /api/catalogue/categories | — | défaut | 400
 SA | POST /api/categories | — | défaut | 400
@@ -11709,6 +11958,7 @@ SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-r
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 400
 SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 400
 SA | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 400
+SA | POST /api/correspondances-unites | — | défaut | 400
 SA | POST /api/devis | — | défaut | 400 validation-avant-droit
 SA | POST /api/devis/:id/acompte | devis-brouillon | défaut | 400
 SA | POST /api/devis/:id/acompte | devis-converti | défaut | 400
@@ -11888,6 +12138,8 @@ SA | POST /api/reglements | — | défaut | 400
 SA | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 SA | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 SA | POST /api/users | — | défaut | 400
+SA | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
+SA | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 SA | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
 SA | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 400
 SA | PUT /api/categories/:id | categorie | défaut | 200
@@ -11912,6 +12164,8 @@ SA | PUT /api/company/exercice-en-cours | — | défaut | 400
 SA | PUT /api/company/logo | — | défaut | 400
 SA | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 400
 SA | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 404 « Compte TVA actif introuvable. »
+SA | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 409 « Le code d’unité est inchangé. »
+SA | PUT /api/correspondances-unites/:id | inexistant | défaut | 404 « Code d’unité introuvable. »
 SA | PUT /api/devis/:id/statut | devis-brouillon | défaut | 400
 SA | PUT /api/devis/:id/statut | devis-converti | défaut | 400
 SA | PUT /api/devis/:id/statut | devis-signe | défaut | 400
@@ -11990,6 +12244,7 @@ SUPPRIME | DELETE /api/company/exercices | — | défaut | 401 « Compte introuv
 SUPPRIME | DELETE /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -11999,6 +12254,8 @@ SUPPRIME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuva
 SUPPRIME | GET /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/admin/api-scopes | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/catalogue/categories | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/categories | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12032,6 +12289,7 @@ SUPPRIME | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-factu
 SUPPRIME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/remises | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/correspondances-unites | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12061,6 +12319,7 @@ SUPPRIME | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 4
 SUPPRIME | GET /api/interventions/journee | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/journal-administration | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/journal-administration/export.csv | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/listes-officielles | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/me | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/modules | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12095,6 +12354,7 @@ SUPPRIME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Co
 SUPPRIME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/devis/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/factures/:id/brouillon | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12109,6 +12369,7 @@ SUPPRIME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révo
 SUPPRIME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/catalogue/categories | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/categories | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12133,6 +12394,7 @@ SUPPRIME | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | i
 SUPPRIME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/correspondances-unites | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12169,6 +12431,7 @@ SUPPRIME | POST /api/planning/types | — | défaut | 401 « Compte introuvable 
 SUPPRIME | POST /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12180,6 +12443,7 @@ SUPPRIME | PUT /api/company/exercice-en-cours | — | défaut | 401 « Compte in
 SUPPRIME | PUT /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PUT /api/correspondances-unites/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/devis/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/fournisseurs/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/intervenants/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12203,6 +12467,7 @@ SYSTEME | DELETE /api/company/exercices | — | défaut | 401 « Compte introuva
 SYSTEME | DELETE /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12212,6 +12477,8 @@ SYSTEME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuvab
 SYSTEME | GET /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/admin/api-scopes | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/catalogue/categories | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/categories | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12245,6 +12512,7 @@ SYSTEME | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-factur
 SYSTEME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/remises | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/correspondances-unites | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12274,6 +12542,7 @@ SYSTEME | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 40
 SYSTEME | GET /api/interventions/journee | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/journal-administration | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/journal-administration/export.csv | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/listes-officielles | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/me | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/modules | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12308,6 +12577,7 @@ SYSTEME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Com
 SYSTEME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/devis/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/factures/:id/brouillon | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12322,6 +12592,7 @@ SYSTEME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révoq
 SYSTEME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/catalogue/categories | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/categories | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12346,6 +12617,7 @@ SYSTEME | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | in
 SYSTEME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/correspondances-unites | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis/:id/acompte | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis/:id/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12382,6 +12654,7 @@ SYSTEME | POST /api/planning/types | — | défaut | 401 « Compte introuvable o
 SYSTEME | POST /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/clients/:clientId/contacts/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12393,6 +12666,7 @@ SYSTEME | PUT /api/company/exercice-en-cours | — | défaut | 401 « Compte int
 SYSTEME | PUT /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PUT /api/correspondances-unites/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/devis/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/fournisseurs/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/intervenants/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12435,6 +12709,7 @@ TECH | DELETE /api/company/exercices | — | défaut | 403 « Accès réservé a
 TECH | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+TECH | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | DELETE /api/fournisseurs/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 TECH | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -12451,6 +12726,8 @@ TECH | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé au
 TECH | GET /api/achats | — | défaut | 200
 TECH | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+TECH | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/categories | — | défaut | 200
@@ -12557,6 +12834,7 @@ TECH | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 
 TECH | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -12694,6 +12972,7 @@ TECH | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 4
 TECH | GET /api/interventions/journee | — | défaut | 200
 TECH | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/me | — | défaut | 200
 TECH | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/modules | — | défaut | 200
@@ -12809,6 +13088,11 @@ TECH | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut | 403 « A
 TECH | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
 TECH | PATCH /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:write »
 TECH | PATCH /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
@@ -12878,6 +13162,7 @@ TECH | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 �
 TECH | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/categories | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -12945,6 +13230,7 @@ TECH | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat
 TECH | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 TECH | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -13124,6 +13410,8 @@ TECH | POST /api/reglements | — | défaut | 403 « Accès réservé aux admini
 TECH | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+TECH | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/categories/:id | categorie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -13148,6 +13436,8 @@ TECH | PUT /api/company/exercice-en-cours | — | défaut | 403 « Accès réser
 TECH | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+TECH | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+TECH | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/devis/:id/statut | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 TECH | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission requise : devis:write »
 TECH | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »
@@ -13245,6 +13535,7 @@ TECH-SANS-FICHE | DELETE /api/company/exercices | — | défaut | 403 « Accès 
 TECH-SANS-FICHE | DELETE /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH-SANS-FICHE | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | DELETE /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | DELETE /api/fournisseurs/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | DELETE /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | DELETE /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -13261,6 +13552,8 @@ TECH-SANS-FICHE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès r
 TECH-SANS-FICHE | GET /api/achats | — | défaut | 200
 TECH-SANS-FICHE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/categories | — | défaut | 200
@@ -13367,6 +13660,7 @@ TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/echeancier | inexistant | dé
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/remises | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/devis | — | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/document.pdf | devis-brouillon | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/document.pdf | devis-converti | défaut | 403 « Permission requise : devis:read »
@@ -13504,6 +13798,7 @@ TECH-SANS-FICHE | GET /api/interventions/:id/journal-saisies | visite-contrat | 
 TECH-SANS-FICHE | GET /api/interventions/journee | — | défaut | 200
 TECH-SANS-FICHE | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/me | — | défaut | 200
 TECH-SANS-FICHE | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/modules | — | défaut | 200
@@ -13619,6 +13914,11 @@ TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut
 TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
 TECH-SANS-FICHE | PATCH /api/heures/:id | heure-chantier-autre | défaut | 403 « Permission requise : chantiers:write »
 TECH-SANS-FICHE | PATCH /api/heures/:id | heure-chantier-ct | défaut | 403 « Permission requise : chantiers:write »
@@ -13688,6 +13988,7 @@ TECH-SANS-FICHE | POST /api/achats/:id/restaurer | achat-chantier-termine | déf
 TECH-SANS-FICHE | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/categories | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -13755,6 +14056,7 @@ TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | li
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/correspondances-unites | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/devis | — | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | POST /api/devis/:id/acompte | devis-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/devis/:id/acompte | devis-converti | défaut | 403 « Accès réservé aux administrateurs »
@@ -13934,6 +14236,8 @@ TECH-SANS-FICHE | POST /api/reglements | — | défaut | 403 « Accès réservé
 TECH-SANS-FICHE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/categories/:id | categorie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -13958,6 +14262,8 @@ TECH-SANS-FICHE | PUT /api/company/exercice-en-cours | — | défaut | 403 « Ac
 TECH-SANS-FICHE | PUT /api/company/logo | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/comptabilite/tva/:taux | taux=20 | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | PUT /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | PUT /api/correspondances-unites/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/devis/:id/statut | devis-brouillon | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | PUT /api/devis/:id/statut | devis-converti | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | PUT /api/devis/:id/statut | devis-signe | défaut | 403 « Permission requise : devis:write »

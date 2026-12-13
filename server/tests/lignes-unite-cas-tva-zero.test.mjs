@@ -218,6 +218,29 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await o.lignes(f.id))[0].ordre, 0);
     });
 
+    // Choix du code, absents du cadrage, tranchés par Claude Code le 13-12-2026 (à tester tels quels) : un PATCH qui ne change ni
+    // l'unité ni le cas de la ligne est refusé (409 « La ligne est inchangée. »), sans écriture ni entrée au journal ; un corps
+    // qui porte une autre clé que `unite` et `casTvaZeroId` est refusé (400) avant toute lecture, comme un corps vide. Écarte une
+    // entrée MODIFICATION_BROUILLON_LIGNE sans changement, et une route qui retiendrait les deux champs d'un corps en trop.
+    test('PATCH sans changement refusé (409) ; clé en trop ou corps vide refusés (400) ; rien d’écrit', async () => {
+      const cas = await o.creerCas('AE');
+      const f = await o.brouillon([L('0 % inchangée', 1, 100, 0, { unite: 'heure', casTvaZeroId: cas.id }), L('20 % inchangée', 1, 10, 20)]);
+      const [zero, vingt] = await o.lignes(f.id);
+      const inchangee = 'La ligne est inchangée.';
+      await b.refuse(() => o.patch(f.id, zero.id, { unite: 'heure', casTvaZeroId: cas.id }), 409, inchangee, 'unité et cas identiques');
+      await b.refuse(() => o.patch(f.id, zero.id, { unite: ' heure ' }), 409, inchangee, 'unité seule, identique après nettoyage');
+      await b.refuse(() => o.patch(f.id, zero.id, { casTvaZeroId: cas.id }), 409, inchangee, 'cas seul, identique');
+      await b.refuse(() => o.patch(f.id, vingt.id, { unite: null, casTvaZeroId: null }), 409, inchangee, 'ligne sans unité ni cas, laissée vide');
+      await b.refuse(() => o.patch(f.id, vingt.id, { unite: '   ' }), 409, inchangee, 'unité de blancs sur une ligne sans unité');
+      const cleEnTrop = 'Seules l’unité et le cas de TVA à 0 % d’une ligne de brouillon se modifient ici.';
+      for (const [quoi, corps] of [
+        ['quantité en trop', { unite: 'jour', quantite: 2 }], ['prix en trop', { unite: 'jour', prixUnitaireHt: 1 }],
+        ['désignation en trop', { casTvaZeroId: null, designation: 'TEST pirate' }], ['copie en trop', { unite: 'jour', tvaMention: 'TEST Autoliquidation pirate' }],
+      ]) await b.refuse(() => o.patch(f.id, zero.id, corps), 400, cleEnTrop, quoi);
+      await b.refuse(() => o.patch(f.id, zero.id, {}), 400, 'Aucune modification : indiquez l’unité ou le cas de TVA à 0 % de la ligne.', 'corps vide');
+      assert.deepEqual((await b.journalEnBase(f.id)).filter((j) => j.action === ACTION_LIGNE), [], 'aucune entrée au journal');
+    });
+
     // C7 : refus du PATCH, sans écriture : pièce émise (409, au lieu de l'exception du déclencheur facture_ligne_figee), avoir
     // (409), ligne d'une autre pièce (404, N14 : « comme une pièce hors périmètre »), pièce ou ligne inconnue (404), cas sur une
     // ligne à 20 % (C5), cas désactivé (C5), unité de 41 caractères. Écarte : un PATCH qui retrouverait la ligne par son seul

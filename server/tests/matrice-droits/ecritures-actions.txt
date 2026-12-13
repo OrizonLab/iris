@@ -2,6 +2,7 @@ AC | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 «
 AC | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | DELETE /api/fournisseurs/:id | fournisseur | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -38,6 +39,10 @@ AC | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps d
 AC | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 AC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -258,6 +263,7 @@ AD | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 é
 AD | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AD | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 AD | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
+AD | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 204 écrit (CorrespondanceUnite,JournalAdministration)
 AD | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AD | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 AD | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé
@@ -294,6 +300,10 @@ AD | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps d
 AD | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
 AD | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 409 « Seul un brouillon se modifie. » inchangé
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -514,6 +524,7 @@ AD-COM | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 20
 AD-COM | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AD-COM | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 AD-COM | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
+AD-COM | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 204 écrit (CorrespondanceUnite,JournalAdministration)
 AD-COM | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AD-COM | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 AD-COM | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé
@@ -550,6 +561,10 @@ AD-COM | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, cor
 AD-COM | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AD-COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
 AD-COM | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+AD-COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 409 « Seul un brouillon se modifie. » inchangé
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AD-COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -770,6 +785,7 @@ AT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 «
 AT | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AT | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 AT | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
+AT | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 AT | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -806,6 +822,10 @@ AT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps d
 AT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 AT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
 AT | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 404 « Facture introuvable. » inchangé
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Facture introuvable. » inchangé
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 404 « Facture introuvable. » inchangé
+AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 404 « Facture introuvable. » inchangé
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 AT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -1026,6 +1046,7 @@ COM | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 �
 COM | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | DELETE /api/fournisseurs/:id | fournisseur | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -1062,6 +1083,10 @@ COM | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps 
 COM | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé pour un compte commercial. » inchangé
@@ -1282,6 +1307,7 @@ CPT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 �
 CPT | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -1318,6 +1344,10 @@ CPT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps 
 CPT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -1538,6 +1568,7 @@ CPT-FINANCE | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut
 CPT-FINANCE | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | DELETE /api/fournisseurs/:id | fournisseur | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -1574,6 +1605,10 @@ CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut
 CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -1794,6 +1829,7 @@ CT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 «
 CT | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 CT | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 CT | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -1830,6 +1866,10 @@ CT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps d
 CT | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -2050,6 +2090,7 @@ CT-N1 | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403
 CT-N1 | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 CT-N1 | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 CT-N1 | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2086,6 +2127,10 @@ CT-N1 | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corp
 CT-N1 | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -2306,6 +2351,7 @@ DC | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 «
 DC | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | DELETE /api/fournisseurs/:id | fournisseur | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2342,6 +2388,10 @@ DC | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps d
 DC | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 DC | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -2562,6 +2612,7 @@ DIR | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 �
 DIR | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 DIR | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 DIR | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
+DIR | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 204 écrit (CorrespondanceUnite,JournalAdministration)
 DIR | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 DIR | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 DIR | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé
@@ -2598,6 +2649,10 @@ DIR | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps 
 DIR | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 DIR | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
 DIR | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 409 « Seul un brouillon se modifie. » inchangé
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 DIR | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -2818,6 +2873,7 @@ RESP | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 
 RESP | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 RESP | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 RESP | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2854,6 +2910,10 @@ RESP | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps
 RESP | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 RESP | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -3074,6 +3134,7 @@ RESP-SANS-BRANCHE | DELETE /api/catalogue/:family/:id | prestation-catalogue | d
 RESP-SANS-BRANCHE | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -3110,6 +3171,10 @@ RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-at-brouillon | d
 RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -3330,6 +3395,7 @@ SA | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 é
 SA | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 SA | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
 SA | DELETE /api/clients/:id | client-desactive | défaut | 200 inchangé
+SA | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 204 écrit (CorrespondanceUnite,JournalAdministration)
 SA | DELETE /api/fournisseurs/:id | fournisseur | défaut | 409 « Suppression impossible : 9 écriture(s) sont rattachées à ce fournisseur. » inchangé
 SA | DELETE /api/intervenants/:id | fiche-libre | défaut | 409 « Suppression impossible : cet intervenant a 5 pointage(s) d'heures dans l'historique. » inchangé
 SA | DELETE /api/intervenants/:id | fiche-tech | défaut | 409 « Suppression impossible : cet intervenant a 2 coût(s) d'heures SAV dans l'historique. » inchangé
@@ -3366,6 +3432,10 @@ SA | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps d
 SA | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
 SA | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 409 « Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici. » inchangé
 SA | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 409 « Seul un brouillon se modifie. » inchangé
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 404 « Ligne introuvable sur cette facture. » inchangé
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture)
+SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 409 « Seul un brouillon se modifie. » inchangé
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 403 « Accès non autorisé. » inchangé
@@ -3586,6 +3656,7 @@ TECH | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 
 TECH | DELETE /api/categories/:id | categorie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH | DELETE /api/fournisseurs/:id | fournisseur | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -3622,6 +3693,10 @@ TECH | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps
 TECH | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 409 « L’affaire de cette intervention est annulée : plus aucun coût ne peut y être saisi. » inchangé
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 200 écrit (CoutInterventionHeure,JournalSaisieChantier)
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
@@ -3842,6 +3917,7 @@ TECH-SANS-FICHE | DELETE /api/catalogue/:family/:id | prestation-catalogue | dé
 TECH-SANS-FICHE | DELETE /api/categories/:id | categorie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | DELETE /api/clients/:id | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | DELETE /api/correspondances-unites/:id | correspondance-unite | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | DELETE /api/fournisseurs/:id | fournisseur | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | DELETE /api/intervenants/:id | fiche-libre | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | DELETE /api/intervenants/:id | fiche-tech | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -3878,6 +3954,10 @@ TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-at-brouillon | dé
 TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-at-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | PATCH /api/factures/:id/brouillon | facture-emise | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-autre-facture | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-emise | défaut, corps unite | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affaire-annulee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-intervention-affectee | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-tech-sous-intervention-autre | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé

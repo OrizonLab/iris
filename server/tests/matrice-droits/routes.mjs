@@ -87,6 +87,28 @@ export const ROUTES_SESSION = {
   // validation-avant-droit et un corps valide rejoué par matrice-droits-ecritures-actions.test.mjs. Ses réponses sont
   // éprouvées par contrats-recurrents-facture-echeance-brouillon.test.mjs.
   'PATCH /api/factures/:id/brouillon': A('facture', VAD),
+  // Unité et cas de TVA à 0 % d'une ligne de brouillon (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 2.3 et § 7) : garde
+  // requireGestionFactures, puis périmètre du poste (pieceVisible) et ligne de la pièce dans le gestionnaire, APRÈS la lecture
+  // du corps (clés admises, corps non vide, unité) : un corps vide répond 400 avant le 404 du périmètre, d'où la marque
+  // validation-avant-droit et un corps valide rejoué par matrice-droits-ecritures-actions.test.mjs. Cible : le couple pièce et
+  // ligne (famille ligne-facture). Ses réponses sont éprouvées par lignes-unite-cas-tva-zero.test.mjs.
+  'PATCH /api/factures/:id/lignes/:ligneId': A('ligne-facture', VAD),
+  // Réglages « Cas de TVA à 0 % » et « Codes d'unité », listes officielles (lot FE-2b-1, § 5 et § 7 ; M-1, choix par défaut, à
+  // confirmer) : garde requireAdmin, sans contrôle de droit ni de périmètre après elle ; la liste des cas actifs, pour le
+  // choix sur une ligne, sous requireGestionFactures (administration et assistante technique). Session seulement, aucune
+  // route /api/v1. Écritures (a) : un corps vide est refusé avant toute écriture (création d'un cas ou d'une correspondance :
+  // 400, contenu requis ; modification d'un cas : 400, version requise ; modification d'une correspondance : 404 sur
+  // l'identifiant absent, 409 « inchangé » sur une correspondance réelle). La suppression d'une correspondance s'exécute à
+  // corps vide : (b). Leurs réponses sont éprouvées par reglages-tva-zero-unites.test.mjs.
+  'GET /api/cas-tva-zero/actifs': L(),
+  'GET /api/cas-tva-zero': L(),
+  'POST /api/cas-tva-zero': A(),
+  'PUT /api/cas-tva-zero/:id': A('cas-tva-zero'),
+  'GET /api/correspondances-unites': L(),
+  'POST /api/correspondances-unites': A(),
+  'PUT /api/correspondances-unites/:id': A('correspondance-unite'),
+  'DELETE /api/correspondances-unites/:id': B('correspondance-unite'),
+  'GET /api/listes-officielles': L(),
   'GET /api/interventions/:id/facture-temps-passe': L('intervention'),
   'POST /api/interventions/:id/facture-temps-passe': A('intervention'),
   'GET /api/reglements': L(),

@@ -443,7 +443,8 @@ if (!TEST_DATABASE_URL) {
       registre.ajouter((await appli.prisma.user.findUniqueOrThrow({ where: { email: 'matrice.desactive@iris.test' }, select: { id: true } })).id, 'DESACTIVE');
       registre.ajouter(COMPTE_SYSTEME_ID, 'SYSTEME');
       // Couples incohérents (un objet d'un client sous un autre client) : l'objet garde le nom de ce qu'il est.
-      const RENOMMES = { 'contact-autre-client': 'contact-client-desactive', 'site-autre-client': 'site-client-desactive', 'equipement-autre-client': 'equipement-client-desactive' };
+      // Lot FE-2b-1 : la ligne du couple incohérent (ligne-autre-facture) est celle de facture-at-brouillon.
+      const RENOMMES = { 'contact-autre-client': 'contact-client-desactive', 'site-autre-client': 'site-client-desactive', 'equipement-autre-client': 'equipement-client-desactive', 'ligne-autre-facture': 'ligne-facture-at-brouillon' };
       for (const { cibles } of Object.values(FAMILLES)) {
         for (const cible of cibles) {
           if (cible.nom === INEXISTANT || cible.nom === 'heures-tech-sous-intervention-autre') continue;

@@ -78,23 +78,22 @@ describe('FE-2b-1 : listes officielles de la facturation électronique, gardées
 
   // § 4.4, « Provenance » : l'en-tête du fichier généré porte, pour chaque source, son adresse, son étiquette, son commit et son
   // empreinte ; [EN] : validation-1.3.17, commit 6e35e0ab…, fichier cii/schematron/codelist/EN16931-CII-codes.sch, sha256
-  // e9c574ac… ; [A] : annexe A de XP Z12-012 V1.4, étiquette v1.4.0.04, sha256 53c449b4… (le cadrage ne donne pas son commit :
-  // le test exige un commit et une adresse qui le cite, sans en fixer la valeur).
+  // e9c574ac… ; [A] : annexe A de XP Z12-012 V1.4, étiquette v1.4.0.04, commit 97ba0f3d… (absent du cadrage, fixé par Claude Code
+  // le 13-12-2026), sha256 53c449b4…. Chaque commit est cité par l'adresse de sa source.
   test('en-tête du fichier généré : adresse, étiquette, commit et empreinte de chaque source', () => {
     const entete = source.slice(0, source.indexOf('export '));
     assert.ok(entete.length > 0, 'en-tête en commentaire avant les listes');
     for (const attendu of [
       'validation-1.3.17', '6e35e0ab8b09eb183f7d84b282e24ef95f9f5715', 'cii/schematron/codelist/EN16931-CII-codes.sch',
       'e9c574ac66e083822b14f7e948a2ce188a817ee05412a0c02f3471ae5cf23958',
-      'XP Z12-012', 'v1.4.0.04', '53c449b4926ed30bc85be19498b66e87fb14fc620b7a1927bf67ed4e78d8c559',
+      'XP Z12-012', 'v1.4.0.04', '97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d', '53c449b4926ed30bc85be19498b66e87fb14fc620b7a1927bf67ed4e78d8c559',
     ]) assert.ok(entete.includes(attendu), `en-tête : « ${attendu} » absent\n${entete}`);
     const adresses = entete.match(/https:\/\/\S+/g) ?? [];
     const commits = [...new Set(entete.match(/\b[0-9a-f]{40}\b/g) ?? [])];
-    assert.ok(commits.includes('6e35e0ab8b09eb183f7d84b282e24ef95f9f5715'));
-    assert.equal(commits.length, 2, `un commit par source : ${commits.join(', ')}`);
+    assert.deepEqual(commits.sort(), ['6e35e0ab8b09eb183f7d84b282e24ef95f9f5715', '97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d'], `un commit par source : ${commits.join(', ')}`);
     for (const commit of commits) assert.ok(adresses.some((a) => a.includes(commit)), `adresse citant le commit ${commit}`);
     assert.ok(adresses.some((a) => a.includes('EN16931-CII-codes.sch')), 'adresse du fichier [EN]');
-    assert.ok(adresses.some((a) => a.includes('Z12-012')), 'adresse de l’annexe [A]');
+    assert.ok(adresses.some((a) => a.includes('Z12-012') && a.includes('97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d')), 'adresse de l’annexe [A], à son commit');
   });
 
   // § 4.4 : un script versionné produit le fichier, sans réseau dans la CI, et n'ajoute aucune dépendance npm. L'en-tête nomme

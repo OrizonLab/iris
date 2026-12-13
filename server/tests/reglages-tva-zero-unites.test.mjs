@@ -316,6 +316,12 @@ if (!process.env.TEST_DATABASE_URL) {
         ['VATEX-EU-AE avec K (N-2)', { tvaCategorie: 'K', tvaMotifCode: 'VATEX-EU-AE' }],
         ['VATEX-EU-O avec G (N-2)', { tvaCategorie: 'G', tvaMotifCode: 'VATEX-EU-O' }],
         ['VATEX-EU-G avec O (N-2)', { tvaCategorie: 'O', tvaMotifCode: 'VATEX-EU-G' }],
+        // K, G et O n'admettent que le code que l'annexe A leur réserve (BR-IC-10, BR-G-10, BR-O-10 ; N-2 de l'avis) : un code non
+        // réservé leur est refusé (point tranché par Claude Code le 13-12-2026, conforme au code), alors qu'il est admis avec E
+        // ou AE (test suivant). Écarte la lecture « aucune autre combinaison n'est refusée » appliquée à K, G et O.
+        ['code non réservé VATEX-EU-132 avec K', { tvaCategorie: 'K', tvaMotifCode: 'VATEX-EU-132' }],
+        ['code non réservé VATEX-FR-CGI261-1 avec G', { tvaCategorie: 'G', tvaMotifCode: 'VATEX-FR-CGI261-1' }],
+        ['code non réservé VATEX-EU-79-C avec O', { tvaCategorie: 'O', tvaMotifCode: 'VATEX-EU-79-C' }],
         ['mention AE sans « Autoliquidation » (N-2)', { tvaCategorie: 'AE', tvaMention: 'TEST TVA due par le preneur' }],
         ['mention AE en capitales « AUTOLIQUIDATION » (M-15)', { tvaCategorie: 'AE', tvaMention: 'TEST AUTOLIQUIDATION : TVA due par le preneur' }],
         ['mention AE en minuscules « autoliquidation » (M-15)', { tvaCategorie: 'AE', tvaMention: 'TEST autoliquidation : TVA due par le preneur' }],
@@ -347,13 +353,15 @@ if (!process.env.TEST_DATABASE_URL) {
     // n'est refusée »), Z sans motif, une mention hors AE sans « Autoliquidation », et une mention AE qui le contient. Écarte un
     // contrôle des paires si large qu'il refuserait les combinaisons non sourcées, et une exigence « Autoliquidation » étendue
     // à toutes les catégories.
-    test('cas admis : chaque code réservé avec sa catégorie, un code non réservé avec E, Z sans motif, mention hors AE libre (C4, N-2)', async () => {
+    test('cas admis : chaque code réservé avec sa catégorie, un code non réservé avec E ou AE, Z sans motif, mention hors AE libre (C4, N-2)', async () => {
       for (const [code, categorie] of Object.entries(PAIRES_AVIS)) {
         const cas = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), categorie), tvaMotifCode: code }), 201);
         assert.deepEqual([cas.tvaCategorie, cas.tvaMotifCode], [categorie, code]);
       }
       const nonReserve = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), tvaMotifCode: 'VATEX-EU-132' }), 201);
       assert.equal(nonReserve.tvaMotifCode, 'VATEX-EU-132');
+      const aeNonReserve = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'AE'), tvaMotifCode: 'VATEX-FR-AE' }), 201);
+      assert.deepEqual([aeNonReserve.tvaCategorie, aeNonReserve.tvaMotifCode], ['AE', 'VATEX-FR-AE']);
       const z = await b.ok(o.ecrireCas(donneesCas(b.suffixe(), 'Z')), 201);
       assert.deepEqual([z.tvaMotifCode, z.tvaMotifTexte], [null, null]);
       const libre = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), tvaMention: 'TEST Exonération : mention d’essai' }), 201);
@@ -369,6 +377,20 @@ if (!process.env.TEST_DATABASE_URL) {
       await o.creerCorrespondance(unite, 'MTK');
       await o.refus(() => o.ecrireCorrespondance(unite, 'C62'), STATUTS.doublon, 'unité déjà correspondante');
       await o.refus(() => o.ecrireCorrespondance(` ${unite} `, 'C62'), STATUTS.doublon, 'unité déjà correspondante, après nettoyage des espaces de bord');
+    });
+
+    // Choix du code, absents du cadrage, tranchés par Claude Code le 13-12-2026 (à tester tels quels) : un PUT qui ne change
+    // rien, sur un cas comme sur une correspondance, est refusé (409), sans écriture ni entrée au journal ; la version du cas
+    // reste celle d'avant. Écarte une entrée de journal vide (avant et après égaux) et une version changée pour rien.
+    test('PUT sans changement : un cas ou une correspondance inchangés sont refusés (409), sans écriture ni journal', async () => {
+      const cas = await o.creerCas('AE');
+      await b.refuse(() => o.putCas(cas), 409, 'Le cas est inchangé.', 'cas inchangé (corps complet)');
+      await b.refuse(() => b.appeler('put', ROUTES_FE2B.unCas(cas.id), { expectedUpdatedAt: cas.updatedAt }), 409, 'Le cas est inchangé.', 'cas inchangé (version seule)');
+      await b.refuse(() => o.putCas(cas, { actif: true }), 409, 'Le cas est inchangé.', 'cas déjà actif');
+      const unite = o.unite('m3');
+      const correspondance = await o.creerCorrespondance(unite, 'MTQ');
+      await b.refuse(() => o.modifierCorrespondance(correspondance.id, unite, 'MTQ'), 409, 'Le code d’unité est inchangé.', 'correspondance inchangée');
+      await b.refuse(() => o.modifierCorrespondance(correspondance.id, ` ${unite} `, 'MTQ'), 409, 'Le code d’unité est inchangé.', 'correspondance inchangée après nettoyage');
     });
 
     // Correspondance (§ 4.3, C4) : un code d'unité hors de la liste officielle (2 162 codes) est refusé, qu'il ait la forme
