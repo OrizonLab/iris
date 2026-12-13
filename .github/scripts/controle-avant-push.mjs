@@ -4,12 +4,16 @@
 // une fusion : espaces, migration fusionnée modifiée, liens et ancres internes, taille des fichiers de code, jeton de
 // saut de la CI, issues fermées par la PR, variables d'environnement listées dans son corps. Sans dépendance.
 //
-//   node .github/scripts/controle-avant-push.mjs [--base <ref>] [--pr <numéro>]
+//   node .github/scripts/controle-avant-push.mjs [--base <ref>] [--tete <ref>] [--pr <numéro>]
 //
 // --base : la branche cible (par défaut origin/main, sinon github/main, sinon main) ; le diff part de la base commune.
+// --tete : le commit contrôlé (par défaut HEAD). Donné, le script ne lit pas la copie de travail et n'emploie que des
+//          commandes git en lecture (rev-parse, merge-base, diff, ls-tree, show, log) : un auditeur peut ainsi
+//          contrôler la SHA qu'il audite, depuis le dépôt, sans rien y modifier.
 // --pr   : lit aussi le titre et le corps de la PR par `gh api` (dépôt du remote courant).
 // Code de sortie 1 s'il reste une erreur ; les avertissements ne bloquent pas. Les fonctions pures sont exportées et
-// testées par controle-avant-push.test.mjs, lancé en tête du travail « Périmètre des changements » de la CI.
+// testées par controle-avant-push.test.mjs, lancé par le travail « Périmètre des changements » de la CI, après les
+// tests de perimetre-ci.mjs.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -185,58 +189,76 @@ function gitOuNull(args) {
   return r.status === 0 ? r.stdout : null;
 }
 
-function choisirBase(demandee) {
-  const candidates = demandee ? [demandee] : ['origin/main', 'github/main', 'main'];
-  for (const ref of candidates) {
-    if (gitOuNull(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null) return ref;
+function resoudre(ref) {
+  return gitOuNull(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])?.trim() ?? null;
+}
+
+// Base demandée, ou première des bases habituelles qui existe ; sans --base, signale des bases habituelles qui
+// divergent (un remote non relu peut dater et fausser le diff).
+export function choisirBase(demandee) {
+  if (demandee) {
+    if (resoudre(demandee) === null) throw new Error(`base introuvable : ${demandee}`);
+    return { base: demandee, avertissement: null };
   }
-  throw new Error(`base introuvable : ${candidates.join(', ')}`);
+  const candidates = ['origin/main', 'github/main', 'main'];
+  const trouvees = candidates.map((ref) => ({ ref, sha: resoudre(ref) })).filter((c) => c.sha !== null);
+  if (!trouvees.length) throw new Error(`base introuvable : ${candidates.join(', ')}`);
+  const differentes = new Set(trouvees.map((c) => c.sha)).size > 1;
+  const avertissement = differentes
+    ? `bases habituelles divergentes (${trouvees.map((c) => `${c.ref} ${c.sha.slice(0, 7)}`).join(', ')}) : ${trouvees[0].ref} retenue ; passer --base pour choisir`
+    : null;
+  return { base: trouvees[0].ref, avertissement };
 }
 
 function lireArguments(argv) {
-  const options = { base: null, pr: null };
+  const options = { base: null, tete: null, pr: null };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--base') options.base = argv[++i] ?? '';
+    else if (argv[i] === '--tete') options.tete = argv[++i] ?? '';
     else if (argv[i] === '--pr') options.pr = argv[++i] ?? '';
     else throw new Error(`argument inconnu : ${argv[i]}`);
   }
   if (options.base === '') throw new Error('--base attend une référence git');
+  if (options.tete === '') throw new Error('--tete attend une référence git');
   if (options.pr !== null && !/^\d+$/.test(options.pr)) throw new Error('--pr attend un numéro de PR');
   return options;
 }
 
-export function controler({ base: baseDemandee = null, pr = null, gh = null } = {}) {
+export function controler({ base: baseDemandee = null, tete: teteDemandee = null, pr = null, gh = null } = {}) {
   const erreurs = [];
   const avertissements = [];
   const infos = [];
-  const base = choisirBase(baseDemandee);
-  const fusion = git(['merge-base', base, 'HEAD']).trim();
-  const tete = git(['rev-parse', 'HEAD']).trim();
+  const { base, avertissement: avertissementBase } = choisirBase(baseDemandee);
+  if (avertissementBase) avertissements.push(avertissementBase);
+  const tete = resoudre(teteDemandee ?? 'HEAD');
+  if (tete === null) throw new Error(`tête introuvable : ${teteDemandee ?? 'HEAD'}`);
+  const fusion = git(['merge-base', base, tete]).trim();
   infos.push(`base ${base}, base commune ${fusion.slice(0, 7)}, tête ${tete.slice(0, 7)}`);
 
-  if (git(['status', '--porcelain']).trim()) {
+  // Sans --tete seulement ; --no-optional-locks : la lecture de l'état ne réécrit pas l'index.
+  if (teteDemandee === null && git(['--no-optional-locks', 'status', '--porcelain']).trim()) {
     avertissements.push('la copie de travail a des changements non commités : seul ce qui est commité est contrôlé');
   }
 
   // 1. Espaces.
-  const espaces = spawnSync('git', ['diff', '--check', fusion, 'HEAD'], { encoding: 'utf8' });
+  const espaces = spawnSync('git', ['diff', '--check', fusion, tete], { encoding: 'utf8' });
   if (espaces.status !== 0) erreurs.push(`git diff --check :\n${(espaces.stdout || espaces.stderr).trim()}`);
 
   // 2. Migrations fusionnées.
-  const nameStatus = git(['diff', '--name-status', '-M', fusion, 'HEAD']).split('\n');
+  const nameStatus = git(['diff', '--name-status', '-M', fusion, tete]).split('\n');
   for (const { statut, chemin } of migrationsTouchees(nameStatus)) {
     erreurs.push(`migration déjà présente sur ${base} ${statut === 'D' ? 'supprimée' : 'modifiée'} (${statut}) : ${chemin}`);
   }
 
   // 3. Liens et ancres internes.
-  const arbre = new Set(git(['ls-tree', '-r', '--name-only', 'HEAD']).split('\n').filter(Boolean));
+  const arbre = new Set(git(['ls-tree', '-r', '--name-only', tete]).split('\n').filter(Boolean));
   const dossiers = new Set();
   for (const f of arbre) {
     for (let d = posix.dirname(f); d !== '.'; d = posix.dirname(d)) dossiers.add(d);
   }
   dossiers.add('.');
   const contenus = new Map();
-  const contenu = (chemin, ref = 'HEAD') => {
+  const contenu = (chemin, ref = tete) => {
     const cle = `${ref}:${chemin}`;
     if (!contenus.has(cle)) contenus.set(cle, gitOuNull(['show', cle]));
     return contenus.get(cle);
@@ -259,7 +281,7 @@ export function controler({ base: baseDemandee = null, pr = null, gh = null } = 
   // Sans renommage, un fichier déplacé est relu en entier (ses liens relatifs ont pu casser) ; préfixes et outil de
   // diff imposés, pour qu'une configuration locale (diff.noprefix, diff.external) ne fausse pas la lecture.
   const ajoutees = lignesAjoutees(
-    git(['diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', fusion, 'HEAD', '--', '*.md']),
+    git(['diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', fusion, tete, '--', '*.md']),
   );
   let liensVus = 0;
   for (const [fichier, numeros] of ajoutees) {
@@ -318,7 +340,7 @@ export function controler({ base: baseDemandee = null, pr = null, gh = null } = 
   }
 
   // 5. Jeton de saut de la CI dans le commit de tête.
-  const jetonTete = jetonSautCi(git(['log', '-1', '--format=%B', 'HEAD']));
+  const jetonTete = jetonSautCi(git(['log', '-1', '--format=%B', tete]));
   if (jetonTete) avertissements.push(`le commit de tête porte ${jetonTete} : ce push ne lancera aucune série, et une tête sans série n'est pas verte`);
 
   // 6. La PR elle-même.
@@ -333,8 +355,16 @@ export function controler({ base: baseDemandee = null, pr = null, gh = null } = 
       let issue;
       try {
         issue = lirePr(`repos/{owner}/{repo}/issues/${numero}`);
-      } catch {
-        erreurs.push(`#${numero}, fermée par « Closes » dans le corps de la PR, est introuvable`);
+      } catch (erreur) {
+        // La sortie d'erreur de gh porte la cause (« HTTP 404 », « HTTP 403 ») ; le message d'execFileSync ne donne
+        // en première ligne que la commande lancée.
+        const detail = String(erreur?.stderr ?? '').trim() || String(erreur?.message ?? erreur);
+        const absente = /HTTP 404|not found/i.test(detail);
+        erreurs.push(
+          absente
+            ? `#${numero}, fermée par « Closes » dans le corps de la PR, est introuvable`
+            : `#${numero}, fermée par « Closes » dans le corps de la PR : lecture impossible (${detail.split('\n')[0]})`,
+        );
         continue;
       }
       if (issue.pull_request) erreurs.push(`#${numero}, fermée par « Closes » dans le corps de la PR, est une PR et non une issue`);
@@ -351,7 +381,10 @@ export function controler({ base: baseDemandee = null, pr = null, gh = null } = 
 function principal() {
   let resultat;
   try {
-    resultat = controler(lireArguments(process.argv.slice(2)));
+    const options = lireArguments(process.argv.slice(2));
+    // Depuis la racine du dépôt : la sélection des fichiers Markdown et l'arbre ne dépendent pas du dossier courant.
+    process.chdir(git(['rev-parse', '--show-toplevel']).trim());
+    resultat = controler(options);
   } catch (erreur) {
     console.error(`Contrôle avant push impossible : ${erreur.message}`);
     process.exit(2);

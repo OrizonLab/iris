@@ -33,7 +33,7 @@ Claude Code répartit son travail entre les sous-agents de [`.claude/agents/`](.
 - la rédaction des tests, en parallèle du code ;
 - les audits spécialisés, sur les montants d'une part, sur les droits et la sécurité d'autre part ;
 - la validation comptable des lots de montants, par l'`expert-comptable` (décision de Nelson du 06-12-2026) ;
-- la documentation, après la fusion.
+- la documentation, une fois par jour de travail, pour les lots fusionnés depuis la précédente passation ([`CLAUDE.md`](../CLAUDE.md#mode-de-livraison), puce « Coût du circuit »).
 
 Ces sous-agents ne fusionnent rien et ne poussent rien. Chaque auditeur rend toutes ses remarques en un seul passage, classées bloquantes ou non, qui suivent la règle 3 de la méthode ci-dessous ; les remarques bloquantes en détail, les autres en une ligne chacune ([`CLAUDE.md`](../CLAUDE.md#mode-de-livraison), puce « Coût du circuit », décision du 13-12-2026).
 

@@ -17,7 +17,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,7 @@ import {
   LIMITE_LIGNES_CODE,
   ancreGithub,
   ancresDuMarkdown,
+  choisirBase,
   controler,
   estCodeApplicatif,
   jetonSautCi,
@@ -896,5 +897,397 @@ describe('Contrôle avant push — contrôle de la PR par controler() (règle 11
 
   it('une base introuvable fait lever controler()', () => {
     assert.throws(() => controlerDansLeDepot({ base: 'branche-inexistante' }), /base introuvable : branche-inexistante/);
+  });
+});
+
+// --- Second passage : --tete, index, sous-dossier, choix de la base, lecture des issues --------------------------------
+//
+// Second cadrage donné par Claude Code après les audits de la PR #873 : ses règles 1 à 5 sont citées « second passage,
+// règle N » dans les titres, pour ne pas les confondre avec les règles 1 à 11 ci-dessus.
+
+// Commit propre : un nouveau fichier dont l'unique lien (vers le titre « Guide ») est juste.
+const TETE_PROPRE = { 'docs/nouveau.md': '# Nouveau\n\nVoir [le guide](guide.md#guide).\n' };
+// Commit cassé : docs/annexe.md:5 ajoute un lien vers un fichier absent et finit par une espace.
+const TETE_CASSEE = { 'docs/annexe.md': `${BASE['docs/annexe.md']}Voir [l'absent](absent.md). \n` };
+const ERREURS_TETE_CASSEE = ['ERREUR git diff --check :', 'ERREUR docs/annexe.md:5 : fichier absent (absent.md)'];
+const AVERTISSEMENT_NON_COMMITE = 'AVERTISSEMENT la copie de travail a des changements non commités : seul ce qui est commité est contrôlé';
+
+// Ajoute à `depot` une branche `nom`, partie de `base`, dont le commit applique `fichiers`, puis revient sur main : HEAD
+// et la copie de travail restent ceux de creerDepot. Rend la SHA du commit de la branche.
+function ajouterBranche(racine, depot, nom, fichiers, message = `Commit de la branche ${nom}`) {
+  lancerGit(racine, depot, ['switch', '-q', '-c', nom, 'base']);
+  ecrire(depot, fichiers);
+  lancerGit(racine, depot, ['add', '-A']);
+  lancerGit(racine, depot, ['commit', '-q', '-m', message]);
+  lancerGit(racine, depot, ['switch', '-q', 'main']);
+  return lancerGit(racine, depot, ['rev-parse', nom]).trim();
+}
+
+const DATE_FICHIER = new Date('2019-01-01T00:00:00Z');
+const DATE_INDEX = new Date('2020-01-01T00:00:00Z');
+
+// Met la copie dans un état où un `git status` sans --no-optional-locks réécrirait l'index (vérifié par un témoin dans
+// chaque test) : un fichier suivi dont seule la date change, que git rafraîchirait, et l'index daté du passé, pour qu'une
+// réécriture se voie à sa date de modification comme à son contenu.
+function rendreIndexRafraichissable(depot) {
+  utimesSync(join(depot, 'server/src/ancien-gros.ts'), DATE_FICHIER, DATE_FICHIER);
+  utimesSync(join(depot, '.git', 'index'), DATE_INDEX, DATE_INDEX);
+}
+
+function etatIndex(depot) {
+  const chemin = join(depot, '.git', 'index');
+  return { modification: statSync(chemin).mtimeMs, contenu: readFileSync(chemin) };
+}
+
+// Témoin : un `git status` ordinaire réécrit bien l'index dans cet état ; sans lui, « index inchangé » ne prouverait rien.
+// Rend la sortie de ce git status.
+function verifierTemoinIndex(racine, depot, avant) {
+  const etat = lancerGit(racine, depot, ['status', '--porcelain']);
+  assert.notEqual(etatIndex(depot).modification, avant.modification, 'témoin : git status aurait dû réécrire l\'index');
+  return etat;
+}
+
+// controler() et choisirBase() lancent git dans ce processus : même configuration neutre que pour les dépôts
+// temporaires, comme la suite de la règle 11. Rend la fonction qui rétablit l'environnement.
+function neutraliserGitDuProcessus(racine) {
+  const anciennes = {};
+  for (const [cle, valeur] of Object.entries(environnementGit(racine))) {
+    if (cle === 'PATH' || cle === 'HOME' || cle === 'LANG') continue;
+    anciennes[cle] = process.env[cle];
+    process.env[cle] = valeur;
+  }
+  return () => {
+    for (const [cle, valeur] of Object.entries(anciennes)) {
+      if (valeur === undefined) delete process.env[cle];
+      else process.env[cle] = valeur;
+    }
+  };
+}
+
+function dansLeDepot(depot, fonction) {
+  const origine = process.cwd();
+  process.chdir(depot);
+  try {
+    return fonction();
+  } finally {
+    process.chdir(origine);
+  }
+}
+
+describe('Contrôle avant push — --tete : le commit contrôlé, sans lire la copie de travail (second passage, règle 1)', () => {
+  let racine;
+  before(() => {
+    racine = mkdtempSync(join(tmpdir(), 'controle-avant-push-test-'));
+  });
+  after(() => {
+    if (racine) rmSync(racine, { recursive: true, force: true });
+  });
+
+  it('HEAD propre, --tete sur un commit au lien cassé et à l\'espace finale : c\'est --tete qui est contrôlé, code 1', () => {
+    const depot = creerDepot(racine, { tete: TETE_PROPRE });
+    const cassee = ajouterBranche(racine, depot, 'cassee', TETE_CASSEE);
+    // Témoin : HEAD seul passe ; un code 1 avec --tete ne vient donc pas de HEAD.
+    verifierBilan(lancerScript(racine, depot), { code: 0, erreurs: 0, avertissements: 0 });
+
+    const resultat = lancerScript(racine, depot, ['--base', 'base', '--tete', cassee]);
+    verifierBilan(resultat, { code: 1, erreurs: 2, avertissements: 0 });
+    assert.deepEqual(resultat.erreurs, ERREURS_TETE_CASSEE);
+    assert.ok(resultat.sortie.includes('docs/annexe.md:5: trailing whitespace.'), resultat.sortie);
+    assert.ok(resultat.sortie.includes(`tête ${cassee.slice(0, 7)}`), resultat.sortie);
+  });
+
+  it('HEAD cassé, --tete sur un commit propre : c\'est --tete qui est contrôlé, code 0, ses liens bien relus', () => {
+    const depot = creerDepot(racine, { tete: TETE_CASSEE });
+    // docs/cible.md et son titre n'existent que dans le commit `propre` : l'arbre et les ancres sont lus dans --tete.
+    const propre = ajouterBranche(racine, depot, 'propre', {
+      ...TETE_PROPRE,
+      'docs/nouveau.md': '# Nouveau\n\nVoir [le guide](guide.md#guide) et [la cible](cible.md#cible).\n',
+      'docs/cible.md': '# Cible\n',
+    });
+    // Témoin : HEAD seul échoue ; un code 0 avec --tete ne vient donc pas de HEAD.
+    verifierBilan(lancerScript(racine, depot), { code: 1, erreurs: 2, avertissements: 0 });
+
+    const resultat = lancerScript(racine, depot, ['--base', 'base', '--tete', 'propre']);
+    verifierBilan(resultat, { code: 0, erreurs: 0, avertissements: 0 });
+    // Les liens de docs/nouveau.md, présent dans le seul commit `propre`, sont relus : ce n'est pas un diff vide qui passe.
+    assert.ok(resultat.sortie.includes('2 lien(s) interne(s) ajouté(s) contrôlé(s)'), resultat.sortie);
+    assert.ok(resultat.sortie.includes(`tête ${propre.slice(0, 7)}`), resultat.sortie);
+  });
+
+  it('avec --tete, un changement non commité ne donne aucun avertissement, et l\'index n\'est pas réécrit', () => {
+    const depot = creerDepot(racine, { tete: TETE_PROPRE });
+    const sha = lancerGit(racine, depot, ['rev-parse', 'HEAD']).trim();
+    // Changement non commité (lien cassé et espace finale) : ni contrôlé ni signalé avec --tete.
+    ecrire(depot, TETE_CASSEE);
+    rendreIndexRafraichissable(depot);
+    const avant = etatIndex(depot);
+
+    const resultat = lancerScript(racine, depot, ['--base', 'base', '--tete', sha]);
+    verifierBilan(resultat, { code: 0, erreurs: 0, avertissements: 0 });
+    assert.deepEqual(resultat.avertissements, []);
+    assert.deepEqual(etatIndex(depot), avant, '.git/index réécrit par le contrôle avec --tete');
+
+    // Témoins : un git status ordinaire réécrirait l'index, et le changement non commité est bien là.
+    assert.ok(verifierTemoinIndex(racine, depot, avant).includes(' M docs/annexe.md'));
+  });
+
+  it('avec --tete, la migration modifiée, le fichier trop long et le jeton de saut sont lus dans --tete, et non dans HEAD', () => {
+    const lourd = { [MIGRATION_INITIALE]: 'CREATE TABLE t (id bigint);\n', 'server/src/gros.ts': lignesNumerotees(801) };
+    const messageLourd = `Sauvegarde intermédiaire\n\n${JETON}`;
+    const erreursLourd = [`ERREUR migration déjà présente sur base modifiée (M) : ${MIGRATION_INITIALE}`];
+    const avertissementsLourd = [
+      'AVERTISSEMENT server/src/gros.ts : 801 lignes (règle permanente 2 : environ 800)',
+      `AVERTISSEMENT le commit de tête porte ${JETON} : ce push ne lancera aucune série, et une tête sans série n'est pas verte`,
+    ];
+
+    // HEAD propre, --tete lourd : tout est relevé.
+    const depotA = creerDepot(racine, { tete: TETE_PROPRE });
+    ajouterBranche(racine, depotA, 'lourde', lourd, messageLourd);
+    const resultatA = lancerScript(racine, depotA, ['--base', 'base', '--tete', 'lourde']);
+    verifierBilan(resultatA, { code: 1, erreurs: 1, avertissements: 2 });
+    assert.deepEqual(resultatA.erreurs, erreursLourd);
+    assert.deepEqual(resultatA.avertissements, avertissementsLourd);
+
+    // HEAD lourd, --tete propre : rien n'est relevé.
+    const depotB = creerDepot(racine, { tete: lourd, message: messageLourd });
+    ajouterBranche(racine, depotB, 'propre', TETE_PROPRE);
+    verifierBilan(lancerScript(racine, depotB), { code: 1, erreurs: 1, avertissements: 2 });
+    verifierBilan(lancerScript(racine, depotB, ['--base', 'base', '--tete', 'propre']), { code: 0, erreurs: 0, avertissements: 0 });
+  });
+
+  it('avec --tete, la base commune se calcule avec --tete : un défaut ajouté sur la base après le départ de HEAD n\'est pas imputé', () => {
+    const depot = creerDepot(racine, { tete: TETE_PROPRE });
+    // La base avance (lien cassé et espace finale, sur la base et non dans la PR), puis la PR part de la base avancée.
+    lancerGit(racine, depot, ['switch', '-q', 'base']);
+    ecrire(depot, TETE_CASSEE);
+    lancerGit(racine, depot, ['commit', '-q', '-am', 'La base avance']);
+    const pr = ajouterBranche(racine, depot, 'pr', { 'server/src/petit.ts': 'export const valeur = 2;\n' });
+    const baseAvancee = lancerGit(racine, depot, ['rev-parse', 'base']).trim();
+
+    const resultat = lancerScript(racine, depot, ['--base', 'base', '--tete', pr]);
+    verifierBilan(resultat, { code: 0, erreurs: 0, avertissements: 0 });
+    assert.ok(resultat.sortie.includes(`base commune ${baseAvancee.slice(0, 7)}, tête ${pr.slice(0, 7)}`), resultat.sortie);
+  });
+
+  it('un --tete inconnu rend le contrôle impossible : code 2, « tête introuvable », sans verdict', () => {
+    const depot = creerDepot(racine, { tete: TETE_PROPRE });
+    const resultat = lancerScript(racine, depot, ['--base', 'base', '--tete', 'tete-inexistante']);
+    assert.equal(resultat.code, 2, resultat.sortie);
+    assert.ok(resultat.sortie.includes('Contrôle avant push impossible : tête introuvable : tete-inexistante'), resultat.sortie);
+    assert.equal(resultat.sortie.includes('Résultat :'), false);
+  });
+
+  it('--tete ou --base sans valeur rendent le contrôle impossible : code 2, sans verdict', () => {
+    const depot = creerDepot(racine, { tete: TETE_PROPRE });
+    const cas = [
+      [['--base', 'base', '--tete'], '--tete attend une référence git'],
+      [['--base'], '--base attend une référence git'],
+      [['--tete', 'HEAD', '--base'], '--base attend une référence git'],
+    ];
+    for (const [args, message] of cas) {
+      const resultat = lancerScript(racine, depot, args);
+      assert.equal(resultat.code, 2, `${args.join(' ')}\n${resultat.sortie}`);
+      assert.ok(resultat.sortie.includes(`Contrôle avant push impossible : ${message}`), `${args.join(' ')}\n${resultat.sortie}`);
+      assert.equal(resultat.sortie.includes('Résultat :'), false, args.join(' '));
+    }
+  });
+});
+
+describe('Contrôle avant push — l\'état de la copie se lit sans réécrire l\'index (second passage, règle 2)', () => {
+  let racine;
+  before(() => {
+    racine = mkdtempSync(join(tmpdir(), 'controle-avant-push-test-'));
+  });
+  after(() => {
+    if (racine) rmSync(racine, { recursive: true, force: true });
+  });
+
+  it('sans --tete, un changement non commité est signalé, et .git/index garde sa date de modification et son contenu', () => {
+    const depot = creerDepot(racine, { tete: TETE_PROPRE });
+    ecrire(depot, { 'server/src/petit.ts': 'export const valeur = 3;\n' });
+    rendreIndexRafraichissable(depot);
+    const avant = etatIndex(depot);
+
+    const resultat = lancerScript(racine, depot);
+    verifierBilan(resultat, { code: 0, erreurs: 0, avertissements: 1 });
+    assert.deepEqual(resultat.avertissements, [AVERTISSEMENT_NON_COMMITE]);
+    assert.deepEqual(etatIndex(depot), avant, '.git/index réécrit par la lecture de l\'état de la copie');
+
+    verifierTemoinIndex(racine, depot, avant);
+  });
+});
+
+describe('Contrôle avant push — lancé depuis un sous-dossier, le contrôle porte sur tout le dépôt (second passage, règle 3)', () => {
+  let racine;
+  before(() => {
+    racine = mkdtempSync(join(tmpdir(), 'controle-avant-push-test-'));
+  });
+  after(() => {
+    if (racine) rmSync(racine, { recursive: true, force: true });
+  });
+
+  // Le lien juste vers docs/guide.md prouve aussi que les chemins partent du fichier, et non du dossier courant.
+  for (const sousDossier of ['sous/dossier', 'docs']) {
+    it(`depuis « ${sousDossier} », un lien cassé ajouté à la racine est relevé : code 1, et non « 0 lien contrôlé »`, () => {
+      const depot = creerDepot(racine, {
+        tete: { 'README.md': `${BASE['README.md']}Voir [le guide](docs/guide.md) et [l'absent](absent.md).\n` },
+      });
+      const cwd = join(depot, ...sousDossier.split('/'));
+      mkdirSync(cwd, { recursive: true });
+
+      const resultat = lancerScript(racine, cwd);
+      verifierBilan(resultat, { code: 1, erreurs: 1, avertissements: 0 });
+      assert.deepEqual(resultat.erreurs, ['ERREUR README.md:5 : fichier absent (absent.md)']);
+      assert.ok(resultat.sortie.includes('2 lien(s) interne(s) ajouté(s) contrôlé(s)'), resultat.sortie);
+    });
+  }
+});
+
+describe('Contrôle avant push — choix de la base par choisirBase() (second passage, règle 4)', () => {
+  let racine;
+  let depot;
+  let shaBase;
+  let shaMain;
+  let retablir;
+  const ORIGIN_MAIN = 'refs/remotes/origin/main';
+  const GITHUB_MAIN = 'refs/remotes/github/main';
+  before(() => {
+    racine = mkdtempSync(join(tmpdir(), 'controle-avant-push-test-'));
+    depot = creerDepot(racine, { tete: TETE_PROPRE });
+    shaBase = lancerGit(racine, depot, ['rev-parse', 'base']).trim();
+    shaMain = lancerGit(racine, depot, ['rev-parse', 'main']).trim();
+    retablir = neutraliserGitDuProcessus(racine);
+  });
+  after(() => {
+    if (retablir) retablir();
+    if (racine) rmSync(racine, { recursive: true, force: true });
+  });
+
+  // Chaque test pose l'état des deux refs distantes (SHA, ou null pour l'absence) : l'échec d'un test ne fausse pas le
+  // suivant.
+  const fixerRefs = ({ origin, github }) => {
+    for (const [ref, sha] of [[ORIGIN_MAIN, origin], [GITHUB_MAIN, github]]) {
+      lancerGit(racine, depot, sha === null ? ['update-ref', '-d', ref] : ['update-ref', ref, sha]);
+    }
+  };
+  const choisir = (demandee) => dansLeDepot(depot, () => choisirBase(demandee));
+  const divergentes = (retenue, sha) =>
+    `bases habituelles divergentes (${retenue} ${sha.slice(0, 7)}, main ${shaMain.slice(0, 7)}) : ${retenue} retenue ; passer --base pour choisir`;
+
+  it('une base demandée qui existe est retenue sans avertissement, même quand origin/main et main divergent', () => {
+    fixerRefs({ origin: shaBase, github: null });
+    assert.deepEqual(choisir('base'), { base: 'base', avertissement: null });
+    assert.deepEqual(choisir('main'), { base: 'main', avertissement: null });
+  });
+
+  it('une base demandée absente lève « base introuvable », sans se rabattre sur origin/main ni main', () => {
+    fixerRefs({ origin: shaBase, github: null });
+    assert.throws(() => choisir('base-inexistante'), { message: 'base introuvable : base-inexistante' });
+  });
+
+  it('sans base demandée, origin/main et main différentes : origin/main retenue, avec un avertissement qui nomme les deux', () => {
+    fixerRefs({ origin: shaBase, github: null });
+    assert.deepEqual(choisir(null), { base: 'origin/main', avertissement: divergentes('origin/main', shaBase) });
+  });
+
+  it('sans base demandée, origin/main et main égales : origin/main retenue, sans avertissement', () => {
+    fixerRefs({ origin: shaMain, github: null });
+    assert.deepEqual(choisir(null), { base: 'origin/main', avertissement: null });
+  });
+
+  it('sans origin/main, github/main est retenue avant main ; sans l\'une ni l\'autre, main', () => {
+    fixerRefs({ origin: null, github: shaBase });
+    assert.deepEqual(choisir(null), { base: 'github/main', avertissement: divergentes('github/main', shaBase) });
+    fixerRefs({ origin: null, github: null });
+    assert.deepEqual(choisir(null), { base: 'main', avertissement: null });
+  });
+
+  it('sans base demandée ni aucune base habituelle, choisirBase() lève « base introuvable » en les nommant', () => {
+    fixerRefs({ origin: null, github: null });
+    lancerGit(racine, depot, ['branch', '-m', 'main', 'travail']);
+    try {
+      assert.throws(() => choisir(null), { message: 'base introuvable : origin/main, github/main, main' });
+    } finally {
+      lancerGit(racine, depot, ['branch', '-m', 'travail', 'main']);
+    }
+  });
+
+  it('lancé sans --base, le script rend l\'avertissement des bases divergentes, sans bloquer : code 0', () => {
+    fixerRefs({ origin: shaBase, github: null });
+    const resultat = lancerScript(racine, depot, []);
+    verifierBilan(resultat, { code: 0, erreurs: 0, avertissements: 1 });
+    assert.deepEqual(resultat.avertissements, [`AVERTISSEMENT ${divergentes('origin/main', shaBase)}`]);
+    assert.ok(resultat.sortie.includes('base origin/main, base commune'), resultat.sortie);
+  });
+});
+
+// Fausse lecture de l'API GitHub : la PR #42 au corps donné ; une issue de `erreursParIssue` lève l'erreur donnée, les
+// autres sont ouvertes.
+function ghQuiLeve(corps, erreursParIssue) {
+  const appels = [];
+  const gh = (chemin) => {
+    appels.push(chemin);
+    if (chemin === `repos/{owner}/{repo}/pulls/${PR}`) return { number: Number(PR), title: 'Lot de test', body: corps };
+    const numero = /^repos\/\{owner\}\/\{repo\}\/issues\/(\d+)$/.exec(chemin)?.[1];
+    if (numero === undefined) throw new Error(`lecture inattendue : ${chemin}`);
+    if (Object.hasOwn(erreursParIssue, numero)) throw erreursParIssue[numero];
+    return ISSUE_OUVERTE(Number(numero));
+  };
+  return { gh, appels };
+}
+
+// Erreur levée comme par execFileSync('gh', …) : message « Command failed: <commande> » suivi de la sortie d'erreur.
+function erreurCommandeGh(chemin, sortieErreur) {
+  return Object.assign(new Error(`Command failed: gh api ${chemin}\n${sortieErreur}`), { status: 1, stderr: sortieErreur });
+}
+
+describe('Contrôle avant push — erreur de lecture d\'une issue fermée par la PR (second passage, règle 5)', () => {
+  let racine;
+  let depot;
+  let retablir;
+  before(() => {
+    racine = mkdtempSync(join(tmpdir(), 'controle-avant-push-test-'));
+    depot = creerDepot(racine, { tete: TETE_PROPRE });
+    retablir = neutraliserGitDuProcessus(racine);
+  });
+  after(() => {
+    if (retablir) retablir();
+    if (racine) rmSync(racine, { recursive: true, force: true });
+  });
+
+  const controlerAvec = (gh) => dansLeDepot(depot, () => controler({ base: 'base', pr: PR, gh }));
+  const introuvable = (numero) => `#${numero}, fermée par « Closes » dans le corps de la PR, est introuvable`;
+  const illisible = (numero, cause) => `#${numero}, fermée par « Closes » dans le corps de la PR : lecture impossible (${cause})`;
+
+  it('une lecture qui lève « HTTP 404 » ou « Not Found » rend l\'issue introuvable : une erreur par issue', () => {
+    const { gh, appels } = ghQuiLeve(`Closes #3\nCloses #4\nCloses #6\n\n${CORPS_CONFORME}`, {
+      3: new Error('gh: HTTP 404 (repos/{owner}/{repo}/issues/3)'),
+      4: new Error('gh: Not Found'),
+      6: erreurCommandeGh('repos/{owner}/{repo}/issues/6', 'gh: Not Found (HTTP 404)\n'),
+    });
+    const resultat = controlerAvec(gh);
+    assert.deepEqual(resultat.erreurs, [introuvable(3), introuvable(4), introuvable(6)]);
+    assert.deepEqual(resultat.avertissements, []);
+    assert.equal(appels.length, 4, appels.join('\n'));
+  });
+
+  it('une autre erreur (HTTP 403, limite de requêtes) donne « lecture impossible » avec la première ligne du message : une erreur', () => {
+    const { gh, appels } = ghQuiLeve(`Closes #5\nCloses #8\n\n${CORPS_CONFORME}`, {
+      5: new Error('gh: HTTP 403 rate limit exceeded\nRéessayer dans 60 minutes.'),
+    });
+    const resultat = controlerAvec(gh);
+    assert.deepEqual(resultat.erreurs, [illisible(5, 'gh: HTTP 403 rate limit exceeded')]);
+    assert.deepEqual(resultat.avertissements, []);
+    // L'issue suivante est quand même lue : toutes les erreurs en un seul passage.
+    assert.deepEqual(appels, [`repos/{owner}/{repo}/pulls/${PR}`, 'repos/{owner}/{repo}/issues/5', 'repos/{owner}/{repo}/issues/8']);
+  });
+
+  it('une erreur HTTP 403 sur l\'issue #404 donne « lecture impossible » : le seul nombre 404 ne vaut pas « HTTP 404 »', () => {
+    const { gh } = ghQuiLeve(`Closes #404\n\n${CORPS_CONFORME}`, {
+      404: new Error('gh: HTTP 403 rate limit exceeded (repos/{owner}/{repo}/issues/404)'),
+    });
+    const resultat = controlerAvec(gh);
+    assert.deepEqual(resultat.erreurs, [illisible(404, 'gh: HTTP 403 rate limit exceeded (repos/{owner}/{repo}/issues/404)')]);
+    assert.deepEqual(resultat.avertissements, []);
   });
 });
