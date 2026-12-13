@@ -6,8 +6,8 @@
 // facture qui mêle, à 0 %, des lignes avec et sans cas est refusée à la création (400) et à l'émission (409) : la mention
 // s'imprime une fois sous « TVA 0 % sur … » quand toutes les lignes à 0 % portent le cas ; sous chaque ligne qui la porte, et
 // rien sous « TVA 0 % sur … », pour une pièce mêlée émise avant le correctif (règle 4 : sans portée faute de données réelles),
-// éprouvé sans base par placementMentionTvaZero et par le rendu direct (cadrage du correctif, § 5). Option appliquée faute de
-// réponse (consigne de Claude Code) : Q3 B (l'unité n'est pas imprimée, Q12 A), jusqu'à son lot (Q3 A répondue le 13-12-2026).
+// éprouvé sans base par placementMentionTvaZero et par le rendu direct (cadrage du correctif, § 5). Q3 B (l'unité n'est pas
+// imprimée, Q12 A) reste appliquée jusqu'au lot de Q3 A (réponse de Nelson du 13-12-2026, lot prévu).
 //
 // Le texte du PDF émis est lu par l'API (GET /api/factures/:id/document.pdf) ; celui d'un brouillon, que l'API refuse
 // (refusDocumentFacture, 409), par la fonction de rendu compilée, appelée directement (N13 du contrôle). Les textes sont

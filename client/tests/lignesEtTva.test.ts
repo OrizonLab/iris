@@ -10,8 +10,8 @@ import {
 
 // Lot FE-2b-2, écrans de l'unité et du cas de TVA à 0 % des lignes de facture (cadrage FE-2b-2 v2, § 2.2 à 2.4, § 8.1 ;
 // contrat commun du lot, § 1, « lignesEtTva.ts »). Rien ici ne touche un montant : ces fonctions ne lisent que l'unité, le
-// cas et ses copies (cadrage FE-2b, § 6). Option appliquée sans réponse de Nelson : FE-2b Q1 A, au plus un cas par facture
-// (choix par défaut, à confirmer). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ; correctif FE-2b Q2 A (cadrage
+// cas et ses copies (cadrage FE-2b, § 6). FE-2b Q1 : réponse A de Nelson du 13-12-2026, au plus un cas par facture (déjà
+// appliquée). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ; correctif FE-2b Q2 A (cadrage
 // v2 du 13-12-2026, § 2.2 et § 5) : le serveur refuse l'émission d'une facture dont les lignes à 0 % mêlent lignes avec et
 // sans cas, et le panneau d'un brouillon mêlé le signale (MQ-2, choix d'affichage par défaut, à confirmer) ; une pièce mêlée
 // déjà émise ne peut l'avoir été qu'avant le correctif (sans portée faute de données réelles, règle 4).

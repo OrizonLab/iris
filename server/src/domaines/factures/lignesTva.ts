@@ -50,11 +50,11 @@ export function uniteEtCasSaisis(ligne: { unite?: unknown; casTvaZeroId?: unknow
 // bord, vide → nulle. Le devis la borne déjà à 40 caractères (devis/metier.ts).
 export const uniteReprise = (unite: string | null | undefined) => unite?.trim() || null;
 
-// FE-2b Q4, option B appliquée sans réponse (M-5) : l'unité d'une ligne d'échéance d'un contrat récurrent est nulle à la
-// création et se saisit sur le brouillon (la ligne vaut 1 × le montant de la période ; quantité et unité du contrat restent
-// dans sa désignation et dans le registre des échéances). Une réponse A se code ici : la ligne porterait le texte fixe
-// « période » (cadrage FE-2b v3, § 12.1) ; jamais l'unité du contrat avec une quantité de 1 (avis du 13-12-2026 sur le
-// cadrage, § 3.3).
+// FE-2b Q4 : option B (M-5), appliquée jusqu'au lot de Q4 A (réponse de Nelson du 13-12-2026, lot prévu) : l'unité d'une
+// ligne d'échéance d'un contrat récurrent est nulle à la création et se saisit sur le brouillon (la ligne vaut 1 × le
+// montant de la période ; quantité et unité du contrat restent dans sa désignation et dans le registre des échéances). La
+// réponse A se codera ici : la ligne portera le texte fixe « période » (cadrage FE-2b v3, § 12.1) ; jamais l'unité du
+// contrat avec une quantité de 1 (avis du 13-12-2026 sur le cadrage, § 3.3).
 export function uniteLigneEcheance(_ligneContrat: { unite: string | null }): string | null {
   return null;
 }
@@ -167,8 +167,8 @@ export function detailModificationLigne(ordre: number, avant: { unite: string | 
 }
 
 // --- Impression (NC-1 ; QC2 A) ---
-// FE-2b Q3, option B appliquée sans réponse : l'unité n'est pas imprimée (Q12 A). Si Nelson répond A, cette fonction ajoute
-// l'unité à la quantité.
+// FE-2b Q3 : option B, appliquée jusqu'au lot de Q3 A (réponse de Nelson du 13-12-2026, lot « PDF des factures et des
+// avoirs », prévu) : l'unité n'est pas imprimée (Q12 A). Ce lot fera ajouter ici l'unité à la quantité.
 export function quantiteImprimee(ligne: { quantite: unknown; unite?: string | null }): string {
   return String(ligne.quantite);
 }

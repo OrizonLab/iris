@@ -6,8 +6,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Lot FE-2b-2, écrans de l'unité et du cas de TVA à 0 % des lignes de facture (cadrage FE-2b-2 v2, § 2 et § 8.2, scénarios 1
 // à 8 ; contrat commun du lot, § 2 ; décisions D1 à D14 du cadrage). Le serveur est celui de FE-2b-1 (#859) ; les écrans
-// affichent ses refus tels quels. Options appliquées sans réponse de Nelson, éprouvées telles quelles et non attribuées à lui :
-// FE-2b Q1 A (au plus un cas par facture), Q3 B (unité non imprimée), Q4 B (unité d'une ligne d'échéance vide à la création) ;
+// affichent ses refus tels quels. Réponses de Nelson du 13-12-2026 : FE-2b Q1 A (au plus un cas par facture ; déjà appliquée) ;
+// Q3 A et Q4 A, lots prévus, jusqu'auxquels restent appliquées Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance
+// vide à la création) ;
 // choix par défaut du cadrage, à confirmer : MB-1 à MB-10 (dont MB-3, « code d’unité », MB-6, panneau sur toute pièce, MB-8,
 // phrase de l'avoir, MB-9, champs de TVA des seules lignes à 0 %). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ;
 // correctif FE-2b Q2 A (cadrage v2 du 13-12-2026) : le mélange, à 0 %, de lignes avec et sans cas est refusé à la création et

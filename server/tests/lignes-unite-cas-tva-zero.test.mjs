@@ -6,11 +6,12 @@
 //
 // Décisions appliquées : Q1 A (données saisies et copiées dès FE-2, aucun refus d'un manque avant FE-2d), Q5 A, Q6 A
 // (« Chaque ligne à 0 % choisit un cas »), Q7 B (un total par taux ; « refuser deux catégories au même taux sur une même
-// facture »), Q8 A (aucun montant ne change), réponses de Nelson du 06-12-2026, lecture retenue, à confirmer. Options
-// appliquées faute de réponse (consigne de Claude Code) : FE-2b Q1 A (au plus un cas de 0 % par facture : refus à la création
-// 400, au PATCH 409, à l'émission 409), Q4 B (unité d'une ligne d'échéance vide à la création), M-13 (le refus d'un second cas
-// agit toujours ; « Oui » de Nelson du 13-12-2026). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A » ; lecture
-// consignée : « Une facture qui mêle, à 0 %, des lignes avec un cas et des lignes sans cas est refusée tout de suite. On
+// facture »), Q8 A (aucun montant ne change), réponses de Nelson du 06-12-2026, lecture retenue, à confirmer. Réponses de
+// Nelson du 13-12-2026 : FE-2b Q1 A (au plus un cas de 0 % par facture : refus à la création 400, au PATCH 409, à l'émission
+// 409 ; déjà appliquée) ; Q4 A, lot prévu, jusqu'auquel Q4 B (unité d'une ligne d'échéance vide à la création) reste
+// appliquée ; M-13, « Oui » (le refus d'un second cas agit toujours). FE-2b Q2 : réponse A de Nelson du 13-12-2026
+// (« Q2:A » ; lecture consignée : « Une facture qui mêle, à 0 %, des lignes avec un cas et des lignes sans cas est refusée
+// tout de suite. On
 // n'attend pas FE-2d. ») ; correctif FE-2b Q2 A (cadrage v2 du 13-12-2026) : refus à la création d'un brouillon saisi (400) et
 // à l'émission (409, aucun numéro consommé), aucun au PATCH d'une ligne (MQ-3), message MQ-1 (choix par défaut, à confirmer),
 // sans réglage (MQ-4) ; ses tests sont en fin de fichier, et les tests de FE-2b-1 qui créaient ou émettaient une pièce mêlée
@@ -198,7 +199,7 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const l of lignes) assert.deepEqual([l.casTvaZeroId, o.copies(l)], [null, COPIES_NULLES], l.designation);
     });
 
-    // § 2.2 et FE-2b Q4, option B appliquée sans réponse (M-5) : la ligne d'une facture d'échéance naît sans unité, même quand la
+    // § 2.2 et FE-2b Q4, option B (M-5), appliquée jusqu'au lot de Q4 A (réponse de Nelson du 13-12-2026) : la ligne d'une facture d'échéance naît sans unité, même quand la
     // ligne du contrat en porte une ; l'unité du contrat reste dans le registre des échéances (EcheanceFacturee.unite) et dans la
     // désignation quand la quantité diffère de 1. Écarte l'option A (« période ») et une copie de l'unité du contrat.
     test('facture d’échéance : la ligne naît sans unité ni cas, même si la ligne du contrat a une unité ; le registre garde l’unité du contrat (C6, FE-2b Q4 B)', async () => {

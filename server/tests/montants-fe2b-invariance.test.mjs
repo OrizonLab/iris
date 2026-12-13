@@ -4,7 +4,7 @@
 //
 // Décisions appliquées : Q7 B (un total par taux) et Q8 A (« non dans FE-2, qui ne change aucun montant »), réponses de
 // Nelson du 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026, § 1 : « aucun montant ne
-// change, et aucun montant n'est faux ». Option appliquée faute de réponse (consigne de Claude Code) : FE-2b Q1 A (X3
+// change, et aucun montant n'est faux ». FE-2b Q1 : réponse A de Nelson du 13-12-2026, déjà appliquée (X3
 // refusé). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ; depuis le correctif FE-2b Q2 A (cadrage v2 du
 // 13-12-2026, § 5), L4 « avec » (lignes à 0 % avec et sans cas) est refusé à la création (400, message exact) ; L4 garde son
 // témoin exact et sa série « sans », et le critère 3 du correctif (L4 mêlé par le PATCH, émission refusée, puis corrigé et
