@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Ban, Download, FilePlus2, HandCoins, Mail, Receipt, Send } from 'lucide-react';
 import { BoutonIdentiteEmission } from './IdentiteEmission';
+import { BoutonLignesEtTva } from './LignesEtTva';
 import { libelleOrigineFacture, libelleStatutPiece } from '../lib/libellesFacture';
 import { situationReglement } from '../lib/reglements';
 import { fmtEuroCentime } from '../lib/formats';
@@ -13,7 +14,7 @@ const factureANulle = (facture: Facture) => facture.type === 'FACTURE' && Number
 // Facture d'échéance : un avoir partiel ne libère pas l'échéance, qui reste facturée (N7 de #822, RC-7 ; choix C11).
 const suiteEcheance = (facture: Facture) => (facture.origine === 'CONTRAT_RECURRENT' ? ' ; l’échéance reste facturée' : '');
 
-export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTrace, emissionImpossible, derniereDateEmission, emettre, factureMentionsId, setFactureMentionsId, chargement, ouvrirAvoirPartiel, administration, annuler, telechargerDocument, factureReglements, setFactureReglements, libellePiece, ouvrirEnvoi, factureIdentite, setFactureIdentite, erreurListe }: {
+export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTrace, emissionImpossible, derniereDateEmission, emettre, factureMentionsId, setFactureMentionsId, chargement, ouvrirAvoirPartiel, administration, annuler, telechargerDocument, factureReglements, setFactureReglements, libellePiece, ouvrirEnvoi, factureIdentite, setFactureIdentite, factureLignesId, setFactureLignesId, erreurListe }: {
   factures: Facture[];
   factureTraceId: string | null;
   fermerTrace: () => void;
@@ -34,6 +35,9 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
   ouvrirEnvoi: (facture: Facture) => void;
   factureIdentite: Facture | null;
   setFactureIdentite: React.Dispatch<React.SetStateAction<Facture | null>>;
+  // Panneau « Lignes et TVA » (lot FE-2b-2) : toute pièce, brouillon ou non (MB-6).
+  factureLignesId: string | null;
+  setFactureLignesId: React.Dispatch<React.SetStateAction<string | null>>;
   erreurListe: string;
 }) {
   return (
@@ -73,6 +77,7 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                   {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" onClick={() => void telechargerDocument(facture)}><Download size={16} /> PDF</button>}
                   {facture.type === 'FACTURE' && facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-expanded={factureReglements?.id === facture.id} aria-controls="reglements-facture" onClick={() => setFactureReglements(factureReglements?.id === facture.id ? null : facture)}><Receipt size={16} /> Règlements</button>}
                   {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-label={`Envoyer ${libellePiece(facture)}`} onClick={() => ouvrirEnvoi(facture)}><Mail size={16} /> Envoyer</button>}
+                  <BoutonLignesEtTva libellePiece={libellePiece(facture)} ouvert={factureLignesId === facture.id} onBasculer={() => setFactureLignesId(factureLignesId === facture.id ? null : facture.id)} />
                   <BoutonIdentiteEmission piece={facture} ouvert={factureIdentite?.id === facture.id} onBasculer={() => setFactureIdentite(factureIdentite?.id === facture.id ? null : facture)} />
                 </div></td>
               </tr>

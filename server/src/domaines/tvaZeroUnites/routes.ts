@@ -40,7 +40,9 @@ function repondreRefus(res: Response, error: unknown, doublon: string): boolean 
 }
 
 const DOUBLON_CAS = 'Un cas de TVA à 0 % porte déjà ce libellé.';
-const DOUBLON_UNITE = 'Une correspondance existe déjà pour cette unité.';
+// Un seul nom pour l'objet dans les écrans, les messages et le journal : « code d’unité » (lot FE-2b-2 ; #862, N3 ; choix
+// MB-3 par défaut, à confirmer). Les noms techniques (CorrespondanceUnite, /api/correspondances-unites) restent.
+const DOUBLON_UNITE = 'Un code d’unité existe déjà pour cette unité.';
 const CHAMPS_JOURNAL_CAS = [...CHAMPS_CAS, 'actif'] as const;
 // État d'un réglage au journal : les champs nommés, nuls compris (création : avant nul, après complet ; suppression : avant
 // seul), comme les mains d'œuvre du catalogue.
@@ -111,10 +113,17 @@ export function enregistrerRoutesTvaZeroUnites(app: Express): void {
         const apres = { ...contenu(donnees), actif };
         const changements = changementsJournal(contenu(avant), apres, CHAMPS_JOURNAL_CAS);
         if (!changements) refuser(409, 'Le cas est inchangé.');
-        if (avant.actif && !actif) {
+        const desactivation = avant.actif && !actif;
+        // MB-1 (lot FE-2b-2 ; #861, N-12 ; choix par défaut, à confirmer), règle d'intégrité (règle permanente 1) : un brouillon
+        // qui porte le cas a été saisi pour sa nature fiscale ; la catégorie et le code VATEX ne changent donc pas tant qu'il
+        // le porte, comme la désactivation (M-3). Le libellé, le texte du motif et la mention, qui corrigent une rédaction,
+        // restent modifiables. Comparaison sur les valeurs relues (lireContenuCas), et non sur la présence des clés.
+        const natureChangee = donnees.tvaCategorie !== avant.tvaCategorie || donnees.tvaMotifCode !== avant.tvaMotifCode;
+        if (desactivation || natureChangee) {
           const porte = await tx.$queryRaw<unknown[]>(Prisma.sql`SELECT 1 FROM "FactureLigne" l
             JOIN "Facture" f ON f."id" = l."factureId" WHERE l."casTvaZeroId" = ${avant.id} AND f."statut" = 'BROUILLON' LIMIT 1`);
-          if (porte.length) refuser(409, 'Ce cas est choisi sur un brouillon de facture : retirez-le du brouillon avant de le désactiver.');
+          if (porte.length && desactivation) refuser(409, 'Ce cas est choisi sur un brouillon de facture : retirez-le du brouillon avant de le désactiver.');
+          if (porte.length) refuser(409, 'Ce cas est choisi sur un brouillon de facture : retirez-le du brouillon avant de changer sa catégorie ou son code VATEX.');
         }
         const cas = await tx.casTvaZero.update({ where: { id: avant.id }, data: { ...(donnees === avant ? {} : donnees), actif } });
         const action = avant.actif === actif ? 'MODIFICATION' : actif ? 'REACTIVATION' : 'DESACTIVATION';
@@ -140,7 +149,7 @@ export function enregistrerRoutesTvaZeroUnites(app: Express): void {
   app.post('/api/correspondances-unites', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
     try {
       const corps = corpsObjet(req.body);
-      exigerCles(corps, CHAMPS_CORRESPONDANCE, 'Une correspondance se crée par son unité et son code d’unité.');
+      exigerCles(corps, CHAMPS_CORRESPONDANCE, 'Un code d’unité se crée par son unité et son code (liste UN/ECE).');
       const donnees = lireCorrespondance(corps);
       const creee = await transactionVerifiee(async (tx) => {
         await verrouillerParametrageComptable(tx);

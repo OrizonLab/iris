@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { sectionsMenu } from '../src/lib/menu.ts';
 import {
   estEncadrementSav, estEncadrementSuivi, estExcluDesOperations, gereLesChantiersEnCours, gereLesClients, gereLesContrats, gereLesFactures, isAdminRole, isSuperAdminRole,
@@ -26,7 +29,8 @@ const liens = (role: string, planningActif = true, permissions: string[] = []) =
 // des achats et des heures (peutVoirTravaux, ROLES_TRAVAUX), sans les statistiques Travaux ; enfin, avec la PR AT-3 (décisions
 // du 24-10-2026, points 27, 30 et 36), l'entrée « Factures » seule de la section Facturation (gereLesFactures, ROLES_FACTURES).
 // Lot (k), sous-lot K-1a-3 (cadrage, « Navigation » ; réponse « 10.A » de Nelson du 28-11-2026) : « Contrats récurrents », pour
-// l'administration et l'assistante technique (gereLesContratsRecurrents, ROLES_CONTRATS_RECURRENTS).
+// l'administration et l'assistante technique (gereLesContratsRecurrents, ROLES_CONTRATS_RECURRENTS). Sous-lot FE-2b-2 (cadrage
+// FE-2b-2 v2 du 13-12-2026, § 2.1, § 4 et D1) : « TVA à 0 % et unités », pour l'administration seule, comme le plan comptable.
 function attendu(role: string, planningActif: boolean, permissions: string[]) {
   const admin = role === 'ADMIN' || role === 'SUPERADMIN' || role === 'DIRECTEUR';
   const commercial = role === 'COMMERCIAL';
@@ -39,7 +43,7 @@ function attendu(role: string, planningActif: boolean, permissions: string[]) {
     ['/devis', role === 'SUPERADMIN' || permissions.includes('devis:read')],
     ['/interventions', travaux || role === 'TECHNICIEN' || role === 'ASSISTANTE_TECHNIQUE'],
     ['/contrats-maintenance', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/contrats-recurrents', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/prete-a-facturer', admin], ['/factures', admin || role === 'ASSISTANTE_TECHNIQUE'], ['/reglements', admin], ['/mentions-legales', admin],
-    ['/comptabilite', admin], ['/clients', admin || role === 'TECHNICIEN' || role === 'CONDUCTEUR_TRAVAUX' || role === 'ASSISTANTE_TECHNIQUE'], ['/catalogue', admin],
+    ['/comptabilite', admin], ['/tva-zero-et-unites', admin], ['/clients', admin || role === 'TECHNICIEN' || role === 'CONDUCTEUR_TRAVAUX' || role === 'ASSISTANTE_TECHNIQUE'], ['/catalogue', admin],
     ['/achats', travaux || role === 'ASSISTANTE_TECHNIQUE'], ['/heures', travaux || role === 'ASSISTANTE_TECHNIQUE'], ['/statistiques', travaux],
     ['/planning', !exclu && !sansPlanning && planningActif], ['/resultat-commercial', commercial],
     // Administration : plus pour le technicien, qui ne modifie plus les référentiels (lot pilote 3),
@@ -255,7 +259,7 @@ test('assistante technique : menu exact (Liste des chantiers, Devis, Planning, J
   ]);
   const visibles = liens('ASSISTANTE_TECHNIQUE', true, permissions);
   for (const to of ['/devis', '/contrats-maintenance', '/contrats-recurrents', '/interventions', '/planning', '/chantiers', '/clients', '/admin', '/achats', '/heures', '/factures']) assert.equal(visibles.includes(to), true, to);
-  for (const to of ['/prete-a-facturer', '/reglements', '/mentions-legales', '/comptabilite',
+  for (const to of ['/prete-a-facturer', '/reglements', '/mentions-legales', '/comptabilite', '/tva-zero-et-unites',
     '/statistiques', '/resultat-commercial', '/performances', '/commerciaux', '/catalogue', '/societe', '/administration/api']) {
     assert.equal(visibles.includes(to), false, to);
   }
@@ -366,14 +370,15 @@ test('factures (gereLesFactures, ROLES_FACTURES) : l’administration et l’ass
       for (const planningActif of [true, false]) {
         const vus = liens(valeur, planningActif, permissions);
         assert.equal(vus.includes('/factures'), attendu, `menu des factures, ${valeur} ${permissions.join(',')} planning=${planningActif}`);
-        for (const to of ['/prete-a-facturer', '/reglements', '/mentions-legales', '/comptabilite']) assert.equal(vus.includes(to), ADMINISTRATION.includes(valeur), `${to}, ${valeur}`);
+        for (const to of ['/prete-a-facturer', '/reglements', '/mentions-legales', '/comptabilite', '/tva-zero-et-unites']) assert.equal(vus.includes(to), ADMINISTRATION.includes(valeur), `${to}, ${valeur}`);
       }
     }
   }
-  // Section Facturation de l'assistante technique : « Factures » seule ; de l'administration : les cinq entrées.
+  // Section Facturation de l'assistante technique : « Factures » seule ; de l'administration : les six entrées, « TVA à 0 % et
+  // unités » après « Plan comptable » depuis le sous-lot FE-2b-2 (cadrage FE-2b-2 v2, § 2.1 et § 8.3).
   const section = (role: string) => sectionsMenu({ role, permissions: [] }, true).find((s) => s.titre === 'Facturation')?.entrees.map((e) => e.libelle);
   assert.deepEqual(section('ASSISTANTE_TECHNIQUE'), ['Factures']);
-  for (const role of ADMINISTRATION) assert.deepEqual(section(role), ['Prêt à facturer', 'Factures', 'Règlements', 'Mentions & CGV', 'Plan comptable'], role);
+  for (const role of ADMINISTRATION) assert.deepEqual(section(role), ['Prêt à facturer', 'Factures', 'Règlements', 'Mentions & CGV', 'Plan comptable', 'TVA à 0 % et unités'], role);
   for (const role of ['CONDUCTEUR_TRAVAUX', 'COMPTABLE', 'ASSISTANTE_COMMERCIALE', 'TECHNICIEN']) assert.equal(section(role), undefined, `${role} : aucune section Facturation`);
   // Lectures écartées, nommées : isAdminRole (sans l'assistante technique), l'encadrement SAV (avec le conducteur) et la case
   // « Finance » (accesFinance, sans effet ici : N8 du contrôle de cohérence).
@@ -489,4 +494,41 @@ test('bouton « Modifier » de la fiche d’un chantier (peutModifierChantier) :
   // l'assistante technique.
   const ancienne = (role: string, statut: string, titulaire: string) => statut !== 'ANNULE' && (isAdminRole(role) || (role === 'CONDUCTEUR_TRAVAUX' && titulaire === MOI && statut === 'EN_COURS'));
   assert.notEqual(peutModifierChantier('ASSISTANTE_TECHNIQUE', MOI, { statut: 'EN_COURS', responsable: { id: AUTRE } }), ancienne('ASSISTANTE_TECHNIQUE', 'EN_COURS', AUTRE));
+});
+
+// Sous-lot FE-2b-2 (cadrage FE-2b-2 v2 du 13-12-2026, § 2.1 « Accès », § 4 et critère D1 ; mutant du § 8.4 : « Entrée de menu
+// visible hors administration ») : l'entrée « TVA à 0 % et unités » du menu « Facturation », juste après « Plan comptable »,
+// pour l'administration seule (super administrateur, administrateur, directeur), quels que soient les permissions, le
+// planning et la case « Finance » ; la route /tva-zero-et-unites de App.tsx est sous la même liste que /comptabilite
+// (ROLES_ADMIN), d'où un accès direct ramené à l'accueil hors administration (le parcours dans le navigateur est
+// e2e/lignes-tva-zero.spec.ts, scénario 5). Attendus écrits ici à part, type par type. Lectures écartées : l'entrée ouverte à
+// l'assistante technique comme « Factures » (gereLesFactures) ; une route sous ROLES_FACTURES.
+test('« TVA à 0 % et unités » (D1) : entrée de la Facturation juste après « Plan comptable », pour l’administration seule, type par type ; route /tva-zero-et-unites sous la liste de /comptabilite', () => {
+  const ADMINISTRATION = ['SUPERADMIN', 'ADMIN', 'DIRECTEUR'];
+  assert.deepEqual([...TYPES_ADMINISTRATION].sort(), [...ADMINISTRATION].sort());
+  assert.equal(TYPES_COMPTE.length, 11);
+  for (const { valeur } of TYPES_COMPTE) {
+    for (const permissions of [[], ['devis:read', 'devis:write'], ['clients:read', 'chantiers:read', 'chantiers:write', 'devis:read', 'devis:write']]) {
+      for (const planningActif of [true, false]) {
+        for (const accesFinance of [false, true]) {
+          const vue = sectionsMenu({ role: valeur, permissions, accesFinance }, planningActif).flatMap((s) => s.entrees).filter((e) => e.to === '/tva-zero-et-unites');
+          assert.equal(vue.length, ADMINISTRATION.includes(valeur) ? 1 : 0, `${valeur} ${permissions.join(',')} planning=${planningActif} finance=${accesFinance}`);
+        }
+      }
+    }
+  }
+  for (const role of ADMINISTRATION) {
+    const facturation = sectionsMenu({ role, permissions: [] }, true).find((s) => s.titre === 'Facturation')!;
+    const rang = facturation.entrees.findIndex((e) => e.to === '/tva-zero-et-unites');
+    assert.equal(facturation.entrees[rang].libelle, 'TVA à 0 % et unités', role);
+    assert.equal(facturation.entrees[rang - 1].to, '/comptabilite', `${role} : juste après « Plan comptable »`);
+    assert.equal(rang, facturation.entrees.length - 1, `${role} : dernière entrée de la Facturation`);
+  }
+  assert.equal(gereLesFactures('ASSISTANTE_TECHNIQUE'), true, 'témoin : l’assistante technique gère les factures, sans cette entrée');
+  // Route : même liste que /comptabilite (ROLES_ADMIN, soit TYPES_ADMINISTRATION).
+  const app = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'App.tsx'), 'utf8');
+  const garde = (chemin: string) => app.match(new RegExp(`<Route path="${chemin}" element=\\{\\s*<PrivateRoute requiredRoles=\\{(\\w+)\\}`))?.[1];
+  assert.equal(garde('/comptabilite'), 'ROLES_ADMIN');
+  assert.equal(garde('/tva-zero-et-unites'), 'ROLES_ADMIN', 'route sous ROLES_ADMIN, comme /comptabilite');
+  assert.match(app, /const ROLES_ADMIN = \[\.\.\.TYPES_ADMINISTRATION\];/);
 });

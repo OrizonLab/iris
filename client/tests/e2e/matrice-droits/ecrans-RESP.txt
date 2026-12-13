@@ -46,3 +46,4 @@ RESP | route /reglements | — | défaut | hors menu ; redirigée vers /
 RESP | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 RESP | route /societe | — | défaut | hors menu ; redirigée vers /
 RESP | route /statistiques | — | défaut | menu « Pilotage › Statistiques » ; accessible
+RESP | route /tva-zero-et-unites | — | défaut | hors menu ; redirigée vers /

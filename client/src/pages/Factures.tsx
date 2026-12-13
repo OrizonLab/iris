@@ -9,6 +9,8 @@ import EnvoiDocument, { type DocumentAEnvoyer } from '../components/EnvoiDocumen
 import { nombreFr, totauxApercuAvoir } from '../lib/apercuAvoir';
 import ReglementsFacture from '../components/ReglementsFacture';
 import IdentiteEmission from '../components/IdentiteEmission';
+import LignesEtTva from '../components/LignesEtTva';
+import { ligneAvecTaux, uniteEtCasEnvoyes, type LigneTva } from '../lib/lignesEtTva';
 import { corpsFactureTempsPasse, type ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
 import { sourcesFacturables } from '../lib/sourcesFacture';
 import { fmtEuroCentime } from '../lib/formats';
@@ -102,6 +104,8 @@ export default function Factures() {
   // Facture dont les règlements reçus sont affichés, en lecture, sous la liste.
   const [factureReglements, setFactureReglements] = useState<Facture | null>(null);
   const [factureIdentite, setFactureIdentite] = useState<Facture | null>(null);
+  // Pièce dont le panneau « Lignes et TVA » est ouvert (lot FE-2b-2), lue dans la liste relue : sortie de la page, il se ferme.
+  const [factureLignesId, setFactureLignesId] = useState<string | null>(null);
   // Lectures réussies de la liste : le panneau des règlements ouvert est relu avec elle (un avoir partiel créé ou une facture
   // annulée depuis cet écran, « Actualiser ») ; sinon ses lignes et son pied resteraient ceux d'avant, à côté du reste dû relu
   // de la liste (audit des montants de #534, R1).
@@ -193,6 +197,7 @@ export default function Factures() {
     fermerTrace();
     setFactureReglements(null);
     setFactureAvoir(null);
+    setFactureLignesId(null);
     void charger(nouvellePage);
   };
 
@@ -238,9 +243,10 @@ export default function Factures() {
     setOuvert(true);
   };
 
+  // Une TVA qui quitte 0 vide le cas choisi sur la ligne (lot FE-2b-2) : le serveur refuserait un cas sur une ligne taxée.
   const modifierLigne = <Champ extends keyof Ligne>(index: number, champ: Champ, valeur: Ligne[Champ]) => {
     setLignes((lignesActuelles) => lignesActuelles.map((ligne, ligneIndex) => (
-      ligneIndex === index ? { ...ligne, [champ]: valeur } : ligne
+      ligneIndex !== index ? ligne : champ === 'tauxTva' ? ligneAvecTaux(ligne, String(valeur)) : { ...ligne, [champ]: valeur }
     )));
   };
 
@@ -342,7 +348,8 @@ export default function Factures() {
     if (!factureAvoir || envoiAvoirEnCours.current) return;
     setErreur('');
     setSucces('');
-    const lignesConverties = lignesAvoir.map((ligne) => ({ ...ligne, designation: ligne.designation.trim(), quantite: nombreFr(ligne.quantite), prixUnitaireHt: nombreFr(ligne.prixUnitaireHt), tauxTva: nombreFr(ligne.tauxTva) }));
+    // Unité envoyée (lot FE-2b-2) ; pas de cas, que l'avoir reprend de la facture (M-6). Montants inchangés.
+    const lignesConverties = lignesAvoir.map((ligne) => ({ designation: ligne.designation.trim(), nature: ligne.nature, quantite: nombreFr(ligne.quantite), prixUnitaireHt: nombreFr(ligne.prixUnitaireHt), tauxTva: nombreFr(ligne.tauxTva), unite: ligne.unite.trim() || null }));
     const fautive = lignesConverties.findIndex((ligne) => !ligne.designation || ligne.quantite === null || ligne.quantite <= 0 || ligne.prixUnitaireHt === null || ligne.prixUnitaireHt < 0 || ligne.tauxTva === null || ligne.tauxTva < 0 || ligne.tauxTva > 100);
     if (fautive >= 0) return setErreur(`Ligne d’avoir ${fautive + 1} : désignation obligatoire, quantité supérieure à zéro et montants numériques attendus (TVA entre 0 et 100).`);
     await envoyerDemandeAvoir(factureAvoir.id, factureAvoir.numero ?? '', { lignes: lignesConverties, cleEnvoi: cleAvoir });
@@ -369,7 +376,7 @@ export default function Factures() {
       await brouillonCree();
       return;
     }
-    const lignesConverties = lignes.map((ligne) => ({ ...ligne, quantite: nombreFr(ligne.quantite), prixUnitaireHt: nombreFr(ligne.prixUnitaireHt), tauxTva: nombreFr(ligne.tauxTva) }));
+    const lignesConverties = lignes.map((ligne) => ({ ...ligne, quantite: nombreFr(ligne.quantite), prixUnitaireHt: nombreFr(ligne.prixUnitaireHt), tauxTva: nombreFr(ligne.tauxTva), ...uniteEtCasEnvoyes(ligne) }));
     const fautive = lignesConverties.findIndex((ligne) => ligne.quantite === null || ligne.quantite <= 0 || ligne.prixUnitaireHt === null || ligne.tauxTva === null || ligne.tauxTva > 100);
     if (fautive >= 0) return setErreur(`Ligne ${fautive + 1} : la quantité doit être supérieure à zéro, le prix et le taux de TVA doivent être des nombres (la virgule est acceptée, le taux ne dépasse pas 100).`);
     const payload: Record<string, unknown> = {
@@ -454,6 +461,9 @@ export default function Factures() {
 
   // Panneau des mentions : le brouillon d'échéance tel que la liste relue le rend ; émis ou sorti de la page, il se ferme.
   const factureMentions = factures.find((facture) => facture.id === factureMentionsId && facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT');
+  const factureLignes = factures.find((facture) => facture.id === factureLignesId);
+  // Lignes rendues par le PATCH d'une ligne : les soldes, que la réponse ne porte pas, restent ceux de la liste (N14).
+  const remplacerLignes = (id: string, lignesRendues: LigneTva[]) => setFactures((liste) => liste.map((facture) => (facture.id === id ? { ...facture, lignes: lignesRendues } : facture)));
   const echeanceTracee = periodeEcheancierDeTrace(trace?.facture);
   const emissionImpossible = (facture: Facture) => !!derniereDateEmission && facture.dateEmission.slice(0, 10) < derniereDateEmission.slice(0, 10);
   // Ni affaire, ni contrat, ni intervention d'origine annulée : le serveur refuse leur facture.
@@ -509,13 +519,15 @@ export default function Factures() {
         setFactureMentionsId={setFactureMentionsId} chargement={chargement} ouvrirAvoirPartiel={ouvrirAvoirPartiel} administration={administration}
         annuler={annuler} telechargerDocument={telechargerDocument} factureReglements={factureReglements} setFactureReglements={setFactureReglements}
         libellePiece={libellePiece} ouvrirEnvoi={ouvrirEnvoi} factureIdentite={factureIdentite} setFactureIdentite={setFactureIdentite}
-        erreurListe={erreurListe} />
+        factureLignesId={factureLignesId} setFactureLignesId={setFactureLignesId} erreurListe={erreurListe} />
       <nav data-testid="pagination-factures" aria-label="Pagination des factures" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <button type="button" className="btn btn-secondary" disabled={page <= 1} onClick={() => changerPage(page - 1)}>Page précédente</button>
         <span>{total === null ? `Page ${page}` : `Page ${page} sur ${nombrePages} — ${total} document(s)`}</span>
         <button type="button" className="btn btn-secondary" disabled={page >= nombrePages} onClick={() => changerPage(page + 1)}>Page suivante</button>
       </nav>
       {factureMentions && <MentionsBrouillonEcheance key={factureMentions.id} facture={factureMentions} onFermer={() => setFactureMentionsId(null)} onEnregistre={() => void charger()} />}
+      {factureLignes && <LignesEtTva key={factureLignes.id} piece={factureLignes} titre={`Lignes et TVA de ${libellePiece(factureLignes)}`} onFermer={() => setFactureLignesId(null)}
+        onLignes={(lignesRendues) => remplacerLignes(factureLignes.id, lignesRendues)} onRelire={() => void charger()} />}
       {factureIdentite && <IdentiteEmission key={factureIdentite.id} piece={factureIdentite} onFermer={() => setFactureIdentite(null)} />}
       {factureReglements && <ReglementsFacture key={`${factureReglements.id}:${lecturesListe}`} factureId={factureReglements.id} numero={factureReglements.numero} fuseauHoraire={fuseauHoraire} onFermer={() => setFactureReglements(null)} />}
       {factureTraceId && (

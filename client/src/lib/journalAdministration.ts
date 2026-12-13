@@ -6,6 +6,7 @@ import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
 import { jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu } from './identiteFiscale';
 import { libellePays } from './pays';
+import { libelleCategorie } from './categoriesTva';
 
 // Libellés des actions journalisées ; une action absente de la liste garde son code. Sorties du composant avec
 // les deux actions de la connexion Microsoft (#264), écrites au nom du compte lui-même.
@@ -126,6 +127,14 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   exerciceDebut: 'Début de l’exercice',
   exerciceCloture: 'Clôture de l’exercice',
   exerciceFinFevrier: 'Clôture en fin février',
+  // Cas de TVA à 0 % et codes d'unité (lot FE-2b-2 ; #862, N5), sous le type PARAMETRES ; `unite` et `actif` gardent les
+  // libellés communs, plus haut.
+  libelle: 'Libellé',
+  tvaCategorie: 'Catégorie de TVA',
+  tvaMotifCode: 'Code VATEX',
+  tvaMotifTexte: 'Motif d’exonération',
+  tvaMention: 'Mention imprimée',
+  uniteCode: 'Code d’unité',
 };
 
 // Valeur lisible d'un champ journalisé. Le type de compte et le mode d'envoi s'affichent par leur
@@ -135,7 +144,7 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // d'obligation en JJ-MM-AAAA ; l'option pour les débits, booléen, se lit « oui » ou « non ». Lot FE-2a-1 : le code pays de
 // la société se lit par le libellé de son pays (« Pays inconnu » hors liste), jamais par son code. Lot « Date de clôture de
 // l'exercice » : les dates de l'exercice en JJ-MM-AAAA, et sa règle de fin février par « Dernier jour de février » ou
-// « 28 février ».
+// « 28 février ». Lot FE-2b-2 : la catégorie de TVA d'un cas se lit « libellé (code) », comme à l'écran.
 export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'role' && typeof valeur === 'string' && valeur !== '') return roleLabel(valeur) || valeur;
   if (valeur === null || valeur === undefined || valeur === '') return '—';
@@ -145,6 +154,7 @@ export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
   if ((champ === 'exerciceDebut' || champ === 'exerciceCloture') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  if (champ === 'tvaCategorie' && typeof valeur === 'string') return libelleCategorie(valeur);
   if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
   if (Array.isArray(valeur)) return valeur.length ? valeur.map((v) => lisible(v)).join(', ') : 'aucune';

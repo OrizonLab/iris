@@ -1,6 +1,7 @@
 import { Plus, Send, Trash2 } from 'lucide-react';
 import type { TotauxAvoir } from '../lib/apercuAvoir';
 import { formatDate, nouvelleLigne, type Facture, type Ligne, type NatureLigne } from '../lib/ecranFactures';
+import { phraseCasRepris } from '../lib/lignesEtTva';
 
 export function FacturesAvoirPartiel({ creerAvoirPartiel, factureAvoir, setFactureAvoir, lignesAvoirFigees, setLignesAvoir, lignesAvoir, modifierLigneAvoir, supprimerLigneAvoir, montantApercu, totauxAvoir, relectureRequise, envoiAvoir }: {
   creerAvoirPartiel: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
@@ -16,6 +17,9 @@ export function FacturesAvoirPartiel({ creerAvoirPartiel, factureAvoir, setFactu
   relectureRequise: boolean;
   envoiAvoir: boolean;
 }) {
+  // Cas de TVA à 0 % repris de la facture (lot FE-2b-2 ; cadrage, § 2.4, MB-8) : en lecture, calculé comme le serveur ;
+  // aucune phrase si la facture n'a aucune ligne à 0 %. L'avoir ne choisit pas de cas (M-6).
+  const casRepris = phraseCasRepris(factureAvoir.lignes ?? []);
   return (
         <form className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-4" onSubmit={creerAvoirPartiel}>
           <div className="flex items-center justify-between gap-3">
@@ -26,6 +30,7 @@ export function FacturesAvoirPartiel({ creerAvoirPartiel, factureAvoir, setFactu
             <button type="button" className="btn btn-secondary" onClick={() => setFactureAvoir(null)}>Annuler</button>
           </div>
           <p className="text-sm text-gray-600">Les plafonds cumulés et les taux autorisés sont contrôlés par le serveur lors de la création.</p>
+          {casRepris && <p data-testid="cas-repris-avoir" className="text-sm text-gray-700">{casRepris}</p>}
           {factureAvoir.origine === 'CONTRAT_RECURRENT' && <p className="text-sm text-amber-800">Un avoir partiel ne libère pas l’échéance : elle reste facturée et ne pourra pas être refacturée ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.</p>}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -48,6 +53,7 @@ export function FacturesAvoirPartiel({ creerAvoirPartiel, factureAvoir, setFactu
                 <button type="button" className="btn btn-secondary sm:col-span-2" disabled={lignesAvoir.length === 1} onClick={() => supprimerLigneAvoir(index)} aria-label={`Supprimer la ligne d’avoir ${index + 1}`}>
                   <Trash2 size={16} /> Supprimer
                 </button>
+                <input maxLength={40} className="form-input sm:col-span-3" value={ligne.unite} onChange={(e) => modifierLigneAvoir(index, 'unite', e.target.value)} placeholder="Unité (facultative)" aria-label={`Unité ligne avoir ${index + 1}`} />
               </div>
             ))}
             </fieldset>

@@ -21,9 +21,9 @@ const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'
 const phrase = (jours: number, noms: string, duree: string) =>
   `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées ${duree} (obligation fiscale).`;
 
-// Lectures écartées : les libellés du filtre tels quels (« Paramètres (marge, acompte, alertes, destinataires) », « Mains d’œuvre
-// (prix de vente) », majuscule initiale) ; une liste écrite en dur, indépendante des types reçus ; la durée en chiffres
-// (« 10 ans ») ; six ans, l'ancienne durée, écrits en dur (la durée reçue est reprise : sept ans pour 7).
+// Lectures écartées : les libellés du filtre tels quels (« Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %,
+// codes d’unité) », « Mains d’œuvre (prix de vente) », majuscule initiale) ; une liste écrite en dur, indépendante des types
+// reçus ; la durée en chiffres (« 10 ans ») ; six ans, l'ancienne durée, écrits en dur (la durée reçue est reprise : sept ans pour 7).
 test('l’en-tête du journal annonce la durée réglée et les quatre types protégés, nommés dans l’ordre reçu de l’API, conservés dix ans (obligation fiscale)', () => {
   assert.equal(
     texteConservationJournal(60, PROTEGES, 10),
@@ -80,10 +80,13 @@ test('l’avertissement du réglage dit que la réduction ne supprime que les au
 // clôture de l'exercice », le type porte aussi l'exercice comptable (cadrage v3, § 3, « le libellé du type SOCIETE devient
 // « Société (identité et exercice comptable) », et la phrase de conservation suit » ; C4 du contrôle de cohérence ; choix
 // d'affichage, règle 5, choix par défaut, à confirmer). Lecture écartée : « Identité de la société », que l'exercice n'est pas.
-test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour dix types, et SOCIETE se lit « Société (identité et exercice comptable) »', () => {
+// Sous-lot FE-2b-2 (cadrage FE-2b-2 v2 du 13-12-2026, § 2.5, D5 et § 8.3 ; #862, N5) : PARAMETRES, sous lequel s'inscrivent les
+// cas de TVA à 0 % et les codes d'unité, se lit « Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes
+// d’unité) » ; la phrase de conservation garde « paramètres » (test plus haut, inchangé).
+test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour neuf types, SOCIETE se lit « Société (identité et exercice comptable) » et PARAMETRES nomme les cas de TVA à 0 % et les codes d’unité (FE-2b-2)', () => {
   assert.deepEqual(LIBELLES_TYPES_JOURNAL, {
     COMPTE: 'Droits d’un compte',
-    PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires)',
+    PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes d’unité)',
     MODULES: 'Modules',
     REMUNERATION: 'Rémunération commerciale',
     PRIME_COMMERCIAL: 'Prime mensuelle d’un commercial',

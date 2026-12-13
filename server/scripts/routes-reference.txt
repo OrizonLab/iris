@@ -69,9 +69,9 @@ PATCH /api/factures/:id/lignes/:ligneId requireAuth#a7a161b93d66 > requireGestio
 GET /api/cas-tva-zero/actifs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#39586a7abafd
 GET /api/cas-tva-zero requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#2925b7f5d74c
 POST /api/cas-tva-zero requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#f26e38c16510
-PUT /api/cas-tva-zero/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#cbbdaea649da
+PUT /api/cas-tva-zero/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e2fde480de64
 GET /api/correspondances-unites requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#069bde0690dd
-POST /api/correspondances-unites requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#edc7a27f639a
+POST /api/correspondances-unites requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#330be8b33fd9
 PUT /api/correspondances-unites/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#fc385861ab7a
 DELETE /api/correspondances-unites/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#5d3fd836c63e
 GET /api/listes-officielles requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c477a31ffdf2

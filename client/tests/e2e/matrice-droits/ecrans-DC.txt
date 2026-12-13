@@ -46,3 +46,4 @@ DC | route /reglements | — | défaut | hors menu ; redirigée vers /
 DC | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 DC | route /societe | — | défaut | hors menu ; redirigée vers /
 DC | route /statistiques | — | défaut | hors menu ; redirigée vers /
+DC | route /tva-zero-et-unites | — | défaut | hors menu ; redirigée vers /

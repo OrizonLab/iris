@@ -49,3 +49,4 @@ SA | route /reglements | — | défaut | menu « Facturation › Règlements » 
 SA | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 SA | route /societe | — | défaut | menu « Réglages › Société » ; accessible
 SA | route /statistiques | — | défaut | menu « Pilotage › Statistiques » ; accessible
+SA | route /tva-zero-et-unites | — | défaut | menu « Facturation › TVA à 0 % et unités » ; accessible

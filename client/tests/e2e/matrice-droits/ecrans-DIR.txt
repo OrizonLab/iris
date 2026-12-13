@@ -49,3 +49,4 @@ DIR | route /reglements | — | défaut | menu « Facturation › Règlements »
 DIR | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
 DIR | route /societe | — | défaut | menu « Réglages › Société » ; accessible
 DIR | route /statistiques | — | défaut | menu « Pilotage › Statistiques » ; accessible
+DIR | route /tva-zero-et-unites | — | défaut | menu « Facturation › TVA à 0 % et unités » ; accessible

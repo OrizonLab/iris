@@ -1,9 +1,12 @@
-import { Plus, Send, Trash2 } from 'lucide-react';
+import { Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { companyDateInputValue } from '../lib/dateFormatting';
 import FactureTempsPasse from './FactureTempsPasse';
 import RepereDejaFacturee from './RepereDejaFacturee';
 import type { ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
 import { designationContrat, nouvelleLigne, type Client, type Ligne, type NatureLigne, type Origine, type Source } from '../lib/ecranFactures';
+import { libelleCategorie } from '../lib/categoriesTva';
+import { AIDE_UN_CAS_PAR_FACTURE, aZero } from '../lib/lignesEtTva';
+import { useCasActifs } from './useCasActifs';
 
 export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rechercheClient, chercherClient, clientSelection, setClientSelection, viderRattachements, rechercheEnCours, erreurRechercheClient, resultatsClients, clients, fuseauHoraire, erreurListe, origine, setOrigine, interventionChoisie, setInterventionChoisie, rattachementChoisi, setRattachementChoisi, sources, origineChoisie, contrats, interventionTempsPasse, relectureTempsPasse, setApercuTempsPasse, setLignes, lignes, modifierLigne, supprimerLigne, apercuTempsPasse }: {
   creer: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
@@ -43,6 +46,9 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
   // compte rendu et la file du planning (les visites d'un même contrat portent toutes le même titre,
   // « Maintenance préventive — … ») ; une affaire par son numéro de devis, comme dans « Origine de la
   // facture » ; un contrat, sans numéro, par son site et sa date de début, comme dans sa liste.
+  // Unité et cas de TVA à 0 % de chaque ligne (lot FE-2b-2 ; cadrage, § 2.2) : la liste du cas ne s'affiche que sur une ligne
+  // à 0 % et s'il existe un cas actif ; une lecture impossible n'empêche pas de créer le brouillon sans cas (MB-10).
+  const { cas: casActifs, erreur: erreurCas, actualiser: actualiserCas } = useCasActifs();
   const sourceName = (source: Source) => {
     if (source.reference) return `${source.reference} — ${source.titre ?? ''}`;
     if (source.nom) return source.numeroDevis ? `${source.nom} — ${source.numeroDevis}` : source.nom;
@@ -110,6 +116,13 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
                   <Plus size={16} /> Ajouter une ligne
                 </button>
               </div>
+              {erreurCas && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p role="alert" className="text-sm text-red-700">{erreurCas}</p>
+                  <button type="button" className="btn btn-secondary" onClick={actualiserCas}><RefreshCw size={16} /> Actualiser la liste des cas</button>
+                </div>
+              )}
+              {casActifs.length > 0 && lignes.some((ligne) => aZero(ligne.tauxTva)) && <p className="text-sm text-gray-500">{AIDE_UN_CAS_PAR_FACTURE}</p>}
               {lignes.map((ligne, index) => (
                 <div key={index} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-12">
                   <input required className="form-input sm:col-span-4" value={ligne.designation} onChange={(e) => modifierLigne(index, 'designation', e.target.value)} placeholder="Désignation" aria-label={`Désignation ligne ${index + 1}`} />
@@ -123,6 +136,13 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
                   <button type="button" className="btn btn-secondary sm:col-span-2" disabled={lignes.length === 1} onClick={() => supprimerLigne(index)} title={lignes.length === 1 ? 'Une facture doit conserver au moins une ligne' : 'Supprimer cette ligne'}>
                     <Trash2 size={16} /> Supprimer
                   </button>
+                  <input maxLength={40} className="form-input sm:col-span-3" value={ligne.unite} onChange={(e) => modifierLigne(index, 'unite', e.target.value)} placeholder="Unité (facultative)" aria-label={`Unité ligne ${index + 1}`} />
+                  {aZero(ligne.tauxTva) && casActifs.length > 0 && (
+                    <select className="form-input sm:col-span-6" value={ligne.casTvaZeroId} onChange={(e) => modifierLigne(index, 'casTvaZeroId', e.target.value)} aria-label={`Cas de TVA à 0 % ligne ${index + 1}`}>
+                      <option value="">— non renseigné —</option>
+                      {casActifs.map((cas) => <option key={cas.id} value={cas.id}>{cas.libelle} — {libelleCategorie(cas.tvaCategorie)}</option>)}
+                    </select>
+                  )}
                 </div>
               ))}
             </section>

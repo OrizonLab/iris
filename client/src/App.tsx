@@ -31,6 +31,7 @@ import ContratRecurrentDetail from './pages/ContratRecurrentDetail';
 import Factures from './pages/Factures';
 import Reglements from './pages/Reglements';
 import Comptabilite from './pages/Comptabilite';
+import TvaZeroEtUnites from './pages/TvaZeroEtUnites';
 import MentionsLegales from './pages/MentionsLegales';
 import PreteAFacturer from './pages/PreteAFacturer';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -203,6 +204,11 @@ function App() {
         <Route path="/comptabilite" element={
           <PrivateRoute requiredRoles={ROLES_ADMIN}>
             <Comptabilite />
+          </PrivateRoute>
+        } />
+        <Route path="/tva-zero-et-unites" element={
+          <PrivateRoute requiredRoles={ROLES_ADMIN}>
+            <TvaZeroEtUnites />
           </PrivateRoute>
         } />
         <Route path="/clients" element={

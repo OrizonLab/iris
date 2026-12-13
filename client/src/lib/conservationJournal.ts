@@ -5,7 +5,8 @@
 // son code.
 export const LIBELLES_TYPES_JOURNAL: Record<string, string> = {
   COMPTE: 'Droits d’un compte',
-  PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires)',
+  // Cas de TVA à 0 % et codes d'unité (lots FE-2b-1 et FE-2b-2), journalisés sous le même type.
+  PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes d’unité)',
   MODULES: 'Modules',
   REMUNERATION: 'Rémunération commerciale',
   PRIME_COMMERCIAL: 'Prime mensuelle d’un commercial',

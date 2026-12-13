@@ -41,7 +41,7 @@
 
 | # | Point (cadrage de Nelson, mot pour mot) | État | Fait le (JJ-MM-AAAA) |
 |---|---|---|---|
-| 1 | identité fiscale de la société (SIREN, TVA, option débits, catégorie et date d'obligation) | À faire ; saisie implémentée dans Iris par FE-1a, non validée pour mise en service, sauf le régime de TVA, prévu (question Q2 de FE-1) | |
+| 1 | identité fiscale de la société (SIREN, TVA, option débits, catégorie et date d'obligation) | À faire ; saisie implémentée dans Iris par FE-1a, non validée pour mise en service, sauf le régime de TVA, prévu (question Q2 de FE-1) ; cas de TVA à 0 % et codes d'unité : écrans de saisie implémentés par FE-2b-2, non validés pour mise en service, contenu à saisir à l'installation (section 4.1) | |
 | 2 | PA choisie et contrat signé | À faire | |
 | 3 | inscription à l'annuaire vérifiée | À faire ; adresses de réception implémentées dans Iris par FE-1a, non validées pour mise en service ; consultation de l'annuaire prévue (lot FE-4) | |
 | 4 | identifiants configurés | Prévu dans Iris (lot FE-4) | |
@@ -68,9 +68,16 @@
   - Code pays de la société (BT-40), choisi dans la liste ISO 3166-1 des sites : **implémenté** par le sous-lot FE-2a-1 (11-12-2026), non validé pour mise en service ; il remplace le pays en texte libre, retiré. À l'installation de FE-2a-1, la migration met `FR` (France) à la société, sans reprendre le pays en texte (aucune donnée réelle, règle 4 de la méthode) : le code pays de la société est à vérifier sur l'écran Société. L'en-tête des documents imprime le nom du pays tiré de ce code, « France » compris, comme avant.
   - Copies figées à l'émission, **implémentées** par le sous-lot FE-2a-2 (#837, 12-12-2026), non validées pour mise en service : le SIREN, le code pays et l'adresse de réception des statuts (BT-34) de la société sont copiés sur l'identité figée de l'émetteur ; le moyen de paiement attendu, l'IBAN et le BIC (virement seulement) sont copiés sur chaque facture, avec l'option pour les débits ; un avoir porte l'identité de l'émetteur du jour et n'a aucun bloc paiement. Aucune pièce émise avant le lot n'est reprise (règle 4). Le PDF ne les imprime pas encore (Q12 A).
   - Écran « Prêt à facturer » : **implémenté** ; le signalement de ces nouvelles données manquantes est **implémenté** par FE-1a (contrôle non bloquant « Identité fiscale (facturation électronique) »), sans le régime de TVA, en attente de la question Q2 de FE-1.
-- **Preuve.** Réponse écrite du cabinet à Q-09 ; écran Société complet, sans manque signalé par « Prêt à facturer » ; journal des changements (FE-1).
+  - **Cas de TVA à 0 % et codes d'unité** : page « TVA à 0 % et unités » du menu « Facturation » (administration). Écrans de saisie **implémentés** par le sous-lot FE-2b-2, non validés pour mise en service ; les deux listes sont livrées vides et se remplissent à l'installation. Contenu proposé à saisir, d'après l'avis de l'`expert-comptable` sur le cadrage FE-2b du 13-12-2026 (questions E-1 et E-3, § 3.1 et § 3.3 ; publié sur #806, commentaire 7667174135). C'est une proposition à confirmer avec le cabinet, et non une valeur du code :
+    - **Autoliquidation de la sous-traitance du BTP** (catégorie `AE`), seulement « si la société intervient comme sous-traitante d'une entreprise principale, pour des travaux immobiliers » (avis, § 3.1) : code VATEX `VATEX-EU-AE`, texte du motif « Autoliquidation », mention « Autoliquidation : TVA due par le preneur assujetti (art. 283, 2 nonies du CGI) ». Si la plateforme agréée retenue impose `VATEX-FR-AE`, le cas est à revoir avant la mise en service (avis, note N-3).
+    - **Livraison intracommunautaire** (`K`, `VATEX-EU-IC`) et **exportation hors de l'Union européenne** (`G`, `VATEX-EU-G`) : seulement si la société pratique l'opération, avec le motif et la mention du § 3.1 de l'avis.
+    - **À ne pas saisir** : ni `O` (hors champ), ni `Z` (taux zéro), ni la franchise en base, ni `VATEX-FR-CNWVAT`.
+    - **Codes d'unité** (avis, § 3.3) : « unité » `C62`, « heure » `HUR`, « jour » `DAY`, « demi-journée » `C62` (jamais `DAY` ni `HUR`), « forfait » `LS`. L'unité est comparée au texte exact, majuscules comprises : chaque graphie employée se saisit (par exemple « heure » et « Heure »).
+    - **Ligne d'une facture d'échéance** : l'avis propose `C62`, une période. Avec l'option B de FE-2b Q4, appliquée sans réponse, l'unité se saisit sur chaque brouillon d'échéance, dans le panneau « Lignes et TVA » de l'écran Factures : c'est ce texte que la société associe à `C62`.
+    - Ce contenu n'entre pas dans le code : ni valeur par défaut, ni amorçage, ni test qui le présente comme une règle.
+- **Preuve.** Réponse écrite du cabinet à Q-09 ; écran Société complet, sans manque signalé par « Prêt à facturer » ; journal des changements (FE-1) ; page « TVA à 0 % et unités » remplie selon l'avis du cabinet, et journal d'administration (type « Paramètres »).
 - **Questions liées.** N-01, Q-09, Q-10 ; Q-06 pour l'option pour les débits dans les travaux.
-- **État.** À faire (faits et réponse du cabinet) ; saisie implémentée dans Iris par FE-1a, non validée pour mise en service, sauf le régime de TVA, prévu (question Q2 de FE-1).
+- **État.** À faire (faits et réponse du cabinet) ; saisie implémentée dans Iris par FE-1a, non validée pour mise en service, sauf le régime de TVA, prévu (question Q2 de FE-1) ; cas de TVA à 0 % et codes d'unité : écrans de saisie implémentés par FE-2b-2, non validés pour mise en service, contenu à saisir à l'installation.
 
 ### 4.2 PA choisie et contrat signé
 
@@ -221,3 +228,4 @@
 2. Statut attendu de la première facture réelle : au moins Déposée, ni Rejetée ni Refusée (section 4.8).
 3. PA de réception déjà en place, évaluée la première (section 1).
 4. Contrôle de compatibilité limité aux lectures en production (section 4.7).
+5. Contenu des cas de TVA à 0 % et des codes d'unité rangé au point 1 (section 4.1), sans treizième point ajouté à la liste de Nelson (lot FE-2b-2).
