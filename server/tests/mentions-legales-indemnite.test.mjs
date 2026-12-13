@@ -6,7 +6,10 @@
 //  - Q10 A de Nelson du 06-12-2026 : un texte d'indemnité forfaitaire ; toute version nouvelle exige les mentions, les CGV,
 //    les pénalités, les conditions d'escompte (K-1b Q8 A, étendue à toute version) et l'indemnité, rognés et non vides ; les
 //    versions existantes ne changent pas ; aucun texte par défaut ;
-//  - QF-1 sans réponse : l'indemnité n'est pas imprimée (Q12 A) ;
+//  - FE-2c-1b, « QF-1: A » de Nelson du 13-12-2026 (option A : « les deux, quand elles sont remplies ; l'indemnité, sauf sur la
+//    facture d'un particulier ») : l'indemnité figée avec la version est imprimée, sous le libellé de l'écran des mentions
+//    (MC-20, choix d'affichage par défaut, à confirmer) ; une version sans indemnité n'imprime rien (le détail de l'impression,
+//    particulier, copie nulle et avoirs, est éprouvé par impression-reference-indemnite.test.mjs) ;
 //  - MC-8 et choix 4.6 du cadrage FE-2 v2 (choix par défaut, à confirmer) : journal des paramètres et des droits, domaine
 //    REGLAGES, type PARAMETRES (gardé dix ans, NC-2 : protection générique du type, prouvée par api.test.mjs), cible
 //    « Mentions légales, version N », dans la même transaction : CREATION (contenu), PUBLICATION (première publication, jour
@@ -203,18 +206,26 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Les versions existantes ne changent pas : une version d'avant le lot (sans escompte ni indemnité, écrite en base) se lit
-    // avec une indemnité vide et se republie. La facture lit l'indemnité de sa version ; le PDF ne l'imprime pas (QF-1 sans
-    // réponse).
-    test('versions d’avant le lot inchangées ; la facture émise rend l’indemnité de sa version, que le PDF n’imprime pas', async () => {
+    // avec une indemnité vide et se republie ; la facture d'un client professionnel émise sous elle n'imprime aucune indemnité.
+    // La facture lit l'indemnité de sa version ; depuis FE-2c-1b (« QF-1: A »), le PDF d'une facture d'un professionnel
+    // l'imprime, une fois, sous le libellé de l'écran des mentions (MC-20). Écarte l'impression d'avant le lot (aucune), un
+    // libellé imprimé sans texte, l'indemnité de la version active lue à l'impression au lieu de celle de la pièce.
+    test('versions d’avant le lot inchangées et sans indemnité imprimée ; la facture émise rend l’indemnité de sa version, que le PDF imprime (QF-1 A)', async () => {
       const ancienne = await b.publierMentions({ escompte: null, nom: 'avant le lot' });
       const lue = (await b.ok(b.appeler('get', '/mentions-legales'))).find((v) => v.version === ancienne.version);
       assert.deepEqual([lue.escompte, lue.indemniteForfaitaire, lue.actif], [null, null, true]);
+      const sousAncienne = await b.factureHorsAffaire();
+      assert.equal((await b.emise(sousAncienne.id)).mentionsLegalesVersion?.version, ancienne.version, 'témoin : émise sous la version d’avant le lot');
       const actuelle = await b.publierMentions({ nom: 'actuelle' });
       const f = await b.factureHorsAffaire();
       const emise = await b.emise(f.id);
       assert.deepEqual([emise.mentionsLegalesVersion?.version, emise.mentionsLegalesVersion?.indemniteForfaitaire], [actuelle.version, INDEMNITE], 'réponse de l’émission');
       const texte = await b.pdf(f.id);
-      assert.ok(!texte.includes(INDEMNITE) && !texte.includes('Indemnité forfaitaire pour frais de recouvrement'), 'indemnité non imprimée');
+      const ligne = `Indemnité forfaitaire pour frais de recouvrement : ${INDEMNITE}`;
+      assert.ok(texte.includes(ligne), `indemnité imprimée : « ${ligne} » dans ${texte}`);
+      assert.equal(texte.split(INDEMNITE).length - 1, 1, 'indemnité imprimée une fois');
+      const texteAncienne = await b.pdf(sousAncienne.id);
+      assert.ok(!texteAncienne.includes(INDEMNITE) && !texteAncienne.includes('Indemnité forfaitaire pour frais de recouvrement'), 'version d’avant le lot : aucune indemnité imprimée, même après la publication d’une version qui en porte une');
     });
   });
 }

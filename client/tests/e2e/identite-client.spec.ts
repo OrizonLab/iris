@@ -13,11 +13,15 @@ const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 // électronique de facturation », avec une aide qui dit que c'est un identifiant qui commence par le SIREN, et non un
 // courriel. Le formulaire de site propose la liste des pays, « France » présélectionnée, et envoie le code seul (codePays),
 // jamais `pays`. Le type est en clair dans la liste et sur la fiche ; aucun code brut n'est affiché.
+// Lot FE-2c-1b (« Qf-4: A » et « QB-1: B » de Nelson du 13-12-2026 ; cadrage FE-2c-1b v2, périmètre 3, MC-19 et MC-21, choix par
+// défaut, à confirmer) : la facture hors affaire d'un particulier ne s'émet qu'avec sa date de la prestation, que l'écran ne
+// saisit pas encore (FE-2c-2) : refus 409 au message exact, sans numéro ; la date posée par l'API, l'émission passe à l'écran.
 
 const TYPES = ['B2B France', 'B2B UE', 'B2B hors UE', 'Particulier', 'Entité publique', 'Association'];
 const AIDE_ADRESSE = 'Facultatif : identifiant d’adressage de la facturation électronique, et non une adresse e-mail. Il commence par le SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément.';
 const REFUS_SIRET_AUTRE_SIREN = 'Le SIRET du client doit commencer par son SIREN (ses 9 premiers chiffres) : corrigez le SIRET ou le SIREN.';
 const ACTION = 'Modification de l’identité fiscale';
+const REFUS_DATE_PARTICULIER = 'La facture d’un client particulier doit porter la date de la prestation : renseignez-la sur le brouillon avant de l’émettre.';
 
 type ClientLu = {
   raisonSociale: string; typeClient: string; siren: string | null; siret: string | null; tvaIntra: string | null;
@@ -405,7 +409,7 @@ test('signature : refusée à l’écran pour un client sans adresse de facturat
   expect(signe?.signature).toBeTruthy();
 });
 
-test('émission : refusée à l’écran pour un client « B2B France » sans SIREN, sans numéro, avec le libellé « SIREN (ou type « Particulier ») », puis acceptée une fois le type « Particulier » choisi, à 375 px', async ({ allerSurPageAdmin, request, session }) => {
+test('émission : refusée à l’écran pour un client « B2B France » sans SIREN, sans numéro, avec le libellé « SIREN (ou type « Particulier ») », puis, le type « Particulier » choisi, refusée sans date de la prestation et acceptée une fois la date posée, à 375 px', async ({ allerSurPageAdmin, request, session }) => {
   const headers = auth(session.token);
   const raisonSociale = `E2E Émission sans SIREN ${Date.now()}`;
   const creation = await request.post(`${api}/clients`, { headers, data: { raisonSociale } });
@@ -452,13 +456,24 @@ test('émission : refusée à l’écran pour un client « B2B France » sans SI
   const relue = (await (await request.get(`${api}/factures`, { headers })).json() as { id: string; statut: string; numero: string | null }[]).find((f) => f.id === facture.id);
   expect([relue?.statut, relue?.numero]).toEqual(['BROUILLON', null]);
 
-  // Le client est un particulier : le type est choisi sur sa fiche, puis l'émission passe.
+  // Le client est un particulier : le type est choisi sur sa fiche. Sans date de la prestation, l'émission est refusée à
+  // l'écran (FE-2c-1b), message affiché tel quel, brouillon sans numéro ; la date posée par l'API, l'émission passe.
   await page.goto(`/clients/${client.id}`, { waitUntil: 'networkidle' });
   const formulaire = page.getByRole('form', { name: 'Identité du client' });
   await formulaire.getByLabel('Type de client', { exact: true }).selectOption({ label: 'Particulier' });
   await formulaire.getByRole('button', { name: 'Enregistrer l’identité' }).click();
   await expect(formulaire.getByRole('status')).toHaveText('Identité du client enregistrée.');
   expect((await lireClient(request, session.token, client.id)).typeClient).toBe('PARTICULIER');
+  await page.goto('/factures', { waitUntil: 'networkidle' });
+  expect(await emettre()).toBe(409);
+  await expect(alerte).toHaveText(REFUS_DATE_PARTICULIER);
+  await expect(alerte).toBeInViewport();
+  await sansDefilementHorizontal(page);
+  await expect(await ligne()).toContainText('Brouillon');
+  const sansDate = (await (await request.get(`${api}/factures`, { headers })).json() as { id: string; statut: string; numero: string | null; datePrestation: string | null }[]).find((f) => f.id === facture.id);
+  expect([sansDate?.statut, sansDate?.numero, sansDate?.datePrestation ?? null]).toEqual(['BROUILLON', null, null]);
+  const datation = await request.patch(`${api}/factures/${facture.id}/brouillon`, { headers, data: { datePrestation: jour } });
+  expect(datation.status(), await datation.text()).toBe(200);
   await page.goto('/factures', { waitUntil: 'networkidle' });
   expect(await emettre()).toBe(200);
   await expect(page.getByText(/émise et figée/)).toBeVisible();

@@ -680,7 +680,9 @@ if (!TEST_DATABASE_URL) {
 
     // Q1 A : « FE-2a-2 ne refuse aucune émission pour une donnée manquante, hors les refus actuels ». Un client sans SIRET, TVA ni
     // adresse électronique (SIREN seul) et un particulier s'émettent ; leurs copies portent les valeurs nulles de la fiche.
-    // Écarte un refus nouveau, une valeur par défaut inventée (FR pour la TVA, SIREN du site...), un type copié par défaut.
+    // Écarte un refus nouveau, une valeur par défaut inventée (FR pour la TVA, SIREN du site...), un type copié par défaut. Depuis
+    // FE-2c-1b (« Qf-4: A », « QB-1: B » de Nelson du 13-12-2026), la facture d'un particulier porte sa date de la prestation,
+    // posée par PATCH …/brouillon avant l'émission ; aucune donnée de la fiche n'est exigée de plus.
     test('Q1 A : une fiche sans SIRET, TVA ni adresse électronique, et un particulier, s’émettent sans refus ; les copies portent les valeurs nulles de la fiche', async () => {
       await regler();
       const siren = await sirenLibre();
@@ -693,7 +695,10 @@ if (!TEST_DATABASE_URL) {
         clientSiteAdresse: '4 rue de Liège', clientSiteComplementAdresse: null, clientSiteCodePostal: '4000', clientSiteVille: 'Liège', clientSiteCodePays: 'BE',
       });
       const { client: particulier } = await clientComplet({ typeClient: 'PARTICULIER', sites: [SITE_FACTURATION] });
-      const g = await emise(particulier.id);
+      const brouillonParticulier = await brouillon(particulier.id);
+      await ok(appeler('patch', `/api/factures/${brouillonParticulier.id}/brouillon`, { datePrestation: '15-03-2025' }));
+      const g = await ok(emettre(brouillonParticulier.id));
+      assert.equal(g.statut, 'EMISE', JSON.stringify(g));
       assert.deepEqual(copiesClientDe(await piece(g.id)), { ...copiesAttendues(await ficheEnBase(particulier.id), SITE_FACTURATION), clientTypeClient: 'PARTICULIER', clientSiren: null, clientSiret: null, clientTvaIntra: null, clientAdresseFacturationElectronique: null });
     });
 

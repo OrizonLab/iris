@@ -19047,6 +19047,13 @@ if (!TEST_DATABASE_URL) {
       return res.body;
     };
     const emettre = (id) => request(app).post(`/api/factures/${id}/emettre`).set(admin());
+    // FE-2c-1b (« Qf-4: A », « QB-1: B » de Nelson du 13-12-2026 ; message de MC-21) : la facture hors affaire d'un particulier ne
+    // s'émet qu'avec sa date de la prestation, posée par PATCH …/brouillon ; ce refus suit celui de l'identité du client.
+    const REFUS_DATE_PARTICULIER = 'La facture d’un client particulier doit porter la date de la prestation : renseignez-la sur le brouillon avant de l’émettre.';
+    const poserDate = async (id) => {
+      const res = await request(app).patch(`/api/factures/${id}/brouillon`).set(admin()).send({ datePrestation: '15-03-2025' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    };
     // Chaque cas d'identité incomplète, pris seul : options de la fiche créée complète, dégradation
     // écrite après la création du devis ou du brouillon (en base pour un champ que l'API ne vide pas),
     // puis complétion par l'API.
@@ -19260,7 +19267,9 @@ if (!TEST_DATABASE_URL) {
       assert.equal(refus.body.error, refusClient('adresse de facturation', AVANT_SIGNATURE));
     });
 
-    test('émission : refusée pour chaque champ manquant pris seul, sans numéro consommé ni écriture ni journal ; acceptée une fois la fiche complétée', async () => {
+    // FE-2c-1b : le brouillon du particulier, sans date de la prestation, est refusé pour son identité d'abord ; la fiche
+    // complétée, il l'est pour sa date, toujours sans numéro ; la date posée, il s'émet.
+    test('émission : refusée pour chaque champ manquant pris seul, sans numéro consommé ni écriture ni journal ; acceptée une fois la fiche complétée (et, pour un particulier, la date de la prestation posée)', async () => {
       const annee = Number((await aujourdhui()).slice(6));
       for (const cas of CAS) {
         const client = await creerClient(cas.libelle, cas.options);
@@ -19280,6 +19289,14 @@ if (!TEST_DATABASE_URL) {
           assert.equal(await prisma.ecritureFacture.count({ where: { factureId: brouillon.id } }), 0, `${cas.libelle} : écritures comptables`);
           assert.deepEqual((await prisma.journalFacture.findMany({ where: { factureId: brouillon.id } })).map((j) => j.action), ['CREATION_BROUILLON'], cas.libelle);
           await cas.completer(client);
+          if (cas.options?.typeClient === 'PARTICULIER') {
+            const refusDate = await emettre(brouillon.id);
+            assert.equal(refusDate.status, 409, `${cas.libelle} complété, sans date : ${JSON.stringify(refusDate.body)}`);
+            assert.equal(refusDate.body.error, REFUS_DATE_PARTICULIER, cas.libelle);
+            assert.deepEqual(await prisma.sequenceFacture.findUnique({ where: { annee } }), sequenceAvant, `${cas.libelle} : numéro consommé par le refus de la date`);
+            assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: brouillon.id } })).statut, 'BROUILLON', cas.libelle);
+            await poserDate(brouillon.id);
+          }
           const emise = await emettre(brouillon.id);
           assert.equal(emise.status, 200, `${cas.libelle} complété : ${JSON.stringify(emise.body)}`);
           assert.ok(emise.body.numero);
@@ -19291,7 +19308,9 @@ if (!TEST_DATABASE_URL) {
 
     test('émission : acceptée pour un professionnel et un particulier ; l’avoir d’une facture émise reste possible après que la fiche a été vidée', async () => {
       const particulier = await creerClient('particulier facturé', { siren: false, typeClient: 'PARTICULIER' });
-      const factureParticulier = await emettre((await creerBrouillon(particulier.id)).id);
+      const brouillonParticulier = await creerBrouillon(particulier.id);
+      await poserDate(brouillonParticulier.id);
+      const factureParticulier = await emettre(brouillonParticulier.id);
       assert.equal(factureParticulier.status, 200, JSON.stringify(factureParticulier.body));
       assert.deepEqual([factureParticulier.body.clientRaisonSociale, factureParticulier.body.clientAdresse], [particulier.raisonSociale, '8 rue du Client\n75008 Paris']);
 

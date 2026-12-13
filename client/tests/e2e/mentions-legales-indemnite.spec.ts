@@ -1,8 +1,9 @@
 // Lot FE-2c-1 : écran « Mentions & CGV » — indemnité forfaitaire pour frais de recouvrement et conditions d'escompte
-// obligatoires, avertissement sous l'indemnité, création, consultation et publication d'une version, entrées du journal des
-// paramètres et des droits (cadrage FE-2c v2 du 13-12-2026, § 2.5 et § 8.2 ; Q10 A de Nelson du 06-12-2026 ; QF-1 sans
-// réponse : l'indemnité n'est pas imprimée, l'écran le dit ; MC-8, choix par défaut, à confirmer : journal de la création et
-// de la publication).
+// obligatoires, aide sous l'indemnité, création, consultation et publication d'une version, entrées du journal des paramètres
+// et des droits (cadrage FE-2c v2 du 13-12-2026, § 2.5 et § 8.2 ; Q10 A de Nelson du 06-12-2026 ; MC-8, choix par défaut, à
+// confirmer : journal de la création et de la publication). Lot FE-2c-1b (« QF-1: A » de Nelson du 13-12-2026 ; cadrage
+// FE-2c-1b v2, périmètre 4, MC-22, choix d'affichage par défaut, à confirmer) : l'indemnité est imprimée sur les factures et les
+// avoirs, sauf ceux d'un client particulier ; l'aide le dit et demande de ne pas la répéter dans « Pénalités ».
 //
 // Parcours critique (règle 2 : documents figés et mentions des factures) joué dans un vrai navigateur, libellés en français,
 // dates en JJ-MM-AAAA. L'état partagé (version active des mentions légales) est relu au début et rétabli à la fin.
@@ -12,7 +13,7 @@ import { dateDuJour, expect, horsDuPassageDeMinuit, test } from './fixtures';
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const entetes = (token: string) => ({ Authorization: `Bearer ${token}` });
 const REFUS_TEXTES = 'Les mentions, les CGV, les pénalités, les conditions d’escompte et l’indemnité forfaitaire sont obligatoires.';
-const AVERTISSEMENT = 'Ce texte n’est pas encore imprimé sur les factures : tant qu’il ne l’est pas, gardez la mention de l’indemnité forfaitaire dans « Pénalités ».';
+const AIDE_INDEMNITE = 'Écrivez le texte remis à vos clients professionnels ; « Sans objet » seulement si vous n’en avez aucun. Il est imprimé sur les factures et les avoirs, sauf ceux d’un client particulier : ne le répétez pas dans « Pénalités ».';
 type Version = { id: string; version: number; actif: boolean; publieeLe: string | null; indemniteForfaitaire: string | null };
 
 async function versions(request: APIRequestContext, token: string): Promise<Version[]> {
@@ -25,11 +26,11 @@ const champ = (page: Page, libelle: string) => page.getByLabel(libelle, { exact:
 test.describe('mentions légales : indemnité forfaitaire et escompte obligatoires, journal des versions (FE-2c-1)', () => {
   // Q10 A : les cinq textes sont obligatoires. Le navigateur refuse un texte vide (attribut `required`) sans rien envoyer ; un
   // texte fait d'espaces passe le navigateur et le serveur le refuse, son message affiché tel quel, sans version créée.
-  // L'avertissement de l'indemnité est la description accessible du champ (§ 2.5). Puis la version se crée, se consulte
+  // L'aide de l'indemnité (MC-22) est la description accessible du champ, en entier. Puis la version se crée, se consulte
   // (indemnité sous son libellé), se publie : « Active », « Publiée le JJ-MM-AAAA ». Le journal des paramètres et des droits
   // montre la création (texte de l'indemnité) et la publication (« Publiée le » en JJ-MM-AAAA), sous « Mentions légales,
   // version N ». Lectures écartées : un escompte ou une indemnité facultatifs, un avertissement absent, la clé brute ou la
-  // date ISO au journal.
+  // date ISO au journal, l'aide d'avant FE-2c-1b (« pas encore imprimé ») restée à l'écran.
   test('l’administration crée une version avec l’indemnité forfaitaire, la voit refusée sans elle, la consulte, la publie et la retrouve au journal', async ({ connexion, request, session }) => {
     await horsDuPassageDeMinuit();
     const depart = await versions(request, session.token);
@@ -49,14 +50,15 @@ test.describe('mentions légales : indemnité forfaitaire et escompte obligatoir
       await expect(page.getByRole('heading', { name: 'Mentions légales et CGV', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Nouvelle version' }).click();
 
-      // Les cinq champs, sous leur libellé ; l'escompte et l'indemnité sont obligatoires ; l'avertissement décrit l'indemnité.
+      // Les cinq champs, sous leur libellé ; l'escompte et l'indemnité sont obligatoires ; l'aide décrit l'indemnité.
       for (const libelle of [...Object.keys(textes), 'Indemnité forfaitaire pour frais de recouvrement']) {
         await expect(champ(page, libelle), libelle).toBeVisible();
         await expect(champ(page, libelle), `${libelle} : obligatoire`).toHaveAttribute('required', '');
       }
       await expect(champ(page, 'Indemnité forfaitaire pour frais de recouvrement')).toHaveAttribute('name', 'indemniteForfaitaire');
-      await expect(champ(page, 'Indemnité forfaitaire pour frais de recouvrement')).toHaveAccessibleDescription(new RegExp(AVERTISSEMENT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-      await expect(page.locator('#aide-indemnite')).toContainText(AVERTISSEMENT);
+      await expect(champ(page, 'Indemnité forfaitaire pour frais de recouvrement')).toHaveAccessibleDescription(AIDE_INDEMNITE);
+      await expect(page.locator('#aide-indemnite')).toHaveText(AIDE_INDEMNITE);
+      await expect(page.getByText('pas encore imprimé', { exact: false })).toHaveCount(0);
 
       // Indemnité vide : le navigateur bloque l'envoi.
       for (const [libelle, valeur] of Object.entries(textes)) await champ(page, libelle).fill(valeur);
