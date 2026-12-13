@@ -837,8 +837,9 @@ model Facture {
   datePrestation       DateTime? @db.Date
   // En-tête de la facture (lot FE-2c-1, migration 20261213150000_en_tete_facture), figé à l'émission ; un avoir recopie
   // celui de sa facture d'origine :
-  // - `categorieOperation` (BT-23 : B, S ou M ; CHECK) : sur un brouillon, le seul choix d'une facture aux natures de
-  //   lignes mêlées ; à l'émission, la catégorie déduite des lignes, ou ce choix, ou rien (Q9 A, Q1 A) ;
+  // - `categorieOperation` (BT-23 : B, S ou M ; CHECK) : sur un brouillon, le choix B, S ou M, admis sur tout brouillon
+  //   (« Qf-3:A » de Nelson du 13-12-2026, FE-2c-1b) ; à l'émission, ce choix, sinon la catégorie déduite des lignes (toutes
+  //   PRESTATION → S, toutes ARTICLE → B), sinon rien (Q1 A) ; elle ne pèse sur aucun montant ni aucune écriture ;
   // - `referenceAchat` (BT-13) : saisie facultative sur le brouillon, 1 à 100 caractères (CHECK) ;
   // - lieu d'exécution (BG-15 ; Q11 A, QC2 A), copie posée à l'émission (nulle sur un brouillon,
   //   Facture_copies_emission_check) : site de l'affaire (intervention, contrat de maintenance) en adresse structurée,
