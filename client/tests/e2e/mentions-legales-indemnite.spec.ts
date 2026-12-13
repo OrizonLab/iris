@@ -3,7 +3,8 @@
 // et des droits (cadrage FE-2c v2 du 13-12-2026, § 2.5 et § 8.2 ; Q10 A de Nelson du 06-12-2026 ; MC-8, choix par défaut, à
 // confirmer : journal de la création et de la publication). Lot FE-2c-1b (« QF-1: A » de Nelson du 13-12-2026 ; cadrage
 // FE-2c-1b v2, périmètre 4, MC-22, choix d'affichage par défaut, à confirmer) : l'indemnité est imprimée sur les factures et les
-// avoirs, sauf ceux d'un client particulier ; l'aide le dit et demande de ne pas la répéter dans « Pénalités ».
+// avoirs, sauf ceux d'un client particulier ; l'aide le dit, demande de ne pas la répéter dans « Pénalités » et ne réserve
+// « Sans objet » qu'à une société qui ne facture que des particuliers (texte de l'avis de l'expert-comptable, réserve RB-2).
 //
 // Parcours critique (règle 2 : documents figés et mentions des factures) joué dans un vrai navigateur, libellés en français,
 // dates en JJ-MM-AAAA. L'état partagé (version active des mentions légales) est relu au début et rétabli à la fin.
@@ -13,7 +14,7 @@ import { dateDuJour, expect, horsDuPassageDeMinuit, test } from './fixtures';
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const entetes = (token: string) => ({ Authorization: `Bearer ${token}` });
 const REFUS_TEXTES = 'Les mentions, les CGV, les pénalités, les conditions d’escompte et l’indemnité forfaitaire sont obligatoires.';
-const AIDE_INDEMNITE = 'Écrivez le texte remis à vos clients professionnels ; « Sans objet » seulement si vous n’en avez aucun. Il est imprimé sur les factures et les avoirs, sauf ceux d’un client particulier : ne le répétez pas dans « Pénalités ».';
+const AIDE_INDEMNITE = 'Ce texte est imprimé sur les factures et les avoirs de tout client qui n’est pas un particulier (professionnel, entité publique, association) : ne le répétez pas dans « Pénalités ». N’écrivez « Sans objet » que si vous ne facturez que des particuliers, et publiez une nouvelle version avant de facturer un autre client.';
 type Version = { id: string; version: number; actif: boolean; publieeLe: string | null; indemniteForfaitaire: string | null };
 
 async function versions(request: APIRequestContext, token: string): Promise<Version[]> {

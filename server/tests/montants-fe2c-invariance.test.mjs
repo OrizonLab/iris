@@ -5,8 +5,9 @@
 // (compte de vente choisi par la nature des lignes, comme avant) »). Pour l'auditeur-montants : un test manquant qui touche un
 // montant est une remarque C (CLAUDE.md, règle 3).
 //
-// Décisions appliquées : Q9 A de Nelson du 06-12-2026 (catégorie d'opération proposée par la nature des lignes) et « Qf-3:A » du
-// 13-12-2026 (« la déduction devient une simple proposition, et l'on peut choisir B, S ou M sur tout brouillon ») ; « Qf-4: A »
+// Décisions appliquées : Q9 A de Nelson du 06-12-2026 (catégorie d'opération par la nature des lignes) et « Qf-3:A » du
+// 13-12-2026 (option A du message de questions : « la déduction devient une simple proposition, et l'on peut choisir B, S
+// ou M sur tout brouillon ») ; « Qf-4: A »
 // et « QB-1: B » du 13-12-2026 (la facture d'un particulier ne s'émet qu'avec sa date de la prestation : la série « sans
 // en-tête » est donc celle d'un client professionnel) ; règle existante des écritures (ventes par nature de ligne : 706 pour
 // les prestations, 707 pour les articles ; TVA par taux sur la base HT cumulée, #684) ; avis de l'expert-comptable du

@@ -548,7 +548,7 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
-    // Qf-3:A (« sur tout brouillon ») : un brouillon sans ligne admet M. Aucune route ne crée un brouillon sans ligne (« Une
+    // Qf-3:A (option A : « sur tout brouillon ») : un brouillon sans ligne admet M. Aucune route ne crée un brouillon sans ligne (« Une
     // facture doit contenir au moins une ligne. ») : ses lignes sont retirées en SQL, ce que le déclencheur de figement admet sur
     // un brouillon. Écarte le refus 409 d'avant le lot (REFUS_CATEGORIE_SANS_LIGNE).
     test('catégorie (Qf-3:A) : un brouillon sans ligne (lignes retirées en SQL) admet M, puis l’efface', async () => {
@@ -582,8 +582,8 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await o.enTete(sansChoix.id)).categorieOperation, null, 'natures mêlées sans choix : vide, sans refus');
     });
 
-    // Qf-3:A, à l'émission : « le choix du brouillon s'il existe, sinon la catégorie déduite (toutes PRESTATION → S, toutes
-    // ARTICLE → B) ». Un choix contraire à la proposition est gardé : S sur des articles, B sur des prestations, M sur l'un et
+    // Qf-3:A, à l'émission (cadrage FE-2c-1b v2, périmètre 1) : le choix du brouillon s'il existe, sinon la catégorie déduite
+    // (toutes PRESTATION → S, toutes ARTICLE → B). Un choix contraire à la proposition est gardé : S sur des articles, B sur des prestations, M sur l'un et
     // l'autre et sur une facture d'échéance ; un choix posé en SQL est gardé de même. Sans choix : S, B, et S pour une échéance.
     // Écarte la catégorie déduite qui écrase le choix (règle d'avant le lot), un choix gardé seulement sur des natures mêlées,
     // une émission qui ne déduirait plus rien sans choix, une correspondance inversée.
