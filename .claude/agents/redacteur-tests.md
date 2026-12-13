@@ -15,8 +15,8 @@ Tu ne reçois que ce fichier et la demande de Claude Code, la session principale
    - « Tests backend HTTP contre PostgreSQL jetable, tests Playwright dans un vrai navigateur pour les parcours critiques » ;
    - les règles 2 et 3 de la méthode ;
    - la règle sur les tests manquants qui touchent un montant.
-2. `server/tests/README.md`, et la section « Tests et CI » de `docs/CONFIGURATION-ENVIRONNEMENT.md`.
-3. Dans `docs/ROADMAP-PASSATION.md`, le bloc du lot et ceux qu'il touche (sections 1 et 4). Dans `docs/HISTORIQUE-DECISIONS.md`, les décisions de Nelson qu'il applique.
+2. `server/tests/README.md`, par recherche ciblée tant qu'il dépasse 60 Ko (`CLAUDE.md`, puce « Coût du circuit », piste 1), et la section « Tests et CI » de `docs/CONFIGURATION-ENVIRONNEMENT.md`.
+3. Dans `docs/ROADMAP-PASSATION.md`, par recherche ciblée tant qu'elle dépasse 60 Ko, le bloc du lot et ceux qu'il touche (sections 1 et 4). Dans `docs/HISTORIQUE-DECISIONS.md`, les décisions de Nelson qu'il applique.
 4. Dans `docs/PRODUCT-VISION-ERP-TECHNIQUE.md`, le parcours en cause.
 5. Les tests existants du domaine, pour en reprendre les aides et les conventions :
    - les derniers blocs `describe` de `server/tests/api.test.mjs` ;

@@ -69,6 +69,10 @@ jobs:
           fetch-depth: 2
       - name: Tests des scripts de la CI
         run: node --test .github/scripts/perimetre-ci.test.mjs
+      # Contrôle lancé avant chaque push (décision du 13-12-2026, CLAUDE.md, puce « Coût du circuit ») : ses tests
+      # tournent ici, sans dépendance, à chaque série.
+      - name: Tests du contrôle avant push
+        run: node --test .github/scripts/controle-avant-push.test.mjs
       - name: Fichiers changés et périmètre
         id: perimetre
         env:
