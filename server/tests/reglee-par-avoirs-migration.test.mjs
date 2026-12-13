@@ -99,7 +99,9 @@ if (!adminUrl) {
         // Colonnes lues nommées : le client Prisma suit le schéma courant, dont les colonnes ajoutées après cette migration
         // (Facture.cleEnvoi, lot X) n'existent pas dans cette base.
       }, select: { id: true } });
-      await tx.factureLigne.create({ data: { factureId: creee.id, ordre: 0, designation: `TEST ${numero}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: ht, tauxTva: 20, totalHt: ht, totalTtc: ttc } });
+      // Même raison pour la ligne : les colonnes ajoutées par FE-2b-1 (FactureLigne.unite, casTvaZeroId et copies) n'existent
+      // pas dans cette base.
+      await tx.factureLigne.create({ data: { factureId: creee.id, ordre: 0, designation: `TEST ${numero}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: ht, tauxTva: 20, totalHt: ht, totalTtc: ttc }, select: { id: true } });
       await tx.factureVentilationTva.create({ data: { factureId: creee.id, tauxTva: 20, totalHt: ht, totalTva: tva, totalTtc: ttc } });
       const sens = (montant, debit) => (debit === (type === 'FACTURE') ? { debit: montant, credit: 0 } : { debit: 0, credit: montant });
       await tx.ecritureFacture.createMany({ data: [

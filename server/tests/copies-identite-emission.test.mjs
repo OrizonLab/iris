@@ -53,6 +53,11 @@ const COLONNES_FACTURE = [...COPIES_CLIENT, ...COPIES_PAIEMENT];
 // Toutes les copies posées à l'émission, l'option pour les débits de K-1b comprise.
 const COPIES = [...COLONNES_FACTURE, 'optionDebitsEmission'];
 const COLONNES_IDENTITE = ['siren', 'codePays', 'adresseReceptionStatuts'];
+// Colonnes qu'une migration postérieure au lot ajoute à une table existante, nullables et sans valeur par défaut : les sept
+// colonnes de ligne de FE-2b-1 (20261213120000_lignes_unite_cas_tva_zero, cadrage FE-2b v3, § 4.1 et § 4.5 : « sans
+// remplissage » ; consigne de Claude Code du 13-12-2026). Écartées de l'empreinte d'après la migration comme celles du lot, et
+// comptées si elles sont remplies : une reprise de ces colonnes sur une ligne d'avant reste un changement.
+const COLONNES_POSTERIEURES = { FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'] };
 const COPIES_NULLES = Object.fromEntries(COPIES.map((c) => [c, null]));
 const PAIEMENT_NUL = { paiementMoyenAttendu: null, paiementIban: null, paiementBic: null };
 
@@ -359,7 +364,7 @@ if (!TEST_DATABASE_URL) {
     // Empreinte de toute la base par un client pg, les colonnes nouvelles écartées de Facture et de IdentiteEmetteur.
     const empreintePg = async (db, sansColonnesDuLot) => {
       const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`)).rows.map((r) => r.tablename);
-      const sql = tables.map((t) => sqlEmpreinte(t, sansColonnesDuLot ? ({ Facture: COLONNES_FACTURE, IdentiteEmetteur: COLONNES_IDENTITE }[t] ?? []) : [])).join(' UNION ALL ');
+      const sql = tables.map((t) => sqlEmpreinte(t, sansColonnesDuLot ? [...({ Facture: COLONNES_FACTURE, IdentiteEmetteur: COLONNES_IDENTITE }[t] ?? []), ...(COLONNES_POSTERIEURES[t] ?? [])] : [])).join(' UNION ALL ');
       return Object.fromEntries((await db.query(sql)).rows.map(({ t, n, h }) => [t, `${n}:${h}`]));
     };
 
@@ -400,7 +405,8 @@ if (!TEST_DATABASE_URL) {
         etatApresMigration = {
           empreinte: await empreintePg(db, true),
           nouvellesNonNulles: (await db.query(`SELECT count(*)::int AS n FROM "Facture" WHERE ${COLONNES_FACTURE.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n
-            + (await db.query(`SELECT count(*)::int AS n FROM "IdentiteEmetteur" WHERE ${COLONNES_IDENTITE.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n,
+            + (await db.query(`SELECT count(*)::int AS n FROM "IdentiteEmetteur" WHERE ${COLONNES_IDENTITE.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n
+            + (await db.query(`SELECT count(*)::int AS n FROM "FactureLigne" WHERE ${COLONNES_POSTERIEURES.FactureLigne.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n,
         };
       } finally {
         await db.end().catch(() => {});

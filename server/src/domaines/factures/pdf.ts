@@ -3,6 +3,7 @@ import { ligneColonnes, ouvrirDocumentPdf, replierTexte, type IdentiteImprimee }
 import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { comparerReperes } from '../reglements/lectureFacture';
 import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
+import { mentionRepliee, placementMentionTvaZero, quantiteImprimee } from './lignesTva';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -54,7 +55,8 @@ export function lignesReglementsImprimes(reglements: ReglementsImprimes): string
 // contre-passation ou un avoir partiel les change, le reste du document non. Depuis K-1b-1 (cadrage v4.1, § 3.2.5), pour
 // toute pièce qui porte ces copies : sous chaque ligne d'échéance, sa sous-ligne (quantité et prix, base, remise et net) et,
 // si elle est régularisée, le texte de régularisation figé à l'émission avec le prix annuel figé de la ligne ; avant les
-// mentions légales, la période couverte et la date de la prestation.
+// mentions légales, la période couverte et la date de la prestation. Depuis FE-2b-1 (NC-1, QC2 A ; ./lignesTva.ts) : la
+// mention copiée du cas de TVA à 0 %, une fois sous « TVA 0 % sur … » ou sous chaque ligne qui la porte.
 export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null): Promise<Buffer> {
   const identite: IdentiteImprimee | null = facture.identiteEmetteur ?? null;
   const estAvoir = facture.type === 'AVOIR';
@@ -96,19 +98,25 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   pdf.moveDown();
   pdf.font('Courier');
   ligne(colonnes('Désignation', 'Qté', 'PU HT', 'TVA', 'Total HT'), { taille: 9 });
-  for (const item of facture.lignes) {
+  const mentionTvaZero = placementMentionTvaZero(facture.lignes);
+  facture.lignes.forEach((item: any, rang: number) => {
     const [premiere, ...suite] = replierTexte(String(item.designation), 36);
-    ligne(colonnes(premiere, String(item.quantite), formatMontantFacture(item.prixUnitaireHt), `${Number(item.tauxTva)} %`, formatMontantFacture(item.totalHt)), { taille: 9 });
+    ligne(colonnes(premiere, quantiteImprimee(item), formatMontantFacture(item.prixUnitaireHt), `${Number(item.tauxTva)} %`, formatMontantFacture(item.totalHt)), { taille: 9 });
     for (const reste of suite) ligne(reste, { taille: 9 });
     for (const texte of textesSousLigne(item.echeanceFacturee, facture.mentionRegularisation)) {
       for (const morceau of replierTexte(texte, 80)) ligne(morceau, { taille: 8 });
     }
-  }
+    const mention = mentionTvaZero.parLigne[rang];
+    if (mention) for (const morceau of mentionRepliee(mention)) ligne(morceau, { taille: 8 });
+  });
   pdf.font('Helvetica');
   pdf.moveDown();
   const tvaParTaux = ventilationFacture(facture).map(ventilation => ({ taux: ventilation.tauxTva, ht: ventilation.totalHt, tva: ventilation.totalTva }));
   ligne(`Total HT : ${formatMontantFacture(facture.totalHt)}`, { taille: 10, align: 'right' });
-  for (const cumul of tvaParTaux) ligne(`TVA ${cumul.taux} % sur ${formatMontantFacture(cumul.ht)} : ${formatMontantFacture(cumul.tva)}`, { taille: 10, align: 'right' });
+  for (const cumul of tvaParTaux) {
+    ligne(`TVA ${cumul.taux} % sur ${formatMontantFacture(cumul.ht)} : ${formatMontantFacture(cumul.tva)}`, { taille: 10, align: 'right' });
+    if (cumul.taux === 0 && mentionTvaZero.sousTotal) for (const morceau of mentionRepliee(mentionTvaZero.sousTotal)) ligne(morceau, { taille: 8, align: 'right' });
+  }
   ligne(`TVA totale : ${formatMontantFacture(facture.totalTva)}`, { taille: 10, align: 'right' });
   ligne(`Total TTC : ${formatMontantFacture(facture.totalTtc)}`, { taille: 13, align: 'right' });
   pdf.moveDown();

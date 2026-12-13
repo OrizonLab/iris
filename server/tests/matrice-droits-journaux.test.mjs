@@ -783,6 +783,18 @@ if (!TEST_DATABASE_URL) {
       // écrire en 5a (ses cibles y sont des pièces d'une autre origine, 409) ; entrée MODIFICATION_BROUILLON_ECHEANCE au nom
       // de son auteur, lue par SA, AD et refusée au compte témoin.
       for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'PATCH /api/factures/:id/brouillon', 'facture-echeance-brouillon', 'défaut, corps date de la prestation au quinze du mois', () => ({ datePrestation: d.prestationEcheance }), { source: 'nouvelle' });
+      // Lot FE-2b-1 (cadrage FE-2b v3, § 2.3 et § 5) : unité d'une ligne de brouillon, entrée au journal de la facture au nom de
+      // son auteur ; l'assistante technique sur le brouillon de son poste. Cas de TVA à 0 % et codes d'unité : entrées du journal
+      // d'administration, type PARAMETRES, au nom de leur auteur (administration seule). Corps de 5a et 5b.
+      for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'PATCH /api/factures/:id/lignes/:ligneId', 'ligne-facture-brouillon', 'défaut, corps unite', () => ({ unite: 'TEST unité de la matrice' }));
+      ajouter('AT', 'PATCH /api/factures/:id/lignes/:ligneId', 'ligne-facture-at-brouillon', 'défaut, corps unite', () => ({ unite: 'TEST unité de la matrice' }));
+      for (const compte of [SA, 'AD', 'DIR']) {
+        ajouter(compte, 'POST /api/cas-tva-zero', SANS_CIBLE, 'défaut, corps cas d’exonération complet', () => ({ libelle: 'TEST Cas E de la matrice des journaux', tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-132', tvaMotifTexte: 'TEST Motif d’exonération de la matrice', tvaMention: 'TEST Exonération : mention de la matrice' }));
+        ajouter(compte, 'PUT /api/cas-tva-zero/:id', 'cas-tva-zero-actif', 'défaut, corps libellé et version', () => ({ libelle: 'TEST Cas AE matrice des journaux renommé', expectedUpdatedAt: cibleDe('cas-tva-zero', 'cas-tva-zero-actif').ids.version }));
+        ajouter(compte, 'POST /api/correspondances-unites', SANS_CIBLE, 'défaut, corps unité et code', () => ({ unite: 'TEST jour matrice des journaux', uniteCode: 'DAY' }));
+        ajouter(compte, 'PUT /api/correspondances-unites/:id', 'correspondance-unite', 'défaut, corps code changé', () => ({ uniteCode: 'MIN' }));
+        ajouter(compte, 'DELETE /api/correspondances-unites/:id', 'correspondance-unite', 'défaut', corpsVide);
+      }
 
       // Comptabilité : journal d'un compte, journal des règles ; création et import de comptes sans entrée (écart connu).
       for (const compte of [SA, 'AD', 'DIR']) {

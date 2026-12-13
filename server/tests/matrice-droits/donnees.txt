@@ -138,6 +138,10 @@ AD | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp |
 AD | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AD | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AD | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+AD | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
+AD | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
+AD | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
+AD | GET /api/cas-tva-zero/actifs | — | défaut | éléments [] | cas-tva-zero-actif
 AD | GET /api/catalogue/:family | family=prestations | défaut | clés [] | actif, categorie, categorieId, createdAt, description, dureeIndicativeMin, estMainOeuvre, heuresParJour, id, nom, prixAchatHt, prixDemiJourneeHorsContratHt, prixDemiJourneeSousContratHt, prixHeureSousContratHt, prixJourHorsContratHt, prixJourSousContratHt, prixVenteHt, reference, tauxTva, unite, updatedAt
 AD | GET /api/catalogue/:family | family=prestations | défaut | montants main-oeuvre-matrice | prixAchatHt=null
 AD | GET /api/catalogue/:family | family=prestations | défaut | montants prestation-catalogue | prixAchatHt=présent
@@ -673,6 +677,8 @@ AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AD | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
+AD | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
+AD | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
 AD | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
 AD | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 AD | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
@@ -727,12 +733,12 @@ AD | GET /api/factures | — | défaut | clés [].avoirs[].lignes[] | tauxTva, t
 AD | GET /api/factures | — | défaut | clés [].avoirs[].ventilationTva[] | tauxTva, totalHt
 AD | GET /api/factures | — | défaut | clés [].client | id, raisonSociale
 AD | GET /api/factures | — | défaut | clés [].factureOrigine | id, numero
-AD | GET /api/factures | — | défaut | clés [].lignes[] | designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc
+AD | GET /api/factures | — | défaut | clés [].lignes[] | casTvaZeroId, designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, unite, uniteCode
 AD | GET /api/factures | — | défaut | clés [].mentionsLegalesVersion | cgv, escompte, id, mentions, penalites, publieeLe, version
 AD | GET /api/factures | — | défaut | clés [].ventilationTva[] | factureId, id, tauxTva, totalHt, totalTtc, totalTva
 AD | GET /api/factures | — | défaut | éléments [] | avoir-emis, avoir-facture-at, facture-at-brouillon, facture-at-emise, facture-brouillon, facture-emise, « TEST facture avoir de l’assistante matrice », « TEST facture avoir matrice »
 AD | GET /api/factures | — | défaut | éléments [].avoirs[] | avoir-emis, avoir-facture-at
-AD | GET /api/factures | — | défaut | éléments [].lignes[] | « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture brouillon de l’assistante matrice », « TEST TEST facture brouillon matrice », « TEST TEST facture émise de l’assistante matrice », « TEST TEST facture émise matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
+AD | GET /api/factures | — | défaut | éléments [].lignes[] | ligne-facture-at-brouillon, ligne-facture-brouillon, ligne-facture-emise, « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture émise de l’assistante matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
 AD | GET /api/factures | — | défaut | éléments [].ventilationTva[] | (sans libellé) ×2, facture avoir-emis, facture avoir-facture-at, facture facture-at-brouillon, facture facture-at-emise, facture facture-brouillon, facture facture-emise
 AD | GET /api/factures/:id/document.pdf | avoir-emis | défaut | réponse | 200 application/pdf
 AD | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
@@ -1171,6 +1177,9 @@ AD | GET /api/journal-administration | — | défaut | clés .entrees[].avant | 
 AD | GET /api/journal-administration | — | défaut | éléments .auteurs[] | SA
 AD | GET /api/journal-administration | — | défaut | éléments .entrees[] | COMPTE FICHE_INTERVENANT TECH, COMPTE RATTACHEMENT CT, COMPTE RATTACHEMENT CT-BRANCHE, COMPTE RATTACHEMENT TECH, COMPTE SUPPRESSION « TEST Matrice SUPPRIME (matrice.supprime@iris.test) », INTERVENANT RATTACHEMENT_MAIN_OEUVRE fiche-tech, MAIN_OEUVRE CREATION main-oeuvre-matrice, PARTAGE_PLANNING PUBLICATION, SOCIETE LOGO_DOCUMENTS, SOCIETE MODIFICATION
 AD | GET /api/journal-administration/export.csv | — | défaut | réponse | 200 text/csv
+AD | GET /api/listes-officielles | — | défaut | clés . | categories, codesUnite, codesVatex, paires
+AD | GET /api/listes-officielles | — | défaut | clés .categories[] | code, codesVatex, libelle, mentionContient, motifExige
+AD | GET /api/listes-officielles | — | défaut | clés .paires | VATEX-EU-AE, VATEX-EU-D, VATEX-EU-F, VATEX-EU-G, VATEX-EU-I, VATEX-EU-IC, VATEX-EU-J, VATEX-EU-O
 AD | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 AD | GET /api/me | — | défaut | valeurs | role=ADMIN ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write+clients:read+devis:read+devis:write
 AD | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, mentions, penalites, publieeLe, version
@@ -1284,6 +1293,10 @@ AD-COM | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-re
 AD-COM | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AD-COM | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AD-COM | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+AD-COM | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
+AD-COM | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
+AD-COM | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
+AD-COM | GET /api/cas-tva-zero/actifs | — | défaut | éléments [] | cas-tva-zero-actif
 AD-COM | GET /api/catalogue/:family | family=prestations | défaut | clés [] | actif, categorie, categorieId, createdAt, description, dureeIndicativeMin, estMainOeuvre, heuresParJour, id, nom, prixAchatHt, prixDemiJourneeHorsContratHt, prixDemiJourneeSousContratHt, prixHeureSousContratHt, prixJourHorsContratHt, prixJourSousContratHt, prixVenteHt, reference, tauxTva, unite, updatedAt
 AD-COM | GET /api/catalogue/:family | family=prestations | défaut | montants main-oeuvre-matrice | prixAchatHt=null
 AD-COM | GET /api/catalogue/:family | family=prestations | défaut | montants prestation-catalogue | prixAchatHt=présent
@@ -1819,6 +1832,8 @@ AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-ac
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AD-COM | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
+AD-COM | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
+AD-COM | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
 AD-COM | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
 AD-COM | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 AD-COM | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
@@ -1873,12 +1888,12 @@ AD-COM | GET /api/factures | — | défaut | clés [].avoirs[].lignes[] | tauxTv
 AD-COM | GET /api/factures | — | défaut | clés [].avoirs[].ventilationTva[] | tauxTva, totalHt
 AD-COM | GET /api/factures | — | défaut | clés [].client | id, raisonSociale
 AD-COM | GET /api/factures | — | défaut | clés [].factureOrigine | id, numero
-AD-COM | GET /api/factures | — | défaut | clés [].lignes[] | designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc
+AD-COM | GET /api/factures | — | défaut | clés [].lignes[] | casTvaZeroId, designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, unite, uniteCode
 AD-COM | GET /api/factures | — | défaut | clés [].mentionsLegalesVersion | cgv, escompte, id, mentions, penalites, publieeLe, version
 AD-COM | GET /api/factures | — | défaut | clés [].ventilationTva[] | factureId, id, tauxTva, totalHt, totalTtc, totalTva
 AD-COM | GET /api/factures | — | défaut | éléments [] | avoir-emis, avoir-facture-at, facture-at-brouillon, facture-at-emise, facture-brouillon, facture-emise, « TEST facture avoir de l’assistante matrice », « TEST facture avoir matrice »
 AD-COM | GET /api/factures | — | défaut | éléments [].avoirs[] | avoir-emis, avoir-facture-at
-AD-COM | GET /api/factures | — | défaut | éléments [].lignes[] | « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture brouillon de l’assistante matrice », « TEST TEST facture brouillon matrice », « TEST TEST facture émise de l’assistante matrice », « TEST TEST facture émise matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
+AD-COM | GET /api/factures | — | défaut | éléments [].lignes[] | ligne-facture-at-brouillon, ligne-facture-brouillon, ligne-facture-emise, « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture émise de l’assistante matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
 AD-COM | GET /api/factures | — | défaut | éléments [].ventilationTva[] | (sans libellé) ×2, facture avoir-emis, facture avoir-facture-at, facture facture-at-brouillon, facture facture-at-emise, facture facture-brouillon, facture facture-emise
 AD-COM | GET /api/factures/:id/document.pdf | avoir-emis | défaut | réponse | 200 application/pdf
 AD-COM | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
@@ -2317,6 +2332,9 @@ AD-COM | GET /api/journal-administration | — | défaut | clés .entrees[].avan
 AD-COM | GET /api/journal-administration | — | défaut | éléments .auteurs[] | SA
 AD-COM | GET /api/journal-administration | — | défaut | éléments .entrees[] | COMPTE FICHE_INTERVENANT TECH, COMPTE RATTACHEMENT CT, COMPTE RATTACHEMENT CT-BRANCHE, COMPTE RATTACHEMENT TECH, COMPTE SUPPRESSION « TEST Matrice SUPPRIME (matrice.supprime@iris.test) », INTERVENANT RATTACHEMENT_MAIN_OEUVRE fiche-tech, MAIN_OEUVRE CREATION main-oeuvre-matrice, PARTAGE_PLANNING PUBLICATION, SOCIETE LOGO_DOCUMENTS, SOCIETE MODIFICATION
 AD-COM | GET /api/journal-administration/export.csv | — | défaut | réponse | 200 text/csv
+AD-COM | GET /api/listes-officielles | — | défaut | clés . | categories, codesUnite, codesVatex, paires
+AD-COM | GET /api/listes-officielles | — | défaut | clés .categories[] | code, codesVatex, libelle, mentionContient, motifExige
+AD-COM | GET /api/listes-officielles | — | défaut | clés .paires | VATEX-EU-AE, VATEX-EU-D, VATEX-EU-F, VATEX-EU-G, VATEX-EU-I, VATEX-EU-IC, VATEX-EU-J, VATEX-EU-O
 AD-COM | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 AD-COM | GET /api/me | — | défaut | valeurs | role=ADMIN ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write+clients:read+devis:read+devis:write
 AD-COM | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, mentions, penalites, publieeLe, version
@@ -2430,6 +2448,8 @@ AT | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp |
 AT | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AT | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AT | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+AT | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
+AT | GET /api/cas-tva-zero/actifs | — | défaut | éléments [] | cas-tva-zero-actif
 AT | GET /api/categories | — | défaut | clés [] | description, id, nom
 AT | GET /api/categories | — | défaut | éléments [] | categorie
 AT | GET /api/chantiers | — | défaut | clés [] | achats, adresse, annuleLe, annuleParId, baremeReduit, budgetGlobalVendu, budgetMainOeuvreVendu, budgetMaterielVendu, client, clientId, commercial, commercialId, coutMaterielPrevu, createdAt, dateDebut, dateEncaissement, dateFin, encaisse, heuresVendues, id, metrics, motifAnnulation, nom, numeroDevis, peutCloturer, pointages, responsable, responsableId, statut, types, updatedAt
@@ -2929,12 +2949,12 @@ AT | GET /api/factures | — | défaut | clés [].avoirs[].lignes[] | tauxTva, t
 AT | GET /api/factures | — | défaut | clés [].avoirs[].ventilationTva[] | tauxTva, totalHt
 AT | GET /api/factures | — | défaut | clés [].client | id, raisonSociale
 AT | GET /api/factures | — | défaut | clés [].factureOrigine | id, numero
-AT | GET /api/factures | — | défaut | clés [].lignes[] | designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc
+AT | GET /api/factures | — | défaut | clés [].lignes[] | casTvaZeroId, designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, unite, uniteCode
 AT | GET /api/factures | — | défaut | clés [].mentionsLegalesVersion | cgv, escompte, id, mentions, penalites, publieeLe, version
 AT | GET /api/factures | — | défaut | clés [].ventilationTva[] | factureId, id, tauxTva, totalHt, totalTtc, totalTva
 AT | GET /api/factures | — | défaut | éléments [] | avoir-facture-at, facture-at-brouillon, facture-at-emise, « TEST facture avoir de l’assistante matrice »
 AT | GET /api/factures | — | défaut | éléments [].avoirs[] | avoir-facture-at
-AT | GET /api/factures | — | défaut | éléments [].lignes[] | « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture brouillon de l’assistante matrice », « TEST TEST facture émise de l’assistante matrice », « TEST avoir de l’assistante matrice »
+AT | GET /api/factures | — | défaut | éléments [].lignes[] | ligne-facture-at-brouillon, « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture émise de l’assistante matrice », « TEST avoir de l’assistante matrice »
 AT | GET /api/factures | — | défaut | éléments [].ventilationTva[] | (sans libellé), facture avoir-facture-at, facture facture-at-brouillon, facture facture-at-emise
 AT | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
 AT | GET /api/factures/:id/document.pdf | facture-at-emise | défaut | réponse | 200 application/pdf
@@ -4484,6 +4504,10 @@ DIR | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp 
 DIR | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 DIR | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 DIR | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+DIR | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
+DIR | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
+DIR | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
+DIR | GET /api/cas-tva-zero/actifs | — | défaut | éléments [] | cas-tva-zero-actif
 DIR | GET /api/catalogue/:family | family=prestations | défaut | clés [] | actif, categorie, categorieId, createdAt, description, dureeIndicativeMin, estMainOeuvre, heuresParJour, id, nom, prixAchatHt, prixDemiJourneeHorsContratHt, prixDemiJourneeSousContratHt, prixHeureSousContratHt, prixJourHorsContratHt, prixJourSousContratHt, prixVenteHt, reference, tauxTva, unite, updatedAt
 DIR | GET /api/catalogue/:family | family=prestations | défaut | montants main-oeuvre-matrice | prixAchatHt=null
 DIR | GET /api/catalogue/:family | family=prestations | défaut | montants prestation-catalogue | prixAchatHt=présent
@@ -5033,6 +5057,8 @@ DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 DIR | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
+DIR | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
+DIR | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
 DIR | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
 DIR | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 DIR | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
@@ -5087,12 +5113,12 @@ DIR | GET /api/factures | — | défaut | clés [].avoirs[].lignes[] | tauxTva, 
 DIR | GET /api/factures | — | défaut | clés [].avoirs[].ventilationTva[] | tauxTva, totalHt
 DIR | GET /api/factures | — | défaut | clés [].client | id, raisonSociale
 DIR | GET /api/factures | — | défaut | clés [].factureOrigine | id, numero
-DIR | GET /api/factures | — | défaut | clés [].lignes[] | designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc
+DIR | GET /api/factures | — | défaut | clés [].lignes[] | casTvaZeroId, designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, unite, uniteCode
 DIR | GET /api/factures | — | défaut | clés [].mentionsLegalesVersion | cgv, escompte, id, mentions, penalites, publieeLe, version
 DIR | GET /api/factures | — | défaut | clés [].ventilationTva[] | factureId, id, tauxTva, totalHt, totalTtc, totalTva
 DIR | GET /api/factures | — | défaut | éléments [] | avoir-emis, avoir-facture-at, facture-at-brouillon, facture-at-emise, facture-brouillon, facture-emise, « TEST facture avoir de l’assistante matrice », « TEST facture avoir matrice »
 DIR | GET /api/factures | — | défaut | éléments [].avoirs[] | avoir-emis, avoir-facture-at
-DIR | GET /api/factures | — | défaut | éléments [].lignes[] | « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture brouillon de l’assistante matrice », « TEST TEST facture brouillon matrice », « TEST TEST facture émise de l’assistante matrice », « TEST TEST facture émise matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
+DIR | GET /api/factures | — | défaut | éléments [].lignes[] | ligne-facture-at-brouillon, ligne-facture-brouillon, ligne-facture-emise, « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture émise de l’assistante matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
 DIR | GET /api/factures | — | défaut | éléments [].ventilationTva[] | (sans libellé) ×2, facture avoir-emis, facture avoir-facture-at, facture facture-at-brouillon, facture facture-at-emise, facture facture-brouillon, facture facture-emise
 DIR | GET /api/factures/:id/document.pdf | avoir-emis | défaut | réponse | 200 application/pdf
 DIR | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
@@ -5531,6 +5557,9 @@ DIR | GET /api/journal-administration | — | défaut | clés .entrees[].avant |
 DIR | GET /api/journal-administration | — | défaut | éléments .auteurs[] | SA
 DIR | GET /api/journal-administration | — | défaut | éléments .entrees[] | COMPTE FICHE_INTERVENANT TECH, COMPTE RATTACHEMENT CT, COMPTE RATTACHEMENT CT-BRANCHE, COMPTE RATTACHEMENT TECH, COMPTE SUPPRESSION « TEST Matrice SUPPRIME (matrice.supprime@iris.test) », INTERVENANT RATTACHEMENT_MAIN_OEUVRE fiche-tech, MAIN_OEUVRE CREATION main-oeuvre-matrice, PARTAGE_PLANNING PUBLICATION, SOCIETE LOGO_DOCUMENTS, SOCIETE MODIFICATION
 DIR | GET /api/journal-administration/export.csv | — | défaut | réponse | 200 text/csv
+DIR | GET /api/listes-officielles | — | défaut | clés . | categories, codesUnite, codesVatex, paires
+DIR | GET /api/listes-officielles | — | défaut | clés .categories[] | code, codesVatex, libelle, mentionContient, motifExige
+DIR | GET /api/listes-officielles | — | défaut | clés .paires | VATEX-EU-AE, VATEX-EU-D, VATEX-EU-F, VATEX-EU-G, VATEX-EU-I, VATEX-EU-IC, VATEX-EU-J, VATEX-EU-O
 DIR | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 DIR | GET /api/me | — | défaut | valeurs | role=DIRECTEUR ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write+clients:read+devis:read+devis:write
 DIR | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, mentions, penalites, publieeLe, version
@@ -5941,6 +5970,10 @@ SA | GET /api/admin/api-keys | — | défaut | valeurs CLE equipements:read+fina
 SA | GET /api/admin/api-keys | — | défaut | valeurs cle-active | actif=oui ; scopes=clients:read
 SA | GET /api/admin/api-keys | — | défaut | éléments [] | CLE catalogue:read, CLE catalogue:read+finances:read, CLE chantiers:read, CLE chantiers:read+finances:read, CLE clients:read, CLE clients:read+finances:read, CLE company:read, CLE company:read+finances:read, CLE devis:read, CLE devis:read+finances:read, CLE equipements:read, CLE equipements:read+finances:read, cle-active
 SA | GET /api/admin/api-scopes | — | défaut | clés . | scopes
+SA | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
+SA | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
+SA | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
+SA | GET /api/cas-tva-zero/actifs | — | défaut | éléments [] | cas-tva-zero-actif
 SA | GET /api/catalogue/:family | family=prestations | défaut | clés [] | actif, categorie, categorieId, createdAt, description, dureeIndicativeMin, estMainOeuvre, heuresParJour, id, nom, prixAchatHt, prixDemiJourneeHorsContratHt, prixDemiJourneeSousContratHt, prixHeureSousContratHt, prixJourHorsContratHt, prixJourSousContratHt, prixVenteHt, reference, tauxTva, unite, updatedAt
 SA | GET /api/catalogue/:family | family=prestations | défaut | montants main-oeuvre-matrice | prixAchatHt=null
 SA | GET /api/catalogue/:family | family=prestations | défaut | montants prestation-catalogue | prixAchatHt=présent
@@ -6476,6 +6509,8 @@ SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 SA | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
+SA | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
+SA | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
 SA | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
 SA | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
 SA | GET /api/devis | — | défaut | clés [].conversions[] | cibleId, cibleType, createdAt, devisId, dossierId, id, rang
@@ -6530,12 +6565,12 @@ SA | GET /api/factures | — | défaut | clés [].avoirs[].lignes[] | tauxTva, t
 SA | GET /api/factures | — | défaut | clés [].avoirs[].ventilationTva[] | tauxTva, totalHt
 SA | GET /api/factures | — | défaut | clés [].client | id, raisonSociale
 SA | GET /api/factures | — | défaut | clés [].factureOrigine | id, numero
-SA | GET /api/factures | — | défaut | clés [].lignes[] | designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc
+SA | GET /api/factures | — | défaut | clés [].lignes[] | casTvaZeroId, designation, factureId, id, nature, ordre, prixUnitaireHt, quantite, tauxTva, totalHt, totalTtc, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, unite, uniteCode
 SA | GET /api/factures | — | défaut | clés [].mentionsLegalesVersion | cgv, escompte, id, mentions, penalites, publieeLe, version
 SA | GET /api/factures | — | défaut | clés [].ventilationTva[] | factureId, id, tauxTva, totalHt, totalTtc, totalTva
 SA | GET /api/factures | — | défaut | éléments [] | avoir-emis, avoir-facture-at, facture-at-brouillon, facture-at-emise, facture-brouillon, facture-emise, « TEST facture avoir de l’assistante matrice », « TEST facture avoir matrice »
 SA | GET /api/factures | — | défaut | éléments [].avoirs[] | avoir-emis, avoir-facture-at
-SA | GET /api/factures | — | défaut | éléments [].lignes[] | « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture brouillon de l’assistante matrice », « TEST TEST facture brouillon matrice », « TEST TEST facture émise de l’assistante matrice », « TEST TEST facture émise matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
+SA | GET /api/factures | — | défaut | éléments [].lignes[] | ligne-facture-at-brouillon, ligne-facture-brouillon, ligne-facture-emise, « TEST TEST facture avoir de l’assistante matrice », « TEST TEST facture avoir matrice », « TEST TEST facture émise de l’assistante matrice », « TEST avoir de l’assistante matrice », « TEST avoir matrice »
 SA | GET /api/factures | — | défaut | éléments [].ventilationTva[] | (sans libellé) ×2, facture avoir-emis, facture avoir-facture-at, facture facture-at-brouillon, facture facture-at-emise, facture facture-brouillon, facture facture-emise
 SA | GET /api/factures/:id/document.pdf | avoir-emis | défaut | réponse | 200 application/pdf
 SA | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
@@ -6974,6 +7009,9 @@ SA | GET /api/journal-administration | — | défaut | clés .entrees[].avant | 
 SA | GET /api/journal-administration | — | défaut | éléments .auteurs[] | SA, « Iris (démarrage, SUPERADMIN_EMAILS) »
 SA | GET /api/journal-administration | — | défaut | éléments .entrees[] | CLE_INTEGRATION CREATION CLE catalogue:read, CLE_INTEGRATION CREATION CLE catalogue:read+finances:read, CLE_INTEGRATION CREATION CLE chantiers:read, CLE_INTEGRATION CREATION CLE chantiers:read+finances:read, CLE_INTEGRATION CREATION CLE clients:read, CLE_INTEGRATION CREATION CLE clients:read+finances:read, CLE_INTEGRATION CREATION CLE company:read, CLE_INTEGRATION CREATION CLE company:read+finances:read, CLE_INTEGRATION CREATION CLE devis:read, CLE_INTEGRATION CREATION CLE devis:read+finances:read, CLE_INTEGRATION CREATION CLE equipements:read, CLE_INTEGRATION CREATION CLE equipements:read+finances:read, CLE_INTEGRATION CREATION cle-active, COMPTE CREATION SA, COMPTE FICHE_INTERVENANT TECH, COMPTE RATTACHEMENT CT, COMPTE RATTACHEMENT CT-BRANCHE, COMPTE RATTACHEMENT TECH, COMPTE SUPPRESSION « TEST Matrice SUPPRIME (matrice.supprime@iris.test) », INTERVENANT RATTACHEMENT_MAIN_OEUVRE fiche-tech, MAIN_OEUVRE CREATION main-oeuvre-matrice, PARTAGE_PLANNING PUBLICATION, SOCIETE LOGO_DOCUMENTS, SOCIETE MODIFICATION
 SA | GET /api/journal-administration/export.csv | — | défaut | réponse | 200 text/csv
+SA | GET /api/listes-officielles | — | défaut | clés . | categories, codesUnite, codesVatex, paires
+SA | GET /api/listes-officielles | — | défaut | clés .categories[] | code, codesVatex, libelle, mentionContient, motifExige
+SA | GET /api/listes-officielles | — | défaut | clés .paires | VATEX-EU-AE, VATEX-EU-D, VATEX-EU-F, VATEX-EU-G, VATEX-EU-I, VATEX-EU-IC, VATEX-EU-J, VATEX-EU-O
 SA | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 SA | GET /api/me | — | défaut | valeurs | role=SUPERADMIN ; accesFinance=non ; permissions=catalogue:read+catalogue:write+chantiers:archive+chantiers:read+chantiers:write+clients:read+clients:write+company:read+devis:read+devis:write+equipements:read+equipements:write+finances:read
 SA | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, mentions, penalites, publieeLe, version

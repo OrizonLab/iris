@@ -19,7 +19,7 @@ import { getCompanySettings } from '../administration/metier';
 import { CLES_COMPTABLES, verrouillerParametrageComptable, ImputationIncompletError, ecrituresPourPiece } from '../comptabilite/metier';
 import {
   factureInclude, formaterAdresseFacturation, FactureRattachementRefuse, ventilationTvaDerivee, ventilationFacture,
-  lignesAvoirPartiel, AvoirPlafondError, derniereDateFactureNumerotee, refusDocumentFacture, refuserOrigineAnnulee,
+  AvoirPlafondError, derniereDateFactureNumerotee, refusDocumentFacture, refuserOrigineAnnulee,
 } from './metier';
 import { tempsPasseDeLaChaine } from './tempsPasse';
 import { champsIdentiteManquants, figerIdentiteEmetteur, IdentiteEmetteurIncompleteError, verrouillerSocietePartage } from '../documents/identite';
@@ -36,6 +36,7 @@ import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
+import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 
 // Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
 const REFUS_AVOIR_PARTIEL = {
@@ -267,8 +268,9 @@ export function enregistrerRoutesFactures(app: Express): void {
         const totalHt = arrondiCommercialLigneHt(ligne?.quantite, ligne?.prixUnitaireHt);
         const totalTtc = centimesTtcLigne(totalHt, ligne?.tauxTva);
         if (totalTtc > PLAFOND_MONTANT) throw new FactureInvalideError('Montant de ligne hors des limites acceptées.');
-        return { ordre, designation, nature, quantite, prixUnitaireHt, tauxTva, totalHt, totalTtc };
+        return { ordre, designation, nature, quantite, prixUnitaireHt, tauxTva, totalHt, totalTtc, ...uniteEtCasSaisis(ligne, tauxTva) };
       });
+      exigerCasCoherents(lignes); // FE-2b-1 : au plus un cas de TVA à 0 % par facture (./lignesTva.ts)
       // La TVA légale s'arrondit sur la base HT cumulée de chaque taux, jamais ligne par ligne ; les sommes sont exactes (#684).
       const ventilationTva = ventilationTvaDerivee(lignes);
       const { totalHt, totalTva, totalTtc } = totauxPiece(lignes);
@@ -294,6 +296,7 @@ export function enregistrerRoutesFactures(app: Express): void {
             ? `L’intervention ${tempsPasse.reference} est au temps passé et se facture avec le chantier de son affaire, comme ses suites : créez la facture du chantier.`
             : `L’intervention ${tempsPasse.reference} est au temps passé : sa facture, et celle de ses suites, reprend les heures saisies. Créez-la par « Facture au temps passé ».`);
         }
+        await exigerCasChoisissables(tx, casDistincts(lignes)); // cas lus FOR SHARE, actifs, avant l'écriture du brouillon
         const creee = await tx.facture.create({ data: { clientId, clientRaisonSociale: client.raisonSociale, origine, chantierId, interventionId, contratMaintenanceId, motifHorsAffaire, dateEmission, dateEcheance, totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, lignes: { create: lignes }, ventilationTva: { create: ventilationTva } }, include: factureInclude });
         await tx.journalFacture.create({ data: { factureId: creee.id, acteurId: req.user!.id, action: 'CREATION_BROUILLON', detail: `Origine ${origine}` } });
         return creee;
@@ -433,6 +436,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // Facture d'échéance (K-1b-1) : concordance, escompte, option pour les débits, puis copies figées. Un refus
         // laisse le brouillon en brouillon et ne consomme aucun numéro.
         const copiesEcheance = await controlerEtFigerEcheance(tx, facture, mentions);
+        // FE-2b-1 : un cas de TVA à 0 % au plus (409), puis code d'unité et copies du cas sur les lignes, avant EMISE.
+        await copierLignesALEmission(tx, facture);
         // Avant le numéro : un refus ne consomme aucun numéro de la séquence, et annule la copie de
         // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.
         const identiteEmetteurId = await figerIdentiteEmetteur(tx);
@@ -566,15 +571,15 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
   // déjà servie pour une autre demande est refusée en 409, sans rien dire de ce qu'elle porte. Facultative : une
   // demande sans clé suit le comportement d'avant.
   app.post('/api/factures/:id/avoirs', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
-    let lignes: ReturnType<typeof lignesAvoirPartiel> = [];
+    let lignes: ReturnType<typeof lignesAvoirAvecUnite> = [];
     // Même demande : un avoir partiel de cette facture, créé par ce compte, aux mêmes lignes (ordre, désignation,
-    // nature, quantité, prix unitaire HT et taux, comparés en décimal après la normalisation de lignesAvoirPartiel).
+    // nature, quantité, prix unitaire HT, taux, comparés en décimal après la normalisation de lignesAvoirPartiel, et unité).
     // Sinon, rendre l'avoir annoncerait à l'écran une pièce qui ne correspond pas aux montants saisis.
     const repondreExistant = (existant: Prisma.FactureGetPayload<{ include: typeof factureInclude }>) => {
       const memesLignes = existant.lignes.length === lignes.length && lignes.every((ligne, index) => {
         const figee = existant.lignes[index];
         return figee.ordre === ligne.ordre && figee.designation === ligne.designation && figee.nature === ligne.nature
-          && figee.quantite.equals(ligne.quantite) && figee.prixUnitaireHt.equals(ligne.prixUnitaireHt) && figee.tauxTva.equals(ligne.tauxTva);
+          && figee.quantite.equals(ligne.quantite) && figee.prixUnitaireHt.equals(ligne.prixUnitaireHt) && figee.tauxTva.equals(ligne.tauxTva) && figee.unite === ligne.unite;
       });
       if (existant.type !== 'AVOIR' || existant.estAvoirAnnulation || existant.factureOrigineId !== paramId(req) || existant.createdById !== req.user!.id || !memesLignes) {
         return res.status(409).json({ error: 'Cette clé d’envoi a déjà servi pour une autre demande d’avoir : rouvrez le formulaire.' });
@@ -584,7 +589,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
     const presente = req.body?.cleEnvoi !== undefined && req.body?.cleEnvoi !== null;
     const cleEnvoi = presente ? cleEnvoiValide(req.body.cleEnvoi) : null;
     try {
-      lignes = lignesAvoirPartiel(req.body?.lignes);
+      lignes = lignesAvoirAvecUnite(req.body?.lignes);
       if (presente && !cleEnvoi) return res.status(400).json({ error: 'Clé d’envoi de l’avoir invalide : rouvrez le formulaire.' });
       const resultat = await transactionVerifiee(async (tx) => {
         // PostgreSQL verrouille la facture source jusqu’à la fin de la transaction ; sans ce
@@ -654,7 +659,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
           clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse, ...copiesAvoir(facture),
           origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId, contratRecurrentId: facture.contratRecurrentId,
           motifHorsAffaire: facture.motifHorsAffaire, mentionsLegalesVersionId: facture.mentionsLegalesVersionId, identiteEmetteurId,
-          totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now, lignes: { create: lignes }, ventilationTva: { create: ventilationTva },
+          totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now, lignes: { create: await lignesAvoirAvecCopies(tx, lignes, facture.lignes) }, ventilationTva: { create: ventilationTva },
           ecrituresComptables: { create: ecritures }, cleEnvoi,
         }, include: factureInclude });
         // L'avoir rendu est celui relu après le scellement des écritures : un rejeu, qui relit la base, rend alors

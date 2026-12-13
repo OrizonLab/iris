@@ -327,6 +327,27 @@ export const FAMILLES = {
     libelle: 'fiche du catalogue (famille prestations)',
     cibles: [C('prestation-catalogue', 'fiche active de la famille prestations'), C(INEXISTANT, 'identifiant absent')],
   },
+  // Lot FE-2b-1 : cas de TVA à 0 % et correspondance des unités, posés en base par le jeu de données (sans entrée au journal
+  // d'administration : les lectures du journal restent celles d'avant le lot) ; lignes de facture, couple pièce et ligne,
+  // comme les lignes de prix des contrats récurrents.
+  'cas-tva-zero': {
+    libelle: 'cas de TVA à 0 %',
+    cibles: [C('cas-tva-zero-actif', 'cas actif « TEST Cas AE matrice » (autoliquidation), porté par aucune ligne'), C(INEXISTANT, 'identifiant absent')],
+  },
+  'correspondance-unite': {
+    libelle: 'correspondance d’unité',
+    cibles: [C('correspondance-unite', 'correspondance « TEST heure matrice » → HUR'), C(INEXISTANT, 'identifiant absent')],
+  },
+  'ligne-facture': {
+    libelle: 'ligne de facture : couple pièce et ligne',
+    cibles: [
+      C('ligne-facture-brouillon', 'ligne de facture-brouillon, sous cette pièce'),
+      C('ligne-facture-emise', 'ligne de facture-emise, sous cette pièce'),
+      C('ligne-facture-at-brouillon', 'ligne de facture-at-brouillon, sous cette pièce', { AT: 'pièce de son poste (créée par AT)' }),
+      C('ligne-autre-facture', 'ligne de facture-at-brouillon, sous facture-brouillon (couple incohérent)'),
+      C(INEXISTANT, 'facture-brouillon et ligne absente'),
+    ],
+  },
 };
 
 // Cible d'une famille, par son nom.
@@ -654,6 +675,20 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('facture', 'facture-at-brouillon', { id: factureAtBrouillon.id });
   fixer('facture', 'facture-at-emise', { id: factureAtEmise.id });
   fixer('facture', 'avoir-facture-at', { id: avoirAt.avoir?.id ?? avoirAt.id });
+  // Lot FE-2b-1 : lignes des pièces (couple pièce et ligne) ; un cas de TVA à 0 % et une correspondance d'unité, posés en base
+  // (les deux listes sont vides à l'installation ; aucune entrée au journal d'administration, que les lectures du journal ne
+  // voient donc pas). La version du cas (updatedAt) sert au corps valide de sa modification.
+  const ligneDe = async (factureId) => (await prisma.factureLigne.findFirstOrThrow({ where: { factureId }, orderBy: { ordre: 'asc' }, select: { id: true } })).id;
+  fixer('ligne-facture', 'ligne-facture-brouillon', { id: factureBrouillon.id, ligneId: await ligneDe(factureBrouillon.id) });
+  fixer('ligne-facture', 'ligne-facture-emise', { id: factureEmise.id, ligneId: await ligneDe(factureEmise.id) });
+  fixer('ligne-facture', 'ligne-facture-at-brouillon', { id: factureAtBrouillon.id, ligneId: await ligneDe(factureAtBrouillon.id) });
+  fixer('ligne-facture', 'ligne-autre-facture', { id: factureBrouillon.id, ligneId: await ligneDe(factureAtBrouillon.id) });
+  const casTvaZero = await prisma.casTvaZero.create({ data: {
+    libelle: 'TEST Cas AE matrice', tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', tvaMotifTexte: 'TEST Motif d’autoliquidation de la matrice', tvaMention: 'TEST Autoliquidation : mention de la matrice',
+  }, select: { id: true, updatedAt: true } });
+  fixer('cas-tva-zero', 'cas-tva-zero-actif', { id: casTvaZero.id, version: casTvaZero.updatedAt.toISOString() });
+  const correspondance = await prisma.correspondanceUnite.create({ data: { unite: 'TEST heure matrice', uniteCode: 'HUR' }, select: { id: true } });
+  fixer('correspondance-unite', 'correspondance-unite', { id: correspondance.id });
 
   // Clé d'intégration active.
   const cle = await api(SA, 'POST', '/api/admin/api-keys', { nom: 'TEST Clé matrice', scopes: ['clients:read'] }, 201);
@@ -673,6 +708,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
       if (['contact', 'site', 'equipement'].includes(famille)) fixer(famille, INEXISTANT, { clientId: clientActif.id, id: ID_INEXISTANT });
       else if (famille === 'cout-sav') fixer(famille, INEXISTANT, { id: affecteeTech.id, coutId: ID_INEXISTANT });
       else if (famille === 'ligne-contrat-recurrent') fixer(famille, INEXISTANT, { id: contratRecurrent.id, ligneId: ID_INEXISTANT });
+      else if (famille === 'ligne-facture') fixer(famille, INEXISTANT, { id: factureBrouillon.id, ligneId: ID_INEXISTANT });
       else fixer(famille, INEXISTANT, { id: ID_INEXISTANT });
     }
   }

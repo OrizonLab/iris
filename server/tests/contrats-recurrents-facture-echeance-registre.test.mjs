@@ -304,7 +304,16 @@ if (!process.env.TEST_DATABASE_URL) {
     // montant d'une ligne, une ligne ajoutée et une ligne d'une autre facture déplacée sur elle sont refusés dès l'écriture
     // (23514), sans attendre la validation ; sa suppression, par la clé étrangère de son échéance (23503). Témoin : la ligne
     // d'un brouillon hors affaire se modifie. Écarte un garde différé seulement, ou porté sur la seule facture émise.
-    test('ligne d’une facture d’échéance figée en SQL direct, brouillon compris : montant changé, ligne ajoutée, déplacée ou supprimée refusés dès l’écriture ; témoin hors affaire admis', async () => {
+    //
+    // Étendu par le lot FE-2b-1 (cadrage FE-2b v3 du 13-12-2026, § 4.1 et § 4.5, correctif R1 du contrôle, § 10.2 : « En SQL
+    // direct, sur une ligne d'échéance d'un brouillon : la modification des sept colonnes du lot est admise ; celle de
+    // `prixUnitaireHt`, `totalHt`, `quantite`, `tauxTva`, `designation`, `nature`, `ordre` ou `factureId` reste refusée
+    // (23514) »). Le garde ne relâche que les sept colonnes : sur la ligne à 0 % d'un brouillon d'échéance, chacune se modifie
+    // seule, et les sept ensemble ; toute autre colonne (et `totalTtc`, autre montant : § 4.5, « la seule modification des
+    // sept colonnes ») est refusée dès l'écriture par le garde (23514, sans nom de contrainte : ni un CHECK ni la vérification
+    // différée), seule ou jointe aux sept. Écarte un garde qui ne lirait que les montants (désignation, nature, ordre ou facture
+    // passeraient), et un garde qui ne laisserait passer que les deux colonnes choisies (les copies seraient refusées).
+    test('ligne d’une facture d’échéance figée en SQL direct, brouillon compris : montant changé, ligne ajoutée, déplacée ou supprimée refusés dès l’écriture ; témoin hors affaire admis ; FE-2b-1 : les sept colonnes du lot seules se modifient', async () => {
       const contrat = await contratMensuel('TEST Ligne figée');
       const f = await b.facturer(contrat.id, '2025-03-01');
       const lignes = await b.lignesFacture(f.id);
@@ -323,6 +332,44 @@ if (!process.env.TEST_DATABASE_URL) {
       }
       assert.equal(await b.essaiSql([sql('UPDATE "FactureLigne" SET "prixUnitaireHt" = 11, "totalHt" = 11, "totalTtc" = 13.2 WHERE "id" = $1', [ligneHA.id])], { immediat: true }), null, 'témoin : ligne d’un brouillon hors affaire');
       assert.deepEqual(await b.lignesFacture(f.id), lignes, 'lignes de la facture d’échéance inchangées');
+
+      // FE-2b-1 (R1) : ligne à 0 % d'un brouillon d'échéance (le cas ne se pose que sur une ligne à 0 %, CHECK du lot) ; le cas
+      // d'essai est inséré dans la même transaction annulée (clé étrangère), et rien n'en reste.
+      const contratZero = await contratMensuel('TEST Ligne figée à 0 %', { lignes: [ligne('TEST Ligne figée à 0 %', '100', { tauxTva: '0' })] });
+      const fZero = await b.facturer(contratZero.id, '2025-03-01');
+      const lignesZero = await b.lignesFacture(fZero.id);
+      const [ligneZ] = lignesZero;
+      assert.equal(ligneZ.tauxTva, '0.00');
+      const casId = randomUUID();
+      const cas = sql(`INSERT INTO "CasTvaZero" ("id", "libelle", "tvaCategorie", "tvaMotifCode", "tvaMotifTexte", "tvaMention", "actif", "updatedAt")
+        VALUES ($1, $2, 'AE', 'VATEX-EU-AE', 'TEST motif R1', 'TEST Autoliquidation R1', true, now())`, [casId, `TEST Cas R1 ${casId}`]);
+      const SEPT = { unite: 'heure', casTvaZeroId: casId, uniteCode: 'C62', tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', tvaMotifTexte: 'TEST motif R1', tvaMention: 'TEST Autoliquidation R1' };
+      const miseAJour = (valeurs) => {
+        const colonnes = Object.keys(valeurs);
+        return sql(`UPDATE "FactureLigne" SET ${colonnes.map((c, i) => `"${c}" = $${i + 2}`).join(', ')} WHERE "id" = $1`, [ligneZ.id, ...colonnes.map((c) => valeurs[c])]);
+      };
+      // Admis : chacune des sept colonnes seule, puis les sept ensemble (contraintes différées comprises).
+      for (const [colonne, valeur] of Object.entries(SEPT)) {
+        assert.equal(await b.essaiSql([cas, miseAJour({ [colonne]: valeur })], { immediat: true }), null, `colonne du lot « ${colonne} » : modification admise`);
+      }
+      assert.equal(await b.essaiSql([cas, miseAJour(SEPT)], { immediat: true }), null, 'les sept colonnes du lot ensemble : admises');
+      // Refusés dès l'écriture par le garde : chaque autre colonne, seule puis jointe aux sept.
+      const AUTRES = {
+        prixUnitaireHt: '99', totalHt: '99', totalTtc: '99', quantite: '2', tauxTva: '20', designation: 'TEST désignation changée',
+        nature: 'ARTICLE', ordre: 7, factureId: horsAffaire.id,
+      };
+      for (const [colonne, valeur] of Object.entries(AUTRES)) {
+        // Le garde est un déclencheur BEFORE (migration 20261211120000, facture_ligne_echeance_figee) : il refuse avant tout CHECK,
+        // même pour le taux de 20 % joint au cas.
+        for (const [valeurs, quoi] of [[{ [colonne]: valeur }, `« ${colonne} » seule`], [{ ...SEPT, [colonne]: valeur }, `« ${colonne} » jointe aux sept colonnes du lot`]]) {
+          const erreur = await b.essaiSql([cas, miseAJour(valeurs)], { immediat: false });
+          assert.equal(erreur?.code, '23514', `${quoi} : refusée dès l’écriture (${JSON.stringify(erreur)})`);
+          assert.equal(erreur.constraint, undefined, `${quoi} : refus du garde, et non d’un CHECK (${JSON.stringify(erreur)})`);
+          assert.match(erreur.message, /La ligne d'une facture d'échéance ne se modifie pas\./, `${quoi} : message du garde`);
+        }
+      }
+      assert.deepEqual(await b.lignesFacture(fZero.id), lignesZero, 'ligne à 0 % inchangée (transactions annulées)');
+      assert.equal((await b.sql.query('SELECT count(*)::int AS n FROM "CasTvaZero" WHERE "id" = $1', [casId])).rows[0].n, 0, 'aucun cas d’essai conservé');
     });
 
     // Contrainte différée (v3, § 3.2.9) : une facture d'échéance insérée en SQL direct, complète et cohérente, passe toutes les

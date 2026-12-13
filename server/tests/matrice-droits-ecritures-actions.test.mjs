@@ -5,11 +5,11 @@
 // Tests seuls : ce fichier enregistre le comportement actuel, sans rien corriger (cadrage §1 et §7). Il reprend les
 // outils, les comptes, le jeu de données et la table des routes de D1a-1 (server/tests/matrice-droits/), et ajoute
 // l'outil de remise en état (matrice-droits/remise-en-etat.mjs, avenant section 1, approche A3). Il enregistre :
-//  - les 17 routes (b) de session (action sans corps, avec un paramètre ; 20 avant le lot #587), jouées à corps vide
+//  - les 18 routes (b) de session (action sans corps, avec un paramètre ; 20 avant le lot #587, 17 avant le lot FE-2b-1), jouées à corps vide
 //    par les 16 comptes sur CHAQUE CIBLE RÉELLE de leur famille, et non plus sur un identifiant inexistant (cadrage
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
-//  - les 20 routes (a) marquées validation-avant-droit (17 avec une famille de cibles ; POST /api/achats, /api/heures
+//  - les 21 routes (a) marquées validation-avant-droit (18 avec une famille de cibles ; POST /api/achats, /api/heures
 //    et /api/devis sans famille ; 16 et 13 avant le lot #587, qui y range l'activation d'un compte, son accès
 //    financier et sa marque « aussi commercial »), rejouées AVEC UN CORPS VALIDE par les 16 comptes sur chaque cible
 //    réelle de leur famille, ou avec la cible portée par le corps (chantierId, clientId), dans et hors du périmètre. Le
@@ -167,6 +167,10 @@ const CORPS = {
   // Mentions du brouillon d'une facture d'échéance (lot K-1b-1) : une date de la prestation valide. Aucune pièce du jeu de
   // données n'est un brouillon d'échéance : la ligne enregistre le refus d'origine, de statut ou de périmètre, sans écriture.
   'PATCH /api/factures/:id/brouillon': (_cible, d) => [{ nom: 'datePrestation', corps: () => ({ datePrestation: d.aujourdhui }) }],
+  // Unité d'une ligne de brouillon (lot FE-2b-1 ; cadrage FE-2b v3, § 2.3) : une unité libre, sur chaque couple pièce et ligne.
+  // Les lignes du jeu de données sont à 20 % : le choix d'un cas de TVA à 0 % y serait refusé pour son taux, et non pour un
+  // droit ; il est éprouvé par lignes-unite-cas-tva-zero.test.mjs.
+  'PATCH /api/factures/:id/lignes/:ligneId': () => [{ nom: 'unite', corps: () => ({ unite: 'TEST unité de la matrice' }) }],
   // Conversion d'un devis : chacune des trois cibles, sans champ d'ouverture du chantier (titulaire, commercial,
   // types, date), ni coût d'achat prévu.
   'POST /api/devis/:id/convertir': (_cible, d) => [
@@ -389,9 +393,12 @@ if (!TEST_DATABASE_URL) {
     // famille de cibles.
     // Lot K-1b-1 (facture d'une échéance) : les mentions du brouillon (PATCH /api/factures/:id/brouillon) lisent le corps avant
     // le périmètre du poste ; 20 routes marquées, dont 17 avec une famille.
-    testPrepare('périmètre : les 17 routes (b) et les 20 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_B.length, 17, `routes (b) : ${ROUTES_B.join(', ')}`);
-      assert.equal(ROUTES_MARQUEES.length, 20, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
+    // Lot FE-2b-1 : la suppression d'un code d'unité (DELETE /api/correspondances-unites/:id) rejoint les (b), 18 ; l'unité et le
+    // cas de TVA à 0 % d'une ligne de brouillon (PATCH /api/factures/:id/lignes/:ligneId) lisent le corps avant le périmètre du
+    // poste : 21 routes marquées, dont 18 avec une famille.
+    testPrepare('périmètre : les 18 routes (b) et les 21 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_B.length, 18, `routes (b) : ${ROUTES_B.join(', ')}`);
+      assert.equal(ROUTES_MARQUEES.length, 21, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');
       assert.deepEqual(ROUTES_B.filter((route) => !ROUTES_SESSION[route].famille), [ROUTE_MENTIONS], 'seule route (b) sans famille : la publication des mentions légales');

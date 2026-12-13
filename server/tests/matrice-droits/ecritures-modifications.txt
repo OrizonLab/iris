@@ -377,6 +377,7 @@ AD | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps moti
 AD | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+AD | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 AD | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 AD | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
 AD | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -417,6 +418,7 @@ AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 AD | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 AD | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -518,6 +520,7 @@ AD | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 �
 AD | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 AD | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=non
 AD | POST /api/users | — | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 AD | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 AD | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 AD | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut, corps nom du contact | 404 « Contact introuvable. » inchangé
@@ -533,6 +536,7 @@ AD | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut, corps 
 AD | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut, corps période et suivi administratif | 404 « Commercial introuvable. » inchangé
 AD | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
 AD | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
+AD | PUT /api/correspondances-unites/:id | correspondance-unite | défaut, corps code changé | 200 écrit (CorrespondanceUnite,JournalAdministration)
 AD | PUT /api/devis/:id/statut | devis-acompte-attendu | défaut, corps statut=EN_ATTENTE_ACOMPTE | 200 écrit (Devis)
 AD | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statut=ENVOYE | 200 écrit (Devis)
 AD | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé
@@ -709,6 +713,7 @@ AD-COM | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps 
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+AD-COM | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 AD-COM | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 AD-COM | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
 AD-COM | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -749,6 +754,7 @@ AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD-COM | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 AD-COM | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD-COM | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 AD-COM | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -850,6 +856,7 @@ AD-COM | POST /api/planning/types | — | défaut, corps libellé et couleur | 2
 AD-COM | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 AD-COM | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=non
 AD-COM | POST /api/users | — | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD-COM | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 AD-COM | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 AD-COM | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 AD-COM | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut, corps nom du contact | 404 « Contact introuvable. » inchangé
@@ -865,6 +872,7 @@ AD-COM | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut, co
 AD-COM | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut, corps période et suivi administratif | 404 « Commercial introuvable. » inchangé
 AD-COM | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
 AD-COM | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
+AD-COM | PUT /api/correspondances-unites/:id | correspondance-unite | défaut, corps code changé | 200 écrit (CorrespondanceUnite,JournalAdministration)
 AD-COM | PUT /api/devis/:id/statut | devis-acompte-attendu | défaut, corps statut=EN_ATTENTE_ACOMPTE | 200 écrit (Devis)
 AD-COM | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statut=ENVOYE | 200 écrit (Devis)
 AD-COM | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé
@@ -2482,6 +2490,7 @@ DIR | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps mot
 DIR | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 DIR | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 DIR | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+DIR | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 DIR | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 DIR | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
 DIR | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -2522,6 +2531,7 @@ DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-co
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+DIR | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 DIR | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 DIR | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 DIR | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -2623,6 +2633,7 @@ DIR | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 
 DIR | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 DIR | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=non
 DIR | POST /api/users | — | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+DIR | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 DIR | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 DIR | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 DIR | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut, corps nom du contact | 404 « Contact introuvable. » inchangé
@@ -2638,6 +2649,7 @@ DIR | PUT /api/commerciaux/:id/prime-mensuelle | compte-systeme | défaut, corps
 DIR | PUT /api/commerciaux/:id/prime-mensuelle | compte-technicien | défaut, corps période et suivi administratif | 404 « Commercial introuvable. » inchangé
 DIR | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
 DIR | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
+DIR | PUT /api/correspondances-unites/:id | correspondance-unite | défaut, corps code changé | 200 écrit (CorrespondanceUnite,JournalAdministration)
 DIR | PUT /api/devis/:id/statut | devis-acompte-attendu | défaut, corps statut=EN_ATTENTE_ACOMPTE | 200 écrit (Devis)
 DIR | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statut=ENVOYE | 200 écrit (Devis)
 DIR | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé
@@ -3299,6 +3311,7 @@ SA | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif d
 SA | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 SA | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 SA | POST /api/admin/api-keys | — | défaut, corps nom et scope | 201 écrit (ApiAccessKey,JournalAdministration)
+SA | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 SA | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 SA | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
 SA | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -3339,6 +3352,7 @@ SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+SA | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 SA | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 SA | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
 SA | POST /api/devis/:id/acompte | devis-converti | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -3440,6 +3454,7 @@ SA | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 �
 SA | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 SA | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=oui
 SA | POST /api/users | — | défaut, corps role=SUPERADMIN | 201 écrit (JournalAdministration,User)
+SA | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 SA | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 SA | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 SA | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut, corps nom du contact | 404 « Contact introuvable. » inchangé
@@ -3458,6 +3473,7 @@ SA | PUT /api/company/exercice-en-cours | — | défaut, corps première saisie,
 SA | PUT /api/company/logo | — | défaut, corps logo JPEG | 200 écrit (CompanySettings,JournalAdministration,LogoDocument)
 SA | PUT /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps autre compte client, version et motif | 200 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
 SA | PUT /api/comptabilite/tva/:taux | taux=20 | défaut, corps autre compte de TVA, version et motif | 200 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq)
+SA | PUT /api/correspondances-unites/:id | correspondance-unite | défaut, corps code changé | 200 écrit (CorrespondanceUnite,JournalAdministration)
 SA | PUT /api/devis/:id/statut | devis-acompte-attendu | défaut, corps statut=EN_ATTENTE_ACOMPTE | 200 écrit (Devis)
 SA | PUT /api/devis/:id/statut | devis-brouillon | défaut, corps statut=ENVOYE | 200 écrit (Devis)
 SA | PUT /api/devis/:id/statut | devis-converti | défaut, corps statut=EN_ATTENTE_ACOMPTE | 400 « Le chantier de ce devis est déjà ouvert : seule une annulation peut revenir dessus. » inchangé

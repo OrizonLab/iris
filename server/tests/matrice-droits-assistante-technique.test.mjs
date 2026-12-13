@@ -168,6 +168,11 @@ for (const route of ROUTES_COMME_AD_K1B1) ROUTES_COMME_AD.add(route);
 // lu sous la garde de la gestion des clients (requireGestionClients), donc par AT comme par l'administration.
 const ROUTES_COMME_AD_JOURNAL_CLIENTS = ['GET /api/clients/:id/journal-saisies'];
 for (const route of ROUTES_COMME_AD_JOURNAL_CLIENTS) ROUTES_COMME_AD.add(route);
+// FE-2b-1 (cadrage FE-2b v3, § 5 et § 7) : la liste des cas de TVA à 0 % actifs, pour le choix sur une ligne, sous
+// requireGestionFactures, donc par AT comme par l'administration (sans pièce désignée). Les réglages des cas, des codes d'unité
+// et les listes officielles restent à l'administration (requireAdmin) : AT y suit la règle de CT, refus de l'administration.
+const ROUTES_COMME_AD_FE2B1 = ['GET /api/cas-tva-zero/actifs'];
+for (const route of ROUTES_COMME_AD_FE2B1) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];
@@ -248,7 +253,17 @@ const ROUTES_FACTURES_AT4 = ['POST /api/factures/:id/annuler', 'POST /api/factur
 for (const route of ROUTES_FACTURES_AT4) ROUTES_FACTURES_AT3.add(route);
 // K-1b-1 : les mentions du brouillon d'une facture d'échéance, dans le périmètre du poste (pieceVisible).
 ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/brouillon');
-const PIECES_AT = ['facture-at-brouillon', 'facture-at-emise', 'avoir-facture-at', 'facture-brouillon-deux-taux-at'];
+// FE-2b-1 (cadrage FE-2b v3, § 2.3 et § 7) : l'unité et le cas de TVA à 0 % d'une ligne de brouillon, sous requireGestionFactures,
+// dans le périmètre du poste (pieceVisible) ; cible : le couple pièce et ligne (famille ligne-facture), dont
+// ligne-facture-at-brouillon est la seule pièce de son poste.
+ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/lignes/:ligneId');
+const PIECES_AT = ['facture-at-brouillon', 'facture-at-emise', 'avoir-facture-at', 'facture-brouillon-deux-taux-at', 'ligne-facture-at-brouillon'];
+// Écritures que journaux.txt joue pour AT sur une pièce de son poste, et pour l'administration sur la sienne : cible d'AT, cible
+// de l'administration.
+const HOMOLOGUES_AD_JOURNAUX = {
+  'POST /api/factures/:id/emettre': { at: 'facture-at-brouillon', ad: 'facture-brouillon' },
+  'PATCH /api/factures/:id/lignes/:ligneId': { at: 'ligne-facture-at-brouillon', ad: 'ligne-facture-brouillon' },
+};
 // Routes des pièces (paramètre :id de la famille « facture ») : sur une pièce hors de son poste, 404 avant tout refus du document.
 const ROUTES_PIECE_AT3 = [...ROUTES_FACTURES_AT3].filter((route) => route.includes('/api/factures/:id/'));
 const INTROUVABLE = '404 « Facture introuvable. »';
@@ -438,9 +453,11 @@ function regle(fichier, cle, lignes) {
     if (fichier === 'donnees.txt' && route === 'GET /api/factures' && objet.startsWith('éléments ')) return { modele: 'nommé', attendu: ad === undefined ? undefined : elementsDeSonPoste(ad) };
     if (fichier === 'donnees.txt') return { modele: 'AD', ...attenduDonneesCommeAd(objet, ad, contexte) };
     // journaux.txt : elle émet le brouillon de son poste (facture-at-brouillon), là où l'administration émet le sien
-    // (facture-brouillon) : la ligne d'AD sur celui-ci, « par AD » lu « par AT ».
-    if (ECHANTILLONS.includes(fichier) && ad === undefined && route === 'POST /api/factures/:id/emettre' && cible === 'facture-at-brouillon') {
-      return { modele: 'AD', verifier: verifierReponseCommeAd(commeAt(lignes.AD.get([route, 'facture-brouillon', contexte].join(SEPARATEUR)), 'AD'), contexte) };
+    // (facture-brouillon) : la ligne d'AD sur celui-ci, « par AD » lu « par AT ». FE-2b-1 : de même pour l'unité d'une ligne de
+    // brouillon (ligne-facture-at-brouillon, ligne-facture-brouillon pour l'administration).
+    const homologue = HOMOLOGUES_AD_JOURNAUX[route];
+    if (ECHANTILLONS.includes(fichier) && ad === undefined && homologue && cible === homologue.at) {
+      return { modele: 'AD', verifier: verifierReponseCommeAd(commeAt(lignes.AD.get([route, homologue.ad, contexte].join(SEPARATEUR)), 'AD'), contexte) };
     }
     if (ECHANTILLONS.includes(fichier)) return { modele: 'AD', verifier: verifierReponseCommeAd(ad, contexte), absentAdmis: true };
     return { modele: 'AD', attendu: ad, absentAdmis: fichier === 'factures.txt' };
