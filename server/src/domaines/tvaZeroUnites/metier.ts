@@ -18,12 +18,16 @@ import {
 //   - N-1 : hors Z, le code VATEX et le texte du motif sont tous deux exigés ;
 //   - N-2 : un code réservé à une catégorie (paires sourcées dans l'annexe A) ne s'accepte qu'avec elle ; la mention d'un
 //     cas AE contient « Autoliquidation », casse comprise (M-15) ;
-//   - N-3 : les codes réservés aux avoirs (VATEX-FR-CNWVAT) sont refusés : CODES_VATEX_CAS les écarte.
+//   - N-3 : les codes réservés aux avoirs (VATEX-FR-CNWVAT) sont refusés : CODES_VATEX_CAS les écarte ;
+//   - N-11 de l'avis sur le code de FE-2b-1 (13-12-2026) : AE n'admet que les codes qui signifient l'autoliquidation
+//     (BR-AE-10 : VATEX-EU-AE et VATEX-FR-AE), et E les refuse ; VATEX-FR-FRANCHISE ne s'accepte donc qu'avec E
+//     (BR-FR-CO-16). Choix par défaut, à confirmer, sans effet sur un montant.
 
 export const CATEGORIE_SANS_MOTIF = 'Z';
 export const CATEGORIES_A_CODE_IMPOSE: readonly string[] = ['K', 'G', 'O'];
 export const CATEGORIE_AUTOLIQUIDATION = 'AE';
 export const MOT_MENTION_AUTOLIQUIDATION = 'Autoliquidation';
+export const CODES_VATEX_AUTOLIQUIDATION: readonly string[] = ['VATEX-EU-AE', 'VATEX-FR-AE'];
 
 // Libellés des catégories (cadrage, § 8, contrôle C4) : affichés suivis du code, jamais le code seul. Le client en garde une
 // copie, comparée à celle-ci par un test (FE-2b-2), comme les pays.
@@ -38,11 +42,14 @@ export const LIBELLES_CATEGORIES_CAS: Readonly<Record<string, string>> = {
 export const libelleCategorie = (categorie: string) => `${LIBELLES_CATEGORIES_CAS[categorie] ?? categorie} (${categorie})`;
 
 // Codes VATEX admis pour un cas d'une catégorie : aucun pour Z ; pour K, G et O, le seul code que l'annexe A leur réserve ;
-// pour E et AE, les codes admis pour un cas, moins ceux qu'elle réserve à une autre catégorie.
+// pour AE, les deux codes de l'autoliquidation (N-11) ; pour E, les codes admis pour un cas, moins ceux que l'annexe A
+// réserve à une autre catégorie et ceux de l'autoliquidation.
 export function codesVatexAdmis(categorie: string): string[] {
   if (!CATEGORIES_TVA_CAS.includes(categorie) || categorie === CATEGORIE_SANS_MOTIF) return [];
   if (CATEGORIES_A_CODE_IMPOSE.includes(categorie)) return CODES_VATEX_CAS.filter((code) => PAIRES_VATEX_CATEGORIE[code] === categorie);
-  return CODES_VATEX_CAS.filter((code) => PAIRES_VATEX_CATEGORIE[code] === undefined || PAIRES_VATEX_CATEGORIE[code] === categorie);
+  if (categorie === CATEGORIE_AUTOLIQUIDATION) return CODES_VATEX_CAS.filter((code) => CODES_VATEX_AUTOLIQUIDATION.includes(code));
+  return CODES_VATEX_CAS.filter((code) => (PAIRES_VATEX_CATEGORIE[code] === undefined || PAIRES_VATEX_CATEGORIE[code] === categorie)
+    && !CODES_VATEX_AUTOLIQUIDATION.includes(code));
 }
 
 // Listes rendues à l'administration (GET /api/listes-officielles) : le formulaire d'un cas n'y recopie aucune règle.
@@ -140,7 +147,11 @@ export function refusContenuCas(cas: ContenuCas): string | null {
   if (!CODES_VATEX_CAS.includes(code)) return 'Code VATEX hors de la liste officielle admise pour un cas de TVA à 0 %.';
   const reservee = PAIRES_VATEX_CATEGORIE[code];
   if (reservee !== undefined && reservee !== categorie) return `Le code ${code} ne s’emploie qu’avec la catégorie ${libelleCategorie(reservee)}.`;
-  if (!codesVatexAdmis(categorie).includes(code)) return `Un cas de catégorie ${nom} exige le code ${codesVatexAdmis(categorie).join(', ')}.`;
+  if (CODES_VATEX_AUTOLIQUIDATION.includes(code) && categorie !== CATEGORIE_AUTOLIQUIDATION) {
+    return `Le code ${code} ne s’emploie qu’avec la catégorie ${libelleCategorie(CATEGORIE_AUTOLIQUIDATION)}.`;
+  }
+  const admis = codesVatexAdmis(categorie);
+  if (!admis.includes(code)) return `Un cas de catégorie ${nom} exige ${admis.length > 1 ? 'l’un des codes' : 'le code'} ${admis.join(', ')}.`;
   if (categorie === CATEGORIE_AUTOLIQUIDATION && !mention.includes(MOT_MENTION_AUTOLIQUIDATION)) {
     return `La mention d’un cas de catégorie ${nom} doit contenir « ${MOT_MENTION_AUTOLIQUIDATION} ».`;
   }

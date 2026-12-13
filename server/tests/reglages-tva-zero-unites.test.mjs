@@ -318,7 +318,8 @@ if (!process.env.TEST_DATABASE_URL) {
         ['VATEX-EU-G avec O (N-2)', { tvaCategorie: 'O', tvaMotifCode: 'VATEX-EU-G' }],
         // K, G et O n'admettent que le code que l'annexe A leur réserve (BR-IC-10, BR-G-10, BR-O-10 ; N-2 de l'avis) : un code non
         // réservé leur est refusé (point tranché par Claude Code le 13-12-2026, conforme au code), alors qu'il est admis avec E
-        // ou AE (test suivant). Écarte la lecture « aucune autre combinaison n'est refusée » appliquée à K, G et O.
+        // (test suivant ; AE n'admet plus que les deux codes de l'autoliquidation depuis N-11, test « N-11 » plus bas). Écarte la
+        // lecture « aucune autre combinaison n'est refusée » appliquée à K, G et O.
         ['code non réservé VATEX-EU-132 avec K', { tvaCategorie: 'K', tvaMotifCode: 'VATEX-EU-132' }],
         ['code non réservé VATEX-FR-CGI261-1 avec G', { tvaCategorie: 'G', tvaMotifCode: 'VATEX-FR-CGI261-1' }],
         ['code non réservé VATEX-EU-79-C avec O', { tvaCategorie: 'O', tvaMotifCode: 'VATEX-EU-79-C' }],
@@ -350,22 +351,76 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Témoins admis : chaque code réservé avec sa catégorie (§ 4.2), un code non réservé avec E (« aucune autre combinaison
-    // n'est refusée »), Z sans motif, une mention hors AE sans « Autoliquidation », et une mention AE qui le contient. Écarte un
-    // contrôle des paires si large qu'il refuserait les combinaisons non sourcées, et une exigence « Autoliquidation » étendue
-    // à toutes les catégories.
-    test('cas admis : chaque code réservé avec sa catégorie, un code non réservé avec E ou AE, Z sans motif, mention hors AE libre (C4, N-2)', async () => {
+    // n'est refusée »), VATEX-FR-AE avec AE (second code de l'autoliquidation, N-11), Z sans motif, une mention hors AE sans
+    // « Autoliquidation », et une mention AE qui le contient. Écarte un contrôle des paires si large qu'il refuserait les
+    // combinaisons non sourcées, et une exigence « Autoliquidation » étendue à toutes les catégories.
+    test('cas admis : chaque code réservé avec sa catégorie, un code non réservé avec E, VATEX-FR-AE avec AE, Z sans motif, mention hors AE libre (C4, N-2, N-11)', async () => {
       for (const [code, categorie] of Object.entries(PAIRES_AVIS)) {
         const cas = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), categorie), tvaMotifCode: code }), 201);
         assert.deepEqual([cas.tvaCategorie, cas.tvaMotifCode], [categorie, code]);
       }
       const nonReserve = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), tvaMotifCode: 'VATEX-EU-132' }), 201);
       assert.equal(nonReserve.tvaMotifCode, 'VATEX-EU-132');
-      const aeNonReserve = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'AE'), tvaMotifCode: 'VATEX-FR-AE' }), 201);
-      assert.deepEqual([aeNonReserve.tvaCategorie, aeNonReserve.tvaMotifCode], ['AE', 'VATEX-FR-AE']);
+      const aeFrancais = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'AE'), tvaMotifCode: 'VATEX-FR-AE' }), 201);
+      assert.deepEqual([aeFrancais.tvaCategorie, aeFrancais.tvaMotifCode], ['AE', 'VATEX-FR-AE']);
       const z = await b.ok(o.ecrireCas(donneesCas(b.suffixe(), 'Z')), 201);
       assert.deepEqual([z.tvaMotifCode, z.tvaMotifTexte], [null, null]);
       const libre = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), tvaMention: 'TEST Exonération : mention d’essai' }), 201);
       assert.equal(libre.tvaMention, 'TEST Exonération : mention d’essai');
+    });
+
+    // N-11 de l'avis de l'expert-comptable sur le code de FE-2b-1 (13-12-2026 ; choix par défaut, à confirmer, sans effet sur un
+    // montant ; consigne de Claude Code du 13-12-2026) : AE n'admet que les deux codes qui signifient l'autoliquidation
+    // (BR-AE-10 : VATEX-EU-AE et VATEX-FR-AE) ; E refuse l'un et l'autre ; VATEX-FR-FRANCHISE ne s'accepte donc qu'avec E
+    // (BR-FR-CO-16). Refus à la création comme à la modification, en 400, message exact, sans écriture ni entrée au journal
+    // (empreinte de toute la base) ; la liste officielle de chaque catégorie suit la règle. Lectures écartées : la règle d'avant
+    // N-11, où AE admettait tout code que l'annexe A ne réserve pas à une autre catégorie (VATEX-FR-CGI261-4,
+    // VATEX-FR-FRANCHISE et VATEX-EU-132-1A y passaient) et où E admettait VATEX-FR-AE, non apparié dans l'annexe A ; une règle
+    // trop large qui refuserait aussi VATEX-FR-FRANCHISE avec E ; un formulaire qui proposerait un code que l'API refuse.
+    test('N-11 : AE n’admet que VATEX-EU-AE et VATEX-FR-AE, E refuse les deux ; VATEX-FR-FRANCHISE admis avec E seulement ; refus sans écriture ni journal, à la création comme à la modification ; listes officielles alignées', async () => {
+      const AE_EXIGE = 'Un cas de catégorie Autoliquidation (AE) exige l’un des codes VATEX-EU-AE, VATEX-FR-AE.';
+      const reserveAe = (code) => `Le code ${code} ne s’emploie qu’avec la catégorie Autoliquidation (AE).`;
+      const refus = [
+        ['AE avec VATEX-FR-CGI261-4', 'AE', 'VATEX-FR-CGI261-4', AE_EXIGE],
+        ['AE avec VATEX-FR-FRANCHISE', 'AE', 'VATEX-FR-FRANCHISE', AE_EXIGE],
+        ['AE avec VATEX-EU-132-1A', 'AE', 'VATEX-EU-132-1A', AE_EXIGE],
+        ['E avec VATEX-FR-AE', 'E', 'VATEX-FR-AE', reserveAe('VATEX-FR-AE')],
+        ['E avec VATEX-EU-AE', 'E', 'VATEX-EU-AE', reserveAe('VATEX-EU-AE')],
+      ];
+      const nombre = await o.nombreDeCas();
+      for (const [quoi, categorie, code, message] of refus) {
+        await o.refus(() => o.ecrireCas({ ...donneesCas(b.suffixe(), categorie), tvaMotifCode: code }), 400, `création : ${quoi}`, message);
+      }
+      assert.equal(await o.nombreDeCas(), nombre, 'aucun cas créé');
+      // Modification : un cas AE et un cas E existants, chacun vers un code refusé, de sa catégorie ou en changeant de catégorie.
+      const ae = await o.creerCas('AE');
+      const e = await o.creerCas('E');
+      for (const [quoi, categorie, code, message] of refus) {
+        for (const existant of [ae, e]) {
+          await o.refus(() => o.putCas(existant, { tvaCategorie: categorie, tvaMotifCode: code }), 400, `modification du cas ${existant.tvaCategorie} : ${quoi}`, message);
+        }
+      }
+      assert.deepEqual([(await o.casEnBase(ae.id)).tvaMotifCode, (await o.casEnBase(e.id)).tvaMotifCode], ['VATEX-EU-AE', 'VATEX-EU-D'], 'cas inchangés');
+      // Admis : E avec VATEX-FR-FRANCHISE, AE avec chacun de ses deux codes, à la création et à la modification.
+      const franchise = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), tvaMotifCode: 'VATEX-FR-FRANCHISE' }), 201);
+      assert.deepEqual([franchise.tvaCategorie, franchise.tvaMotifCode], ['E', 'VATEX-FR-FRANCHISE']);
+      for (const code of ['VATEX-EU-AE', 'VATEX-FR-AE']) {
+        const cree = await b.ok(o.ecrireCas({ ...donneesCas(b.suffixe(), 'AE'), tvaMotifCode: code }), 201);
+        assert.deepEqual([cree.tvaCategorie, cree.tvaMotifCode], ['AE', code]);
+      }
+      const eModifie = await o.modifierCas(e, { tvaMotifCode: 'VATEX-FR-FRANCHISE' });
+      assert.deepEqual([eModifie.tvaCategorie, eModifie.tvaMotifCode], ['E', 'VATEX-FR-FRANCHISE']);
+      const aeModifie = await o.modifierCas(ae, { tvaMotifCode: 'VATEX-FR-AE' });
+      assert.deepEqual([aeModifie.tvaCategorie, aeModifie.tvaMotifCode], ['AE', 'VATEX-FR-AE']);
+      // Listes officielles : AE propose ces deux codes seulement ; E ni l'un ni l'autre, et VATEX-FR-FRANCHISE ; aucune autre
+      // catégorie ne propose VATEX-FR-FRANCHISE.
+      const { categories } = await b.sansEcriture(() => b.appeler('get', ROUTES_FE2B.listes, undefined, b.par('SA')), 200, 'listes officielles');
+      const codesDe = (code) => categories.find((c) => c.code === code)?.codesVatex;
+      assert.deepEqual(codesDe('AE'), ['VATEX-EU-AE', 'VATEX-FR-AE'], 'codes proposés pour AE');
+      assert.ok(Array.isArray(codesDe('E')) && codesDe('E').length > 0, 'codes proposés pour E');
+      assert.deepEqual(codesDe('E').filter((c) => ['VATEX-EU-AE', 'VATEX-FR-AE'].includes(c)), [], 'E ne propose aucun code de l’autoliquidation');
+      assert.ok(codesDe('E').includes('VATEX-FR-FRANCHISE'), 'E propose VATEX-FR-FRANCHISE');
+      assert.deepEqual(categories.filter((c) => c.code !== 'E' && (c.codesVatex ?? []).includes('VATEX-FR-FRANCHISE')).map((c) => c.code), [], 'VATEX-FR-FRANCHISE proposé avec E seulement');
     });
 
     // Libellé unique (§ 4.2, `@unique`) : un second cas du même libellé est refusé, sans écriture ; une unité déjà
@@ -414,6 +469,25 @@ if (!process.env.TEST_DATABASE_URL) {
       await o.refus(() => o.modifierCorrespondance(existante.id, existante.unite, inconnu), 400, 'modification vers un code hors liste');
       const quarante = await o.creerCorrespondance(`T${b.suffixe()}`.padEnd(40, 'u'), 'C62');
       assert.equal(quarante.unite.length, 40);
+    });
+
+    // Audit des droits de #859 (mutant « filtre des caractères de contrôle retiré », metier.ts) : un caractère de contrôle
+    // (\p{Cc} : BEL, saut de ligne) ou de format (\p{Cf} : espace sans chasse, inversion bidirectionnelle U+202E) au milieu du
+    // libellé, du texte du motif ou de la mention d'un cas, ou de l'unité d'une correspondance, est refusé (400, rien d'écrit), à
+    // la création comme à la modification. La base ne les refuse pas : seul le filtre de l'API les arrête. Écarte un filtre retiré
+    // ou réduit aux seuls caractères de contrôle.
+    test('caractères de contrôle et de format refusés (400, rien d’écrit) dans les textes d’un cas et l’unité d’une correspondance, à la création comme à la modification', async () => {
+      const intrus = [['BEL', '\u0007'], ['saut de ligne', '\n'], ['espace sans chasse', '\u200B'], ['inversion bidirectionnelle', '\u202E']];
+      const existant = await o.creerCas('E');
+      const correspondance = await o.creerCorrespondance(o.unite('ctl'), 'C62');
+      for (const [nom, c] of intrus) {
+        for (const [champ, valeur] of [['libelle', `TEST Cas${c}${b.suffixe()}`], ['tvaMotifTexte', `TEST motif${c}d’exonération`], ['tvaMention', `TEST mention${c}d’exonération`]]) {
+          await o.refus(() => o.ecrireCas({ ...donneesCas(b.suffixe(), 'E'), [champ]: valeur }), 400, `création : ${champ} avec ${nom}`);
+          await o.refus(() => o.putCas(existant, { [champ]: valeur }), 400, `modification : ${champ} avec ${nom}`);
+        }
+        await o.refus(() => o.ecrireCorrespondance(`TEST u${c}${b.suffixe()}`, 'C62'), 400, `correspondance : unité avec ${nom}`);
+        await o.refus(() => o.modifierCorrespondance(correspondance.id, `TEST u${c}${b.suffixe()}`, 'C62'), 400, `modification de correspondance : unité avec ${nom}`);
+      }
     });
 
     // Règles de la norme posées par la base (§ 4.2, colonne « Où elle s'applique » : CHECK) : en SQL direct, dans une transaction
@@ -512,8 +586,11 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Désactivation (§ 5 et § 13) : après le paramétrage, elle prend la ligne du cas en exclusif (FOR UPDATE). Une transaction
     // qui tient le cas en partage (comme la création d'un brouillon ou le PATCH d'une ligne, qui le lisent FOR SHARE) la fait
-    // attendre ; relâchée sans brouillon, la désactivation passe. Écarte une désactivation qui lirait les brouillons sans prendre
-    // la ligne du cas : un brouillon en cours de création le porterait ensuite, désactivé.
+    // attendre ; relâchée sans brouillon, la désactivation passe. Ce test prouve l'attente et le passage, sans plus : une
+    // désactivation qui lirait les brouillons avant de prendre la ligne du cas attendrait aussi, à son UPDATE, puis passerait
+    // de même (N2 de l'audit des droits de #859). Ce cas-là, où la transaction tenue pose le cas sur un brouillon, est écarté
+    // par le test « verrou : une désactivation concurrente d'une transaction qui pose le cas sur un brouillon attend le cas,
+    // voit le brouillon et refuse (409) » de lignes-unite-cas-tva-zero.test.mjs.
     test('verrou : la désactivation d’un cas attend la transaction qui le tient en partage (FOR SHARE), puis passe', async () => {
       const cas = await o.creerCas('AE');
       const tenu = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT "id" FROM "CasTvaZero" WHERE "id" = ${cas.id} FOR SHARE`, { contexte: 'cas tenu en partage' });

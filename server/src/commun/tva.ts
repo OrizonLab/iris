@@ -5,7 +5,7 @@
 // modifiée (fiches du catalogue, lignes de devis, factures, facture au temps passé) ; les pièces déjà
 // saisies gardent leur taux ; un avoir suit les taux de la facture qu'il corrige. La réponse « Pas de
 // mention pour l'instant » du 29-10-2026, sur le 0 %, est remplacée pour NC-1 par QC2 A (FE-2) : depuis
-// le lot FE-2b-1, une ligne à 0 % porte un cas de TVA à 0 % choisi dans une liste saisie par
+// le lot FE-2b-1, une ligne à 0 % peut porter un cas de TVA à 0 % choisi dans une liste saisie par
 // l'administration, vide à l'installation, et le PDF imprime la mention copiée de ce cas à l'émission
 // (domaines/factures/lignesTva.ts ; aucune mention écrite dans le code).
 export const TAUX_TVA_FRANCAIS: readonly number[] = [0, 5.5, 10, 20];

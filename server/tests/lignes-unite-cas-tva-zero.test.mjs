@@ -103,6 +103,19 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
+    // Audit des droits de #859 (mutant « filtre des caractères de contrôle retiré ») : l'unité d'une ligne qui porte, en son
+    // milieu, un caractère de contrôle (\p{Cc}) ou de format (\p{Cf}) est refusée (400, rien d'écrit), à la création d'un brouillon
+    // comme au PATCH d'une ligne ; la base ne la refuse pas.
+    test('unité d’une ligne avec un caractère de contrôle ou de format refusée (400, rien d’écrit), à la création comme au PATCH', async () => {
+      const f = await o.brouillon([L('0 % unité saine', 1, 10, 0)]);
+      const [ligne] = await o.lignes(f.id);
+      for (const [nom, c] of [['BEL', '\u0007'], ['saut de ligne', '\n'], ['espace sans chasse', '\u200B'], ['inversion bidirectionnelle', '\u202E']]) {
+        await o.refus(() => o.creerBrouillon([L(`unité avec ${nom}`, 1, 10, 20, { unite: `heu${c}re` })]), 400, `création : unité avec ${nom}`);
+        await o.refus(() => o.patch(f.id, ligne.id, { unite: `heu${c}re` }), 400, `PATCH : unité avec ${nom}`);
+      }
+      assert.deepEqual(sansChoix((await o.lignes(f.id))[0]), [null, null, COPIES_NULLES]);
+    });
+
     // Q7 B étendue par FE-2b Q1, option A (au plus un cas de 0 % par facture), premier point : la création. Deux cas de la même
     // catégorie (AE et AE) sont refusés comme deux catégories différentes (AE et E) : 400, rien d'écrit. Le même cas sur deux
     // lignes, et un cas à côté d'une ligne à 0 % sans cas (Q2 B, M-14), sont admis. Écarte : l'option B de Q1 (seules deux
@@ -339,8 +352,10 @@ if (!process.env.TEST_DATABASE_URL) {
     // Troisième point de la règle : l'émission, sous le verrou, avant le numéro. L'API refusant deux cas à la création et au
     // PATCH, le brouillon à deux cas est construit par une écriture SQL directe (fixture : seule voie pour l'atteindre, une
     // course que le verrou de la pièce empêche, T1). L'émission répond 409, sans numéro consommé, sans copie ni écriture
-    // comptable, et le brouillon reste brouillon. Écarte un contrôle placé après la séquence (numéro perdu) ou absent à
-    // l'émission (une pièce émise porterait deux motifs pour un seul taux).
+    // comptable, et le brouillon reste brouillon. Écarte un refus rendu après la séquence, sans lever d'erreur, qui validerait la
+    // transaction et consommerait le numéro (un refus levé après la séquence ne le perdrait pas : l'annulation de la transaction
+    // rend le numéro ; N1 de l'audit des montants de #859), et un contrôle absent à l'émission (une pièce émise porterait deux
+    // motifs pour un seul taux).
     test('un cas par facture à l’émission : un brouillon à deux cas, posé en SQL, est refusé (409) sans numéro consommé, sans copie ni écriture (C8)', async () => {
       const a = await o.creerCas('AE');
       const e = await o.creerCas('E');
@@ -484,6 +499,27 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await b.journalEnBase(f.id)).filter((j) => j.action === ACTION_LIGNE).length, 0);
     });
 
+    // Audit des droits de #859 (mutant « désactivation sans FOR UPDATE du cas », tvaZeroUnites/routes.ts) : une transaction prend
+    // le cas en partage (FOR SHARE), comme la création d'un brouillon ou le PATCH d'une ligne, et le pose sur une ligne de
+    // brouillon sans encore se valider. La désactivation attend la ligne du cas, puis voit le brouillon et refuse (409) ; le cas
+    // reste actif. Écarte une désactivation qui lirait les brouillons avant de prendre le cas : elle ne verrait pas la ligne non
+    // validée, attendrait à son UPDATE, puis passerait, et un brouillon porterait un cas désactivé.
+    test('verrou : une désactivation concurrente d’une transaction qui pose le cas sur un brouillon attend le cas, voit le brouillon et refuse (409) ; le cas reste actif (C5)', async () => {
+      const cas = await o.creerCas('AE');
+      const f = await o.brouillon([L('0 % cas posé en partage', 1, 10, 0)]);
+      const [ligne] = await o.lignes(f.id);
+      const { attend, reponses: [res] } = await tenirEtAppeler(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "CasTvaZero" WHERE "id" = ${cas.id} FOR SHARE`;
+        await tx.$executeRaw`UPDATE "FactureLigne" SET "casTvaZeroId" = ${cas.id} WHERE "id" = ${ligne.id}`;
+      }, () => o.desactiver(cas), 'cas tenu en partage et posé sur un brouillon');
+      assert.ok(attend, 'la désactivation attend la ligne du cas');
+      assert.equal(res.status, 409, `${res.status} ${JSON.stringify(res.body)}`);
+      assert.equal((await o.casEnBase(cas.id)).actif, true, 'le cas reste actif');
+      assert.equal((await o.lignes(f.id))[0].casTvaZeroId, cas.id);
+      const { rows } = await b.sql.query('SELECT count(*)::int AS n FROM "FactureLigne" l JOIN "CasTvaZero" c ON c."id" = l."casTvaZeroId" JOIN "Facture" f ON f."id" = l."factureId" WHERE NOT c."actif" AND f."statut" = \'BROUILLON\'');
+      assert.equal(rows[0].n, 0, 'aucun brouillon ne porte un cas désactivé');
+    });
+
     // T1 du contrôle : deux PATCH simultanés posent deux cas différents sur deux lignes d'un même brouillon. Ils se sérialisent sur
     // la pièce (`Facture` FOR UPDATE, § 2.3 point 1) : l'un passe, l'autre reçoit 409, et la pièce ne porte qu'un cas. La pièce est
     // tenue par une transaction de test le temps que les deux attendent. Écarte un verrou pris sur la seule ligne : chacun
@@ -583,6 +619,63 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.refuse(() => o.avoirPartiel(f.id, [L('avoir rejoué', 1, 20, 0, { unite: 'heure' })], { cleEnvoi }), 409, MESSAGES.cleDejaServie, 'autre unité');
       await b.refuse(() => o.avoirPartiel(f.id, [L('avoir rejoué', 1, 20, 0)], { cleEnvoi }), 409, MESSAGES.cleDejaServie, 'sans unité');
       assert.equal((await o.avoirsDe(f.id)).length, 1);
+    });
+
+    // Audit des montants de #859 (T1) : l'avoir partiel naît émis, ses lignes sont figées dès leur écriture. Le cas et les copies
+    // d'une ligne d'avoir ne viennent que de la facture d'origine (M-6 ; cadrage, § 2.2 : « Non choisi ») et le code d'unité que
+    // de la correspondance du jour : un cas, une catégorie, un motif, une mention ou un code d'unité envoyés par l'écran sont
+    // ignorés, que l'origine porte un cas ou non. Écarte une ligne d'avoir qui reprendrait le cas saisi (lecture de la création
+    // d'un brouillon, uniteEtCasSaisis) : il serait figé sur une pièce émise sans être passé par aucun contrôle.
+    test('avoir partiel : cas, copies et code d’unité envoyés par l’écran ignorés ; seuls le cas de l’origine et le code du jour sont posés (C10, M-6)', async () => {
+      const cas = await o.creerCas('AE');
+      const autre = await o.creerCas('E');
+      const u = o.unite('heure');
+      await o.creerCorrespondance(u, 'HUR');
+      const saisieEcran = { casTvaZeroId: autre.id, uniteCode: 'DAY', tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D', tvaMotifTexte: 'TEST motif envoyé par l’écran', tvaMention: 'TEST Autoliquidation envoyée par l’écran' };
+      const avecCas = await o.brouillon([L('0 % cas', 1, 1200, 0, { casTvaZeroId: cas.id }), L('20 %', 3, 45, 20)]);
+      await b.emise(avecCas.id);
+      const [origine0] = await o.lignes(avecCas.id);
+      const avoir = await b.ok(o.avoirPartiel(avecCas.id, [{ ...L('avoir 0 % saisi', 1, 200, 0, { unite: u }), ...saisieEcran }, { ...L('avoir 0 % sans unité', 1, 50, 0), ...saisieEcran }]), 201);
+      assert.deepEqual((await o.lignes(avoir.id)).map(o.choixEtCopies), [
+        { unite: u, casTvaZeroId: cas.id, ...o.copies(origine0), uniteCode: 'HUR' },
+        { unite: null, casTvaZeroId: cas.id, ...o.copies(origine0), uniteCode: null },
+      ], 'origine avec cas : cas et copies de l’origine, code d’unité du jour');
+      const sansCas = await o.brouillon([L('0 % sans cas', 1, 80, 0)]);
+      await b.emise(sansCas.id);
+      const avoirSansCas = await b.ok(o.avoirPartiel(sansCas.id, [{ ...L('avoir 0 % saisi', 1, 30, 0), ...saisieEcran }]), 201);
+      assert.deepEqual((await o.lignes(avoirSansCas.id)).map(o.choixEtCopies), [{ unite: null, casTvaZeroId: null, ...COPIES_NULLES }], 'origine sans cas : ni cas ni copie');
+      // Création d'un brouillon : les copies envoyées par l'écran sont ignorées comme celles d'un avoir (aucune copie sur un brouillon).
+      const brouillon = await o.brouillon([{ ...L('0 % brouillon saisi', 1, 10, 0, { unite: u, casTvaZeroId: cas.id }), ...saisieEcran, casTvaZeroId: cas.id }]);
+      assert.deepEqual((await o.lignes(brouillon.id)).map(o.choixEtCopies), [{ unite: u, casTvaZeroId: cas.id, ...COPIES_NULLES }], 'brouillon : aucune copie envoyée par l’écran');
+    });
+
+    // Audit des montants de #859 (T2) : les cinq copies sont toutes réécrites à l'émission, aux valeurs du jour ou nulles
+    // (lignesTva.ts, copierLignesALEmission ; M-10 : l'absence de copie sur un brouillon n'est tenue que par l'API). Des copies
+    // posées sur le brouillon hors de l'API (SQL direct) ne survivent pas à l'émission : code d'unité de la correspondance du
+    // jour, copies du cas choisi, rien sur une ligne sans unité ni cas. Écarte une émission qui garderait une copie déjà présente.
+    test('émission : copies posées sur le brouillon en SQL direct remplacées par celles du jour, ou effacées (C9, M-10)', async () => {
+      const cas = await o.creerCas('AE');
+      const u = o.unite('heure');
+      const sansCode = o.unite('sans-code');
+      await o.creerCorrespondance(u, 'HUR');
+      const f = await o.brouillon([
+        L('0 % unité et cas', 1, 100, 0, { unite: u, casTvaZeroId: cas.id }),
+        L('0 % sans unité ni cas', 1, 80, 0),
+        L('20 % unité sans correspondance', 1, 10, 20, { unite: sansCode }),
+      ]);
+      const [l1, l2, l3] = await o.lignes(f.id);
+      const injecter = (id, valeurs) => b.sql.query(`UPDATE "FactureLigne" SET ${Object.keys(valeurs).map((c, i) => `"${c}" = $${i + 2}`).join(', ')} WHERE "id" = $1`, [id, ...Object.values(valeurs)]);
+      const injectees = { uniteCode: 'DAY', tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D', tvaMotifTexte: 'TEST motif injecté', tvaMention: 'TEST Autoliquidation injectée' };
+      await injecter(l1.id, injectees);
+      await injecter(l2.id, injectees);
+      await injecter(l3.id, { uniteCode: 'LS' });
+      assert.equal((await o.lignes(f.id))[0].tvaMention, 'TEST Autoliquidation injectée', 'témoin : copies posées sur le brouillon');
+      await b.emise(f.id);
+      assert.deepEqual((await o.lignes(f.id)).map(o.choixEtCopies), [
+        { unite: u, casTvaZeroId: cas.id, ...o.copiesDuCas(cas, 'HUR') },
+        { unite: null, casTvaZeroId: null, ...COPIES_NULLES },
+        { unite: sansCode, casTvaZeroId: null, ...COPIES_NULLES },
+      ]);
     });
   });
 }
