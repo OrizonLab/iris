@@ -2,9 +2,12 @@
 // mention imprimée », conditions NC-1/3 et NC-1/4 ; critère C11 du § 10.1 ; fichier prévu au § 10.2, « Texte extrait du PDF
 // émis ; fonction de rendu pour le brouillon (N13) » ; mutant visé : « mention imprimée sur un brouillon »).
 //
-// Options appliquées faute de réponse de Nelson (consigne de Claude Code) : FE-2b Q2 B (mélange de lignes à 0 % avec et sans cas
-// admis : la mention s'imprime une fois sous « TVA 0 % sur … » si toutes les lignes à 0 % portent le cas, sinon sous chaque
-// ligne qui le porte, et rien sous « TVA 0 % sur … ») ; Q3 B (l'unité n'est pas imprimée, Q12 A).
+// FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ; depuis le correctif FE-2b Q2 A (cadrage v2 du 13-12-2026), une
+// facture qui mêle, à 0 %, des lignes avec et sans cas est refusée à la création (400) et à l'émission (409) : la mention
+// s'imprime une fois sous « TVA 0 % sur … » quand toutes les lignes à 0 % portent le cas ; sous chaque ligne qui la porte, et
+// rien sous « TVA 0 % sur … », pour une pièce mêlée émise avant le correctif (règle 4 : sans portée faute de données réelles),
+// éprouvé sans base par placementMentionTvaZero et par le rendu direct (cadrage du correctif, § 5). Q3 B (l'unité n'est pas
+// imprimée, Q12 A) reste appliquée jusqu'au lot de Q3 A (réponse de Nelson du 13-12-2026, lot prévu).
 //
 // Le texte du PDF émis est lu par l'API (GET /api/factures/:id/document.pdf) ; celui d'un brouillon, que l'API refuse
 // (refusDocumentFacture, 409), par la fonction de rendu compilée, appelée directement (N13 du contrôle). Les textes sont
@@ -18,7 +21,7 @@
 import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';
 import { ROUTES, banc, texteDuPdf } from './aides/facture-echeance.mjs';
-import { ligneSaisie, normal, outilsFe2b } from './aides/lignes-tva-zero.mjs';
+import { MESSAGES, ligneSaisie, normal, outilsFe2b } from './aides/lignes-tva-zero.mjs';
 
 const TITRE = 'FE-2b-1 : mention du cas de TVA à 0 % imprimée depuis les copies de la pièce émise, jamais sur un brouillon (cadrage FE-2b v3, § 2.7, C11)';
 const occurrences = (texte, morceau) => texte.split(morceau).length - 1;
@@ -185,7 +188,8 @@ describe('FE-2b-2 : mention imprimée sous une ligne décalée de deux caractèr
 
   // D13 sur le PDF rendu (pdf.ts) : la fonction pure ne suffit pas, l'impression pourrait ne pas l'appeler. Deux pièces émises,
   // rendues directement :
-  //  - lignes à 0 % mêlées, avec et sans cas (Q2 B, option appliquée sans réponse : mention sous la ligne qui porte le cas) :
+  //  - lignes à 0 % mêlées, avec et sans cas (pièce émise avant le correctif FE-2b Q2 A, qui refuse depuis ce mélange :
+  //    mention sous la ligne qui porte le cas) :
   //    sous la ligne, M80 s'imprime sur deux lignes (repli à 78), et le premier glyphe de chacune est décalé de deux chasses
   //    de Courier en corps 8 (2 × 0,6 × 8 = 9,6 points) par rapport au début de la ligne de la facture ;
   //  - toutes les lignes à 0 % portent le cas : M80 s'imprime une fois, sous « TVA 0 % sur … », sur une seule ligne (repli
@@ -229,6 +233,60 @@ describe('FE-2b-2 : mention imprimée sous une ligne décalée de deux caractèr
   });
 });
 
+// Correctif FE-2b Q2 A (cadrage v2 du 13-12-2026, § 5) : le test de placement qui émettait une facture mêlée (option B
+// appliquée sans réponse) passe par la fonction pure placementMentionTvaZero, que le rendu appelle (pdf.ts) ; l'API refuse
+// désormais d'en créer une (test à base, plus bas). Placement M-7 : la mention s'imprime une fois sous « TVA 0 % sur … » quand
+// toutes les lignes à 0 % portent la même mention ; sinon (pièce mêlée émise avant le correctif), sous chaque ligne à 0 % qui
+// la porte, rien sous le sous-total ; rien sans mention ni sans ligne à 0 %. Lectures écartées : la mention imprimée sous le
+// sous-total dès qu'une ligne la porte (une ligne à 0 % sans cas l'en priverait à tort) ; la mention sous chaque ligne même
+// quand toutes la portent ; une mention posée sous une ligne à 20 % ; un taux en texte (« 0.00 ») non lu comme 0 %.
+describe('FE-2b-2 et correctif FE-2b Q2 A : placement de la mention (placementMentionTvaZero), sans base (M-7)', () => {
+  test('placement : une fois sous « TVA 0 % sur … » si toutes les lignes à 0 % la portent ; sous chaque ligne qui la porte pour une pièce mêlée émise avant le correctif ; rien sans mention', async () => {
+    const { placementMentionTvaZero } = await import('../dist/src/domaines/factures/lignesTva.js');
+    const M = 'TEST Autoliquidation : mention du placement';
+    assert.deepEqual(placementMentionTvaZero([{ tauxTva: 0, tvaMention: M }, { tauxTva: '0.00', tvaMention: M }, { tauxTva: 20, tvaMention: null }]), { sousTotal: M, parLigne: [null, null, null] }, 'toutes les lignes à 0 % au même cas');
+    // Lignes 1 et 3 au cas, ligne 2 à 0 % sans cas, ligne 4 à 20 % (l'ancien test « mêlée » émis sous l'option B).
+    assert.deepEqual(placementMentionTvaZero([{ tauxTva: 0, tvaMention: M }, { tauxTva: 0, tvaMention: null }, { tauxTva: '0.00', tvaMention: M }, { tauxTva: 20, tvaMention: null }]), { sousTotal: null, parLigne: [M, null, M, null] }, 'pièce mêlée émise avant le correctif');
+    assert.deepEqual(placementMentionTvaZero([{ tauxTva: 0, tvaMention: null }, { tauxTva: 0, tvaMention: M }]), { sousTotal: null, parLigne: [null, M] }, 'pièce mêlée, ligne sans cas d’abord');
+    assert.deepEqual(placementMentionTvaZero([{ tauxTva: 0, tvaMention: null }, { tauxTva: 20 }]), { sousTotal: null, parLigne: [null, null] }, 'aucune ligne à 0 % avec cas');
+    assert.deepEqual(placementMentionTvaZero([{ tauxTva: 20, tvaMention: null }, { tauxTva: 10, tvaMention: null }]), { sousTotal: null, parLigne: [null, null] }, 'aucune ligne à 0 %');
+  });
+
+  // Avoir partiel d'une facture mêlée émise avant le correctif (réserve NC-1/3, § 2.7) : l'ancien test émettait l'origine
+  // mêlée sous l'option B ; il passe par lignesAvoirAvecCopies (fonction compilée qu'appelle la route), transaction réduite à
+  // `correspondanceUnite.findMany`, puis par le rendu direct de l'avoir (cadrage du correctif, § 5). L'avoir ne reprend aucun
+  // cas ni aucune copie, et son PDF n'imprime aucune mention ; témoin : la même origine au même cas sur toutes ses lignes à
+  // 0 % donne un avoir qui imprime la mention copiée sous « TVA 0 % sur … ». Écarte un cas repris d'une facture mêlée.
+  test('avoir partiel d’une facture mêlée émise avant le correctif : aucun cas repris, aucune mention imprimée ; témoin, origine au même cas : mention copiée imprimée (NC-1/3)', async () => {
+    const { lignesAvoirAvecCopies } = await import('../dist/src/domaines/factures/lignesTva.js');
+    const { rendreDocumentFacturePdf } = await import('../dist/src/domaines/factures/pdf.js');
+    const { Prisma } = await import('@prisma/client');
+    const mention = 'TEST Autoliquidation : mention de l’origine mêlée';
+    const avecCas = { casTvaZeroId: 'TEST-CAS-ORIGINE', tvaCategorie: 'AE', tvaMotifCode: 'VATEX-EU-AE', tvaMotifTexte: 'TEST motif de l’origine', tvaMention: mention };
+    const sansCas = { casTvaZeroId: null, tvaCategorie: null, tvaMotifCode: null, tvaMotifTexte: null, tvaMention: null };
+    const tx = { correspondanceUnite: { findMany: async () => [] } };
+    const jour = new Date('2026-12-13T00:00:00.000Z');
+    const avoirDe = async (origine) => {
+      const [ligneAvoir] = await lignesAvoirAvecCopies(tx, [{ designation: 'TEST Avoir partiel mêlée', quantite: 1, prixUnitaireHt: 50, tauxTva: 0, totalHt: 50, totalTtc: 50, unite: null }], origine);
+      const octets = await rendreDocumentFacturePdf({
+        type: 'AVOIR', statut: 'EMISE', numero: 'TEST-A-Q2A-0001', dateEmission: jour, dateEcheance: jour, factureOrigine: { numero: 'TEST-F-Q2A-0001', dateEmission: jour },
+        identiteEmetteur: null, mentionsLegalesVersion: { version: 1, mentions: 'TEST mentions Q2 A', cgv: 'TEST CGV Q2 A', penalites: 'TEST pénalités Q2 A', escompte: null },
+        clientRaisonSociale: 'TEST Client Q2 A', clientAdresse: '1 rue du Mélange\n14000 Caen',
+        lignes: [{ echeanceFacturee: null, casTvaZero: null, uniteCode: null, ...sansCas, ...ligneAvoir }],
+        ventilationTva: [{ tauxTva: 0, totalHt: 50, totalTva: 0, totalTtc: 50 }], totalHt: 50, totalTva: 0, totalTtc: 50,
+      });
+      return { ligneAvoir, texte: normal(await texteDuPdf(octets)) };
+    };
+    const D = (taux) => new Prisma.Decimal(taux);
+    const melee = await avoirDe([{ tauxTva: D('0'), ...avecCas }, { tauxTva: D('0'), ...sansCas }]);
+    assert.deepEqual([melee.ligneAvoir.casTvaZeroId ?? null, melee.ligneAvoir.tvaMention ?? null], [null, null], 'aucun cas repris d’une origine mêlée');
+    assert.ok(melee.texte.includes('TVA 0 % sur 50,00 € : 0,00 €') && !melee.texte.includes(MENTION_ESSAI), `avoir partiel d’une facture mêlée : aucune mention\n${melee.texte}`);
+    const temoin = await avoirDe([{ tauxTva: D('0'), ...avecCas }, { tauxTva: D('0'), ...avecCas }]);
+    assert.deepEqual([temoin.ligneAvoir.casTvaZeroId, temoin.ligneAvoir.tvaMention], ['TEST-CAS-ORIGINE', mention], 'témoin : cas repris');
+    dansLOrdre(temoin.texte, ['TVA 0 % sur 50,00 € : 0,00 €', normal(mention), 'TVA totale : 0,00 €'], 'témoin : avoir d’une origine au même cas');
+  });
+});
+
 if (!process.env.TEST_DATABASE_URL) {
   describe(TITRE, { skip: 'TEST_DATABASE_URL absent — voir tests/README.md' }, () => {
     test('non exécuté', () => {});
@@ -269,25 +327,30 @@ if (!process.env.TEST_DATABASE_URL) {
       dansLOrdre(texte, [`TEST Deux-A ${s}`, `TEST Deux-B ${s}`, `TEST Deux-C ${s}`, 'TVA 0 % sur 180,00 € : 0,00 €', normal(cas.tvaMention), 'TVA 20 % sur 10,00 € : 2,00 €', 'TVA totale : 2,00 €'], 'deux lignes, même cas');
     });
 
-    // C11, Q2 B : lignes à 0 % avec et sans cas ; la mention s'imprime sous chaque ligne qui porte le cas (lignes 1 et 3), repliée
-    // comme les sous-lignes, et rien sous « TVA 0 % sur … ». La mention est longue (plus de 80 caractères) : elle s'imprime en
-    // entier, sur plusieurs lignes.
-    test('lignes à 0 % mêlées avec et sans cas : mention sous chaque ligne qui le porte, entière et repliée, rien sous « TVA 0 % sur … » (C11, Q2 B)', async () => {
+    // C11 et correctif FE-2b Q2 A (cadrage v2, § 5 ; ce test émettait, sous l'option B appliquée sans réponse, une facture
+    // mêlée dont la mention s'imprimait sous chaque ligne qui la portait : ce placement est éprouvé sans base, plus haut). Lignes
+    // à 0 % avec et sans cas : la création est refusée (400, message exact, rien d'écrit) ; aucune pièce mêlée ne s'émet, donc
+    // aucune ne s'imprime. Les mêmes lignes, le cas posé sur chaque ligne à 0 % : la mention, longue (plus de 160 caractères),
+    // s'imprime en entier une seule fois, sous « TVA 0 % sur … », et sous aucune ligne. Écarte : le mélange encore admis
+    // (option B) ; une mention longue tronquée ; une mention imprimée sous chaque ligne quand toutes la portent.
+    test('lignes à 0 % mêlées avec et sans cas : création refusée (400, message exact) ; le cas posé sur chaque ligne à 0 %, la mention longue s’imprime entière une fois, sous « TVA 0 % sur … » (C11, FE-2b Q2 A)', async () => {
       const s = b.suffixe();
       const long = await o.creerCas('AE', { tvaMention: `TEST Autoliquidation longue ${s} : ${Array.from({ length: 30 }, (_, i) => `segment${i + 1}`).join(' ')}` });
       assert.ok(long.tvaMention.length > 160, 'mention repliée sur plusieurs lignes');
-      const f = await o.brouillon([
-        L(`TEST Mêlée-1 ${s}`, '1', '100.00', '0', { casTvaZeroId: long.id }), L(`TEST Mêlée-2 ${s}`, '1', '80.00', '0'),
+      const lignes = (sansCasPourLigne2) => [
+        L(`TEST Mêlée-1 ${s}`, '1', '100.00', '0', { casTvaZeroId: long.id }), L(`TEST Mêlée-2 ${s}`, '1', '80.00', '0', sansCasPourLigne2 ? {} : { casTvaZeroId: long.id }),
         L(`TEST Mêlée-3 ${s}`, '1', '20.00', '0', { casTvaZeroId: long.id }), L(`TEST Mêlée-4 ${s}`, '1', '10.00', '20'),
-      ]);
+      ];
+      await b.refuse(() => o.creerBrouillon(lignes(true)), 400, MESSAGES.melangeCas, 'facture mêlée');
+      const f = await o.brouillon(lignes(false));
       await b.emise(f.id);
       const texte = await pdf(f.id);
       const mention = normal(long.tvaMention);
-      assert.equal(occurrences(texte, mention), 2, `mention entière, deux fois\n${texte}`);
-      const p = (m) => position(texte, m, 'mêlée');
+      assert.equal(occurrences(texte, mention), 1, `mention entière, une fois\n${texte}`);
+      const p = (m) => position(texte, m, 'toutes au cas');
       const [l1, l2, l3, l4, tva0, tva20, totale] = [`TEST Mêlée-1 ${s}`, `TEST Mêlée-2 ${s}`, `TEST Mêlée-3 ${s}`, `TEST Mêlée-4 ${s}`, 'TVA 0 % sur 200,00 € : 0,00 €', 'TVA 20 % sur 10,00 € : 2,00 €', 'TVA totale : 2,00 €'].map(p);
       const entre = (debut, fin) => occurrences(texte.slice(debut, fin), mention);
-      assert.deepEqual([entre(l1, l2), entre(l2, l3), entre(l3, l4), entre(l4, tva0), entre(tva0, tva20), entre(tva20, totale)], [1, 0, 1, 0, 0, 0], `placement\n${texte}`);
+      assert.deepEqual([entre(l1, l2), entre(l2, l3), entre(l3, l4), entre(l4, tva0), entre(tva0, tva20), entre(tva20, totale)], [0, 0, 0, 0, 1, 0], `placement\n${texte}`);
     });
 
     // C11 et NC-1/2 : une pièce dont aucune ligne à 0 % ne porte de cas n'imprime aucune mention ; une pièce sans ligne à 0 %
@@ -305,9 +368,10 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // C11 et NC-1/3 : l'avoir total recopie la mention ; l'avoir partiel d'une facture dont toutes les lignes à 0 % portent le
-    // cas la reprend et l'imprime sous « TVA 0 % sur … » ; un avoir partiel à 20 % seul n'en imprime aucune ; l'avoir partiel
-    // d'une facture mêlée n'en reprend aucune (réserve de NC-1/3, § 2.7).
-    test('avoirs : l’avoir total et l’avoir partiel impriment la mention copiée ; l’avoir partiel d’une facture mêlée, aucune (C11, NC-1/3)', async () => {
+    // cas la reprend et l'imprime sous « TVA 0 % sur … » ; un avoir partiel à 20 % seul n'en imprime aucune. L'avoir partiel
+    // d'une facture mêlée (réserve de NC-1/3, § 2.7), dont l'origine ne s'émet plus depuis le correctif FE-2b Q2 A, est
+    // éprouvé sans base, plus haut (lignesAvoirAvecCopies et rendu direct ; cadrage du correctif, § 5).
+    test('avoirs : l’avoir total et l’avoir partiel impriment la mention copiée ; un avoir partiel à 20 % seul, aucune (C11, NC-1/3)', async () => {
       const s = b.suffixe();
       const ligneX1 = () => [L(`TEST Avoir X1 main d’œuvre ${s}`, '3', '45.00', '20'), L(`TEST Avoir X1 forfait ${s}`, '1', '1200.00', '0', { casTvaZeroId: cas.id })];
       const total = await o.brouillon(ligneX1());
@@ -323,12 +387,6 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.ok(!textePartiel.includes(uniteEssai) && !/\bHUR\b/.test(textePartiel), 'unité non imprimée sur l’avoir partiel');
       const partiel20 = await b.ok(o.avoirPartiel(origine.id, [L(`TEST Avoir partiel 20 ${s}`, '1', '10.00', '20')]), 201);
       assert.ok(!(await pdf(partiel20.id)).includes(MENTION_ESSAI), 'avoir partiel sans ligne à 0 % : aucune mention');
-
-      const melee = await o.brouillon([L(`TEST Avoir mêlée A ${s}`, '1', '100.00', '0', { casTvaZeroId: cas.id }), L(`TEST Avoir mêlée B ${s}`, '1', '80.00', '0')]);
-      await b.emise(melee.id);
-      const partielMelee = await b.ok(o.avoirPartiel(melee.id, [L(`TEST Avoir partiel mêlée ${s}`, '1', '50.00', '0')]), 201);
-      const texteMelee = await pdf(partielMelee.id);
-      assert.ok(texteMelee.includes('TVA 0 % sur 50,00 € : 0,00 €') && !texteMelee.includes(MENTION_ESSAI), `avoir partiel d’une facture mêlée : aucune mention\n${texteMelee}`);
     });
 
     // NC-1/4 et C9 : après l'émission, le cas est modifié (nouvelle mention) puis désactivé : le PDF de la facture et de son
