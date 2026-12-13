@@ -169,7 +169,7 @@ Quatre questions n'ont pas encore de paramètre derrière elles. L'assistant ne 
 - **horaires et jours travaillés** (Q12) : lot (j) ;
 - **priorités et délais de service** (Q15) : lot P3 ;
 - **figement du devis à l'envoi ou à la signature** (Q10, B-53) : question ouverte de la passation ;
-- **clôture d'une intervention** (Q26, B-55) : tranchée par Nelson les 19 et 20-10-2026 et appliquée dans le code par #268 ; l'assistant ne la posera que si Nelson décide d'en faire un paramètre.
+- **clôture d'une intervention** (Q26, B-55) : tranchée par Nelson les 19 et 20-10-2026 et appliquée dans le code par #268 ; l'assistant ne la posera que si Nelson décide d'en faire un paramètre. **Lecture du 13-12-2026** ([historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-13-12-2026-questions-groupées) ; lecture retenue, à corriger par Nelson si besoin) : la règle reste dans le code, comme preuve de l'intervention (un compte rendu toujours exigé), avec ses quatre motifs ; une liste de motifs paramétrable pourra venir avec le lot du paramétrage qui la classe.
 
 ### 4.3 Préréglages
 
@@ -208,7 +208,7 @@ Elles n'existent pas dans le code comme réglages. Elles sont posées ici sans v
 | — | Numérotation hors préfixe (B-58) | Sur demande, après avis du cabinet sur le garde-fou des préfixes |
 | — | Seuils, méthodes et règles touchant les montants (B-35 à B-43) | Au cas par cas, sur décision de Nelson |
 | — | Horaires, jours fériés et astreintes (B-26 à B-29, B-38, B-64) | Lot (j), déjà décidé hors pilote |
-| — | Règle de clôture d'une intervention et liste des motifs (B-55) | Sur décision de Nelson (section 3.2) ; d'ici là, dans le code (#268) |
+| — | Règle de clôture d'une intervention et liste des motifs (B-55) | Sur décision de Nelson (section 3.2) ; d'ici là, dans le code (#268) ; lecture retenue du 13-12-2026 (à corriger par Nelson si besoin) : la règle reste dans le code, une liste de motifs paramétrable pourra venir avec le lot du paramétrage ([historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-13-12-2026-questions-groupées)) |
 | — | Sans lot, sur demande : B-24, B-51, B-52, B-63, B-65, B-66, et l'affichage (B-67 à B-71) | — |
 
 ## 6. Décisions sur les questions ouvertes (arbitrées le 18-10-2026 par délégation)

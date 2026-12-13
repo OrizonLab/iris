@@ -31,8 +31,9 @@
 > **Suites depuis l'analyse, complément du 12-12-2026** (lot « Date de clôture de l'exercice », #846, **implémenté**, non validé pour mise en service), sans retoucher la photographie :
 > - **section 1.12** (nouveau paramètre : table `ExerciceComptable`, vide à l'installation, écran `/societe`, journal `SOCIETE`, droits) ; **B-63** (section 2.8) : inchangé, sans lot, sur demande, la date que les statistiques ne lisent pas étant désormais un paramètre ; **C-29** (section 3 : contiguïté, clôture passée figée, absence de chevauchement, cohérence de `finFevrier`, borne de 24 mois et un jour) ; **Q22** (section 6) : la date fournie par le cabinet se saisit dans le bloc « Exercice comptable » de l'écran Société.
 >
-> **Suites depuis l'analyse, complément du 13-12-2026** (lots FE-2b-1, #859, et FE-2b-2, #864, **implémentés**, non validés pour mise en service), sans retoucher la photographie :
+> **Suites depuis l'analyse, complément du 13-12-2026** (lots FE-2b-1, #859, FE-2b-2, #864, et FE-2c-1, #868, **implémentés**, non validés pour mise en service), sans retoucher la photographie :
 > - **section 1.13** (nouveaux paramètres : tables `CasTvaZero` et `CorrespondanceUnite`, vides à l'installation, écran `/tva-zero-et-unites`, journal `PARAMETRES`, écriture réservée à l'administration) ; **C-30** (section 3 : la catégorie et le code VATEX d'un cas porté par un brouillon ne changent pas, MB-1, choix par défaut, à confirmer).
+> - **section 1.14** (FE-2c-1, #868 : aucun paramètre nouveau pour l'en-tête de la facture ; mentions légales : champ « indemnité forfaitaire » obligatoire, journal des versions ; la ligne « Journal » de la section 1.6 décrit l'état d'avant).
 >
 > **Code** = ce que le code fait. **Doc** = ce que la documentation dit. Les deux sont distingués chaque fois qu'ils diffèrent (section 5).
 > Les **droits** (qui voit quoi, gardes de routes) relèvent d'un autre inventaire. Ici ne figurent que ceux qui traduisent un **choix d'organisation** (qui clôture, qui convertit, qui valide…), signalés « → droits ».
@@ -197,6 +198,15 @@ Ajouté le 13-12-2026, sans retoucher la photographie (les références `idx` et
 - **Journal** : domaine `REGLAGES`, type `PARAMETRES`, gardé dix ans, dans la même transaction que le changement.
 - **Droits** : lecture de la liste complète et écriture par l'administration (`requireAdmin`) ; lecture des seuls cas actifs par les comptes qui gèrent les factures (`GET /api/cas-tva-zero/actifs`), pour choisir un cas sur une ligne ; **aucune route `/api/v1`** ([modèle de droits](MODELE-DROITS-COMPTES.md)).
 - **Ce que les traitements en lisent** : l'émission d'une facture copie sur chaque ligne le code d'unité, la catégorie, le code VATEX, le motif et la mention, puis les fige ; aucun calcul de montant ne les lit. La règle d'intégrité de la modification d'un cas est en section 3, C-30.
+
+### 1.14 En-tête de la facture et mentions légales (lot FE-2c-1, #868)
+
+Ajouté le 13-12-2026, sans retoucher la photographie. **Implémenté** (serveur et écran des mentions), non validé pour mise en service, non validé comptablement ; [historique](HISTORIQUE-DECISIONS.md#lot-du-13-12-2026-868).
+
+- **Paramètre nouveau** : le texte « indemnité forfaitaire pour frais de recouvrement » de chaque version des mentions légales et CGV (section 1.6). Il est obligatoire à la création d'une version (avec les quatre autres textes, rognés et non vides) ; aucun texte par défaut ; une version publiée ne change pas.
+- **Journal** : la création, la publication et la réactivation d'une version des mentions s'écrivent, avec leur auteur, au journal des paramètres et des droits (type `PARAMETRES`) ; la ligne « Journal » de la section 1.6 (« aucun », « à appliquer ») décrit l'état d'avant #868. Choix MC-8, par défaut, à confirmer.
+- **Aucun paramètre pour l'en-tête de la facture** : la période couverte, la date de la prestation, la catégorie d'opération (`B`, `S`, `M`), la référence du bon de commande et le lieu des travaux sont des **données de la facture** (modifiables sur le brouillon, copiées à l'émission, figées), et non des réglages de la société. La règle de déduction de la catégorie d'après la nature des lignes est une règle du code (MC-2, remplacée par QF-3 A : décidée le 13-12-2026, à coder par FE-2c-1b, prévu).
+- **Droits** : écriture des mentions par l'administration (`requireAdmin`), inchangée ; modification de l'en-tête d'un brouillon par les comptes qui gèrent les factures, dans leur périmètre ([modèle de droits](MODELE-DROITS-COMPTES.md)).
 
 ---
 
