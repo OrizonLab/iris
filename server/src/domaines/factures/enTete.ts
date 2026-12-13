@@ -16,7 +16,7 @@ const plusTard = (jours: string[]) => jours.reduce<string | null>((max, jour) =>
 // --- Préremplissage (point tranché confirmé : « la date ou la période se préremplit depuis l'intervention, le chantier ou
 // l'échéance, et se corrige sur le brouillon ») ---
 // Une proposition, corrigée sur le brouillon, jamais recalculée si l'affaire change ensuite. Choix par défaut, à confirmer
-// (MC-1 et MC-5, revus après l'avis, EC-4, RF-2 a et N-18) :
+// (MC-5 et MC-12, revus après l'avis, EC-4, RF-2 a et N-18) :
 // - intervention : date de la prestation = dernier jour des heures saisies (non archivées) sur l'intervention et ses suites non
 //   annulées, la date réelle du travail fait (§ 220 du BOI-TVA-DECLA-30-20-20-30, « la date de la dernière intervention ») ;
 //   à défaut, le plus tard des derniers jours planifiés (PlanningEvent.dateFin, stocké à minuit UTC, lu sans conversion) de
