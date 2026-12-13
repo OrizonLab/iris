@@ -1,0 +1,86 @@
+import { Link } from 'react-router-dom';
+import { Ban, Download, FilePlus2, HandCoins, Mail, Receipt, Send } from 'lucide-react';
+import { BoutonIdentiteEmission } from './IdentiteEmission';
+import { libelleOrigineFacture, libelleStatutPiece } from '../lib/libellesFacture';
+import { situationReglement } from '../lib/reglements';
+import { fmtEuroCentime } from '../lib/formats';
+import { periodeCouverteLisible } from '../lib/factureEcheance';
+import { formatDate, type Facture } from '../lib/ecranFactures';
+
+const avoirsPartiels = (facture: Facture) => (facture.avoirs || []).filter((avoir) => !avoir.estAvoirAnnulation);
+// Iris n'émet pas d'avoir à 0,00 € (réponse de Nelson du 10-11-2026) : une facture à 0,00 € ne reçoit ni avoir partiel ni annulation.
+const factureANulle = (facture: Facture) => facture.type === 'FACTURE' && Number(facture.totalTtc) === 0;
+// Facture d'échéance : un avoir partiel ne libère pas l'échéance, qui reste facturée (N7 de #822, RC-7 ; choix C11).
+const suiteEcheance = (facture: Facture) => (facture.origine === 'CONTRAT_RECURRENT' ? ' ; l’échéance reste facturée' : '');
+
+export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTrace, emissionImpossible, derniereDateEmission, emettre, factureMentionsId, setFactureMentionsId, chargement, ouvrirAvoirPartiel, administration, annuler, telechargerDocument, factureReglements, setFactureReglements, libellePiece, ouvrirEnvoi, factureIdentite, setFactureIdentite, erreurListe }: {
+  factures: Facture[];
+  factureTraceId: string | null;
+  fermerTrace: () => void;
+  chargerTrace: (id: string) => Promise<void>;
+  emissionImpossible: (facture: Facture) => boolean;
+  derniereDateEmission: string | null | undefined;
+  emettre: (facture: Facture) => Promise<void>;
+  factureMentionsId: string | null;
+  setFactureMentionsId: React.Dispatch<React.SetStateAction<string | null>>;
+  chargement: boolean;
+  ouvrirAvoirPartiel: (facture: Facture) => void;
+  administration: boolean;
+  annuler: (facture: Facture) => Promise<void>;
+  telechargerDocument: (facture: Facture) => Promise<void>;
+  factureReglements: Facture | null;
+  setFactureReglements: React.Dispatch<React.SetStateAction<Facture | null>>;
+  libellePiece: (facture: Facture) => string;
+  ouvrirEnvoi: (facture: Facture) => void;
+  factureIdentite: Facture | null;
+  setFactureIdentite: React.Dispatch<React.SetStateAction<Facture | null>>;
+  erreurListe: string;
+}) {
+  return (
+      <div className="overflow-x-auto rounded-xl border bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-left text-gray-500">
+            <tr><th className="p-3">Type / numéro</th><th className="p-3">Client</th><th className="p-3">Émission</th><th className="p-3">Origine</th><th className="p-3">Total TTC</th><th className="p-3">Reste dû</th><th className="p-3">Statut</th><th className="p-3">Actions</th></tr>
+          </thead>
+          <tbody>
+            {factures.map((facture) => (
+              <tr key={facture.id} className="border-t">
+                <td className="p-3"><strong>{facture.type === 'AVOIR' ? 'Avoir' : 'Facture'}</strong><br />{facture.numero || 'Brouillon'}{facture.factureOrigine?.numero && <span className="block text-xs text-gray-500">Origine : {facture.factureOrigine.numero}</span>}</td>
+                <td className="p-3">{facture.client.raisonSociale}</td>
+                <td className="p-3">{formatDate(facture.dateEmission)}</td>
+                <td className="p-3">{facture.origine === 'HORS_AFFAIRE' ? `Hors affaire — ${facture.motifHorsAffaire || ''}` : libelleOrigineFacture(facture.origine)}{facture.tempsPasse && <span className="block text-xs text-gray-600">Au temps passé</span>}
+                  {facture.origine === 'CONTRAT_RECURRENT' && facture.periodeDebut && facture.periodeFin && <span className="block text-xs text-gray-600">{periodeCouverteLisible(facture.periodeDebut, facture.periodeFin)}</span>}</td>
+                <td className="p-3">{fmtEuroCentime(facture.totalTtc)}</td>
+                <td className="p-3">{facture.resteDu === null || facture.resteDu === undefined ? '—' : fmtEuroCentime(facture.resteDu)}</td>
+                <td className="p-3">{libelleStatutPiece(facture.type, facture.statut)}{situationReglement(facture, fmtEuroCentime) && <span className="block text-xs text-gray-600">{situationReglement(facture, fmtEuroCentime)}</span>}</td>
+                <td className="p-3"><div className="flex flex-wrap gap-2">
+                  <button className="btn btn-secondary" aria-expanded={factureTraceId === facture.id} aria-controls="origine-facture" onClick={() => factureTraceId === facture.id ? fermerTrace() : void chargerTrace(facture.id)}>Voir l’origine</button>
+                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && (emissionImpossible(facture)
+                    ? <span className="text-sm text-amber-700"><button className="btn btn-secondary" disabled><Send size={16} /> Émission impossible</button> Date antérieure à la dernière facture numérotée du {formatDate(derniereDateEmission!)}</span>
+                    : <button className="btn btn-secondary" onClick={() => void emettre(facture)}><Send size={16} /> Émettre</button>)}
+                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT' && <button className="btn btn-secondary" aria-expanded={factureMentionsId === facture.id} aria-controls="mentions-echeance" onClick={() => setFactureMentionsId(factureMentionsId === facture.id ? null : facture.id)}>Mentions de l’échéance</button>}
+                  {facture.type === 'FACTURE' && ['EMISE', 'REGLEE'].includes(facture.statut) && !factureANulle(facture) && <button className="btn btn-secondary" disabled={chargement} title={chargement ? 'Liste en cours de chargement' : undefined} onClick={() => ouvrirAvoirPartiel(facture)}><FilePlus2 size={16} /> Créer un avoir partiel</button>}
+                  {facture.type === 'FACTURE' && facture.statut === 'EMISE' && <>
+                    {administration && (facture.resteDu ?? 0) > 0 && <Link className="btn btn-secondary" to={`/reglements?facture=${facture.id}`}><HandCoins size={16} /> Enregistrer un règlement</Link>}
+                    {factureANulle(facture)
+                      ? <span className="self-center text-xs text-gray-500">Aucun avoir possible : facture à 0,00 €{suiteEcheance(facture)}</span>
+                      : avoirsPartiels(facture).length
+                        ? <span className="self-center text-xs text-gray-500">Annulation totale impossible : {avoirsPartiels(facture).length} avoir(s) partiel(s) déjà émis{suiteEcheance(facture)}</span>
+                        : (facture.montantRegle ?? 0) > 0
+                          ? <span className="self-center text-xs text-gray-500">Annulation totale impossible : un règlement a été reçu{suiteEcheance(facture)}</span>
+                          : <button className="btn btn-secondary" onClick={() => void annuler(facture)}><Ban size={16} /> Annuler la facture</button>}
+                  </>}
+                  {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" onClick={() => void telechargerDocument(facture)}><Download size={16} /> PDF</button>}
+                  {facture.type === 'FACTURE' && facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-expanded={factureReglements?.id === facture.id} aria-controls="reglements-facture" onClick={() => setFactureReglements(factureReglements?.id === facture.id ? null : facture)}><Receipt size={16} /> Règlements</button>}
+                  {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-label={`Envoyer ${libellePiece(facture)}`} onClick={() => ouvrirEnvoi(facture)}><Mail size={16} /> Envoyer</button>}
+                  <BoutonIdentiteEmission piece={facture} ouvert={factureIdentite?.id === facture.id} onBasculer={() => setFactureIdentite(factureIdentite?.id === facture.id ? null : facture)} />
+                </div></td>
+              </tr>
+            ))}
+            {chargement && !factures.length && <tr><td colSpan={8} role="status" className="p-5 text-center text-gray-500">Chargement des factures…</td></tr>}
+            {!chargement && !factures.length && <tr><td colSpan={8} className="p-5 text-center text-gray-500">{erreurListe ? 'Factures indisponibles. Réessayez avec Actualiser.' : 'Aucune facture.'}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+  );
+}

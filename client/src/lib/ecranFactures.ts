@@ -1,0 +1,59 @@
+import type { AvoirPrecedent } from './apercuAvoir';
+import { formatDateOnly } from './dateFormatting';
+import type { EcheanceTracee } from './factureEcheance';
+
+export type Client = { id: string; raisonSociale: string };
+// CONTRAT_RECURRENT : facture d'une échéance (K-1b), créée depuis la fiche du contrat récurrent ; POST /api/factures la refuse.
+export type Origine = 'CHANTIER' | 'INTERVENTION' | 'CONTRAT' | 'HORS_AFFAIRE' | 'CONTRAT_RECURRENT';
+export type NatureLigne = 'PRESTATION' | 'ARTICLE';
+export type Source = {
+  id: string; nom?: string; titre?: string; reference?: string; clientId?: string; client?: Client; auTempsPasse?: boolean;
+  statut?: string; contratMaintenanceId?: string | null; chantier?: { statut?: string } | null;
+  numeroDevis?: string | null; site?: { nom: string } | null; dateDebut?: string; contratRecurrentId?: string | null;
+};
+export type Ligne = { designation: string; nature: NatureLigne; quantite: string; prixUnitaireHt: string; tauxTva: string };
+export type Trace = {
+  facture: { id: string; origine: Origine; motifHorsAffaire: string | null; client: Client;
+    chantier: { id: string; nom: string; numeroDevis: string | null; statut: string } | null;
+    intervention: { id: string; reference: string; titre: string; chantierId: string | null } | null;
+    contratMaintenance: { id: string; titre: string; dateDebut: string | null; site: { nom: string } | null } | null;
+    // K-1b-3 : rendus au seul compte qui gère les contrats récurrents ; période de l'échéancier, et non période couverte (N5).
+    contratRecurrent?: { id: string; libelle: string } | null; echeancesFacturees?: EcheanceTracee[] };
+  devis: { id: string; numero: string; objet: string } | null;
+  devisAmbigu: boolean;
+  interventionsLiees: { id: string; reference: string; titre: string }[];
+};
+export type Facture = {
+  id: string;
+  numero: string | null;
+  statut: string;
+  type: 'FACTURE' | 'AVOIR';
+  factureOrigine?: { id: string; numero: string | null } | null;
+  // Avec leur ventilation HT (ou leurs lignes, pour un document historique) : l'aperçu d'un nouvel
+  // avoir en déduit sa TVA comme le serveur, d'après les bases déjà créditées (#236).
+  avoirs?: ({ id: string; numero: string | null; estAvoirAnnulation: boolean } & AvoirPrecedent)[];
+  dateEmission: string;
+  dateEcheance: string;
+  totalHt: number;
+  totalTva: number;
+  totalTtc: number;
+  // Soldes déduits des règlements et des avoirs : null hors facture émise ou réglée.
+  montantRegle?: number | null;
+  montantAvoirs?: number | null;
+  resteDu?: number | null;
+  origine: Origine;
+  motifHorsAffaire?: string | null;
+  // Facture au temps passé d'une intervention : ses lignes reprennent le devis et les heures saisies.
+  tempsPasse?: boolean;
+  // Facture d'une échéance d'un contrat récurrent : période couverte et date de la prestation (modifiables sur le brouillon).
+  contratRecurrentId?: string | null; echeanceDebut?: string | null; periodeDebut?: string | null; periodeFin?: string | null; datePrestation?: string | null;
+  client: Client;
+  lignes: Ligne[];
+};
+
+export const nouvelleLigne = (): Ligne => ({ designation: '', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '', tauxTva: '20' });
+export const formatDate = (date: string) => formatDateOnly(date);
+// Un contrat, sans numéro, se désigne par son titre, son site (omis en son absence) et sa date de début, comme dans sa
+// liste (choix de #450, repris par le panneau d'origine, #452).
+export const designationContrat = (contrat: { titre: string; site?: { nom: string } | null; dateDebut?: string | null }) =>
+  [contrat.titre, contrat.site?.nom, contrat.dateDebut ? `début le ${formatDate(contrat.dateDebut)}` : ''].filter(Boolean).join(' — ');
