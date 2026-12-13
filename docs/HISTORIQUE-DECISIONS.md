@@ -11387,6 +11387,368 @@ La synthèse « CI — synthèse » verte sur la SHA exacte reste exigée pour t
 - **Notes versées par la PR documentaire** : **N-3** (`FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md` § 4.1 : « Si » avec la majuscule de l'avis sur #806, commentaire 7667174135, § 3.1) ; **N-22** (§ 4.1 : ligne d'échéance, qui confirme quoi, rappels d'AV-4 et du cas `E`) ; `FACTURATION-ELECTRONIQUE-CIBLE.md` (numéro #864 dans l'état de FE-2) ; **N2 du contrôle** (passation, section 3, puce FE-2b Q1 : `AIDE_UN_CAS_PAR_FACTURE`) ; **N3** (`MODELE-DROITS-COMPTES.md`, paramètres journalisés) ; **N4** (`PARAMETRAGE-INVENTAIRE.md`, section 1.13 et C-30). **N-4 de l'audit des montants et N-23 de l'avis** : notes sans action, déjà ouvertes (point 4.10).
 - **Documentation mise à jour par la PR de code.** `FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md` (§ 4.1, contenu proposé à saisir à l'installation d'après l'avis de l'`expert-comptable` sur le cadrage FE-2b, #806, commentaire 7667174135 ; ligne 1 de la section 3 ; section 6, choix 5), `FACTURATION-ELECTRONIQUE-CIBLE.md` (état de FE-2), `MODELE-DROITS-COMPTES.md` (page, panneau, MB-1, nom unique). Passation (point de reprise, sections 1 à 5) et ce fichier : PR documentaire qui suit ; textes remplacés de la passation : [archive](#fragments-remplacés-de-la-passation-13-12-2026-après-864).
 
+## Réponses de Nelson du 13-12-2026 (questions groupées)
+
+*Rédigé le 13-12-2026, `main` à `bff4b60`.* Nelson a demandé à Claude Code : « quels sont les queqtion, liste moi ce qu´il reste a decider ». Claude Code a répondu par un message de questions groupées (cité ci-dessous), auquel Nelson a répondu en un seul message, **reçu avant 11:13:42 UTC** (heure relevée par Claude Code juste après ; l'heure exacte de réception n'est pas connue). Un second échange, « Précisions du 13-12-2026 », clôt les quatre points que la réponse laissait ouverts. Ces messages n'ont changé en eux-mêmes aucun code, aucun montant ni aucune variable d'environnement ; **rien n'est validé pour mise en service**, ni comptablement par cette réponse.
+
+**Origine des questions dans l'historique** : QF-1 à QF-4 (en-tête de la facture, cadrage FE-2c) sont posées dans le message ci-dessous ; le cadrage de FE-2c-1 est porté par la PR [#868](https://github.com/OrizonLab/iris/pull/868), **ouverte, en audit, non fusionnée** : il n'est pas dans `main`. FE-2b Q1 à Q4 et M-13 : [lot du 13-12-2026 (#859)](#lot-du-13-12-2026-859) (le texte de leur message n'est pas consigné ailleurs). FE-2a-2 Q1 à Q4 : [questions du 12-12-2026](#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse). FE-1 Q1 à Q5 : [questions du 05-12-2026](#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b) et [complément de Q3 du 06-12-2026](#complément-de-q3-de-fe-1-posé-à-nelson-le-06-12-2026). K-1b Q1 à Q9 : même section du 05-12-2026 et [message du 11-12-2026 (Q2, Q8, Q9)](#message-à-nelson-du-11-12-2026-sur-k-1b-q2-q8-q9) ; RC-3 à QN-5 et RC-17 : [message groupé du 12-12-2026](#message-à-nelson-du-12-12-2026-sur-k-1b-questions-groupées) ; [réponse à K-1b Q9](#réponse-de-nelson-du-12-12-2026-sur-k-1b-q9-date-de-clôture-de-lexercice) ; E1 à E6 : [message du 12-12-2026](#message-à-nelson-du-12-12-2026-sur-lexercice-comptable-e1-à-e6).
+
+### Message de questions de Claude Code (mot pour mot)
+
+> Voici ce qui reste à décider. Pour chaque question, j'indique l'option recommandée et celle que le code applique faute de réponse. Une réponse différente de l'option appliquée se traduit par une petite PR. Tu peux répondre en bloc, par exemple « QF-1 A, QF-2 A… », ou simplement « OK pour toutes les recommandées ». ★ = point qui bloque la mise en service.
+>
+> ## 1. Facturation électronique, en-tête de la facture (FE-2c, posées le 13-12)
+>
+> | N° | Question | Options | Recommandée | Appliquée faute de réponse |
+> |---|---|---|---|---|
+> | QF-1 | Imprimer l'indemnité forfaitaire de recouvrement et la référence du bon de commande ? | A : les deux, quand elles sont remplies ; l'indemnité, sauf sur la facture d'un particulier · B : l'indemnité seule · C : rien | A | C |
+> | QF-2 | Lieu des travaux inconnu d'Iris (intervention sans site, chantier sans adresse) | A : la société renseigne toujours le site ou l'adresse, puis FE-2d le signale · B : champ « Lieu des travaux » saisi sur le brouillon | A | A |
+> | ★ QF-3 | Catégorie d'opération : l'`expert-comptable` juge la règle actuelle « non conforme ». Des pièces posées en dépannage, ou un équipement loué, sont des prestations de services, mais Iris les classe en livraison de biens. | A : la déduction devient une simple proposition, et l'on peut choisir B, S ou M sur tout brouillon · B : garder la règle actuelle (Q9 A) | A | B |
+> | ★ QF-4 | Date des travaux chez un particulier | A : refuser l'émission sans date de la prestation · B : signal sur le brouillon · C : rien avant FE-2d | A | C |
+>
+> ## 2. Lignes de facture : unité et TVA à 0 % (FE-2b, posées le 13-12)
+>
+> | N° | Question | Recommandée | Appliquée |
+> |---|---|---|---|
+> | Q1 | Deux cas de TVA à 0 % sur une même facture : A, au plus un ; B, plusieurs si même catégorie | A | A |
+> | ★ Q2 | Mélange, à 0 %, de lignes avec un cas et de lignes sans cas : A, refusé tout de suite ; B, admis jusqu'à FE-2d | A (l'`expert-comptable`) | B |
+> | Q3 | Imprimer l'unité (« heure »…) à côté de la quantité sur le PDF : A, oui ; B, non | A (l'`expert-comptable`) | B |
+> | Q4 | Unité d'une ligne de contrat récurrent : A, « période » automatique ; B, saisie sur chaque brouillon | A | B |
+> | M-13 | Le refus de deux catégories au même taux s'applique tout de suite, sans attendre le réglage de FE-2d : à confirmer | — | appliqué |
+>
+> ## 3. Copies sur un avoir (FE-2a-2, posées le 12-12)
+>
+> L'`expert-comptable` recommande A partout, et A est appliqué : un simple « OK » suffit.
+> - **Q1** pays de l'acheteur : celui du site de facturation (A), du siège (B), ou un nouveau champ (C).
+> - **Q2** option pour les débits portée par l'avoir : celle de la facture d'origine (A).
+> - **Q3** identité du client sur l'avoir : copiée de la facture d'origine (A).
+> - **Q4** moyen de paiement, IBAN et BIC sur l'avoir : aucun (A).
+>
+> ## 4. Identité fiscale (FE-1, posées le 05-12)
+>
+> | N° | Question | Recommandée | Appliquée |
+> |---|---|---|---|
+> | Q1 | SIREN : exigé pour les clients « B2B France » et « Entité publique », interdit pour un particulier, facultatif ailleurs (A) ; ou exigé pour tous sauf un particulier (C) | A | C |
+> | Q2 | Régime de TVA de la société : liste fermée de quatre valeurs | A | champ non créé |
+> | Q3 | Préfixe de numérotation changé en janvier, puis facture datée de décembre : refuser l'émission (A) ou seulement le garde-fou actuel (B) | A | B |
+> | Q4 | Contrôles en plus : clé de l'IBAN, BIC, TVA cohérente avec le SIREN, pas de TVA pour un particulier | A | non |
+> | Q5 | Code pays de la société | — | en pratique réglé par FE-2a-1 : à confirmer |
+>
+> ## 5. Contrats récurrents (K-1b et avis de l'`expert-comptable`, du 05 au 12-12)
+>
+> - **Q1** émission refusée tant que l'option pour les débits n'est pas renseignée : A, appliqué.
+> - **Q2 et RC-4** texte de la mention de régularisation de fin d'année. Appliqué : « Régularisation de fin d'année (prix annuel : … HT) » (texte c). L'avis préfère a' ou c.
+> - **Q3** ligne ajoutée en cours de période déjà facturée : facture complémentaire (A, recommandée) ou refus (C, appliqué).
+> - **Q4** date de la prestation au dernier jour de la période : A, appliqué.
+> - **Q5** mention de l'option pour les débits, écrite dans les mentions légales : C, recommandée ; rien n'est codé.
+> - **Q6** cycle de la facture d'échéance, six points : les recommandations sont appliquées.
+> - **Q7** facture manuelle d'un contrat rattaché, avec un avertissement : A, appliqué.
+> - **Q8** escompte exigé pour émettre une facture d'échéance : A, appliqué.
+> - **RC-3** libellé de la remise : « Remise pour paiement d'avance » est gardé, ou un autre libellé ?
+> - **RC-6** quantité décimale sur une maintenance à prix mensuel (écart de quelques centimes) : n'accepter qu'un entier (A, recommandée).
+> - **RC-10** « Échéance : … » imprimée sur le PDF d'un avoir : la retirer (a, recommandée), la garder (b, appliquée), ou la remplacer par une mention sur l'usage de l'avoir (c).
+> - **★ RC-11** si l'on imprime les totaux de l'avoir (AVO-1), les calculer comme différence des montants figés (recommandée).
+> - **QN-1** borner la période et la date d'une facture d'échéance à l'API : A, recommandée ; appliqué C, un simple rappel.
+> - **QN-2** colonne « PU HT net » sur une ligne remisée (option 1, recommandée) ; rien n'est changé.
+> - **QN-3** aide sur la date d'effet de l'option pour les débits : recommandée ; aucune aide aujourd'hui.
+> - **QN-4** borner l'échéance de paiement (délais légaux) : avertissement paramétrable, ou statu quo (appliqué).
+> - **QN-5** comment défaire un brouillon d'échéance créé par erreur : abandon avec une trace au journal, ou statu quo (appliqué).
+> - **RC-17** délai de paiement par défaut, en paramètre vide à l'installation ? Rien n'est codé.
+>
+> ## 6. Exercice comptable (posées le 12-12)
+>
+> - **E1 à E3** sont appliquées sans réponse : valeur vide à l'installation, dates complètes, lot mené tout de suite. Un « OK » suffit.
+> - **★ E4** quelle est la date de clôture de l'exercice de la société pilote (JJ-MM), ou « je ne sais pas » ? C'est la seule réponse de fait attendue. Sans elle, V-2 (produits constatés d'avance) ne peut pas être levé.
+> - **E5** si la clôture n'est pas au 31-12 : un état des périodes à cheval avant la première clôture (A, recommandée), ou une condition de mise en service (B, appliquée).
+> - **E6** ce qui suit l'année civile : archive du catalogue, conservation du journal, numérotation, références, statistiques, export. Réponds « OK » aux recommandations, ou cite les points à changer. L'archive du catalogue (tâche 141) attend ce point.
+>
+> ## 7. Actions qui te reviennent (ce ne sont pas des questions)
+>
+> - **Relecture humaine** des articles L441-9, L441-10, L441-16 et D441-5 du Code de commerce (points AV-1 et RF-4). Légifrance bloque l'agent par un défi anti-robot, qu'il n'a pas contourné.
+> - **Validation des montants** avec le cabinet, et **décision de mise en production** : elles restent à toi seul.
+> - **Microsoft 365** : ajouter les permissions `Mail.Send` et `User.Read` à l'inscription Entra.
+> - **Facturation électronique** : choisir la plateforme agréée et confirmer la date d'obligation, avec le cabinet.
+>
+> ## 8. Questions plus anciennes, toujours ouvertes (avant décembre)
+>
+> Je les donne en une ligne chacune ; je te détaille celles que tu veux :
+> - Commissions (lot i) : fait générateur, jour de coupure, barème par plan, changement de plan, commissions récurrentes, marge du commercial.
+> - Acompte constaté et reste dû ; acompte constaté au-delà du devis.
+> - Augmentation automatique des abonnements (quel indice) ; questions encore ouvertes du lot abonnements et locations ; périmètre de Grenke.
+> - Charte graphique propre à Iris ; licence et accès de l'éditeur.
+> - Date de republication des mentions légales ; durée de conservation de la signature dessinée et des données personnelles du journal.
+> - Numérotation après une restauration ; TVA recalculée en base ; règle de clôture d'une intervention en paramètre ; journal du cycle de vie d'un devis ; sélecteur de clients commun (#139).
+>
+> Il existe aussi une longue liste de choix par défaut déjà appliqués et à confirmer, en section 4 de la passation. Ce ne sont pas des blocages : tu peux les confirmer en bloc plus tard.
+>
+> Les points marqués ★ empêchent la mise en service s'ils restent sans réponse : QF-3, QF-4, FE-2b Q2, RC-11 et E4. Je les traiterais en premier.
+
+### Réponse de Nelson (mot pour mot)
+
+Garde des fautes de frappe, de la casse et des espaces d'origine, sauf les espaces en fin de ligne. « M13: » n'a rien après. Les lignes « 2. », « 4. », « 5. », « 6. », « 7. » et « 8. » sont seules sur leur ligne.
+
+```text
+QF-1: A
+QF-2: A
+Qf-3:A
+Qf-4: A
+2.
+Q1: A
+Q2:A
+Q3: A
+Q4: A
+M13:
+3. Copies sur un avoir, je valide tous les A
+4.
+Q1:A
+Q2:A
+Q3: A
+Q4:A
+5.
+Q1: A
+Q2: a'
+Q3: A
+Q4: A
+Q5: C
+Q6: ok
+Q7: A
+Q8: A
+Rc-3: on garde
+Rc-6: A
+Rc-10: a
+Rc-11: les calculer comme difference des mintant figés
+QN-1: A
+QN-2: option 1
+QN-3: recommandée
+QN-4: avertissement parametrable
+QN-5: abandonn avec trace au journal
+RC-17: 30jours par defaut mais reste parametrable
+6.
+E1 a E3: ok
+E4: 31-12 pour la societe pilote mais reste parametrable
+E5: A
+E6: ok
+7.
+Ok
+Validation : Ok
+Microsoft 365: ok
+Facturation electronique : il faut plusieur choix de plateforme a parametrer, celle qui sera choisi et parametrer sera celke valider par le cabinet comptable
+8.
+Commissions : je suis tes recommandations
+Acompte : ok
+Augmentation automatique : pour les abonnement et non les financement , un pourcentage a parametrer sera dans les parametre. Si 0 pas d'augmentation automatique
+Charte graphique : possibilité de parametrer les couleurs de maniere basique.
+Date de republication : conservation legal par defaut.
+Numerotation apres restauration : ok pour toutes tes recommandations
+```
+
+### Lectures retenues par Claude Code, question par question (lecture retenue, à corriger par Nelson si besoin)
+
+Les sections de la réponse suivent celles du message de questions ; une ligne sans numéro de section, en tête, porte sur la section 1 (QF-1 à QF-4) ; les numéros Q1 à Q4 de la section « 2. » sont ceux de FE-2b, ceux de la « 4. » ceux de FE-1, ceux de la « 5. » ceux de K-1b. États : « déjà appliqué » (la réponse confirme le comportement livré, le choix par défaut devient une décision), « lot à faire » (le code doit changer ; statut **prévu**), « reste ouvert ». Les mentions « reposé à Nelson » du premier jet (hors dépôt) sont remplacées par la suite « Précisions du 13-12-2026 », plus bas.
+
+#### Section 1 : FE-2c (en-tête de la facture)
+
+| Question | Réponse | Lecture retenue | État |
+|---|---|---|---|
+| QF-1 | A | Imprimer sur le PDF l'indemnité forfaitaire pour frais de recouvrement (texte des mentions en vigueur, sauf sur la facture d'un client « Particulier ») et la référence du bon de commande, quand elle est saisie. | lot à faire (FE-2c-1b) ; RF-4 reste ouverte jusqu'à la relecture humaine des articles L441-9, L441-10, L441-16 et D441-5 C. com. |
+| QF-2 | A | La société renseigne toujours le site de l'intervention ou l'adresse du chantier ; procédure écrite de la société ; signal de FE-2d. Aucun champ « Lieu des travaux » saisi sur le brouillon. | le code de FE-2c-1 suit A, mais FE-2c-1 est la PR [#868](https://github.com/OrizonLab/iris/pull/868), **ouverte, en audit** : ce code n'est pas dans `main` ; le signal relève de FE-2d (prévu) ; RF-3 reste ouverte jusqu'à la procédure et au signal |
+| QF-3 | A | La catégorie d'opération déduite des lignes devient une proposition ; un choix B, S ou M est admis sur tout brouillon et gardé à l'émission. Remplace Q9 A et MC-2 sur ce point. | lot à faire (FE-2c-1b serveur, FE-2c-2 écrans) ; RF-1 levable après un nouvel avis de l'`expert-comptable` sur le code |
+| QF-4 | A | Refus, avant le numéro, de l'émission d'une facture de travaux à un client « Particulier » sans date de la prestation. Le périmètre exact (origines, contrat de maintenance, facture hors affaire) est cadré dans FE-2c-1b : lecture retenue, à confirmer par Nelson, les factures d'intervention, de contrat de maintenance et de chantier, les trois origines de travaux dont le PDF d'un particulier imprime le lieu ; la facture hors affaire et la facture d'échéance n'y sont pas soumises. | lot à faire (FE-2c-1b) ; RF-2 b et V-7 levables après un nouvel avis |
+
+#### Section 2 : FE-2b (lignes : unité et TVA à 0 %)
+
+| Question | Réponse | Lecture retenue | État |
+|---|---|---|---|
+| Q1 | A | Au plus un cas de TVA à 0 % par facture. | déjà appliqué |
+| Q2 | A | Une facture qui mêle, à 0 %, des lignes avec un cas et des lignes sans cas est refusée tout de suite. On n'attend pas FE-2d. | lot à faire (correctif de conformité, NC-1/2) |
+| Q3 | A | Imprimer l'unité à côté de la quantité sur le PDF. | lot à faire (lot « PDF des factures et des avoirs ») |
+| Q4 | A | L'unité d'une ligne d'échéance de contrat récurrent vaut « période » dès la création. Le code exact de l'unité est repris du cadrage FE-2b. | lot à faire (lot « contrats récurrents, suites ») |
+| M-13 | (laissé vide) | Aucune réponse dans le premier message. Le refus de deux catégories au même taux reste actif (comportement livré). | **répondue le 13-12-2026** (« Précisions », point 1 : « Oui ») : décision |
+
+#### Section 3 : FE-2a-2 (copies sur un avoir)
+
+Réponse : « je valide tous les A ».
+- Q1 : pays de l'acheteur, celui du site de facturation.
+- Q2 : option pour les débits de la facture d'origine.
+- Q3 : identité du client copiée de l'origine.
+- Q4 : aucun bloc paiement sur un avoir.
+
+État : déjà appliqué (FE-2a-2, #837 et #841). Ces choix deviennent des décisions.
+
+#### Section 4 : FE-1 (identité fiscale)
+
+| Question | Réponse | Lecture retenue | État |
+|---|---|---|---|
+| Q1 | A | SIREN exigé pour « B2B France » et « Entité publique », interdit pour « Particulier », facultatif pour les autres types, à la signature d'un devis comme à l'émission d'une facture. Remplace C (livré par FE-1c, #799) et modifie la réponse de Nelson du 23-10-2026. | lot à faire |
+| Q2 | A | Champ « régime de TVA » de la société, liste fermée de quatre valeurs, sans valeur par défaut. Les valeurs sont à confirmer par le cabinet (Q-10). | lot à faire |
+| Q3 | A | Garde-fou à la lettre, plus un refus à l'émission quand le préfixe diffère de celui des pièces déjà numérotées dans l'année de la facture. Sous-question : une pièce compte pour l'année de son numéro (A, déjà livrée, appliquée sans réponse). | lot à faire ; l'extension aux avoirs, non tranchée par la réponse, est **répondue le 13-12-2026** (« Précisions », point 2 : « A ») : A étendu aux avoirs, lot FE-2d |
+| Q4 | A | Contrôles en plus : IBAN avec sa clé, BIC, TVA française dont les 9 derniers chiffres sont le SIREN, pas de numéro de TVA pour un particulier. | lot à faire |
+| Q5 | (pas de réponse) | En pratique réglée par FE-2a-1 (code pays de la société dans FE-2). | à confirmer par Nelson (aucune réponse ; la question disait « à confirmer ») |
+
+#### Section 5 : K-1b (contrats récurrents) et suites des avis
+
+| Question | Réponse | Lecture retenue | État |
+|---|---|---|---|
+| Q1 | A | Émission d'une facture d'échéance refusée tant que l'option pour les débits n'est pas renseignée. | déjà appliqué |
+| Q2 (et RC-4) | a' | Texte (a') : « Régularisation de fin d'année : cette échéance porte l'écart d'arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l'année. » Il remplace (c), le texte livré. | lot à faire (texte d'une mention, sans effet sur un montant) |
+| Q3 | A | Ligne ajoutée dans une période déjà facturée : une facture complémentaire pour cette seule ligne. Remplace C (refus) ; règle de montant. | lot à faire (cadrage, `auditeur-montants`, avis de l'`expert-comptable`) |
+| Q4 | A | Date de la prestation préremplie au dernier jour de la période. | déjà appliqué |
+| Q5 | C | Aucun réglage nouveau : la mention de l'option pour les débits s'écrit dans les mentions légales versionnées. | à appliquer : retirer le refus d'émission quand l'option vaut « oui » sans texte dédié, si le code en a un (à vérifier au cadrage) ; aide au besoin |
+| Q6 | ok | Les recommandations des points a à f sont confirmées. | déjà appliqué |
+| Q7 | A | Facture manuelle d'un contrat rattaché, possible avec un avertissement. | déjà appliqué (#829) |
+| Q8 | A | Émission d'une facture d'échéance refusée tant que les mentions en vigueur n'ont pas de texte d'escompte. | déjà appliqué |
+| RC-3 | « on garde » | Option B : le libellé « Remise pour paiement d'avance » est gardé. | déjà appliqué |
+| RC-6 | A | Quantité entière seulement sur une ligne à prix mensuel. | lot à faire |
+| RC-10 | a | « · Échéance : <date> » retirée du PDF d'un avoir ; la date reste en base. | lot à faire (lot PDF) |
+| RC-11 | « les calculer comme difference des mintant figés » | Si les totaux d'un avoir (HT et TVA restant dus après réduction) sont imprimés (AVO-1), ils sont calculés comme la différence des montants figés : facture moins avoirs émis, avoir courant compris. | lot à faire avec AVO-1 (montants : `auditeur-montants`, avis de l'`expert-comptable`, qui vaut validation comptable s'il est favorable sans réserve : QC1 A du 06-12-2026) |
+| QN-1 | A | Borne à l'API : la période facturée contient celle de chaque ligne et reste dans l'échéancier ; la date de la prestation reste dans la période ; refus sinon. | lot à faire |
+| QN-2 | option 1 | Colonne « PU HT net » sur une ligne remisée. | lot à faire (lot PDF) |
+| QN-3 | « recommandée » | Aide affichée près du réglage de l'option pour les débits. Elle ne dit que sa source : l'option prend effet le premier jour du mois qui suit son exercice (BOI-TVA-BASE-20-50-10 § 50). | lot à faire |
+| QN-4 | « avertissement parametrable » | Option A : avertissement non bloquant quand l'échéance de paiement dépasse un seuil paramétré par la société. **Valeur par défaut du seuil : non donnée dans le premier message** ; **répondue le 13-12-2026** (« Précisions », point 3 : « A ») : seuil vide à l'installation, aucun avertissement tant que la société ne l'a pas réglé. L'article L441-10 reste à relire par une personne. | lot à faire |
+| QN-5 | « abandonn avec trace au journal » | Option A : un brouillon d'échéance non numéroté peut être abandonné, avec une trace au journal. | lot à faire |
+| RC-17 | « 30jours par defaut mais reste parametrable » | Réglage « délai de paiement par défaut » ; **valeur par défaut décidée par Nelson : 30 jours** (règle permanente 1 : valeur décidée par Nelson) ; modifiable par la société ; journalisé. L'échéance d'une nouvelle facture est préremplie à la date de la facture plus ce délai. | lot à faire |
+
+#### Section 6 : exercice comptable
+
+| Question | Réponse | Lecture retenue | État |
+|---|---|---|---|
+| E1 à E3 | ok | E1 A (vide à l'installation), E2 A (dates complètes), E3 A (lot mené maintenant, hors pilote). | déjà appliqué (#846) ; ces choix deviennent des décisions |
+| E4 | « 31-12 pour la societe pilote mais reste parametrable » | La société pilote clôt son exercice le 31-12. Le paramètre reste saisi par le super administrateur à l'installation (E1 A) ; aucune valeur par défaut n'est ajoutée au code. | fait de la société consigné ; aucun code |
+| E5 | A | Si la clôture n'est pas au 31-12 (le paramètre reste modifiable), l'état des périodes à cheval sur la clôture (export CSV, données sans calcul) devient un lot à livrer avant la première clôture d'un exercice tenu dans Iris qui coupe une période facturée, et non avant la mise en service. Au 31-12 (société pilote, E4), V-2 se lève par un court avis de l'`expert-comptable` (message E4 : « V-2 devient sans objet après un court avis de l'expert ») ; d'ici là, elle reste ouverte avant la mise en service. | lot à faire (pour une clôture autre que le 31-12) |
+| E6 | ok | Les six recommandations sont confirmées : archive du catalogue à la clôture de l'exercice, conservation du journal dix ans depuis la clôture de l'exercice de l'entrée, numérotation, références et statistiques sur l'année civile, export découpé par exercice avec le lot de l'export comptable. | (1) archive à la clôture de l'exercice : lot à faire (**prévu**), débloqué ; (2) conservation du journal, option (c) de l'avis (dix ans depuis la clôture de l'exercice de l'entrée, aucune suppression tant que l'exercice n'est pas connu) : **lot à faire, prévu**, en parallèle des lots des factures (aujourd'hui : dix ans depuis l'entrée, #811, aucune entrée supprimable avant 2036) ; (3) à (5) année civile : inchangés, déjà appliqués ; (6) export découpé par exercice : avec le lot de l'export comptable, prévu. *Correction de Claude Code : « le reste est déjà appliqué ou prévu » (premier jet, hors dépôt) était inexact pour (2).* |
+
+#### Section 7 : actions de Nelson
+
+- « Ok » : la relecture humaine des articles L441-9, L441-10, L441-16 et D441-5 du Code de commerce revient à Nelson. Elle n'est pas faite ; AV-1 et RF-4 restent ouvertes jusqu'à ce qu'il en donne le résultat.
+- « Validation : Ok » : le message (section 7) disait que la validation des montants avec le cabinet et la décision de mise en production « restent à toi seul ». Pour la validation des montants, c'était inexact : depuis la réponse de Nelson du 06-12-2026 à QC1 (« Reponse pour QC1 : A, oui il elle m'en dispense »), un avis favorable de l'`expert-comptable`, qui tient le rôle du cabinet, vaut validation comptable ([CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026)). Lecture retenue, à corriger par Nelson si besoin : « Ok » ne revient pas sur QC1 ; la décision de mise en production reste à Nelson ; l'inexactitude du message est à lui signaler. Rien n'est validé par cette réponse.
+- « Microsoft 365: ok » : il ajoutera les permissions Graph `Mail.Send` et `User.Read`. Elles ne sont pas encore constatées comme ajoutées.
+- Facturation électronique, mot pour mot : « il faut plusieur choix de plateforme a parametrer, celle qui sera choisi et parametrer sera celke valider par le cabinet comptable ». Lecture retenue :
+  - Iris prévoit plusieurs plateformes agréées au choix, par un paramètre ;
+  - la plateforme choisie et paramétrée par la société est celle que valide son cabinet comptable ;
+  - Iris n'en impose aucune ;
+  - FE-3 (connecteur) est conçu pour plusieurs plateformes ;
+  - la date d'obligation reste à confirmer avec le cabinet.
+
+#### Section 8 : questions plus anciennes
+
+- **Commissions** (« je suis tes recommandations ») :
+  - la lecture déjà écrite est confirmée : le réglage général du fait générateur remplace le réglage par plan ;
+  - pour les autres questions du lot (i), aucune recommandation n'était écrite : jour de coupure, structure du barème, changement de plan, commissions récurrentes (NK-23), marge du commercial (lot d), approche par essais successifs. Claude Code les rédigera au cadrage du lot (i). Comme elles touchent les montants, elles seront présentées à Nelson avant le code, avec l'avis de l'`expert-comptable` au besoin ;
+  - état : reste ouvert jusqu'au cadrage, avec un principe décidé.
+- **Acompte** (« ok ») : même lecture.
+  - Pour l'acompte constaté et le reste dû, et pour l'acompte constaté au-delà du devis, aucune recommandation n'était écrite. Claude Code les rédigera au cadrage du lot qui les traite, et les présentera à Nelson avant le code (montants).
+  - Les lectures de #592 (case « acompte exigé » `null` refusée) et de #598 (encaissement d'un chantier en `true` ou `false` strict) ne sont pas visées par la ligne du message (« Acompte constaté et reste dû ; acompte constaté au-delà du devis. ») : elles restent des lectures retenues, à confirmer par Nelson.
+- **Augmentation automatique**, mot pour mot : « pour les abonnement et non les financement , un pourcentage a parametrer sera dans les parametre. Si 0 pas d'augmentation automatique ».
+  - Lecture retenue : un paramètre général « pourcentage d'augmentation automatique des abonnements », appliqué aux abonnements et non aux financements ; aucun indice de révision.
+  - Valeur à l'installation : 0 %, c'est-à-dire aucune augmentation. C'est la lecture de « Si 0 pas d'augmentation automatique », qui n'invente aucune valeur.
+  - Les règles de date et de calcul (date d'application, arrondi) seront cadrées dans le lot (k) et présentées à Nelson (montants).
+  - Effet sur les questions : NK-16 est répondue.
+  - État : lot à faire (lot (k)).
+- **Charte graphique**, mot pour mot : « possibilité de parametrer les couleurs de maniere basique ».
+  - Lecture retenue : un réglage simple des couleurs principales de l'interface, par la société, journalisé ; la charte par défaut reste celle d'Iris.
+  - État : lot à faire (hors pilote).
+- **Date de republication**, mot pour mot : « conservation legal par defaut ».
+  - Lecture retenue : la réponse vise la ligne de la question qui portait aussi sur la durée de conservation de la signature dessinée et des données personnelles du journal. Ces durées prennent par défaut la durée légale, et restent paramétrables.
+  - Les valeurs légales ne sont pas inventées : l'`expert-comptable` relèvera les sources (BOFiP, textes) avant le lot, puis le cabinet confirmera.
+  - Au premier message, la date de republication des mentions légales n'était pas tranchée (elle l'est par les « Précisions », plus bas). Depuis FE-2c-1 (#868, ouverte, non fusionnée), la réactivation d'une version est journalisée (`ACTIVATION`, journal d'administration).
+  - **Répondue le 13-12-2026** (« Précisions », point 4 : « A »). Lecture retenue, à corriger par Nelson si besoin : la réactivation inscrite au journal d'administration (entrée `ACTIVATION`) suffit ; `publieeLe` ne change pas ; aucune date « republiée le ». Question close **sous réserve de la fusion de #868, qui livre l'entrée `ACTIVATION`** (#868 est ouverte, en audit : elle n'est pas fusionnée).
+- **Numérotation après restauration** (« ok pour toutes tes recommandations ») : la réponse vise toute la ligne du message de questions. Le premier message ne contenait aucune recommandation explicite pour cette ligne. Claude Code a donné ses recommandations à Nelson dans le message de précisions (cité plus bas, mot pour mot) ; Nelson ne les a pas contestées. **Lecture retenue, à corriger par Nelson si besoin** :
+  - **Numérotation après une restauration** :
+    - la garde provisoire du guide devient la règle : une restauration qui remplace la base en service à partir d'une sauvegarde antérieure à une facture ou à un avoir émis exige la décision de Nelson ;
+    - un essai de restauration sur une base isolée n'en exige pas ;
+    - `SequenceIntervention` et `SequenceAffaire` ne sont pas couvertes ;
+    - état : à documenter (guide), sans code.
+  - **TVA recalculée en base et TTC de ligne** : on garde le choix par défaut, qui ne compare ni l'un ni l'autre. On le revoit avec FE-2d et le cabinet (tolérance de BR-CO-17). État : confirmé pour la TVA recalculée, seule nommée par la recommandation retenue (« la TVA recalculée reste non comparée jusqu'à FE-2d », « Précisions du 13-12-2026 », plus bas). Pour le TTC de ligne, qui touche un montant, c'est une lecture de Claude Code, à confirmer par Nelson ; le code ne change pas.
+  - **Règle de clôture d'une intervention** :
+    - elle reste dans le code, comme preuve de l'intervention (un compte rendu toujours exigé), avec ses quatre motifs ;
+    - une liste de motifs paramétrable pourra venir avec le lot du paramétrage qui la classe (`PARAMETRAGE-CIBLE.md`) ;
+    - état : confirmé, sans code.
+  - **Journal du cycle de vie d'un devis** : on journalise les changements de statut (auteur, date, statut avant et après), y compris « Marquer envoyé », « Repasser en brouillon » et le passage à « envoyé » par la messagerie. État : lot à faire.
+  - **Sélection des clients (#139)** : Factures et Devis passent au sélecteur commun `SelecteurClient`, avec une réponse allégée pour les sélecteurs. État : lot à faire, et #139 sera fermée par sa PR.
+- **Sans réponse, toujours ouvertes** :
+  - licence propriétaire et accès de l'éditeur (#538) ;
+  - travaux dans le pilote ;
+  - API des financeurs (Grenke, NK-22) ;
+  - questions NK et QK non citées ;
+  - planning public (Q-P1, Q-P2, #786) ;
+  - auteur des écritures (#136) ;
+  - choix par défaut de la section 4 non cités.
+
+### Effets sur les préalables à la mise en service (section 5 de la passation)
+
+- **NC-1** : FE-2b Q2 A est décidée. NC-1/2 sera levée par son lot (correctif de conformité), puis par un nouvel avis de l'`expert-comptable`.
+- **NC-3** : QF-2 A et QF-4 A sont décidées. La levée attend FE-2c-1b, la procédure de la société, le signal de FE-2d et un nouvel avis.
+- **AVO-1** : RC-11 est décidée ; le lot est à faire.
+- **AVO-2** : levée par l'avis de l'`expert-comptable` sur #868 (13-12-2026), **après la fusion de #868** (ouverte, en audit à la date de cette section).
+- **AV-1** et **RF-4** : la relecture humaine des articles L441-9, L441-10, L441-16 et D441-5 du Code de commerce revient à Nelson (« Ok ») ; elle n'est pas faite, ces points restent ouverts jusqu'à ce qu'il en donne le résultat. (RF-1 à RF-4 et V-7 sont des points de l'avis sur le cadrage de FE-2c, porté par #868 : absents de `main`.)
+- **V-2** : E4 donne 31-12 pour la société pilote : V-2 se lève pour elle par un court avis de l'`expert-comptable` constatant qu'elle est sans objet pour les factures à échoir (voie (2) de la section 5 de la passation) ; elle reste ouverte avant la mise en service jusqu'à cet avis. E5 A est décidée : pour une clôture autre que le 31-12, l'état des périodes à cheval est livré avant la première clôture concernée, et non avant la mise en service.
+- **R-1** et **AV-2** : inchangées.
+- La validation comptable est rendue par l'`expert-comptable` (QC1 A du 06-12-2026 ; section 7 ci-dessus) et la décision de mise en production reste à Nelson ; rien n'est validé par cette réponse.
+
+### Ordre des lots proposé par Claude Code (à confirmer par Nelson ; tous **prévus**)
+
+1. #868 (FE-2c-1), en cours d'audit, puis :
+   - FE-2c-1b (QF-1 A, QF-3 A, QF-4 A, côté serveur) ;
+   - FE-2c-2 (écrans de l'en-tête, avec le choix de la catégorie sur tout brouillon).
+2. Correctif de conformité FE-2b Q2 A (NC-1/2).
+3. FE-2d (modèle canonique et contrôle avant le numéro) : signal du lieu (QF-2), FE-1 Q1 A, Q3 A (avoirs compris) et Q4 A ; M-13 est décidée (refus actif).
+4. Lot « PDF des factures et des avoirs » : FE-2b Q3 A, RC-10 a, QN-2 option 1, AVO-1 avec RC-11 (montants).
+5. Lot « contrats récurrents, suites » : K-1b Q2 a', Q3 A (montants), Q5 C, FE-2b Q4 A, RC-6 A, QN-1 A, QN-3, QN-5 A.
+6. Lot « paramètres de facturation » : RC-17 (30 jours), QN-4 (seuil d'avertissement).
+7. Exercice : état des périodes à cheval (E5 A), pour une clôture autre que le 31-12.
+8. Lots indépendants, menés en parallèle quand le domaine le permet :
+   - archive datée du catalogue ;
+   - conservation du journal depuis la clôture de l'exercice de l'entrée (E6 (2), option (c) ; aujourd'hui dix ans depuis l'entrée, #811 ; domaine de l'administration et du journal, en parallèle des lots des factures) ;
+   - régime de TVA de la société (FE-1 Q2 A) ;
+   - journal du cycle de vie d'un devis ;
+   - sélecteur de clients (#139) ;
+   - couleurs paramétrables.
+9. Plus tard : lot (k), dont l'augmentation en pourcentage ; lot (i), commissions ; FE-3 multi-plateformes ; durées de conservation légales.
+
+
+### Précisions du 13-12-2026
+
+Après la réponse ci-dessus, Claude Code a posé quatre questions de précision à Nelson (message envoyé après 11:13:42 UTC et avant 11:18:10 UTC). La première partie de ce message annonçait l'ordre des lots et les recommandations retenues pour la ligne « Numerotation apres restauration : ok pour toutes tes recommandations » ; seule la fin, citée ci-dessous mot pour mot, est conservée ici.
+
+**Recommandations retenues pour « ok pour toutes tes recommandations » (mot pour mot)**
+
+> Pour « ok pour toutes tes recommandations » (ligne « numérotation après restauration… »), voici celles que je retiens. Corrige-les si besoin :
+> - une restauration de la base en service depuis une sauvegarde antérieure à une facture ou un avoir émis exige ton accord ; un essai sur une base isolée n'en exige pas ;
+> - la TVA recalculée reste non comparée jusqu'à FE-2d ;
+> - la règle de clôture d'une intervention reste dans le code ;
+> - on journalise le cycle de vie d'un devis ;
+> - les écrans Factures et Devis passent au sélecteur de clients commun.
+
+**Quatre précisions demandées (mot pour mot)**
+
+> ## Quatre précisions à te demander
+>
+> Chaque fois, j'indique l'option que je recommande et ce qui s'applique en attendant :
+> 1. **M-13** (ligne laissée vide) : le refus de deux catégories de TVA au même taux reste actif dès maintenant ? **Recommandée : oui.** En attendant, il reste actif.
+> 2. **FE-1 Q3, extension aux avoirs** : la règle « un seul préfixe par année » vaut aussi pour les avoirs (A) ou seulement pour les factures (B) ? **Recommandée : A.** En attendant, A sera codée dans FE-2d, dans la lecture la plus restrictive.
+> 3. **QN-4, seuil de l'avertissement** : vide à l'installation, donc aucun avertissement tant que la société ne l'a pas réglé (A), ou une valeur, laquelle (B) ? **Recommandée : A.**
+> 4. **« Date de republication : conservation légale par défaut »** : je comprends que tu réponds sur les durées de conservation (signature dessinée, données personnelles du journal). Elles prendront la durée légale par défaut, après relevé des sources par l'`expert-comptable` et confirmation par le cabinet. Pour la date de republication des mentions légales : la réactivation est déjà inscrite au journal (A, recommandée, rien de plus), ou faut-il ajouter une date « republiée le » sur la version (B) ?
+>
+> Ces questions ne bloquent que les points qu'elles touchent : j'avance sur le reste. Restent aussi sans réponse : la licence et l'accès de l'éditeur, les travaux dans le pilote, Grenke, le planning public et #136. Rien ne presse pour celles-là.
+
+**Réponse de Nelson, reçue avant 11:18:10 UTC** (heure relevée par Claude Code juste après ; l'heure exacte n'est pas connue), mot pour mot :
+
+```text
+1. Oui
+2. A
+3. A
+4. A
+```
+
+**Lectures retenues, à corriger par Nelson si besoin** :
+
+1. **M-13** : « Oui ». Le refus de deux catégories de TVA au même taux sur une même facture reste actif dès maintenant. **Décision**, ce n'est plus un choix par défaut ; la question est close.
+2. **FE-1 Q3, extension aux avoirs** : « A ». La règle du préfixe unique par année vaut pour les factures et pour les avoirs. **Lot à faire** (prévu), dans FE-2d. La question est close.
+3. **QN-4, seuil de l'avertissement** : « A ». Le seuil est vide à l'installation ; aucun avertissement tant que la société ne l'a pas réglé. Aucune valeur n'est inventée. L'article L441-10 reste à relire par une personne (relecture de Nelson, section 7). La question est close.
+4. **Date de republication des mentions légales** : « A ». La réactivation inscrite au journal d'administration (entrée `ACTIVATION`, depuis FE-2c-1) suffit ; `publieeLe` ne change pas ; aucune date « republiée le ». La question est close **sous réserve de la fusion de #868**, qui livre l'entrée `ACTIVATION` (#868 est ouverte, en audit : elle n'est pas fusionnée). Lecture non contestée par la réponse « A » : les durées de conservation de la signature dessinée et des données personnelles du journal prennent par défaut la durée légale, paramétrable ; les valeurs sont à sourcer par l'`expert-comptable`, puis à confirmer par le cabinet ; lot **prévu**, aucune durée chiffrée n'est écrite ici.
+
+**Restent sans réponse** : licence propriétaire et accès de l'éditeur (#538), travaux dans le pilote, API des financeurs (Grenke, NK-22), questions NK et QK non citées, planning public (Q-P1, Q-P2, #786), auteur des écritures (#136), choix par défaut de la section 4 de la passation non cités par la réponse. Les recommandations du lot (i) (commissions) et celles de l'acompte, non écrites avant la réponse, seront rédigées au cadrage de leur lot et présentées à Nelson avant le code (montants).
+
 ## K-1b-0, texte de QK-01 et réponse de l'expert-comptable (archive du 12-12-2026)
 
 *Rédigé le 12-12-2026, `main` à `e917578`.* **K-1b-0** était, dans le cadrage de K-1b v3, une PR documentaire qui portait le texte de QK-01 « prêt à envoyer » au cabinet. Depuis le 06-12-2026, l'`expert-comptable` rend la validation du cabinet (message de Nelson de 07:31:16 UTC : [section](#réponses-de-nelson-du-06-12-2026-073116-utc)) et a répondu à QK-01 (objet 3 de son avis du 06-12-2026 sur #790, [commentaire 7454487359](https://github.com/OrizonLab/iris/pull/790#issuecomment-7454487359), qui note, écart E-2, que ce texte n'était pas encore dans la passation). **Lecture retenue (cadrage K-1b v4.1, § 3.1), à corriger par Nelson si besoin** : K-1b-0 n'est plus une PR à part ; la présente PR documentaire archive le texte tel que préparé et la réponse de l'agent, par point. Le texte n'est pas envoyé à un cabinet (message à Nelson du 11-12-2026 : [section](#message-à-nelson-du-11-12-2026-sur-k-1b-q2-q8-q9)) ; **Nelson peut demander en plus l'avis d'un cabinet inscrit à l'Ordre** : non demandé à ce jour, rien n'est présumé.
@@ -11836,6 +12198,224 @@ Réserves de QK-01 (avis du 06-12-2026, § 4.3) : **QK-R1** (date de prestation 
 - **Passation, section 5, avis sur #859, N-12 à N-14 (texte remplacé, après #864)** :
 
   > suivies par [#861](https://github.com/OrizonLab/iris/issues/861) ; N-15
+
+## Fragments remplacés de la passation (13-12-2026, après les réponses de Nelson)
+
+*Texte retiré ou remplacé dans la passation par la mise à jour qui suit les [réponses de Nelson du 13-12-2026](#réponses-de-nelson-du-13-12-2026-questions-groupées), recopié tel quel ; les mentions « sans réponse », « prévu », « ci-dessous » et « section » décrivent l'état au moment de leur rédaction (`bff4b60`).*
+
+- **Passation, point de reprise, puce « État » (début, texte remplacé, après les réponses du 13-12-2026)** :
+
+  > `main` au commit `f0dbde0` (13-12-2026, fusion de [#864](https://github.com/OrizonLab/iris/pull/864), lot de code « FE-2b-2 : écrans de l'unité et du cas de TVA à 0 % des lignes de facture »), après `ee57b79`
+
+- **Passation, point de reprise, puce « PR ouvertes » (début, texte remplacé, après les réponses du 13-12-2026)** :
+
+  > **aucune PR ouverte** au relevé, hors la PR documentaire de ce point de reprise (
+
+- **Passation, « Prochaine action » (début, texte remplacé, après les réponses du 13-12-2026)** :
+
+  > suivre l'**ordre de travail de Nelson du 05-12-2026**
+
+- **Passation, « Questions prioritaires », point 13 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   13. FE-1, questions Q1 à Q5 (posées le 05-12-2026, **sans réponse** ; aucune réponse n'est présumée) : section 3, bloc « FE-1 : questions Q1 à Q5 » (Q3 : le code livre B depuis #798 ; une sous-question et trois variantes relevées par les audits y sont ajoutées, plus le complément posé à Nelson le 06-12-2026 ; FE-1c livre Q1 : C et Q4 : la fiche à la lettre ; **Q1 à Q5 et le complément restent sans réponse** : Nelson n'a répondu que le 06-12-2026 à FE-2) ;
+
+- **Passation, « Questions prioritaires », point 14 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   14. K-1b, questions K-1b Q1 à K-1b Q9 (Q1 à Q7 posées le 05-12-2026, Q2 reposée et Q8 et Q9 posées le 11-12-2026, toutes rappelées le 12-12-2026 dans le message groupé ([historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-12-12-2026-sur-k-1b-questions-groupées) ; Q2 avec (a') et (c), recommandation (c)) ; **sans réponse**, sauf Q9, **répondue le 12-12-2026** (point 23) ; QN-1 à QN-5 s'y ajoutent, point 21) : section 3, bloc « K-1b : questions K-1b Q1 à K-1b Q9 » ;
+
+- **Passation, « Questions prioritaires », point 19 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   19. **Q1 de FE-1, rappelée avec son effet** (relevé par le passage hebdomadaire du 11-12-2026, N7) : sans réponse, le code livre l'option C (le SIREN est exigé pour tout type de client sauf « Particulier », à la signature d'un devis comme à l'émission d'une facture) ; un client « B2B UE », « B2B hors UE » ou « Association » sans SIREN ne se signe ni ne se facture donc qu'en le déclarant « Particulier » : option recommandée A, section 3, bloc « FE-1 : questions Q1 à Q5 » ;
+
+- **Passation, « Questions prioritaires », point 20 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   20. **lot « archive annuelle datée du catalogue »** (QC5 A, **prévu**) : à cadrer ; **depuis #846, l'archive dispose de la date de clôture de l'exercice** (paramètre de la société, vide tant qu'elle n'est pas saisie) : la lire comme la clôture de l'exercice, ou garder le 31-12, est la question **E6.1** (point 23, section 3), **sans réponse** : rien n'est codé, la question est rappelée au cadrage de ce lot ; forme, déclencheur, droits et place dans l'ordre non décidés ; R2 et R3 du premier avis sur #811 y passent ; son avis de l'`expert-comptable` doit précéder la première clôture d'un exercice tenu dans Iris (section 5). Les questions du cabinet qui restent (P1 de l'avis sur #810 : adresse du siège quand elle diffère de l'adresse de facturation) sont à poser à l'`expert-comptable`.
+
+- **Passation, « Questions prioritaires », point 21 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   21. **K-1b-1, correctif NC-A et K-1b-3, suites des avis de l'`expert-comptable` du 12-12-2026 (#821, #824, #829) : RC-3, RC-6, RC-10, RC-11, RC-17 et QN-1 à QN-5 posées à Nelson le 12-12-2026 (message groupé, dans le compte rendu de Claude Code qui suit la fusion de #840 ; texte mot pour mot : [historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-12-12-2026-sur-k-1b-questions-groupées)), sans réponse** (aucune réponse n'est présumée ; pour chacune, les options du message avec la recommandée, puis ce qui s'applique sans réponse) : **RC-3** (libellé de la remise de périodicité) : A « Remise pour facturation à échoir », recommandée par l'avis ; B, garder « Remise pour paiement d'avance » ; sans réponse : B ; **RC-6** (ligne de maintenance à prix mensuel avec une quantité décimale, non régularisée en fin d'année : 2,5 × 33,33 € par mois donne 999,96 € au mois et 999,92 € au trimestre, pour 999,90 € attendus) : A, n'accepter qu'une quantité entière (recommandée) ; B, régulariser aussi ces lignes (règle de montant : un lot, l'`auditeur-montants` et un avis de l'`expert-comptable`) ; C, laisser l'écart ; sans réponse : C ; **RC-10** (mention « · Échéance : <date> » sur le PDF d'un avoir) : A, la retirer, la date restant en base (recommandée, par l'avis) ; B, la garder ; C, la remplacer par une phrase sur l'usage de l'avoir, dont le texte est à donner par Nelson ; sans réponse : B ; **RC-11** (totaux d'un avoir, s'ils sont imprimés : différence des montants figés) : oui (recommandée) ou non ; sans réponse : aucun de ces totaux n'est imprimé ; **RC-17** (délai de paiement par défaut) : A, un réglage « délai de paiement par défaut », vide à l'installation (recommandée) ; B, rien ne change ; sans réponse : B ; **QN-1** (bornes de la période d'une facture d'échéance) : A, borne à l'API (recommandée, par l'avis) ; B, simple rappel à l'émission ; C, état actuel ; sans réponse : C ; **QN-2** (prix d'une ligne remisée sur le PDF) : 1, colonne « PU HT net » (recommandée) ; 2, sous-ligne « PU HT avant remise : … » ; sans réponse : rien ne change ; **QN-3** (aide sur la date d'effet de l'option pour les débits) : A, afficher l'aide (recommandée, par l'avis) ; B, pas d'aide ; sans réponse : B ; **QN-4** (borne de l'échéance de paiement, art. L441-10, non relu sur le texte officiel) : A, avertissement non bloquant au-delà d'un seuil paramétré par Nelson après relecture ; B, aucune borne (recommandée tant que l'article n'est pas relu) ; sans réponse : B ; **QN-5** (brouillon d'échéance créé par erreur) : A, permettre d'abandonner un brouillon non numéroté, avec une trace au journal (recommandée) ; B, état actuel, avec un avertissement avant la création ; sans réponse : B. **RC-4** (texte de K-1b Q2 : l'avis ne recommande plus (a) telle quelle et recommande (a') ou (c) ; la recommandation (a) du message du 11-12-2026 a été rectifiée auprès de Nelson le 12-12-2026, avant sa réponse ; rappelée dans le message groupé avec (a') et (c), recommandation (c), sans réponse : (c) ; la mise en service attend le choix de Nelson). **NC-A** (signalée à Nelson le 12-12-2026 ; **levée** par #824, section 5) ; réserves R-1, V-2 (K-1b Q9, répondue le 12-12-2026 : point 23), AV-1 et AV-2 (avis sur #821), puis AVO-1 et AVO-2 (avis sur #824) : section 5 ; section 3, bloc « K-1b ».
+
+- **Passation, « Questions prioritaires », point 22 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   22. **FE-2a-2, questions Q1 à Q4** (écrites le 12-12-2026 à 13:10:15 UTC dans un fichier de travail, puis reposées en clair à Nelson le même jour, après le commit `fdc68e4` de #841 ; **sans réponse** ; aucune réponse n'est présumée ; « Sans réponse : A » : l'option A est appliquée par #837 et se change tant qu'aucune facture réelle n'existe) : Q1 pays de l'acheteur, Q2 option pour les débits sur un avoir, Q3 identité du client sur un avoir, Q4 bloc paiement sur un avoir ; texte et effets d'une réponse B ou C : section 3, bloc « FE-2a-2 : questions Q1 à Q4 » ; à ne pas confondre avec les réponses « Q1 A » à « Q13 A » du 06-12-2026 (point 15).
+
+- **Passation, « Questions prioritaires », point 23 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   23. **K-1b Q9 répondue le 12-12-2026 : date de clôture de l'exercice ; lot « Date de clôture de l'exercice » implémenté par #846 ; questions E1 à E6 sans réponse** (réponse vers 16:50 UTC, texte mot pour mot : [historique](HISTORIQUE-DECISIONS.md#réponse-de-nelson-du-12-12-2026-sur-k-1b-q9-date-de-clôture-de-lexercice) ; lecture retenue, à corriger par Nelson si besoin : paramètre de la société, et non « oui » ni « non »). Le lot est **implémenté**, **non validé pour mise en service** ([historique](HISTORIQUE-DECISIONS.md#lot-du-12-12-2026-846)), hors du pilote (E3 A appliquée sans réponse : **choix par défaut, à confirmer**) ; la valeur à l'installation est **vide** (E1, option recommandée, sans réponse) ; tant que le paramètre n'est pas saisi, Iris ne suppose aucune date. **Message unique à Nelson, E1 à E6, envoyé le 12-12-2026 à 17:42:31 UTC, sans réponse** (texte mot pour mot : [historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-12-12-2026-sur-lexercice-comptable-e1-à-e6) ; aucune réponse n'est présumée) : pour chaque question, les options, la recommandée et ce qui s'applique sans réponse sont dans la section 3, bloc « Exercice comptable : questions E1 à E6 » ; **E4** (date de clôture de la société pilote) et **E5** (V-2) conditionnent la levée de V-2 (section 5) ; **E6** (ce qui suit l'année civile : archive du catalogue QC5, conservation du journal R4 [#815](https://github.com/OrizonLab/iris/issues/815), numérotation, références, statistiques, export des ventes) ne change rien au code tant qu'elle n'est pas répondue. V-2 (produits constatés d'avance) : section 5.
+
+- **Passation, « Questions prioritaires », point 24 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   24. **FE-2b Q1 à Q4 et lecture M-13** (lot FE-2b-1, #859 ; envoyées à Nelson le 13-12-2026 ; **sans réponse**, aucune réponse n'est présumée ; le texte du message n'est pas consigné dans l'historique : le corps de #859 en donne le résumé) : section 3, bloc « FE-2b : questions Q1 à Q4 et lecture M-13 ». **Options appliquées sans réponse** (choix par défaut, à confirmer ; aucune ne change un montant ; chacune isolée dans une fonction, pour changer par une petite PR ; depuis #864, Q1 A a aussi un texte d'aide du client, à changer avec la fonction) : **Q1 A** (au plus un cas de TVA à 0 % par facture), **Q2 B** (lignes à 0 % avec et sans cas mêlées, admises jusqu'à FE-2d), **Q3 B** (l'unité n'est pas imprimée), **Q4 B** (unité nulle sur une ligne d'échéance). Ne sont **pas** des réponses de Nelson.
+
+- **Passation, section 3, « Augmentation automatique des abonnements et locations » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Augmentation automatique des abonnements et locations (lot (k))** : quel calcul « habituel » proposer par défaut (indice de révision, et lequel, ou pourcentage fixe) ? Il touche les montants : Iris n'en invente pas. *Reprise en NK-16 dans la [proposition du lot (k)](ABONNEMENTS-LOCATIONS-CIBLE.md#10-questions), sans réponse.*
+
+- **Passation, section 3, bloc « FE-1 : questions Q1 à Q5 » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **FE-1 : questions Q1 à Q5** (posées à Nelson le 05-12-2026, **sans réponse** ; aucune réponse n'est présumée ; texte complet : [historique](HISTORIQUE-DECISIONS.md#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b) ; une question sans réponse ne bloque que ce qu'elle touche) :
+  >
+  >   - **Q1** (identité minimale d'un client pour signer un devis ou émettre une facture, selon son type ; FE-1c) : option recommandée **A** (SIREN exigé pour « B2B France » et « Entité publique », interdit pour « Particulier », facultatif pour les autres types) ; **sans réponse : C** (règle actuelle : SIREN exigé pour tout type sauf « Particulier »). A et B modifieraient la réponse de Nelson du 23-10-2026. **Comportement livré par FE-1c ([#799](https://github.com/OrizonLab/iris/pull/799)) : C**, la réponse reste attendue : le SIREN est exigé pour tout type sauf « Particulier », à la signature d'un devis comme à l'émission d'une facture.
+  >
+  >   - **Q2** (liste des régimes de TVA de la société) : option recommandée **A** (quatre valeurs en liste fermée, sans valeur par défaut, à confirmer par le cabinet, Q-10) ; **sans réponse** : le champ « régime de TVA » n'est pas créé (état livré par FE-1a).
+  >
+  >   - **Q3** (préfixe changé en janvier, puis facture datée de décembre ; FE-1b) : option recommandée **A** (garde-fou à la lettre, plus un refus à l'émission quand le préfixe diffère de celui des pièces déjà numérotées dans l'année de la facture) ; **sans réponse : B** (garde-fou à la lettre seulement ; le complément attend). **Comportement livré par FE-1b ([#798](https://github.com/OrizonLab/iris/pull/798)) : B**, la réponse reste attendue. Sous Q3, **non tranchés** (aucune réponse n'est présumée), une sous-question et trois variantes relevées par les audits de #798 :
+  >
+  >     - **Sous-question** (N4 du contrôle de cohérence) : une pièce compte-t-elle pour l'année de son numéro, ou pour son jour d'émission ? Le code lit « une pièce numérotée dans l'année civile en cours » comme « une pièce qui porte un numéro de cette année » : une facture datée de décembre et émise en janvier compte pour l'année de son numéro, et non pour son jour d'émission. C'est une lecture du code (section 4, bloc « Préfixes de numérotation (#798, FE-1b) », choix par défaut, à confirmer), et non un point réglé.
+  >
+  >     - **Variante 1, fuseau pour une facture** (audit des droits, N2) : le 31 décembre, trois enregistrements du super administrateur, chacun journalisé (passage à un fuseau admis où le 1er janvier est déjà arrivé, changement du préfixe, retour au fuseau d'origine), permettent de changer le préfixe de facture alors que des factures de l'année qui se termine sont déjà numérotées : les suivantes prennent le nouveau préfixe dans la même année. La réponse A la fermerait.
+  >
+  >     - **Variante 2, nouveau préfixe de facture égal à l'ancien préfixe d'avoir** (audit des montants, N1) : une facture datée de l'année précédente peut tomber sur un numéro déjà attribué à un avoir ; l'index unique refuse le doublon (409, rien n'est écrit) ; la facture ne s'émet plus à cette date, tant que le préfixe n'est pas rechangé ou que le brouillon n'est pas redaté dans l'année en cours, et le refus invite à réessayer en vain. La réponse A la fermerait aussi.
+  >
+  >     - **Variante 3, même manœuvre du fuseau pour un avoir** (audit des montants, N2 ; contrôle de cohérence, N1) : un avoir, daté du jour civil au fuseau de la société, prend alors le nouveau préfixe d'avoir dans l'année déjà numérotée (essai : `KA2023-0001`, puis `KB2023-0002`). La réponse A, telle que posée (« dans l'année de la facture »), ne la fermerait que si elle s'étendait aux avoirs.
+  >
+  >     - **Complément posé à Nelson le 06-12-2026 (01:47:46 UTC)** (un message du 06-12-2026 à 01:12:05 UTC le disait à tort déjà envoyé ; aucune réponse n'est présumée ; texte : [historique](HISTORIQUE-DECISIONS.md#complément-de-q3-de-fe-1-posé-à-nelson-le-06-12-2026)). **Sous-question** (pour quelle année compte une pièce) : **A** (recommandée, déjà livrée) pour l'année de son numéro ; **B** pour son jour d'émission ; sans réponse : A. **Extension aux avoirs** (ne compte que si la réponse à Q3 est A ; trois cas relevés par les audits permettent aujourd'hui qu'une même année porte deux préfixes) : **A** (recommandée) la règle A vaut pour les factures et pour les avoirs ; **B** elle ne vaut que pour les factures ; sans réponse : B, les trois cas restent possibles tant que Q3 n'a pas de réponse.
+  >
+  >     - Détail et descriptions : [`PARAMETRAGE-CIBLE.md`](PARAMETRAGE-CIBLE.md#6-décisions-sur-les-questions-ouvertes-arbitrées-le-18-10-2026-par-délégation), décision 1, « Suite, 05-12-2026 » ; [historique](HISTORIQUE-DECISIONS.md#lot-du-05-12-2026-798).
+  >
+  >   - **Q4** (contrôles que la fiche FE-1 ne demande pas) : option recommandée **A** (IBAN avec sa clé, BIC, TVA française dont les 9 derniers chiffres sont le SIREN, pas de TVA pour un particulier) ; **sans réponse : C** (la fiche à la lettre ; état livré par FE-1a pour la société et par FE-1c pour les clients : TVA contrôlée sur son format seul, sans rapprochement avec le SIREN, TVA admise pour un particulier, « Prêt à facturer » sans contrôle de la TVA d'un client B2B UE ni de l'adresse d'une entité publique).
+  >
+  >   - **Q5** (code pays de la société, BT-40) : option recommandée **A** (l'ajouter à FE-1, valeur actuelle `FR`) ; **sans réponse : B** (BT-40 inscrit au cadrage de FE-2 : le cadrage du 06-12-2026 le prévoit en FE-2a, sous réserve de Q2 de FE-2). *Note du 06-12-2026 : Q2 A de FE-2 (« les inclure dans FE-2 », dont le code pays de la société) place ce code dans FE-2 ; elle ne répond pas à Q5, qui reste sans réponse (ni A, l'ajout à FE-1, ni B n'est présumé).*
+
+- **Passation, section 3, bloc « FE-2a-2 : questions Q1 à Q4 » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **FE-2a-2 : questions Q1 à Q4** (écrites le 12-12-2026 à 13:10:15 UTC, en un seul message, avant le code, mais dans un fichier de travail de la session, dont le message suivant ne montrait pas le texte ; reposées en clair à Nelson le même jour, après le commit `fdc68e4` de #841, avec les mêmes options dans le même ordre, en formulation légèrement reprise ; **sans réponse à ce jour, aucune réponse n'est présumée** ; texte du message, mot pour mot : [historique](HISTORIQUE-DECISIONS.md#questions-fe-2a-2-q1-à-q4-posées-à-nelson-le-12-12-2026-sans-réponse)). L'`expert-comptable` recommande A à chaque fois. **Sans réponse : A**, appliquée par #837 (précédent des questions de K-1b ; choix par défaut, à confirmer) ; elle se change tant qu'aucune facture réelle n'existe. Ces questions ne sont **pas** les réponses « Q1 A » à « Q13 A » de Nelson du 06-12-2026 (bloc précédent), malgré des numéros qui se recouvrent : elles s'appellent toujours « FE-2a-2 Q1 » à « FE-2a-2 Q4 ».
+  >
+  >   - **FE-2a-2 Q1, pays de l'acheteur** : A, le site de facturation, avec un signal de cohérence entre le type de client et le pays (par exemple un client « B2B France » facturé en Belgique), ajouté plus tard (FE-2d) ; B, le siège social ; C, un nouveau champ « pays d'établissement » sur la fiche client.
+  >
+  >   - **FE-2a-2 Q2, option pour les débits sur un avoir** : A, celle de la facture d'origine ; B, celle du jour de l'avoir ; C, aucune (écartée par l'expert, réserve R2).
+  >
+  >   - **FE-2a-2 Q3, identité du client sur un avoir** : A, toutes les copies de la facture d'origine ; B, toutes celles du jour ; C, celles de l'origine, sauf l'adresse électronique, prise du jour.
+  >
+  >   - **FE-2a-2 Q4, bloc paiement (moyen, IBAN, BIC) sur un avoir** : A, aucun ; B, celui de la facture d'origine ; C, le moyen seul.
+  >
+  >   - **Effets d'une réponse B ou C** (avis sur le code, commentaire 7653290025, point 3 de « Ce qui reste pour la mise en service ») : une réponse B ou C à Q2, Q3 ou Q4 changerait `copiesAvoir` ; une réponse B ou C à Q1 changerait la source de BT-55.
+
+- **Passation, section 3, bloc « FE-2b : questions Q1 à Q4 et lecture M-13 » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **FE-2b : questions Q1 à Q4 et lecture M-13** (cadrage FE-2b v3 du 13-12-2026, lot FE-2b-1 ; **envoyées à Nelson le 13-12-2026, sans réponse à ce jour, aucune réponse n'est présumée** ; le texte du message n'est pas consigné dans l'historique ; le cadrage v3 n'est pas dans le dépôt). Elles ne sont **pas** les réponses « Q1 A » à « Q13 A » du 06-12-2026 ni les questions FE-2a-2 Q1 à Q4, malgré des numéros qui se recouvrent. Résumé tiré du corps de #859, et non citation ; aucune ne change un montant ; **l'option appliquée par #859 sans réponse est un choix par défaut, à confirmer**, isolé dans une fonction (changement par une petite PR) :
+  >
+  >   - **FE-2b Q1, deux cas de 0 % sur une facture** : **A appliquée** (au plus un cas par facture ; refus à la création du brouillon (400), au `PATCH` d'une ligne (409) et à l'émission (409, avant le numéro)) ; fonctions `exigerCasCoherents` et `plusieursCas` (serveur) ; **texte d'aide `AIDE_UN_CAS_PAR_FACTURE`** (client, `client/src/lib/lignesEtTva.ts` ; affiché sur le nouveau brouillon et dans le panneau « Lignes et TVA » depuis FE-2b-2, #864 ; N2 du contrôle de cohérence sur #864) : une réponse B le rendrait faux à l'écran, il se change avec ces fonctions.
+  >
+  >   - **FE-2b Q2, lignes à 0 % avec et sans cas mêlées** : **B appliquée** (admis jusqu'à FE-2d, qui refuse une ligne à 0 % sans cas) ; fonction `refusMelangeCas` (rend `null`) ; côté écran (FE-2b-2), le brouillon et le panneau ne signalent pas le mélange (avec A, le panneau ajouterait ce signal : cadrage FE-2b-2 v2, § 11, hors du dépôt). L'avis de l'`expert-comptable` juge ce choix licite seulement si le refus de FE-2d est actif à la mise en service (NC-1/2, section 5).
+  >
+  >   - **FE-2b Q3, imprimer l'unité** : **B appliquée** (l'unité n'est pas imprimée ; quantité seule) ; fonction `quantiteImprimee` ; point **AV-U** « à vérifier » de l'avis (section 5) ; sans effet sur les écrans de FE-2b-2 (cadrage FE-2b-2 v2, § 11).
+  >
+  >   - **FE-2b Q4, unité d'une ligne d'échéance** : **B appliquée** (nulle à la création, saisie sur le brouillon) ; fonction `uniteLigneEcheance` (rend `null` ; commentaire remis à l'énoncé de l'option A par #864, N16) ; côté écran (FE-2b-2), l'unité d'une ligne d'échéance se saisit sur le brouillon, dans le panneau « Lignes et TVA » (le panneau ne dépend pas de Q4 ; avec A, la ligne porterait « période » dès sa création : cadrage FE-2b-2 v2, § 11) ; reste ouvert pour le flux (avis).
+  >
+  >   - **Lecture M-13** : refus de Q7 B (deux catégories au même taux sur une même facture) toujours actif ; **lecture retenue par Claude Code, à confirmer** ; aucune fonction dédiée.
+
+- **Passation, section 3, bloc « K-1b : questions K-1b Q1 à K-1b Q9 » (en-tête, texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **K-1b : questions K-1b Q1 à K-1b Q9** (Q1 à Q7 posées à Nelson le 05-12-2026 ; **K-1b Q2 reposée, K-1b Q8 et K-1b Q9 nouvelles**, message du 11-12-2026 vers 22:42 UTC, cité mot pour mot : [historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-11-12-2026-sur-k-1b-q2-q8-q9) ; **sans réponse** au 12-12-2026, y compris après leur rappel dans le message groupé du 12-12-2026 ([historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-12-12-2026-sur-k-1b-questions-groupées)), sauf K-1b Q9, **répondue le 12-12-2026** (puce Q9) ; texte des questions du 05-12-2026 : [historique](HISTORIQUE-DECISIONS.md#questions-posées-à-nelson-le-05-12-2026-fe-1-et-k-1b) ; le code de K-1b-1 ([#821](https://github.com/OrizonLab/iris/pull/821), implémenté) livre côté serveur l'option « sans réponse » de chacune, qui se change tant qu'aucune facture réelle n'existe, et les écrans de K-1b-3 ([#829](https://github.com/OrizonLab/iris/pull/829), implémenté) la reflètent) :
+
+- **Passation, section 3, bloc « K-1b », Q1 à Q8 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   - **Q1** (émission d'une facture d'échéance quand l'option pour les débits est non renseignée) : recommandée **A** (émission refusée tant que le réglage est vide) ; **sans réponse : A**. Information du 11-12-2026 : l'avis de l'`expert-comptable` retient, par prudence, que la mention est obligatoire sur **toutes** les factures d'une société qui a opté, et pas seulement sur celles d'échéance (texte officiel à vérifier : AV-2 ; libellé de référence de l'administration : « Option pour le paiement de la taxe d'après les débits ») ; les options « sans réponse » de Q1 et de Q5 ne changent pas. Code de #821 : réglage vide, refus ; « oui », refus ; « non », émission avec la copie figée `optionDebitsEmission = 'NON'`.
+  >
+  >   - **Q2** (texte de la mention de régularisation de fin d'année ; **reposée le 11-12-2026**, les deux textes du 05-12-2026 sont retirés) : options **a** (« Régularisation de fin d'année : cette échéance porte l'écart d'arrondi de l'année, pour un total annuel égal au prix annuel de 1 000,00 € HT. »), **b** (« Dernière échéance de l'année, ajustée de l'arrondi : 11 × 83,33 € + 83,37 € = 1 000,00 € HT. ») et **c** (« Régularisation de fin d'année (prix annuel : 1 000,00 € HT) »), texte exact : [historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-11-12-2026-sur-k-1b-q2-q8-q9) ; recommandée **a** par le message du 11-12-2026 ; **sans réponse : c, « Régularisation de fin d’année (prix annuel : {prix annuel} HT) »** (valeur du code, apostrophe typographique, migration `20261211120000_facture_echeance_contrat_recurrent`) ; le texte reste un paramètre (`mentionRegularisation`), modifiable par l'administration et journalisé (gardé dix ans). **Constat postérieur au message** : l'avis de l'`expert-comptable` du 12-12-2026 ne recommande plus (a) telle quelle (elle affirme un total annuel égal au prix annuel, ce que le total facturé peut démentir) et recommande (a') ou (c) ; texte (a') : [historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-11-12-2026-sur-k-1b-q2-q8-q9) ; **signalé à Nelson**. La mise en service attend le choix de Nelson (condition du cadrage et du message du 11-12-2026 ; QK-R3 est levée sur le fond, (c) étant licite, et le choix du texte n'est plus une réserve comptable). Claude Code a signalé ce constat à Nelson le 12-12-2026. **Rappelée le 12-12-2026 dans le message groupé** ([historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-12-12-2026-sur-k-1b-questions-groupées)) avec (a') et (c) ; recommandation de Claude Code : (c), déjà en place, licite, qui n'affirme rien que le total facturé puisse démentir ; **sans réponse : (c)** ; la mise en service attend le choix de Nelson.
+  >
+  >   - **Q3** (ligne ajoutée en cours de période déjà facturée, N5 de #719) : recommandée **A** (facture complémentaire pour cette seule ligne) ; **sans réponse : C** (refus : la ligne commence au plus tôt le lendemain de la dernière période facturée). **Lecture plus restrictive que la lettre de C (11-12-2026, à confirmer)** : quand la dernière période facturée a été raccourcie (un trimestre arrêté au 20-05), une ligne nouvelle commence au plus tôt au début du trimestre suivant (01-07), et non au 21-05 ; sinon, du 21-05 au 30-06 ne pourrait plus être facturé. Livrée par #821 (borne : fin du bloc civil de la dernière période facturée).
+  >
+  >   - **Q4** (date de prestation préremplie, modifiable sur le brouillon) : recommandée **A** (dernier jour de la période) ; **sans réponse : A**. Information du 11-12-2026 : l'avis de l'`expert-comptable` écarte, pour une facture payée d'avance, le premier jour de la période (B) et la date de la facture (C) ; seule A reste (le dernier jour couvert par la facture, presque toujours le dernier jour de la période) ; **lecture A retenue, à confirmer par Nelson** ; chaque ligne porte aussi sa période, et une date hors de la période est refusée (API et base). Livrée par #821.
+  >
+  >   - **Q5** (texte de la mention de l'option pour les débits quand la société a opté) : recommandée **C** (pas de réglage nouveau : la mention s'écrit dans les mentions légales versionnées) ; **sans réponse** : la facture d'échéance copie le réglage oui ou non, son émission est refusée tant que l'option vaut « oui », rien d'autre n'est codé. Information du 11-12-2026 : d'ici FE-3, seules les mentions légales de la société s'impriment sur toutes les factures ; cela renforce la recommandation C ; l'option « sans réponse » ne change pas.
+  >
+  >   - **Q6** (modèle et cycle de la facture d'une échéance, six points) : a) modèle : origine « Contrat récurrent » et table des échéances facturées ; b) modification du contrat et clôture d'une ligne une fois une échéance facturée : recommandée **A** (« 12. A » à la lettre, plus les brouillons) ; c) annulation d'un contrat refusée tant qu'il a une échéance facturée non annulée ; d) une échéance d'un contrat terminé se facture encore ; e) brouillon qui ne peut plus être émis : recommandée **A** (dates corrigeables sur le brouillon) ; f) facture d'échéance à 0,00 € : recommandée **A** (elle compte) ; **sans réponse** : la recommandation, pour chaque point.
+  >
+  >   - **Q7** (facture manuelle d'un contrat de maintenance rattaché à un contrat récurrent) : recommandée **A** (possible, avec un avertissement) ; **sans réponse : A**. **L'avertissement de A (« Ce contrat est facturé par les échéances du contrat récurrent. ») est livré par #829** (écran Factures, sans blocage ; N1 du contrôle de cohérence sur `a361ce8`) ; #821 ne l'avait pas livré ; la facture manuelle d'un contrat de maintenance reste possible, comme avant.
+  >
+  >   - **Q8** (nouvelle, 11-12-2026 ; conditions d'escompte sur la facture d'une échéance) : options **A** (l'émission d'une facture d'échéance est refusée tant que les mentions légales en vigueur n'ont pas de texte d'escompte ; la société le saisit une fois, écran « Mentions & CGV », Iris n'en propose aucun ; si la version publiée n'en a pas, il faut en publier une nouvelle), **B** (simple avertissement avant l'émission), **C** (rien dans K-1b ; FE-2 l'exigera pour les nouvelles versions) ; recommandée **A** ; **sans réponse : A** (livrée par #821, avec l'alerte dès l'aperçu, le refus à l'émission (409) et la copie du texte « Escompte : … » sur la facture) ; point lié : AV-1 (art. L441-9, section 5).
+
+- **Passation, section 3, bloc « K-1b », Q9 (fin, texte remplacé, après les réponses du 13-12-2026)** :
+
+  > ; questions E1 à E6 posées le 12-12-2026 à 17:42:31 UTC, **sans réponse** : bloc « Exercice comptable : questions E1 à E6 » ci-dessous et « Questions prioritaires », point 23 (section 5 pour V-2).
+
+- **Passation, section 3, bloc « K-1b », suites des avis du 12-12-2026 : RC-3, RC-6, RC-10, RC-11, RC-17, QN-1 à QN-5 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  >   - **Suites de l'avis de l'`expert-comptable` du 12-12-2026 sur #821, à poser ou à confirmer (RC-3, RC-6, RC-10 et RC-11 posées à Nelson le 12-12-2026, message groupé, sans réponse : « Questions prioritaires », point 21 ; recommandations consignées dans l'[historique](HISTORIQUE-DECISIONS.md#lot-du-12-12-2026-821))** : **RC-6** (maintenance à prix mensuel avec quantité décimale, non régularisée : question de règle, section 5) ; **RC-3** (libellé de la remise : « Remise pour facturation à échoir » ou équivalent, ou texte d'escompte qui distingue l'escompte de la remise de périodicité ; décision de Nelson ; le libellé « Remise pour paiement d'avance » est gardé) ; **RC-1** (borner la période de la facture, modifiable sur le brouillon, aux périodes des lignes ; la date de la prestation est déjà bornée) ; **RC-2**, **RC-5**, **RC-7** et **RC-9** (présentation de la remise en « PU HT net » ; date d'effet du réglage de l'option pour les débits ; facture à 0,00 € non annulable ; échéance de paiement non bornée) : reprises au cadrage de K-1b-3 ou proposées à Nelson (suite donnée par Claude Code) ; **suite donnée par #829** : RC-1, RC-2, RC-5 et RC-9 deviennent les questions QN-1, QN-2, QN-3 et QN-4 (puce « Suites de l'avis de l'`expert-comptable` du 12-12-2026 sur #829 », ci-dessous), et RC-7 est expliquée à l'écran (avoirs d'une facture d'échéance, choix C11) ; **RC-8** (en-tête « Échéance : » du PDF pour la date de paiement) : **en-tête gardé**, choix 7 du cadrage (section 4, bloc « Facture d'une échéance (#821, K-1b-1) ») ; réponse du `controleur-coherence` (mode 1 sur le cadrage de K-1b-3, 12-12-2026) : garder l'en-tête est cohérent, le PDF ne nommant jamais « échéance » la période facturée ; tout changement de la ligne du PDF, commune aux factures et aux avoirs, se tranche dans une PR à part avec RC-10 ; **choix par défaut, à confirmer**.
+  >
+  >   - **Questions RC-10 et RC-11, posées à Nelson le 12-12-2026 (message groupé, sans réponse ; options recommandées : « Questions prioritaires », point 21 ; avis de l'`expert-comptable` du 12-12-2026 sur #824, [commentaire 7644875654](https://github.com/OrizonLab/iris/pull/824#issuecomment-7644875654) ; aucune réponse n'est présumée ; [historique](HISTORIQUE-DECISIONS.md#lot-du-12-12-2026-823-et-824))** :
+  >
+  >     - **RC-10** : le PDF d'un avoir imprime « · Échéance : <date> » après « Émis le <date> » (l'échéance d'un avoir est sa propre date). Selon l'avis, aucune source lue ne l'exige ni ne l'interdit, mais la mention peut induire en erreur : c'est un **choix de l'entreprise**, hors du périmètre de #824. Options licites de l'avis : **(a)** la retirer du PDF de l'avoir (recommandation RC-10, sous réserve de AV-1 ; la ligne devient « Émis le <date> » ; seule l'impression change, `dateEcheance`, figée et obligatoire, reste en base pour FE-3) ; **(b)** la garder telle quelle (licite au regard des sources lues, mais ambigu) ; **(c)** la remplacer par une mention sur l'usage de l'avoir (imputation sur une facture, remboursement), dont le texte relève de la politique client de la société : décision de Nelson, Iris ne l'invente pas. **Sans réponse : (b)**, la mention est gardée (comportement de #824 ; choix par défaut, à confirmer : section 4, bloc « PDF d'un avoir (#824) »). Question pour Nelson : laquelle des trois options ?
+  >
+  >     - **RC-11** : si AVO-1 (section 5) est levée par l'impression sur l'avoir des totaux hors taxes et de la TVA dus après la réduction, l'avis recommande de les calculer comme **différences des montants figés** (facture moins les avoirs émis, avoir courant compris), et non par un nouvel arrondi sur le hors-taxes restant ; exemple E2 de l'avis : 10,01 € et non 10,00 €. Question pour Nelson : cette règle de calcul est-elle retenue si ces totaux sont imprimés ? **Sans réponse** : aucun total n'est imprimé (comportement de #824) ; rien n'est décidé, et ces montants imprimés passeraient par l'`auditeur-montants` et par un nouvel avis.
+  >
+  >   - **Suites de l'avis de l'`expert-comptable` du 12-12-2026 sur #829** (commentaire 7650232533, rendu sur `c7d956d` ; **QN-1 à QN-5** du cadrage de K-1b-3 ; **posées à Nelson le 12-12-2026 dans le message groupé** (avec RC-3, RC-4, RC-6, RC-10, RC-11, RC-17 et le rappel de K-1b Q1 à Q9 ; **sans réponse**, sauf K-1b Q9, répondue ensuite (puce Q9) ; options recommandées et réponse appliquée sans réponse : « Questions prioritaires », point 21 ; texte mot pour mot : [historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-12-12-2026-sur-k-1b-questions-groupées)) ; aucune réponse n'est présumée ; #829 est codée sans attendre, chaque défaut est déclaré ; [historique](HISTORIQUE-DECISIONS.md#lot-du-12-12-2026-826-et-829)) :
+  >
+  >     - **QN-1** (RC-1) : borner la période couverte d'une facture d'échéance, et la date de la prestation ? **A**, borne à l'API (recommandée par l'avis : la période contient celle de chaque ligne et reste dans celle de l'échéancier, la date de la prestation tombe entre le premier et le dernier jour des lignes) ; **B**, rappel à l'émission ; **C**, état actuel. **Sans réponse : C** (rappel permanent dans le panneau des mentions quand la période s'écarte de celle de l'échéancier, choix C10 ; aucune borne). Pas de blocage de la mise en service (les dates des lignes sont exactes et figées).
+  >
+  >     - **QN-2** (RC-2) : sur une ligne remisée, intituler la colonne « PU HT net » (option 1, recommandée) ou commencer la sous-ligne par « PU HT avant remise : … » (option 2) ? Toucherait le PDF de toutes les factures d'échéance (PR du PDF à part) ; **sans réponse** : rien ne change, l'aperçu reprend le PDF.
+  >
+  >     - **QN-3** (RC-5, avec K-1b Q5) : une aide qui rappelle que l'option pour les débits prend effet le premier jour du mois suivant son exercice ? L'avis la recommande, avec un texte proposé qui ne dit rien d'autre que sa source (BOI-TVA-BASE-20-50-10 § 50). **Sans réponse** : aucune aide sur la date d'effet (le texte est fiscal).
+  >
+  >     - **QN-4** (RC-9) : borner l'échéance de paiement par les délais de l'art. L441-10 du Code de commerce ? **À vérifier** : l'article n'a pas été relu sur le texte officiel (relecture humaine de L441-10 et de L441-16). L'avis ne recommande pas de borne bloquante à l'API ; options licites : un avertissement non bloquant au-delà d'un seuil, qui serait un paramètre (règle permanente 1), ou le statu quo ; aucune valeur de seuil n'entre dans Iris avant la relecture. **Sans réponse** : aucune borne.
+  >
+  >     - **QN-5** (#352) : comment défaire un brouillon d'échéance créé par erreur (il ne se supprime pas, ne s'annule pas, fige le contrat et en empêche l'annulation) ? Selon l'avis, rien en droit fiscal n'interdit d'abandonner un brouillon non numéroté, pourvu qu'une trace reste au journal ; le choix revient à Nelson. **Sans réponse** : l'avertissement avant la création (« Une fois créé, le brouillon ne se supprime pas, et le contrat ne se modifie plus. », choix C9). Le message trompeur de refus d'annulation du contrat est suivi dans [#827](https://github.com/OrizonLab/iris/issues/827).
+  >
+  >     - **RC-17** : l'échéance de paiement est préremplie à la date de la facture (paiement à réception) ; si les CGV de la société prévoient un autre délai, la facture contredirait ses conditions imprimées. Un délai par défaut, en paramètre vide à l'installation, éviterait l'oubli ; à considérer avec QN-4. **Posée avec le message groupé du 12-12-2026, sans réponse** ; **non codé** ; aucune valeur n'est inventée.
+  >
+  >     - **RC-12 à RC-15** (phrase sous l'aperçu, texte de l'avoir partiel, introduction de l'identité fiscale, aide du texte de régularisation) : textes repris par #829 (choix d'affichage, à confirmer : section 4) ; **RC-13** (repère « avoir partiel émis » dans l'échéancier) : [#831](https://github.com/OrizonLab/iris/issues/831) ; **RC-16** (taux « 5.5 % » sur le PDF) : [#818](https://github.com/OrizonLab/iris/issues/818).
+
+- **Passation, section 3, bloc « Exercice comptable : questions E1 à E6 », E1 à E6 (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Exercice comptable : questions E1 à E6** (suite de la réponse de Nelson à K-1b Q9 ; message unique de Claude Code envoyé le 12-12-2026 à 17:42:31 UTC, avant le code de #846, texte mot pour mot : [historique](HISTORIQUE-DECISIONS.md#message-à-nelson-du-12-12-2026-sur-lexercice-comptable-e1-à-e6) ; **sans réponse à ce jour** ; aucune réponse n'est présumée ; « sans réponse » est la règle que le message annonçait, appliquée par #846 pour E1 à E3 : lectures retenues, à corriger par Nelson ; avis de l'`expert-comptable` du 12-12-2026 : section 5) :
+  >
+  >   - **E1, valeur à l'installation** : A, vide, Iris ne suppose aucune date tant que le super administrateur n'a pas saisi l'exercice en cours (recommandée, RC-1 de l'avis) ; B, l'exercice civil de l'année d'installation (01-01 au 31-12 ; avec la forme A de E2, une valeur B non corrigée avant le 31-12 s'y fige). **Sans réponse : vide, appliqué par #846.**
+  >
+  >   - **E2, forme du paramètre** : A, dates complètes (début et clôture de l'exercice en cours ; exercices suivants déduits, de douze mois ; règle de fin février ; exercice saisi contenant aujourd'hui ; seul l'exercice en cours change de clôture ; clôture passée figée ; durée autre que douze mois confirmée, 24 mois au plus, borne technique et non légale ; effacement tant qu'aucune clôture n'est passée ; aucune référence à la décision des associés) (recommandée) ; B, jour et mois seulement. **Sans réponse : A, appliqué par #846** ; passer à B demanderait une migration et la reprise de l'API, de l'écran et des tests, sans donnée réelle à reprendre.
+  >
+  >   - **E3, place du lot** : A, le mener maintenant, hors pilote, à la suite de K-1b (recommandée) ; B, le rattacher au pilote, comme condition du premier jour ; C, le reporter après NC-1, NC-3, AVO-1 et AVO-2. **Sans réponse : A, appliqué** (lot codé maintenant, sans rattachement au pilote).
+  >
+  >   - **E4, date de clôture de la société pilote** (jamais écrite dans le code : N-01, « La societz pilote ne sera pas coder dans le dur » ; la société la saisit elle-même) : réponse attendue, la date (JJ-MM) ou « je ne sais pas » ; elle sert à savoir si V-2 s'applique (au 31-12, aucune facture d'échéance ne chevauche la clôture ; à une autre date, certaines factures émises d'avance la chevauchent). **Sans réponse : V-2 ne peut pas être levée.**
+  >
+  >   - **E5, V-2 (produits constatés d'avance)** : les factures ne changent pas ; la part qui appartient à l'exercice suivant se reporte par une écriture d'inventaire du cabinet, qu'un état des périodes à cheval sur la clôture (export CSV, données sans calcul) peut aider. A, si la clôture n'est pas au 31-12, cet état devient un lot à livrer avant la première clôture d'un exercice tenu dans Iris qui coupe une période facturée, et non avant la mise en service (recommandée) ; B, si la clôture n'est pas au 31-12, V-2 reste une condition de mise en service (l'état ou une procédure écrite avec le cabinet doit exister avant ; au 31-12, V-2 se lève par un court avis de l'expert). **Sans réponse : B**, la décision du 12-12-2026 telle quelle ; aucun lot d'état n'est planifié.
+  >
+  >   - **E6, ce qui suit aujourd'hui l'année civile** (« OK » pour les recommandations, ou citer les points à changer) : **(1) archive annuelle du catalogue (QC5)** : lire « à chaque clôture annuelle » comme la clôture de l'exercice, instantané pris à la fin du jour de clôture, aucune archive tant que la date n'est pas renseignée, avec un avertissement (recommandée) ; l'autre option est le 31-12 ; sans réponse, rien n'est codé, question rappelée au cadrage de ce lot. **(2) conservation du journal (R4, #815)** : option (c) de l'avis, dix ans depuis la clôture de l'exercice de l'entrée, sans suppression tant que l'exercice n'est pas connu (recommandée) ; les options (a), dix ans depuis l'entrée en jours civils, et (b), depuis le 31-12 de son année, restent possibles ; sans réponse, la suppression reste celle de #811 (dix ans comptés depuis l'entrée ; aucune entrée supprimable avant 2036). **(3) numérotation des factures et des avoirs et garde-fou des préfixes** : garder l'année civile ; sans réponse, inchangés. **(4) références des devis, des interventions et des visites** : garder l'année civile ; sans réponse, inchangées. **(5) statistiques** : garder l'année et les trimestres civils, une vue par exercice plus tard sur demande ; sans réponse, inchangées. **(6) export des ventes** : le découper par exercice avec le lot de l'export comptable ; sans réponse, inchangé jusqu'à ce lot.
+
+- **Passation, section 3, « Sélection des clients (#139) » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Sélection des clients (#139)** : Factures et Devis doivent-ils passer au sélecteur commun `SelecteurClient` (leur liste initiale est tronquée à 200 sans le dire), et les sélecteurs recevoir une réponse allégée, sans contacts ni sites ? Points restés à arbitrer depuis #139 ; s'il s'agit d'un micro-arbitrage d'affichage (règle 5), il sera tranché dans la PR qui les traite.
+
+- **Passation, section 3, « Mentions légales, date de republication » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Mentions légales, date de republication** : republier une ancienne version des mentions ne lui donne pas de nouvelle date de publication (`publieeLe` n'est fixé qu'à la première publication). Faut-il la dater ? L'auteur de la création et de la publication fait déjà l'objet d'un choix par défaut (section 4) ; ce trou-ci n'en a pas.
+
+- **Passation, section 3, « Case « acompte exigé » : `null` refusé » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Case « acompte exigé » : `null` refusé** (montants, #592, N4 du contrôle de cohérence ; lecture retenue, à confirmer par Nelson) : depuis #592, la case « acompte exigé » d'un devis, envoyée à `POST /devis` ou `PATCH /devis/:id` (session ou clé `devis:write`), n'admet que `true` ou `false` ; `null` est refusé (400 « « acompteExige » doit valoir true ou false. »), alors qu'avant, en modification, `null` décochait la case. Lire `null` comme « absent » garderait en silence un acompte exigé à qui voulait dire « non ». Aucune intégration réelle n'existe (règle 4) ; l'écran envoie toujours un booléen. Faut-il garder ce refus, ou lire `null` comme « absent » ? D'ici la réponse, le refus est en vigueur. Validé comptablement par Nelson le 26-11-2026.
+
+- **Passation, section 3, « Encaissement d'un chantier : drapeau absent ou invalide » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Encaissement d'un chantier : drapeau absent ou invalide** (montants, #598 ; lecture retenue, à confirmer par Nelson) : jusqu'ici, la case « Encaissé » envoyée sans valeur, ou avec `null`, décochait la case, et le chantier sortait alors du chiffre d'affaires et de la marge validés du commercial ; « false » écrit en texte cochait la case. Depuis #598, seuls `true` et `false` sont admis ; toute autre valeur, ou l'absence de valeur, est refusée sans rien changer (400). L'écran envoie toujours `true` ou `false`, et aucune intégration n'appelle cette route. Pour le barème réduit d'un chantier, seule une valeur présente est contrôlée : `null`, qui l'effaçait, et toute valeur autre que `true` ou `false` sont refusés ; une clé absente garde la valeur. Le suivi administratif d'un commercial exige, comme l'encaissement, `true` ou `false` (choix par défaut, à confirmer ; section 4, bloc « Chantiers ») : il est sans effet sur une commission tant qu'aucun plan commercial n'est attribué. Faut-il garder ce refus ? D'ici la réponse, il est en vigueur. Validé comptablement par Nelson le 26-11-2026. ([historique](HISTORIQUE-DECISIONS.md#lot-du-18-11-2026-598).)
+
+- **Passation, section 3, « Numérotation des factures et des avoirs après une restauration (#650) » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Numérotation des factures et des avoirs après une restauration (#650, note Na de la vérification de l'`auditeur-droits-securite` sur #650, condition de fusion posée par le contrôle de cohérence de #650 ; question pour Nelson, aucune réponse présumée ; touche les règles métier et les documents figés)** : une sauvegarde antérieure à des factures ou à des avoirs émis ramènerait en arrière leur numérotation (`SequenceFacture`, `SequenceAvoir`), alors que la numérotation des factures, comme celle des avoirs, doit rester continue et chronologique (règle gardée dans le code, règle permanente 1) ; avec une telle sauvegarde, le prochain numéro calculé serait déjà émis (preuve de l'audit de #650, avoir émis après la sauvegarde). **Que faire dans ce cas ?** La question distingue (N4 du contrôle de cohérence de #650, note de [#653](https://github.com/OrizonLab/iris/issues/653)) : (1) la restauration qui **remplace la base en service** ; (2) l'**essai de restauration sur une base isolée**, que la section 4 de [`deploy_guide.md`](../deploy_guide.md) recommande (« tester aussi la restauration sur une base isolée »), qui ne remplace aucune base en service. **Garde provisoire, choix par défaut, à confirmer** (et non un micro-arbitrage de la règle 5, qui vise les droits et l'affichage) : le guide demande de ne pas restaurer une telle sauvegarde sans la décision de Nelson ; lue à la lettre, cette garde s'applique aussi à l'essai sur une base isolée et soumettrait chaque essai, après la mise en service, à sa décision : cela n'est pas tranché, la question le pose. Le guide renvoie ici ([historique](HISTORIQUE-DECISIONS.md#lot-du-22-11-2026-650)). *Complément du 25-11-2026 (N5 de l'audit de #654, note de [#653](https://github.com/OrizonLab/iris/issues/653) ; information, sans rien présumer)* : une restauration remettrait aussi en arrière `SequenceIntervention` et `SequenceAffaire` (`server/prisma/schema.prisma`), séquences qui ne relèvent pas de la règle de continuité légale des factures et des avoirs ; la question ci-dessus ne les couvre pas, et rien n'est décidé pour elles.
+
+- **Passation, section 3, « TVA recalculée en base et TTC de ligne » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **TVA recalculée en base et TTC de ligne des factures et des avoirs émis (#681, lot AC ; montants ; question pour Nelson et le cabinet, aucune réponse présumée ; N2 de l'audit des montants de #681)** : depuis #681, la base impose les égalités que l'application calcule déjà (TTC = HT + TVA, ventilation, lignes par taux, écritures), mais **ne compare pas la TVA recalculée** (HT × taux, arrondie) : un avoir partiel à TVA différentielle (#522) s'en écarte légitimement d'au plus 1 centime, et la TVA recalculée n'est pas imposée aux factures ; elle reste, selon la question 3 du cadrage v2 de #681, « non imposée ; à voir avec FE-2 et le cabinet » (tolérance de BR-CO-17 et BR-S-09, [exigences](FACTURATION-ELECTRONIQUE-EXIGENCES.md), EX-18, « À valider » ; [proposition](FACTURATION-ELECTRONIQUE-CIBLE.md)). **Le TTC de ligne** (arrondi ligne par ligne) **n'est pas non plus comparé** au TTC de la facture : 800 lignes de 0,03 € donnent 24,00 € de TTC de lignes pour un TTC de facture de 25,86 € (test de #681). **Choix de montant, choix par défaut, à confirmer** : ne comparer ni l'un ni l'autre (section 4, bloc « Lot AC (#681) »). **Question** : faut-il imposer aussi la TVA recalculée, et comparer le TTC de ligne, au moment de la facturation électronique (FE-2, ventilation par catégorie et par taux) ? À poser avec le cabinet ; rien n'est décidé.
+
+- **Passation, section 3, « Règle de clôture d'une intervention » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Règle de clôture d'une intervention (règle permanente 1)** : la règle décidée les 19 et 20-10-2026 et ses quatre motifs restent dans le code (#268). Faut-il en faire des paramètres, avec cette décision pour valeur par défaut (par exemple une liste de motifs tenue par la société), ou les garder dans le code comme preuve de l'intervention ? Un compte rendu reste toujours exigé (proposition de paramétrage, section 3.2).
+
+- **Passation, section 3, « Journal du cycle de vie d'un devis » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Journal du cycle de vie d'un devis** (relevé par le lot 6a-3 bis, #315) : aucun journal ne trace les changements de statut d'un devis, ni « Marquer envoyé », ni « Repasser en brouillon », ni le passage à « envoyé » à la préparation d'un envoi par la messagerie ou après le `202` de Microsoft 365, qui ne se déduit que du journal des envois. Un retour au brouillon, ou « Marquer envoyé », ne laisse donc aucune trace. Faut-il journaliser ces changements (auteur, date, statut avant et après), ou garder le comportement actuel ?
+
+- **Passation, section 4, bloc « Copies figées des identités (#837) », puce « Questions sans réponse » (fin, texte remplacé, après les réponses du 13-12-2026)** :
+
+  > FE-2a-2 Q1 à Q4, option A appliquée : section 3, bloc « FE-2a-2 : questions Q1 à Q4 ».
+
+- **Passation, section 4, bloc « FE-2b-1 (#859) », puce « Options appliquées sans réponse » (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > - **Options appliquées sans réponse** (FE-2b Q1 A, Q2 B, Q3 B, Q4 B ; lecture M-13) : section 3, bloc « FE-2b : questions Q1 à Q4 et lecture M-13 ».
+
+- **Passation, section 5, V-2, fin (texte remplacé, après les réponses du 13-12-2026)** :
+
+  > **V-2 reste ouvert avec E4 et E5 (sans réponse)** : si Nelson répond A à E5 (section 3), la voie (3) devient un lot à livrer avant la première clôture d'un exercice tenu dans Iris qui coupe une période facturée, et non avant la mise en service ; sans réponse, V-2 reste une condition de mise en service et aucun lot d'état n'est planifié.
 
 ## En-tête de la passation au 30-10-2026
 
