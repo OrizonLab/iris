@@ -48,8 +48,11 @@ export type Facture = {
   motifHorsAffaire?: string | null;
   // Facture au temps passé d'une intervention : ses lignes reprennent le devis et les heures saisies.
   tempsPasse?: boolean;
-  // Facture d'une échéance d'un contrat récurrent : période couverte et date de la prestation (modifiables sur le brouillon).
+  // Facture d'une échéance d'un contrat récurrent (contratRecurrentId, echeanceDebut). En-tête de toute pièce (FE-2c-1, FE-2c-2) :
+  // période couverte, date de la prestation, référence du bon de commande et catégorie d'opération, modifiables sur le brouillon
+  // (panneau « En-tête de la facture » ; dates d'un brouillon d'échéance : « Mentions de l’échéance »).
   contratRecurrentId?: string | null; echeanceDebut?: string | null; periodeDebut?: string | null; periodeFin?: string | null; datePrestation?: string | null;
+  referenceAchat?: string | null; categorieOperation?: string | null;
   client: Client;
   // Lignes enregistrées, avec leur unité, leur cas et, une fois la pièce émise, leurs copies (lot FE-2b-2).
   lignes: LigneTva[];

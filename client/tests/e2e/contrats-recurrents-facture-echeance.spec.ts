@@ -363,13 +363,14 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await expect(rangT1.getByRole('button', { name: 'Préparer la facture' })).toHaveCount(0);
       await expect(celluleMontant(rangEcheance(page, 'du 01-04-2025 au 30-06-2025')).locator('span')).toHaveCount(0);
 
-      // 1.4 : dans Factures, la ligne du brouillon porte l'origine et la période couverte.
+      // 1.4 : dans Factures, la ligne du brouillon porte l'origine et la période couverte, puis la catégorie d'opération que
+      // l'émission retiendrait (FE-2c-2, MC-29 : lignes de prestations, proposition « Prestation de services »).
       await rangT1.getByRole('link', { name: 'Ouvrir Factures' }).click();
       await expect(page).toHaveURL(/\/factures$/);
       const ligneBrouillon = await ligneDe(page, client.raisonSociale, 'Brouillon');
       await expect(ligneBrouillon).toHaveCount(1);
-      await expect(celluleOrigine(ligneBrouillon)).toHaveText(/^Contrat récurrent\s*Période couverte : du 01-01-2025 au 31-03-2025$/);
-      await expect(celluleOrigine(ligneBrouillon).locator('span')).toHaveText('Période couverte : du 01-01-2025 au 31-03-2025');
+      await expect(celluleOrigine(ligneBrouillon)).toHaveText(/^Contrat récurrent\s*Période couverte : du 01-01-2025 au 31-03-2025\s*Catégorie d’opération : Prestation de services \(proposition\)$/);
+      await expect(celluleOrigine(ligneBrouillon).locator('span')).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
       await expect(ligneBrouillon.locator('td').nth(4)).toHaveText(/^349,20\s€$/);
 
       // 1.5 : mentions du brouillon. Rappel de la période de l'échéancier, C10 (période écartée puis rétablie), puis la date de
@@ -514,7 +515,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await ouvrirFactures(page2);
       const ligne = await ligneDe(page2, client.raisonSociale, 'Brouillon');
       await expect(ligne).toHaveCount(1);
-      await expect(celluleOrigine(ligne).locator('span')).toHaveText('Période couverte : du 01-04-2025 au 30-06-2025');
+      await expect(celluleOrigine(ligne).locator('span')).toHaveText(['Période couverte : du 01-04-2025 au 30-06-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
       await ligne.getByRole('button', { name: 'Mentions de l’échéance', exact: true }).click();
       const mentions = panneauMentions(page2);
       await expect(mentions.getByText('Période de l’échéancier : du 01-04-2025 au 30-06-2025', { exact: true })).toBeVisible();
@@ -1228,5 +1229,62 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
     } finally {
       liberer(); // jamais de relecture retenue après le test, même en échec
     }
+  });
+
+  // Lot FE-2c-2 (cadrage FE-2c-2 v2, critère 7 ; MC-26 et MC-29, choix par défaut, à confirmer ; « Qf-3:A » de Nelson du
+  // 13-12-2026 : B, S ou M sur tout brouillon, facture d'échéance comprise ; RF-1a de l'avis de l'expert-comptable sur #876) :
+  // le panneau « En-tête de la facture » d'un brouillon d'échéance ne saisit que la catégorie et la référence ; la période et la
+  // date restent dans « Mentions de l’échéance », que le panneau nomme. Les lignes de l'abonnement sont des prestations : la
+  // proposition est « Prestation de services ». Lectures écartées : un champ de date dans le panneau ; une date envoyée avec la
+  // catégorie (le serveur refuserait l'effacement d'une date d'échéance et journaliserait un champ non changé) ; le choix
+  // enregistré sans rappel d'écart ni marque « (choix) » sur la ligne.
+  test('brouillon d’échéance : le panneau « En-tête » n’offre aucun champ de date et renvoie à « Mentions de l’échéance » ; la catégorie choisie et la référence s’enregistrent seules, les dates restent celles de l’échéance', async ({ connexion, request, session, creerClient }) => {
+    await horsDuPassageDeMinuit();
+    const RAPPEL_ECART = 'La catégorie choisie s’écarte de la proposition d’après les lignes : elle sera retenue à l’émission.';
+    const a = outilsApi(request, session.token);
+    const suffixe = suffixeUnique();
+    const client = await creerClient(`en-tête K1B3 ${suffixe}`);
+    const contrat = await abonnementTrimestriel(a, client, suffixe);
+    const brouillon = await brouillonParApi(a, contrat.id, '2025-01-01');
+    const page = await connexion('SA');
+    const patchs: unknown[] = [];
+    page.on('request', (r) => { if (r.method() === 'PATCH' && /^\/api\/factures\/[^/]+\/brouillon$/.test(new URL(r.url()).pathname)) patchs.push(r.postDataJSON()); });
+    await ouvrirFactures(page);
+    const ligne = await ligneDe(page, client.raisonSociale, 'Brouillon');
+    await expect(ligne).toHaveCount(1);
+    await expect(celluleOrigine(ligne).locator('span')).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
+
+    const bouton = ligne.getByRole('button', { name: 'En-tête de la facture', exact: true });
+    await bouton.click();
+    await expect(bouton).toHaveAttribute('aria-expanded', 'true');
+    const enTete = page.getByRole('region', { name: 'En-tête de la facture', exact: true });
+    await expect(enTete.getByRole('heading', { level: 2 })).toHaveText('En-tête de la facture');
+    for (const libelle of ['Début de la période couverte', 'Fin de la période couverte', 'Date de la prestation', 'Date de la facture', 'Échéance de paiement']) {
+      await expect(enTete.getByRole('textbox', { name: libelle, exact: true }), libelle).toHaveCount(0);
+    }
+    await expect(enTete.getByPlaceholder('JJ-MM-AAAA')).toHaveCount(0);
+    await expect(enTete.getByRole('textbox')).toHaveCount(1);
+    await expect(enTete).toContainText('« Mentions de l’échéance »');
+    await expect(enTete.getByText('Proposition d’après les lignes : Prestation de services', { exact: true })).toBeVisible();
+
+    const categorie = enTete.getByRole('combobox', { name: 'Catégorie d’opération', exact: true });
+    await categorie.selectOption({ label: 'Livraison de biens et prestation de services' });
+    await expect(enTete.getByText(RAPPEL_ECART, { exact: true })).toBeVisible();
+    const reference = `BC-K1B3-${suffixe}`;
+    await enTete.getByRole('textbox', { name: 'Référence du bon de commande', exact: true }).fill(reference);
+    const reponse = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${brouillon.id}/brouillon` && r.request().method() === 'PATCH');
+    await enTete.getByRole('button', { name: 'Enregistrer l’en-tête', exact: true }).click();
+    const enregistre = await reponse;
+    expect(enregistre.status(), await enregistre.text()).toBe(200);
+    expect(patchs, 'catégorie et référence seules').toEqual([{ referenceAchat: reference, categorieOperation: 'M' }]);
+    await expect(enTete.getByRole('status')).toHaveText('En-tête enregistré.');
+    await expect(enTete.getByRole('alert')).toHaveCount(0);
+    await expect(categorie).toHaveValue('M');
+    await expect(celluleOrigine(ligne).locator('span')).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Livraison de biens et prestation de services (choix) — s’écarte de la proposition d’après les lignes']);
+    await expect(ligne.getByRole('button', { name: 'Mentions de l’échéance', exact: true })).toBeVisible();
+
+    const [relu] = await facturesDuContrat(a, contrat.id) as (Facture & { categorieOperation: string | null; referenceAchat: string | null })[];
+    expect([relu.id, relu.statut, relu.categorieOperation, relu.referenceAchat, relu.periodeDebut?.slice(0, 10), relu.periodeFin?.slice(0, 10), relu.datePrestation?.slice(0, 10)])
+      .toEqual([brouillon.id, 'BROUILLON', 'M', reference, '2025-01-01', '2025-03-31', '2025-03-31']);
   });
 });

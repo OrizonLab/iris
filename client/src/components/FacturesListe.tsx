@@ -2,11 +2,13 @@ import { Link } from 'react-router-dom';
 import { Ban, Download, FilePlus2, HandCoins, Mail, Receipt, Send } from 'lucide-react';
 import { BoutonIdentiteEmission } from './IdentiteEmission';
 import { BoutonLignesEtTva } from './LignesEtTva';
+import { BoutonEnTeteFacture } from './EnTeteFacture';
 import { libelleOrigineFacture, libelleStatutPiece } from '../lib/libellesFacture';
 import { situationReglement } from '../lib/reglements';
 import { fmtEuroCentime } from '../lib/formats';
 import { periodeCouverteLisible } from '../lib/factureEcheance';
 import { formatDate, type Facture } from '../lib/ecranFactures';
+import { ligneCategorieListe, naturesDesLignes } from '../lib/enTeteFacture';
 
 const avoirsPartiels = (facture: Facture) => (facture.avoirs || []).filter((avoir) => !avoir.estAvoirAnnulation);
 // Iris n'émet pas d'avoir à 0,00 € (réponse de Nelson du 10-11-2026) : une facture à 0,00 € ne reçoit ni avoir partiel ni annulation.
@@ -14,7 +16,7 @@ const factureANulle = (facture: Facture) => facture.type === 'FACTURE' && Number
 // Facture d'échéance : un avoir partiel ne libère pas l'échéance, qui reste facturée (N7 de #822, RC-7 ; choix C11).
 const suiteEcheance = (facture: Facture) => (facture.origine === 'CONTRAT_RECURRENT' ? ' ; l’échéance reste facturée' : '');
 
-export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTrace, emissionImpossible, derniereDateEmission, emettre, factureMentionsId, setFactureMentionsId, chargement, ouvrirAvoirPartiel, administration, annuler, telechargerDocument, factureReglements, setFactureReglements, libellePiece, ouvrirEnvoi, factureIdentite, setFactureIdentite, factureLignesId, setFactureLignesId, erreurListe }: {
+export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTrace, emissionImpossible, derniereDateEmission, emettre, factureMentionsId, setFactureMentionsId, chargement, ouvrirAvoirPartiel, administration, annuler, telechargerDocument, factureReglements, setFactureReglements, libellePiece, ouvrirEnvoi, factureIdentite, setFactureIdentite, factureLignesId, setFactureLignesId, factureEnTeteId, setFactureEnTeteId, erreurListe }: {
   factures: Facture[];
   factureTraceId: string | null;
   fermerTrace: () => void;
@@ -38,6 +40,9 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
   // Panneau « Lignes et TVA » (lot FE-2b-2) : toute pièce, brouillon ou non (MB-6).
   factureLignesId: string | null;
   setFactureLignesId: React.Dispatch<React.SetStateAction<string | null>>;
+  // Panneau « En-tête de la facture » (lot FE-2c-2) : toute pièce, brouillon ou non (MC-23).
+  factureEnTeteId: string | null;
+  setFactureEnTeteId: React.Dispatch<React.SetStateAction<string | null>>;
   erreurListe: string;
 }) {
   return (
@@ -53,7 +58,9 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                 <td className="p-3">{facture.client.raisonSociale}</td>
                 <td className="p-3">{formatDate(facture.dateEmission)}</td>
                 <td className="p-3">{facture.origine === 'HORS_AFFAIRE' ? `Hors affaire — ${facture.motifHorsAffaire || ''}` : libelleOrigineFacture(facture.origine)}{facture.tempsPasse && <span className="block text-xs text-gray-600">Au temps passé</span>}
-                  {facture.origine === 'CONTRAT_RECURRENT' && facture.periodeDebut && facture.periodeFin && <span className="block text-xs text-gray-600">{periodeCouverteLisible(facture.periodeDebut, facture.periodeFin)}</span>}</td>
+                  {facture.origine === 'CONTRAT_RECURRENT' && facture.periodeDebut && facture.periodeFin && <span className="block text-xs text-gray-600">{periodeCouverteLisible(facture.periodeDebut, facture.periodeFin)}</span>}
+                  {/* Catégorie que l'émission retiendra, visible avant « Émettre » (RF-1a de l'avis sur #876 ; MC-29, choix par défaut, à confirmer). */}
+                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && <span className="block text-xs text-gray-600">{ligneCategorieListe(naturesDesLignes(facture.lignes), facture.categorieOperation)}</span>}</td>
                 <td className="p-3">{fmtEuroCentime(facture.totalTtc)}</td>
                 <td className="p-3">{facture.resteDu === null || facture.resteDu === undefined ? '—' : fmtEuroCentime(facture.resteDu)}</td>
                 <td className="p-3">{libelleStatutPiece(facture.type, facture.statut)}{situationReglement(facture, fmtEuroCentime) && <span className="block text-xs text-gray-600">{situationReglement(facture, fmtEuroCentime)}</span>}</td>
@@ -77,6 +84,7 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                   {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" onClick={() => void telechargerDocument(facture)}><Download size={16} /> PDF</button>}
                   {facture.type === 'FACTURE' && facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-expanded={factureReglements?.id === facture.id} aria-controls="reglements-facture" onClick={() => setFactureReglements(factureReglements?.id === facture.id ? null : facture)}><Receipt size={16} /> Règlements</button>}
                   {facture.statut !== 'BROUILLON' && <button className="btn btn-secondary" aria-label={`Envoyer ${libellePiece(facture)}`} onClick={() => ouvrirEnvoi(facture)}><Mail size={16} /> Envoyer</button>}
+                  <BoutonEnTeteFacture libellePiece={libellePiece(facture)} ouvert={factureEnTeteId === facture.id} onBasculer={() => setFactureEnTeteId(factureEnTeteId === facture.id ? null : facture.id)} />
                   <BoutonLignesEtTva libellePiece={libellePiece(facture)} ouvert={factureLignesId === facture.id} onBasculer={() => setFactureLignesId(factureLignesId === facture.id ? null : facture.id)} />
                   <BoutonIdentiteEmission piece={facture} ouvert={factureIdentite?.id === facture.id} onBasculer={() => setFactureIdentite(factureIdentite?.id === facture.id ? null : facture)} />
                 </div></td>

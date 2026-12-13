@@ -13,9 +13,12 @@ const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 // électronique de facturation », avec une aide qui dit que c'est un identifiant qui commence par le SIREN, et non un
 // courriel. Le formulaire de site propose la liste des pays, « France » présélectionnée, et envoie le code seul (codePays),
 // jamais `pays`. Le type est en clair dans la liste et sur la fiche ; aucun code brut n'est affiché.
-// Lot FE-2c-1b (« Qf-4: A » et « QB-1: B » de Nelson du 13-12-2026 ; cadrage FE-2c-1b v2, périmètre 3, MC-19 et MC-21, choix par
-// défaut, à confirmer) : la facture hors affaire d'un particulier ne s'émet qu'avec sa date de la prestation, que l'écran ne
-// saisit pas encore (FE-2c-2) : refus 409 au message exact, sans numéro ; la date posée par l'API, l'émission passe à l'écran.
+// Lot FE-2c-1b (« Qf-4: A » et « QB-1: B » de Nelson du 13-12-2026 ; cadrage FE-2c-1b v2, périmètre 3, MC-21, choix par défaut,
+// à confirmer) : la facture hors affaire d'un particulier ne s'émet qu'avec sa date de la prestation : refus 409 au message
+// exact, sans numéro. Lot FE-2c-2 (cadrage FE-2c-2 v2, critère 1 ; l'écart d'écran de MC-19 est levé) : la date se saisit à
+// l'écran, en JJ-MM-AAAA, dans le panneau « En-tête de la facture » de la ligne du brouillon, qui ne s'ouvre pas de lui-même
+// après le refus (MC-28) ; enregistrée, l'émission passe, sans recharger la page ni passer par l'API.
+const AIDE_DATE_PRESTATION = 'Pour des travaux sur plusieurs jours, la date de la dernière intervention. Obligatoire pour émettre la facture d’un client particulier.';
 
 const TYPES = ['B2B France', 'B2B UE', 'B2B hors UE', 'Particulier', 'Entité publique', 'Association'];
 const AIDE_ADRESSE = 'Facultatif : identifiant d’adressage de la facturation électronique, et non une adresse e-mail. Il commence par le SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément.';
@@ -409,7 +412,7 @@ test('signature : refusée à l’écran pour un client sans adresse de facturat
   expect(signe?.signature).toBeTruthy();
 });
 
-test('émission : refusée à l’écran pour un client « B2B France » sans SIREN, sans numéro, avec le libellé « SIREN (ou type « Particulier ») », puis, le type « Particulier » choisi, refusée sans date de la prestation et acceptée une fois la date posée, à 375 px', async ({ allerSurPageAdmin, request, session }) => {
+test('émission : refusée à l’écran pour un client « B2B France » sans SIREN, sans numéro, avec le libellé « SIREN (ou type « Particulier ») », puis, le type « Particulier » choisi, refusée sans date de la prestation et acceptée une fois la date saisie dans le panneau « En-tête », à 375 px', async ({ allerSurPageAdmin, request, session }) => {
   const headers = auth(session.token);
   const raisonSociale = `E2E Émission sans SIREN ${Date.now()}`;
   const creation = await request.post(`${api}/clients`, { headers, data: { raisonSociale } });
@@ -457,7 +460,8 @@ test('émission : refusée à l’écran pour un client « B2B France » sans SI
   expect([relue?.statut, relue?.numero]).toEqual(['BROUILLON', null]);
 
   // Le client est un particulier : le type est choisi sur sa fiche. Sans date de la prestation, l'émission est refusée à
-  // l'écran (FE-2c-1b), message affiché tel quel, brouillon sans numéro ; la date posée par l'API, l'émission passe.
+  // l'écran (FE-2c-1b), message affiché tel quel, brouillon sans numéro ; la date saisie dans le panneau « En-tête » de la
+  // ligne et enregistrée (FE-2c-2, critère 1), l'émission passe, sans recharger la page ni passer par l'API.
   await page.goto(`/clients/${client.id}`, { waitUntil: 'networkidle' });
   const formulaire = page.getByRole('form', { name: 'Identité du client' });
   await formulaire.getByLabel('Type de client', { exact: true }).selectOption({ label: 'Particulier' });
@@ -472,9 +476,33 @@ test('émission : refusée à l’écran pour un client « B2B France » sans SI
   await expect(await ligne()).toContainText('Brouillon');
   const sansDate = (await (await request.get(`${api}/factures`, { headers })).json() as { id: string; statut: string; numero: string | null; datePrestation: string | null }[]).find((f) => f.id === facture.id);
   expect([sansDate?.statut, sansDate?.numero, sansDate?.datePrestation ?? null]).toEqual(['BROUILLON', null, null]);
-  const datation = await request.patch(`${api}/factures/${facture.id}/brouillon`, { headers, data: { datePrestation: jour } });
-  expect(datation.status(), await datation.text()).toBe(200);
-  await page.goto('/factures', { waitUntil: 'networkidle' });
+  // MC-28 : le refus n'ouvre pas le panneau ; l'utilisateur l'ouvre depuis la ligne du brouillon.
+  const enTete = page.getByRole('region', { name: 'En-tête de la facture', exact: true });
+  await expect(enTete).toHaveCount(0);
+  const boutonEnTete = (await ligne()).getByRole('button', { name: 'En-tête de la facture', exact: true });
+  await expect(boutonEnTete).toHaveAttribute('aria-expanded', 'false');
+  await boutonEnTete.click();
+  await expect(boutonEnTete).toHaveAttribute('aria-expanded', 'true');
+  await expect(enTete.getByRole('heading', { level: 2 })).toHaveText('En-tête de la facture');
+  await expect(enTete.getByText(AIDE_DATE_PRESTATION, { exact: true })).toBeVisible();
+  const champDate = enTete.getByRole('textbox', { name: 'Date de la prestation', exact: true });
+  await expect(champDate).toHaveValue('');
+  await expect(champDate).toHaveAttribute('placeholder', 'JJ-MM-AAAA');
+  await champDate.fill(jour);
+  const patchs: unknown[] = [];
+  page.on('request', (r) => { if (r.method() === 'PATCH' && /^\/api\/factures\/[^/]+\/brouillon$/.test(new URL(r.url()).pathname)) patchs.push(r.postDataJSON()); });
+  const datation = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${facture.id}/brouillon` && r.request().method() === 'PATCH');
+  await enTete.getByRole('button', { name: 'Enregistrer l’en-tête', exact: true }).click();
+  const reponseDatation = await datation;
+  expect(reponseDatation.status(), await reponseDatation.text()).toBe(200);
+  // Seule la date part, telle que saisie (JJ-MM-AAAA).
+  expect(patchs).toEqual([{ datePrestation: jour }]);
+  await expect(enTete.getByRole('status')).toHaveText('En-tête enregistré.');
+  await expect(champDate).toHaveValue(jour);
+  await enTete.getByRole('button', { name: 'Enregistrer l’en-tête', exact: true }).scrollIntoViewIfNeeded();
+  await sansDefilementHorizontal(page);
+  const datee = (await (await request.get(`${api}/factures`, { headers })).json() as { id: string; statut: string; numero: string | null; datePrestation: string | null }[]).find((f) => f.id === facture.id);
+  expect([datee?.statut, datee?.numero, datee?.datePrestation?.slice(0, 10)]).toEqual(['BROUILLON', null, jour.split('-').reverse().join('-')]);
   expect(await emettre()).toBe(200);
   await expect(page.getByText(/émise et figée/)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
