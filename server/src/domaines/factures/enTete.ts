@@ -196,9 +196,9 @@ export function lieuDesTravauxImprime(piece: PieceLieu): string[] {
 // lu sous verrou par exigerIdentiteClient. La facture d'échéance d'un contrat récurrent n'est pas visée : sa date est déjà
 // exigée sur son brouillon (K-1b). Un avoir naît émis et recopie la date de sa facture : aucun refus. Place et message
 // (MC-21, choix par défaut, à confirmer) : juste après exigerIdentiteClient, avant les écritures et le numéro ; une erreur
-// annule la transaction, aucun numéro n'est consommé et le brouillon reste tel quel. Jusqu'à FE-2c-2, l'écran ne saisit pas
-// la date : elle se pose par PATCH …/brouillon (MC-19, choix par défaut, à confirmer). Le contrôle avant le numéro de FE-2d
-// reprendra ce refus sans le dupliquer.
+// annule la transaction, aucun numéro n'est consommé et le brouillon reste tel quel. Depuis FE-2c-2, l'écran saisit la date
+// dans le panneau « En-tête de la facture » (PATCH …/brouillon) : l'écart d'écran de MC-19 est levé. Le contrôle avant le
+// numéro de FE-2d reprendra ce refus sans le dupliquer.
 export const ORIGINES_DATE_PRESTATION_EXIGEE = ['INTERVENTION', 'CONTRAT', 'CHANTIER', 'HORS_AFFAIRE'];
 export const REFUS_DATE_PRESTATION_PARTICULIER = 'La facture d’un client particulier doit porter la date de la prestation : renseignez-la sur le brouillon avant de l’émettre.';
 export class DatePrestationManquanteError extends Error {

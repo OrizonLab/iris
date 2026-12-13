@@ -10,6 +10,7 @@ import { nombreFr, totauxApercuAvoir } from '../lib/apercuAvoir';
 import ReglementsFacture from '../components/ReglementsFacture';
 import IdentiteEmission from '../components/IdentiteEmission';
 import LignesEtTva from '../components/LignesEtTva';
+import EnTeteFacture from '../components/EnTeteFacture';
 import { ligneAvecTaux, uniteEtCasEnvoyes, type LigneTva } from '../lib/lignesEtTva';
 import { corpsFactureTempsPasse, type ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
 import { sourcesFacturables } from '../lib/sourcesFacture';
@@ -106,6 +107,8 @@ export default function Factures() {
   const [factureIdentite, setFactureIdentite] = useState<Facture | null>(null);
   // Pièce dont le panneau « Lignes et TVA » est ouvert (lot FE-2b-2), lue dans la liste relue : sortie de la page, il se ferme.
   const [factureLignesId, setFactureLignesId] = useState<string | null>(null);
+  // Pièce dont le panneau « En-tête de la facture » est ouvert (lot FE-2c-2), lue dans la liste relue : sortie de la page, il se ferme.
+  const [factureEnTeteId, setFactureEnTeteId] = useState<string | null>(null);
   // Lectures réussies de la liste : le panneau des règlements ouvert est relu avec elle (un avoir partiel créé ou une facture
   // annulée depuis cet écran, « Actualiser ») ; sinon ses lignes et son pied resteraient ceux d'avant, à côté du reste dû relu
   // de la liste (audit des montants de #534, R1).
@@ -198,6 +201,7 @@ export default function Factures() {
     setFactureReglements(null);
     setFactureAvoir(null);
     setFactureLignesId(null);
+    setFactureEnTeteId(null);
     void charger(nouvellePage);
   };
 
@@ -462,6 +466,7 @@ export default function Factures() {
   // Panneau des mentions : le brouillon d'échéance tel que la liste relue le rend ; émis ou sorti de la page, il se ferme.
   const factureMentions = factures.find((facture) => facture.id === factureMentionsId && facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT');
   const factureLignes = factures.find((facture) => facture.id === factureLignesId);
+  const factureEnTete = factures.find((facture) => facture.id === factureEnTeteId);
   // Lignes rendues par le PATCH d'une ligne : les soldes, que la réponse ne porte pas, restent ceux de la liste (N14).
   const remplacerLignes = (id: string, lignesRendues: LigneTva[]) => setFactures((liste) => liste.map((facture) => (facture.id === id ? { ...facture, lignes: lignesRendues } : facture)));
   const echeanceTracee = periodeEcheancierDeTrace(trace?.facture);
@@ -519,13 +524,16 @@ export default function Factures() {
         setFactureMentionsId={setFactureMentionsId} chargement={chargement} ouvrirAvoirPartiel={ouvrirAvoirPartiel} administration={administration}
         annuler={annuler} telechargerDocument={telechargerDocument} factureReglements={factureReglements} setFactureReglements={setFactureReglements}
         libellePiece={libellePiece} ouvrirEnvoi={ouvrirEnvoi} factureIdentite={factureIdentite} setFactureIdentite={setFactureIdentite}
-        factureLignesId={factureLignesId} setFactureLignesId={setFactureLignesId} erreurListe={erreurListe} />
+        factureLignesId={factureLignesId} setFactureLignesId={setFactureLignesId} factureEnTeteId={factureEnTeteId}
+        setFactureEnTeteId={setFactureEnTeteId} erreurListe={erreurListe} />
       <nav data-testid="pagination-factures" aria-label="Pagination des factures" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <button type="button" className="btn btn-secondary" disabled={page <= 1} onClick={() => changerPage(page - 1)}>Page précédente</button>
         <span>{total === null ? `Page ${page}` : `Page ${page} sur ${nombrePages} — ${total} document(s)`}</span>
         <button type="button" className="btn btn-secondary" disabled={page >= nombrePages} onClick={() => changerPage(page + 1)}>Page suivante</button>
       </nav>
       {factureMentions && <MentionsBrouillonEcheance key={factureMentions.id} facture={factureMentions} onFermer={() => setFactureMentionsId(null)} onEnregistre={() => void charger()} />}
+      {factureEnTete && <EnTeteFacture key={factureEnTete.id} piece={factureEnTete} titre={`En-tête de ${libellePiece(factureEnTete)}`}
+        onFermer={() => setFactureEnTeteId(null)} onRelire={() => void charger()} />}
       {factureLignes && <LignesEtTva key={factureLignes.id} piece={factureLignes} titre={`Lignes et TVA de ${libellePiece(factureLignes)}`} onFermer={() => setFactureLignesId(null)}
         onLignes={(lignesRendues) => remplacerLignes(factureLignes.id, lignesRendues)} onRelire={() => void charger()} />}
       {factureIdentite && <IdentiteEmission key={factureIdentite.id} piece={factureIdentite} onFermer={() => setFactureIdentite(null)} />}

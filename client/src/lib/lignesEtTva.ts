@@ -7,6 +7,8 @@ import { libelleCategorie } from './categoriesTva';
 
 export type LigneTva = {
   id: string; ordre?: number; designation: string; quantite: number | string; tauxTva: number | string;
+  // Nature de la ligne (PRESTATION ou ARTICLE), d'où la proposition de catégorie d'opération (lot FE-2c-2).
+  nature?: string | null;
   unite: string | null; uniteCode?: string | null; casTvaZeroId?: string | null;
   tvaCategorie?: string | null; tvaMotifCode?: string | null; tvaMotifTexte?: string | null; tvaMention?: string | null;
 };

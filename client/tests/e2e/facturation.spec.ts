@@ -380,7 +380,10 @@ test.describe('Facturation — parcours utilisateur', () => {
     ] as const) {
       const ligne = await afficherFacture(page, client.raisonSociale);
       await expect(ligne).toHaveCount(1);
-      await expect(ligne.locator('td').nth(3), `origine affichée pour ${client.raisonSociale}`).toHaveText(colonne);
+      // FE-2c-2 (MC-29) : sous l'origine d'un brouillon de facture, la catégorie d'opération que l'émission retiendrait (lignes
+      // sans nature : prestations, proposition « Prestation de services ») ; l'origine elle-même reste en correspondance exacte.
+      await expect(ligne.locator('td').nth(3), `origine affichée pour ${client.raisonSociale}`).toHaveText(`${colonne}Catégorie d’opération : Prestation de services (proposition)`);
+      await expect(ligne.locator('td').nth(3).locator('span')).toHaveText(['Catégorie d’opération : Prestation de services (proposition)']);
       await ligne.getByRole('button', { name: 'Voir l’origine' }).click();
       // Le panneau de cette facture, et non celui de la précédente.
       await expect(detail.locator('p').filter({ hasText: /^Client :/ })).toHaveText(`Client : ${client.raisonSociale}`);
