@@ -378,7 +378,7 @@ if (!TEST_DATABASE_URL) {
         await ok(appeler('put', `/comptabilite/regles/${regle}`, { ...donnees, motif }));
       }
       await ok(appeler('put', '/comptabilite/tva/20', { compteId: tva20.id, motif }));
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions zéro TP', cgv: 'TEST CGV zéro TP', penalites: 'TEST pénalités zéro TP' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions zéro TP', cgv: 'TEST CGV zéro TP', penalites: 'TEST pénalités zéro TP', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
       // Temps passé : pas et minimum de 15 minutes, figés ensuite sur chaque devis.
       await ok(appeler('put', '/parametres', { pasTempsPasseMinutes: PAS, tempsMinimumMinutes: PLANCHER }));

@@ -215,7 +215,7 @@ if (!TEST_DATABASE_URL) {
       for (const [cle, donnees] of [['CLIENT', { compteId: clients.id }], ['VENTE_PRESTATION', { compteId: prestations.id }], ['VENTE_ARTICLE', { compteId: articles.id }], ['JOURNAL_VENTES', { journal: 'VE' }]]) {
         await ok(appeler('put', `/comptabilite/regles/${cle}`, { ...donnees, motif }));
       }
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions sommes exactes', cgv: 'TEST CGV sommes exactes', penalites: 'TEST pénalités sommes exactes' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions sommes exactes', cgv: 'TEST CGV sommes exactes', penalites: 'TEST pénalités sommes exactes', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
       for (let essai = 1; ; essai += 1) {
         const res = await appeler('post', '/clients', { raisonSociale: `TEST Client sommes exactes ${suffixe()}`, siren: String(randomInt(100_000_000, 1_000_000_000)) });

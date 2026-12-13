@@ -271,7 +271,7 @@ const CORPS = {
   'DELETE /api/comptabilite/regles/:cle': (_cible, d) => [{ nom: 'version et motif', corps: () => ({ expectedValeur: d.compta.regleClientValeur, expectedUpdatedAt: d.compta.regleClientMaj, motif: motif('retrait') }) }],
   'PUT /api/comptabilite/tva/:taux': (_cible, d) => [{ nom: 'autre compte de TVA, version et motif', corps: () => ({ compteId: d.compta.tvaBis, expectedCompteId: d.compta.regleTvaCompte, expectedUpdatedAt: d.compta.regleTvaMaj, motif: motif('remappage') }) }],
   'DELETE /api/comptabilite/tva/:taux': (_cible, d) => [{ nom: 'confirmation, version et motif', corps: () => ({ confirmation: '20', expectedCompteId: d.compta.regleTvaCompte, expectedUpdatedAt: d.compta.regleTvaMaj, motif: motif('retrait') }) }],
-  'POST /api/mentions-legales': () => [{ nom: 'mentions, CGV et pénalités', corps: () => ({ mentions: 'TEST mentions de la matrice des modifications', cgv: 'TEST CGV', penalites: 'TEST pénalités' }) }],
+  'POST /api/mentions-legales': () => [{ nom: 'mentions, CGV, pénalités, escompte et indemnité', corps: () => ({ mentions: 'TEST mentions de la matrice des modifications', cgv: 'TEST CGV', penalites: 'TEST pénalités', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }) }],
   // --- Clés, société, réglages (sans planningActif ni destinataires de la rentabilité, réservés à 5d) ---
   'POST /api/admin/api-keys': () => [{ nom: 'nom et scope', corps: () => ({ nom: 'TEST Clé créée par la matrice', scopes: ['clients:read'] }) }],
   // Lot (k), K-1a-1 : les bornes de la durée d'engagement d'un contrat récurrent (réglage de l'administration, journalisé).
@@ -646,7 +646,7 @@ if (!TEST_DATABASE_URL) {
       const versions = await api(SA, 'GET', '/api/mentions-legales');
       const premiere = versions.find((v) => v.actif === true && v.publieeLe);
       assert.ok(premiere, 'une version des mentions publiée et active');
-      const seconde = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice v2', cgv: 'TEST CGV matrice v2', penalites: 'TEST pénalités matrice v2' }, 201);
+      const seconde = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice v2', cgv: 'TEST CGV matrice v2', penalites: 'TEST pénalités matrice v2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }, 201);
       await api(SA, 'POST', `/api/mentions-legales/${seconde.version}/publier`, {});
       CIBLES_PROPRES['POST /api/mentions-legales/:version/publier'] = [{ nom: 'version-publiee-inactive', chemin: `/api/mentions-legales/${premiere.version}/publier`, ids: { id: String(premiere.version) }, relations: {} }];
 

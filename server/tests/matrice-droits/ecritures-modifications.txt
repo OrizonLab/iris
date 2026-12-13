@@ -499,8 +499,8 @@ AD | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | d
 AD | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
-AD | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalités | 201 écrit (MentionsLegalesVersion)
-AD | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
+AD | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
+AD | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 AD | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
@@ -835,8 +835,8 @@ AD-COM | POST /api/interventions/:id/couts/heures | intervention-terminee-signee
 AD-COM | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD-COM | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD-COM | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
-AD-COM | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalités | 201 écrit (MentionsLegalesVersion)
-AD-COM | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
+AD-COM | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
+AD-COM | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 AD-COM | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD-COM | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AD-COM | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
@@ -2612,8 +2612,8 @@ DIR | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | 
 DIR | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 DIR | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 DIR | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
-DIR | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalités | 201 écrit (MentionsLegalesVersion)
-DIR | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
+DIR | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
+DIR | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 DIR | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 DIR | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 DIR | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé
@@ -3433,8 +3433,8 @@ SA | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | d
 SA | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 SA | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 SA | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
-SA | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalités | 201 écrit (MentionsLegalesVersion)
-SA | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (MentionsLegalesVersion)
+SA | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
+SA | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 SA | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/events | chantierId=chantier-annule | défaut, corps affectation du chantier | 409 « Une affaire annulée ne peut plus être planifiée. » inchangé

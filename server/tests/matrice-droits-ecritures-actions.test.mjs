@@ -347,7 +347,7 @@ if (!TEST_DATABASE_URL) {
       const publiees = versions.filter((v) => v.actif === true && v.publieeLe);
       assert.equal(publiees.length, 1, `une version publiée et active : ${JSON.stringify(versions).slice(0, 300)}`);
       const [publiee] = publiees;
-      const brouillon = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice v2', cgv: 'TEST CGV matrice v2', penalites: 'TEST pénalités matrice v2' }, 201);
+      const brouillon = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice v2', cgv: 'TEST CGV matrice v2', penalites: 'TEST pénalités matrice v2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }, 201);
       const [, cheminMentions] = ROUTE_MENTIONS.split(' ');
       ciblesMentions.push({ nom: 'version-publiee', chemin: cheminMentions.replace(':version', String(publiee.version)) });
       ciblesMentions.push({ nom: 'version-brouillon', chemin: cheminMentions.replace(':version', String(brouillon.version)) });

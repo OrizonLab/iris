@@ -1,0 +1,736 @@
+// Lot FE-2c-1 : en-tête de la facture côté serveur (cadrage FE-2c v2 du 13-12-2026, § 2.1 à § 2.4, § 2.6, § 2.7 ; critères
+// du § 7 ; tests du § 8.1, T1 et T2 compris ; contrat de l'API transmis par Claude Code le 13-12-2026, amendé le même jour
+// après l'avis de l'expert-comptable, choix par défaut, à confirmer).
+//
+// Décisions et réponses appliquées :
+//  - Q12 A de Nelson du 06-12-2026 et point tranché confirmé : « la date ou la période se préremplit depuis l'intervention, le
+//    chantier ou l'échéance, et se corrige sur le brouillon » ; période et date de la prestation sur toute pièce ;
+//  - amendement du 13-12-2026 (avis de l'expert-comptable, EC-4, RF-2 a) : intervention → date de la prestation au plus tard
+//    des jours des heures saisies non archivées de l'intervention et de ses suites non annulées, à défaut au plus tard des
+//    derniers jours planifiés de la même chaîne, sans période ; chantier → seulement s'il est terminé avec une date de fin ;
+//  - Q9 A : catégorie d'opération par la nature des lignes ; choisie sur le brouillon seulement quand les natures se mêlent
+//    (409 sinon, MC-2) ; Q1 A : aucun refus d'émission ;
+//  - BT-13 : « Référence du bon de commande » (libellé de l'amendement), 1 à 100 caractères (MC-3) ;
+//  - Q11 A, QC2 A et NC-3 : lieu d'exécution copié à l'émission (site de l'affaire différent du site de facturation ; client
+//    particulier, même sur son site de facturation ; texte de l'adresse du chantier d'un particulier) ; « Lieu des travaux »
+//    imprimé pour un particulier seulement (MC-7) ;
+//  - § 2.6 (AVO-2, NC-3 ; EC-1 et EC-2 de l'avis, en attente) : les deux avoirs recopient l'en-tête de leur origine.
+//
+// Chaque refus est prouvé sans écriture (empreinte de toute la base). Les factures émises sont datées du jour de la société
+// (chronologie globale) ; les jours de prestation sont en 2025. Fichier propre au lot, avec sa base jetable ; sans
+// TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
+import assert from 'node:assert/strict';
+import test, { before, describe } from 'node:test';
+import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, TEXTES, banc, fr, veille } from './aides/facture-echeance.mjs';
+import {
+  ACTION_BROUILLON, ACTION_BROUILLON_ECHEANCE, CHAMPS_EN_TETE, COLONNES_LIEU, EN_TETE_NUL, LIEU_DES_TRAVAUX, LIEU_NUL, MESSAGES, detail, ligneLieu,
+  ligneLieuSite, outilsFe2c, partie,
+} from './aides/en-tete-facture.mjs';
+import { outilsFe2b } from './aides/lignes-tva-zero.mjs';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
+
+const TITRE = 'Lot FE-2c-1 : en-tête de la facture — préremplissage, brouillon, catégorie d’opération, référence du bon de commande, lieu d’exécution, avoirs et document';
+const AUCUNE_DATE = { periodeDebut: null, periodeFin: null, datePrestation: null };
+
+if (!process.env.TEST_DATABASE_URL) {
+  describe(TITRE, { skip: 'TEST_DATABASE_URL absent — voir tests/README.md' }, () => {
+    test('non exécuté', () => {});
+  });
+} else {
+  describe(TITRE, () => {
+    const b = banc('fe2c1_entete');
+    const o = outilsFe2c(b);
+    const tp = outilsFe2b(b);
+    // Clients du fichier : un professionnel avec son site de facturation, un site de travaux en Belgique et un site « jumeau »
+    // (même adresse que le site de facturation, autre identifiant) ; un particulier avec son site de facturation et un site de
+    // travaux en Belgique ; un particulier sans site de travaux.
+    const c = {};
+    before(async () => {
+      c.pro = await o.client({ libelle: 'professionnel', sites: [o.SITE_FACTURATION, o.SITE_TRAVAUX_BE, { ...o.SITE_FACTURATION, nom: 'TEST Jumeau FE-2c-1', estSiteFacturation: false }] });
+      [c.proFacturation, c.proBe, c.proJumeau] = c.pro.sites;
+      c.part = await o.client({ particulier: true, libelle: 'particulier', sites: [o.SITE_FACTURATION, o.SITE_TRAVAUX_BE] });
+      [c.partFacturation, c.partBe] = c.part.sites;
+      assert.equal(c.proBe.codePays, 'BE');
+      assert.equal(c.partFacturation.codePays, 'FR');
+    });
+    // Brouillon d'une intervention du client, sur le site donné ; émis sur demande.
+    const factureIntervention = async (client, siteId, { lignes, emettre = true, auth } = {}) => {
+      const intervention = await o.intervention(client, { siteId });
+      const facture = await o.brouillon({ client, affaire: { origine: 'INTERVENTION', id: intervention.id }, ...(lignes ? { lignes } : {}), ...(auth ? { auth } : {}) });
+      if (emettre) await o.emise(facture.id);
+      return { intervention, facture };
+    };
+    const preremplie = async (intervention, client = c.pro.client) => o.dates((await o.brouillon({ client, affaire: { origine: 'INTERVENTION', id: intervention.id } })).id);
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Base de données (§ 2.7)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Les essais portent sur un brouillon, dans des transactions annulées ; chaque refus est attendu de sa propre contrainte
+    // (les CHECK s'évaluent par ordre alphabétique de nom), et chaque refus a son témoin admis. Écarte : une paire de bornes
+    // non exigée hors échéance, une catégorie ou une référence sans contrainte, une longueur comptée en octets (100 « é »
+    // font 200 octets), un lieu posé sur un brouillon.
+    test('en base, un brouillon refuse une période incomplète ou inversée, une date hors période, une catégorie hors liste, une référence vide ou trop longue, et tout lieu d’exécution', async () => {
+      const f = await o.brouillon();
+      const essai = (pose, valeurs = []) => b.essaiSql([[`UPDATE "Facture" SET ${pose} WHERE "id" = $1`, [f.id, ...valeurs]]]);
+      const refusPar = async (contrainte, pose, valeurs, quoi) => {
+        const e = await essai(pose, valeurs);
+        assert.deepEqual([e?.code, e?.constraint], ['23514', contrainte], `${quoi} : ${JSON.stringify(e)}`);
+      };
+      await refusPar('Facture_periode_check', '"periodeDebut" = \'2025-03-01\'::date', [], 'début seul');
+      await refusPar('Facture_periode_check', '"periodeFin" = \'2025-03-31\'::date', [], 'fin seule');
+      await refusPar('Facture_periode_check', '"periodeDebut" = \'2025-03-10\'::date, "periodeFin" = \'2025-03-01\'::date', [], 'début après la fin');
+      await refusPar('Facture_date_prestation_periode_check', '"periodeDebut" = \'2025-03-01\'::date, "periodeFin" = \'2025-03-31\'::date, "datePrestation" = \'2025-04-01\'::date', [], 'date hors période');
+      assert.equal(await essai('"periodeDebut" = \'2025-03-01\'::date, "periodeFin" = \'2025-03-31\'::date, "datePrestation" = \'2025-03-31\'::date'), null, 'témoin : période et date admises');
+      assert.equal(await essai('"periodeDebut" = \'2025-03-14\'::date, "periodeFin" = \'2025-03-14\'::date'), null, 'témoin : période d’un jour admise');
+      assert.equal(await essai('"datePrestation" = \'2025-03-15\'::date'), null, 'témoin : date de la prestation seule admise hors échéance');
+      await refusPar('Facture_categorieOperation_check', '"categorieOperation" = $2', ['X'], 'catégorie hors liste');
+      await refusPar('Facture_categorieOperation_check', '"categorieOperation" = $2', ['s'], 'catégorie en minuscule');
+      for (const code of ['B', 'S', 'M']) assert.equal(await essai('"categorieOperation" = $2', [code]), null, `témoin : catégorie ${code}`);
+      await refusPar('Facture_referenceAchat_check', '"referenceAchat" = $2', [''], 'référence vide');
+      await refusPar('Facture_referenceAchat_check', '"referenceAchat" = $2', ['é'.repeat(101)], 'référence de 101 caractères');
+      assert.equal(await essai('"referenceAchat" = $2', ['é'.repeat(100)]), null, 'témoin : 100 caractères (200 octets) admis');
+      for (const colonne of COLONNES_LIEU) {
+        const valeur = colonne === 'lieuExecutionCodePays' ? 'FR' : colonne === 'lieuExecutionCodePostal' ? '14000' : 'TEST lieu';
+        await refusPar('Facture_copies_emission_check', `"${colonne}" = $2`, [valeur], `brouillon : ${colonne}`);
+      }
+    });
+
+    // § 2.7 : sur une pièce émise, le code pays copié a la forme ISO (deux majuscules) et l'adresse structurée exclut le texte
+    // du chantier. Éprouvés en mode réplica (le déclencheur de figement refuserait avant eux), avec un témoin admis.
+    test('en base, sur une pièce émise : code pays du lieu en deux majuscules, adresse structurée et texte exclusifs', async () => {
+      const { facture } = await factureIntervention(c.pro.client, null);
+      const pose = (colonnes) => o.essaiReplica([[`UPDATE "Facture" SET ${Object.keys(colonnes).map((col, i) => `"${col}" = $${i + 2}`).join(', ')} WHERE "id" = $1`, [facture.id, ...Object.values(colonnes)]]]);
+      const adresse = { lieuExecutionAdresse: '1 rue X', lieuExecutionCodePostal: '1000', lieuExecutionVille: 'Bruxelles' };
+      for (const pays of ['be', 'BEL', 'B1']) {
+        const e = await pose({ ...adresse, lieuExecutionCodePays: pays });
+        assert.deepEqual([e?.code, e?.constraint], ['23514', 'Facture_lieuExecutionCodePays_check'], `code pays ${pays} : ${JSON.stringify(e)}`);
+      }
+      const e = await pose({ ...adresse, lieuExecutionCodePays: 'BE', lieuExecutionTexte: 'TEST texte' });
+      assert.deepEqual([e?.code, e?.constraint], ['23514', 'Facture_lieuExecution_exclusif_check'], `adresse et texte : ${JSON.stringify(e)}`);
+      assert.equal(await pose({ ...adresse, lieuExecutionCodePays: 'BE' }), null, 'témoin : adresse structurée seule');
+      assert.equal(await pose({ lieuExecutionTexte: 'TEST texte' }), null, 'témoin : texte seul');
+    });
+
+    // § 2.7 : les huit colonnes nouvelles rejoignent le déclencheur de figement. Chaque valeur essayée est admise par les CHECK
+    // (le témoin en mode réplica, déclencheurs coupés, passe) : le seul refus possible est celui du déclencheur. Écarte une
+    // colonne oubliée dans le déclencheur.
+    test('en base, chacune des huit colonnes nouvelles d’une pièce émise est immuable (déclencheur de figement)', async () => {
+      const { facture } = await factureIntervention(c.pro.client, null);
+      for (const [colonne, valeur] of [
+        ['categorieOperation', 'M'], ['referenceAchat', 'TEST-REF'], ['lieuExecutionAdresse', 'TEST 1 rue'], ['lieuExecutionComplementAdresse', 'TEST bât.'],
+        ['lieuExecutionCodePostal', '14000'], ['lieuExecutionVille', 'Caen'], ['lieuExecutionCodePays', 'FR'], ['lieuExecutionTexte', 'TEST texte'],
+      ]) {
+        const requete = [`UPDATE "Facture" SET "${colonne}" = $2 WHERE "id" = $1`, [facture.id, valeur]];
+        const e = await b.essaiSql([requete]);
+        assert.ok(e?.message?.includes(MESSAGES.figee), `${colonne} : ${JSON.stringify(e)}`);
+        assert.equal(await o.essaiReplica([requete]), null, `${colonne} : témoin, la valeur passe les contraintes`);
+      }
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Préremplissage d'une facture d'intervention (amendement du 13-12-2026)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Sans heure saisie, le dernier jour planifié : le 10-03-2025 (planning du 08-03 au 10-03). Écarte le premier jour du
+    // planning, la date de la facture, et toute période pour une intervention.
+    test('intervention sans heure saisie : date de la prestation au dernier jour planifié, sans période', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.planning(i.id, '2025-03-08', '2025-03-10');
+      const brouillon = await o.brouillon({ client: c.pro.client, affaire: { origine: 'INTERVENTION', id: i.id } });
+      assert.deepEqual(await o.dates(brouillon.id), { ...AUCUNE_DATE, datePrestation: '2025-03-10' });
+      assert.equal(brouillon.datePrestation?.slice(0, 10), '2025-03-10', 'réponse de la création');
+      assert.equal(brouillon.periodeDebut ?? null, null);
+    });
+
+    // Exemple E3 de l'amendement : planning de l'intervention au 10-03, heure saisie sur sa suite le 17-03 → 17-03. Écarte le
+    // planning préféré aux heures, et les heures de la seule intervention facturée.
+    test('intervention : une heure saisie sur une suite, après le planning, donne la date de la prestation (E3)', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.planning(i.id, '2025-03-08', '2025-03-10');
+      const suite = await o.suite(i);
+      await o.heure(suite.id, '2025-03-17');
+      assert.deepEqual(await preremplie(i), { ...AUCUNE_DATE, datePrestation: '2025-03-17' });
+    });
+
+    // Une heure saisie l'emporte sur un planning plus tardif : 12-03 et non 20-03. Écarte « le plus tard des heures et du
+    // planning ».
+    test('intervention : les heures saisies l’emportent sur un planning plus tardif', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.planning(i.id, '2025-03-18', '2025-03-20');
+      await o.heure(i.id, '2025-03-12');
+      assert.deepEqual(await preremplie(i), { ...AUCUNE_DATE, datePrestation: '2025-03-12' });
+    });
+
+    // Une heure archivée est ignorée, même la plus tardive (12-03 et non 20-03) ; seule, elle ne compte pas comme heure saisie :
+    // le planning reprend (10-03). Écarte un filtre `archivedAt` oublié, et un repli sur le planning qui ne regarderait que la
+    // présence d'une heure.
+    test('intervention : une heure archivée est ignorée, et seule elle laisse le planning décider', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.heure(i.id, '2025-03-12');
+      await o.heure(i.id, '2025-03-20', { archivee: true });
+      assert.deepEqual(await preremplie(i), { ...AUCUNE_DATE, datePrestation: '2025-03-12' }, 'heure archivée ignorée');
+      const j = await o.intervention(c.pro.client);
+      await o.planning(j.id, '2025-03-08', '2025-03-10');
+      await o.heure(j.id, '2025-03-20', { archivee: true });
+      assert.deepEqual(await preremplie(j), { ...AUCUNE_DATE, datePrestation: '2025-03-10' }, 'seule l’heure archivée : planning');
+    });
+
+    // Une suite annulée est ignorée, ses heures comme son planning, même plus tardifs. Écarte une chaîne sans filtre de statut.
+    test('intervention : une suite annulée est ignorée, heures et planning', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.planning(i.id, '2025-03-08', '2025-03-10');
+      await o.heure(i.id, '2025-03-11');
+      const annulee = await o.suite(i);
+      await o.heure(annulee.id, '2025-03-25');
+      await o.planning(annulee.id, '2025-03-26', '2025-03-28');
+      await o.annuler(annulee);
+      assert.deepEqual(await preremplie(i), { ...AUCUNE_DATE, datePrestation: '2025-03-11' }, 'heures : suite annulée ignorée');
+      const j = await o.intervention(c.pro.client);
+      await o.planning(j.id, '2025-03-08', '2025-03-10');
+      const annuleeSansHeure = await o.suite(j);
+      await o.planning(annuleeSansHeure.id, '2025-03-26', '2025-03-28');
+      await o.annuler(annuleeSansHeure);
+      assert.deepEqual(await preremplie(j), { ...AUCUNE_DATE, datePrestation: '2025-03-10' }, 'planning : suite annulée ignorée');
+    });
+
+    // La chaîne est récursive : la suite d'une suite compte, pour le planning (sans heure : 21-03, le plus tard des trois) comme
+    // pour les heures (22-03). Écarte une chaîne limitée aux suites directes.
+    test('intervention : la suite d’une suite compte, pour le planning comme pour les heures', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.planning(i.id, '2025-03-08', '2025-03-10');
+      const s1 = await o.suite(i);
+      await o.planning(s1.id, '2025-03-13', '2025-03-14');
+      const s2 = await o.suite(s1);
+      await o.planning(s2.id, '2025-03-20', '2025-03-21');
+      assert.deepEqual(await preremplie(i), { ...AUCUNE_DATE, datePrestation: '2025-03-21' }, 'planning de la suite d’une suite');
+      await o.heure(i.id, '2025-03-12');
+      await o.heure(s2.id, '2025-03-22');
+      assert.deepEqual(await preremplie(i), { ...AUCUNE_DATE, datePrestation: '2025-03-22' }, 'heure de la suite d’une suite');
+    });
+
+    // Ni heure ni planning : rien. Écarte un repli sur la date de la facture, la date de création ou la date souhaitée.
+    test('intervention sans heure ni planning : ni période ni date de la prestation', async () => {
+      const i = await o.intervention(c.pro.client);
+      assert.deepEqual(await preremplie(i), AUCUNE_DATE);
+    });
+
+    // Une heure enregistrée comme instant (saisie d'avant la date seule) se lit au jour civil de la société : 16-03 à 23 h 30
+    // UTC est le 17-03 à Paris. Écarte la lecture en UTC (16-03).
+    test('intervention : une heure enregistrée comme instant se lit au jour civil de la société (Paris)', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.heure(i.id, new Date('2025-03-16T23:30:00.000Z'));
+      assert.deepEqual(await preremplie(i), { ...AUCUNE_DATE, datePrestation: '2025-03-17' });
+    });
+
+    // Sous un fuseau à l'ouest de Greenwich (Guadeloupe, UTC−4), un jour stocké à minuit UTC se lit sans conversion : le
+    // planning au 10-03 reste le 10-03, une heure au 12-03 reste le 12-03 (une conversion donnerait la veille) ; un instant se
+    // lit dans le fuseau de la société : 17-03 à 2 h UTC est le 16-03 (Paris ou UTC donneraient le 17-03). La date de la
+    // facture est la veille du jour de Paris, jamais future en Guadeloupe. Le fuseau de Paris est rétabli.
+    test('intervention, fuseau de la Guadeloupe : jours du planning et des heures lus sans conversion, instants lus dans le fuseau de la société', async () => {
+      await o.fuseau('America/Guadeloupe');
+      try {
+        const dateEmission = fr(veille(b.jour));
+        const brouillon = async (i) => o.dates((await o.brouillon({ client: c.pro.client, affaire: { origine: 'INTERVENTION', id: i.id }, dateEmission })).id);
+        const planifiee = await o.intervention(c.pro.client);
+        await o.planning(planifiee.id, '2025-03-08', '2025-03-10');
+        assert.deepEqual(await brouillon(planifiee), { ...AUCUNE_DATE, datePrestation: '2025-03-10' }, 'planning');
+        const saisie = await o.intervention(c.pro.client);
+        await o.heure(saisie.id, '2025-03-12');
+        assert.deepEqual(await brouillon(saisie), { ...AUCUNE_DATE, datePrestation: '2025-03-12' }, 'heure à minuit UTC');
+        const instant = await o.intervention(c.pro.client);
+        await o.heure(instant.id, new Date('2025-03-17T02:00:00.000Z'));
+        assert.deepEqual(await brouillon(instant), { ...AUCUNE_DATE, datePrestation: '2025-03-16' }, 'heure enregistrée comme instant');
+      } finally {
+        await o.fuseau('Europe/Paris');
+      }
+    });
+
+    // Une proposition, jamais recalculée : une heure plus tardive ajoutée après la création ne change ni le brouillon, ni la
+    // facture émise. Écarte un recalcul à l'émission.
+    test('intervention : la date préremplie n’est pas recalculée après la création, ni à l’émission', async () => {
+      const i = await o.intervention(c.pro.client);
+      await o.heure(i.id, '2025-03-12');
+      const f = await o.brouillon({ client: c.pro.client, affaire: { origine: 'INTERVENTION', id: i.id } });
+      await o.heure(i.id, '2025-03-30');
+      assert.equal((await o.dates(f.id)).datePrestation, '2025-03-12', 'brouillon');
+      await o.emise(f.id);
+      assert.deepEqual(await o.dates(f.id), { ...AUCUNE_DATE, datePrestation: '2025-03-12' }, 'facture émise');
+    });
+
+    // Facture au temps passé : même préremplissage. Les heures sont saisies au jour de la société ; la facture est datée de la
+    // veille. Écarte une date de la prestation reprise de la date de la facture, ou laissée vide par la création au temps passé.
+    test('facture au temps passé : date de la prestation au jour des heures saisies, sans période', async () => {
+      await tp.preparerTempsPasse();
+      const { intervention } = await tp.interventionTempsPasse('préremplissage', '1');
+      const apercu = await b.ok(b.appeler('get', `/interventions/${intervention.id}/facture-temps-passe`));
+      const veilleFr = fr(veille(b.jour));
+      const f = await b.ok(b.appeler('post', `/interventions/${intervention.id}/facture-temps-passe`, { dateEmission: veilleFr, dateEcheance: veilleFr, totalHtAttendu: apercu.totalHt }), 201);
+      assert.deepEqual(await o.dates(f.id), { ...AUCUNE_DATE, datePrestation: b.jour });
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Préremplissage d'une facture de chantier (amendement du 13-12-2026)
+    // -------------------------------------------------------------------------------------------------------------------
+    const prerempliChantier = async (options, client = c.pro.client) => {
+      const chantier = await o.chantier(client, options);
+      return o.dates((await o.brouillon({ client, affaire: { origine: 'CHANTIER', id: chantier.id } })).id);
+    };
+    // Chantier terminé du 03-02 au 28-02-2025 : période du 03-02 au 28-02, date au 28-02. Écarte la date au premier jour, et une
+    // période sans date.
+    test('chantier terminé : période du premier au dernier jour, date de la prestation au dernier jour', async () => {
+      assert.deepEqual(await prerempliChantier({ dateDebut: '2025-02-03', dateFin: '2025-02-28' }), { periodeDebut: '2025-02-03', periodeFin: '2025-02-28', datePrestation: '2025-02-28' });
+      assert.deepEqual(await prerempliChantier({ dateDebut: '2025-02-14', dateFin: '2025-02-14' }), { periodeDebut: '2025-02-14', periodeFin: '2025-02-14', datePrestation: '2025-02-14' }, 'chantier d’un jour');
+    });
+
+    // Un début enregistré comme instant (chantier d'avant #130) se lit au jour civil de la société : 02-02 à 23 h 30 UTC est le
+    // 03-02 à Paris (UTC donnerait le 02-02). Même lecture pour la fin (chantiers/document.ts, choix du code) : 27-02 à 23 h 30
+    // UTC est le 28-02.
+    test('chantier terminé : des jours enregistrés comme instants se lisent au jour civil de la société', async () => {
+      assert.deepEqual(
+        await prerempliChantier({ dateDebut: new Date('2025-02-02T23:30:00.000Z'), dateFin: new Date('2025-02-27T23:30:00.000Z') }),
+        { periodeDebut: '2025-02-03', periodeFin: '2025-02-28', datePrestation: '2025-02-28' },
+      );
+    });
+
+    // Début après la fin (aucune route ne le garde sur un chantier) : la création réussit, avec la date seule.
+    test('chantier terminé dont le début tombe après la fin : la date de la prestation seule, et la création réussit', async () => {
+      assert.deepEqual(await prerempliChantier({ dateDebut: '2025-03-10', dateFin: '2025-03-01' }), { ...AUCUNE_DATE, datePrestation: '2025-03-01' });
+    });
+
+    // Chantier en cours, même avec une date de fin (une prévision), ou terminé sans date de fin : rien.
+    test('chantier en cours, même avec une date de fin, ou terminé sans date de fin : ni période ni date', async () => {
+      assert.deepEqual(await prerempliChantier({ statut: 'EN_COURS', dateDebut: '2025-02-03', dateFin: '2025-02-28' }), AUCUNE_DATE, 'en cours');
+      assert.deepEqual(await prerempliChantier({ statut: 'TERMINE', dateDebut: '2025-02-03', dateFin: null }), AUCUNE_DATE, 'terminé sans fin');
+    });
+
+    // Contrat de maintenance et hors affaire : rien. Facture d'échéance : règle de K-1b inchangée (période de l'échéance).
+    test('contrat de maintenance et hors affaire : rien ; facture d’échéance : la période de l’échéance, inchangée', async () => {
+      const contrat = await o.contrat(c.pro.client);
+      assert.deepEqual(await o.dates((await o.brouillon({ client: c.pro.client, affaire: { origine: 'CONTRAT', id: contrat.id } })).id), AUCUNE_DATE, 'contrat de maintenance');
+      assert.deepEqual(await o.dates((await o.brouillon({ client: c.pro.client })).id), AUCUNE_DATE, 'hors affaire');
+      const recurrent = await b.creerContrat({ lignes: [b.ligne()] });
+      const echeance = await b.facturer(recurrent.id, '2025-04-01');
+      assert.deepEqual(await o.dates(echeance.id), { periodeDebut: '2025-04-01', periodeFin: '2025-04-30', datePrestation: '2025-04-30' }, 'échéance d’avril');
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Modification du brouillon, hors échéance (§ 2.1 à § 2.3 ; MC-4)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Nominal : dates aux deux formats, référence rognée ; journal MODIFICATION_BROUILLON, une partie par champ, dans l'ordre
+    // fixé, dates en JJ-MM-AAAA, « — » pour une valeur vide. Puis effacement : `null` pour les dates, chaîne vide pour la
+    // référence. Écarte un journal sous l'action de l'échéance, des dates au journal en AAAA-MM-JJ, une référence non rognée,
+    // une chaîne vide enregistrée telle quelle.
+    test('brouillon hors échéance : période, date de la prestation et référence se modifient puis s’effacent, au journal de la facture', async () => {
+      const f = await o.brouillon();
+      const res = await b.ok(o.patch(f.id, { periodeDebut: '01-03-2025', periodeFin: '2025-03-31', datePrestation: '15-03-2025', referenceAchat: '  BC-42  ' }));
+      assert.deepEqual(res.avertissements, []);
+      assert.equal(res.referenceAchat, 'BC-42');
+      assert.deepEqual([res.periodeDebut, res.periodeFin, res.datePrestation].map((d) => d.slice(0, 10)), ['2025-03-01', '2025-03-31', '2025-03-15']);
+      let e = await o.enTete(f.id);
+      assert.deepEqual([e.periodeDebut, e.periodeFin, e.datePrestation, e.referenceAchat], ['2025-03-01', '2025-03-31', '2025-03-15', 'BC-42']);
+      let j = await o.dernierJournal(f.id);
+      assert.deepEqual(j, {
+        action: ACTION_BROUILLON, acteurId: b.secours.id,
+        detail: detail(partie('periodeDebut', null, '01-03-2025'), partie('periodeFin', null, '31-03-2025'), partie('datePrestation', null, '15-03-2025'), partie('referenceAchat', null, 'BC-42')),
+      });
+      await b.ok(o.patch(f.id, { periodeDebut: null, periodeFin: null, referenceAchat: '' }));
+      e = await o.enTete(f.id);
+      assert.deepEqual([e.periodeDebut, e.periodeFin, e.datePrestation, e.referenceAchat], [null, null, '2025-03-15', null]);
+      j = await o.dernierJournal(f.id);
+      assert.equal(j.detail, detail(partie('periodeDebut', '01-03-2025', null), partie('periodeFin', '31-03-2025', null), partie('referenceAchat', 'BC-42', null)));
+      await b.ok(o.patch(f.id, { datePrestation: null }));
+      assert.equal((await o.enTete(f.id)).datePrestation, null);
+      assert.equal((await o.dernierJournal(f.id)).detail, partie('datePrestation', '15-03-2025', null));
+      // Une référence faite d'espaces sur une référence vide : rien ne change.
+      await o.refus(() => o.patch(f.id, { referenceAchat: '   ' }), 409, 'référence d’espaces sur une référence vide', MESSAGES.inchange);
+      assert.deepEqual((await o.journal(f.id)).map((l) => l.action), ['CREATION_BROUILLON', ACTION_BROUILLON, ACTION_BROUILLON, ACTION_BROUILLON]);
+    });
+
+    // Les bornes vont par paire, jugées sur l'état obtenu : une seule borne sur un brouillon vide est refusée, une borne effacée
+    // seule aussi ; une seule borne envoyée quand l'autre existe est admise. Écarte une paire exigée dans la seule demande, et
+    // une paire non contrôlée.
+    test('brouillon hors échéance : les bornes de la période vont par paire, jugées sur l’état obtenu', async () => {
+      const f = await o.brouillon();
+      await o.refus(() => o.patch(f.id, { periodeDebut: '01-03-2025' }), 400, 'début seul sur un brouillon vide', MESSAGES.periodePaire);
+      await o.refus(() => o.patch(f.id, { periodeFin: '31-03-2025', datePrestation: '15-03-2025' }), 400, 'fin seule sur un brouillon vide', MESSAGES.periodePaire);
+      await b.ok(o.patch(f.id, { periodeDebut: '01-03-2025', periodeFin: '31-03-2025' }));
+      await b.ok(o.patch(f.id, { periodeFin: '30-04-2025' }));
+      assert.deepEqual(await o.dates(f.id), { periodeDebut: '2025-03-01', periodeFin: '2025-04-30', datePrestation: null }, 'une borne envoyée, l’autre conservée');
+      assert.equal((await o.dernierJournal(f.id)).detail, partie('periodeFin', '31-03-2025', '30-04-2025'));
+      await o.refus(() => o.patch(f.id, { periodeDebut: null }), 400, 'début effacé seul', MESSAGES.periodePaire);
+    });
+
+    // Début après la fin : refusé, dans la demande comme sur l'état obtenu. Date hors période : refusée, avec la période dans le
+    // message ; bornes admises. Une période raccourcie sous la date existante est refusée. Écarte une comparaison stricte des
+    // bornes, et un contrôle de la date sur la seule demande.
+    test('brouillon hors échéance : début après la fin, date hors période refusés ; bornes admises', async () => {
+      const f = await o.brouillon();
+      await o.refus(() => o.patch(f.id, { periodeDebut: '10-03-2025', periodeFin: '01-03-2025' }), 400, 'début après la fin', MESSAGES.periodeInversee);
+      await b.ok(o.patch(f.id, { periodeDebut: '01-03-2025', periodeFin: '31-03-2025' }));
+      await o.refus(() => o.patch(f.id, { periodeDebut: '05-04-2025' }), 400, 'début après la fin existante', MESSAGES.periodeInversee);
+      await o.refus(() => o.patch(f.id, { datePrestation: '01-04-2025' }), 400, 'date après la période', REFUS.datePrestationHorsPeriode('01-03-2025', '31-03-2025'));
+      await o.refus(() => o.patch(f.id, { datePrestation: '28-02-2025' }), 400, 'date avant la période', REFUS.datePrestationHorsPeriode('01-03-2025', '31-03-2025'));
+      await b.ok(o.patch(f.id, { datePrestation: '01-03-2025' }));
+      await b.ok(o.patch(f.id, { datePrestation: '31-03-2025' }));
+      assert.equal((await o.dates(f.id)).datePrestation, '2025-03-31', 'borne de fin admise');
+      await o.refus(() => o.patch(f.id, { periodeFin: '10-03-2025' }), 400, 'période raccourcie sous la date', REFUS.datePrestationHorsPeriode('01-03-2025', '10-03-2025'));
+      await b.ok(o.patch(f.id, { periodeDebut: '31-03-2025' }));
+      assert.deepEqual(await o.dates(f.id), { periodeDebut: '2025-03-31', periodeFin: '2025-03-31', datePrestation: '2025-03-31' }, 'période d’un jour');
+    });
+
+    // Date de la facture et échéance de paiement : seulement pour un brouillon d'échéance (400 ailleurs, même avec un autre
+    // champ valide) ; ce refus vient après le 404 du périmètre et le 409 d'une pièce émise.
+    test('brouillon hors échéance : date de la facture et échéance de paiement refusées 400, après les refus 404 et 409', async () => {
+      const f = await o.brouillon();
+      for (const corps of [{ dateEmission: fr(b.jour) }, { dateEcheance: fr(b.jour) }, { dateEcheance: fr(b.jour), referenceAchat: 'BC-1' }]) {
+        await o.refus(() => o.patch(f.id, corps), 400, `brouillon : ${Object.keys(corps).join(', ')}`, MESSAGES.datesHorsEcheance);
+      }
+      await o.refus(() => o.patch(f.id, { dateEcheance: fr(b.jour) }, b.par('AT')), 404, 'hors du périmètre de l’assistante technique', MESSAGES.introuvable);
+      const emise = await o.brouillon();
+      await o.emise(emise.id);
+      await o.refus(() => o.patch(emise.id, { dateEcheance: fr(b.jour) }), 409, 'facture émise', MESSAGES.seulBrouillon);
+    });
+
+    // Saisies invalides : 400 avec le message exact, rien d'écrit.
+    test('brouillon : clé inconnue, corps vide, date invalide, référence non textuelle refusés 400', async () => {
+      const f = await o.brouillon();
+      await o.refus(() => o.patch(f.id, { totalHt: 1 }), 400, 'clé inconnue', MESSAGES.cles);
+      await o.refus(() => o.patch(f.id, { referenceAchat: 'BC-1', lieuExecutionTexte: 'TEST' }), 400, 'lieu d’exécution (ne se saisit pas)', MESSAGES.cles);
+      await o.refus(() => o.patch(f.id, {}), 400, 'corps vide', MESSAGES.vide);
+      for (const valeur of ['31-02-2025', '2025/03/01', '1-3-2025', 20250301, '', true]) {
+        await o.refus(() => o.patch(f.id, { datePrestation: valeur }), 400, `date ${JSON.stringify(valeur)}`, MESSAGES.dates);
+      }
+      for (const valeur of [42, true, ['BC'], { reference: 'BC' }]) {
+        await o.refus(() => o.patch(f.id, { referenceAchat: valeur }), 400, `référence ${JSON.stringify(valeur)}`, MESSAGES.referenceTexte);
+      }
+    });
+
+    // Référence : 100 caractères au plus, comptés en caractères après rognage (100 « é », 100 émojis hors du plan de base, ou 100
+    // caractères entourés d'espaces, admis ; 101 refusés) ; caractère de contrôle ou de mise en forme invisible refusé. Écarte
+    // un compte en octets ou en unités UTF-16 (100 émojis en font 200), un compte avant rognage, un contrôle des seuls \p{Cc}.
+    test('brouillon : référence du bon de commande de 100 caractères au plus, sans caractère de contrôle', async () => {
+      const f = await o.brouillon();
+      for (const valeur of ['é'.repeat(100), '😀'.repeat(100), ` ${'a'.repeat(100)} `]) {
+        await b.ok(o.patch(f.id, { referenceAchat: valeur }));
+        assert.equal((await o.enTete(f.id)).referenceAchat, valeur.trim(), `admise : ${valeur.length} unités`);
+      }
+      for (const valeur of ['é'.repeat(101), '😀'.repeat(101), 'a'.repeat(101)]) {
+        await o.refus(() => o.patch(f.id, { referenceAchat: valeur }), 400, `101 caractères (${valeur.slice(0, 2)}…)`, MESSAGES.referenceLongueur);
+      }
+      for (const valeur of ['BC\u000742', 'BC\t42', 'BC\n42', 'BC​42', 'BC‮42', 'BC­42']) {
+        await o.refus(() => o.patch(f.id, { referenceAchat: valeur }), 400, `caractère ${JSON.stringify(valeur)}`, MESSAGES.referenceControle);
+      }
+    });
+
+    // Une pièce émise, un avoir : 409 « Seul un brouillon se modifie. ». Une demande qui ne change rien : 409.
+    test('brouillon : pièce émise ou avoir refusés 409 ; demande sans changement refusée 409', async () => {
+      const f = await o.brouillon();
+      await b.ok(o.patch(f.id, { datePrestation: '15-03-2025', referenceAchat: 'BC-9' }));
+      await o.refus(() => o.patch(f.id, { datePrestation: '2025-03-15', referenceAchat: 'BC-9' }), 409, 'mêmes valeurs, autre format de date', MESSAGES.inchange);
+      await o.refus(() => o.patch(f.id, { referenceAchat: '  BC-9 ' }), 409, 'même référence, après rognage', MESSAGES.inchange);
+      await o.emise(f.id);
+      await o.refus(() => o.patch(f.id, { referenceAchat: 'BC-10' }), 409, 'facture émise', MESSAGES.seulBrouillon);
+      const avoir = await o.avoirTotal(f.id);
+      await o.refus(() => o.patch(avoir.id, { referenceAchat: 'BC-10' }), 409, 'avoir', MESSAGES.seulBrouillon);
+    });
+
+    // Droits (§ 2.1 ; requireGestionFactures et pieceVisible inchangés) : l'administration modifie un brouillon de
+    // l'administration ; l'assistante technique (T1) modifie le brouillon de son poste, à son nom au journal, et reçoit 404 sur
+    // un brouillon de l'administration ; les autres types 403 ; sans session ou par une clé d'intégration 401.
+    test('droits : l’administration et l’assistante technique (sur son poste, T1) modifient le brouillon ; les autres types 403, hors périmètre 404, sans session ou clé 401', async () => {
+      const admin = await o.brouillon();
+      for (const compte of ADMINISTRATION) {
+        await b.ok(o.patch(admin.id, { referenceAchat: `BC-${compte}` }, b.par(compte)));
+        const j = await o.dernierJournal(admin.id);
+        assert.equal(j.acteurId, compte === 'SA' ? b.secours.id : b.comptes[compte].id, `${compte} : auteur au journal`);
+      }
+      for (const compte of ASSISTANTES) await o.refus(() => o.patch(admin.id, { referenceAchat: 'BC-AT' }, b.par(compte)), 404, `${compte} sur un brouillon de l’administration`, MESSAGES.introuvable);
+      for (const compte of AUTRES_TYPES) await o.refus(() => o.patch(admin.id, { referenceAchat: 'BC-X' }, b.par(compte)), 403, compte, MESSAGES.garde);
+      const at = await o.brouillon({ auth: b.par('AT') });
+      await b.ok(o.patch(at.id, { referenceAchat: 'BC-AT', datePrestation: '15-03-2025' }, b.par('AT')));
+      assert.deepEqual(await o.dernierJournal(at.id), {
+        action: ACTION_BROUILLON, acteurId: b.comptes.AT.id, detail: detail(partie('datePrestation', null, '15-03-2025'), partie('referenceAchat', null, 'BC-AT')),
+      }, 'T1 : entrée au nom de l’assistante technique');
+      await b.ok(o.patch(at.id, { referenceAchat: 'BC-AT2' }, b.par('AT2')));
+      assert.equal((await o.dernierJournal(at.id)).acteurId, b.comptes.AT2.id, 'autre assistante technique, même poste');
+      const cle = await o.cleIntegration();
+      await o.refus(() => o.patch(at.id, { referenceAchat: 'BC-0' }, null), 401, 'sans session', REFUS.authentification);
+      await o.refus(() => o.patch(at.id, { referenceAchat: 'BC-0' }, b.entete(cle.apiKey)), 401, 'clé d’intégration', REFUS.session);
+      await o.refus(() => o.patch('00000000-0000-0000-0000-000000000000', { referenceAchat: 'BC-0' }), 404, 'facture inexistante', MESSAGES.introuvable);
+    });
+
+    // La modification d'un brouillon de toute origine prend le verrou de la ligne de la facture avant toute lecture, comme
+    // l'émission : elle attend la transaction qui la tient, puis aboutit.
+    test('verrou : la modification d’un brouillon hors échéance attend la transaction qui tient la ligne de la facture, puis aboutit', async () => {
+      const f = await o.brouillon();
+      const tenu = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT "id" FROM "Facture" WHERE "id" = ${f.id} FOR UPDATE`, { contexte: 'brouillon hors échéance' });
+      let fini = false;
+      const reponse = Promise.resolve(o.patch(f.id, { referenceAchat: 'BC-VERROU' })).finally(() => { fini = true; });
+      let attend;
+      try {
+        attend = await attendreArbre(b.prisma, tenu.pid, { fini: () => fini, requete: 'FROM "Facture" WHERE "id" = \\$1 FOR UPDATE' });
+      } finally {
+        tenu.liberer();
+        await tenu.fin;
+      }
+      const res = await reponse;
+      assert.ok(attend, 'la modification attend le verrou de la ligne de la facture');
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal((await o.enTete(f.id)).referenceAchat, 'BC-VERROU');
+    });
+
+    // Brouillon d'échéance : contrôles et action de K-1b inchangés, plus la référence et la catégorie ; une date effacée est
+    // refusée (toutes obligatoires).
+    test('brouillon d’échéance : la référence se modifie sous l’action de K-1b ; une date effacée refusée 400 ; catégorie déduite 409', async () => {
+      const contrat = await b.creerContrat({ lignes: [b.ligne()] });
+      const f = await b.facturer(contrat.id, '2025-04-01');
+      await b.ok(o.patch(f.id, { referenceAchat: 'BC-ECH' }));
+      assert.deepEqual(await o.dernierJournal(f.id), { action: ACTION_BROUILLON_ECHEANCE, acteurId: b.secours.id, detail: partie('referenceAchat', null, 'BC-ECH') });
+      for (const champ of ['periodeDebut', 'periodeFin', 'datePrestation', 'dateEmission', 'dateEcheance']) {
+        await o.refus(() => o.patch(f.id, { [champ]: null }), 400, `échéance : ${champ} effacé`, MESSAGES.dateObligatoireEcheance);
+      }
+      await o.refus(() => o.patch(f.id, { categorieOperation: 'M' }), 409, 'échéance : lignes de prestations', MESSAGES.categorieDeduite('S'));
+      // L'avertissement de K-1b (date qui s'écarte du dernier jour couvert) suit les parties, inchangé.
+      await b.ok(o.patch(f.id, { datePrestation: '29-04-2025', referenceAchat: null }));
+      const j = (await o.dernierJournal(f.id)).detail;
+      assert.ok(j.startsWith(`${detail(partie('datePrestation', '30-04-2025', '29-04-2025'), partie('referenceAchat', 'BC-ECH', null))} ; Avertissement : La date de la prestation (29-04-2025)`), j);
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Catégorie d'opération (§ 2.2 ; Q9 A, MC-2)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Sur des natures homogènes, un choix est refusé 409 (le message nomme la catégorie déduite) ; `null` est admis. Une valeur
+    // hors liste : 400. Écarte un choix admis sur des natures homogènes, un message qui nommerait la mauvaise catégorie.
+    test('catégorie : un choix sur des lignes homogènes refusé 409, une valeur hors liste 400, `null` admis', async () => {
+      const prestations = await o.brouillon({ lignes: [o.ligne('PRESTATION'), o.ligne('PRESTATION')] });
+      const articles = await o.brouillon({ lignes: [o.ligne('ARTICLE'), o.ligne('ARTICLE')] });
+      for (const code of ['B', 'S', 'M']) {
+        await o.refus(() => o.patch(prestations.id, { categorieOperation: code }), 409, `prestations : ${code}`, MESSAGES.categorieDeduite('S'));
+        await o.refus(() => o.patch(articles.id, { categorieOperation: code }), 409, `articles : ${code}`, MESSAGES.categorieDeduite('B'));
+      }
+      await b.ok(o.patch(prestations.id, { categorieOperation: null, referenceAchat: 'BC-NUL' }));
+      assert.deepEqual([(await o.enTete(prestations.id)).categorieOperation, (await o.dernierJournal(prestations.id)).detail], [null, partie('referenceAchat', null, 'BC-NUL')]);
+      const melees = await o.brouillon({ lignes: [o.ligne('PRESTATION'), o.ligne('ARTICLE')] });
+      for (const valeur of ['X', 'b', 'BS', '', 1, true]) {
+        await o.refus(() => o.patch(melees.id, { categorieOperation: valeur }), 400, `valeur ${JSON.stringify(valeur)}`, MESSAGES.categorieValeur);
+      }
+    });
+
+    // Natures mêlées : le choix se pose, se change et s'efface, au journal par son libellé ; à l'émission, le choix est gardé,
+    // et sans choix la catégorie reste vide (aucun refus, Q1 A). Écarte une catégorie déduite « M » imposée aux natures mêlées,
+    // un refus d'émission sans catégorie, le code au journal au lieu du libellé.
+    test('catégorie, natures mêlées : choix posé, changé, effacé au journal par son libellé ; gardé à l’émission, vide sans choix', async () => {
+      const f = await o.brouillon({ lignes: [o.ligne('PRESTATION'), o.ligne('ARTICLE')] });
+      await b.ok(o.patch(f.id, { categorieOperation: 'M' }));
+      assert.equal((await o.dernierJournal(f.id)).detail, partie('categorieOperation', null, 'Livraison de biens et prestation de services'));
+      await b.ok(o.patch(f.id, { categorieOperation: 'B' }));
+      assert.equal((await o.dernierJournal(f.id)).detail, partie('categorieOperation', 'Livraison de biens et prestation de services', 'Livraison de biens'));
+      await b.ok(o.patch(f.id, { categorieOperation: null }));
+      assert.equal((await o.dernierJournal(f.id)).detail, partie('categorieOperation', 'Livraison de biens', null));
+      await b.ok(o.patch(f.id, { categorieOperation: 'S', referenceAchat: 'BC-CAT' }));
+      assert.equal((await o.dernierJournal(f.id)).detail, detail(partie('referenceAchat', null, 'BC-CAT'), partie('categorieOperation', null, 'Prestation de services')), 'ordre : référence, puis catégorie');
+      await o.emise(f.id);
+      assert.equal((await o.enTete(f.id)).categorieOperation, 'S', 'choix gardé à l’émission');
+      const sansChoix = await o.brouillon({ lignes: [o.ligne('ARTICLE'), o.ligne('PRESTATION')] });
+      await o.emise(sansChoix.id);
+      assert.equal((await o.enTete(sansChoix.id)).categorieOperation, null, 'natures mêlées sans choix : vide, sans refus');
+    });
+
+    // Natures homogènes : S pour des prestations, B pour des articles ; un choix posé en SQL sur le brouillon est écrasé par la
+    // valeur déduite ; une facture d'échéance (lignes de prestations) porte S. Écarte une catégorie copiée du brouillon telle
+    // quelle, une correspondance inversée.
+    test('catégorie déduite à l’émission : S pour des prestations, B pour des articles, écrasant un choix posé en base ; S pour une échéance', async () => {
+      const prestations = await o.brouillon({ lignes: [o.ligne('PRESTATION')] });
+      const articles = await o.brouillon({ lignes: [o.ligne('ARTICLE'), o.ligne('ARTICLE')] });
+      await b.sql.query('UPDATE "Facture" SET "categorieOperation" = \'B\' WHERE "id" = $1', [prestations.id]);
+      await b.sql.query('UPDATE "Facture" SET "categorieOperation" = \'M\' WHERE "id" = $1', [articles.id]);
+      await o.emise(prestations.id);
+      await o.emise(articles.id);
+      assert.equal((await o.enTete(prestations.id)).categorieOperation, 'S');
+      assert.equal((await o.enTete(articles.id)).categorieOperation, 'B');
+      const contrat = await b.creerContrat({ lignes: [b.ligne()] });
+      const echeance = await b.facturer(contrat.id, '2025-05-01');
+      await o.emise(echeance.id);
+      assert.equal((await o.enTete(echeance.id)).categorieOperation, 'S', 'facture d’échéance');
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Lieu d'exécution (§ 2.4 ; Q11 A, QC2 A, NC-3)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Professionnel : un site de l'intervention différent du site de facturation est copié (pays et complément compris) ; le
+    // site de facturation ne l'est pas ; un site « jumeau » (même adresse, autre identifiant) l'est : la comparaison porte sur
+    // l'identifiant. Sans site : rien. Écarte une comparaison des adresses, une copie systématique, une copie sans le pays.
+    test('lieu, professionnel : site de l’intervention différent du site de facturation copié, comparé par identifiant ; sinon rien', async () => {
+      const be = await factureIntervention(c.pro.client, c.proBe.id);
+      assert.deepEqual(await o.lieu(be.facture.id), o.lieuDuSite(c.proBe), 'site en Belgique');
+      assert.deepEqual(await o.lieu(be.facture.id), {
+        lieuExecutionAdresse: '12 rue du Chantier', lieuExecutionComplementAdresse: 'Bâtiment B', lieuExecutionCodePostal: '1000', lieuExecutionVille: 'Bruxelles', lieuExecutionCodePays: 'BE', lieuExecutionTexte: null,
+      });
+      assert.deepEqual(await o.lieu((await factureIntervention(c.pro.client, c.proFacturation.id)).facture.id), LIEU_NUL, 'site de facturation');
+      assert.deepEqual(await o.lieu((await factureIntervention(c.pro.client, c.proJumeau.id)).facture.id), o.lieuDuSite(c.proJumeau), 'site jumeau');
+      assert.equal(c.proJumeau.adresse, c.proFacturation.adresse);
+      assert.deepEqual(await o.lieu((await factureIntervention(c.pro.client, null)).facture.id), LIEU_NUL, 'intervention sans site');
+      const contrat = await o.contrat(c.pro.client, { siteId: c.proBe.id });
+      const fc = await o.brouillon({ client: c.pro.client, affaire: { origine: 'CONTRAT', id: contrat.id } });
+      await o.emise(fc.id);
+      assert.deepEqual(await o.lieu(fc.id), o.lieuDuSite(c.proBe), 'contrat de maintenance sur un autre site');
+    });
+
+    // Particulier : le site de l'intervention est copié même s'il est son site de facturation ; sans site, rien ; hors affaire,
+    // rien. Écarte une règle du particulier oubliée (seul le site différent copié).
+    test('lieu, particulier : site de l’intervention copié même s’il est le site de facturation ; sans site ou hors affaire, rien', async () => {
+      const f = await factureIntervention(c.part.client, c.partFacturation.id);
+      assert.deepEqual(await o.lieu(f.facture.id), o.lieuDuSite(c.partFacturation), 'site de facturation du particulier');
+      assert.deepEqual(await o.lieu((await factureIntervention(c.part.client, c.partBe.id)).facture.id), o.lieuDuSite(c.partBe), 'autre site du particulier');
+      assert.deepEqual(await o.lieu((await factureIntervention(c.part.client, null)).facture.id), LIEU_NUL, 'intervention sans site');
+      const horsAffaire = await o.brouillon({ client: c.part.client });
+      await o.emise(horsAffaire.id);
+      assert.deepEqual(await o.lieu(horsAffaire.id), LIEU_NUL, 'hors affaire');
+    });
+
+    // Chantier : pour un particulier, le texte de l'adresse du chantier, rogné ; vide ou absent, rien ; pour un professionnel,
+    // rien. Contrat récurrent : rien.
+    test('lieu, chantier : texte de l’adresse pour un particulier, rogné ; rien pour un professionnel ou sans adresse ; rien pour un contrat récurrent', async () => {
+      const facturerChantier = async (client, adresse) => {
+        const chantier = await o.chantier(client, { dateFin: '2025-02-28', adresse });
+        const f = await o.brouillon({ client, affaire: { origine: 'CHANTIER', id: chantier.id } });
+        await o.emise(f.id);
+        return o.lieu(f.id);
+      };
+      assert.deepEqual(await facturerChantier(c.part.client, '  5 impasse des Lilas\n14000 Caen  '), { ...LIEU_NUL, lieuExecutionTexte: '5 impasse des Lilas\n14000 Caen' }, 'particulier');
+      assert.deepEqual(await facturerChantier(c.part.client, '   '), LIEU_NUL, 'particulier, adresse d’espaces');
+      assert.deepEqual(await facturerChantier(c.part.client, null), LIEU_NUL, 'particulier, sans adresse');
+      assert.deepEqual(await facturerChantier(c.pro.client, '5 impasse des Lilas'), LIEU_NUL, 'professionnel');
+      const contrat = await b.creerContrat({ client: c.part.client, lignes: [b.ligne()] });
+      const echeance = await b.facturer(contrat.id, '2025-04-01');
+      await o.emise(echeance.id);
+      assert.deepEqual(await o.lieu(echeance.id), LIEU_NUL, 'contrat récurrent d’un particulier');
+    });
+
+    // Le site est lu à l'émission : modifié après la création du brouillon, la copie porte la nouvelle adresse ; modifié après
+    // l'émission, la copie ne change pas.
+    test('lieu : copié au jour de l’émission, puis figé quand le site change', async () => {
+      const { client, sites: [, travaux] } = await o.client({ libelle: 'site modifié', sites: [o.SITE_FACTURATION, o.SITE_TRAVAUX_FR] });
+      const { facture } = await factureIntervention(client, travaux.id, { emettre: false });
+      await o.modifierSite(client.id, travaux.id, { adresse: '9 allée Nouvelle', ville: 'Bayeux', codePostal: '14400' });
+      await o.emise(facture.id);
+      const copie = await o.lieu(facture.id);
+      assert.deepEqual(copie, { ...o.lieuDuSite(travaux), lieuExecutionAdresse: '9 allée Nouvelle', lieuExecutionVille: 'Bayeux', lieuExecutionCodePostal: '14400' });
+      await o.modifierSite(client.id, travaux.id, { adresse: '1 rue Après', ville: 'Lisieux', codePostal: '14100' });
+      assert.deepEqual(await o.lieu(facture.id), copie, 'copie figée');
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Avoirs (§ 2.6 ; AVO-2, NC-3 ; EC-1 et EC-2 en attente de l'avis)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Facture d'origine : un particulier, une intervention sur un site en Belgique, une période, une date, une référence et des
+    // natures mêlées avec le choix M.
+    const origineComplete = async () => {
+      const { facture } = await factureIntervention(c.part.client, c.partBe.id, { lignes: [o.ligne('PRESTATION', { prixUnitaireHt: 100 }), o.ligne('ARTICLE', { prixUnitaireHt: 50 })], emettre: false });
+      await b.ok(o.patch(facture.id, { periodeDebut: '01-03-2025', periodeFin: '31-03-2025', datePrestation: '15-03-2025', referenceAchat: 'BC-AVOIR', categorieOperation: 'M' }));
+      await o.emise(facture.id);
+      const enTete = await o.enTete(facture.id);
+      assert.deepEqual(enTete, {
+        periodeDebut: '2025-03-01', periodeFin: '2025-03-31', datePrestation: '2025-03-15', categorieOperation: 'M', referenceAchat: 'BC-AVOIR', ...o.lieuDuSite(c.partBe),
+      }, 'facture d’origine');
+      return { facture, enTete };
+    };
+    const PARTIEL = [{ ordre: 0, designation: 'TEST Reprise FE-2c-1', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }];
+    const sansCategorieNiReference = (e) => Object.fromEntries(Object.entries(e).filter(([cle]) => !['categorieOperation', 'referenceAchat'].includes(cle)));
+
+    // Période, date de la prestation et lieu d'exécution recopiés par l'avoir total et par l'avoir partiel (chacun sur sa propre
+    // facture d'origine : une facture qui porte un avoir partiel ne s'annule plus en totalité).
+    test('avoirs total et partiel : période, date de la prestation et lieu d’exécution recopiés de la facture d’origine', async () => {
+      const pourPartiel = await origineComplete();
+      const partiel = await o.avoirPartiel(pourPartiel.facture.id, PARTIEL);
+      assert.deepEqual(sansCategorieNiReference(await o.enTete(partiel.id)), sansCategorieNiReference(pourPartiel.enTete), 'avoir partiel');
+      const pourTotal = await origineComplete();
+      const total = await o.avoirTotal(pourTotal.facture.id);
+      assert.deepEqual(sansCategorieNiReference(await o.enTete(total.id)), sansCategorieNiReference(pourTotal.enTete), 'avoir total');
+    });
+
+    // EC-1 (en attente de l'avis) : l'avoir recopie la catégorie de son origine, l'avoir partiel compris, quelles que soient
+    // ses propres lignes (une reprise de prestation sur une facture M reste M ; RF-5 « à vérifier »).
+    test('EC-1 : les avoirs total et partiel recopient la catégorie d’opération de la facture d’origine', async () => {
+      const partiel = await o.avoirPartiel((await origineComplete()).facture.id, PARTIEL);
+      assert.equal((await o.enTete(partiel.id)).categorieOperation, 'M', 'avoir partiel');
+      const total = await o.avoirTotal((await origineComplete()).facture.id);
+      assert.equal((await o.enTete(total.id)).categorieOperation, 'M', 'avoir total');
+    });
+
+    // EC-2 (en attente de l'avis) : l'avoir recopie la référence du bon de commande.
+    test('EC-2 : les avoirs total et partiel recopient la référence du bon de commande de la facture d’origine', async () => {
+      const partiel = await o.avoirPartiel((await origineComplete()).facture.id, PARTIEL);
+      assert.equal((await o.enTete(partiel.id)).referenceAchat, 'BC-AVOIR', 'avoir partiel');
+      const total = await o.avoirTotal((await origineComplete()).facture.id);
+      assert.equal((await o.enTete(total.id)).referenceAchat, 'BC-AVOIR', 'avoir total');
+    });
+
+    // Une origine émise avant le lot porte un en-tête vide (posé en mode réplica, comme une base d'avant la migration) : ses
+    // avoirs aussi. Écarte une recopie qui compléterait l'en-tête depuis l'affaire ou les lignes.
+    test('avoirs d’une facture émise avant le lot : en-tête vide, recopié vide', async () => {
+      const ancienne = async () => {
+        const { facture } = await factureIntervention(c.part.client, c.partBe.id);
+        await o.sqlReplica([[`UPDATE "Facture" SET ${CHAMPS_EN_TETE.map((col) => `"${col}" = NULL`).join(', ')} WHERE "id" = $1`, [facture.id]]]);
+        assert.deepEqual(await o.enTete(facture.id), EN_TETE_NUL);
+        return facture;
+      };
+      const partiel = await o.avoirPartiel((await ancienne()).id, PARTIEL);
+      assert.deepEqual(await o.enTete(partiel.id), EN_TETE_NUL, 'avoir partiel');
+      const total = await o.avoirTotal((await ancienne()).id);
+      assert.deepEqual(await o.enTete(total.id), EN_TETE_NUL, 'avoir total');
+    });
+
+    // -------------------------------------------------------------------------------------------------------------------
+    // Document PDF (§ 2.4, MC-7 ; Q12 A)
+    // -------------------------------------------------------------------------------------------------------------------
+    // Particulier : « Lieu des travaux : » et l'adresse copiée sur une ligne, sans « France » ; un pays étranger par son nom.
+    test('PDF, particulier : « Lieu des travaux » avec l’adresse copiée, sans France, un autre pays par son nom', async () => {
+      const fr1 = await factureIntervention(c.part.client, c.partFacturation.id);
+      const texteFr = await b.pdf(fr1.facture.id);
+      const ligneFr = ligneLieuSite(c.partFacturation);
+      assert.equal(ligneFr, 'Lieu des travaux : 3 rue des Factures, 14000 Caen');
+      assert.ok(texteFr.includes(ligneFr), `ligne attendue « ${ligneFr} » : ${texteFr}`);
+      assert.ok(!texteFr.includes(`${ligneFr}, France`), 'la France ne s’imprime pas');
+      const be = await factureIntervention(c.part.client, c.partBe.id);
+      const ligneBe = 'Lieu des travaux : 12 rue du Chantier, Bâtiment B, 1000 Bruxelles, Belgique';
+      assert.ok((await b.pdf(be.facture.id)).includes(ligneBe), `ligne attendue « ${ligneBe} »`);
+      const contrat = await o.contrat(c.part.client, { siteId: c.partBe.id });
+      const fc = await o.brouillon({ client: c.part.client, affaire: { origine: 'CONTRAT', id: contrat.id } });
+      await o.emise(fc.id);
+      assert.ok((await b.pdf(fc.id)).includes(ligneBe), 'contrat de maintenance d’un particulier');
+    });
+
+    // Chantier d'un particulier : le texte de l'adresse, ses retours à la ligne remplacés par « , ».
+    test('PDF, chantier d’un particulier : « Lieu des travaux » avec le texte de l’adresse du chantier', async () => {
+      const chantier = await o.chantier(c.part.client, { dateFin: '2025-02-28', adresse: '5 impasse des Lilas\n14000 Caen' });
+      const f = await o.brouillon({ client: c.part.client, affaire: { origine: 'CHANTIER', id: chantier.id } });
+      await o.emise(f.id);
+      const texte = await b.pdf(f.id);
+      assert.ok(texte.includes(ligneLieu(['5 impasse des Lilas', '14000 Caen'])), texte);
+    });
+
+    // Professionnel, même avec un lieu copié : aucune ligne. Particulier sans lieu copié : aucune ligne.
+    test('PDF : aucune ligne « Lieu des travaux » pour un professionnel, même avec un lieu copié, ni pour un particulier sans lieu', async () => {
+      const pro = await factureIntervention(c.pro.client, c.proBe.id);
+      assert.deepEqual(await o.lieu(pro.facture.id), o.lieuDuSite(c.proBe), 'lieu copié');
+      assert.ok(!(await b.pdf(pro.facture.id)).includes(LIEU_DES_TRAVAUX), 'professionnel');
+      const sansSite = await factureIntervention(c.part.client, null);
+      assert.ok(!(await b.pdf(sansSite.facture.id)).includes(LIEU_DES_TRAVAUX), 'particulier sans lieu');
+    });
+
+    // Q12 A : la période et la date de la prestation s'impriment sur une facture hors échéance et sur son avoir ; T2 : l'avoir
+    // d'un particulier imprime le lieu des travaux.
+    test('PDF : période et date de la prestation imprimées hors échéance, sur la facture et ses avoirs ; l’avoir d’un particulier imprime le lieu (T2)', async () => {
+      const { facture } = await origineComplete();
+      const attendus = [TEXTES.periodeCouverte('01-03-2025', '31-03-2025'), TEXTES.datePrestation('15-03-2025'), ligneLieuSite(c.partBe, 'Belgique')];
+      const texte = await b.pdf(facture.id);
+      for (const attendu of attendus) assert.ok(texte.includes(attendu), `facture : « ${attendu} »`);
+      const partiel = await o.avoirPartiel(facture.id, PARTIEL);
+      const total = await o.avoirTotal((await origineComplete()).facture.id);
+      for (const [quoi, avoir] of [['avoir partiel', partiel], ['avoir total', total]]) {
+        const texteAvoir = await b.pdf(avoir.id);
+        for (const attendu of attendus) assert.ok(texteAvoir.includes(attendu), `${quoi} : « ${attendu} »`);
+      }
+    });
+  });
+}

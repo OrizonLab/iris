@@ -2025,18 +2025,32 @@ describe('Copies figées à l’émission (FE-2a-2) : fonctions pures', async ()
   // A) ; une origine sans copie (émise avant le lot) donne un avoir sans copie (note N-4 ; règle 4). Écarte : l'IBAN ou le moyen
   // de l'origine recopiés sur l'avoir ; une option recopiée nulle alors que l'origine en porte une ; une copie absente rendue
   // `undefined` au lieu de nulle.
-  test('copies d’un avoir : celles du client et l’option de l’origine, aucun bloc paiement ; nulles pour une origine sans copie', () => {
+  // Depuis FE-2c-1 (cadrage FE-2c v2, § 2.6 : AVO-2, et NC-3 avec la précision de l'avis du 12-12-2026) : l'avoir recopie aussi,
+  // telles quelles, la période et la date de la prestation, la catégorie d'opération, la référence du bon de commande et les six
+  // colonnes du lieu d'exécution ; nulles pour une origine d'avant le lot. Valeurs toutes distinctes : écarte deux colonnes
+  // interverties (début et fin de période, date de la prestation et fin de période, adresse et complément), un lieu structuré
+  // ramené au texte libre, et une catégorie recalculée sur l'avoir.
+  test('copies d’un avoir : celles du client et l’option de l’origine, aucun bloc paiement ; en-tête de FE-2c-1 recopié tel quel (AVO-2, NC-3) ; nulles pour une origine sans copie', () => {
     const origine = {
       clientTypeClient: 'B2B_FRANCE', clientSiren: '732829320', clientSiret: '73282932000074', clientTvaIntra: 'FR44732829320',
       clientAdresseFacturationElectronique: '732829320_FACT', clientSiteAdresse: '8 rue du Client', clientSiteComplementAdresse: 'Bâtiment C',
       clientSiteCodePostal: '75008', clientSiteVille: 'Paris', clientSiteCodePays: 'FR',
       optionDebitsEmission: 'NON_RENSEIGNE', paiementMoyenAttendu: 'VIREMENT', paiementIban: 'FR7630006000011234567890189', paiementBic: 'AGRIFRPP882',
+      periodeDebut: new Date('2025-04-01T00:00:00.000Z'), periodeFin: new Date('2025-04-30T00:00:00.000Z'), datePrestation: new Date('2025-04-29T00:00:00.000Z'),
+      categorieOperation: 'M', referenceAchat: 'BC-2025-0042',
+      lieuExecutionAdresse: '3 rue du Chantier', lieuExecutionComplementAdresse: 'Lot 4', lieuExecutionCodePostal: '1000', lieuExecutionVille: 'Bruxelles',
+      lieuExecutionCodePays: 'BE', lieuExecutionTexte: null,
     };
     const { paiementMoyenAttendu: _m, paiementIban: _i, paiementBic: _b, ...attendu } = origine;
     const avoir = copiesAvoir(origine);
     assert.deepEqual(avoir, attendu);
     for (const champ of ['paiementMoyenAttendu', 'paiementIban', 'paiementBic']) assert.equal(Object.hasOwn(avoir, champ), false, `${champ} : aucun bloc paiement sur un avoir`);
-    const avantLot = Object.fromEntries([...CHAMPS_COPIES_CLIENT, 'optionDebitsEmission'].map((champ) => [champ, null]));
+    // Lieu d'un chantier d'un particulier (texte libre seul) : recopié tel quel, colonnes structurées nulles.
+    const lieuTexte = { lieuExecutionAdresse: null, lieuExecutionComplementAdresse: null, lieuExecutionCodePostal: null, lieuExecutionVille: null, lieuExecutionCodePays: null, lieuExecutionTexte: '12 chemin des Vignes, 33000 Bordeaux' };
+    assert.deepEqual(copiesAvoir({ ...origine, ...lieuTexte }), { ...attendu, ...lieuTexte }, 'lieu en texte libre recopié tel quel');
+    const EN_TETE = ['periodeDebut', 'periodeFin', 'datePrestation', 'categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse',
+      'lieuExecutionCodePostal', 'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte'];
+    const avantLot = Object.fromEntries([...CHAMPS_COPIES_CLIENT, 'optionDebitsEmission', ...EN_TETE].map((champ) => [champ, null]));
     assert.deepEqual(copiesAvoir(avantLot), avantLot, 'origine émise avant le lot : tout nul');
     assert.deepEqual(copiesAvoir({}), avantLot, 'copies absentes : nulles, et non indéfinies');
   });

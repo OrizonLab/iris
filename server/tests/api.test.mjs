@@ -12896,7 +12896,7 @@ if (!TEST_DATABASE_URL) {
     });
 
     test('crée une version légale brouillon distincte', async () => {
-      const reponse = await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`).send({ mentions: 'TEST Mentions version 2', cgv: 'TEST CGV version 2', penalites: 'TEST Pénalités version 2', escompte: 'Sans escompte' });
+      const reponse = await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`).send({ mentions: 'TEST Mentions version 2', cgv: 'TEST CGV version 2', penalites: 'TEST Pénalités version 2', escompte: 'Sans escompte', indemniteForfaitaire: 'TEST indemnité version 2' });
       assert.equal(reponse.status, 201, JSON.stringify(reponse.body));
       assert.equal(reponse.body.version, 2);
       assert.equal(reponse.body.actif, false);
@@ -12914,7 +12914,7 @@ if (!TEST_DATABASE_URL) {
 
     test('conserve la date exacte de première publication après activation d’une autre version puis réactivation', async () => {
       const creer = await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`)
-        .send({ mentions: 'TEST Mentions version 3', cgv: 'TEST CGV version 3', penalites: 'TEST Pénalités version 3' });
+        .send({ mentions: 'TEST Mentions version 3', cgv: 'TEST CGV version 3', penalites: 'TEST Pénalités version 3', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' });
       assert.equal(creer.status, 201, JSON.stringify(creer.body));
       assert.equal(creer.body.publieeLe, null);
       const publier = version => request(app).post(`/api/mentions-legales/${version}/publier`).set('Authorization', `Bearer ${session}`);
@@ -14501,7 +14501,7 @@ if (!TEST_DATABASE_URL) {
     });
 
     test('refuse une version légale incomplète', async () => {
-      for (const corps of [{ cgv: 'TEST cgv', penalites: 'TEST pénalités' }, { mentions: '   ', cgv: 'TEST cgv', penalites: 'TEST pénalités' }]) {
+      for (const corps of [{ cgv: 'TEST cgv', penalites: 'TEST pénalités', escompte: 'TEST escompte', indemniteForfaitaire: 'TEST indemnité' }, { mentions: '   ', cgv: 'TEST cgv', penalites: 'TEST pénalités', escompte: 'TEST escompte', indemniteForfaitaire: 'TEST indemnité' }]) {
         assert.equal((await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`).send(corps)).status, 400);
       }
     });
@@ -14509,7 +14509,7 @@ if (!TEST_DATABASE_URL) {
     test('n’émet pas sur une version légale restée en brouillon', async () => {
       const actives = await prisma.mentionsLegalesVersion.findMany({ where: { actif: true } });
       await prisma.mentionsLegalesVersion.updateMany({ where: { actif: true }, data: { actif: false } });
-      const brouillon = await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`).send({ mentions: 'TEST brouillon', cgv: 'TEST brouillon', penalites: 'TEST brouillon' });
+      const brouillon = await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`).send({ mentions: 'TEST brouillon', cgv: 'TEST brouillon', penalites: 'TEST brouillon', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' });
       const facture = await request(app).post('/api/factures').set('Authorization', `Bearer ${session}`).send({ clientId, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST brouillon légal', dateEmission: '08-09-2026', dateEcheance: '08-10-2026', lignes: [{ designation: 'TEST brouillon légal', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }] });
       assert.equal(brouillon.status, 201); assert.equal((await request(app).post(`/api/factures/${facture.body.id}/emettre`).set('Authorization', `Bearer ${session}`)).status, 409);
       await prisma.mentionsLegalesVersion.delete({ where: { id: brouillon.body.id } });
@@ -14890,7 +14890,7 @@ if (!TEST_DATABASE_URL) {
       const ancienneVersion = await prisma.mentionsLegalesVersion.findFirst({ where: { actif: true }, select: { version: true, mentions: true } });
       assert.ok(ancienneVersion);
       await prisma.client.update({ where: { id: clientId }, data: { raisonSociale: 'TEST Client renommé après émission' } });
-      const nouvelleVersion = await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`).send({ mentions: 'TEST Nouvelles mentions', cgv: 'TEST Nouvelles CGV', penalites: 'TEST Nouvelles pénalités' });
+      const nouvelleVersion = await request(app).post('/api/mentions-legales').set('Authorization', `Bearer ${session}`).send({ mentions: 'TEST Nouvelles mentions', cgv: 'TEST Nouvelles CGV', penalites: 'TEST Nouvelles pénalités', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' });
       assert.equal(nouvelleVersion.status, 201, JSON.stringify(nouvelleVersion.body));
       assert.equal((await request(app).post(`/api/mentions-legales/${nouvelleVersion.body.version}/publier`).set('Authorization', `Bearer ${session}`)).status, 200);
       const document = await request(app).get(`/api/factures/${brouillon.body.id}/document.pdf`).set('Authorization', `Bearer ${session}`);
@@ -19100,7 +19100,7 @@ if (!TEST_DATABASE_URL) {
       }
       const versions = (await request(app).get('/api/mentions-legales').set(admin())).body;
       if (!versions.some((v) => v.actif && v.publieeLe)) {
-        const creee = await request(app).post('/api/mentions-legales').set(admin()).send({ mentions: 'TEST Mentions 6a-2 bis', cgv: 'TEST CGV 6a-2 bis', penalites: 'TEST Pénalités 6a-2 bis' });
+        const creee = await request(app).post('/api/mentions-legales').set(admin()).send({ mentions: 'TEST Mentions 6a-2 bis', cgv: 'TEST CGV 6a-2 bis', penalites: 'TEST Pénalités 6a-2 bis', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' });
         assert.equal(creee.status, 201, JSON.stringify(creee.body));
         assert.equal((await request(app).post(`/api/mentions-legales/${creee.body.version}/publier`).set(admin())).status, 200);
       }

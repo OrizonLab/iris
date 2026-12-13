@@ -42,7 +42,7 @@ POST /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#
 GET /api/factures/:id/journal requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#328a38ce51e7
 GET /api/factures/:id/reglements requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#db9a946a3736
 GET /api/factures/:id/tracabilite requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#df9f263d96a0
-POST /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e56472347cf7
+POST /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#bd50db7bca34
 GET /api/facturation/prete-a-facturer requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#416c7bc0da1e
 GET /api/comptabilite requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#13e90d7b003f
 POST /api/comptabilite/comptes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#6b69dfe1117a
@@ -56,15 +56,15 @@ DELETE /api/comptabilite/regles/:cle requireAuth#a7a161b93d66 > requireAdmin#724
 DELETE /api/comptabilite/tva/:taux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#b87ef7b0ae80
 PUT /api/comptabilite/tva/:taux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d69fdbd04ded
 GET /api/factures/export-comptable.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#da03129e6c70
-POST /api/mentions-legales/:version/publier requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1b5902ebb285
-POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#80030fa61cd1
+POST /api/mentions-legales/:version/publier requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#98bd1aad44dd
+POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9efcbf0112be
 GET /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#dcdb04c92920
 POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#1f409670b663
 POST /api/factures/:id/regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#7c4c1669baf6
 POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#6a58467da4f3
 POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#17c3e4e84534
 GET /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e75e8b253ce9
-POST /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#960cb2d49dfe
+POST /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#31eef7968772
 PATCH /api/factures/:id/lignes/:ligneId requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#0b52b94db8e3
 GET /api/cas-tva-zero/actifs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#39586a7abafd
 GET /api/cas-tva-zero requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#2925b7f5d74c
@@ -105,7 +105,7 @@ POST /api/contrats-recurrents/:id/lignes requireAuth#a7a161b93d66 > requireGesti
 POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#c8ec78239b79
 GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#9af21bb0dcc7
 POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#80c8ad17cd3d
-PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#074f8fc823b7
+PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#06969c12160a
 POST /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed
 GET /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#3367306260fa
 GET /api/interventions/journee requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#d500f244c2e5

@@ -291,7 +291,7 @@ if (!TEST_DATABASE_URL) {
         const tva = await compte(code, `TEST TVA ${taux} cohérence`, 'TVA');
         await ok(appeler('put', `/comptabilite/tva/${taux}`, { compteId: tva.id, motif }));
       }
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions cohérence', cgv: 'TEST CGV cohérence', penalites: 'TEST pénalités cohérence' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions cohérence', cgv: 'TEST CGV cohérence', penalites: 'TEST pénalités cohérence', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
       for (const [cle, role] of [['AD', 'ADMIN'], ['DIR', 'DIRECTEUR'], ['AT', 'ASSISTANTE_TECHNIQUE']]) {
         const s = suffixe();

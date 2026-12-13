@@ -1,5 +1,6 @@
 import type { ClientSite, Prisma } from '@prisma/client';
 import type { IdentiteFiscaleClientLue } from '../documents/identiteClient';
+import { CHAMPS_LIEU_EXECUTION, categorieALEmission, copiesLieuExecution } from './enTete';
 
 // Copies figées à l'émission d'une pièce (lot FE-2a-2 ; cadrage v3 du 12-12-2026, § 3.2 à 3.5 ; réponses Q1 A, Q2 A et Q4 A
 // de Nelson du 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 12-12-2026). Appelées par
@@ -63,16 +64,25 @@ export function copiesClient(identiteFiscale: IdentiteFiscaleClientLue, site: Si
   };
 }
 
-// Copies d'une facture à son émission : celles du client, puis, pour une pièce de type FACTURE (la seule que crée
+// Copies d'une facture à son émission : celles du client, l'en-tête (lot FE-2c-1, ./enTete.ts : catégorie d'opération
+// déduite des lignes ou choisie, lieu d'exécution), puis, pour une pièce de type FACTURE (la seule que crée
 // POST /api/factures ; un avoir naît émis), l'option pour les débits du jour (toute origine) et le bloc paiement. La société
 // est lue sous le verrou partagé que l'émission prend en tête de sa transaction (verrouillerSocietePartage,
 // documents/identite.ts), avant controlerEtFigerEcheance : identité, option et paiement viennent d'un même état.
+type FactureAEmettre = {
+  type: string; origine: string; interventionId: string | null; contratMaintenanceId: string | null; chantierId: string | null;
+  categorieOperation: string | null; lignes: { nature: string }[];
+};
 export async function copiesEmissionFacture(
   tx: Prisma.TransactionClient,
-  facture: { type: string },
-  identiteClient: { identiteFiscale: IdentiteFiscaleClientLue; siteFacturation: SiteCopie },
+  facture: FactureAEmettre,
+  identiteClient: { identiteFiscale: IdentiteFiscaleClientLue; siteFacturation: SiteCopie & { id: string } },
 ) {
-  const client = copiesClient(identiteClient.identiteFiscale, identiteClient.siteFacturation);
+  const client = {
+    ...copiesClient(identiteClient.identiteFiscale, identiteClient.siteFacturation),
+    categorieOperation: categorieALEmission(facture.lignes.map((ligne) => ligne.nature), facture.categorieOperation),
+    ...await copiesLieuExecution(tx, facture, identiteClient),
+  };
   if (facture.type !== 'FACTURE') return client;
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { optionDebits: true, moyenPaiementAttendu: true, iban: true, bic: true } });
   return {
@@ -90,7 +100,17 @@ export async function copiesEmissionFacture(
 // l'émetteur reste celle du jour (figerIdentiteEmetteur) : la note N-3 de l'avis (SIREN de l'émetteur resté celui de
 // l'origine) suppose une autre personne morale ou une correction de saisie, cas théorique sans donnée réelle (règle 4),
 // sans refus dans ce lot.
-export function copiesAvoir(origine: CopiesClient & { optionDebitsEmission: string | null }) {
+// En-tête de la facture (lot FE-2c-1, cadrage FE-2c, § 2.6) : l'avoir recopie aussi, tel quel, la période et la date de la
+// prestation (AVO-2), la catégorie d'opération, la référence du bon de commande et le lieu d'exécution (NC-3, précision de
+// l'avis du 12-12-2026) de sa facture d'origine ; l'avis du 13-12-2026 sur le cadrage (EC-1, EC-2) juge cette recopie
+// conforme, sources lues (exemple UC5b de l'annexe B de la norme XP Z12-012), sauf la catégorie de l'avoir partiel d'une
+// facture M, « à vérifier » (RF-5). Une origine émise avant le lot les porte nulles : l'avoir aussi (règle 4).
+export const CHAMPS_EN_TETE_AVOIR = ['periodeDebut', 'periodeFin', 'datePrestation', 'categorieOperation', 'referenceAchat', ...CHAMPS_LIEU_EXECUTION] as const;
+type EnTeteAvoir = { periodeDebut: Date | null; periodeFin: Date | null; datePrestation: Date | null; categorieOperation: string | null; referenceAchat: string | null }
+  & Record<typeof CHAMPS_LIEU_EXECUTION[number], string | null>;
+
+export function copiesAvoir(origine: CopiesClient & EnTeteAvoir & { optionDebitsEmission: string | null }) {
   const copies = Object.fromEntries(CHAMPS_COPIES_CLIENT.map((champ) => [champ, origine[champ] ?? null])) as CopiesClient;
-  return { ...copies, optionDebitsEmission: origine.optionDebitsEmission ?? null };
+  const enTete = Object.fromEntries(CHAMPS_EN_TETE_AVOIR.map((champ) => [champ, origine[champ] ?? null])) as EnTeteAvoir;
+  return { ...copies, ...enTete, optionDebitsEmission: origine.optionDebitsEmission ?? null };
 }

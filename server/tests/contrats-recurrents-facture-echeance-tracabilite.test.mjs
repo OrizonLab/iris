@@ -118,9 +118,13 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // § 8.2, troisième point, et T1 du contrôle de mode 1 : l'avoir total d'une facture d'échéance porte le contrat (l'avoir
-    // recopie `contratRecurrentId`), sans échéance facturée ; un avoir partiel de même. Écarte un avoir qui afficherait la
-    // période de la facture d'origine (« échéance du … au … » sous un avoir) et un avoir sans contrat.
-    test('avoir total et avoir partiel d’une facture d’échéance : `contratRecurrent` vaut { id, libelle } et `echeancesFacturees` [] (T1) ; rien d’écrit', async () => {
+    // recopie `contratRecurrentId`), sans échéance facturée ; un avoir partiel de même. Écarte un avoir sans contrat, et un
+    // avoir qui se présenterait comme l'échéance facturée (`echeanceDebut` ou `echeancesFacturees` non vides).
+    // Depuis FE-2c-1 (cadrage FE-2c v2, § 2.1 et § 2.6, AVO-2, Q12 A, point tranché ; § 8.4) : l'avoir recopie la période et la
+    // date de la prestation de sa facture d'origine, telles quelles ; l'attendu « ni période » de K-1b-3 est remplacé par la
+    // copie, sans échéance (`echeanceDebut` reste nul). Écarte un avoir sans période, et une période recalculée à la date de
+    // l'avoir.
+    test('avoir total et avoir partiel d’une facture d’échéance : `contratRecurrent` vaut { id, libelle } et `echeancesFacturees` [] (T1), période et date de la prestation recopiées de l’origine sans échéance (AVO-2, FE-2c-1) ; rien d’écrit', async () => {
       const { contrat, facture } = await brouillonAvril();
       await b.emise(facture.id);
       await b.ok(b.avoirTotal(facture.id));
@@ -130,7 +134,8 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([corpsTotal.facture.type, corpsTotal.facture.origine, corpsTotal.facture.contratRecurrentId], ['AVOIR', 'CONTRAT_RECURRENT', contrat.id]);
       assert.deepEqual(corpsTotal.facture.contratRecurrent, { id: contrat.id, libelle: contrat.libelle }, 'avoir total : contrat');
       assert.deepEqual(corpsTotal.facture.echeancesFacturees, [], 'avoir total : aucune échéance facturée');
-      assert.deepEqual([corpsTotal.facture.periodeDebut, corpsTotal.facture.periodeFin, corpsTotal.facture.echeanceDebut], [null, null, null], 'avoir total : ni période ni échéance');
+      assert.deepEqual([corpsTotal.facture.periodeDebut, corpsTotal.facture.periodeFin, corpsTotal.facture.datePrestation, corpsTotal.facture.echeanceDebut],
+        [instant('2025-04-01'), instant('2025-04-30'), instant('2025-04-30'), null], 'avoir total : période et date de la prestation de la facture d’origine (AVO-2), sans échéance');
 
       const mai = await b.facturer(contrat.id, '2025-05-01');
       await b.emise(mai.id);
@@ -138,6 +143,8 @@ if (!process.env.TEST_DATABASE_URL) {
       const corpsPartiel = await lue(partiel.id);
       assert.deepEqual(corpsPartiel.facture.contratRecurrent, { id: contrat.id, libelle: contrat.libelle }, 'avoir partiel : contrat');
       assert.deepEqual(corpsPartiel.facture.echeancesFacturees, [], 'avoir partiel : aucune échéance facturée');
+      assert.deepEqual([corpsPartiel.facture.periodeDebut, corpsPartiel.facture.periodeFin, corpsPartiel.facture.datePrestation, corpsPartiel.facture.echeanceDebut],
+        [instant('2025-05-01'), instant('2025-05-31'), instant('2025-05-31'), null], 'avoir partiel : période et date de la prestation de la facture d’origine (AVO-2), sans échéance');
       // La facture de mai, émise avec un avoir partiel, garde sa période de l'échéancier (l'échéance reste facturée, N7 de #822).
       assert.deepEqual((await lue(mai.id)).facture.echeancesFacturees, periodeEcheancier('2025-05-01', '2025-05-31'));
     });

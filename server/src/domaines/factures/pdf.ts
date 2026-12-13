@@ -4,6 +4,7 @@ import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { comparerReperes } from '../reglements/lectureFacture';
 import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
 import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee } from './lignesTva';
+import { lieuDesTravauxImprime } from './enTete';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -126,7 +127,9 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     for (const texte of situation) ligne(texte, { taille: 10 });
     pdf.moveDown();
   }
-  const mentionsEcheance = mentionsPeriode(facture);
+  // Période, date de la prestation (Q12 A, toute pièce depuis FE-2c-1) et, pour des travaux chez un particulier, lieu des
+  // travaux (QC2 A, NC-3 ; ./enTete.ts).
+  const mentionsEcheance = [...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture)];
   if (mentionsEcheance.length) {
     for (const texte of mentionsEcheance) ligne(texte, { taille: 10 });
     pdf.moveDown();

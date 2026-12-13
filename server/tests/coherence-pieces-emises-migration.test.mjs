@@ -206,7 +206,7 @@ if (!adminUrl) {
       // Identité de la société et mentions légales publiées : sans elles, l'annulation est refusée avant la base (409).
       const prealable = async (appel, statut) => { const res = await appel; assert.equal(res.status, statut, JSON.stringify(res.body)); return res.body; };
       await prealable(request(serveur.app).put('/api/company').set(auth).send({ raisonSociale: 'TEST Émetteur migration cohérence', siret: '24324324300024', adresse: '24 rue des Pièces', codePostal: '14000', ville: 'Caen', fuseauHoraire: 'Europe/Paris' }), 200);
-      const version = await prealable(request(serveur.app).post('/api/mentions-legales').set(auth).send({ mentions: 'TEST mentions migration cohérence', cgv: 'TEST CGV', penalites: 'TEST pénalités' }), 201);
+      const version = await prealable(request(serveur.app).post('/api/mentions-legales').set(auth).send({ mentions: 'TEST mentions migration cohérence', cgv: 'TEST CGV', penalites: 'TEST pénalités', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await prealable(request(serveur.app).post(`/api/mentions-legales/${version.version}/publier`).set(auth).send({}), 200);
       const jour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date()).replaceAll('/', '-');
       const reglement = (factureId, montant) => request(serveur.app).post('/api/reglements').set(auth).send({ clientId: ids.client, dateReglement: jour, montant, moyen: 'VIREMENT', affectations: [{ factureId, montant }] });

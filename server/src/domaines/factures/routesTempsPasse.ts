@@ -10,6 +10,7 @@ import { getCompanySettings } from '../administration/metier';
 import { dureeTempsPasse } from '../devis/tempsPasse';
 import { factureInclude, formatMontantFacture } from './metier';
 import { type FactureTempsPassePreparee, RefusFactureTempsPasse, lireDatesFacture, preparerFactureTempsPasse } from './tempsPasse';
+import { datesPreremplies } from './enTete';
 
 const heuresFr = (heures: number) => heures.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 const duree = (minutes: number) => Number.isInteger(minutes) ? dureeTempsPasse(minutes) : `${heuresFr(minutes / 60)} h`;
@@ -57,9 +58,11 @@ export function enregistrerRoutesFactureTempsPasse(app: Express): void {
         if (calcul.totalHt !== totalHtAttendu) {
           throw new RefusFactureTempsPasse(409, `La facture au temps passé a changé depuis l’aperçu (total HT ${formatMontantFacture(calcul.totalHt)} au lieu de ${formatMontantFacture(totalHtAttendu)}) : relisez l’aperçu avant de la créer.`);
         }
+        // FE-2c-1 : date de la prestation préremplie (dernier jour des heures saisies sur l'intervention et ses suites, ../enTete.ts).
+        const dates = await datesPreremplies(tx, { origine: 'INTERVENTION', interventionId: calcul.intervention.id, chantierId: null }, societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
         const creee = await tx.facture.create({ data: {
           clientId: calcul.intervention.clientId, clientRaisonSociale: calcul.intervention.clientRaisonSociale, origine: 'INTERVENTION', interventionId: calcul.intervention.id,
-          tempsPasse: true, dateEmission, dateEcheance, totalHt: calcul.totalHt, totalTva: calcul.totalTva, totalTtc: calcul.totalTtc, createdById: req.user!.id, creeParType: req.user!.role,
+          tempsPasse: true, dateEmission, dateEcheance, ...dates, totalHt: calcul.totalHt, totalTva: calcul.totalTva, totalTtc: calcul.totalTtc, createdById: req.user!.id, creeParType: req.user!.role,
           lignes: { create: calcul.lignes.map(({ tempsPasse: _tempsPasse, ...ligne }) => ligne) }, ventilationTva: { create: calcul.ventilationTva },
         }, include: factureInclude });
         await tx.journalFacture.create({ data: { factureId: creee.id, acteurId: req.user!.id, action: 'CREATION_BROUILLON', detail: detailJournal(calcul) } });

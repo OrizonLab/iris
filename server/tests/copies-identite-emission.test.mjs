@@ -56,8 +56,14 @@ const COLONNES_IDENTITE = ['siren', 'codePays', 'adresseReceptionStatuts'];
 // Colonnes qu'une migration postérieure au lot ajoute à une table existante, nullables et sans valeur par défaut : les sept
 // colonnes de ligne de FE-2b-1 (20261213120000_lignes_unite_cas_tva_zero, cadrage FE-2b v3, § 4.1 et § 4.5 : « sans
 // remplissage » ; consigne de Claude Code du 13-12-2026). Écartées de l'empreinte d'après la migration comme celles du lot, et
-// comptées si elles sont remplies : une reprise de ces colonnes sur une ligne d'avant reste un changement.
-const COLONNES_POSTERIEURES = { FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'] };
+// comptées si elles sont remplies : une reprise de ces colonnes sur une ligne d'avant reste un changement. De même, les huit
+// colonnes d'en-tête de FE-2c-1 (20261213150000_en_tete_facture, cadrage FE-2c v2, § 2.6 : « Une origine émise avant le lot les
+// porte nulles », règle 4 ; ajoutées sans valeur par défaut ni reprise).
+const COLONNES_POSTERIEURES = {
+  FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'],
+  Facture: ['categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal',
+    'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte'],
+};
 const COPIES_NULLES = Object.fromEntries(COPIES.map((c) => [c, null]));
 const PAIEMENT_NUL = { paiementMoyenAttendu: null, paiementIban: null, paiementBic: null };
 
@@ -404,7 +410,7 @@ if (!TEST_DATABASE_URL) {
         deployer(join(dossierPrisma, 'schema.prisma'), cible.toString());
         etatApresMigration = {
           empreinte: await empreintePg(db, true),
-          nouvellesNonNulles: (await db.query(`SELECT count(*)::int AS n FROM "Facture" WHERE ${COLONNES_FACTURE.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n
+          nouvellesNonNulles: (await db.query(`SELECT count(*)::int AS n FROM "Facture" WHERE ${[...COLONNES_FACTURE, ...COLONNES_POSTERIEURES.Facture].map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n
             + (await db.query(`SELECT count(*)::int AS n FROM "IdentiteEmetteur" WHERE ${COLONNES_IDENTITE.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n
             + (await db.query(`SELECT count(*)::int AS n FROM "FactureLigne" WHERE ${COLONNES_POSTERIEURES.FactureLigne.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n,
         };
@@ -455,7 +461,7 @@ if (!TEST_DATABASE_URL) {
       }
       await ok(appeler('put', '/api/comptabilite/tva/20', { compteId: tva20.id, motif }));
       await ok(appeler('put', '/api/comptabilite/tva/10', { compteId: tva10.id, motif }));
-      const version = await ok(appeler('post', '/api/mentions-legales', { mentions: 'TEST mentions FE-2a-2', cgv: 'TEST CGV FE-2a-2', penalites: 'TEST pénalités FE-2a-2' }), 201);
+      const version = await ok(appeler('post', '/api/mentions-legales', { mentions: 'TEST mentions FE-2a-2', cgv: 'TEST CGV FE-2a-2', penalites: 'TEST pénalités FE-2a-2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/api/mentions-legales/${version.version}/publier`));
     });
 

@@ -189,6 +189,10 @@ AD | GET /api/factures/:id/journal | JournalFacture EMISSION par AD ← AD POST 
 AD | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture EMISSION par DIR ← DIR POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture EMISSION par SA ← SA POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AD ← AD PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AT ← AT PATCH /api/factures/:id/brouillon sur facture-at-brouillon | défaut, corps datePrestation | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par DIR ← DIR PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par SA ← SA PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par AD ← AD PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par DIR ← DIR PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par SA ← SA PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 visible
@@ -349,10 +353,13 @@ AD | GET /api/journal-administration | JournalAdministration INTERVENANT RATTACH
 AD | GET /api/journal-administration | JournalAdministration MODULES MODIFICATION par SA ← SA PUT /api/modules sur — | défaut, corps modeEnvoi=MESSAGERIE | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+AD | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/cas-tva-zero/:id sur cas-tva-zero-actif | défaut, corps libellé et version | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/correspondances-unites/:id sur correspondance-unite | défaut, corps code changé | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/parametres sur — | défaut, corps anticipationVisitesJours=trente | 200 visible
@@ -370,6 +377,9 @@ AD | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICA
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps bornes de l’engagement resserrées | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps margeCommercialeActive=non | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps mention de régularisation changée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par AD ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par DIR ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par SA ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par AD ← AD DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par DIR ← DIR DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par SA ← SA DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
@@ -439,10 +449,13 @@ AD | GET /api/journal-administration/export.csv | JournalAdministration INTERVEN
 AD | GET /api/journal-administration/export.csv | JournalAdministration MODULES MODIFICATION par SA ← SA PUT /api/modules sur — | défaut, corps modeEnvoi=MESSAGERIE | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/cas-tva-zero/:id sur cas-tva-zero-actif | défaut, corps libellé et version | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/correspondances-unites/:id sur correspondance-unite | défaut, corps code changé | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/parametres sur — | défaut, corps anticipationVisitesJours=trente | 200 visible
@@ -460,6 +473,9 @@ AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETR
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps bornes de l’engagement resserrées | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps margeCommercialeActive=non | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps mention de régularisation changée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES PUBLICATION par AD ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES PUBLICATION par DIR ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES PUBLICATION par SA ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES SUPPRESSION par AD ← AD DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES SUPPRESSION par DIR ← DIR DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES SUPPRESSION par SA ← SA DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
@@ -484,9 +500,9 @@ AD | GET /api/journal-administration/export.csv | cible=compte-superadmin | quat
 AD | GET /api/journal-administration/export.csv | préalable JournalAdministration COMPTE RATTACHEMENT par AD ← SA PATCH /api/users/:id/role sur compte-commercial | rattaché à RESP par AD, puis corps role=SUPERADMIN | 200 visible
 AD | GET /api/journal-administration/export.csv | type=CLE_INTEGRATION | quatre écritures sans remise entre elles | 200 ; nouvelles : aucune ; anciennes : aucune ; mêmes entrées que la liste
 AD | GET /api/journal-administration/export.csv | type=COMPTE | quatre écritures sans remise entre elles | 200 ; nouvelles : JournalAdministration COMPTE ACCES_FINANCE par SA + JournalAdministration COMPTE DESACTIVATION par AD ; anciennes : présentes ; mêmes entrées que la liste
-AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 200 visible
-AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 200 visible
-AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 200 visible
+AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
+AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
+AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
@@ -508,6 +524,7 @@ AD | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps
 AD | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT MODIFICATION par AD
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT ANNULATION par AD
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT CLOTURE par AD
+AD | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON par AD
 AD | PATCH /api/factures/:id/brouillon | facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_ECHEANCE par AD
 AD | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_LIGNE par AD
 AD | PATCH /api/heures/:id | heure-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CORRECTION par AD ; montant écrit relu en base ; montant journalisé identique
@@ -559,8 +576,8 @@ AD | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut
 AD | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par AD
 AD | POST /api/interventions/:id/suites | intervention-chantier-ct | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par AD + JournalSaisieChantier INTERVENTION SUITE_CREEE par AD
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par AD
-AD | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalités | 201 écrit (MentionsLegalesVersion) ; entrées : MentionsLegalesVersion VERSION CREATION, sans auteur
-AD | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (MentionsLegalesVersion) ; entrées : MentionsLegalesVersion VERSION PUBLICATION, sans auteur + MentionsLegalesVersion VERSION RETRAIT, sans auteur
+AD | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion) ; entrées : JournalAdministration PARAMETRES CREATION par AD + MentionsLegalesVersion VERSION CREATION, sans auteur
+AD | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion) ; entrées : JournalAdministration PARAMETRES PUBLICATION par AD + MentionsLegalesVersion VERSION PUBLICATION, sans auteur + MentionsLegalesVersion VERSION RETRAIT, sans auteur
 AD | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministration,PlanningPublicShare) ; entrées : JournalAdministration PARTAGE_PLANNING NOUVEAU_LIEN par AD
 AD | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par AD
 AD | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par AD
@@ -612,6 +629,7 @@ AT | GET /api/contrats-recurrents/:id/journal-saisies | JournalSaisieChantier CO
 AT | GET /api/contrats-recurrents/:id/journal-saisies | JournalSaisieChantier CONTRAT_RECURRENT MODIFICATION par AT ← AT PATCH /api/contrats-recurrents/:id sur contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 visible
 AT | GET /api/contrats-recurrents/:id/journal-saisies | JournalSaisieChantier CONTRAT_RECURRENT RATTACHEMENT_MAINTENANCE par AT ← AT POST /api/contrats-recurrents/:id/rattachement sur contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 visible
 AT | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 200 visible
+AT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AT ← AT PATCH /api/factures/:id/brouillon sur facture-at-brouillon | défaut, corps datePrestation | 200 visible
 AT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_LIGNE par AT ← AT PATCH /api/factures/:id/lignes/:ligneId sur ligne-facture-at-brouillon | défaut, corps unite | 200 visible
 AT | GET /api/interventions/:id/envois | EnvoiDocument INTERVENTION MESSAGERIE par AT ← AT POST /api/interventions/:id/envois sur intervention-terminee-signee | défaut, corps destinataire, messagerie | 200 visible
 AT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier COUT_INTERVENTION_ACHAT ARCHIVAGE par AT ← AT POST /api/interventions/:id/couts/:type/:coutId/:action sur materiel-intervention-affectee | défaut, corps motif | 200 visible
@@ -641,6 +659,7 @@ AT | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps
 AT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT MODIFICATION par AT
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT ANNULATION par AT
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT CLOTURE par AT
+AT | PATCH /api/factures/:id/brouillon | facture-at-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON par AT
 AT | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-at-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_LIGNE par AT
 AT | PATCH /api/heures/:id | heure-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CORRECTION par AT ; montant écrit relu en base ; montant journalisé identique
 AT | PATCH /api/heures/:id | heure-chantier-ct | défaut, corps commentaire, heures et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CORRECTION par AT ; montant écrit relu en base ; montant journalisé identique
@@ -972,6 +991,10 @@ CT | GET /api/factures/:id/journal | JournalFacture EMISSION par AD ← AD POST 
 CT | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture EMISSION par DIR ← DIR POST /api/factures/:id/emettre sur facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture EMISSION par SA ← SA POST /api/factures/:id/emettre sur facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AD ← AD PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AT ← AT PATCH /api/factures/:id/brouillon sur facture-at-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par DIR ← DIR PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par SA ← SA PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par AD ← AD PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par DIR ← DIR PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par SA ← SA PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1036,10 +1059,13 @@ CT | GET /api/journal-administration | JournalAdministration INTERVENANT RATTACH
 CT | GET /api/journal-administration | JournalAdministration MODULES MODIFICATION par SA ← SA PUT /api/modules sur — | défaut, corps modeEnvoi=MESSAGERIE | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/correspondances-unites sur — | défaut, corps unité et code | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/correspondances-unites sur — | défaut, corps unité et code | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/correspondances-unites sur — | défaut, corps unité et code | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/cas-tva-zero/:id sur cas-tva-zero-actif | défaut, corps libellé et version | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/correspondances-unites/:id sur correspondance-unite | défaut, corps code changé | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/parametres sur — | défaut, corps anticipationVisitesJours=trente | 403 « Accès réservé aux administrateurs »
@@ -1057,6 +1083,9 @@ CT | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICA
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps bornes de l’engagement resserrées | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps margeCommercialeActive=non | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps mention de régularisation changée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par AD ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par DIR ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par SA ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par AD ← AD DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par DIR ← DIR DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par SA ← SA DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 403 « Accès réservé aux administrateurs »
@@ -1076,9 +1105,9 @@ CT | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUME
 CT | GET /api/journal-administration | JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA ← SA DELETE /api/company/logo sur — | défaut, logo posé | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration SOCIETE MODIFICATION par SA ← SA PUT /api/company sur — | défaut, corps identité, téléphone changé | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | préalable JournalAdministration COMPTE RATTACHEMENT par AD ← SA PATCH /api/users/:id/role sur compte-commercial | rattaché à RESP par AD, puis corps role=SUPERADMIN | 403 « Accès réservé aux administrateurs »
-CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 403 « Accès réservé aux administrateurs »
-CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 403 « Accès réservé aux administrateurs »
-CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 403 « Accès réservé aux administrateurs »
+CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 403 « Accès réservé aux administrateurs »
+CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 403 « Accès réservé aux administrateurs »
+CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 403 « Accès réservé aux administrateurs »
 CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 403 « Accès réservé aux administrateurs »
@@ -1132,6 +1161,7 @@ DIR | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corp
 DIR | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT MODIFICATION par DIR
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT ANNULATION par DIR
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT CLOTURE par DIR
+DIR | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON par DIR
 DIR | PATCH /api/factures/:id/brouillon | facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_ECHEANCE par DIR
 DIR | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_LIGNE par DIR
 DIR | PATCH /api/heures/:id | heure-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CORRECTION par DIR ; montant écrit relu en base ; montant journalisé identique
@@ -1183,8 +1213,8 @@ DIR | POST /api/interventions/:id/rapports | intervention-affectee-tech | défau
 DIR | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par DIR
 DIR | POST /api/interventions/:id/suites | intervention-chantier-ct | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par DIR + JournalSaisieChantier INTERVENTION SUITE_CREEE par DIR
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par DIR
-DIR | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalités | 201 écrit (MentionsLegalesVersion) ; entrées : MentionsLegalesVersion VERSION CREATION, sans auteur
-DIR | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (MentionsLegalesVersion) ; entrées : MentionsLegalesVersion VERSION PUBLICATION, sans auteur + MentionsLegalesVersion VERSION RETRAIT, sans auteur
+DIR | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion) ; entrées : JournalAdministration PARAMETRES CREATION par DIR + MentionsLegalesVersion VERSION CREATION, sans auteur
+DIR | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion) ; entrées : JournalAdministration PARAMETRES PUBLICATION par DIR + MentionsLegalesVersion VERSION PUBLICATION, sans auteur + MentionsLegalesVersion VERSION RETRAIT, sans auteur
 DIR | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministration,PlanningPublicShare) ; entrées : JournalAdministration PARTAGE_PLANNING NOUVEAU_LIEN par DIR
 DIR | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par DIR
 DIR | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par DIR
@@ -1401,6 +1431,10 @@ SA | GET /api/factures/:id/journal | JournalFacture EMISSION par AD ← AD POST 
 SA | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture EMISSION par DIR ← DIR POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture EMISSION par SA ← SA POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AD ← AD PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AT ← AT PATCH /api/factures/:id/brouillon sur facture-at-brouillon | défaut, corps datePrestation | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par DIR ← DIR PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par SA ← SA PATCH /api/factures/:id/brouillon sur facture-brouillon | défaut, corps datePrestation | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par AD ← AD PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par DIR ← DIR PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_ECHEANCE par SA ← SA PATCH /api/factures/:id/brouillon sur facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 visible
@@ -1561,10 +1595,13 @@ SA | GET /api/journal-administration | JournalAdministration INTERVENANT RATTACH
 SA | GET /api/journal-administration | JournalAdministration MODULES MODIFICATION par SA ← SA PUT /api/modules sur — | défaut, corps modeEnvoi=MESSAGERIE | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+SA | GET /api/journal-administration | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/cas-tva-zero/:id sur cas-tva-zero-actif | défaut, corps libellé et version | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/correspondances-unites/:id sur correspondance-unite | défaut, corps code changé | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/parametres sur — | défaut, corps anticipationVisitesJours=trente | 200 visible
@@ -1582,6 +1619,9 @@ SA | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICA
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps bornes de l’engagement resserrées | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps margeCommercialeActive=non | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps mention de régularisation changée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par AD ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par DIR ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration PARAMETRES PUBLICATION par SA ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par AD ← AD DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par DIR ← DIR DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PARAMETRES SUPPRESSION par SA ← SA DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
@@ -1651,10 +1691,13 @@ SA | GET /api/journal-administration/export.csv | JournalAdministration INTERVEN
 SA | GET /api/journal-administration/export.csv | JournalAdministration MODULES MODIFICATION par SA ← SA PUT /api/modules sur — | défaut, corps modeEnvoi=MESSAGERIE | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par AD ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par DIR ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/cas-tva-zero sur — | défaut, corps cas d’exonération complet | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/correspondances-unites sur — | défaut, corps unité et code | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES CREATION par SA ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/cas-tva-zero/:id sur cas-tva-zero-actif | défaut, corps libellé et version | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/correspondances-unites/:id sur correspondance-unite | défaut, corps code changé | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par AD ← AD PUT /api/parametres sur — | défaut, corps anticipationVisitesJours=trente | 200 visible
@@ -1672,6 +1715,9 @@ SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETR
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps bornes de l’engagement resserrées | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps margeCommercialeActive=non | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES MODIFICATION par SA ← SA PUT /api/parametres sur — | défaut, corps mention de régularisation changée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES PUBLICATION par AD ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES PUBLICATION par DIR ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES PUBLICATION par SA ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES SUPPRESSION par AD ← AD DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES SUPPRESSION par DIR ← DIR DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PARAMETRES SUPPRESSION par SA ← SA DELETE /api/correspondances-unites/:id sur correspondance-unite | défaut | 200 visible
@@ -1696,9 +1742,9 @@ SA | GET /api/journal-administration/export.csv | cible=compte-superadmin | quat
 SA | GET /api/journal-administration/export.csv | préalable JournalAdministration COMPTE RATTACHEMENT par AD ← SA PATCH /api/users/:id/role sur compte-commercial | rattaché à RESP par AD, puis corps role=SUPERADMIN | 200 visible
 SA | GET /api/journal-administration/export.csv | type=CLE_INTEGRATION | quatre écritures sans remise entre elles | 200 ; nouvelles : JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA ; anciennes : présentes ; mêmes entrées que la liste
 SA | GET /api/journal-administration/export.csv | type=COMPTE | quatre écritures sans remise entre elles | 200 ; nouvelles : JournalAdministration COMPTE ACCES_FINANCE par SA + JournalAdministration COMPTE DESACTIVATION par AD + JournalAdministration COMPTE PERMISSIONS par SA, concerne un SA ; anciennes : présentes ; mêmes entrées que la liste
-SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 200 visible
-SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 200 visible
-SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV et pénalités | 200 visible
+SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← AD POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
+SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← DIR POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
+SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION CREATION, sans auteur ← SA POST /api/mentions-legales sur — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 200 visible
 SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← AD POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← DIR POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION PUBLICATION, sans auteur ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
@@ -1720,6 +1766,7 @@ SA | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps
 SA | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT MODIFICATION par SA
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT ANNULATION par SA
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT_RECURRENT CLOTURE par SA
+SA | PATCH /api/factures/:id/brouillon | facture-brouillon | défaut, corps datePrestation | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON par SA
 SA | PATCH /api/factures/:id/brouillon | facture-echeance-brouillon | défaut, corps date de la prestation au quinze du mois | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_ECHEANCE par SA
 SA | PATCH /api/factures/:id/lignes/:ligneId | ligne-facture-brouillon | défaut, corps unite | 200 écrit (FactureLigne,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_LIGNE par SA
 SA | PATCH /api/heures/:id | heure-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CORRECTION par SA ; montant écrit relu en base ; montant journalisé identique
@@ -1779,8 +1826,8 @@ SA | POST /api/interventions/:id/rapports | intervention-affectee-tech | défaut
 SA | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par SA
 SA | POST /api/interventions/:id/suites | intervention-chantier-ct | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par SA + JournalSaisieChantier INTERVENTION SUITE_CREEE par SA
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut, corps signataire, confirmation et tracé | 201 écrit (InterventionSignature,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par SA
-SA | POST /api/mentions-legales | — | défaut, corps mentions, CGV et pénalités | 201 écrit (MentionsLegalesVersion) ; entrées : MentionsLegalesVersion VERSION CREATION, sans auteur
-SA | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (MentionsLegalesVersion) ; entrées : MentionsLegalesVersion VERSION PUBLICATION, sans auteur + MentionsLegalesVersion VERSION RETRAIT, sans auteur
+SA | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion) ; entrées : JournalAdministration PARAMETRES CREATION par SA + MentionsLegalesVersion VERSION CREATION, sans auteur
+SA | POST /api/mentions-legales/:version/publier | version-brouillon | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion) ; entrées : JournalAdministration PARAMETRES PUBLICATION par SA + MentionsLegalesVersion VERSION PUBLICATION, sans auteur + MentionsLegalesVersion VERSION RETRAIT, sans auteur
 SA | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministration,PlanningPublicShare) ; entrées : JournalAdministration PARTAGE_PLANNING NOUVEAU_LIEN par SA
 SA | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA
 SA | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA

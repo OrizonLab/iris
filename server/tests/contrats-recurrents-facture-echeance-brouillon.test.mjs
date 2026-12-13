@@ -135,13 +135,14 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Critère 5 (suite) et v3, § 3.2.3 : après l'émission, la période, la date de la prestation et les copies de l'émission ne se
     // modifient plus : 409 à l'API, refus en base (déclencheur `interdire_modification_origine_facture_emise`, colonnes ajoutées).
-    // Sur un brouillon déjà, `echeanceDebut` et `contratRecurrentId` sont figés en base. Une facture d'une autre origine répond 409.
-    // Écarte : une colonne nouvelle oubliée dans le déclencheur ; `echeanceDebut` modifiable sur un brouillon ; la route ouverte à
-    // toute origine.
+    // Sur un brouillon déjà, `echeanceDebut` et `contratRecurrentId` sont figés en base. Depuis FE-2c-1 (cadrage FE-2c, § 2.1 ;
+    // Q12 A), la route s'ouvre à toute origine : le brouillon d'une facture hors affaire y reçoit sa date de la prestation, sous
+    // l'action MODIFICATION_BROUILLON (et non celle de l'échéance). Écarte : une colonne nouvelle oubliée dans le déclencheur ;
+    // `echeanceDebut` modifiable sur un brouillon ; l'action de l'échéance écrite au journal d'une autre origine.
     // Les essais SQL laissent différées les contraintes de cohérence (`immediat: false`) et ne portent que des valeurs admises par
     // les CHECK et les clés étrangères (un autre contrat existant, une période qui contient encore la date de la prestation) :
     // le seul refus possible est celui du déclencheur de figement, et non un refus voisin qui masquerait son absence.
-    test('après l’émission : modification refusée 409 à l’API et en SQL direct (période, date de la prestation, copies) ; sur un brouillon, échéance et contrat figés en base ; autre origine 409', async () => {
+    test('après l’émission : modification refusée 409 à l’API et en SQL direct (période, date de la prestation, copies) ; sur un brouillon, échéance et contrat figés en base ; autre origine modifiable depuis FE-2c-1', async () => {
       const { facture } = await brouillonTrimestre();
       const { contrat: autreContrat } = await brouillonTrimestre();
       const essai = (colonne, valeur) => b.essaiSql([[`UPDATE "Facture" SET "${colonne}" = $1 WHERE "id" = $2`, [valeur, facture.id]]], { immediat: false });
@@ -155,8 +156,9 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.ok(await essai(colonne, valeur), `facture émise : « ${colonne} » modifié en SQL direct`);
       }
       const horsAffaire = await b.factureHorsAffaire();
-      const autre = await b.refuse(() => b.modifierBrouillon(horsAffaire.id, { datePrestation: '15-06-2025' }), 409, undefined, 'brouillon d’une autre origine');
-      assert.ok(autre.body.error);
+      await b.ok(b.modifierBrouillon(horsAffaire.id, { datePrestation: '15-06-2025' }));
+      assert.equal((await b.facture(horsAffaire.id)).datePrestation, '2025-06-15', 'brouillon d’une autre origine');
+      assert.deepEqual((await b.journalEnBase(horsAffaire.id)).map((e) => e.action), ['CREATION_BROUILLON', 'MODIFICATION_BROUILLON']);
     });
 
     // v3, § 3.2.9 : « Correction de la date d'un brouillon dépassé par la chronologie, puis émission » (K-1b Q6 e, option A). Un
