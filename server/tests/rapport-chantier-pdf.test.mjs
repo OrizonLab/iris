@@ -363,7 +363,7 @@ if (!TEST_DATABASE_URL) {
         await reussi(appeler('put', `/comptabilite/regles/${cle}`, { ...donnees, motif }));
       }
       await reussi(appeler('put', '/comptabilite/tva/20', { compteId: tva.id, motif }));
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions du rapport', cgv: 'TEST CGV du rapport', penalites: 'TEST pénalités du rapport' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions du rapport', cgv: 'TEST CGV du rapport', penalites: 'TEST pénalités du rapport', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await reussi(appeler('post', `/mentions-legales/${version.version}/publier`));
     };
 

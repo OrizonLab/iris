@@ -46,9 +46,10 @@ async function preparerFacturation(request: APIRequestContext, token: string) {
     const response = await request.put(`${api}/comptabilite/tva/${taux}`, { headers: auth, data: { compteId: tva.id, motif: existante ? 'Réinitialisation de la fixture E2E' : 'Création de la fixture E2E', ...(existante ? { expectedCompteId: existante.compteId, expectedUpdatedAt: existante.updatedAt } : {}) } });
     expect(response.ok(), `TVA ${taux} : ${response.status()}`).toBeTruthy();
   }
+  // Lot FE-2c-1 (Q10 A) : toute version nouvelle porte les cinq textes, dont l'escompte et l'indemnité forfaitaire.
   const versions = await (await request.get(`${api}/mentions-legales`, { headers: auth })).json();
   if (!versions.some((version: { actif: boolean; publieeLe: string | null }) => version.actif && version.publieeLe)) {
-    const created = await request.post(`${api}/mentions-legales`, { headers: auth, data: { mentions: 'IRIS E2E — 1 rue des Tests, 14000 Caen', cgv: 'CGV de parcours', penalites: 'Pénalités de parcours' } });
+    const created = await request.post(`${api}/mentions-legales`, { headers: auth, data: { mentions: 'IRIS E2E — 1 rue des Tests, 14000 Caen', cgv: 'CGV de parcours', penalites: 'Pénalités de parcours', escompte: 'Escompte de parcours', indemniteForfaitaire: 'Indemnité forfaitaire de parcours' } });
     expect(created.ok(), await created.text()).toBeTruthy();
     const { version } = await created.json();
     expect((await request.post(`${api}/mentions-legales/${version}/publier`, { headers: auth })).ok()).toBeTruthy();

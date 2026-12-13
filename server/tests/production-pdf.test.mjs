@@ -288,7 +288,7 @@ if (!TEST_DATABASE_URL) {
       }
       const res = await appeler('put', '/comptabilite/tva/20', { compteId: tva.id, motif });
       assert.ok(res.status >= 200 && res.status < 300, JSON.stringify(res.body));
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1a v1', cgv: 'TEST CGV 6b1a v1', penalites: 'TEST pénalités 6b1a v1' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1a v1', cgv: 'TEST CGV 6b1a v1', penalites: 'TEST pénalités 6b1a v1', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
     };
 
@@ -675,7 +675,7 @@ if (!TEST_DATABASE_URL) {
       // Figée : société, client, adresse de facturation et mentions changés ; même PDF. Puis avoir partiel émis : même
       // texte, plus le seul bloc « Règlements et avoirs » (lot « Détail des avoirs comme règlements »).
       const avantChangements = normaliser(emise.octets);
-      const nouvellesMentions = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1a v2', cgv: 'TEST CGV 6b1a v2', penalites: 'TEST pénalités 6b1a v2' }), 201);
+      const nouvellesMentions = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions 6b1a v2', cgv: 'TEST CGV 6b1a v2', penalites: 'TEST pénalités 6b1a v2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${nouvellesMentions.version}/publier`));
       await ok(appeler('put', `/clients/${f.client.id}`, { raisonSociale: 'TEST Client renommé après émission 6b1a' }));
       await prisma.clientSite.update({ where: { id: f.client.siteFacturation.id }, data: { adresse: '99 avenue du Déménagement', codePostal: '13001', ville: 'Marseille' } });

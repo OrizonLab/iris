@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../db';
-import { FUSEAU_HORAIRE_PAR_DEFAUT, jourCivilEntreprise, aujourdHuiEntreprise, dateSeuleEnJourCivil } from '../../commun/dates';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateSeuleEnJourCivil, jourCivilDeDebut } from '../../commun/dates';
 import { decimalToNumber, sommeExacte, differenceExacte, coutLigneHeures, regleDeTroisExacte } from '../../commun/montants';
 import type { Parametres } from '../parametres/metier';
 import { getCompanySettings } from '../administration/metier';
@@ -46,13 +46,8 @@ export async function contexteSuivi(avecEstimation: boolean): Promise<ContexteSu
   return contexte;
 }
 
-// Le début d'un chantier converti avant #130 est un instant (lu dans le fuseau de l'entreprise) ;
-// depuis, la conversion pose une date-seule, comme une date corrigée à la main : stockée à minuit
-// UTC et lue telle quelle.
-export function jourCivilDeDebut(dateDebut: Date | string, fuseauHoraire: string): string {
-  const iso = new Date(dateDebut).toISOString();
-  return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : jourCivilEntreprise(new Date(dateDebut), fuseauHoraire);
-}
+// Lecture d'un début (ou d'une fin) de chantier : commun/dates.ts, réexportée ici pour ses lecteurs.
+export { jourCivilDeDebut };
 
 function joursEntre(debut: string, fin: string): number {
   return Math.round((Date.parse(`${fin}T00:00:00Z`) - Date.parse(`${debut}T00:00:00Z`)) / 86_400_000);

@@ -35,6 +35,8 @@ import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
+import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
+import { datesPreremplies } from './enTete';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
 import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 
@@ -297,7 +299,9 @@ export function enregistrerRoutesFactures(app: Express): void {
             : `L’intervention ${tempsPasse.reference} est au temps passé : sa facture, et celle de ses suites, reprend les heures saisies. Créez-la par « Facture au temps passé ».`);
         }
         await exigerCasChoisissables(tx, casDistincts(lignes)); // cas lus FOR SHARE, actifs, avant l'écriture du brouillon
-        const creee = await tx.facture.create({ data: { clientId, clientRaisonSociale: client.raisonSociale, origine, chantierId, interventionId, contratMaintenanceId, motifHorsAffaire, dateEmission, dateEcheance, totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, lignes: { create: lignes }, ventilationTva: { create: ventilationTva } }, include: factureInclude });
+        // FE-2c-1 : période et date de la prestation préremplies depuis l'intervention ou le chantier (./enTete.ts).
+        const dates = await datesPreremplies(tx, { origine, interventionId, chantierId }, fuseauHoraire);
+        const creee = await tx.facture.create({ data: { clientId, clientRaisonSociale: client.raisonSociale, origine, chantierId, interventionId, contratMaintenanceId, motifHorsAffaire, dateEmission, dateEcheance, ...dates, totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, lignes: { create: lignes }, ventilationTva: { create: ventilationTva } }, include: factureInclude });
         await tx.journalFacture.create({ data: { factureId: creee.id, acteurId: req.user!.id, action: 'CREATION_BROUILLON', detail: `Origine ${origine}` } });
         return creee;
       });
@@ -376,38 +380,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
     } catch { res.status(500).json({ error: 'Export comptable impossible.' }); }
   });
 
-  app.post('/api/mentions-legales/:version/publier', requireAuth, requireAdmin, async (req, res) => {
-    try {
-      const version = Number(req.params.version);
-      if (!Number.isInteger(version) || version < 1) return res.status(400).json({ error: 'Version légale invalide.' });
-      const publiee = await transactionVerifiee(async (tx) => {
-        const cible = await tx.mentionsLegalesVersion.findUnique({ where: { version } });
-        if (!cible) return null;
-        await tx.mentionsLegalesVersion.updateMany({ where: { actif: true }, data: { actif: false } });
-        return tx.mentionsLegalesVersion.update({ where: { version }, data: { actif: true, ...(cible.publieeLe === null ? { publieeLe: new Date() } : {}) } });
-      });
-      if (!publiee) return res.status(404).json({ error: 'Version légale introuvable.' });
-      res.json(publiee);
-    } catch { res.status(500).json({ error: 'Publication de la version légale impossible.' }); }
-  });
-
-  app.post('/api/mentions-legales', requireAuth, requireAdmin, async (req, res) => {
-    try {
-      const mentions = String(req.body?.mentions || '').trim(), cgv = String(req.body?.cgv || '').trim(), penalites = String(req.body?.penalites || '').trim();
-      const escompte = String(req.body?.escompte || '').trim() || null;
-      if (!mentions || !cgv || !penalites) return res.status(400).json({ error: 'Les mentions, CGV et pénalités sont obligatoires.' });
-      const derniere = await prisma.mentionsLegalesVersion.aggregate({ _max: { version: true } });
-      const version = await prisma.mentionsLegalesVersion.create({ data: { version: (derniere._max.version || 0) + 1, mentions, cgv, penalites, escompte } });
-      res.status(201).json(version);
-    } catch { res.status(500).json({ error: 'Création de la version légale impossible.' }); }
-  });
-
-  app.get('/api/mentions-legales', requireAuth, requireAdmin, async (_req, res) => {
-    try {
-      const versions = await prisma.mentionsLegalesVersion.findMany({ orderBy: { version: 'desc' } });
-      res.json(versions);
-    } catch { res.status(500).json({ error: 'Lecture des mentions légales impossible.' }); }
-  });
+  // Mentions légales et CGV (lot FE-2c-1 : indemnité forfaitaire, journal ; ./routesMentionsLegales.ts).
+  enregistrerRoutesMentionsLegales(app);
 
   // Émission : par l'administration, ou par l'assistante technique pour les brouillons créés par une
   // assistante technique (réponse 6 du 06-11-2026) ; un brouillon de l'administration lui répond 404. Le brouillon est

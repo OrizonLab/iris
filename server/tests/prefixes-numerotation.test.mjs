@@ -336,7 +336,7 @@ if (!TEST_DATABASE_URL) {
         await ok(appeler('put', `/comptabilite/regles/${cle}`, { ...donnees, motif }));
       }
       await ok(appeler('put', '/comptabilite/tva/20', { compteId: tva20.id, motif }));
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions FE-1b', cgv: 'TEST CGV FE-1b', penalites: 'TEST pénalités FE-1b' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions FE-1b', cgv: 'TEST CGV FE-1b', penalites: 'TEST pénalités FE-1b', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
       for (const [cle, role, extra = {}] of AUTRES_COMPTES) {
         const s = suffixe();

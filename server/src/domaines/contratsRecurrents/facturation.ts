@@ -25,8 +25,8 @@ import {
 // - aperçu (GET …/echeances/:periodeDebut/apercu-facture) et création du brouillon (POST …/echeances/:periodeDebut/facture),
 //   sous les gardes du registre et des factures (administration et assistante technique, choix par défaut 1, à
 //   confirmer), en session seulement ; le brouillon porte le type de son créateur (creeParType), qui décide de qui le voit ;
-// - modification des mentions du brouillon (PATCH /api/factures/:id/brouillon ; nom générique, N2 du contrôle de
-//   cohérence : FE-2 l'élargira aux autres origines, refusées aujourd'hui), dans le périmètre du lecteur (pieceVisible).
+// - contrôles et avertissements des mentions du brouillon d'une facture d'échéance (`controlerDatesBrouillonEcheance`),
+//   appelés par PATCH /api/factures/:id/brouillon, ouverte à toute origine par FE-2c-1 (factures/routesBrouillon.ts).
 // L'émission (factures/routes.ts) appelle `controlerEtFigerEcheance` ; l'échéancier (routes.ts) appelle
 // `echeancierAvecFacturation` ; l'ajout et la clôture d'une ligne (lignes.ts), la modification et l'annulation du contrat
 // (routes.ts) appellent les gardes du registre ci-dessous, sous le verrou du contrat. La base porte les mêmes gardes
@@ -266,13 +266,6 @@ async function alertesApercu(tx: Prisma.TransactionClient, periode: PeriodeEchea
   return alertes;
 }
 
-const CHAMPS_BROUILLON = ['periodeDebut', 'periodeFin', 'datePrestation', 'dateEmission', 'dateEcheance'] as const;
-type ChampBrouillon = typeof CHAMPS_BROUILLON[number];
-const LIBELLES_BROUILLON: Record<ChampBrouillon, string> = {
-  periodeDebut: 'Début de la période couverte', periodeFin: 'Fin de la période couverte', datePrestation: 'Date de la prestation',
-  dateEmission: 'Date de la facture', dateEcheance: 'Échéance de paiement',
-};
-
 export function enregistrerRoutesFacturationEcheances(app: Express): void {
   // Aperçu : la facture que créerait la route suivante, sans rien écrire, avec le statut de l'échéance, sa facture si
   // elle est dans le périmètre du lecteur, les mentions préremplies et les alertes.
@@ -380,71 +373,37 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
       return res.status(500).json({ error: 'Création de la facture de l’échéance impossible.' });
     }
   });
+}
 
-  // Mentions du brouillon d'une facture d'échéance : période couverte, date de la prestation, date de la facture et
-  // échéance de paiement. Les montants, les lignes, l'échéance et le lien au contrat ne se modifient pas. Sous le verrou
-  // de la facture, que l'émission prend aussi ; dans le périmètre du lecteur (404 sinon). Avertissements sans refus :
-  // période qui s'écarte de l'échéancier (choix 10), date de la prestation différente du dernier jour couvert (choix 16).
-  app.patch('/api/factures/:id/brouillon', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
-    const corps = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const cles = Object.keys(corps);
-    if (cles.some((cle) => !(CHAMPS_BROUILLON as readonly string[]).includes(cle))) {
-      return res.status(400).json({ error: 'Seules la période couverte, la date de la prestation, la date de la facture et l’échéance de paiement d’un brouillon se modifient ici.' });
-    }
-    if (!cles.length) return res.status(400).json({ error: 'Aucune modification : indiquez la période couverte, la date de la prestation, la date de la facture ou l’échéance de paiement.' });
-    const demande: Partial<Record<ChampBrouillon, string>> = {};
-    for (const cle of cles as ChampBrouillon[]) {
-      const valeur = lireJour(corps[cle]);
-      if (!valeur) return res.status(400).json({ error: REFUS_DATES });
-      demande[cle] = valeur;
-    }
-    try {
-      const resultat = await transactionVerifiee(async (tx) => {
-        await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
-        const facture = await tx.facture.findFirst({ where: pieceVisible(paramId(req), req.user?.role), include: { echeancesFacturees: { select: { periodeDebut: true, periodeFin: true, dateFacturationPrevue: true, fin: true } } } });
-        if (!facture) return refuser(404, 'Facture introuvable.');
-        if (facture.statut !== 'BROUILLON') return refuser(409, 'Seul un brouillon se modifie.');
-        if (facture.type !== 'FACTURE' || facture.origine !== 'CONTRAT_RECURRENT' || !facture.echeancesFacturees.length) {
-          return refuser(409, 'Seules les mentions du brouillon d’une facture d’échéance d’un contrat récurrent se modifient ici.');
-        }
-        const avant: Record<ChampBrouillon, string> = {
-          periodeDebut: jour(facture.periodeDebut!), periodeFin: jour(facture.periodeFin!), datePrestation: jour(facture.datePrestation!),
-          dateEmission: jour(facture.dateEmission), dateEcheance: jour(facture.dateEcheance),
-        };
-        const apres: Record<ChampBrouillon, string> = { ...avant, ...demande };
-        const [echeance] = facture.echeancesFacturees;
-        const prevue = jour(echeance.dateFacturationPrevue);
-        if (apres.periodeDebut > apres.periodeFin) return refuser(400, 'La période couverte commence au plus tard le jour où elle finit.');
-        const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
-        if (dateEmissionEstFuture(apres.dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
-        if (apres.dateEmission < prevue) return refuser(400, refusAvantDatePrevue(prevue));
-        if (apres.dateEcheance < apres.dateEmission) return refuser(400, REFUS_ECHEANCE_AVANT_EMISSION);
-        if (apres.datePrestation < apres.periodeDebut || apres.datePrestation > apres.periodeFin) {
-          return refuser(400, `La date de la prestation doit tomber dans la période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}).`);
-        }
-        const changes = CHAMPS_BROUILLON.filter((champ) => apres[champ] !== avant[champ]);
-        if (!changes.length) return refuser(409, 'Le brouillon est inchangé.');
-        const avertissements: { code: string; message: string }[] = [];
-        const debutEcheancier = jour(echeance.periodeDebut), finEcheancier = jour(echeance.periodeFin);
-        if (apres.periodeDebut !== debutEcheancier || apres.periodeFin !== finEcheancier) {
-          avertissements.push({ code: 'PERIODE_ECART_ECHEANCIER', message: `La période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}) s’écarte de celle de l’échéancier (du ${jourFr(debutEcheancier)} au ${jourFr(finEcheancier)}).` });
-        }
-        const couvert = dernierJourCouvert(facture.echeancesFacturees.map((e) => ({ fin: jour(e.fin) })));
-        if (apres.datePrestation !== couvert) {
-          avertissements.push({ code: 'DATE_PRESTATION_ECART', message: `La date de la prestation (${jourFr(apres.datePrestation)}) diffère du dernier jour couvert par les lignes (${jourFr(couvert)}).` });
-        }
-        await tx.facture.update({ where: { id: facture.id }, data: Object.fromEntries(changes.map((champ) => [champ, enDate(apres[champ])])) });
-        const detail = [
-          ...changes.map((champ) => `${LIBELLES_BROUILLON[champ]} : ${jourFr(avant[champ])} → ${jourFr(apres[champ])}`),
-          ...avertissements.map((a) => `Avertissement : ${a.message}`),
-        ].join(' ; ');
-        await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'MODIFICATION_BROUILLON_ECHEANCE', detail } });
-        return { facture: await tx.facture.findUniqueOrThrow({ where: { id: facture.id }, include: factureInclude }), avertissements };
-      });
-      return res.json(decimalToNumber({ ...resultat.facture, avertissements: resultat.avertissements }));
-    } catch (error) {
-      if (repondreRefus(res, error)) return;
-      return res.status(500).json({ error: 'Modification du brouillon impossible.' });
-    }
-  });
+// Mentions du brouillon d'une facture d'échéance (K-1b-1, inchangé par FE-2c-1) : période couverte, date de la prestation,
+// date de la facture et échéance de paiement, toutes obligatoires, contrôlées sur l'état obtenu après la modification ;
+// avertissements sans refus : période qui s'écarte de l'échéancier (choix 10), date de la prestation différente du dernier
+// jour couvert (choix 16). Appelée par PATCH /api/factures/:id/brouillon (factures/routesBrouillon.ts), sous le verrou de la
+// facture, que l'émission prend aussi ; les montants, les lignes, l'échéance et le lien au contrat ne s'y modifient pas.
+export const REFUS_PERIODE_INVERSEE = 'La période couverte commence au plus tard le jour où elle finit.';
+export const refusDateHorsPeriode = (debut: string, fin: string) => `La date de la prestation doit tomber dans la période couverte (du ${jourFr(debut)} au ${jourFr(fin)}).`;
+export type DatesBrouillonEcheance = Record<'periodeDebut' | 'periodeFin' | 'datePrestation' | 'dateEmission' | 'dateEcheance', string>;
+export async function controlerDatesBrouillonEcheance(
+  tx: Prisma.TransactionClient,
+  echeances: { periodeDebut: Date; periodeFin: Date; dateFacturationPrevue: Date; fin: Date }[],
+  apres: DatesBrouillonEcheance,
+): Promise<{ code: string; message: string }[]> {
+  const [echeance] = echeances;
+  const prevue = jour(echeance.dateFacturationPrevue);
+  if (apres.periodeDebut > apres.periodeFin) return refuser(400, REFUS_PERIODE_INVERSEE);
+  const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
+  if (dateEmissionEstFuture(apres.dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
+  if (apres.dateEmission < prevue) return refuser(400, refusAvantDatePrevue(prevue));
+  if (apres.dateEcheance < apres.dateEmission) return refuser(400, REFUS_ECHEANCE_AVANT_EMISSION);
+  if (apres.datePrestation < apres.periodeDebut || apres.datePrestation > apres.periodeFin) return refuser(400, refusDateHorsPeriode(apres.periodeDebut, apres.periodeFin));
+  const avertissements: { code: string; message: string }[] = [];
+  const debutEcheancier = jour(echeance.periodeDebut), finEcheancier = jour(echeance.periodeFin);
+  if (apres.periodeDebut !== debutEcheancier || apres.periodeFin !== finEcheancier) {
+    avertissements.push({ code: 'PERIODE_ECART_ECHEANCIER', message: `La période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}) s’écarte de celle de l’échéancier (du ${jourFr(debutEcheancier)} au ${jourFr(finEcheancier)}).` });
+  }
+  const couvert = dernierJourCouvert(echeances.map((e) => ({ fin: jour(e.fin) })));
+  if (apres.datePrestation !== couvert) {
+    avertissements.push({ code: 'DATE_PRESTATION_ECART', message: `La date de la prestation (${jourFr(apres.datePrestation)}) diffère du dernier jour couvert par les lignes (${jourFr(couvert)}).` });
+  }
+  return avertissements;
 }

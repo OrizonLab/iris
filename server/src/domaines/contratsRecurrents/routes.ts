@@ -18,6 +18,7 @@ import {
   REFUS_ANNULATION_FACTUREE, REFUS_CONTRAT_FACTURE, contratAUneEcheanceFacturee, contratAUneFactureEcheance, echeancierAvecFacturation,
   enregistrerRoutesFacturationEcheances,
 } from './facturation';
+import { enregistrerRouteBrouillonFacture } from '../factures/routesBrouillon';
 import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
@@ -340,4 +341,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // Lignes de prix (lot K-1a-2, cf. lignes.ts).
   enregistrerRoutesLignesContratsRecurrents(app);
   enregistrerRoutesFacturationEcheances(app);
+  // En-tête du brouillon d'une facture, de toute origine (FE-2c-1, factures/routesBrouillon.ts) : enregistrée ici, à la place
+  // qu'elle avait dans les routes de K-1b-1, dont elle garde les contrôles propres à l'échéance.
+  enregistrerRouteBrouillonFacture(app);
 }

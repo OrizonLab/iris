@@ -358,7 +358,7 @@ if (!TEST_DATABASE_URL) {
         await ok(appeler('put', `/api/comptabilite/regles/${cle}`, { ...donnees, motif }, sa()));
       }
       await ok(appeler('put', '/api/comptabilite/tva/20', { compteId: tva20.id, motif }, sa()));
-      const version = await ok(appeler('post', '/api/mentions-legales', { mentions: 'TEST mentions FE-1c', cgv: 'TEST CGV FE-1c', penalites: 'TEST pénalités FE-1c' }, sa()), 201);
+      const version = await ok(appeler('post', '/api/mentions-legales', { mentions: 'TEST mentions FE-1c', cgv: 'TEST CGV FE-1c', penalites: 'TEST pénalités FE-1c', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }, sa()), 201);
       await ok(appeler('post', `/api/mentions-legales/${version.version}/publier`, {}, sa()));
     });
 

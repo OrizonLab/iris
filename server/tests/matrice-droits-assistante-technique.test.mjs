@@ -259,10 +259,12 @@ ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/brouillon');
 ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/lignes/:ligneId');
 const PIECES_AT = ['facture-at-brouillon', 'facture-at-emise', 'avoir-facture-at', 'facture-brouillon-deux-taux-at', 'ligne-facture-at-brouillon'];
 // Écritures que journaux.txt joue pour AT sur une pièce de son poste, et pour l'administration sur la sienne : cible d'AT, cible
-// de l'administration.
+// de l'administration. FE-2c-1 (cadrage FE-2c v2, § 2.2) : le PATCH du brouillon, ouvert à toute origine, joué par AT sur
+// facture-at-brouillon et par l'administration sur facture-brouillon (cas 5c de matrice-droits-journaux.test.mjs).
 const HOMOLOGUES_AD_JOURNAUX = {
   'POST /api/factures/:id/emettre': { at: 'facture-at-brouillon', ad: 'facture-brouillon' },
   'PATCH /api/factures/:id/lignes/:ligneId': { at: 'ligne-facture-at-brouillon', ad: 'ligne-facture-brouillon' },
+  'PATCH /api/factures/:id/brouillon': { at: 'facture-at-brouillon', ad: 'facture-brouillon' },
 };
 // Routes des pièces (paramètre :id de la famille « facture ») : sur une pièce hors de son poste, 404 avant tout refus du document.
 const ROUTES_PIECE_AT3 = [...ROUTES_FACTURES_AT3].filter((route) => route.includes('/api/factures/:id/'));
@@ -454,7 +456,8 @@ function regle(fichier, cle, lignes) {
     if (fichier === 'donnees.txt') return { modele: 'AD', ...attenduDonneesCommeAd(objet, ad, contexte) };
     // journaux.txt : elle émet le brouillon de son poste (facture-at-brouillon), là où l'administration émet le sien
     // (facture-brouillon) : la ligne d'AD sur celui-ci, « par AD » lu « par AT ». FE-2b-1 : de même pour l'unité d'une ligne de
-    // brouillon (ligne-facture-at-brouillon, ligne-facture-brouillon pour l'administration).
+    // brouillon (ligne-facture-at-brouillon, ligne-facture-brouillon pour l'administration). FE-2c-1 : de même pour le PATCH du
+    // brouillon, ouvert à toute origine (facture-at-brouillon, facture-brouillon pour l'administration).
     const homologue = HOMOLOGUES_AD_JOURNAUX[route];
     if (ECHANTILLONS.includes(fichier) && ad === undefined && homologue && cible === homologue.at) {
       return { modele: 'AD', verifier: verifierReponseCommeAd(commeAt(lignes.AD.get([route, homologue.ad, contexte].join(SEPARATEUR)), 'AD'), contexte) };
@@ -560,6 +563,32 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
       t.diagnostic(`${fichier} : ${nombre} ligne(s) d’AT ; par règle : ${Object.entries(parModele).map(([m, n]) => `${m} ${n}`).join(', ') || 'aucune'}`);
     });
   }
+
+  // Témoin de HOMOLOGUES_AD_JOURNAUX : pour chaque route de la table, AT est jouée sur la pièce de son poste et l'administration
+  // ne l'est pas (sans la table, la ligne d'AT serait comparée à une ligne d'AD absente) ; AD l'est sur la sienne, au même
+  // contexte ; la règle admet la ligne d'AT telle qu'elle est, et refuse la même ligne au nom d'AD, ou avec un autre statut :
+  // la ligne d'AT est donc bien comparée à celle d'AD, « par AD » lu « par AT ». FE-2c-1 : le PATCH du brouillon y entre.
+  test('journaux.txt : la ligne d’AT sur la pièce de son poste est comparée à celle d’AD sur la sienne (émission, ligne de brouillon, PATCH du brouillon de FE-2c-1)', () => {
+    const fichier = 'journaux.txt';
+    const lignes = { AT: lignesDe(fichier, 'AT'), AD: lignesDe(fichier, 'AD'), CT: lignesDe(fichier, 'CT'), AC: lignesDe(fichier, 'AC'), SA: lignesDe(fichier, 'SA'), COM: lignesDe(fichier, 'COM') };
+    assert.deepEqual(Object.keys(HOMOLOGUES_AD_JOURNAUX).sort(), ['PATCH /api/factures/:id/brouillon', 'PATCH /api/factures/:id/lignes/:ligneId', 'POST /api/factures/:id/emettre']);
+    for (const [route, { at: cibleAt, ad: cibleAd }] of Object.entries(HOMOLOGUES_AD_JOURNAUX)) {
+      const cles = [...lignes.AT.keys()].filter((cle) => cle.startsWith(`${route}${SEPARATEUR}${cibleAt}${SEPARATEUR}`));
+      assert.ok(cles.length > 0, `${route} : AT jouée sur ${cibleAt}`);
+      for (const cle of cles) {
+        const contexte = cle.split(SEPARATEUR)[2];
+        const ligneAt = lignes.AT.get(cle);
+        assert.equal(lignes.AD.get(cle), undefined, `${route} : l’administration n’est pas jouée sur ${cibleAt} (${contexte})`);
+        assert.ok(lignes.AD.get([route, cibleAd, contexte].join(SEPARATEUR)), `${route} : l’administration jouée sur ${cibleAd} (${contexte})`);
+        assert.match(ligneAt, /\bpar AT\b/, `${route} : entrée au nom d’AT`);
+        const r = regle(fichier, cle, lignes);
+        assert.equal(r.modele, 'AD', `${route} : règle d’AD`);
+        assert.deepEqual(r.verifier(ligneAt), [], `${route} : ligne d’AT admise`);
+        assert.notDeepEqual(r.verifier(ligneAt.replace(/\bpar AT\b/g, 'par AD')), [], `${route} : témoin, entrée au nom d’AD refusée`);
+        assert.notDeepEqual(r.verifier(ligneAt.replace(/^\d{3}/, '409')), [], `${route} : témoin, autre statut refusé`);
+      }
+    }
+  });
 
   // La règle n'est pas vide : AT est jouée là où les autres comptes le sont, et chaque famille de la règle s'applique.
   test('AT est jouée dans chaque référence où CT l’est, et chaque famille de la règle (AD, CT, AC, refus) s’applique au moins une fois', () => {

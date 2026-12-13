@@ -406,7 +406,7 @@ if (!TEST_DATABASE_URL) {
       await api(SA, 'PUT', `/api/interventions/${aSuivre.id}/a-suivre`, { aSuivre: true });
       CIBLES_PROPRES['intervention-a-suivre'] = { ids: { id: aSuivre.id } };
       // Version brouillon des mentions légales (publication).
-      const brouillon = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice des journaux v2', cgv: 'TEST CGV v2', penalites: 'TEST pénalités v2' }, 201);
+      const brouillon = await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions matrice des journaux v2', cgv: 'TEST CGV v2', penalites: 'TEST pénalités v2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }, 201);
       d.cheminPublication = `/api/mentions-legales/${brouillon.version}/publier`;
       // Logo posé (retrait du logo, qui n'écrit son entrée que si un logo est posé).
       await api(SA, 'PUT', '/api/company/logo', { fichier: `data:image/png;base64,${LOGO_PNG.toString('base64')}` });
@@ -783,6 +783,11 @@ if (!TEST_DATABASE_URL) {
       // écrire en 5a (ses cibles y sont des pièces d'une autre origine, 409) ; entrée MODIFICATION_BROUILLON_ECHEANCE au nom
       // de son auteur, lue par SA, AD et refusée au compte témoin.
       for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'PATCH /api/factures/:id/brouillon', 'facture-echeance-brouillon', 'défaut, corps date de la prestation au quinze du mois', () => ({ datePrestation: d.prestationEcheance }), { source: 'nouvelle' });
+      // Lot FE-2c-1 (cadrage FE-2c, § 2.1 ; Q12 A) : la route s'ouvre à toute origine ; le corps de 5a (date de la prestation du
+      // jour) écrit désormais le brouillon d'une autre origine et son entrée MODIFICATION_BROUILLON, au nom de son auteur ;
+      // l'assistante technique sur le brouillon de son poste.
+      for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'PATCH /api/factures/:id/brouillon', 'facture-brouillon', 'défaut, corps datePrestation', () => ({ datePrestation: d.aujourdhui }));
+      ajouter('AT', 'PATCH /api/factures/:id/brouillon', 'facture-at-brouillon', 'défaut, corps datePrestation', () => ({ datePrestation: d.aujourdhui }));
       // Lot FE-2b-1 (cadrage FE-2b v3, § 2.3 et § 5) : unité d'une ligne de brouillon, entrée au journal de la facture au nom de
       // son auteur ; l'assistante technique sur le brouillon de son poste. Cas de TVA à 0 % et codes d'unité : entrées du journal
       // d'administration, type PARAMETRES, au nom de leur auteur (administration seule). Corps de 5a et 5b.
@@ -805,8 +810,9 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'DELETE /api/comptabilite/tva/:taux', 'taux=20', 'défaut, corps confirmation, version et motif', () => ({ confirmation: '20', expectedCompteId: d.compta.regleTvaCompte, expectedUpdatedAt: d.compta.regleTvaMaj, motif: motif('retrait') }));
         ajouter(compte, 'POST /api/comptabilite/comptes', SANS_CIBLE, 'défaut, corps compte de fournisseurs', () => ({ code: '401000', libelle: 'TEST Fournisseurs matrice des journaux', nature: 'PASSIF' }), { source: 'sans entrée' });
         ajouter(compte, 'POST /api/comptabilite/importer', SANS_CIBLE, 'défaut, corps une ligne', () => ({ lignes: [{ code: '402000', libelle: 'TEST Fournisseurs importés matrice des journaux', nature: 'PASSIF' }] }), { source: 'sans entrée' });
-        // Mentions légales : version créée ou publiée, sans auteur (écart connu).
-        ajouter(compte, 'POST /api/mentions-legales', SANS_CIBLE, 'défaut, corps mentions, CGV et pénalités', () => ({ mentions: 'TEST mentions de la matrice des journaux', cgv: 'TEST CGV', penalites: 'TEST pénalités' }));
+        // Mentions légales : version créée ou publiée ; la version reste sans auteur (sa table n'en porte pas), l'auteur est au
+        // journal des paramètres et des droits depuis FE-2c-1 (cadrage FE-2c, § 2.5 ; MC-8).
+        ajouter(compte, 'POST /api/mentions-legales', SANS_CIBLE, 'défaut, corps mentions, CGV, pénalités, escompte et indemnité', () => ({ mentions: 'TEST mentions de la matrice des journaux', cgv: 'TEST CGV', penalites: 'TEST pénalités', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }));
         ajouter(compte, 'POST /api/mentions-legales/:version/publier', 'version-brouillon', 'défaut', corpsVide, { chemin: d.cheminPublication });
         // Taux horaire d'une fiche : aucune entrée (écart connu, « à appliquer »).
         ajouter(compte, 'PUT /api/intervenants/:id', 'fiche-libre', 'défaut, corps nom et taux horaire', () => ({ nom: 'TEST Fiche modifiée par la matrice des journaux', tauxHoraireCharge: 45 }), { source: 'sans entrée' });
@@ -1070,8 +1076,9 @@ if (!TEST_DATABASE_URL) {
         assert.equal(reponseDe(c.compte, c.route, c.cible, c.contexte), `400 « « ${cle} » doit valoir true ou false. » inchangé ; aucune entrée`, `${c.compte} ${c.route} sur ${c.cible} (${c.contexte})`);
       }
       for (const compte of [SA, 'AD']) {
-        assert.match(reponseDe(compte, 'POST /api/mentions-legales', SANS_CIBLE, 'défaut, corps mentions, CGV et pénalités'), / ; entrées : MentionsLegalesVersion VERSION CREATION, sans auteur$/);
-        assert.match(reponseDe(compte, 'POST /api/mentions-legales/:version/publier', 'version-brouillon', 'défaut'), / ; entrées : MentionsLegalesVersion VERSION PUBLICATION, sans auteur \+ MentionsLegalesVersion VERSION RETRAIT, sans auteur$/);
+        // FE-2c-1 (MC-8) : la création et la publication d'une version écrivent aussi leur entrée PARAMETRES, au nom de l'auteur.
+        assert.match(reponseDe(compte, 'POST /api/mentions-legales', SANS_CIBLE, 'défaut, corps mentions, CGV, pénalités, escompte et indemnité'), new RegExp(` ; entrées : JournalAdministration PARAMETRES CREATION par ${compte} \\+ MentionsLegalesVersion VERSION CREATION, sans auteur$`));
+        assert.match(reponseDe(compte, 'POST /api/mentions-legales/:version/publier', 'version-brouillon', 'défaut'), new RegExp(` ; entrées : JournalAdministration PARAMETRES PUBLICATION par ${compte} \\+ MentionsLegalesVersion VERSION PUBLICATION, sans auteur \\+ MentionsLegalesVersion VERSION RETRAIT, sans auteur$`));
         assert.match(reponseDe(compte, 'POST /api/devis/:id/convertir', 'devis-converti-intervention', 'défaut, corps cible=CHANTIER'), new RegExp(` ; entrées : JournalSaisieChantier INTERVENTION RATTACHEMENT_CHANTIER par ${compte}$`));
         assert.match(reponseDe(compte, 'POST /api/contrats-maintenance/:id/avancer-echeance', 'contrat-visite-terminee', 'défaut, corps sans corps'), new RegExp(`^200 écrit \\(.*\\) ; entrées : JournalSaisieChantier CONTRAT AVANCEMENT_ECHEANCE par ${compte}$`));
         assert.match(reponseDe(compte, 'POST /api/planning/share', SANS_CIBLE, 'défaut'), new RegExp(` ; entrées : JournalAdministration PARTAGE_PLANNING [A-Z_]+ par ${compte}$`));
@@ -1084,9 +1091,12 @@ if (!TEST_DATABASE_URL) {
       // Sous-lot K-1b-1 : la modification du brouillon d'une facture d'échéance écrit la facture et son entrée, au nom de son
       // auteur ; le texte de la mention de régularisation écrit le paramétrage et son entrée PARAMETRES MODIFICATION.
       for (const compte of [SA, 'AD', 'DIR']) {
+        // FE-2c-1 : le brouillon d'une autre origine s'écrit sous l'action MODIFICATION_BROUILLON, et non celle de l'échéance.
+        assert.equal(reponseDe(compte, 'PATCH /api/factures/:id/brouillon', 'facture-brouillon', 'défaut, corps datePrestation'), `200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON par ${compte}`, `${compte} : modification d’un brouillon hors échéance`);
         assert.equal(reponseDe(compte, 'PATCH /api/factures/:id/brouillon', 'facture-echeance-brouillon', 'défaut, corps date de la prestation au quinze du mois'), `200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON_ECHEANCE par ${compte}`, `${compte} : modification du brouillon d’échéance`);
         assert.match(reponseDe(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps mention de régularisation changée'), new RegExp(`^200 écrit \\([^)]*\\) ; entrées : JournalAdministration PARAMETRES MODIFICATION par ${compte}$`), `${compte} : mention de régularisation`);
       }
+      assert.equal(reponseDe('AT', 'PATCH /api/factures/:id/brouillon', 'facture-at-brouillon', 'défaut, corps datePrestation'), '200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON par AT', 'AT : brouillon de son poste');
       assert.match(reponseDe(SA, 'PATCH /api/users/:id/acces-finance', 'compte-commercial', 'défaut, corps accesFinance=oui'), / ; entrées : JournalAdministration COMPTE ACCES_FINANCE par SA$/);
       assert.match(reponseDe('AD', 'PATCH /api/users/:id/est-commercial', 'compte-administrateur', 'défaut, corps estCommercial=oui'), / ; entrées : JournalAdministration COMPTE AUSSI_COMMERCIAL par AD$/);
     });

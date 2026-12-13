@@ -221,6 +221,9 @@ const ROLES = {
   CT: ['CONDUCTEUR_TRAVAUX'], RESP: ['RESPONSABLE'], DC: ['DIRECTEUR_COMMERCIAL'], AC: ['ASSISTANTE_COMMERCIALE'], CPT: ['COMPTABLE'], TECH: ['TECHNICIEN'], COM: ['COMMERCIAL'],
 };
 export const ESCOMPTE = 'TEST Pas d’escompte pour paiement anticipé.';
+// Indemnité forfaitaire pour frais de recouvrement (lot FE-2c-1, cadrage FE-2c, § 2.5 ; Q10 A de Nelson du 06-12-2026) :
+// depuis FE-2c-1, toute version nouvelle créée par l'API porte les cinq textes.
+export const INDEMNITE = 'TEST Indemnité forfaitaire pour frais de recouvrement : texte de test.';
 
 export function banc(nomCourt) {
   const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -372,8 +375,18 @@ export function banc(nomCourt) {
   };
 
   // --- Mentions légales ---
+  // Version créée par l'API avec les cinq textes (FE-2c-1, Q10 A), puis publiée par l'API. Une version sans escompte
+  // (`escompte: null`) ne se crée plus par l'API depuis FE-2c-1 : elle s'écrit en base, sans escompte ni indemnité, comme une
+  // version d'avant le lot (les versions existantes ne changent pas, cadrage FE-2c, § 2.5), puis se publie par l'API.
   b.publierMentions = async ({ escompte = ESCOMPTE, nom = 'mentions' } = {}) => {
-    const version = await b.ok(b.appeler('post', '/mentions-legales', { mentions: `TEST ${nom} K-1b-1`, cgv: `TEST CGV ${nom} K-1b-1`, penalites: `TEST pénalités ${nom} K-1b-1`, ...(escompte ? { escompte } : {}) }), 201);
+    const textes = { mentions: `TEST ${nom} K-1b-1`, cgv: `TEST CGV ${nom} K-1b-1`, penalites: `TEST pénalités ${nom} K-1b-1` };
+    let version;
+    if (escompte) {
+      version = await b.ok(b.appeler('post', '/mentions-legales', { ...textes, escompte, indemniteForfaitaire: INDEMNITE }), 201);
+    } else {
+      const derniere = await b.prisma.mentionsLegalesVersion.aggregate({ _max: { version: true } });
+      version = await b.prisma.mentionsLegalesVersion.create({ data: { version: (derniere._max.version || 0) + 1, ...textes } });
+    }
     await b.ok(b.appeler('post', `/mentions-legales/${version.version}/publier`));
     return version;
   };

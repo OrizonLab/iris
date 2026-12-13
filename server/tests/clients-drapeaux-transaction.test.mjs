@@ -290,7 +290,7 @@ if (!TEST_DATABASE_URL) {
         await ok(request(app).put(`/api/comptabilite/regles/${regle}`).set(SA).send({ ...donnees, motif }));
       }
       await ok(request(app).put('/api/comptabilite/tva/20').set(SA).send({ compteId: tva20.id, motif }));
-      const version = await ok(request(app).post('/api/mentions-legales').set(SA).send({ mentions: 'TEST mentions drapeaux 306', cgv: 'TEST CGV drapeaux 306', penalites: 'TEST pénalités drapeaux 306' }), 201);
+      const version = await ok(request(app).post('/api/mentions-legales').set(SA).send({ mentions: 'TEST mentions drapeaux 306', cgv: 'TEST CGV drapeaux 306', penalites: 'TEST pénalités drapeaux 306', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(request(app).post(`/api/mentions-legales/${version.version}/publier`).set(SA));
       tables = await tablesDeLaBase(prisma);
       assert.ok(['Client', 'ClientSite', 'ClientContact', 'Devis', 'DevisSignature', 'Facture'].every((t) => tables.includes(t)) && tables.length > 40, `tables relevées : ${tables.join(', ')}`);

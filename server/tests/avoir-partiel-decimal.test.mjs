@@ -394,7 +394,7 @@ if (!TEST_DATABASE_URL) {
       await ok(appeler('put', '/comptabilite/tva/20', { compteId: tva20.id, motif }));
       await ok(appeler('put', '/comptabilite/tva/10', { compteId: tva10.id, motif }));
       await ok(appeler('put', '/comptabilite/tva/5.5', { compteId: tva55.id, motif }));
-      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions décimal', cgv: 'TEST CGV décimal', penalites: 'TEST pénalités décimal' }), 201);
+      const version = await ok(appeler('post', '/mentions-legales', { mentions: 'TEST mentions décimal', cgv: 'TEST CGV décimal', penalites: 'TEST pénalités décimal', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }), 201);
       await ok(appeler('post', `/mentions-legales/${version.version}/publier`));
       for (const [cle, role] of [['AT', ROLE.AT], ['AD', ROLE.AD], ['DIR', ROLE.DIR], ...AUTRES_TYPES]) await creerCompte(cle, role);
       for (let essai = 1; ; essai += 1) {

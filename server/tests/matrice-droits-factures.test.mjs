@@ -630,7 +630,7 @@ if (!TEST_DATABASE_URL) {
       d.horsEcheancier = `${anneePrecedente}-${mm}-15`;
       d.apercuEcheance = await api(SA, 'GET', `/api/contrats-recurrents/${d.contratEcheance}/echeances/${d.periodeEcheance}/apercu-facture`);
       // Version brouillon des mentions légales, publiée par une écriture indirecte.
-      d.versionBrouillon = (await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions de la matrice des factures v2', cgv: 'TEST CGV v2', penalites: 'TEST pénalités v2' }, 201)).version;
+      d.versionBrouillon = (await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions de la matrice des factures v2', cgv: 'TEST CGV v2', penalites: 'TEST pénalités v2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }, 201)).version;
       // Versions des règles comptables, relues en base pour les remappages.
       const regleClient = await appli.prisma.regleComptable.findUniqueOrThrow({ where: { cle: 'CLIENT' } });
       const regleTva = await appli.prisma.regleTvaComptable.findFirstOrThrow({ where: { taux: 20 } });
@@ -847,7 +847,7 @@ if (!TEST_DATABASE_URL) {
         const indirect = (route, cible, contexte, chemin, corps) => ajouter(compte, route, cible, contexte, chemin, corps, { indirect: true });
         indirect('PUT /api/company', SANS_CIBLE, 'défaut, corps raison sociale changée', '/api/company', () => ({ ...SOCIETE, raisonSociale: 'TEST Société matrice des droits renommée' }));
         indirect('PUT /api/clients/:id', 'client-actif', 'défaut, corps raison sociale changée', `/api/clients/${d.clientActif}`, () => ({ raisonSociale: 'TEST Client actif matrice renommé' }));
-        indirect('POST /api/mentions-legales', SANS_CIBLE, 'défaut, corps mentions, CGV et pénalités', '/api/mentions-legales', () => ({ mentions: 'TEST mentions de la matrice des factures v3', cgv: 'TEST CGV v3', penalites: 'TEST pénalités v3' }));
+        indirect('POST /api/mentions-legales', SANS_CIBLE, 'défaut, corps mentions, CGV, pénalités, escompte et indemnité', '/api/mentions-legales', () => ({ mentions: 'TEST mentions de la matrice des factures v3', cgv: 'TEST CGV v3', penalites: 'TEST pénalités v3', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }));
         indirect('POST /api/mentions-legales/:version/publier', 'version-brouillon', 'défaut', `/api/mentions-legales/${d.versionBrouillon}/publier`, () => ({}));
         indirect('PUT /api/comptabilite/regles/:cle', 'cle=CLIENT', 'défaut, corps autre compte client, version et motif', '/api/comptabilite/regles/CLIENT', () => ({ compteId: d.clientsBis, expectedValeur: d.regleClientValeur, expectedUpdatedAt: d.regleClientMaj, motif: 'TEST remappage par la matrice des factures' }));
         indirect('PUT /api/comptabilite/tva/:taux', 'taux=20', 'défaut, corps autre compte de TVA, version et motif', '/api/comptabilite/tva/20', () => ({ compteId: d.tvaBis, expectedCompteId: d.regleTvaCompte, expectedUpdatedAt: d.regleTvaMaj, motif: 'TEST remappage par la matrice des factures' }));

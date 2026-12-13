@@ -135,6 +135,15 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   tvaMotifTexte: 'Motif d’exonération',
   tvaMention: 'Mention imprimée',
   uniteCode: 'Code d’unité',
+  // Versions des mentions légales et CGV (lot FE-2c-1, type PARAMETRES : création, publication, activation) ; `actif` garde
+  // le libellé commun, plus haut.
+  version: 'Version',
+  mentions: 'Mentions légales',
+  cgv: 'CGV',
+  penalites: 'Pénalités',
+  escompte: 'Conditions d’escompte',
+  indemniteForfaitaire: 'Indemnité forfaitaire pour frais de recouvrement',
+  publieeLe: 'Publiée le',
 };
 
 // Valeur lisible d'un champ journalisé. Le type de compte et le mode d'envoi s'affichent par leur
@@ -144,7 +153,8 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // d'obligation en JJ-MM-AAAA ; l'option pour les débits, booléen, se lit « oui » ou « non ». Lot FE-2a-1 : le code pays de
 // la société se lit par le libellé de son pays (« Pays inconnu » hors liste), jamais par son code. Lot « Date de clôture de
 // l'exercice » : les dates de l'exercice en JJ-MM-AAAA, et sa règle de fin février par « Dernier jour de février » ou
-// « 28 février ». Lot FE-2b-2 : la catégorie de TVA d'un cas se lit « libellé (code) », comme à l'écran.
+// « 28 février ». Lot FE-2b-2 : la catégorie de TVA d'un cas se lit « libellé (code) », comme à l'écran. Lot FE-2c-1 : le jour
+// de première publication d'une version des mentions légales en JJ-MM-AAAA.
 export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'role' && typeof valeur === 'string' && valeur !== '') return roleLabel(valeur) || valeur;
   if (valeur === null || valeur === undefined || valeur === '') return '—';
@@ -153,7 +163,7 @@ export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
   if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
-  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
   if (champ === 'tvaCategorie' && typeof valeur === 'string') return libelleCategorie(valeur);
   if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
