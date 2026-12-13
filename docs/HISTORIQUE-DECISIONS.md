@@ -11936,6 +11936,16 @@ MC-2 de #868 est remplacé par QF-3 A ; MC-10 est revu dans FE-2c-2.
 
 **Relais de session.** Le développement reprend dans une autre session de Claude Code jusqu'à la remise à zéro du compte habituel, vendredi 18-12-2026 à 4 h. À la reprise, #872 était ouverte et a été fusionnée (`d0930d9`). Le code et le cadrage de FE-2c-1b, en cours dans la session précédente, n'avaient pas été poussés : seuls ses choix MC-13 à MC-19 sont consignés ([réponses du 13-12-2026 à QB-1 et QF-4](#réponses-de-nelson-du-13-12-2026-qb-1-et-qf-4)), et le lot repart de ce cadrage.
 
+## Lot du 13-12-2026
+
+*Rédigé le 13-12-2026, `main` à `a4a4e8b`.* Deux PR fusionnées après #868 et #869, puis la passation raccourcie.
+
+- **[#872](https://github.com/OrizonLab/iris/pull/872)** (documentaire, `d0930d9`) : passation de l'autre session après #868 (FE-2c-1) et #869, réponses « QB-1: B » et « QF-4: ok » ([historique](#réponses-de-nelson-du-13-12-2026-qb-1-et-qf-4)). Audit du `controleur-coherence` (Sonnet) : fusionnable (R 0, C 0, T 0, N 2).
+- **[#873](https://github.com/OrizonLab/iris/pull/873)** (`a4a4e8b`) : pistes 1 à 5 de la décision du 13-12-2026 sur le coût du circuit ([décision](#décision-du-13-12-2026-sur-le-coût-du-circuit)) : `CLAUDE.md`, `.agents/AGENTS.md`, `.claude/agents/`, script `.github/scripts/controle-avant-push.mjs` (116 tests, étape de CI). Audits de l'`auditeur-droits-securite` et du `controleur-coherence` sur `1fec1da` : non fusionnables (3 C chacun) ; corrections dans `dc2b8d6` ; vérifications sur Sonnet : fusionnables. Remarques non bloquantes : [#874](https://github.com/OrizonLab/iris/issues/874) (`suivi-audit`).
+- **Passation raccourcie** (piste 1) : l'ancienne passation est figée dans [`PASSATION-ARCHIVE-2026-12-13.md`](PASSATION-ARCHIVE-2026-12-13.md) ; [`ROADMAP-PASSATION.md`](ROADMAP-PASSATION.md) ne garde que l'état, le reste à faire, les questions ouvertes et les choix par défaut, avec des liens vers l'archive.
+- **Relais de session** : le compte Claude Code habituel est en limite hebdomadaire jusqu'au vendredi 18-12-2026 à 4 h ; une autre session reprend et s'arrête en fin de lot avant cette heure. Le code et le cadrage de FE-2c-1b n'ont pas été poussés ; le lot repart des choix MC-13 à MC-19.
+- **Statuts** : aucun lot nouveau n'est implémenté ni validé par ces PR (documentaires et outillage).
+
 ## Fragments remplacés de la passation (12-12-2026)
 
 *Archivé le 12-12-2026.* Textes de `docs/ROADMAP-PASSATION.md` remplacés par la mise à jour qui suit la fusion de #821, copiés mot pour mot ; le texte en vigueur est celui de la passation. Les renvois « ci-dessus » et les mentions « prévu » s'entendent à la date de leur rédaction (11-12-2026).
