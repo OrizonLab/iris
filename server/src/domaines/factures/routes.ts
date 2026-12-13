@@ -36,7 +36,7 @@ import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
-import { datesPreremplies } from './enTete';
+import { DatePrestationManquanteError, datesPreremplies, exigerDatePrestation } from './enTete';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
 import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 
@@ -419,6 +419,9 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // ou nom complet et adresse pour un client de type « Particulier »), relue dans la transaction.
         // Le site retenu est celui dont l'adresse est copiée sur la facture.
         const identiteClient = await exigerIdentiteClient(tx, facture.clientId, 'd’émettre une facture');
+        // FE-2c-1b (« Qf-4: A », « QF-4: ok », « QB-1: B ») : la facture d'un particulier porte la date de la prestation
+        // (./enTete.ts) ; l'erreur annule la transaction avant le numéro.
+        exigerDatePrestation(facture, identiteClient.identiteFiscale.typeClient);
         const ecritures = await ecrituresPourPiece(tx, facture);
         const sequence = await tx.sequenceFacture.upsert({ where: { annee }, create: { annee, dernierNumero: 1 }, update: { dernierNumero: { increment: 1 } } });
         const identite = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { prefixeFacture: true } });
@@ -438,7 +441,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       }
       res.json(decimalToNumber(resultat.facture));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError) return res.status(409).json({ error: error.message });
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError || error instanceof DatePrestationManquanteError) return res.status(409).json({ error: error.message });
       if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: 'Numérotation de facture déjà attribuée, veuillez réessayer.' });
       res.status(500).json({ error: 'Émission de facture impossible.' });

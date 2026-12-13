@@ -4,7 +4,7 @@ import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { comparerReperes } from '../reglements/lectureFacture';
 import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
 import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee } from './lignesTva';
-import { lieuDesTravauxImprime } from './enTete';
+import { indemniteImprimee, lieuDesTravauxImprime, referenceAchatImprimee } from './enTete';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -127,9 +127,9 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     for (const texte of situation) ligne(texte, { taille: 10 });
     pdf.moveDown();
   }
-  // Période, date de la prestation (Q12 A, toute pièce depuis FE-2c-1) et, pour des travaux chez un particulier, lieu des
-  // travaux (QC2 A, NC-3 ; ./enTete.ts).
-  const mentionsEcheance = [...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture)];
+  // Référence du bon de commande (FE-2c-1b, « QF-1: A », MC-15), période, date de la prestation (Q12 A, toute pièce depuis
+  // FE-2c-1) et, pour des travaux chez un particulier, lieu des travaux (QC2 A, NC-3 ; ./enTete.ts).
+  const mentionsEcheance = [...referenceAchatImprimee(facture), ...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture)];
   if (mentionsEcheance.length) {
     for (const texte of mentionsEcheance) ligne(texte, { taille: 10 });
     pdf.moveDown();
@@ -140,6 +140,10 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne(legal.cgv, { taille: 8 });
   ligne(`Pénalités : ${legal.penalites}`, { taille: 8 });
   if (legal.escompte) ligne(`Escompte : ${legal.escompte}`, { taille: 8 });
+  // Indemnité forfaitaire pour frais de recouvrement figée avec la version (FE-2c-1b, « QF-1: A » : sauf pour un particulier ;
+  // MC-14, MC-17, MC-20 ; ./enTete.ts).
+  const indemnite = indemniteImprimee(facture, legal.indemniteForfaitaire);
+  if (indemnite) ligne(indemnite, { taille: 8 });
   return document.terminer();
 }
 

@@ -7,8 +7,9 @@ import { formatCompanyDate } from '../lib/dateFormatting';
 
 // Lot FE-2c-1 (Q10 A de Nelson du 06-12-2026) : toute version nouvelle exige les cinq textes, dont les conditions d'escompte
 // (K-1b Q8 A, étendue à toute version) et l'indemnité forfaitaire pour frais de recouvrement ; les versions existantes ne
-// changent pas (« — » pour un texte absent). L'indemnité n'est pas imprimée sur les factures tant que Nelson n'a pas répondu
-// à QF-1 : l'avertissement sous le champ le dit (cadrage FE-2c, § 2.5 ; aide complétée par la note N-11 de l'avis de
+// changent pas (« — » pour un texte absent). Depuis FE-2c-1b (« QF-1: A » de Nelson du 13-12-2026), l'indemnité est imprimée
+// sur les factures et les avoirs, sauf ceux d'un client particulier : l'aide sous le champ le dit et demande de ne pas la
+// répéter dans « Pénalités » (MC-22, choix d'affichage par défaut, à confirmer ; aide d'origine : note N-11 de l'avis de
 // l'expert-comptable du 13-12-2026). Aucun texte n'est proposé par défaut : la société écrit les siens.
 type Version = {
   id: string; version: number; mentions: string; cgv: string; penalites: string; escompte?: string | null; indemniteForfaitaire?: string | null;
@@ -65,7 +66,7 @@ export default function MentionsLegales() {
     <p id="aide-escompte" className="text-xs text-gray-500">Obligatoire pour toute nouvelle version, et exigé pour émettre une facture d’échéance d’un contrat récurrent.</p>
     <label className="block text-sm font-medium" htmlFor="mentions-indemnite">Indemnité forfaitaire pour frais de recouvrement</label>
     <textarea required id="mentions-indemnite" name="indemniteForfaitaire" className="form-input min-h-16" aria-describedby="aide-indemnite"/>
-    <p id="aide-indemnite" className="text-xs text-gray-500">Écrivez le texte remis à vos clients professionnels ; « Sans objet » seulement si vous n’en avez aucun. Ce texte n’est pas encore imprimé sur les factures : tant qu’il ne l’est pas, gardez la mention de l’indemnité forfaitaire dans « Pénalités ».</p>
+    <p id="aide-indemnite" className="text-xs text-gray-500">Écrivez le texte remis à vos clients professionnels ; « Sans objet » seulement si vous n’en avez aucun. Il est imprimé sur les factures et les avoirs, sauf ceux d’un client particulier : ne le répétez pas dans « Pénalités ».</p>
     <div className="flex gap-2"><button className="btn btn-primary" type="submit">Créer</button><button className="btn btn-secondary" type="button" onClick={() => setOuvert(false)}>Annuler</button></div>
   </form>;
   const contenu = (v: Version) => <div className="mt-3 space-y-3 whitespace-pre-wrap">
