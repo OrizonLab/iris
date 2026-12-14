@@ -10,6 +10,22 @@ const base64url = (valeur: object) => Buffer.from(JSON.stringify(valeur)).toStri
 // contrôle) : libellé en français, en correspondance exacte, et non le code stocké ; « Brouillon » figure aussi dans la colonne
 // du numéro d'un brouillon, et « Émise » contient « Émis », le libellé d'un avoir.
 const celluleStatut = (ligne: Locator) => ligne.locator('td').nth(6);
+// Lot FE-2d-3a (cadrage FE-2d-3a v3 du 14-12-2026, section 3, point 4 ; FE-2 Q1 A de Nelson du 06-12-2026, « Les manques sont
+// signalés sur le brouillon ») : le brouillon d'un client « B2B France » porte, en dernier texte sous l'origine (4e colonne), le
+// signal des données de la facture électronique manquantes (server/src/domaines/factures/signalFactureElectronique.ts). Son texte
+// exact, qui dépend de l'identité de la société (état partagé de la base conservée), est éprouvé par
+// signal-facture-electronique.spec.ts ; ici, la cellule est comparée sans lui, et sa présence est affirmée à part, avec la cause
+// propre au client de parcours (fixtures.ts : « B2B France » créé sans adresse électronique de facturation, BT-49).
+const DEBUT_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
+const SIGNAL_FE_SANS_ADRESSE_CLIENT = /^Données manquantes pour la facture électronique : .*adresse électronique de facturation du client \(BT-49\)/;
+const celluleOrigine = (ligne: Locator) => ligne.locator('td').nth(3);
+const enExpression = (texte: string) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Texte de la cellule « Origine » sans le signal FE-2d-3a (retiré d'une copie de la cellule), espaces réduits comme toHaveText.
+const origineSansSignalFe = (ligne: Locator) => celluleOrigine(ligne).evaluate((cellule, debut) => {
+  const copie = cellule.cloneNode(true) as Element;
+  copie.querySelectorAll('span').forEach((span) => { if ((span.textContent ?? '').startsWith(debut)) span.remove(); });
+  return (copie.textContent ?? '').replace(/\s+/g, ' ').trim();
+}, DEBUT_SIGNAL_FE);
 function jetonPour(userId: string) {
   const corps = `${base64url({ alg: 'HS256', typ: 'JWT' })}.${base64url({ id: userId })}`;
   return `${corps}.${createHmac('sha256', 'secret-e2e-uniquement').update(corps).digest('base64url')}`;
@@ -382,8 +398,12 @@ test.describe('Facturation — parcours utilisateur', () => {
       await expect(ligne).toHaveCount(1);
       // FE-2c-2 (MC-29) : sous l'origine d'un brouillon de facture, la catégorie d'opération que l'émission retiendrait (lignes
       // sans nature : prestations, proposition « Prestation de services ») ; l'origine elle-même reste en correspondance exacte.
-      await expect(ligne.locator('td').nth(3), `origine affichée pour ${client.raisonSociale}`).toHaveText(`${colonne}Catégorie d’opération : Prestation de services (proposition)`);
-      await expect(ligne.locator('td').nth(3).locator('span')).toHaveText(['Catégorie d’opération : Prestation de services (proposition)']);
+      // FE-2d-3a : la cellule est comparée sans le signal, que les deux dernières assertions affirment (un seul, en dernier).
+      await expect(celluleOrigine(ligne), `début de l’origine affichée pour ${client.raisonSociale}`).toHaveText(new RegExp(`^${enExpression(colonne)}Catégorie d’opération : Prestation de services \\(proposition\\)`));
+      await expect.poll(() => origineSansSignalFe(ligne), { message: `origine affichée pour ${client.raisonSociale}` }).toBe(`${colonne}Catégorie d’opération : Prestation de services (proposition)`);
+      await expect(celluleOrigine(ligne).locator('span').filter({ hasNotText: DEBUT_SIGNAL_FE })).toHaveText(['Catégorie d’opération : Prestation de services (proposition)']);
+      await expect(celluleOrigine(ligne).locator('span').filter({ hasText: DEBUT_SIGNAL_FE })).toHaveCount(1);
+      await expect(celluleOrigine(ligne).locator('span').last(), `signal FE-2d-3a pour ${client.raisonSociale}`).toHaveText(SIGNAL_FE_SANS_ADRESSE_CLIENT);
       await ligne.getByRole('button', { name: 'Voir l’origine' }).click();
       // Le panneau de cette facture, et non celui de la précédente.
       await expect(detail.locator('p').filter({ hasText: /^Client :/ })).toHaveText(`Client : ${client.raisonSociale}`);
