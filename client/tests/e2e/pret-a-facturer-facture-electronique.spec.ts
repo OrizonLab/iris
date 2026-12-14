@@ -34,10 +34,11 @@ const SIGNAL_DESACTIVE = `${DEBUT_SIGNAL}${BT49}. À compléter : fiche du clien
 // Réglage activé : les manques sans marque, les écarts, la phrase finale, puis qui complète (N5).
 const SIGNAL_ACTIVE = `${DEBUT_SIGNAL}${BT49}. ${ECARTS} ${PHRASE} À compléter : fiche du client.`;
 const AIDE_UNITE = 'L’unité est exigée, avec sa correspondance (« TVA à 0 % et unités »), pour un client « B2B France » une fois le contrôle de la facture électronique activé.';
+const AIDE_UNITE_AVOIR = 'L’unité est exigée, avec sa correspondance (« TVA à 0 % et unités »), pour un client « B2B France » une fois le contrôle de la facture électronique activé, sauf si la facture d’origine en manquait déjà.';
 const reglage = (actif: boolean) => (actif ? 'Contrôle avant le numéro activé.' : 'Contrôle avant le numéro désactivé (écran Société).');
 const detailAttendu = (actif: boolean, { signales, refuses }: Decompte) => (signales === 0
   ? `${reglage(actif)} Aucun brouillon ne porte de signal de la facture électronique.`
-  : `${reglage(actif)} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} dont l’émission sera refusée tant que le signal demeure ; le détail figure sur chaque brouillon.`);
+  : `${reglage(actif)} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} seront refusé(s) à l’émission tant que leur signal demeure ; le détail figure sur chaque brouillon.`);
 
 type Client = { id: string; raisonSociale: string; siren: string };
 type Piece = { id: string; statut: string; numero: string | null; signalFactureElectronique?: string | null; lignes: { id: string; casTvaZeroId: string | null }[] };
@@ -278,6 +279,6 @@ test.describe('« Prêt à facturer » et signal aligné sur le contrôle de la 
 
     await (await ligneDe(page, client.raisonSociale, emise.numero!)).getByRole('button', { name: 'Créer un avoir partiel', exact: true }).click();
     const formAvoir = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouvel avoir partiel' }) });
-    await expect(formAvoir.getByRole('textbox', { name: 'Unité ligne avoir 1' })).toHaveAccessibleDescription(AIDE_UNITE);
+    await expect(formAvoir.getByRole('textbox', { name: 'Unité ligne avoir 1' })).toHaveAccessibleDescription(AIDE_UNITE_AVOIR);
   });
 });

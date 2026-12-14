@@ -1,8 +1,10 @@
 -- Lot FE-2d-3c : variante stricte de M-10 (migration 20261213120000_lignes_unite_cas_tva_zero, l. 59 et 77) et du choix 8
 -- de #837 (note N3 de l'audit des droits de #837 : « la variante stricte, un déclencheur à la sortie du brouillon, est à
 -- reprendre avec FE-2d, quand les copies deviendront exigibles »). Option (a) du contrôle de cohérence du cadrage (B5) :
--- à la sortie du brouillon d'une facture (BROUILLON -> EMISE, seul chemin d'émission d'une facture), les copies écrites par
--- l'API doivent être égales à leur source du jour, sous le verrou du paramétrage que l'émission tient déjà :
+-- à la sortie du brouillon d'une facture (BROUILLON -> EMISE, seul chemin d'émission d'une facture par l'API ; une facture
+-- insérée directement au statut émis, en SQL, n'est pas couverte, ses lignes étant insérées après elle : N2 de l'audit des
+-- droits et N-7 de l'avis sur #899), les copies écrites par l'API doivent être égales à leur source du jour, sous le verrou
+-- du paramétrage que l'émission tient déjà :
 --   - copie du type de client, toujours faite depuis #837 ;
 --   - par ligne, les quatre copies du cas de TVA à 0 % égales aux valeurs du cas, ou toutes nulles sans cas
 --     (« toutes ou aucune, motif selon la catégorie », que le cas porte) ;

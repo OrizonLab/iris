@@ -87,7 +87,7 @@ const CLES_CONTROLE = ['bloquant', 'cle', 'detail', 'libelle', 'pret', 'route'];
 const reglage = (actif) => (actif ? 'Contrôle avant le numéro activé.' : 'Contrôle avant le numéro désactivé (écran Société).');
 const detail = (actif, signales, refuses) => (signales === 0
   ? `${reglage(actif)} Aucun brouillon ne porte de signal de la facture électronique.`
-  : `${reglage(actif)} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} dont l’émission sera refusée tant que le signal demeure ; le détail figure sur chaque brouillon.`);
+  : `${reglage(actif)} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} seront refusé(s) à l’émission tant que leur signal demeure ; le détail figure sur chaque brouillon.`);
 
 // Messages du déclencheur (migration 20261214200000_copies_sortie_brouillon) et des gardes existantes qui le précèdent.
 const DECL = {
@@ -251,7 +251,7 @@ describe(TITRE_PUR, () => {
   // valeur ni aucun texte de signal n'est recopié. États : un brouillon sans signal, un signalé sans refus, un signalé avec refus,
   // et un état « refus » sans texte (jamais produit par le signal), qui ne compte pas. Lectures écartées : un décompte des refus
   // sans texte, un contrôle bloquant, un `pret` faux sans brouillon signalé, un détail qui citerait un signal.
-  test('décompte de « Prêt à facturer » : brouillons signalés, dont ceux dont l’émission sera refusée ; non bloquant, sans valeur ; réglage dit dans le détail', () => {
+  test('décompte de « Prêt à facturer » : brouillons signalés, dont ceux qui seront refusés à l’émission ; non bloquant, sans valeur ; réglage dit dans le détail', () => {
     for (const actif of [false, true]) {
       const vide = sig.controleFactureElectroniqueDepuisEtats([], actif);
       assert.deepEqual(Object.keys(vide).sort(), CLES_CONTROLE);
@@ -867,6 +867,21 @@ if (!process.env.TEST_DATABASE_URL) {
       const annulee = await b.ok(b.avoirTotal(ancienne.id));
       assert.equal(annulee.statut, 'ANNULEE');
       assert.equal((await piece(annulee.avoir.id)).clientTypeClient, null, 'avoir : copie du type de l’origine, nulle');
+    });
+
+    // Audit des montants de la PR #899 (T1) : la correspondance compare le texte exact de l'unité, majuscules comprises (M-4 ;
+    // schema.prisma, CorrespondanceUnite ; codesUnite). Une unité qui ne diffère d'une correspondance que par la casse n'a pas
+    // de code : l'API copie un code nul, et le déclencheur doit l'admettre. Écarte un déclencheur qui joindrait la
+    // correspondance sans tenir compte de la casse (lower, ILIKE) : il refuserait cette émission par l'API (500).
+    test('T1 (audit des montants) : unité qui ne diffère d’une correspondance que par la casse : l’émission par l’API passe, code d’unité nul', async () => {
+      const unite = o.unite('casse FE-2d-3c');
+      assert.notEqual(unite.toUpperCase(), unite, 'unité en minuscules');
+      await o.creerCorrespondance(unite, 'C62');
+      const client = await complet('unité en majuscules');
+      const p = await brouillon(client, [L({ unite: unite.toUpperCase() })]);
+      const emise = await b.emise(p.id);
+      assert.equal(emise.statut, 'EMISE');
+      assert.deepEqual((await o.lignes(p.id)).map((l) => [l.unite, l.uniteCode]), [[unite.toUpperCase(), null]]);
     });
   });
 }

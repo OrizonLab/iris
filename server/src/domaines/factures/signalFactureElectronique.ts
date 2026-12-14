@@ -200,7 +200,7 @@ export function controleFactureElectroniqueDepuisEtats(etats: EtatSignal[], cont
     libelle: 'Données de la facture électronique (brouillons)',
     detail: signales === 0
       ? `${reglage} Aucun brouillon ne porte de signal de la facture électronique.`
-      : `${reglage} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} dont l’émission sera refusée tant que le signal demeure ; le détail figure sur chaque brouillon.`,
+      : `${reglage} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} seront refusé(s) à l’émission tant que leur signal demeure ; le détail figure sur chaque brouillon.`,
     route: '/factures',
   };
 }
