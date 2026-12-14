@@ -53,9 +53,10 @@ export function FacturesAvoirPartiel({ creerAvoirPartiel, factureAvoir, setFactu
                 <button type="button" className="btn btn-secondary sm:col-span-2" disabled={lignesAvoir.length === 1} onClick={() => supprimerLigneAvoir(index)} aria-label={`Supprimer la ligne d’avoir ${index + 1}`}>
                   <Trash2 size={16} /> Supprimer
                 </button>
-                <input maxLength={40} className="form-input sm:col-span-3" value={ligne.unite} onChange={(e) => modifierLigneAvoir(index, 'unite', e.target.value)} placeholder="Unité (facultative)" aria-label={`Unité ligne avoir ${index + 1}`} />
+                <input maxLength={40} className="form-input sm:col-span-3" value={ligne.unite} onChange={(e) => modifierLigneAvoir(index, 'unite', e.target.value)} placeholder="Unité (facultative)" aria-label={`Unité ligne avoir ${index + 1}`} aria-describedby="aide-unite-avoir" />
               </div>
             ))}
+            <p id="aide-unite-avoir" className="text-xs text-gray-500">L’unité est exigée, avec sa correspondance (« TVA à 0 % et unités »), pour un client « B2B France » une fois le contrôle de la facture électronique activé, sauf si la facture d’origine en manquait déjà.</p>
             </fieldset>
           </section>
           <div data-testid="aperçu-avoir" className="grid gap-3 rounded-lg border bg-white p-3 text-sm sm:grid-cols-3">

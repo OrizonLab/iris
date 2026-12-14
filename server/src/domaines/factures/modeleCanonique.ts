@@ -317,11 +317,17 @@ export function donneesObligatoiresManquantes(m: ModeleCanonique): Manque[] {
 }
 
 // --- RI-1 (avis de l'expert-comptable sur #888, correctif 1 ; R-B de l'avis du 14-12-2026 sur le cadrage de FE-2d-3a) ---
-// Client « B2B UE » dont une ligne porte la catégorie K ou AE sans numéro de TVA du client (BT-48) : signal sur le brouillon
-// (./signalFactureElectronique.ts) et refus de l'émission (./controleFactureElectronique.ts).
+// Pièce sans numéro de TVA du client (BT-48) qui porte une ligne K (livraison intracommunautaire), quel que soit le type de
+// client, ou une ligne AE d'un client « B2B UE » : signal sur le brouillon (./signalFactureElectronique.ts) et refus de
+// l'émission (./controleFactureElectronique.ts).
+// RI-1/K (lot FE-2d-3c) : réponse de Nelson du 14-12-2026 (19:25:40 UTC) à la carte posée à 16:27:34 UTC, option « Oui,
+// toute ligne K » ; source : avis de l'expert-comptable sur #896,
+// BOI-TVA-DECLA-30-20-20-30 § 50 (numéro de l'acquéreur pour toute livraison intracommunautaire). Avant RI-1/K : client
+// « B2B UE » seul, pour K comme pour AE.
 export function ri1Manquant(m: ModeleCanonique): boolean {
-  if (m.contexte.typeClient !== TYPE_CLIENT_B2B_UE) return false;
-  if (!m.lignes.some((l) => l.categorie === 'K' || l.categorie === 'AE')) return false;
+  const k = m.lignes.some((l) => l.categorie === 'K');
+  const ae = m.lignes.some((l) => l.categorie === 'AE');
+  if (!k && !(ae && m.contexte.typeClient === TYPE_CLIENT_B2B_UE)) return false;
   return donneesObligatoiresManquantes(m).some((x) => x.bt === 'BT-48');
 }
 

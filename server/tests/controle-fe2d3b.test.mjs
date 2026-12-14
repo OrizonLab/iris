@@ -189,10 +189,11 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(ecarts(reduit([entree('S', 20, 10.03, 2.05), o], [ligneDe('S'), ligneDe('O', 2)])), ['BR-CO-17', 'BR-O-11', 'BR-O-12']);
   });
 
-  // RI-1 (avis sur #888, correctif 1) : client « B2B UE », ligne K ou AE, sans BT-48. Écarte RI-1 pour un « B2B France » en K ou
-  // en AE (son SIREN couvre AE, R-B ; une ligne K lui demande BT-48 par la liste, sans RI-1), pour une ligne S ou E, ou malgré
-  // le numéro de TVA.
-  test('ri1Manquant : client « B2B UE » avec une ligne K ou AE sans numéro de TVA ; jamais pour un autre type, une autre catégorie ou avec le numéro', () => {
+  // RI-1 (avis sur #888, correctif 1) : client « B2B UE », ligne K ou AE, sans BT-48. Depuis RI-1/K (lot FE-2d-3c, réponse
+  // de Nelson du 14-12-2026, 19:25:40 UTC, carte « Oui, toute ligne K » ; source : avis de l'expert-comptable sur #896, BOI-TVA-DECLA-30-20-20-30 § 50) : une ligne K sans BT-48, quel que soit
+  // le type de client ; la ligne AE reste réservée au « B2B UE ». Écarte RI-1 pour un autre type en AE (son SIREN couvre AE,
+  // R-B), une ligne K d'un client sans numéro admise hors « B2B UE », RI-1 pour une ligne S ou E, ou malgré le numéro de TVA.
+  test('ri1Manquant : une ligne K sans numéro de TVA du client, quel que soit le type (RI-1/K), ou une ligne AE d’un client « B2B UE » ; jamais pour une autre catégorie ou avec le numéro', () => {
     const zero = (categorie, acheteur) => modele(sourceComplete({
       totalHt: 50, totalTva: 0, totalTtc: 50, datePrestation: '2026-12-10', lieu: { ...LIEU_VIDE, adresse: '1 Hauptstraße', codePays: 'DE' },
       ventilation: [{ tauxTva: 0, totalHt: 50, totalTva: 0 }],
@@ -203,7 +204,9 @@ describe(TITRE_PUR, () => {
       assert.equal(mc.ri1Manquant(zero(categorie, { typeClient: 'B2B_UE' })), true, `« B2B UE », ${categorie}`);
       assert.equal(mc.ri1Manquant(zero(categorie, { typeClient: 'B2B_UE', tvaIntra: 'DE123456789' })), false, `« B2B UE » avec TVA, ${categorie}`);
       for (const typeClient of ['B2B_FRANCE', 'B2B_HORS_UE', 'ENTITE_PUBLIQUE', 'ASSOCIATION', 'PARTICULIER', null]) {
-        assert.equal(mc.ri1Manquant(zero(categorie, { typeClient, siren: '845845845' })), false, `${typeClient}, ${categorie}`);
+        // RI-1/K : une ligne K sans numéro, quel que soit le type ; une ligne AE, jamais hors « B2B UE ».
+        assert.equal(mc.ri1Manquant(zero(categorie, { typeClient, siren: '845845845' })), categorie === 'K', `${typeClient}, ${categorie}`);
+        assert.equal(mc.ri1Manquant(zero(categorie, { typeClient, siren: '845845845', tvaIntra: 'FR12845845845' })), false, `${typeClient} avec TVA, ${categorie}`);
       }
     }
     assert.equal(mc.ri1Manquant(zero('E', { typeClient: 'B2B_UE' })), false, '« B2B UE », exonération E');
@@ -823,8 +826,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // sans numéro de TVA : 409 au texte exact de RI-1, réglage désactivé puis activé, pour chaque compte de l'administration, sans
     // rien écrire ; un brouillon S seul du même client s'émet ; le numéro saisi sur la fiche, K et AE s'émettent (réglage activé :
     // le « B2B UE » n'est pas soumis aux manques, B2). « B2B France » avec SIREN, ligne AE sans TVA : admise, réglage activé
-    // (client complet) et désactivé. « B2B France » avec une ligne K sans TVA, réglage désactivé : admise (RI-1 ne vise que le
-    // « B2B UE »). Lectures écartées : RI-1 placé sous le réglage ; RI-1 étendu à une ligne S ou à un autre type de client ; un
+    // (client complet) et désactivé. « B2B France » avec une ligne K sans TVA, réglage désactivé : refusée depuis RI-1/K (lot
+    // FE-2d-3c, réponse de Nelson du 14-12-2026, « Oui, toute ligne K » ; fe2d3c-ri1k.test.mjs), au texte de RI-1.
+    // Lectures écartées : RI-1 placé sous le réglage ; RI-1 étendu à une ligne S, ou à une ligne AE d'un autre type de client ; un
     // refus restant une fois le numéro saisi.
     test('critère 6 : RI-1, une facture « B2B UE » avec une ligne K ou AE sans numéro de TVA du client est refusée (409), réglage désactivé ou activé ; avec le numéro, admise ; « B2B France » en AE avec SIREN, admise', async () => {
       await regler(SOCIETE_COMPLETE);
@@ -856,7 +860,7 @@ if (!process.env.TEST_DATABASE_URL) {
       });
       const pro = await clientDe('B2B_FRANCE', { siren: true, libelle: 'RI-1 B2B France' });
       await emissionAdmise((await brouillon(pro, [L({ tauxTva: 0, casTvaZeroId: casAE.id })])).id, '« B2B France » en AE avec SIREN, réglage désactivé');
-      await emissionAdmise((await brouillon(pro, [L({ tauxTva: 0, casTvaZeroId: casK.id })])).id, '« B2B France » en K sans TVA, réglage désactivé');
+      await emissionRefusee((await brouillon(pro, [L({ tauxTva: 0, casTvaZeroId: casK.id })])).id, RI1, '« B2B France » en K sans TVA, réglage désactivé (RI-1/K)');
       await sansTrou();
     });
 

@@ -589,11 +589,14 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([brouillonEnBase.statut, brouillonEnBase.mentionsLegalesVersionId, brouillonEnBase.clientAdresse], ['BROUILLON', null, null]);
       const mentions = await prisma.mentionsLegalesVersion.findFirstOrThrow({ where: { actif: true, publieeLe: { not: null } }, select: { id: true } });
       const identiteEmetteurId = (await prisma.facture.findUniqueOrThrow({ where: { id: f.factureEmise.id } })).identiteEmetteurId;
+      // Copie du type de client, que la base exige à la sortie du brouillon d'une facture depuis FE-2d-3c (déclencheur
+      // facture_verifie_copies_emission, variante stricte de M-10), comme l'émission par l'API la pose.
+      const clientTypeClient = (await prisma.client.findUniqueOrThrow({ where: { id: f.client.id }, select: { typeClient: true } })).typeClient;
       const fabriquer = async (libelle, { avecMentions, avecAdresse }) => {
         const brouillon = await creerBrouillonFacture(f.client.id, [{ designation: `TEST ${libelle}`, quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }], `TEST ${libelle}`);
         await prisma.$transaction(async (tx) => {
           await tx.facture.update({ where: { id: brouillon.id }, data: {
-            statut: 'EMISE', annee: 2026, numero: `TEST-6B1A-${suffixe()}`, emisLe: new Date(), identiteEmetteurId,
+            statut: 'EMISE', annee: 2026, numero: `TEST-6B1A-${suffixe()}`, emisLe: new Date(), identiteEmetteurId, clientTypeClient,
             mentionsLegalesVersionId: avecMentions ? mentions.id : null, clientAdresse: avecAdresse ? '5 rue de la Facturation\n75002 Paris' : null,
           } });
           const regles = new Map((await tx.regleComptable.findMany({ include: { compte: true } })).map((r) => [r.cle, r]));

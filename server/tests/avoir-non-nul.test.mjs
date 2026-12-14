@@ -653,7 +653,8 @@ if (!TEST_DATABASE_URL) {
           { factureId: piece.id, ordre: 0, cle: 'CLIENT', journalCode: 'VE', compteNum: '411000', compteLib: 'TEST Clients', debit: 0.01, credit: 0 },
           { factureId: piece.id, ordre: 1, cle: 'TVA:20', tauxTva: 20, journalCode: 'VE', compteNum: '445710', compteLib: 'TEST TVA', debit: 0, credit: 0.01 },
         ] });
-        return tx.facture.update({ where: { id: piece.id }, data: { ecrituresScellees: true, statut: 'EMISE' } });
+        // Copie du type de client posée avec le statut, comme l'API (FE-2d-3c, déclencheur facture_verifie_copies_emission).
+        return tx.facture.update({ where: { id: piece.id }, data: { ecrituresScellees: true, statut: 'EMISE', clientTypeClient: client.typeClient } });
       });
       assert.deepEqual([factureTvaSeule.type, factureTvaSeule.statut, ...nombres([factureTvaSeule.totalHt, factureTvaSeule.totalTva, factureTvaSeule.totalTtc])], ['FACTURE', 'EMISE', 0, 0.01, 0.01]);
       const sequenceAvant = await sequence();

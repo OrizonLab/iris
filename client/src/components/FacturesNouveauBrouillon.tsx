@@ -136,7 +136,7 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
                   <button type="button" className="btn btn-secondary sm:col-span-2" disabled={lignes.length === 1} onClick={() => supprimerLigne(index)} title={lignes.length === 1 ? 'Une facture doit conserver au moins une ligne' : 'Supprimer cette ligne'}>
                     <Trash2 size={16} /> Supprimer
                   </button>
-                  <input maxLength={40} className="form-input sm:col-span-3" value={ligne.unite} onChange={(e) => modifierLigne(index, 'unite', e.target.value)} placeholder="Unité (facultative)" aria-label={`Unité ligne ${index + 1}`} />
+                  <input maxLength={40} className="form-input sm:col-span-3" value={ligne.unite} onChange={(e) => modifierLigne(index, 'unite', e.target.value)} placeholder="Unité (facultative)" aria-label={`Unité ligne ${index + 1}`} aria-describedby="aide-unite-brouillon" />
                   {aZero(ligne.tauxTva) && casActifs.length > 0 && (
                     <select className="form-input sm:col-span-6" value={ligne.casTvaZeroId} onChange={(e) => modifierLigne(index, 'casTvaZeroId', e.target.value)} aria-label={`Cas de TVA à 0 % ligne ${index + 1}`}>
                       <option value="">— non renseigné —</option>
@@ -145,6 +145,7 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
                   )}
                 </div>
               ))}
+              <p id="aide-unite-brouillon" className="text-xs text-gray-500">L’unité est exigée, avec sa correspondance (« TVA à 0 % et unités »), pour un client « B2B France » une fois le contrôle de la facture électronique activé.</p>
             </section>
           )}
           <button className="btn btn-primary" type="submit" disabled={Boolean(interventionTempsPasse) && !apercuTempsPasse}><Send size={16} /> {interventionTempsPasse ? 'Créer le brouillon au temps passé' : 'Créer le brouillon'}</button>
