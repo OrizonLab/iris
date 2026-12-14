@@ -119,7 +119,7 @@ L'API GitHub n'était pas ouverte, dans cet environnement, pour les dépôts tie
 4. **Une pièce transmise est produite une fois**, conservée avec son empreinte, jamais recalculée.
 5. **Le journal des statuts est en ajout seul**, horodaté par la base, avec la preuve de la PA.
 6. **Règle permanente 1.** Une règle légale reste dans le code avec sa source. Ce qui varie d'une société à l'autre devient un paramètre, sans valeur métier inventée.
-7. **Rien ne change sans réglage.** Tant que le connecteur de PA n'est pas activé, Iris se comporte comme aujourd'hui. Le comportement après la date d'obligation est une question (N-14).
+7. **Rien ne change sans réglage.** Tant que le connecteur de PA n'est pas activé, Iris se comporte comme aujourd'hui. Le comportement après la date d'obligation est une question (N-14). *Suite, 14-12-2026 : ce principe ne vaut plus pour les refus que Nelson a voulus sans réglage (ligne à 0 % sans cas, FE-2d-1 ; date de la prestation d'un particulier, QF-4 ; numéro de TVA d'un client « B2B UE » pour une ligne `K` ou `AE`, RI-1, FE-2d-3b) ; le contrôle avant le numéro de FE-2d-3b s'active à la main, par le super administrateur, avant le connecteur.*
 
 ### 4.2 Schéma
 

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
+import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
 
 // Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; cadrage du 14-12-2026, B1 et B2 du contrôle de
 // cohérence appliquées). Appelé dans la transaction de l'émission d'une facture (POST /api/factures/:id/emettre), de l'avoir
@@ -33,13 +33,17 @@ export const REFUS_RI1 = 'Mention obligatoire manquante : numéro de TVA intraco
 export const PREFIXE_REFUS_CONTROLE = 'Contrôle de la facture électronique : émission refusée';
 const TYPE_CLIENT_CONTROLE = 'B2B_FRANCE';
 
+// Un avoir naît émis, sans brouillon : le code d'unité d'une ligne d'avoir partiel se complète sur le formulaire de l'avoir
+// (C1 du contrôle de cohérence avant fusion ; texte : choix par défaut, à confirmer).
+export const A_COMPLETER_UNITES_AVOIR = 'unités des lignes de l’avoir et leur correspondance (« TVA à 0 % et unités », administration)';
+
 // Message du refus (choix par défaut, à confirmer) : les données manquantes, avec qui les complète, puis les écarts ; aucune
 // valeur.
-export function messageRefusControle(manques: Manque[], ecarts: Ecart[]): string {
+export function messageRefusControle(manques: Manque[], ecarts: Ecart[], avoir = false): string {
   const parties: string[] = [];
   if (manques.length) parties.push(`données manquantes : ${manques.map((x) => `${x.libelle} (${x.bt})`).join(' ; ')}`);
   if (ecarts.length) parties.push(`incohérences : ${ecarts.map((x) => `${x.libelle} (${x.bt})`).join(' ; ')}`);
-  const qui = [...new Set(manques.map((x) => x.aCompleter))];
+  const qui = [...new Set(manques.map((x) => (avoir && x.aCompleter === A_COMPLETER.UNITES ? A_COMPLETER_UNITES_AVOIR : x.aCompleter)))];
   return `${PREFIXE_REFUS_CONTROLE}, ${parties.join(' ; ')}.${qui.length ? ` À compléter : ${qui.join(' ; ')}.` : ''}`;
 }
 
@@ -53,7 +57,7 @@ export function refusControle(modele: ModeleCanonique, origine: ModeleCanonique 
   };
   const manques = propres(donneesObligatoiresManquantes(modele), origine ? donneesObligatoiresManquantes(origine) : []);
   const ecarts = propres(ecartsDuFormat(modele), origine ? ecartsDuFormat(origine) : []);
-  return manques.length || ecarts.length ? messageRefusControle(manques, ecarts) : null;
+  return manques.length || ecarts.length ? messageRefusControle(manques, ecarts, modele.codeType === '381') : null;
 }
 
 // Dans la transaction, la pièce passée à EMISE (facture) ou créée émise (avoir) : lit le réglage (la société est déjà sous

@@ -46,6 +46,8 @@ const QUI = {
   CLIENT: 'fiche du client',
   SOCIETE: 'réglages de la société (super administrateur)',
   UNITES: 'unités des lignes du brouillon et leur correspondance (« TVA à 0 % et unités », administration)',
+  // Avoir, qui naît émis sans brouillon (C1 du contrôle de cohérence avant fusion) : ses propres lignes.
+  UNITES_AVOIR: 'unités des lignes de l’avoir et leur correspondance (« TVA à 0 % et unités », administration)',
   BROUILLON: 'brouillon de la facture',
 };
 const BT49 = 'adresse électronique de facturation du client (BT-49)';
@@ -257,7 +259,7 @@ describe(TITRE_PUR, () => {
     assert.equal(mc.donneesObligatoiresManquantes(origine).find((x) => x.bt === 'BT-130').libelle, 'code d’unité des lignes 1, 2 et 3');
     assert.equal(mc.donneesObligatoiresManquantes(avoirDe()).find((x) => x.bt === 'BT-130').libelle, 'code d’unité de la ligne 1');
     assert.equal(cfe.refusControle(avoirDe(), origine, true), null, 'B1 : même BT, autre libellé');
-    assert.equal(cfe.refusControle(avoirDe(), null, true), refus({ donnees: [BT49, unite('de la ligne 1')], qui: [QUI.CLIENT, QUI.UNITES] }), 'sans origine : tout manque compte');
+    assert.equal(cfe.refusControle(avoirDe(), null, true), refus({ donnees: [BT49, unite('de la ligne 1')], qui: [QUI.CLIENT, QUI.UNITES_AVOIR] }), 'sans origine : tout manque compte ; avoir : ses lignes, jamais un brouillon');
     const sansBt34 = avoirDe({ vendeur: { ...VENDEUR, adresseReceptionStatuts: null } });
     assert.equal(cfe.refusControle(sansBt34, origine, true), refus({ donnees: [BT34], qui: [QUI.SOCIETE] }));
     assert.equal(cfe.refusControle(sansBt34, origine, false), null, 'réglage désactivé');
@@ -712,9 +714,9 @@ if (!process.env.TEST_DATABASE_URL) {
         } finally {
           await regler({ adresseReceptionStatuts: `${SIREN_SOCIETE}_STATUTS` });
         }
-        await b.refuse(() => o.avoirPartiel(f.id, [{ ...ligneCodee, unite: undefined }]), 409, refus({ donnees: [unite('de la ligne 1')], qui: [QUI.UNITES] }), 'avoir partiel d’une ligne sans unité');
+        await b.refuse(() => o.avoirPartiel(f.id, [{ ...ligneCodee, unite: undefined }]), 409, refus({ donnees: [unite('de la ligne 1')], qui: [QUI.UNITES_AVOIR] }), 'avoir partiel d’une ligne sans unité');
         const sansCorrespondance = o.unite('unité sans code FE-2d-3b');
-        await b.refuse(() => o.avoirPartiel(f.id, [{ ...ligneCodee, unite: sansCorrespondance }]), 409, refus({ donnees: [unite('de la ligne 1')], qui: [QUI.UNITES] }), 'avoir partiel d’une unité sans correspondance');
+        await b.refuse(() => o.avoirPartiel(f.id, [{ ...ligneCodee, unite: sansCorrespondance }]), 409, refus({ donnees: [unite('de la ligne 1')], qui: [QUI.UNITES_AVOIR] }), 'avoir partiel d’une unité sans correspondance');
         await b.ok(o.avoirPartiel(f.id, [ligneCodee]), 201);
       });
     });

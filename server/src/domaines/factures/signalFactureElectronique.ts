@@ -9,8 +9,8 @@ import { donneesObligatoiresManquantes, jourIso, modeleCanonique, ri1Manquant, s
 
 // Signal des données obligatoires de la facture électronique manquantes sur un brouillon (lot FE-2d-3a ; FE-2 Q1 A, réponse de
 // Nelson du 06-12-2026, texte de l'option : « Les manques sont signalés sur le brouillon et dans « Prêt à facturer ». Le refus
-// avant le numéro n'agit que si un réglage de la société est activé » ; le signal de « Prêt à facturer » et le refus viennent
-// avec FE-2d-3b). Non bloquant ; rendu par GET /api/factures (`signalFactureElectronique`, texte ou null), jamais le modèle.
+// avant le numéro n'agit que si un réglage de la société est activé » ; le refus avant le numéro est livré par FE-2d-3b,
+// le signal de « Prêt à facturer » vient avec FE-2d-3c). Non bloquant ; rendu par GET /api/factures (`signalFactureElectronique`, texte ou null), jamais le modèle.
 //
 // Préfiguration du brouillon : le modèle canonique (./modeleCanonique.ts) de ce que l'émission copierait aujourd'hui, par les
 // mêmes fonctions pures (copiesPaiement, optionDebitsEmission, categorieALEmission, decisionLieu, identiteNormalisee,
