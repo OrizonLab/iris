@@ -411,7 +411,8 @@ if (!TEST_DATABASE_URL) {
       const brouillonZero = await pieceAdmise({ ...zero, statut: 'BROUILLON', ecritures: [] });
       await transaction(async (tx) => {
         await tx.ecritureFacture.create({ data: { factureId: brouillonZero.id, ordre: 0, cle: 'CLIENT', journalCode: 'VE', compteNum: '411000', compteLib: 'TEST CLIENT', debit: 0, credit: 0 } });
-        await tx.facture.update({ where: { id: brouillonZero.id }, data: { statut: 'EMISE', ecrituresScellees: true } });
+        // Copie du type de client posée avec le statut, comme l'API (FE-2d-3c, déclencheur facture_verifie_copies_emission).
+        await tx.facture.update({ where: { id: brouillonZero.id }, data: { statut: 'EMISE', ecrituresScellees: true, clientTypeClient: client.typeClient } });
       });
       assert.equal((await enBase(brouillonZero.id)).statut, 'EMISE');
       // Avoir à 0,00 € (cohérent par ailleurs) sur une facture de 120,00 € : refusé par la garde de #530, inchangée.
@@ -559,7 +560,8 @@ if (!TEST_DATABASE_URL) {
       const brouillonA = await pieceAdmise({ ...cas, statut: 'BROUILLON', ecritures: [] });
       await refuseEnBase(() => transaction(async (tx) => {
         await tx.ecritureFacture.createMany({ data: [D('CLIENT', '11.99'), C('VENTE_PRESTATION', '9.99'), C('TVA:20', '2', 20)].map(([cle, tauxTva, debit, credit], ordre) => ({ factureId: brouillonA.id, ordre, cle, tauxTva, journalCode: 'VE', compteNum: COMPTES[cle] ?? '445710', compteLib: `TEST ${cle}`, debit, credit })) });
-        await tx.facture.update({ where: { id: brouillonA.id }, data: { statut: 'EMISE', ecrituresScellees: true } });
+        // Copie du type de client posée avec le statut, comme l'API (FE-2d-3c, déclencheur facture_verifie_copies_emission).
+        await tx.facture.update({ where: { id: brouillonA.id }, data: { statut: 'EMISE', ecrituresScellees: true, clientTypeClient: client.typeClient } });
       }), COHERENCE.totaux(brouillonA.id), 'émission du brouillon du cas a');
       const relu = await enBase(brouillonA.id);
       assert.deepEqual([relu.statut, relu.ecrituresScellees, relu.ecrituresComptables.length], ['BROUILLON', false, 0]);

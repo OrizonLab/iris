@@ -55,6 +55,10 @@ if (!TEST_DATABASE_URL) {
       VALUES (${randomUUID()}, 'TEST-IDENTITE-FIXTURE', 'TEST Société émettrice', '12345678900011', '1 rue des Tests', '14000', 'Caen', '#1e3a8a') ON CONFLICT ("empreinte") DO NOTHING`;
     return (await prisma.identiteEmetteur.findUniqueOrThrow({ where: { empreinte: 'TEST-IDENTITE-FIXTURE' }, select: { id: true } })).id;
   };
+  // Lot FE-2d-3c (variante stricte de M-10, déclencheur facture_verifie_copies_emission) : une facture ne quitte le brouillon
+  // qu'avec la copie du type de client, que l'API pose à l'émission ; les pièces émises directement en base par les tests la
+  // reçoivent dans la même mise à jour, lue sur la fiche du client.
+  const typeClientFixture = async (id) => (await prisma.client.findUniqueOrThrow({ where: { id }, select: { typeClient: true } })).typeClient;
   // Lot 6a-2 bis : un devis ne se signe et une facture ne s'émet que pour un client identifié :
   // raison sociale, adresse de facturation et SIREN, ou nom complet et adresse s'il est de type
   // « Particulier » (lot FE-1c, qui remplace la case « pas de SIRET »). Les clients des tests qui signent ou émettent reçoivent un SIREN libre, tiré au hasard
@@ -13243,7 +13247,7 @@ if (!TEST_DATABASE_URL) {
       const original = await prisma.ecritureFacture.findFirstOrThrow({ where: { factureId: brouillon.body.id } });
       const vide = await request(app).post('/api/factures').set('Authorization', `Bearer ${session}`).send({ clientId, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST pièce sans écritures', dateEmission: '08-09-2026', dateEcheance: '08-10-2026', lignes: [{ designation: 'TEST vide', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }] });
       assert.equal(vide.status, 201);
-      await assert.rejects(async () => prisma.facture.update({ where: { id: vide.body.id }, data: { statut: 'EMISE', numero: `TEST-VIDE-${Date.now()}`, annee: 2026, ecrituresScellees: true, identiteEmetteurId: await identiteEmetteurFixture() } }), /absentes|déséquilibrées/i);
+      await assert.rejects(async () => prisma.facture.update({ where: { id: vide.body.id }, data: { statut: 'EMISE', numero: `TEST-VIDE-${Date.now()}`, annee: 2026, ecrituresScellees: true, identiteEmetteurId: await identiteEmetteurFixture(), clientTypeClient: await typeClientFixture(clientId) } }), /absentes|déséquilibrées/i);
       assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: vide.body.id } })).statut, 'BROUILLON');
       await assert.rejects(() => prisma.facture.update({ where: { id: brouillon.body.id }, data: { ecrituresScellees: false } }), /scellée : retour interdit/i);
       assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: brouillon.body.id } })).ecrituresScellees, true);
@@ -13301,12 +13305,12 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await prisma.factureLigne.findMany({ where: { factureId: facture.id } }), lignes);
       // Dès l'émission, avant même le scellement de la même transaction, la ligne est figée.
       await assert.rejects(prisma.$transaction(async (tx) => {
-        await tx.facture.update({ where: { id: brouillon.id }, data: { statut: 'EMISE', identiteEmetteurId: await identiteEmetteurFixture() } });
+        await tx.facture.update({ where: { id: brouillon.id }, data: { statut: 'EMISE', identiteEmetteurId: await identiteEmetteurFixture(), clientTypeClient: await typeClientFixture(clientId) } });
         await tx.factureLigne.update({ where: { id: ligneBrouillon.id }, data: { designation: 'TEST après émission' } });
       }), figee);
       // La suppression ne passe que par le contrôle de la pièce d'origine : il porte aussi sur le statut.
       await assert.rejects(prisma.$transaction(async (tx) => {
-        await tx.facture.update({ where: { id: brouillon.id }, data: { statut: 'EMISE', identiteEmetteurId: await identiteEmetteurFixture() } });
+        await tx.facture.update({ where: { id: brouillon.id }, data: { statut: 'EMISE', identiteEmetteurId: await identiteEmetteurFixture(), clientTypeClient: await typeClientFixture(clientId) } });
         await tx.factureLigne.delete({ where: { id: ligneBrouillon.id } });
       }), figee);
       // Ventilation de TVA : ni ajout, ni modification, ni suppression.
@@ -14942,7 +14946,7 @@ if (!TEST_DATABASE_URL) {
       const brouillon = await request(app).post('/api/factures').set('Authorization', `Bearer ${session}`).send({ clientId, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST adresse héritée', dateEmission: '10-09-2026', dateEcheance: '10-10-2026', lignes: [{ designation: 'TEST adresse héritée', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }] });
       const mentions = await prisma.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { id: true } }); assert.ok(mentions);
       await prisma.$transaction(async tx => {
-        await tx.facture.update({ where: { id: brouillon.body.id }, data: { statut: 'EMISE', annee: 2026, numero: `TEST-HERITEE-${Date.now()}`, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId: await identiteEmetteurFixture() } });
+        await tx.facture.update({ where: { id: brouillon.body.id }, data: { statut: 'EMISE', annee: 2026, numero: `TEST-HERITEE-${Date.now()}`, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId: await identiteEmetteurFixture(), clientTypeClient: await typeClientFixture(clientId) } });
         const regles = await tx.regleComptable.findMany({ include: { compte: true } });
         const tva = await tx.regleTvaComptable.findUniqueOrThrow({ where: { taux: 20 }, include: { compte: true } });
         const parCle = new Map(regles.map(r => [r.cle, r]));

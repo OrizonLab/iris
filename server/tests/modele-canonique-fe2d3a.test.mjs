@@ -37,7 +37,9 @@ const TITRE = 'Lot FE-2d-3a : signal des données manquantes du brouillon dans G
 // ---------------------------------------------------------------------------------------------------------------------------
 const PREFIXE = 'Données manquantes pour la facture électronique : ';
 const REFUSEE = ' (l’émission sera refusée)';
-const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre. À compléter : fiche du client.';
+// RI-1 : depuis FE-2d-3c (cadrage du 14-12-2026, section 3, point 2), le texte dit que l'émission sera refusée (refus toujours
+// actif, réponse de Nelson du 14-12-2026, appliquée par #896) ; « rejet » (par la plateforme) reste exclu.
+const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
 const INCOHERENCE = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
 // Qui complète (section 3, point 4 : « fiche client ; réglages de la société par le super administrateur ; mentions légales et
 // correspondances par l'administration ; lignes du brouillon »), textes du code.
@@ -447,11 +449,14 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(manques(vide, true), attendu);
     assert.deepEqual(manques({ ...vide, numero: 'F2026-0009' }), attendu.map((x) => ({ ...x, refusEmission: false })), 'émise : aucune marque');
     // Texte du signal du brouillon : la marque suit chaque donnée refusée ; « À compléter » sans doublon, dans l'ordre d'apparition.
+    // Depuis FE-2d-3c (cadrage, section 3, point 6 ; N-4 de l'avis et N8 des montants de #894, #895) : le SIRET de la société,
+    // absent de cette société et que l'émission exige, est nommé en dernier, marqué, sans identifiant de l'EN16931 (N1 du
+    // contrôle du cadrage) ; la liste des manques (`manques`, plus haut) ne change pas.
     const texte = sig.signalFactureElectronique(modele(vide, true));
     assert.equal(texte, signalFe([
       d('BT-23'), d('BT-8'), d('note PMT', true), d('note PMD', true), d('note AAB', true), d('BT-27', true), d('BT-30'), d('BT-31'), d('BT-34'),
       d('BT-35', true), d('BT-37', true), d('BT-38', true), d('BT-40'), d('BT-44', true), d('BT-47', true), d('BT-48'), d('BT-49'), d('BG-8', true), d('BT-55'),
-      d('BT-72 ou BG-14'), d('BT-80'), d('BT-84'), unite('des lignes 1 et 2'), categorieDe('de la ligne 2'),
+      d('BT-72 ou BG-14'), d('BT-80'), d('BT-84'), unite('des lignes 1 et 2'), categorieDe('de la ligne 2'), `SIRET de la société${REFUSEE}`,
     ], [QUI.BROUILLON, QUI.SOCIETE, QUI.MENTIONS, QUI.CLIENT, QUI.AFFAIRE, QUI.UNITES]));
     // Identité de la société absente (aucune ligne de société) : BG-4 seul pour le vendeur, marqué.
     assert.deepEqual(manques({ ...sourceComplete({ numero: null }), vendeur: null }, true), [{ bt: 'BG-4', libelle: LIB['BG-4'], aCompleter: QUI.SOCIETE, refusEmission: true }]);

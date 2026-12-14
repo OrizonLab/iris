@@ -23,7 +23,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const DEBUT_SIGNAL = 'Données manquantes pour la facture électronique : ';
 const SIGNAL_BT34_BT49 = `${DEBUT_SIGNAL}adresse de réception des statuts de la société (BT-34) ; adresse électronique de facturation du client (BT-49). À compléter : réglages de la société (super administrateur) ; fiche du client.`;
 const SIGNAL_BT34 = `${DEBUT_SIGNAL}adresse de réception des statuts de la société (BT-34). À compléter : réglages de la société (super administrateur).`;
-const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre. À compléter : fiche du client.';
+// RI-1 : depuis FE-2d-3c (cadrage du 14-12-2026, section 3, point 2), le texte dit que l'émission sera refusée (refus toujours
+// actif depuis #896).
+const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
 const DEBUT_RI1 = 'Mention obligatoire manquante';
 
 type Client = { id: string; raisonSociale: string; siren: string | null };
