@@ -46,7 +46,7 @@
 | 3 | inscription à l'annuaire vérifiée | À faire ; adresses de réception implémentées dans Iris par FE-1a, non validées pour mise en service ; consultation de l'annuaire prévue (lot FE-4) | |
 | 4 | identifiants configurés | Prévu dans Iris (lot FE-4) | |
 | 5 | SIREN et type de chaque client professionnel | À faire ; saisie implémentée dans Iris par FE-1c, non validée pour mise en service ; vérification dans l'annuaire prévue (lot FE-4) | |
-| 6 | catégorie d'opération par article, validée par le cabinet | À faire ; prévu dans Iris (lot FE-2) | |
+| 6 | catégorie d'opération par article, validée par le cabinet | À faire ; catégorie d'opération portée par la facture, proposée d'après la nature des lignes et au choix sur tout brouillon (FE-2c-1, FE-2c-1b, FE-2c-2 : #868, #876, #878), **implémentée**, non validée comptablement ni pour mise en service ; refus avant le numéro d'une facture sans catégorie et modèle canonique : prévus (FE-2d-3) ; impression de la catégorie : prévue (lot du PDF des factures et des avoirs, réserve RI-2 de l'avis sur #888) | |
 | 7 | contrôle de compatibilité au vert | Prévu dans Iris (lots FE-4, FE-5, FE-7, FE-8, FE-9) | |
 | 8 | première facture réelle suivie jusqu'au statut attendu | Prévu dans Iris (lot FE-5) | |
 | 9 | e-reporting paramétré | À faire ; prévu dans Iris (lots FE-1, FE-7, FE-8) | |
@@ -140,11 +140,11 @@
 - **Qui.** Le cabinet fixe la catégorie (bien, service ou mixte) de chaque type d'opération (Q-05). L'administrateur de l'installation vérifie la nature des lignes facturées.
 - **Où dans Iris.**
   - Écran Factures : nature de chaque ligne, `PRESTATION` ou `ARTICLE` (`PRESTATION` par défaut), utilisée par la comptabilité : **implémentée**.
-  - Catégorie d'opération (BT-23) déduite de cette nature, `PRESTATION` vers service et `ARTICLE` vers bien : **prévue** (FE-2), à valider par le cabinet.
+  - Catégorie d'opération (BT-23) déduite de cette nature, `PRESTATION` vers service et `ARTICLE` vers bien : **implémentée** comme proposition modifiable sur tout brouillon (voir l'état ci-dessous), à valider par le cabinet.
   - **Question pour Nelson, à poser au cadrage de FE-2.** Le cadrage dit « par article » ; la proposition déduit la catégorie de la nature des lignes. Une catégorie portée par chaque fiche du catalogue n'est pas prévue. L'ajouter changerait le modèle de données : la décision revient à Nelson (règle 5 de la méthode), après la réponse du cabinet à Q-05.
 - **Preuve.** Réponse écrite du cabinet à Q-05, pour le SAV, la maintenance, le dépannage, le forfait, les pièces et la main-d'œuvre, les travaux ; une facture de chaque cas contrôlée sur le bac à sable.
 - **Questions liées.** Q-05, Q-06, Q-14.
-- **État.** À faire (réponse du cabinet) ; prévu dans Iris (lot FE-2).
+- **État.** À faire (réponse du cabinet). Dans Iris, depuis le 14-12-2026 : catégorie d'opération par facture (B, S ou M), proposée d'après la nature des lignes (`PRESTATION` vers S, `ARTICLE` vers B) et au choix sur tout brouillon (QF-3 A de Nelson du 13-12-2026, lecture retenue), **implémentée** par FE-2c-1, FE-2c-1b et FE-2c-2 (#868, #876, #878), non validée comptablement ni pour mise en service ; reste **prévu** : refus avant le numéro d'une facture sans catégorie et modèle canonique (FE-2d-3), impression (lot du PDF des factures et des avoirs). Une catégorie portée par la fiche du catalogue reste non prévue.
 
 ### 4.7 Contrôle de compatibilité au vert
 
