@@ -1,0 +1,72 @@
+import type { Prisma } from '@prisma/client';
+import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
+
+// Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; cadrage du 14-12-2026, B1 et B2 du contrôle de
+// cohérence appliquées). Appelé dans la transaction de l'émission d'une facture (POST /api/factures/:id/emettre), de l'avoir
+// total (POST …/annuler) et de l'avoir partiel (POST …/avoirs), après les copies et la prise du numéro, avant la validation :
+// il relit la pièce telle qu'elle serait figée (lireModeleCanonique) et lève une erreur qui annule toute la transaction. La
+// séquence étant une table (SequenceFacture, SequenceAvoir), un refus ne consomme aucun numéro ; aucune copie, écriture ni
+// entrée de journal ne reste (fiche FE de docs/FACTURATION-ELECTRONIQUE-CIBLE.md, § 4.2 : « numéro candidat pris dans la
+// transaction d'émission » ; « échec → refus, transaction annulée, aucun numéro consommé »).
+//
+// - Réglage de la société activé (CompanySettings.controleFactureElectronique, FE-2 Q1 A : « Le refus avant le numéro
+//   n'agit que si un réglage de la société est activé (désactivé par défaut, journalisé) ») : refus d'une pièce dont le type
+//   de client copié est « B2B France » (périmètre du signal de FE-2d-3a ; « Entité publique » et « Association » exclues,
+//   choix par défaut, à confirmer ; B2 du contrôle de cohérence) à laquelle manque une donnée de donneesObligatoiresManquantes
+//   ou qui porte un écart du format (ecartsDuFormat : BR-CO-17 à 0,01 € près, BR-O-11, BR-O-12). Le code d'unité manquant
+//   (BT-130) est dans la liste : l'unité sans code est refusée avec elle (report de FE-2b-1).
+// - Toujours, sans réglage (RI-1, correctif 1 de l'avis de l'expert-comptable sur #888) : refus d'une pièce d'un client
+//   « B2B UE » qui porte une ligne K ou AE sans numéro de TVA du client. Réponse de Nelson du 14-12-2026 (15:00:36 UTC),
+//   carte « Refus toujours actif », par exception à Q1 A, comme FE-2d-1 et QF-4.
+// - Avoir (point lié de Q1 A : « une fois le réglage activé, l'avoir d'une facture émise avant l'activation n'est refusé que
+//   pour un manque qui lui est propre, pour que cette facture reste corrigeable ») : un manque ou un écart de l'avoir n'est
+//   propre que si son identifiant (BT ou règle) est absent de la liste calculée sur sa facture d'origine ; le libellé n'est
+//   pas comparé, ses rangs de ligne changeant d'une pièce à l'autre (B1 du contrôle de cohérence). Lecture retenue, choix
+//   par défaut, à confirmer : une donnée absente de l'origine reste tolérée sur l'avoir même quand il la prend du jour
+//   (identité de la société, code d'unité d'un avoir partiel). RI-1 suit la même règle. Le type de client de l'avoir est
+//   celui de son origine, qu'il recopie.
+export class ControleFactureElectroniqueRefuse extends Error {
+  constructor(message: string) { super(message); this.name = 'ControleFactureElectroniqueRefuse'; }
+}
+
+export const REFUS_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre : renseignez-le sur la fiche client avant d’émettre.';
+export const PREFIXE_REFUS_CONTROLE = 'Contrôle de la facture électronique : émission refusée';
+const TYPE_CLIENT_CONTROLE = 'B2B_FRANCE';
+
+// Un avoir naît émis, sans brouillon : le code d'unité d'une ligne d'avoir partiel se complète sur le formulaire de l'avoir
+// (C1 du contrôle de cohérence avant fusion ; texte : choix par défaut, à confirmer).
+export const A_COMPLETER_UNITES_AVOIR = 'unités des lignes de l’avoir et leur correspondance (« TVA à 0 % et unités », administration)';
+
+// Message du refus (choix par défaut, à confirmer) : les données manquantes, avec qui les complète, puis les écarts ; aucune
+// valeur.
+export function messageRefusControle(manques: Manque[], ecarts: Ecart[], avoir = false): string {
+  const parties: string[] = [];
+  if (manques.length) parties.push(`données manquantes : ${manques.map((x) => `${x.libelle} (${x.bt})`).join(' ; ')}`);
+  if (ecarts.length) parties.push(`incohérences : ${ecarts.map((x) => `${x.libelle} (${x.bt})`).join(' ; ')}`);
+  const qui = [...new Set(manques.map((x) => (avoir && x.aCompleter === A_COMPLETER.UNITES ? A_COMPLETER_UNITES_AVOIR : x.aCompleter)))];
+  return `${PREFIXE_REFUS_CONTROLE}, ${parties.join(' ; ')}.${qui.length ? ` À compléter : ${qui.join(' ; ')}.` : ''}`;
+}
+
+// Fonction pure du contrôle : le message du refus, ou null. `origine` : le modèle de la facture d'origine d'un avoir.
+export function refusControle(modele: ModeleCanonique, origine: ModeleCanonique | null, controleActive: boolean): string | null {
+  if (ri1Manquant(modele) && !(origine && ri1Manquant(origine))) return REFUS_RI1;
+  if (!controleActive || modele.contexte.typeClient !== TYPE_CLIENT_CONTROLE) return null;
+  const propres = <T extends { bt: string }>(liste: T[], deLOrigine: T[]) => {
+    const connus = new Set(deLOrigine.map((x) => x.bt));
+    return liste.filter((x) => !connus.has(x.bt));
+  };
+  const manques = propres(donneesObligatoiresManquantes(modele), origine ? donneesObligatoiresManquantes(origine) : []);
+  const ecarts = propres(ecartsDuFormat(modele), origine ? ecartsDuFormat(origine) : []);
+  return manques.length || ecarts.length ? messageRefusControle(manques, ecarts, modele.codeType === '381') : null;
+}
+
+// Dans la transaction, la pièce passée à EMISE (facture) ou créée émise (avoir) : lit le réglage (la société est déjà sous
+// le verrou partagé pris par l'émission ; pour un avoir, la lecture suit celle de l'identité figée) puis les modèles.
+export async function controlerPieceFigee(tx: Prisma.TransactionClient, pieceId: string, origineId: string | null): Promise<void> {
+  const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { controleFactureElectronique: true } });
+  const modele = await lireModeleCanonique(tx, pieceId);
+  if (!modele) return;
+  const origine = origineId ? await lireModeleCanonique(tx, origineId) : null;
+  const refus = refusControle(modele, origine, societe?.controleFactureElectronique === true);
+  if (refus) throw new ControleFactureElectroniqueRefuse(refus);
+}

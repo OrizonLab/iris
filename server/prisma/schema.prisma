@@ -557,6 +557,8 @@ model CompanySettings {
   iban                     String?
   bic                      String?
   moyenPaiementAttendu     String?
+  // Lot FE-2d-3b (FE-2 Q1 A) : contrôle de la facture électronique avant le numéro ; désactivé par défaut, journalisé.
+  controleFactureElectronique Boolean @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

@@ -337,11 +337,13 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(bts(ae({ typeClient: 'B2B_UE', siren: null })), ['BT-48']);
     assert.deepEqual(bts(ae({ typeClient: 'B2B_UE', siren: '845845845' })), ['BT-48'], '« B2B UE » : le SIREN ne remplace pas BT-48');
     assert.deepEqual(bts(ae({ typeClient: 'B2B_FRANCE' })), [], '« B2B France » avec SIREN');
+    // Depuis FE-2d-3b (N-1 de l'avis sur #894, #895) : le SIREN manquant déjà listé (BT-47, client « B2B France » ou « Entité
+    // publique ») couvre « BT-48 ou BT-47 », qui n'est plus listé une seconde fois.
     assert.deepEqual(manques(ae({ typeClient: 'B2B_FRANCE', siren: null }), false).map((x) => [x.bt, x.libelle, x.aCompleter]), [
-      ['BT-47', LIB['BT-47'], QUI.CLIENT], ['BT-48 ou BT-47', LIB['BT-48 ou BT-47'], QUI.CLIENT],
+      ['BT-47', LIB['BT-47'], QUI.CLIENT],
     ]);
     for (const typeClient of ['B2B_HORS_UE', 'ENTITE_PUBLIQUE', 'ASSOCIATION']) {
-      const attendu = typeClient === 'ENTITE_PUBLIQUE' ? ['BT-47', 'BT-48 ou BT-47'] : ['BT-48 ou BT-47'];
+      const attendu = typeClient === 'ENTITE_PUBLIQUE' ? ['BT-47'] : ['BT-48 ou BT-47'];
       assert.deepEqual(bts(ae({ typeClient, siren: null })), attendu, `${typeClient} sans SIREN`);
       assert.deepEqual(bts(ae({ typeClient, siren: '845845845' })), [], `${typeClient} avec SIREN`);
     }
@@ -369,7 +371,7 @@ describe(TITRE_PUR, () => {
   // manque, jamais dérivé ni réparti ». Une entrée par taux de la ventilation figée, rangée par taux décroissant. Écarte une
   // ventilation dérivée des lignes (repli de ventilationFacture), une répartition d'un taux entre deux catégories, une ligne
   // sans catégorie rangée d'office en S ou en Z.
-  test('BG-23 (R-D) : une entrée par taux de la ventilation figée ; sans ventilation, taux à deux catégories, ligne sans catégorie ou taux absent de la ventilation, un manque, jamais dérivé', () => {
+  test('BG-23 (R-D) : une entrée par taux de la ventilation figée ; sans ventilation, taux à deux catégories, ligne sans catégorie (par BT-151) ou taux absent de la ventilation, un manque, jamais dérivé', () => {
     const sansVentilation = sourceComplete({ ventilation: [] });
     assert.equal(modele(sansVentilation).ventilation, null);
     assert.deepEqual(manques(sansVentilation), [{ bt: 'BG-23', libelle: LIB['BG-23'], aCompleter: QUI.BROUILLON, refusEmission: false }]);
@@ -382,7 +384,8 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(bts(deuxCategories), ['BG-23']);
     const sansCategorie = sourceComplete({ lignes: [ligneSource(), { ...LIGNE_E, tvaCategorie: null, tvaMotifCode: null, tvaMotifTexte: null }] });
     assert.equal(modele(sansCategorie).ventilation, null);
-    assert.deepEqual(bts(sansCategorie), ['BG-23', 'BT-151']);
+    // Depuis FE-2d-3b (N2 du contrôle de cohérence de #894, #895) : la cause est listée une fois, par BT-151.
+    assert.deepEqual(bts(sansCategorie), ['BT-151']);
     const tauxAbsent = sourceComplete({ ventilation: [{ tauxTva: 20, totalHt: 61, totalTva: 12.2 }] });
     assert.equal(modele(tauxAbsent).ventilation, null, 'la ligne à 0 % n’a pas d’entrée de ventilation');
     // Ordre : taux décroissant, quel que soit l'ordre de la ventilation source.
@@ -436,7 +439,8 @@ describe(TITRE_PUR, () => {
       ['BT-27', QUI.SOCIETE, true], ['BT-30', QUI.SOCIETE, false], ['BT-31', QUI.SOCIETE, false], ['BT-34', QUI.SOCIETE, false],
       ['BT-35', QUI.SOCIETE, true], ['BT-37', QUI.SOCIETE, true], ['BT-38', QUI.SOCIETE, true], ['BT-40', QUI.SOCIETE, false],
       ['BT-44', QUI.CLIENT, true], ['BT-47', QUI.CLIENT, true], ['BT-48', QUI.CLIENT, false], ['BT-49', QUI.CLIENT, false], ['BG-8', QUI.CLIENT, true], ['BT-55', QUI.CLIENT, false],
-      ['BT-72 ou BG-14', QUI.BROUILLON, false], ['BT-80', QUI.AFFAIRE, false], ['BT-84', QUI.SOCIETE, false], ['BG-23', QUI.BROUILLON, false],
+      // BG-23 n'y est plus depuis FE-2d-3b : la ligne 2, à 0 % sans catégorie, le rend non copiable, et BT-151 le dit (N2 de #895).
+      ['BT-72 ou BG-14', QUI.BROUILLON, false], ['BT-80', QUI.AFFAIRE, false], ['BT-84', QUI.SOCIETE, false],
     ].map(([bt, aCompleter, refusEmission]) => ({ bt, libelle: LIB[bt], aCompleter, refusEmission }));
     attendu.push({ bt: 'BT-130', libelle: 'code d’unité des lignes 1 et 2', aCompleter: QUI.UNITES, refusEmission: false });
     attendu.push({ bt: 'BT-151', libelle: 'catégorie de TVA de la ligne 2', aCompleter: QUI.BROUILLON, refusEmission: true });
@@ -447,7 +451,7 @@ describe(TITRE_PUR, () => {
     assert.equal(texte, signalFe([
       d('BT-23'), d('BT-8'), d('note PMT', true), d('note PMD', true), d('note AAB', true), d('BT-27', true), d('BT-30'), d('BT-31'), d('BT-34'),
       d('BT-35', true), d('BT-37', true), d('BT-38', true), d('BT-40'), d('BT-44', true), d('BT-47', true), d('BT-48'), d('BT-49'), d('BG-8', true), d('BT-55'),
-      d('BT-72 ou BG-14'), d('BT-80'), d('BT-84'), d('BG-23'), unite('des lignes 1 et 2'), categorieDe('de la ligne 2'),
+      d('BT-72 ou BG-14'), d('BT-80'), d('BT-84'), unite('des lignes 1 et 2'), categorieDe('de la ligne 2'),
     ], [QUI.BROUILLON, QUI.SOCIETE, QUI.MENTIONS, QUI.CLIENT, QUI.AFFAIRE, QUI.UNITES]));
     // Identité de la société absente (aucune ligne de société) : BG-4 seul pour le vendeur, marqué.
     assert.deepEqual(manques({ ...sourceComplete({ numero: null }), vendeur: null }, true), [{ bt: 'BG-4', libelle: LIB['BG-4'], aCompleter: QUI.SOCIETE, refusEmission: true }]);
@@ -568,6 +572,54 @@ describe(TITRE_PUR, () => {
     // « B2B France » avec une ligne K, sans TVA : BT-48, BT-72 ou BG-14 et BT-80 dans le texte (R-B, R-C).
     const kFrance = sig.signalFactureElectronique(incomplet('B2B_FRANCE', [ligneSource({ uniteCode: null }), ligneK], { datePrestation: null }));
     assert.equal(kFrance, signalFe([d('BT-34'), d('BT-48'), d('BT-49'), d('BT-72 ou BG-14'), d('BT-80'), unite('de la ligne 1')], [QUI.SOCIETE, QUI.CLIENT, QUI.BROUILLON, QUI.AFFAIRE, QUI.UNITES]));
+  });
+
+  // Lot FE-2d-3b, dédoublonnage 1 (N-1 de l'avis de l'expert-comptable sur #894, issue #895) : une ligne AE d'un client sans
+  // numéro de TVA ni SIREN manquait deux fois du même fait quand le SIREN était exigé (BT-47, puis « BT-48 ou BT-47 ») ; le SIREN
+  // déjà listé couvre la seconde cause. Chaque type face à la ligne AE sans TVA ni SIREN : « B2B France » et « Entité publique »
+  // (SIREN exigé, sirenExige) n'ont que BT-47, marqué sur un brouillon ; « B2B hors UE » et « Association » gardent « BT-48 ou
+  // BT-47 » ; « B2B UE » garde BT-48 (R-B). Lectures écartées : le doublon d'avant le lot ; un dédoublonnage qui retirerait BT-47
+  // et garderait « BT-48 ou BT-47 » (le SIREN n'est plus nommé, ni la marque du refus) ; un dédoublonnage étendu aux types sans
+  // SIREN exigé (plus rien ne nommerait la donnée manquante). Le signal du brouillon « B2B France » nomme BT-47 une fois.
+  test('dédoublonnage de FE-2d-3b (N-1 de #895) : « BT-48 ou BT-47 » n’est pas listé quand le SIREN manquant (BT-47) l’est déjà ; il reste listé pour les types sans SIREN exigé', () => {
+    const ae = (typeClient, brouillon = false) => manques(sourceZero('AE', undefined, { numero: brouillon ? null : 'F2026-0011', acheteur: { ...ACHETEUR, typeClient, tvaIntra: null, siren: null } }), brouillon);
+    const attendus = {
+      B2B_FRANCE: [['BT-47', true]], ENTITE_PUBLIQUE: [['BT-47', true]],
+      B2B_HORS_UE: [['BT-48 ou BT-47', false]], ASSOCIATION: [['BT-48 ou BT-47', false]], B2B_UE: [['BT-48', false]],
+    };
+    for (const [typeClient, attendu] of Object.entries(attendus)) {
+      assert.deepEqual(ae(typeClient, true).map((x) => [x.bt, x.refusEmission]), attendu, `${typeClient}, brouillon`);
+      assert.deepEqual(ae(typeClient).map((x) => x.bt), attendu.map(([bt]) => bt), `${typeClient}, pièce émise`);
+    }
+    // Le SIREN présent : ni BT-47 ni « BT-48 ou BT-47 » pour « B2B France » (R-B : le SIREN suffit en AE).
+    assert.deepEqual(manques(sourceZero('AE', undefined, { acheteur: { ...ACHETEUR, tvaIntra: null } })), []);
+    const texte = sig.signalFactureElectronique(modele(sourceZero('AE', undefined, { numero: null, acheteur: { ...ACHETEUR, tvaIntra: null, siren: null } }), true));
+    assert.equal(texte, signalFe([d('BT-47', true)], [QUI.CLIENT]));
+    assert.ok(!texte.includes('BT-48'), 'le signal ne nomme pas « BT-48 ou BT-47 » en plus du SIREN');
+  });
+
+  // Lot FE-2d-3b, dédoublonnage 2 (N2 du contrôle de cohérence de #894, issue #895) : une ligne sans catégorie de TVA rend aussi la
+  // ventilation non copiable ; la cause n'est listée qu'une fois, par BT-151 (marqué sur un brouillon : refus de FE-2d-1). BG-23
+  // reste listé pour ses autres causes, toutes les lignes ayant leur catégorie : pièce sans ventilation, taux qui réunit deux
+  // catégories, ligne à un taux absent de la ventilation. Lectures écartées : le doublon d'avant le lot (BG-23 et BT-151) ; un
+  // dédoublonnage qui retirerait BT-151 et garderait BG-23 (la ligne en cause et la marque du refus disparaîtraient) ; BG-23
+  // retiré pour toute cause (une pièce sans ventilation ne serait plus signalée).
+  test('dédoublonnage de FE-2d-3b (N2 de #895) : BG-23 n’est pas listé quand une ligne sans catégorie (BT-151) l’est déjà ; il reste listé pour ses autres causes', () => {
+    const sansCat = { ...LIGNE_E, tvaCategorie: null, tvaMotifCode: null, tvaMotifTexte: null };
+    const sansCategorie = sourceComplete({ numero: null, lignes: [ligneSource(), sansCat] });
+    assert.deepEqual(manques(sansCategorie, true), [{ bt: 'BT-151', libelle: 'catégorie de TVA de la ligne 2', aCompleter: QUI.BROUILLON, refusEmission: true }]);
+    assert.equal(sig.signalFactureElectronique(modele(sansCategorie, true)), signalFe([categorieDe('de la ligne 2')], [QUI.BROUILLON]));
+    // Même ligne sans catégorie et, en plus, aucune ventilation : BT-151 seul (la ventilation n'est pas listée à part).
+    assert.deepEqual(bts(sourceComplete({ ventilation: [], lignes: [ligneSource(), sansCat] })), ['BT-151']);
+    // Autres causes, toutes les lignes ayant leur catégorie : BG-23 seul, sans BT-151.
+    assert.deepEqual(bts(sourceComplete({ ventilation: [] })), ['BG-23'], 'sans ventilation');
+    assert.deepEqual(bts(sourceComplete({ ventilation: [{ tauxTva: 20, totalHt: 61, totalTva: 12.2 }] })), ['BG-23'], 'taux absent de la ventilation');
+    const deuxCategories = sourceComplete({
+      ventilation: [{ tauxTva: 0, totalHt: 100, totalTva: 0 }],
+      lignes: [ligneSource({ tauxTva: 0, totalHt: 50, tvaCategorie: 'K', tvaMotifCode: 'VATEX-EU-IC' }), ligneSource({ ordre: 1, tauxTva: 0, totalHt: 50, tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D' })],
+      datePrestation: '2026-12-10', lieu: { ...LIEU_VIDE, adresse: '1 rue', codePays: 'DE' },
+    });
+    assert.deepEqual(bts(deuxCategories), ['BG-23'], 'taux à deux catégories');
   });
 });
 
@@ -799,15 +851,16 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Report de FE-2b-1 et R-D : sur un brouillon, une ligne à 0 % sans cas a une catégorie nulle (manque BT-151, marqué : refus
-    // de FE-2d-1) et la ventilation n'est pas copiable (BG-23) ; les données de ligne sont groupées (« lignes 2 et 4 »). Le cas
-    // posé sur la ligne (PATCH), BT-151 et BG-23 sortent. Écarte une catégorie inventée pour la ligne sans cas, une ventilation
-    // dérivée, un manque par ligne, un rang compté depuis 0.
-    test('lignes : « code d’unité des lignes 2 et 4 », catégorie de la ligne 3 à 0 % sans cas marquée « (l’émission sera refusée) » et ventilation manquante ; le cas posé, elles sortent', async () => {
+    // de FE-2d-1) et la ventilation n'est pas copiable ; depuis FE-2d-3b (N2 du contrôle de cohérence de #894, #895), cette cause
+    // est listée une fois, par BT-151, sans BG-23. Les données de ligne sont groupées (« lignes 2 et 4 »). Le cas posé sur la
+    // ligne (PATCH), BT-151 sort. Écarte une catégorie inventée pour la ligne sans cas, une ventilation dérivée, un manque par
+    // ligne, un rang compté depuis 0, la même cause listée deux fois (BG-23 et BT-151).
+    test('lignes : « code d’unité des lignes 2 et 4 », catégorie de la ligne 3 à 0 % sans cas marquée « (l’émission sera refusée) », sans BG-23 en double ; le cas posé, elle sort', async () => {
       await regler(SOCIETE_COMPLETE);
       const casE = await o.creerCas('E');
       const client = await clientDe('B2B_FRANCE', { siren: true, bt49: true, libelle: 'lignes groupées' });
       const piece = await brouillon(client, [L({ unite: uniteHeure }), L(), L({ tauxTva: 0, unite: uniteForfait }), L({ unite: 'unité inconnue FE-2d-3a' })]);
-      assert.equal(await signal(piece.id), signalFe([d('BG-23'), unite('des lignes 2 et 4'), categorieDe('de la ligne 3')], [QUI.BROUILLON, QUI.UNITES]));
+      assert.equal(await signal(piece.id), signalFe([unite('des lignes 2 et 4'), categorieDe('de la ligne 3')], [QUI.UNITES, QUI.BROUILLON]));
       const lignes = await lignesDe(piece.id);
       await b.ok(o.patch(piece.id, lignes[2].id, { casTvaZeroId: casE.id }));
       assert.equal(await signal(piece.id), signalFe([unite('des lignes 2 et 4')], [QUI.UNITES]), 'cas posé sur la ligne 3');

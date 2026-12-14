@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { TYPE_CLIENT_PARTICULIER, sirenExige } from '../clients/metier';
+import { tvaDuTaux } from '../../commun/montants';
 import { MOYEN_PAIEMENT_VIREMENT } from './copiesEmission';
 
 // Modèle canonique EN16931 d'une facture ou d'un avoir (lot FE-2d-3a ; cadrage du 14-12-2026, v3 ; fiche FE-2,
@@ -287,7 +288,8 @@ export function donneesObligatoiresManquantes(m: ModeleCanonique): Manque[] {
   if (sirenExige(typeClient) && !a.siren) ajouter('BT-47', 'SIREN du client', A_COMPLETER.CLIENT, true);
   // R-B : BT-48 pour une ligne K (BR-IC-02) ou une ligne AE d'un client « B2B UE » ; sinon, pour AE, BT-48 ou BT-47 (BR-AE-02).
   if (!horsChamp && !a.tvaIntra && (k || (ae && typeClient === TYPE_CLIENT_B2B_UE))) ajouter('BT-48', 'numéro de TVA intracommunautaire du client', A_COMPLETER.CLIENT);
-  else if (!horsChamp && ae && !a.tvaIntra && !a.siren) ajouter('BT-48 ou BT-47', 'numéro de TVA intracommunautaire ou SIREN du client', A_COMPLETER.CLIENT);
+  // Sans doublon (N-1 de l'avis sur #894, #895) : un SIREN déjà listé manquant (BT-47) couvre cette cause.
+  else if (!horsChamp && ae && !a.tvaIntra && !a.siren && !manques.some((x) => x.bt === 'BT-47')) ajouter('BT-48 ou BT-47', 'numéro de TVA intracommunautaire ou SIREN du client', A_COMPLETER.CLIENT);
   if (typeClient === TYPE_CLIENT_B2B_FRANCE && !a.adresseElectronique) ajouter('BT-49', 'adresse électronique de facturation du client', A_COMPLETER.CLIENT);
   if (!a.adresse.ligne1 || !a.adresse.codePostal || !a.adresse.ville) ajouter('BG-8', 'adresse de facturation du client', A_COMPLETER.CLIENT, true);
   if (!a.adresse.codePays) ajouter('BT-55', 'pays du site de facturation du client', A_COMPLETER.CLIENT);
@@ -301,16 +303,53 @@ export function donneesObligatoiresManquantes(m: ModeleCanonique): Manque[] {
   // Paiement : BT-84 pour un virement (BR-61) ; le bloc lui-même est facultatif.
   if (m.paiement?.moyen === MOYEN_PAIEMENT_VIREMENT && !m.paiement.iban) ajouter('BT-84', 'IBAN de la société', A_COMPLETER.SOCIETE);
 
-  // Ventilation (R-D) et motif d'exonération
-  if (m.lignes.length && !m.ventilation) ajouter('BG-23', 'ventilation de la TVA par catégorie', A_COMPLETER.BROUILLON);
+  // Ventilation (R-D) et motif d'exonération. Une ligne sans catégorie rend aussi BG-23 non copiable : la cause est alors
+  // listée une fois, par BT-151 (N2 du contrôle de cohérence de #894, #895).
+  const sansCategorie = m.lignes.filter((l) => !l.categorie).map((l) => l.rang);
+  if (m.lignes.length && !m.ventilation && !sansCategorie.length) ajouter('BG-23', 'ventilation de la TVA par catégorie', A_COMPLETER.BROUILLON);
   if (m.ventilation?.some((e) => CATEGORIES_AVEC_MOTIF.includes(e.categorie) && !e.motifCode && !e.motifTexte)) ajouter('BT-120 ou BT-121', 'motif d’exonération de la TVA', A_COMPLETER.CAS_TVA);
 
   // Lignes, groupées par donnée
   const sansUnite = m.lignes.filter((l) => !l.codeUnite).map((l) => l.rang);
   if (sansUnite.length) ajouter('BT-130', `code d’unité ${desLignes(sansUnite)}`, A_COMPLETER.UNITES);
-  const sansCategorie = m.lignes.filter((l) => !l.categorie).map((l) => l.rang);
   if (sansCategorie.length) ajouter('BT-151', `catégorie de TVA ${desLignes(sansCategorie)}`, A_COMPLETER.BROUILLON, true);
   return manques;
+}
+
+// --- RI-1 (avis de l'expert-comptable sur #888, correctif 1 ; R-B de l'avis du 14-12-2026 sur le cadrage de FE-2d-3a) ---
+// Client « B2B UE » dont une ligne porte la catégorie K ou AE sans numéro de TVA du client (BT-48) : signal sur le brouillon
+// (./signalFactureElectronique.ts) et refus de l'émission (./controleFactureElectronique.ts).
+export function ri1Manquant(m: ModeleCanonique): boolean {
+  if (m.contexte.typeClient !== TYPE_CLIENT_B2B_UE) return false;
+  if (!m.lignes.some((l) => l.categorie === 'K' || l.categorie === 'AE')) return false;
+  return donneesObligatoiresManquantes(m).some((x) => x.bt === 'BT-48');
+}
+
+// --- Écarts du format (lot FE-2d-3b), refusés avec les manques quand le contrôle de la société est activé ---
+// - BR-CO-17 : la TVA d'une entrée de BG-23 qui porte un taux (BT-117) s'écarte de plus de 0,01 € de base × taux (BT-116 ×
+//   BT-119 / 100, arrondi au centime « moitié vers le haut », comme tvaDuTaux) : réponse de Nelson du 14-12-2026 à la carte
+//   « Comparer la TVA recalculée avant le numéro, avec une tolérance d'un centime ? », option « Comparer, tolérance 0,01 € »
+//   (conséquence affichée : « une TVA par taux qui s'écarte de plus de 0,01 € de base × taux est refusée avant le numéro ») ;
+//   un écart de 0,01 € exactement est admis. Aucun montant n'est changé : la TVA figée reste celle de la pièce. La liaison
+//   UBL 1.3.17 de la norme tolère moins d'une unité : la règle d'Iris est plus stricte (avis sur #894).
+// - BR-O-11 et BR-O-12 : une pièce qui porte la catégorie O (hors champ) ne porte aucune autre entrée de BG-23 ni aucune
+//   ligne d'une autre catégorie.
+export type Ecart = { bt: string; libelle: string };
+const enCentimes = (montant: number) => Math.round(montant * 100);
+const tauxLisible = (taux: number) => `${String(taux).replace('.', ',')} %`;
+export function ecartsDuFormat(m: ModeleCanonique): Ecart[] {
+  const ecarts: Ecart[] = [];
+  for (const entree of m.ventilation ?? []) {
+    if (entree.taux === null) continue;
+    const attendue = tvaDuTaux([{ totalHt: entree.base, tauxTva: entree.taux }], entree.taux);
+    if (Math.abs(enCentimes(entree.montant) - enCentimes(attendue)) > 1) {
+      ecarts.push({ bt: 'BR-CO-17', libelle: `TVA du taux de ${tauxLisible(entree.taux)} (BT-117) différente de plus de 0,01 € de la base multipliée par le taux` });
+    }
+  }
+  const ventilationO = (m.ventilation ?? []).some((e) => e.categorie === CATEGORIE_HORS_CHAMP);
+  if (ventilationO && (m.ventilation ?? []).length > 1) ecarts.push({ bt: 'BR-O-11', libelle: 'catégorie hors champ (O) mêlée à une autre catégorie de TVA dans la ventilation' });
+  if (ventilationO && m.lignes.some((l) => l.categorie !== CATEGORIE_HORS_CHAMP)) ecarts.push({ bt: 'BR-O-12', libelle: 'catégorie hors champ (O) mêlée à des lignes d’une autre catégorie de TVA' });
+  return ecarts;
 }
 
 // --- Adaptateur d'une pièce émise (facture ou avoir) : ses copies figées, sans lecture de la fiche ni de la société ---

@@ -123,6 +123,7 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   iban: 'IBAN',
   bic: 'BIC',
   moyenPaiementAttendu: 'Moyen de paiement attendu',
+  controleFactureElectronique: 'Contrôle de la facture électronique avant le numéro',
   // Exercice comptable de la société (lot « Date de clôture de l'exercice »), journalisé sous le même type SOCIETE.
   exerciceDebut: 'Début de l’exercice',
   exerciceCloture: 'Clôture de l’exercice',

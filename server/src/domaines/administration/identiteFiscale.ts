@@ -30,6 +30,7 @@ export const REFUS_TVA_SOCIETE = 'Le numéro de TVA intracommunautaire de la soc
 export const REFUS_CATEGORIE_ENTREPRISE = 'Catégorie d’entreprise inconnue : choisissez grande entreprise (GE), entreprise de taille intermédiaire (ETI), PME ou micro-entreprise (MICRO), ou laissez-la non renseignée.';
 export const REFUS_DATE_OBLIGATION = 'La date d’obligation d’émission électronique doit être valide au format JJ-MM-AAAA, ou vide.';
 export const REFUS_OPTION_DEBITS = 'L’option pour les débits se règle par oui, non ou non renseignée.';
+export const REFUS_CONTROLE_FACTURE_ELECTRONIQUE = 'Le contrôle de la facture électronique avant le numéro se règle par oui ou non.';
 // Message tiré de la liste des moyens de règlement, qui reste verrouillée jusqu'au lot P3 du paramétrage
 // (docs/PARAMETRAGE-CIBLE.md) : il la suit quand elle changera.
 export const REFUS_MOYEN_PAIEMENT_ATTENDU = `Moyen de paiement attendu inconnu : choisissez ${MOYENS_REGLEMENT.map((moyen) => LIBELLES_MOYEN_REGLEMENT[moyen]).join(', ')}, ou laissez-le non renseigné.`;
@@ -119,6 +120,13 @@ export function lireOptionDebits(valeur: unknown): boolean | null {
   return refuser(REFUS_OPTION_DEBITS);
 }
 
+// Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; FE-2 Q1 A : réglage de la société désactivé par
+// défaut, journalisé ; le connecteur FE-4 l'activera) : deux états, oui (true) ou non (false), sans « non renseigné » (la
+// colonne est NOT NULL, false par défaut). Effet : factures/controleFactureElectronique.ts.
+export function lireControleFactureElectronique(valeur: unknown): boolean {
+  return typeof valeur === 'boolean' ? valeur : refuser(REFUS_CONTROLE_FACTURE_ELECTRONIQUE);
+}
+
 // Code pays de la société : une valeur de la liste, telle quelle, sans normalisation (ni majuscules, ni retrait des espaces) ;
 // toute autre valeur, `null` et le texte vide compris, est refusée : le code pays est obligatoire (NOT NULL en base).
 export function lireCodePaysSociete(valeur: unknown): string {
@@ -168,6 +176,7 @@ export function identiteFiscalePayload(body: Record<string, unknown>): Record<st
   if (body.categorieEntreprise !== undefined) data.categorieEntreprise = valeurDeListe(body.categorieEntreprise, CATEGORIES_ENTREPRISE, REFUS_CATEGORIE_ENTREPRISE);
   if (body.dateObligation !== undefined) data.dateObligation = lireDateObligation(body.dateObligation);
   if (body.optionDebits !== undefined) data.optionDebits = lireOptionDebits(body.optionDebits);
+  if (body.controleFactureElectronique !== undefined) data.controleFactureElectronique = lireControleFactureElectronique(body.controleFactureElectronique);
   for (const champ of ['adresseReceptionStatuts', 'adresseReceptionFactures'] as const) {
     if (body[champ] !== undefined) data[champ] = texteFacultatif(body[champ], champ);
   }

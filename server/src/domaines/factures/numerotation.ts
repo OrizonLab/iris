@@ -55,8 +55,10 @@ async function autrePrefixeDeLAnnee(tx: Tx, type: TypePieceNumerotee, annee: num
   return piece?.prefixe ?? null;
 }
 
-// Numéro de la pièce : refus d'un second préfixe dans l'année, puis rang suivant de la séquence de l'année. À appeler en
-// dernier, juste avant d'écrire le numéro : un refus annule la transaction sans consommer de rang.
+// Numéro de la pièce : refus d'un second préfixe dans l'année, puis rang suivant de la séquence de l'année. À appeler après
+// les autres refus, juste avant d'écrire le numéro : un refus annule la transaction sans consommer de rang. Seul le contrôle
+// de la facture électronique (lot FE-2d-3b, ./controleFactureElectronique.ts) vient après, sur la pièce figée : la séquence
+// étant une table, son refus annule aussi le rang pris.
 export async function numeroterPiece(tx: Tx, type: TypePieceNumerotee, annee: number): Promise<string> {
   const prefixe = await prefixeEnVigueur(tx, type);
   const ancien = await autrePrefixeDeLAnnee(tx, type, annee, prefixe);
