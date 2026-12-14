@@ -16,6 +16,12 @@ import { test, expect } from './fixtures';
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const SIRET = '84584584500017';
 const SIREN = '845845845';
+// Refus de l'IBAN de la société (lot FE-2d-2, cadrage v2, § 2.3 : REFUS_IBAN_SOCIETE).
+const REFUS_IBAN = 'L’IBAN de la société est mal formé ou sa clé est fausse : 2 lettres de pays, 2 chiffres de clé, puis le numéro de compte (15 à 34 caractères en tout).';
+// Aides de l'IBAN et du BIC (cadrage v2, § 2.3 : « IBAN et BIC « contrôlés (format et clé de l'IBAN) » »), textes de
+// IdentiteFiscaleSociete.tsx.
+const AIDE_IBAN = 'Contrôlé par sa clé. Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.';
+const AIDE_BIC = '8 ou 11 caractères. Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.';
 const VIDES = {
   siren: '', categorieEntreprise: null, dateObligation: null, optionDebits: null, adresseReceptionStatuts: '', adresseReceptionFactures: '',
   iban: '', bic: '', moyenPaiementAttendu: null,
@@ -125,6 +131,31 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
       expect([societe.siren, societe.iban, societe.siret]).toEqual([null, null, SIRET]);
       // La saisie reste à l'écran pour être corrigée.
       await expect(fiscal.getByLabel('SIREN')).toHaveValue('912912912');
+    });
+  });
+
+  // Lot FE-2d-2 (Q4 A (1), cadrage v2, § 2.3 et critère 4 : « IBAN à clé fausse, trop court, à caractère interdit : 400 ») :
+  // l'écran affiche le refus du serveur tel quel (message cité par le cadrage), rien n'est enregistré et la saisie reste à
+  // corriger ; corrigé, l'IBAN est enregistré normalisé. Les cas de forme et de longueur sont prouvés par
+  // identite-fiscale-societe.test.mjs.
+  test('un IBAN à clé fausse est refusé : les aides disent que l’IBAN et le BIC sont contrôlés, l’écran affiche le refus du serveur, rien n’est enregistré, et l’IBAN corrigé est enregistré', async ({ allerSurPageAdmin, request, session }) => {
+    await avecSociete(request, session.token, async () => {
+      const page = await allerSurPageAdmin('/societe');
+      const fiscal = section(page);
+      await expect(fiscal.getByLabel('IBAN')).toHaveAccessibleDescription(AIDE_IBAN);
+      await expect(fiscal.getByLabel('BIC')).toHaveAccessibleDescription(AIDE_BIC);
+      await fiscal.getByLabel('IBAN').fill('fr76 3000 6000 0112 3456 7890 188');
+      const reponse = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/company');
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+      expect((await reponse).status()).toBe(400);
+      await expect(page.getByText(REFUS_IBAN, { exact: true })).toBeVisible();
+      await expect(page.getByText('Identité de la société enregistrée.')).toHaveCount(0);
+      expect((await lireSociete(request, session.token)).iban).toBeNull();
+      await expect(fiscal.getByLabel('IBAN')).toHaveValue('fr76 3000 6000 0112 3456 7890 188');
+      await fiscal.getByLabel('IBAN').fill('fr76 3000 6000 0112 3456 7890 189');
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+      await expect(page.getByText('Identité de la société enregistrée.')).toBeVisible();
+      expect((await lireSociete(request, session.token)).iban).toBe('FR7630006000011234567890189');
     });
   });
 

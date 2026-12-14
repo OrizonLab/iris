@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { APIRequestContext, Locator, Page, Request } from '@playwright/test';
-import { test, expect, dateDuJour, horsDuPassageDeMinuit, jetonPour } from './fixtures';
+import { test, expect, creerClientAvecSiren, dateDuJour, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
@@ -20,7 +20,10 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // - Lot FE-2d-1 (cadrage FE-2d-1 v2 du 13-12-2026, § 2.4, critère 8 ; QF-2 A de Nelson du 13-12-2026 : « A » à « la société
 //   renseigne toujours le site ou l'adresse, puis FE-2d le signale ») : sous l'origine d'un brouillon d'un particulier, dans
 //   la liste et dans le panneau « En-tête de la facture », le signal du lieu des travaux absent (textes du § 2.4, choix par
-//   défaut, à confirmer ; celui de l'intervention changé par Claude Code) ; non bloquant ; dernier parcours.
+//   défaut, à confirmer ; celui de l'intervention changé par Claude Code) ; non bloquant ; avant-dernier parcours.
+// - Lot FE-2d-2 (cadrage FE-2d-2 v2 du 14-12-2026, § 2.4 et critère 5 ; FE-2a-2 Q1 A, « je valide tous les A », 13-12-2026) :
+//   signal du type de client et du pays du site de facturation, non bloquant, sur un brouillon seulement, sous l'origine dans la
+//   liste et dans le panneau « En-tête de la facture », comme le signal du lieu ; dernier parcours.
 //
 // Parcours dans Chromium, libellés français, dates JJ-MM-AAAA. Aucun montant ne change (cadrage, § 3) : les montants saisis ne
 // servent qu'à créer des pièces valides. Base conservée : clients, comptes et références suffixés ; chaque parcours crée ses
@@ -48,6 +51,9 @@ const SEUL_UN_BROUILLON = 'Seul un brouillon se modifie.';
 const SIGNAL_LIEU_INTERVENTION = 'Lieu des travaux absent : l’intervention n’a pas de site, la facture n’imprimera aucun lieu des travaux.';
 const SIGNAL_LIEU_CHANTIER = 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.';
 const DEBUT_SIGNAL_LIEU = 'Lieu des travaux absent';
+// FE-2d-2 (cadrage v2, § 2.4 ; FE-2a-2 Q1 A) : signal du type de client et du pays du site de facturation, libellés en français.
+const signalTypePays = (type: string, pays: string) => `Type de client « ${type} » et pays du site de facturation « ${pays} » incohérents : vérifiez la fiche client avant d’émettre.`;
+const DEBUT_SIGNAL_TYPE_PAYS = 'Type de client « ';
 
 type Compte = { id: string; name: string };
 type Piece = {
@@ -574,6 +580,70 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     panneau = await ouvrirEnTete(ligneEmise, `la facture ${emise.numero}`);
     await expect(panneau.getByText(DEBUT_SIGNAL_LIEU)).toHaveCount(0);
     expect((await lirePiece(a, fIntervention.id)).statut).toBe('BROUILLON');
+    expect(erreursPage, 'aucune erreur de la page').toEqual([]);
+  });
+
+  // FE-2d-2 (cadrage v2, § 2.4 et critère 5). Trois clients : « B2B France » facturé à un site belge, « B2B UE » sans SIREN
+  // facturé à un site français (Q1 A : son SIREN est facultatif), « B2B France » facturé en France (témoin). La ligne de chaque
+  // brouillon incohérent porte, sous l'origine, le texte du cadrage avec le type et le pays en français, que répète le panneau ;
+  // le témoin n'en porte aucun. Le site belge passé en France (PUT du site), la liste relue n'a plus ce signal ; le brouillon du
+  // client « B2B UE » s'émet depuis l'écran (signal non bloquant, SIREN facultatif), et la pièce émise n'a plus de signal.
+  // Lectures écartées : un signal bloquant ; un code brut (B2B_FRANCE, BE) au lieu du libellé ; un signal figé à la création du
+  // brouillon ; un signal pour un client cohérent ; un signal sur une pièce émise ; un client « B2B UE » sans SIREN refusé à
+  // l'émission (règle C).
+  test('signal du type de client et du pays : un brouillon « B2B France » facturé en Belgique ou « B2B UE » facturé en France le porte sous l’origine et dans « En-tête de la facture » ; le site corrigé, il disparaît ; non bloquant, absent de la pièce émise et d’un client cohérent', async ({ connexion, request, session, creerClient }) => {
+    await horsDuPassageDeMinuit();
+    const a = outilsApi(request, session.token);
+    const suffixe = suffixeUnique();
+    const francaisEnBelgique = await creerClientAvecSiren(request, { Authorization: `Bearer ${session.token}` }, { raisonSociale: `E2E type pays France ${suffixe}`, typeClient: 'B2B_FRANCE' });
+    const siteBelge = await a.envoyer<{ id: string }>('post', `/clients/${francaisEnBelgique.id}/sites`, { nom: 'Siège belge', adresse: '12 rue Principale', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE', estSiteFacturation: true }, 201);
+    const ueEnFrance = await a.envoyer<{ id: string; raisonSociale: string }>('post', '/clients', { raisonSociale: `E2E type pays UE ${suffixe}`, typeClient: 'B2B_UE' }, 201);
+    await a.envoyer('post', `/clients/${ueEnFrance.id}/sites`, { nom: 'Établissement de Caen', adresse: '3 rue des Tests', codePostal: '14000', ville: 'Caen', codePays: 'FR', estSiteFacturation: true }, 201);
+    const coherent = await creerClient(`type pays témoin ${suffixe}`);
+    await brouillonParApi(a, francaisEnBelgique.id, `Type pays France ${suffixe}`, [ligneDeFacture('Maintenance du site belge', 'PRESTATION')]);
+    const fUe = await brouillonParApi(a, ueEnFrance.id, `Type pays UE ${suffixe}`, [ligneDeFacture('Maintenance de l’établissement', 'PRESTATION')]);
+    await brouillonParApi(a, coherent.id, `Type pays témoin ${suffixe}`, [ligneDeFacture('Maintenance du témoin', 'PRESTATION')]);
+    const SIGNAL_FRANCE_BELGIQUE = signalTypePays('B2B France', 'Belgique');
+    const SIGNAL_UE_FRANCE = signalTypePays('B2B UE', 'France');
+
+    const page = await connexion('SA');
+    const erreursPage: string[] = [];
+    page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
+    await ouvrirFactures(page);
+    const ligneBelge = await ligneDe(page, francaisEnBelgique.raisonSociale, 'Brouillon');
+    await expect(ligneBelge).toHaveCount(1);
+    await expect(sousOrigine(ligneBelge).filter({ hasText: DEBUT_SIGNAL_TYPE_PAYS })).toHaveText(SIGNAL_FRANCE_BELGIQUE);
+    const ligneUe = await ligneDe(page, ueEnFrance.raisonSociale, 'Brouillon');
+    await expect(sousOrigine(ligneUe).filter({ hasText: DEBUT_SIGNAL_TYPE_PAYS })).toHaveText(SIGNAL_UE_FRANCE);
+    await expect((await ligneDe(page, coherent.raisonSociale, 'Brouillon')).getByText(DEBUT_SIGNAL_TYPE_PAYS)).toHaveCount(0);
+    for (const ligne of [ligneBelge, ligneUe]) {
+      await expect(ligne.getByText(/B2B_FRANCE|B2B_UE|« BE »|« FR »/)).toHaveCount(0);
+    }
+    // Panneau « En-tête de la facture » : le même texte.
+    let panneau = await ouvrirEnTete(ligneBelge, 'la facture');
+    await expect(panneau.getByText(SIGNAL_FRANCE_BELGIQUE, { exact: true })).toBeVisible();
+    await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+    panneau = await ouvrirEnTete(ligneUe, 'la facture');
+    await expect(panneau.getByText(SIGNAL_UE_FRANCE, { exact: true })).toBeVisible();
+    await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+    // Le site belge passé en France : la liste relue n'a plus le signal de ce brouillon ; celui du client « B2B UE » reste.
+    await a.envoyer('put', `/clients/${francaisEnBelgique.id}/sites/${siteBelge.id}`, { adresse: '8 rue du Client', codePostal: '75008', ville: 'Paris', codePays: 'FR' });
+    await ouvrirFactures(page);
+    const ligneBelgeRelue = await ligneDe(page, francaisEnBelgique.raisonSociale, 'Brouillon');
+    await expect(ligneBelgeRelue.getByText(DEBUT_SIGNAL_TYPE_PAYS)).toHaveCount(0);
+    panneau = await ouvrirEnTete(ligneBelgeRelue, 'la facture');
+    await expect(panneau.getByText(DEBUT_SIGNAL_TYPE_PAYS)).toHaveCount(0);
+    await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
+
+    // Non bloquant : le brouillon du client « B2B UE » sans SIREN s'émet depuis l'écran ; la pièce émise n'a plus de signal.
+    const ligneUeRelue = await ligneDe(page, ueEnFrance.raisonSociale, 'Brouillon');
+    await expect(ligneUeRelue.getByText(SIGNAL_UE_FRANCE)).toHaveCount(1);
+    const emise = await emettreDepuisLaListe(page, ligneUeRelue, fUe.id);
+    const ligneEmise = await ligneDe(page, ueEnFrance.raisonSociale, emise.numero!);
+    await expect(ligneEmise.getByText(DEBUT_SIGNAL_TYPE_PAYS)).toHaveCount(0);
+    panneau = await ouvrirEnTete(ligneEmise, `la facture ${emise.numero}`);
+    await expect(panneau.getByText(DEBUT_SIGNAL_TYPE_PAYS)).toHaveCount(0);
     expect(erreursPage, 'aucune erreur de la page').toEqual([]);
   });
 });

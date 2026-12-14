@@ -1,7 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { dateSeuleEnJourCivil, jourCivilDeDebut } from '../../commun/dates';
-import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
-import { libellePays } from '../clients/pays';
+import { LIBELLES_TYPE_CLIENT, TYPE_CLIENT_PARTICULIER, type TypeClient } from '../clients/metier';
+import { ETATS_MEMBRES_UE, libellePays } from '../clients/pays';
+import { SITE_FACTURATION_ORDRE } from './metier';
 
 // En-tête de la facture (lot FE-2c-1 ; cadrage FE-2c du 13-12-2026 ; réponses Q9 A, Q11 A, Q12 A, Q1 A et QC2 A de Nelson du
 // 06-12-2026, lecture retenue, à confirmer ; avis de l'expert-comptable du 13-12-2026, « favorable sous réserves », sur le
@@ -209,17 +210,41 @@ export function signalLieuTravaux(piece: BrouillonLieu): string | null {
   const decision = decisionLieu({ origine: piece.origine, particulier: true, siteAffaireId, adresseChantier: piece.chantier?.adresse ?? null, siteFacturationId: null });
   return decision.type === 'AUCUN' ? SIGNAL_LIEU_TRAVAUX[piece.origine] : null;
 }
-// Lecture propre à la liste des factures (sans élargir factureInclude) : ce qu'il faut à signalLieuTravaux.
-export const SELECTION_SIGNAL_LIEU = {
-  id: true, statut: true, origine: true, client: { select: { typeClient: true } }, intervention: { select: { siteId: true } },
-  contratMaintenance: { select: { siteId: true } }, chantier: { select: { adresse: true } },
+// --- Signal du type de client et du pays (lot FE-2d-2 ; réponse « je valide tous les A » de Nelson du 13-12-2026 à FE-2a-2,
+// option A de Q1 : le pays de l'acheteur est celui du site de facturation, « avec un signal de cohérence entre le type de
+// client et le pays (par exemple un client « B2B France » facturé en Belgique), ajouté plus tard (FE-2d) » ; lecture retenue,
+// à corriger par Nelson si besoin) ---
+// Non bloquant, sur un brouillon seulement (une pièce émise porte ses copies figées). Site : celui de SITE_FACTURATION_ORDRE, que
+// copie l'émission. Limité aux trois types « B2B », dont le nom porte le territoire ; la France s'entend du code FR seul (un site
+// en outre-mer ou à Monaco déclenche le signal d'un « B2B France », qui n'est qu'un rappel) ; libellés français du type et du
+// pays (choix par défaut 6 du cadrage, à confirmer). Aucun signal sans site de facturation : l'émission refuse déjà.
+const INCOHERENCE_TYPE_PAYS: Partial<Record<TypeClient, (codePays: string) => boolean>> = {
+  B2B_FRANCE: (code) => code !== 'FR',
+  B2B_UE: (code) => code === 'FR' || !ETATS_MEMBRES_UE.includes(code),
+  B2B_HORS_UE: (code) => ETATS_MEMBRES_UE.includes(code),
+};
+export function signalTypePays(typeClient: string | null | undefined, codePays: string | null | undefined): string | null {
+  const incoherent = typeClient ? INCOHERENCE_TYPE_PAYS[typeClient as TypeClient] : undefined;
+  if (!incoherent || !codePays || !incoherent(codePays)) return null;
+  return `Type de client « ${LIBELLES_TYPE_CLIENT[typeClient as TypeClient]} » et pays du site de facturation « ${libellePays(codePays) ?? codePays} » incohérents : vérifiez la fiche client avant d’émettre.`;
+}
+
+// Lecture propre à la liste des factures (sans élargir factureInclude) : ce qu'il faut aux deux signaux du brouillon.
+export const SELECTION_SIGNAUX = {
+  id: true, statut: true, origine: true,
+  client: { select: { typeClient: true, sites: { orderBy: SITE_FACTURATION_ORDRE, take: 1, select: { codePays: true } } } },
+  intervention: { select: { siteId: true } }, contratMaintenance: { select: { siteId: true } }, chantier: { select: { adresse: true } },
 } as const;
-// Ajoute `signalLieuTravaux` (texte ou null) à chaque pièce de la liste, en une lecture pour tous ses brouillons.
-export async function avecSignalLieu<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null }>> {
+// Ajoute `signalLieuTravaux` (FE-2d-1) et `signalTypePays` (FE-2d-2), texte ou null, à chaque pièce de la liste, en une
+// lecture pour tous ses brouillons.
+export async function avecSignaux<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null; signalTypePays: string | null }>> {
   const ids = factures.filter((f) => f.statut === 'BROUILLON').map((f) => f.id);
-  const lus = ids.length ? await tx.facture.findMany({ where: { id: { in: ids } }, select: SELECTION_SIGNAL_LIEU }) : [];
-  const signaux = new Map(lus.map((piece) => [piece.id, signalLieuTravaux(piece)]));
-  return factures.map((f) => ({ ...f, signalLieuTravaux: signaux.get(f.id) ?? null }));
+  const lus = ids.length ? await tx.facture.findMany({ where: { id: { in: ids } }, select: SELECTION_SIGNAUX }) : [];
+  const signaux = new Map(lus.map((piece) => [piece.id, {
+    signalLieuTravaux: signalLieuTravaux(piece),
+    signalTypePays: piece.statut === 'BROUILLON' ? signalTypePays(piece.client?.typeClient, piece.client?.sites[0]?.codePays) : null,
+  }]));
+  return factures.map((f) => ({ ...f, signalLieuTravaux: signaux.get(f.id)?.signalLieuTravaux ?? null, signalTypePays: signaux.get(f.id)?.signalTypePays ?? null }));
 }
 
 // Ligne imprimée (QC2 A, NC-3 ; libellé MC-7, choix d'affichage, à confirmer, confirmé comme choix par défaut par l'avis) :

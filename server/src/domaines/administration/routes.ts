@@ -10,7 +10,7 @@ import { changementsJournal, journaliserAdministration, verrouillerReglage } fro
 import { getParametres, getReglesRemuneration } from '../parametres/metier';
 import { MODES_ENVOI } from '../documents/envoiMicrosoft365';
 import { companySettingsPayload, getCompanySettings } from './metier';
-import { SaisieSocieteInvalide, societeLisible, verifierSiretSirenSociete, violeContrainteCodePaysSociete } from './identiteFiscale';
+import { SaisieSocieteInvalide, societeLisible, verifierIdentiteSociete, violeContrainteCodePaysSociete } from './identiteFiscale';
 import { REFUS_CODE_PAYS } from '../clients/pays';
 import { PrefixeInchangeable, verifierPrefixes } from './prefixesNumerotation';
 
@@ -117,8 +117,8 @@ export function enregistrerRoutesSociete(app: Express): void {
       const company = await transactionVerifiee(async (tx) => {
         await verrouillerReglage(tx, 'CompanySettings');
         const avant = await tx.companySettings.findUnique({ where: { id: 'singleton' } });
-        // SIRET et SIREN sur l'état final, sous le verrou (lot FE-1a, BR-FR-09).
-        verifierSiretSirenSociete(data, avant);
+        // SIRET, TVA et SIREN sur l'état final, sous le verrou (lot FE-1a, BR-FR-09 ; lot FE-2d-2, Q4 A).
+        verifierIdentiteSociete(data, avant);
         // Préfixes différents et garde-fou de l'année, sur l'état final, sous le verrou (lot FE-1b, décision 1 du paramétrage
         // cible) : l'émission lit le préfixe après son FOR SHARE sur la société, et les deux opérations sont sérialisées.
         await verifierPrefixes(tx, data, avant);

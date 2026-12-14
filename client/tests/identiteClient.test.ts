@@ -4,8 +4,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  LIBELLES_CHAMPS_IDENTITE_CLIENT, SAISIE_IDENTITE_CLIENT_VIDE, TYPES_CLIENT, TYPE_CLIENT_PAR_DEFAUT, changementPaysFacturation, changementsIdentiteClient,
-  changerTypeClient, corpsIdentiteClient, estParticulier, libelleNomClient, libelleTypeClient, saisieIdentiteClient,
+  LIBELLES_CHAMPS_IDENTITE_CLIENT, SAISIE_IDENTITE_CLIENT_VIDE, TYPES_CLIENT, TYPES_CLIENT_SIREN_EXIGE, TYPE_CLIENT_PAR_DEFAUT, changementPaysFacturation,
+  changementsIdentiteClient, changerTypeClient, corpsIdentiteClient, estParticulier, libelleNomClient, libelleTypeClient, saisieIdentiteClient, sirenExige,
   type IdentiteClientSaisie,
 } from '../src/lib/identiteClient.ts';
 import { CODE_PAYS_PAR_DEFAUT, PAYS_ISO_3166, PAYS_PAR_LIBELLE, libellePays } from '../src/lib/pays.ts';
@@ -37,6 +37,13 @@ function constanteServeur(nom: string): string | string[] {
   return texte[1];
 }
 
+// Objet de textes de la source du serveur (clé: 'texte'), lu par son nom.
+function objetServeur(nom: string): Record<string, string> {
+  const objet = metierServeur.match(new RegExp(`export const ${nom}\\b[^=]*= \\{([^}]*)\\}`));
+  assert.ok(objet, `objet ${nom} introuvable dans server/src/domaines/clients/metier.ts`);
+  return Object.fromEntries([...objet[1].matchAll(/(\w+)\s*:\s*'([^']*)'/g)].map((m) => [m[1], m[2]]));
+}
+
 const CODES = ['B2B_FRANCE', 'B2B_UE', 'B2B_HORS_UE', 'PARTICULIER', 'ENTITE_PUBLIQUE', 'ASSOCIATION'];
 const LIBELLES = ['B2B France', 'B2B UE', 'B2B hors UE', 'Particulier', 'Entité publique', 'Association'];
 
@@ -54,6 +61,18 @@ test('types de client : les six codes et libellés du cadrage, dans son ordre, �
   assert.equal(SAISIE_IDENTITE_CLIENT_VIDE.typeClient, 'B2B_FRANCE');
   // Le refus du serveur nomme les types par les mêmes libellés, dans le même ordre.
   assert.equal(constanteServeur('REFUS_TYPE_CLIENT'), `Type de client inconnu : choisissez ${LIBELLES.slice(0, -1).join(', ')} ou ${LIBELLES.at(-1)}.`);
+});
+
+// Lot FE-2d-2 (Q1 A, cadrage v2, § 2.1 : « client/src/lib/identiteClient.ts (sirenExige, même liste, comparée à celle du serveur
+// par un test unitaire, comme les pays) » ; N5 : « table LIBELLES_TYPE_CLIENT côté serveur (clients/metier.ts) », que le signal du
+// type et du pays affiche). Écarte une copie de l'écran qui divergerait du serveur (règle C gardée à l'écran, Entité publique
+// oubliée, Association ajoutée), et un libellé du signal différent de celui de la liste « Type de client ».
+test('SIREN exigé selon le type : la liste de l’écran est celle du serveur, « B2B France » et « Entité publique » ; les libellés des types du serveur sont ceux de l’écran', () => {
+  assert.deepEqual([...TYPES_CLIENT_SIREN_EXIGE], ['B2B_FRANCE', 'ENTITE_PUBLIQUE']);
+  assert.deepEqual(constanteServeur('TYPES_CLIENT_SIREN_EXIGE'), ['B2B_FRANCE', 'ENTITE_PUBLIQUE']);
+  for (const code of CODES) assert.equal(sirenExige(code), code === 'B2B_FRANCE' || code === 'ENTITE_PUBLIQUE', code);
+  for (const autre of [null, undefined, '', 'b2b_france', 'INCONNU']) assert.equal(sirenExige(autre), false, String(autre));
+  assert.deepEqual(objetServeur('LIBELLES_TYPE_CLIENT'), Object.fromEntries(TYPES_CLIENT.map((type) => [type.valeur, type.libelle])));
 });
 
 test('libellé d’un type : en clair pour chaque code ; « Non renseigné » pour une valeur vide ; « Type inconnu » pour un code hors liste, jamais le code brut', () => {
@@ -84,28 +103,34 @@ test('saisie de la fiche : les valeurs nulles deviennent des champs vides, un ty
   assert.equal('sansSiret' in SAISIE_IDENTITE_CLIENT_VIDE, false);
 });
 
-test('changement de type : « Particulier » vide le SIREN, le SIRET et l’adresse électronique et garde la TVA et le nom ; un autre type garde tout ; le SIREN vidé ne revient pas', () => {
+// Lot FE-2d-2 (Q4 A (4), cadrage v2, § 2.3 : « Client : le champ TVA est retiré pour un particulier ; choisir « Particulier » vide
+// la TVA (changerTypeClient, corpsIdentiteClient) »). Avant le lot, la TVA d'un particulier était gardée. Écarte une TVA gardée,
+// que le serveur refuserait (REFUS_PARTICULIER_TVA), et une TVA vidée pour un autre type.
+test('changement de type : « Particulier » vide le SIREN, le SIRET, la TVA et l’adresse électronique et garde le nom ; un autre type garde tout ; les champs vidés ne reviennent pas', () => {
   const avant = saisie();
   const particulier = changerTypeClient(avant, 'PARTICULIER');
   assert.deepEqual(particulier, {
-    raisonSociale: 'TEST Client', typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: 'FR12845845845', adresseFacturationElectronique: '',
+    raisonSociale: 'TEST Client', typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: '', adresseFacturationElectronique: '',
   });
   // La saisie d'origine n'est pas modifiée.
-  assert.equal(avant.siren, '845845845');
+  assert.deepEqual([avant.siren, avant.tvaIntra], ['845845845', 'FR12845845845']);
   for (const code of CODES.filter((c) => c !== 'PARTICULIER')) {
     assert.deepEqual(changerTypeClient(avant, code), { ...avant, typeClient: code }, code);
   }
   assert.deepEqual(changerTypeClient(particulier, 'B2B_UE'), { ...particulier, typeClient: 'B2B_UE' });
 });
 
-test('corps envoyé : tous les champs de l’identité, sans « sansSiret » ; pour un particulier, SIREN, SIRET et adresse électronique partent vides, même restés dans la saisie', () => {
+// Lot FE-2d-2 (Q4 A (4)) : la TVA d'un particulier part vide, comme son SIREN (cadrage v2, § 2.3).
+test('corps envoyé : tous les champs de l’identité, sans « sansSiret » ; pour un particulier, SIREN, SIRET, TVA et adresse électronique partent vides, même restés dans la saisie', () => {
   const professionnel = corpsIdentiteClient(saisie({ typeClient: 'ASSOCIATION' }));
   assert.deepEqual(professionnel, saisie({ typeClient: 'ASSOCIATION' }));
   assert.deepEqual(Object.keys(professionnel).sort(), ['adresseFacturationElectronique', 'raisonSociale', 'siren', 'siret', 'tvaIntra', 'typeClient']);
   const particulier = corpsIdentiteClient(saisie({ typeClient: 'PARTICULIER' }));
   assert.deepEqual(particulier, {
-    raisonSociale: 'TEST Client', typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: 'FR12845845845', adresseFacturationElectronique: '',
+    raisonSociale: 'TEST Client', typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: '', adresseFacturationElectronique: '',
   });
+  // Une TVA étrangère d'un professionnel part telle quelle.
+  assert.equal(corpsIdentiteClient(saisie({ typeClient: 'B2B_UE', siren: '', tvaIntra: 'BE0123456789' })).tvaIntra, 'BE0123456789');
   assert.equal('sansSiret' in particulier, false);
 });
 

@@ -94,8 +94,8 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
 
         {coordonneesBancaires ? (
           <>
-            {texte('iban', 'IBAN', 'Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.')}
-            {texte('bic', 'BIC', 'Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.')}
+            {texte('iban', 'IBAN', 'Contrôlé par sa clé. Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.')}
+            {texte('bic', 'BIC', '8 ou 11 caractères. Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.')}
           </>
         ) : (
           <p className="md:col-span-2 text-sm text-gray-500">L’IBAN et le BIC de la société sont réservés à l’administration ; ceux copiés sur une facture émise se lisent avec la facture.</p>

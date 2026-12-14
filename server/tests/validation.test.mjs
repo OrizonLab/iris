@@ -459,6 +459,34 @@ describe('Fiche client', () => {
       apres: { siret: `${siren}00017`, adresseFacturationElectronique: null },
     });
   });
+
+  // Lot FE-2d-2 (cadrage v2, § 2.3, Q4 A (3) et (4)) : « tvaIntra entre dans CHAMPS_ETAT_FINAL ; dans verifierIdentiteFiscaleClient,
+  // une TVA FR suppose le SIREN (REFUS_TVA_SANS_SIREN, comme le SIRET) et finit par lui (REFUS_TVA_AUTRE_SIREN) » ; « refuse un
+  // particulier avec une TVA (REFUS_PARTICULIER_TVA) ». Prouvé sur la fonction elle-même : aucune contrainte de la base ne double
+  // ces règles. Écarte : TVA non rapprochée (règle de FE-1c) ; comparaison de 8 des 9 chiffres ; TVA étrangère rapprochée ou
+  // exigeant le SIREN ; clé de la TVA française recalculée ; particulier avec TVA admis ; tvaIntra hors de l'état final.
+  test('Q4 A : une TVA française du client suppose son SIREN et finit par lui ; un particulier n’a pas de TVA', async () => {
+    const metier = await import('../dist/src/domaines/clients/metier.js');
+    const { verifierIdentiteFiscaleClient: verifier } = metier;
+    const siren = '845845845';
+    const base = { typeClient: 'B2B_FRANCE', siren, siret: null, tvaIntra: null, adresseFacturationElectronique: null };
+    const refus = (etat, message) => assert.throws(() => verifier({ ...base, ...etat }), (e) => e instanceof Error && e.message === message, JSON.stringify(etat));
+    for (const message of ['REFUS_TVA_SANS_SIREN', 'REFUS_TVA_AUTRE_SIREN', 'REFUS_PARTICULIER_TVA']) {
+      assert.equal(typeof metier[message], 'string', message);
+      assert.match(metier[message], /TVA/, message);
+    }
+    assert.equal(metier.toucheEtatFinalIdentite({ tvaIntra: 'BE0123456789' }), true, 'tvaIntra dans l’état final (CHAMPS_ETAT_FINAL)');
+    assert.equal(metier.toucheEtatFinalIdentite({ telephone: '02' }), false, 'témoin : un champ hors identité');
+    refus({ siren: null, tvaIntra: `FR27${siren}` }, metier.REFUS_TVA_SANS_SIREN);
+    refus({ siren: null, typeClient: 'ASSOCIATION', tvaIntra: 'FR27912912912' }, metier.REFUS_TVA_SANS_SIREN);
+    for (const tvaIntra of ['FR27912912912', 'FR27845845846', 'FR27945845845']) refus({ tvaIntra }, metier.REFUS_TVA_AUTRE_SIREN);
+    for (const tvaIntra of ['BE0123456789', `FR27${siren}`, 'DE123456789']) refus({ typeClient: 'PARTICULIER', siren: null, tvaIntra }, metier.REFUS_PARTICULIER_TVA);
+    for (const etat of [
+      { tvaIntra: `FR27${siren}` }, { tvaIntra: `FRAB${siren}` }, { tvaIntra: `FR00${siren}` }, { tvaIntra: 'DE123456789' },
+      { typeClient: 'B2B_UE', siren: null, tvaIntra: 'BE0123456789' }, { typeClient: 'B2B_HORS_UE', siren: null, tvaIntra: 'DE123456789' },
+      { typeClient: 'PARTICULIER', siren: null, tvaIntra: null },
+    ]) assert.doesNotThrow(() => verifier({ ...base, ...etat }), JSON.stringify(etat));
+  });
 });
 
 describe('Contacts et sites', () => {
@@ -1625,7 +1653,9 @@ describe('Budgets et heures prévues de la conversion d’un devis : colonne non
 });
 
 // Lot FE-1a, identité fiscale de la société (cadrage FE-1, version 2 du 05-12-2026, section 2, « FE-1a », et section 3,
-// « Contrôles de format » ; Q2 et Q4 sans réponse : pas de régime de TVA, la fiche à la lettre). Validateurs et contrôle
+// « Contrôles de format » ; Q2 sans réponse : pas de régime de TVA). Q4 A (réponse de Nelson du 13-12-2026), livrée par le lot
+// FE-2d-2 (cadrage v2, § 2.3) : IBAN (ISO 13616 et clé MOD 97-10), BIC (ISO 9362) et TVA française rapprochée du SIREN de la
+// société, qui remplacent « la fiche à la lettre ». Validateurs et contrôle
 // « Prêt à facturer » appelés directement, depuis leurs modules compilés (dist/index.js ne les exporte pas). Le comportement
 // HTTP, droits, journal et base compris, est prouvé par identite-fiscale-societe.test.mjs.
 describe('Identité fiscale de la société (FE-1a)', async () => {
@@ -1680,6 +1710,19 @@ describe('Identité fiscale de la société (FE-1a)', async () => {
     assert.match(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /Moyen de paiement/);
     assert.match(fiscal.REFUS_DATE_OBLIGATION, /date d’obligation/);
     assert.match(fiscal.REFUS_OPTION_DEBITS, /débits/);
+    // Q4 A (1) et (2), lot FE-2d-2 (cadrage v2, § 2.3) : IBAN à clé fausse, trop court (14 caractères à clé juste), trop long (35
+    // à clé juste) ou à caractère interdit ; BIC de 7, 9 ou 10 caractères ou au pays en chiffres. Message de l'IBAN cité par le
+    // cadrage. Écarte un IBAN ou un BIC encore lus sans contrôle (fiche à la lettre de FE-1a).
+    for (const iban of ['FR7630006000011234567890188', 'FR7630006000', 'FR221234567890', 'FR741234567890123456789012345678901', 'FR763000600001123456789018#']) {
+      assert.throws(() => companySettingsPayload({ iban }), refus(fiscal.REFUS_IBAN_SOCIETE), iban);
+    }
+    for (const bic of ['AGRIFRP', 'AGRIFRPP8', 'AGRIFRPP88', 'AGRI12PP']) assert.throws(() => companySettingsPayload({ bic }), refus(fiscal.REFUS_BIC_SOCIETE), bic);
+    assert.equal(fiscal.REFUS_IBAN_SOCIETE, 'L’IBAN de la société est mal formé ou sa clé est fausse : 2 lettres de pays, 2 chiffres de clé, puis le numéro de compte (15 à 34 caractères en tout).');
+    assert.match(fiscal.REFUS_BIC_SOCIETE, /BIC/);
+    assert.match(fiscal.REFUS_TVA_SIREN_SOCIETE, /TVA[\s\S]*SIREN/);
+    for (const [champs, attendu] of [[{ iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP' }, { iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP' }], [{ iban: 'fr14 2004 1010 0505 0001 3m02 606', bic: '1234 frpp' }, { iban: 'FR1420041010050500013M02606', bic: '1234FRPP' }]]) {
+      assert.deepEqual(companySettingsPayload(champs), attendu, JSON.stringify(champs));
+    }
     // Message du moyen de paiement tiré de MOYENS_REGLEMENT, libellés français, sans code brut.
     assert.match(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /virement, chèque, carte, prélèvement, espèces/i);
     assert.doesNotMatch(fiscal.REFUS_MOYEN_PAIEMENT_ATTENDU, /VIREMENT|CHEQUE|PRELEVEMENT|ESPECES/);
@@ -1698,12 +1741,18 @@ describe('Identité fiscale de la société (FE-1a)', async () => {
     assert.equal(fiscal.normaliserTvaIntraSociete(null), null);
   });
 
-  // Cadrage : « Ce contrôle porte sur l'état final, requête et ligne verrouillée réunies, dès que la requête envoie le SIRET ou
-  // le SIREN [...] Une requête qui n'envoie ni l'un ni l'autre ne revalide pas la ligne, et une valeur vide en base ('' ou null)
-  // vaut absence. » Écarte une comparaison des 8 premiers chiffres, un contrôle limité aux requêtes qui envoient les deux, et un
-  // contrôle contre la seule ligne enregistrée.
-  test('verifierSiretSirenSociete porte sur l’état final, requête et ligne réunies, seulement quand la requête envoie le SIRET ou le SIREN', () => {
-    const v = fiscal.verifierSiretSirenSociete;
+  // Cadrage FE-1a : « Ce contrôle porte sur l'état final, requête et ligne verrouillée réunies, dès que la requête envoie le SIRET
+  // ou le SIREN [...] Une requête qui n'envoie ni l'un ni l'autre ne revalide pas la ligne, et une valeur vide en base ('' ou
+  // null) vaut absence. » Lot FE-2d-2 (cadrage v2, § 2.3, Q4 A (3)) : « verifierSiretSirenSociete devient verifierIdentiteSociete
+  // ; sur l'état final, sous le verrou, quand la requête envoie la TVA, le SIRET ou le SIREN : si la TVA et le SIREN sont
+  // renseignés et que la TVA commence par FR, ses 9 derniers chiffres sont le SIREN, sinon 400 REFUS_TVA_SIREN_SOCIETE. Sans
+  // SIREN, la TVA n'est pas rapprochée ». Écarte une comparaison des 8 premiers chiffres du SIRET ou de 8 des 9 chiffres de la
+  // TVA, un contrôle limité aux requêtes qui envoient les deux champs, un contrôle contre la seule ligne enregistrée, une TVA
+  // étrangère rapprochée, une TVA française exigée du SIREN, la clé de la TVA recalculée, et l'ancien nom gardé.
+  test('verifierIdentiteSociete porte sur l’état final, requête et ligne réunies : SIRET et SIREN, puis TVA française et SIREN', () => {
+    const v = fiscal.verifierIdentiteSociete;
+    assert.equal(typeof v, 'function');
+    assert.equal(fiscal.verifierSiretSirenSociete, undefined, 'ancien nom retiré');
     const refuse = refus(fiscal.REFUS_SIRET_SIREN_SOCIETE);
     assert.throws(() => v({ siren: '845845845', siret: '91291291200028' }, null), refuse, 'même requête');
     assert.throws(() => v({ siren: '845845845', siret: '84584584600017' }, null), refuse, '9e chiffre seul différent');
@@ -1717,6 +1766,25 @@ describe('Identité fiscale de la société (FE-1a)', async () => {
     for (const siret of ['', null, undefined]) assert.doesNotThrow(() => v({ siren: '912912912' }, { siret, siren: null }), String(siret));
     assert.doesNotThrow(() => v({ telephone: '02' }, { siret: 'TEST-SIRET-VIVANT', siren: '845845845' }));
     assert.doesNotThrow(() => v({ siren: '845845845' }, null));
+    // TVA française et SIREN (Q4 A (3)).
+    const refuseTva = refus(fiscal.REFUS_TVA_SIREN_SOCIETE);
+    assert.throws(() => v({ tvaIntra: 'FR27912912912' }, { siren: '845845845', siret: null, tvaIntra: null }), refuseTva, 'TVA d’un autre SIREN');
+    assert.throws(() => v({ tvaIntra: 'FR27845845846' }, { siren: '845845845', siret: null, tvaIntra: null }), refuseTva, 'dernier chiffre différent');
+    assert.throws(() => v({ tvaIntra: 'FR27945845845' }, { siren: '845845845', siret: null, tvaIntra: null }), refuseTva, 'premier des neuf chiffres différent');
+    assert.throws(() => v({ siren: '845845845', tvaIntra: 'FR27912912912' }, null), refuseTva, 'même requête');
+    assert.throws(() => v({ siren: '912912912' }, { siren: '845845845', siret: null, tvaIntra: 'FR27845845845' }), refuseTva, 'SIREN après coup');
+    assert.throws(() => v({ siret: '84584584500017' }, { siren: '845845845', siret: null, tvaIntra: 'FR27912912912' }), refuseTva, 'SIRET envoyé, TVA enregistrée incohérente');
+    for (const [requete, ligne, quoi] of [
+      [{ tvaIntra: 'FR27845845845' }, { siren: '845845845', siret: null, tvaIntra: null }, 'TVA du SIREN'],
+      [{ tvaIntra: 'FRAB845845845' }, { siren: '845845845', siret: null, tvaIntra: null }, 'clé non recalculée'],
+      [{ tvaIntra: 'DE123456789' }, { siren: '845845845', siret: null, tvaIntra: null }, 'TVA étrangère'],
+      [{ tvaIntra: 'FR27912912912' }, { siren: null, siret: null, tvaIntra: null }, 'sans SIREN'],
+      [{ tvaIntra: 'FR27912912912' }, null, 'sans ligne'],
+      [{ siren: '912912912', tvaIntra: 'FR27912912912' }, { siren: '845845845', siret: null, tvaIntra: 'FR27845845845' }, 'changement conjoint'],
+      [{ siren: null }, { siren: '845845845', siret: null, tvaIntra: 'FR27912912912' }, 'SIREN vidé'],
+      [{ tvaIntra: null }, { siren: '845845845', siret: null, tvaIntra: 'FR27912912912' }, 'TVA vidée'],
+      [{ telephone: '02' }, { siren: '845845845', siret: null, tvaIntra: 'FR27912912912' }, 'ni TVA, ni SIRET, ni SIREN envoyés'],
+    ]) assert.doesNotThrow(() => v(requete, ligne), quoi);
   });
 
   // Choix par défaut 2 : « GET /api/company ne les renvoie qu'aux TYPES_ADMINISTRATION [...] et GET /api/v1/company jamais ». La clé

@@ -282,6 +282,21 @@ export const CODE_PAYS_PAR_DEFAUT = 'FR';
 // dépendre l'un de l'autre.
 export const REFUS_CODE_PAYS = 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).';
 
+// Préfixes des numéros de TVA intracommunautaire : le code ISO 3166-1 alpha-2 de l'État membre qui attribue le numéro
+// (directive 2006/112/CE du Conseil, article 215), sauf la Grèce, que le même article autorise à employer « EL » ; « XI »
+// désigne l'Irlande du Nord, dont les assujettis gardent un numéro de TVA de l'Union pour les échanges de biens depuis le
+// 01-01-2021 (protocole sur l'Irlande et l'Irlande du Nord ; codes pays du système VIES de la Commission européenne).
+// Les 27 États membres au 05-12-2026. Sources citées sans consultation en ligne pendant le lot : à relire par l'audit.
+export const PREFIXES_TVA_INTRACOMMUNAUTAIRE = [
+  'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'EL', 'ES', 'FI', 'FR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT',
+  'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'XI',
+] as const;
+
+// États membres de l'Union européenne en codes ISO 3166-1 alpha-2 (lot FE-2d-2, signal du type de client et du pays,
+// factures/enTete.ts) : dérivés des préfixes de TVA ci-dessus, sans seconde liste (N4 du contrôle du cadrage), la Grèce sous
+// `GR` (son code ISO, `EL` n'étant que son préfixe de TVA) et sans `XI` (l'Irlande du Nord n'est pas un État membre).
+export const ETATS_MEMBRES_UE: readonly string[] = PREFIXES_TVA_INTRACOMMUNAUTAIRE.filter((prefixe) => prefixe !== 'XI').map((prefixe) => (prefixe === 'EL' ? 'GR' : prefixe));
+
 const LIBELLES_PAYS: ReadonlyMap<string, string> = new Map(PAYS_ISO_3166);
 
 // Libellé français d'un code de la liste ; undefined pour un code absent (`ZZ`, `fr`, `1A`…).

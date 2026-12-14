@@ -23,11 +23,12 @@ const refuser = (message: string): never => { throw new ClientSaisieError(messag
 
 // ---------------------------------------------------------------------------
 // Identité fiscale d'un client (lot FE-1c, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md : « type de client, SIRET
-// facultatif, TVA contrôlée, code pays ISO 3166-1 des sites, adresse électronique de facturation (BT-49) »). Contrôles livrés
-// selon la fiche, à la lettre (question Q4 sans réponse) : la TVA n'est contrôlée que sur son format, sans rapprochement avec
-// le SIREN, et elle est admise pour un particulier. La base garde les mêmes règles (contraintes Client_typeClient_check,
-// Client_typeClient_siren_check, Client_siret_check, Client_adresseFacturationElectronique_check, ClientSite_codePays_check),
-// sauf l'adresse électronique de facturation écrite avec le SIREN, contrôlée par l'API seule.
+// facultatif, TVA contrôlée, code pays ISO 3166-1 des sites, adresse électronique de facturation (BT-49) »). Depuis le lot
+// FE-2d-2 (réponse Q4 A de Nelson du 13-12-2026, points 3 et 4), une TVA française porte le SIREN du client (ses 9 derniers
+// chiffres) et un particulier n'a pas de TVA. La base garde les règles de FE-1c (contraintes Client_typeClient_check,
+// Client_typeClient_siren_check, Client_siret_check, Client_adresseFacturationElectronique_check, ClientSite_codePays_check) ;
+// l'adresse électronique de facturation écrite avec le SIREN et les deux règles de la TVA sont contrôlées par l'API seule
+// (choix par défaut 5 du cadrage FE-2d-2, à confirmer : aucune migration).
 // ---------------------------------------------------------------------------
 
 // Six types de client (N-09, confirmée par Nelson le 28-11-2026). Un client créé sans type est « B2B France » (fiche,
@@ -36,12 +37,28 @@ export const TYPES_CLIENT = ['B2B_FRANCE', 'B2B_UE', 'B2B_HORS_UE', 'PARTICULIER
 export type TypeClient = typeof TYPES_CLIENT[number];
 export const TYPE_CLIENT_PAR_DEFAUT: TypeClient = 'B2B_FRANCE';
 export const TYPE_CLIENT_PARTICULIER: TypeClient = 'PARTICULIER';
+// Libellés français des types, ceux de l'écran (client/src/lib/identiteClient.ts, comparés par un test) : refus du type et
+// signal du type de client et du pays (factures/enTete.ts).
+export const LIBELLES_TYPE_CLIENT: Record<TypeClient, string> = {
+  B2B_FRANCE: 'B2B France', B2B_UE: 'B2B UE', B2B_HORS_UE: 'B2B hors UE', PARTICULIER: 'Particulier', ENTITE_PUBLIQUE: 'Entité publique', ASSOCIATION: 'Association',
+};
+// Types dont le SIREN est exigé pour signer un devis et pour émettre une facture (lot FE-2d-2 ; réponse Q1 A de Nelson du
+// 13-12-2026 : « SIREN exigé pour « B2B France » et « Entité publique », interdit pour « Particulier », facultatif pour les autres
+// types », qui remplace la règle du 23-10-2026). Règle en code, sans réglage : identification du client sur la facture, décidée
+// par Nelson (règle permanente 1 ; docs/PARAMETRAGE-INVENTAIRE.md). documents/identiteClient.ts l'applique ; copie de l'écran
+// dans client/src/lib/identiteClient.ts, comparée par un test.
+export const TYPES_CLIENT_SIREN_EXIGE: readonly TypeClient[] = ['B2B_FRANCE', 'ENTITE_PUBLIQUE'];
+export const sirenExige = (typeClient: unknown): boolean => (TYPES_CLIENT_SIREN_EXIGE as readonly unknown[]).includes(typeClient);
 
 // La case « pas de SIRET » est retirée (choix par défaut 11 du cadrage, à confirmer) : un champ inconnu étant ignoré, un
 // `sansSiret: true` créerait sinon, sans le dire, un client « B2B France ». Il est refusé, en session comme par clé.
 export const REFUS_SANS_SIRET = 'Le champ sansSiret n’existe plus : choisissez le type de client (typeClient).';
+// Le refus nomme les types par les libellés de LIBELLES_TYPE_CLIENT, dans l'ordre de TYPES_CLIENT (comparés par les tests).
 export const REFUS_TYPE_CLIENT = 'Type de client inconnu : choisissez B2B France, B2B UE, B2B hors UE, Particulier, Entité publique ou Association.';
 export const REFUS_PARTICULIER_SIREN = 'Un client particulier n’a pas de SIREN : videz le SIREN ou choisissez un autre type de client.';
+export const REFUS_PARTICULIER_TVA = 'Un client particulier n’a pas de numéro de TVA intracommunautaire : videz la TVA ou choisissez un autre type de client.';
+export const REFUS_TVA_SANS_SIREN = 'Une TVA française suppose le SIREN du client : renseignez d’abord le SIREN, ou videz la TVA.';
+export const REFUS_TVA_AUTRE_SIREN = 'La TVA française du client doit finir par son SIREN (FR, une clé de 2 caractères, puis les 9 chiffres du SIREN) : corrigez la TVA ou le SIREN.';
 export const REFUS_SIRET_CLIENT = 'Le SIRET du client doit contenir 14 chiffres.';
 export const REFUS_SIRET_SANS_SIREN = 'Un SIRET suppose le SIREN du client : renseignez d’abord le SIREN, ou videz le SIRET.';
 export const REFUS_SIRET_AUTRE_SIREN = 'Le SIRET du client doit commencer par son SIREN (ses 9 premiers chiffres) : corrigez le SIRET ou le SIREN.';
@@ -57,9 +74,9 @@ export { REFUS_CODE_PAYS };
 export const REFUS_PAYS_SITE = 'Le champ pays n’existe plus : le pays d’un site se choisit par son code (codePays).';
 
 // Données d'identité fiscale de la fiche : un changement de l'une d'elles s'écrit au journal des clients et est refusé à une
-// clé d'intégration (./journal). Toutes sauf la TVA se contrôlent ensemble sur l'état final de la fiche.
+// clé d'intégration (./journal). Toutes se contrôlent ensemble sur l'état final de la fiche (la TVA depuis le lot FE-2d-2).
 export const CHAMPS_IDENTITE_FISCALE_CLIENT = ['typeClient', 'siren', 'siret', 'tvaIntra', 'adresseFacturationElectronique'] as const;
-const CHAMPS_ETAT_FINAL = ['typeClient', 'siren', 'siret', 'adresseFacturationElectronique'] as const;
+const CHAMPS_ETAT_FINAL = CHAMPS_IDENTITE_FISCALE_CLIENT;
 export type IdentiteFiscaleClient = {
   typeClient: string; siren: string | null; siret: string | null; tvaIntra: string | null; adresseFacturationElectronique: string | null;
 };
@@ -100,16 +117,25 @@ function lireAdresseFacturation(valeur: unknown): string | null {
   return texte.length <= LONGUEUR_MAX_ADRESSE_FACTURATION && ADRESSE_FACTURATION.test(texte) ? texte : refuser(REFUS_ADRESSE_FACTURATION);
 }
 
-// Contrôle de l'état final de la fiche, requête et fiche réunies (à la création, la requête seule) :
-//   - un particulier n'a pas de SIREN (règle du 23-10-2026, portée par le type) ;
+// Contrôle de l'état final de la fiche, requête et fiche réunies (à la création, la requête seule), dans cet ordre (N8 du
+// contrôle du cadrage FE-2d-2) :
+//   - un particulier n'a pas de SIREN (règle du 23-10-2026, portée par le type), ni de TVA (Q4 A, point 4) ;
 //   - un SIRET suppose le SIREN et commence par lui (BR-FR-09 ; choix par défaut 7 du cadrage, à confirmer) ;
+//   - une TVA française (préfixe FR) suppose le SIREN, comme le SIRET (choix par défaut 4 du cadrage FE-2d-2, à confirmer), et
+//     ses 9 derniers chiffres sont le SIREN (Q4 A, point 3) ; sa clé de 2 caractères n'est pas recalculée ; une TVA d'un autre
+//     État membre n'est pas rapprochée ;
 //   - l'adresse électronique de facturation suppose le SIREN et s'écrit `SIREN` ou `SIREN_…` (BR-FR-21, EX-14).
-export function verifierIdentiteFiscaleClient(etat: Omit<IdentiteFiscaleClient, 'tvaIntra'>): void {
-  const { typeClient, siren, siret, adresseFacturationElectronique: adresse } = etat;
+export function verifierIdentiteFiscaleClient(etat: IdentiteFiscaleClient): void {
+  const { typeClient, siren, siret, tvaIntra, adresseFacturationElectronique: adresse } = etat;
   if (typeClient === TYPE_CLIENT_PARTICULIER && siren) refuser(REFUS_PARTICULIER_SIREN);
+  if (typeClient === TYPE_CLIENT_PARTICULIER && tvaIntra) refuser(REFUS_PARTICULIER_TVA);
   if (siret) {
     if (!siren) refuser(REFUS_SIRET_SANS_SIREN);
     else if (siret.slice(0, 9) !== siren) refuser(REFUS_SIRET_AUTRE_SIREN);
+  }
+  if (tvaIntra?.startsWith('FR')) {
+    if (!siren) refuser(REFUS_TVA_SANS_SIREN);
+    else if (tvaIntra.slice(-9) !== siren) refuser(REFUS_TVA_AUTRE_SIREN);
   }
   if (adresse) {
     if (!siren) refuser(REFUS_ADRESSE_FACTURATION_SANS_SIREN);

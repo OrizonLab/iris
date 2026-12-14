@@ -35,7 +35,7 @@ USE / <anonymous>#aad6e7e7a45c
 GET /api/factures/chronologie requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#d089685a5f45
 GET /api/factures/deja-facturee requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#88f220e35727
 GET /api/factures/a-regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#da27e52f58a3
-GET /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#2850761ee45e
+GET /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#83359254ec71
 GET /api/factures/:id/document.pdf requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#c294f7d1d5db
 GET /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#fb775d5f8531
 POST /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#b64d41a67d7d
@@ -59,10 +59,10 @@ GET /api/factures/export-comptable.csv requireAuth#a7a161b93d66 > requireAdmin#7
 POST /api/mentions-legales/:version/publier requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#98bd1aad44dd
 POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9efcbf0112be
 GET /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#dcdb04c92920
-POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#dd1b3b20d142
+POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5a9bc6acccc6
 POST /api/factures/:id/regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#7c4c1669baf6
-POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#6a58467da4f3
-POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#17c3e4e84534
+POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#9f4449a053c2
+POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#9f244a950c6a
 GET /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e75e8b253ce9
 POST /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#31eef7968772
 PATCH /api/factures/:id/lignes/:ligneId requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#0b52b94db8e3
@@ -211,8 +211,8 @@ POST /api/clients requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 
 POST /api/v1/clients <anonymous>{scope="clients:write"}#4aeb6d464b38 > creerClient#5aada8a95b61
 GET /api/clients/:id requireAuth#a7a161b93d66 > <anonymous>{permission="clients:read"}#c4dc4769916b > lireClient#0dfd25537b4b
 GET /api/v1/clients/:id <anonymous>{scope="clients:read"}#4aeb6d464b38 > lireClient#0dfd25537b4b
-PUT /api/clients/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierClient#854ebfe6e93a
-PUT /api/v1/clients/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierClient#854ebfe6e93a
+PUT /api/clients/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > modifierClient#ff2dc99d78d6
+PUT /api/v1/clients/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > modifierClient#ff2dc99d78d6
 DELETE /api/clients/:id requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > desactiverClient#dba4d0646b1c
 DELETE /api/v1/clients/:id <anonymous>{scope="clients:write"}#4aeb6d464b38 > desactiverClient#dba4d0646b1c
 POST /api/clients/:clientId/contacts requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > creerContact#070a421966bd
@@ -265,7 +265,7 @@ POST /api/devis/:id/acompte requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab
 POST /api/devis/:id/annulation requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#4177370b8648
 POST /api/devis/:id/duplication requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#97c982ef0011
 GET /api/company requireAuth#a7a161b93d66 > <anonymous>#980cb4285e0b
-PUT /api/company requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#4de6a20616a4
+PUT /api/company requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#1961fbaf3065
 GET /api/company/exercices requireAuth#a7a161b93d66 > <anonymous>#ba131843bc3b
 PUT /api/company/exercice-en-cours requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#de6cd2b6164e
 DELETE /api/company/exercices requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#e0ca90bfa28c

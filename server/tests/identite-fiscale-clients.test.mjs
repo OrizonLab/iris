@@ -12,12 +12,16 @@
 // client : B2B France pour un client avec SIREN, particulier pour un client « Pas de SIRET », ce qui reprend le comportement
 // actuel ». Ligne 455 : « chaque changement est journalisé ».
 //
-// Questions sans réponse, et ce que le code livre en attendant (cadrage, section 4 ; consigne de Claude Code) :
-//  - Q1 = C : « SIREN exigé pour tout type sauf « Particulier » (règle actuelle) », à l'émission d'une facture et à la
-//    signature d'un devis (règle de Nelson du 23-10-2026, `exigerIdentiteClient`) ;
-//  - Q4 : « la fiche à la lettre, aucun contrôle ajouté » : la TVA n'est contrôlée que sur son format, sans rapprochement
-//    avec le SIREN (Q4 (3)), et elle est admise pour un particulier (Q4 (4)) ; « Prêt à facturer » ne porte ni sur la TVA d'un
-//    client B2B UE ni sur l'adresse d'une entité publique (Q4 (5)).
+// Questions Q1 et Q4, sans réponse au lot FE-1c (qui livrait Q1 = C, « SIREN exigé pour tout type sauf « Particulier » », et Q4
+// « la fiche à la lettre »), tranchées par Nelson le 13-12-2026 et livrées par le lot FE-2d-2 (cadrage FE-2d-2 v2, § 1, § 2.1,
+// § 2.3, critères 1 et 4, § 8 N8 et N9) ; les tests qui figeaient l'ancienne règle sont adaptés :
+//  - Q1 A : « SIREN exigé pour « B2B France » et « Entité publique », interdit pour « Particulier », facultatif pour les autres
+//    types, à la signature d'un devis comme à l'émission d'une facture » (libellé du SIREN manquant : « SIREN (exigé pour un
+//    client « B2B France » ou « Entité publique ») ») ; « Prêt à facturer » ne compte plus que ces deux types sans SIREN ;
+//  - Q4 A (3) et (4) : une TVA française suppose le SIREN et ses 9 derniers chiffres sont le SIREN (REFUS_TVA_SANS_SIREN,
+//    REFUS_TVA_AUTRE_SIREN, sur l'état final, la TVA entrant dans CHAMPS_ETAT_FINAL) ; pas de TVA pour un particulier
+//    (REFUS_PARTICULIER_TVA), contrôle de l'API seule ; ni clé de TVA française, ni Q4 (5) et (6). Données d'avant le lot : ni
+//    corrigées ni refusées à l'émission, revalidées à la prochaine modification qui les envoie (cadrage, § 3).
 // Choix par défaut, à confirmer (cadrage, section 4) : 11 (`sansSiret` retiré, son envoi refusé en 400, les clients sans
 // SIREN non particuliers transposés en « B2B France ») ; 12 (`pays` d'un site dérivé de `codePays`, pays libre ou incohérent
 // refusé) ; 13 (changements journalisés, une clé ne les modifie pas) ; 15 (`B2B_FRANCE` pour un client créé sans type) ; 16
@@ -62,7 +66,6 @@ const MIGRATION_PRECEDENTE = '20261205170000_identite_fiscale_societe';
 
 // Les six types (fiche, ligne 446 ; N-09), dans l'ordre du contrat, et leurs libellés.
 const TYPES = ['B2B_FRANCE', 'B2B_UE', 'B2B_HORS_UE', 'PARTICULIER', 'ENTITE_PUBLIQUE', 'ASSOCIATION'];
-const TYPES_PROFESSIONNELS = TYPES.filter((t) => t !== 'PARTICULIER');
 // Contraintes CHECK de Client et de ClientSite après le lot (contrat, noms exacts) ; avant le lot, seule
 // Client_sansSiret_siren_check (migration 20261023200000_client_sans_siret), retirée par le lot.
 const CONTRAINTES_CLIENT = ['Client_adresseFacturationElectronique_check', 'Client_siret_check', 'Client_typeClient_check', 'Client_typeClient_siren_check'];
@@ -85,14 +88,22 @@ const MESSAGES = {
   codePays: 'Code pays inconnu : choisissez un pays de la liste (code ISO 3166-1 à deux lettres).',
   // Lot FE-2a-1 : REFUS_PAYS_SEUL et REFUS_PAYS_INCOHERENT supprimés, remplacés par REFUS_PAYS_SITE (contrat de FE-2a-1).
   paysSite: 'Le champ pays n’existe plus : le pays d’un site se choisit par son code (codePays).',
+  // Lot FE-2d-2 (Q4 A (3) et (4) ; cadrage v2, § 2.3 : REFUS_TVA_SANS_SIREN, REFUS_TVA_AUTRE_SIREN, REFUS_PARTICULIER_TVA),
+  // textes du code (clients/metier.ts).
+  tvaSansSiren: 'Une TVA française suppose le SIREN du client : renseignez d’abord le SIREN, ou videz la TVA.',
+  tvaAutreSiren: 'La TVA française du client doit finir par son SIREN (FR, une clé de 2 caractères, puis les 9 chiffres du SIREN) : corrigez la TVA ou le SIREN.',
+  particulierTva: 'Un client particulier n’a pas de numéro de TVA intracommunautaire : videz la TVA ou choisissez un autre type de client.',
   cle: 'Une clé d’intégration ne modifie pas l’identité fiscale d’un client (type, SIREN, SIRET, TVA, adresse électronique de facturation, code pays d’un site) : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session.',
   // Refus existants, que le lot ne change pas.
   gestion: 'Accès réservé à l’administration et à l’assistante technique.',
   scopeEcriture: 'Scope requis : clients:write',
 };
-// Identité minimale (contrat, « Identité minimale », Q1 = C) : libellé du SIREN manquant, et refus de l'émission et de la
-// signature (message existant de documents/identiteClient.ts, libellé réécrit en termes de type).
-const LIBELLE_SIREN_MANQUANT = 'SIREN (ou type « Particulier »)';
+// Identité minimale (Q1 A, lot FE-2d-2, cadrage v2, § 2.1 : LIBELLE_SIREN_CLIENT_MANQUANT) : libellé du SIREN manquant, et refus
+// de l'émission et de la signature (message existant de documents/identiteClient.ts).
+const LIBELLE_SIREN_MANQUANT = 'SIREN (exigé pour un client « B2B France » ou « Entité publique »)';
+// Types dont le SIREN est exigé (Q1 A : TYPES_CLIENT_SIREN_EXIGE), et les trois types professionnels où il est facultatif.
+const TYPES_SIREN_EXIGE = ['B2B_FRANCE', 'ENTITE_PUBLIQUE'];
+const TYPES_SIREN_FACULTATIF = ['B2B_UE', 'B2B_HORS_UE', 'ASSOCIATION'];
 const AVANT_EMISSION = 'd’émettre une facture';
 const AVANT_SIGNATURE = 'd’enregistrer la signature d’un devis';
 const refusIdentite = (champs, avant) => `Identité du client incomplète : renseignez ${champs} sur la fiche client avant ${avant}.`;
@@ -547,24 +558,129 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await identiteEnBase(vide.id), { typeClient: 'B2B_FRANCE', siren: null, siret: null, tvaIntra: null, adresseFacturationElectronique: null });
     });
 
-    // Q4 sans réponse, « la fiche à la lettre » : Q4 (3), « TVA française dont les 9 derniers chiffres sont le SIREN », et Q4 (4),
-    // « pas de TVA pour un particulier », ne sont pas livrés. Écarte chacun de ces deux contrôles livré sans réponse.
-    test('Q4 sans réponse : une TVA française dont les 9 derniers chiffres ne sont pas le SIREN est admise, et une TVA est admise pour un particulier', async () => {
+    // Q4 A (3), « TVA française dont les 9 derniers chiffres sont le SIREN » (lot FE-2d-2, cadrage v2, § 2.3 et critère 4 : « TVA
+    // FR d'un autre SIREN refusée (société, client) ; TVA étrangère sans rapprochement ; TVA FR sans SIREN : client refusé » ;
+    // choix par défaut 4, à confirmer : comme le SIRET). Contrôle sur l'état final, la TVA entrant dans CHAMPS_ETAT_FINAL : à la
+    // création, en session et par clé ; à la modification ; après coup, quand le SIREN change ou se vide sous une TVA française.
+    // Lectures écartées : une TVA française admise d'un autre SIREN (règle C de FE-1c, la fiche à la lettre) ; une comparaison
+    // des 8 derniers chiffres (le 9e seul diffère) ; un contrôle limité aux requêtes qui envoient la TVA (le SIREN changé seul
+    // l'admettrait) ; une TVA française admise sans SIREN (lecture « sans SIREN, pas de rapprochement », retenue pour la seule
+    // société) ; un rapprochement étendu aux TVA étrangères ; une clé de TVA recalculée (FRAB, FR00 admis : Q4 A ne la demande
+    // pas, cadrage, § 2.3) ; SIREN et TVA changés ensemble refusés (contrôle contre la seule fiche).
+    test('Q4 A (3) : une TVA française d’un autre SIREN, ou sans SIREN, est refusée en 400 sur l’état final, à la création, à la modification et après coup, sans rien écrire ; une TVA étrangère n’est pas rapprochée', async () => {
       const siren = await sirenLibre();
       const autre = await sirenLibre();
-      const pro = await ok(creer({ raisonSociale: `TEST FE-1c TVA d’un autre SIREN ${suffixe()}`, siren, tvaIntra: `FR27${autre}` }), 201);
-      assert.equal((await identiteEnBase(pro.id)).tvaIntra, `FR27${autre}`);
-      const particulier = await ok(creer({ raisonSociale: `TEST FE-1c particulier avec TVA ${suffixe()}`, typeClient: 'PARTICULIER', tvaIntra: 'BE0123456789' }), 201);
-      assert.deepEqual(await identiteEnBase(particulier.id), { typeClient: 'PARTICULIER', siren: null, siret: null, tvaIntra: 'BE0123456789', adresseFacturationElectronique: null });
-      await ok(modifier(particulier.id, { tvaIntra: `FR27${autre}` }));
-      assert.equal((await identiteEnBase(particulier.id)).tvaIntra, `FR27${autre}`);
+      for (const [quoi, auth, porte] of [['SA', sa(), '/api'], ['AT', comptes.AT.auth, '/api'], ['clé', cles.ecriture, '/api/v1']]) {
+        await sansEcriture(() => creer({ raisonSociale: `TEST FE-2d-2 TVA d’un autre SIREN ${suffixe()}`, siren, tvaIntra: `FR27${autre}` }, auth, porte), 400, MESSAGES.tvaAutreSiren, `création, TVA d’un autre SIREN, ${quoi}`);
+        await sansEcriture(() => creer({ raisonSociale: `TEST FE-2d-2 TVA 9e chiffre ${suffixe()}`, siren, tvaIntra: `FR27${neuviemeChange(siren)}` }, auth, porte), 400, MESSAGES.tvaAutreSiren, `création, TVA qui ne diffère qu’au 9e chiffre, ${quoi}`);
+        await sansEcriture(() => creer({ raisonSociale: `TEST FE-2d-2 TVA sans SIREN ${suffixe()}`, typeClient: 'B2B_UE', tvaIntra: `FR27${siren}` }, auth, porte), 400, MESSAGES.tvaSansSiren, `création, TVA française sans SIREN, ${quoi}`);
+      }
+      // Modification, puis après coup.
+      const sansSiren = await insererClient({ typeClient: 'ASSOCIATION' });
+      await sansEcriture(() => modifier(sansSiren.id, { tvaIntra: `FR27${siren}` }), 400, MESSAGES.tvaSansSiren, 'TVA française sur une fiche sans SIREN');
+      const avecSiren = await insererClient({ siren });
+      await sansEcriture(() => modifier(avecSiren.id, { tvaIntra: `fr27 ${autre}` }, comptes.DIR.auth), 400, MESSAGES.tvaAutreSiren, 'TVA d’un autre SIREN sur une fiche au SIREN');
+      // Le SIREN est unique entre les fiches (Client_siren_key) : la fiche qui porte la TVA a son propre SIREN.
+      const sirenTva = await sirenLibre();
+      const avecTva = await insererClient({ siren: sirenTva, tvaIntra: `FR27${sirenTva}` });
+      await sansEcriture(() => modifier(avecTva.id, { siren: autre }), 400, MESSAGES.tvaAutreSiren, 'SIREN changé sous une TVA française');
+      await sansEcriture(() => modifier(avecTva.id, { siren: neuviemeChange(sirenTva) }, comptes.AT.auth), 400, MESSAGES.tvaAutreSiren, 'SIREN changé au 9e chiffre');
+      await sansEcriture(() => modifier(avecTva.id, { siren: '' }), 400, MESSAGES.tvaSansSiren, 'SIREN vidé sous une TVA française');
+      // État final cohérent : SIREN et TVA changés ensemble, puis vidés ensemble.
+      await ok(modifier(avecTva.id, { siren: autre, tvaIntra: `FR27${autre}` }));
+      assert.deepEqual([(await identiteEnBase(avecTva.id)).siren, (await identiteEnBase(avecTva.id)).tvaIntra], [autre, `FR27${autre}`]);
+      await ok(modifier(avecTva.id, { siren: '', tvaIntra: '' }));
+      assert.deepEqual([(await identiteEnBase(avecTva.id)).siren, (await identiteEnBase(avecTva.id)).tvaIntra], [null, null]);
+      // Témoins : TVA étrangère, avec ou sans SIREN, quel que soit le SIREN ; TVA française à clé quelconque (FRAB, FR00).
+      for (const tvaIntra of ['BE0123456789', 'DE123456789', 'EL123456789']) {
+        const pro = await ok(creer({ raisonSociale: `TEST FE-2d-2 TVA étrangère ${suffixe()}`, typeClient: 'B2B_UE', tvaIntra }, cles.ecriture, '/api/v1'), 201);
+        assert.deepEqual([(await identiteEnBase(pro.id)).siren, (await identiteEnBase(pro.id)).tvaIntra], [null, tvaIntra], `${tvaIntra} sans SIREN`);
+        await ok(modifier(avecSiren.id, { tvaIntra }));
+        assert.equal((await identiteEnBase(avecSiren.id)).tvaIntra, tvaIntra, `${tvaIntra} avec un SIREN`);
+      }
+      for (const tvaIntra of [`FR27${siren}`, `FRAB${siren}`, `FR00${siren}`]) {
+        await ok(modifier(avecSiren.id, { tvaIntra }));
+        assert.equal((await identiteEnBase(avecSiren.id)).tvaIntra, tvaIntra, `${tvaIntra} : clé non recalculée`);
+      }
+    });
+
+    // Q4 A (4), « pas de TVA pour un particulier » (cadrage v2, § 2.3 et critère 4 : « particulier avec TVA refusé (création,
+    // modification, passage au type « Particulier », par clé) ; renvoi des mêmes valeurs accepté » ; N9 : par clé, seule la
+    // création donne le 400, une modification par clé étant refusée en 403 avant toute validation, prouvé par le test de la clé
+    // plus bas). Données d'avant le lot (cadrage, § 3 ; choix 5 de FE-1a) : un particulier qui porte une TVA, écrit en SQL, n'est
+    // pas revalidé par une modification qui n'envoie aucune donnée d'identité ; il l'est par celle qui en envoie (l'écran envoie
+    // toute l'identité), jusqu'à ce que la TVA soit vidée. Lectures écartées : TVA admise pour un particulier (règle C de FE-1c) ;
+    // contrôle limité à la création, ou à la requête (type changé seul sur une fiche qui garde sa TVA) ; contrôle laissé à la base
+    // (aucune contrainte : 200 ou 500) ; revalidation de toute fiche à chaque modification.
+    test('Q4 A (4) : un particulier avec une TVA est refusé en 400 sur l’état final, à la création en session et par clé, à la modification et au passage au type « Particulier », sans rien écrire ; vider la TVA dans la même requête est admis', async () => {
+      for (const [quoi, auth, porte] of [['SA', sa(), '/api'], ['AT', comptes.AT.auth, '/api'], ['clé', cles.ecriture, '/api/v1'], ['clé lecture et écriture', cles.lectureEcriture, '/api/v1']]) {
+        for (const tvaIntra of ['BE0123456789', `FR27${await sirenLibre()}`]) {
+          await sansEcriture(() => creer({ raisonSociale: `TEST FE-2d-2 particulier avec TVA ${suffixe()}`, typeClient: 'PARTICULIER', tvaIntra }, auth, porte), 400, MESSAGES.particulierTva, `création, ${quoi}, ${tvaIntra}`);
+        }
+      }
+      const particulier = await insererClient({ typeClient: 'PARTICULIER' });
+      await sansEcriture(() => modifier(particulier.id, { tvaIntra: 'BE0123456789' }, comptes.AT.auth), 400, MESSAGES.particulierTva, 'TVA ajoutée à un particulier');
+      await sansEcriture(() => modifier(particulier.id, { tvaIntra: 'BE0123456789', nomCommercial: 'TEST Nom refusé' }), 400, MESSAGES.particulierTva, 'TVA ajoutée à un particulier, avec un autre champ');
+      const ue = await insererClient({ typeClient: 'B2B_UE', tvaIntra: 'BE0123456789' });
+      await sansEcriture(() => modifier(ue.id, { typeClient: 'PARTICULIER' }), 400, MESSAGES.particulierTva, 'passage au type « Particulier » d’une fiche qui garde sa TVA');
+      // Témoins : le type « Particulier » et la TVA vidée dans la même requête ; le renvoi des valeurs vides d'un particulier.
+      await ok(modifier(ue.id, { typeClient: 'PARTICULIER', tvaIntra: '' }));
+      assert.deepEqual([(await identiteEnBase(ue.id)).typeClient, (await identiteEnBase(ue.id)).tvaIntra], ['PARTICULIER', null]);
+      await ok(modifier(particulier.id, { typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: '', adresseFacturationElectronique: '' }));
+      // Donnée d'avant le lot : particulier avec TVA, écrit en SQL.
+      const ancien = await insererClient({ typeClient: 'PARTICULIER', tvaIntra: 'BE0123456789' });
+      await ok(modifier(ancien.id, { telephone: '02 31 45 45 45' }));
+      assert.equal((await identiteEnBase(ancien.id)).tvaIntra, 'BE0123456789', 'aucune donnée d’identité envoyée : pas de revalidation');
+      await sansEcriture(() => modifier(ancien.id, { typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: 'BE0123456789', adresseFacturationElectronique: '' }), 400, MESSAGES.particulierTva, 'identité renvoyée telle quelle par l’écran');
+      const { entrees } = await ecrit(() => modifier(ancien.id, { tvaIntra: '' }), 'TVA vidée', ancien.id, ['Client', 'JournalSaisieChantier']);
+      assert.deepEqual(entrees.map(contenu), [attendue(ancien.id, secours, { tvaIntra: 'BE0123456789' }, { tvaIntra: null })]);
+    });
+
+    // Cadrage v2, N8 : « ordre des refus de l'état final d'un client : type et SIREN (REFUS_PARTICULIER_SIREN), puis
+    // REFUS_PARTICULIER_TVA, puis SIRET, puis TVA française (REFUS_TVA_SANS_SIREN, REFUS_TVA_AUTRE_SIREN), puis adresse BT-49 ».
+    // Chaque corps enfreint deux règles voisines dans cet ordre ; le message attendu est celui de la première. Écarte chaque
+    // inversion de deux contrôles voisins.
+    test('ordre des refus de l’état final : SIREN d’un particulier, TVA d’un particulier, SIRET, TVA française, puis adresse électronique (N8)', async () => {
+      const siren = await sirenLibre();
+      const autre = await sirenLibre();
+      for (const [quoi, corps, message] of [
+        ['particulier avec SIREN et TVA', { typeClient: 'PARTICULIER', siren, tvaIntra: 'BE0123456789' }, MESSAGES.particulierSiren],
+        ['particulier avec TVA et SIRET', { typeClient: 'PARTICULIER', tvaIntra: 'BE0123456789', siret: siretDe(siren) }, MESSAGES.particulierTva],
+        ['SIRET sans SIREN et TVA française sans SIREN', { typeClient: 'B2B_UE', siret: siretDe(siren), tvaIntra: `FR27${siren}` }, MESSAGES.siretSansSiren],
+        ['SIRET et TVA d’un autre SIREN', { siren, siret: siretDe(autre), tvaIntra: `FR27${autre}` }, MESSAGES.siretAutreSiren],
+        ['TVA française et adresse sans SIREN', { typeClient: 'B2B_UE', tvaIntra: `FR27${siren}`, adresseFacturationElectronique: `${siren}_X` }, MESSAGES.tvaSansSiren],
+        ['TVA et adresse d’un autre SIREN', { siren, tvaIntra: `FR27${autre}`, adresseFacturationElectronique: `${autre}_X` }, MESSAGES.tvaAutreSiren],
+      ]) {
+        await sansEcriture(() => creer({ raisonSociale: `TEST FE-2d-2 ordre ${suffixe()}`, ...corps }), 400, message, quoi);
+      }
+    });
+
+    // T1 de FE-1c appliqué à la TVA (cadrage v2, § 2.3 : « tvaIntra entre dans CHAMPS_ETAT_FINAL », contrôle sous le verrou de la
+    // fiche). Une transaction tient la fiche ; la requête, cohérente avec la fiche lue avant le verrou, attend ; la transaction
+    // change le SIREN et valide : la TVA envoyée, jugée sur la fiche relue sous le verrou, est refusée. Écarte une lecture de la
+    // fiche avant le verrou (la base ne rapproche pas la TVA du SIREN : la fiche garderait une TVA d'un autre SIREN).
+    test('T1 : le contrôle de la TVA porte sur la fiche verrouillée : un SIREN changé pendant l’attente fait refuser la TVA française envoyée', async () => {
+      const siren = await sirenLibre();
+      const autre = await sirenLibre();
+      const client = await insererClient({ siren });
+      const res = await sousVerrou(client.id, () => modifier(client.id, { tvaIntra: `FR27${siren}` }), (tx) => tx.$executeRaw`UPDATE "Client" SET "siren" = ${autre} WHERE "id" = ${client.id}`);
+      assert.equal(res.status, 400, JSON.stringify(res.body));
+      assert.equal(res.body.error, MESSAGES.tvaAutreSiren);
+      assert.deepEqual(await identiteEnBase(client.id), { typeClient: 'B2B_FRANCE', siren: autre, siret: null, tvaIntra: null, adresseFacturationElectronique: null });
+      assert.equal((await journal(client.id)).length, 0);
+      // Témoin : sans changement concurrent, le même envoi est admis.
+      const temoin = await insererClient({ siren: await sirenLibre() });
+      await ok(modifier(temoin.id, { tvaIntra: `FR27${(await ligneClient(temoin.id)).siren}` }));
     });
 
     // Section 3 du cadrage : TVA « Format seul : préfixe d'un État membre (EL et XI compris), puis 2 à 12 caractères ; pour FR :
     // ^FR[0-9A-Z]{2}\d{9}$ » ; contrat : « Même fonction de format que la société (FE-1a), message propre au client ». Témoins admis.
+    // Depuis le lot FE-2d-2 (Q4 A (3)), une TVA française finit par le SIREN de la fiche : les deux témoins FR portent le SIREN du
+    // client (ils portaient 845845845, d'un autre SIREN, admis jusque-là).
     test('les formats de TVA intracommunautaire de la liste sont admis, minuscules mises en majuscules', async () => {
-      const client = await insererClient({ siren: await sirenLibre() });
-      for (const tvaIntra of ['FR27845845845', 'FRAB845845845', 'DE12', 'DE123456789012', 'EL123456789', 'XI123456789', 'ATU12345678', 'NL123456789B01', 'IE1234567*+']) {
+      const siren = await sirenLibre();
+      const client = await insererClient({ siren });
+      for (const tvaIntra of [`FR27${siren}`, `FRAB${siren}`, 'DE12', 'DE123456789012', 'EL123456789', 'XI123456789', 'ATU12345678', 'NL123456789B01', 'IE1234567*+']) {
         await ok(modifier(client.id, { tvaIntra }));
         assert.equal((await identiteEnBase(client.id)).tvaIntra, tvaIntra, `TVA ${tvaIntra}`);
       }
@@ -865,14 +981,15 @@ if (!TEST_DATABASE_URL) {
 
     // T3 : « création par clé avec chacun des six types » ; choix 13 : « elle crée un client avec son identité fiscale, avec
     // chacun des six types ; la création n'est pas journalisée ». Écarte une création par clé refusée ou limitée à B2B_FRANCE,
-    // une identité ignorée à la création par clé, une entrée de journal sans compte auteur.
+    // une identité ignorée à la création par clé, une entrée de journal sans compte auteur. Depuis le lot FE-2d-2 (Q4 A (4)), le
+    // particulier est créé sans TVA (il portait une TVA belge, refusée désormais : test « Q4 A (4) », plus haut).
     test('T3 : une clé clients:write crée un client avec chacun des six types et son identité fiscale, et un site avec son code pays, sans entrée au journal', async () => {
       for (const typeClient of TYPES) {
         for (const [quoi, cle] of [['clé clients:write', cles.ecriture], ['clé clients:read et clients:write', cles.lectureEcriture]]) {
           const siren = typeClient === 'PARTICULIER' ? null : await sirenLibre();
           const identite = siren
             ? { typeClient, siren, siret: siretDe(siren), tvaIntra: `FR27${siren}`, adresseFacturationElectronique: `${siren}_CLE` }
-            : { typeClient, tvaIntra: 'BE0123456789' };
+            : { typeClient };
           const corps = { raisonSociale: `TEST FE-1c ${typeClient} par ${quoi} ${suffixe()}`, ...identite };
           const avant = await empreinte();
           const res = await creer(corps, cle, '/api/v1');
@@ -1081,17 +1198,20 @@ if (!TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------
-    // Émission et signature (critère 3 ; Q1 = C)
+    // Émission et signature (critère 3 de FE-1c ; Q1 A, lot FE-2d-2, critère 1)
     // ------------------------------------------------------------------------------------------------------------------
 
-    // Critère 3 : « Une facture d'un client sans SIREN, hors « Particulier », reste refusée à l'émission tant que Q1 n'a pas de
-    // réponse » ; Q1 = C, « même règle à la signature d'un devis » ; contrat : « Libellé du SIREN manquant : SIREN (ou type
-    // « Particulier ») ». Écarte la réponse A ou B de Q1 livrée sans décision (B2B UE, B2B hors UE ou Association facturés sans
-    // SIREN), un particulier refusé, un refus qui écrirait (numéro consommé, identité de la société figée, signature). Le
-    // particulier reçoit sa date de la prestation avant l'émission (FE-2c-1b).
-    test('Q1 = C : sans SIREN, l’émission d’une facture et la signature d’un devis sont refusées pour chacun des cinq types professionnels, sans rien écrire, et acceptées pour un particulier', async () => {
-      for (const typeClient of TYPES_PROFESSIONNELS) {
-        const client = await insererClient({ typeClient, raisonSociale: `TEST FE-1c ${typeClient} sans SIREN ${suffixe()}` });
+    // Q1 A (lot FE-2d-2, cadrage v2, § 2.1 et critère 1 : « un client « B2B UE », « B2B hors UE » ou « Association » sans SIREN
+    // signe et est facturé ; « B2B France » et « Entité publique » sans SIREN : 409, message avec le nouveau libellé, sans numéro
+    // consommé »). Une seule fonction sert les deux parcours (champsIdentiteClientManquants). Remplace le test de Q1 = C, qui
+    // refusait les cinq types professionnels sans SIREN. Lectures écartées : la règle C gardée (B2B UE, B2B hors UE ou Association
+    // refusés) ; la réponse B (Association refusée sans SIREN) ; une Entité publique facturée sans SIREN ; l'ancien libellé (« SIREN (ou type « Particulier ») ») ; un
+    // refus qui écrirait (numéro consommé, identité de la société figée, signature) ; un particulier refusé ; un SIREN inventé à la
+    // copie (clientSiren de la facture émise sans SIREN : nul). Le particulier reçoit sa date de la prestation avant l'émission
+    // (FE-2c-1b).
+    test('Q1 A : sans SIREN, l’émission d’une facture et la signature d’un devis sont refusées pour « B2B France » et « Entité publique », sans rien écrire, et acceptées pour « B2B UE », « B2B hors UE », « Association » et un particulier', async () => {
+      for (const typeClient of TYPES_SIREN_EXIGE) {
+        const client = await insererClient({ typeClient, raisonSociale: `TEST FE-2d-2 ${typeClient} sans SIREN ${suffixe()}` });
         await insererSite(client.id);
         const facture = await brouillon(client.id);
         const devis = await devisEnvoye(client.id);
@@ -1103,6 +1223,16 @@ if (!TEST_DATABASE_URL) {
         assert.equal(emise.statut, 'EMISE', `${typeClient} : émise`);
         assert.equal((await signer(devis.id)).status, 201, `${typeClient} : signée`);
       }
+      for (const typeClient of TYPES_SIREN_FACULTATIF) {
+        const client = await insererClient({ typeClient, raisonSociale: `TEST FE-2d-2 ${typeClient} sans SIREN ${suffixe()}` });
+        await insererSite(client.id);
+        const emise = await ok(emettre((await brouillon(client.id)).id));
+        assert.deepEqual([emise.statut, emise.clientRaisonSociale, emise.clientSiren ?? null, emise.clientTypeClient], ['EMISE', client.raisonSociale, null, typeClient], `${typeClient} : émise sans SIREN`);
+        assert.match(String(emise.numero), /^F\d{4}-\d{4,}$/, `${typeClient} : numérotée`);
+        const devis = await devisEnvoye(client.id);
+        assert.equal((await signer(devis.id)).status, 201, `${typeClient} : signée sans SIREN`);
+        assert.equal((await prisma.devisSignature.findUniqueOrThrow({ where: { devisId: devis.id } })).clientRaisonSociale, client.raisonSociale);
+      }
       const particulier = await insererClient({ typeClient: 'PARTICULIER', raisonSociale: `TEST FE-1c particulier facturé ${suffixe()}` });
       await insererSite(particulier.id);
       const emise = await ok(emettre((await brouillonDate(particulier.id)).id));
@@ -1111,13 +1241,14 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await signer((await devisEnvoye(particulier.id)).id)).status, 201);
     });
 
-    // Q4 sans réponse (C, la fiche à la lettre) : « Une TVA est admise pour un particulier » ; règle du 23-10-2026 (Q1 = C) :
-    // un particulier n'a besoin que de son nom complet et de son adresse. Écarte un contrôle ajouté à l'émission ou à la
-    // signature : un particulier qui porte une TVA traité en professionnel (SIREN exigé, qu'un particulier ne peut pas avoir),
-    // ou la lecture « pas de TVA pour un particulier » (Q4 (4)) appliquée à l'émission plutôt qu'à la fiche. Audit des montants
-    // de #799, mutant MA8. Date de la prestation posée avant l'émission (FE-2c-1b).
-    test('Q4 sans réponse : un particulier qui porte une TVA intracommunautaire émet sa facture et signe son devis comme tout particulier, sans SIREN, adresse copiée', async () => {
-      const particulier = await ok(creer({ raisonSociale: `TEST FE-1c particulier avec TVA facturé ${suffixe()}`, typeClient: 'PARTICULIER', tvaIntra: 'BE0123456789' }), 201);
+    // Règle 4 (cadrage FE-2d-2 v2, § 3 : « une TVA d'un particulier [...] enregistrée avant le lot [n'est] ni corrigée ni refusée
+    // à l'émission ») ; règle du 23-10-2026 : un particulier n'a besoin que de son nom complet et de son adresse. Depuis Q4 A (4),
+    // un particulier ne reçoit plus de TVA par l'API : la fiche est écrite en SQL, comme une fiche d'avant le lot. Écarte un
+    // contrôle ajouté à l'émission ou à la signature (audit des montants de #799, mutant MA8 : un particulier qui porte une TVA
+    // traité en professionnel, SIREN exigé, ou la règle Q4 (4) appliquée à l'émission plutôt qu'à la fiche). Date de la prestation
+    // posée avant l'émission (FE-2c-1b).
+    test('règle 4 : un particulier qui porte une TVA d’avant le lot émet sa facture et signe son devis comme tout particulier, sans SIREN, adresse copiée', async () => {
+      const particulier = await insererClient({ typeClient: 'PARTICULIER', tvaIntra: 'BE0123456789', raisonSociale: `TEST FE-1c particulier avec TVA facturé ${suffixe()}` });
       await ok(creerSite(particulier.id, SITE), 201);
       const adresse = '8 rue du Client\nBâtiment C\n75008 Paris';
       const emise = await ok(emettre((await brouillonDate(particulier.id)).id));
@@ -1144,17 +1275,20 @@ if (!TEST_DATABASE_URL) {
           await prisma.$executeRaw`UPDATE "Client" SET "raisonSociale" = ${client.raisonSociale} WHERE "id" = ${client.id}`;
         }
       }
-      // Particulier sans nom ni site : nom complet, adresse ; professionnel sans nom, site ni SIREN : les trois.
+      // Particulier sans nom ni site : nom complet, adresse ; entité publique sans nom, site ni SIREN : les trois (Q1 A, lot
+      // FE-2d-2) ; B2B UE sans nom, site ni SIREN : nom et adresse seulement, son SIREN étant facultatif (Q1 A ; cette fiche
+      // recevait les trois libellés sous Q1 = C).
       const particulier = await insererClient({ typeClient: 'PARTICULIER' });
-      const pro = await insererClient({ typeClient: 'B2B_UE' });
-      const factures = [await brouillon(particulier.id), await brouillon(pro.id)];
-      await prisma.$executeRaw`UPDATE "Client" SET "raisonSociale" = '' WHERE "id" IN (${particulier.id}, ${pro.id})`;
+      const pro = await insererClient({ typeClient: 'ENTITE_PUBLIQUE' });
+      const ue = await insererClient({ typeClient: 'B2B_UE' });
+      const factures = [await brouillon(particulier.id), await brouillon(pro.id), await brouillon(ue.id)];
+      await prisma.$executeRaw`UPDATE "Client" SET "raisonSociale" = '' WHERE "id" IN (${particulier.id}, ${pro.id}, ${ue.id})`;
       try {
         await sansEcriture(() => emettre(factures[0].id), 409, refusIdentite('nom complet, adresse de facturation', AVANT_EMISSION), 'particulier incomplet');
-        await sansEcriture(() => emettre(factures[1].id), 409, refusIdentite(`raison sociale, adresse de facturation, ${LIBELLE_SIREN_MANQUANT}`, AVANT_EMISSION), 'B2B UE incomplet');
+        await sansEcriture(() => emettre(factures[1].id), 409, refusIdentite(`raison sociale, adresse de facturation, ${LIBELLE_SIREN_MANQUANT}`, AVANT_EMISSION), 'entité publique incomplète');
+        await sansEcriture(() => emettre(factures[2].id), 409, refusIdentite('raison sociale, adresse de facturation', AVANT_EMISSION), 'B2B UE incomplet, SIREN facultatif');
       } finally {
-        await prisma.$executeRaw`UPDATE "Client" SET "raisonSociale" = ${particulier.raisonSociale} WHERE "id" = ${particulier.id}`;
-        await prisma.$executeRaw`UPDATE "Client" SET "raisonSociale" = ${pro.raisonSociale} WHERE "id" = ${pro.id}`;
+        for (const client of [particulier, pro, ue]) await prisma.$executeRaw`UPDATE "Client" SET "raisonSociale" = ${client.raisonSociale} WHERE "id" = ${client.id}`;
       }
     });
 
@@ -1182,17 +1316,20 @@ if (!TEST_DATABASE_URL) {
     // « Prêt à facturer » (choix 14 et 17 ; contrat)
     // ------------------------------------------------------------------------------------------------------------------
 
-    // Contrat : « Contrôle IDENTITE_CLIENTS, non bloquant [...] Libellé : Identité des clients (facturation électronique). Il
-    // compte les clients actifs : sans SIREN, de type autre que PARTICULIER ; de type B2B_FRANCE sans adresse électronique de
-    // facturation. pret ne change pas. » Jeu de clients actifs : six sans SIREN hors particulier (deux B2B France, un de chacun
-    // des quatre autres types professionnels), trois B2B France sans adresse (les deux sans SIREN et un avec SIREN), deux
-    // particuliers, un B2B UE avec SIREN sans adresse, un B2B France complet ; et quatre B2B France sans SIREN désactivés.
-    // Lectures écartées par les comptes 6 et 3 : particuliers comptés (8), clients désactivés comptés (10 et 7), adresse exigée
-    // de tout type (B2B UE avec SIREN, autres types sans SIREN et particuliers : 3 + 1 + 4 + 2 = 10), adresse comptée seulement
-    // pour un B2B France qui a un SIREN (1), SIREN exigé du seul B2B France (2, réponse A de Q1) ; contrôle bloquant (`pret` à
-    // faux) ; contrôle ajouté de Q4 (5) (TVA d'un B2B UE, adresse d'une entité publique : les clients concernés n'en ont pas, et
-    // le contrôle devient prêt sans elles).
-    test('« Prêt à facturer » : un contrôle IDENTITE_CLIENTS non bloquant compte les clients actifs sans SIREN hors particuliers, et les B2B France sans adresse électronique de facturation ; pret ne change pas', async () => {
+    // Contrat de FE-1c : « Contrôle IDENTITE_CLIENTS, non bloquant [...] Libellé : Identité des clients (facturation
+    // électronique). Il compte les clients actifs [...] de type B2B_FRANCE sans adresse électronique de facturation. pret ne
+    // change pas. » Cadrage FE-2d-2 v2, § 2.1 et critère 1 (Q1 A) : « « Prêt à facturer » ne compte plus que les clients actifs
+    // « B2B France » ou « Entité publique » sans SIREN ». Jeu de clients actifs : six sans SIREN hors particulier (deux B2B France,
+    // un de chacun des quatre autres types professionnels), trois B2B France sans adresse (les deux sans SIREN et un avec SIREN),
+    // deux particuliers (dont un qui porte une TVA d'avant le lot, écrite en SQL), un B2B UE avec SIREN sans adresse, un B2B France
+    // complet ; et quatre B2B France sans SIREN désactivés. Lectures écartées par les comptes 3 et 3 : la règle C gardée (6) ; la
+    // réponse B de Q1, Association comptée (4) ; l'Entité publique oubliée, SIREN exigé du seul B2B France (2) ; particuliers
+    // comptés (5) ; clients désactivés comptés (7 et 7) ; adresse exigée de tout type (B2B UE avec SIREN, autres types sans SIREN
+    // et particuliers : 3 + 1 + 4 + 2 = 10) ; adresse comptée seulement pour un B2B France qui a un SIREN (1) ; contrôle bloquant
+    // (`pret` à faux) ; contrôle ajouté de Q4 (5), non retenu (TVA d'un B2B UE, adresse d'une entité publique : les clients
+    // concernés n'en ont pas, et le contrôle devient prêt sans elles). Le contrôle devient prêt alors que le B2B UE, le B2B hors
+    // UE et l'association restent sans SIREN : écarte un compte qui les reprendrait sous une autre phrase.
+    test('« Prêt à facturer » : un contrôle IDENTITE_CLIENTS non bloquant compte les clients actifs « B2B France » ou « Entité publique » sans SIREN, et les B2B France sans adresse électronique de facturation ; pret ne change pas', async () => {
       await prisma.$executeRaw`UPDATE "Client" SET "actif" = false WHERE "actif"`;
       const repere = await pretAFacturer();
       const vide = controlePret(repere);
@@ -1213,14 +1350,16 @@ if (!TEST_DATABASE_URL) {
       const reponse = await pretAFacturer();
       const controle = controlePret(reponse);
       assert.deepEqual([controle.bloquant, controle.pret, controle.libelle], [false, false, LIBELLE_PRET]);
-      assert.deepEqual(comptesDuControle(controle), { sansSiren: 6, sansAdresse: 3 }, `détail : ${controle.detail}`);
+      assert.deepEqual(comptesDuControle(controle), { sansSiren: 3, sansAdresse: 3 }, `détail : ${controle.detail}`);
       assert.ok(reponse.controles.filter((c) => c.bloquant).every((c) => c.pret), JSON.stringify(reponse.controles));
       assert.equal(reponse.pret, true, 'pret ne dépend pas du contrôle non bloquant');
       for (const cle of ADMINISTRATION) assert.deepEqual(controlePret(await pretAFacturer(comptes[cle].auth)), controle, cle);
       assert.equal((await appeler('get', '/api/facturation/prete-a-facturer', undefined, comptes.AT.auth)).status, 403);
-      // Le SIREN des cinq clients professionnels qui en manquent, et l'adresse des trois B2B France : le contrôle est prêt, sans
-      // TVA pour le B2B UE ni adresse pour l'entité publique (Q4 (5) sans réponse).
-      for (const client of crees.filter((c) => c.typeClient !== 'PARTICULIER' && !c.siren)) {
+      // Le SIREN des trois clients qui l'exigent (deux B2B France, une entité publique) et l'adresse des deux B2B France sans
+      // SIREN : il ne reste qu'un B2B France sans adresse, alors que le B2B UE, le B2B hors UE et l'association restent sans
+      // SIREN ; puis son adresse : le contrôle est prêt, sans TVA pour le B2B UE ni adresse pour l'entité publique (Q4 (5) non
+      // retenu).
+      for (const client of crees.filter((c) => TYPES_SIREN_EXIGE.includes(c.typeClient) && !c.siren)) {
         const siren = await sirenLibre();
         await ok(modifier(client.id, client.typeClient === 'B2B_FRANCE' ? { siren, adresseFacturationElectronique: siren } : { siren }));
       }
@@ -1230,6 +1369,9 @@ if (!TEST_DATABASE_URL) {
       const pret = controlePret(await pretAFacturer());
       assert.deepEqual([pret.bloquant, pret.pret, pret.libelle], [false, true, LIBELLE_PRET], `détail : ${pret.detail}`);
       assert.equal((await identiteEnBase(ueComplet.id)).tvaIntra, null);
+      for (const client of crees.filter((c) => TYPES_SIREN_FACULTATIF.includes(c.typeClient) && !c.siren)) {
+        assert.equal((await identiteEnBase(client.id)).siren, null, `${client.typeClient} reste sans SIREN`);
+      }
     });
   });
 
@@ -1347,8 +1489,9 @@ if (!TEST_DATABASE_URL) {
 }
 
 // Comptes du contrôle « Prêt à facturer » des clients, lus dans son détail. Le contrat fixe les deux comptes, et non la phrase :
-// cette lecture suit celle du code (factures/controlesIdentiteFiscale.ts), qui omet un compte nul : « N client(s) actif(s) sans
-// SIREN, hors particuliers [...] ; M client(s) actif(s) « B2B France » sans adresse électronique de facturation ».
+// cette lecture suit celle du code (factures/controlesIdentiteFiscale.ts, textes du lot FE-2d-2), qui omet un compte nul :
+// « N client(s) actif(s) « B2B France » ou « Entité publique » sans SIREN (l’émission de leurs factures est refusée tant que le
+// SIREN manque) ; M client(s) actif(s) « B2B France » sans adresse électronique de facturation ».
 function comptesDuControle(controle) {
   const lire = (motif) => {
     const trouves = [...String(controle.detail).matchAll(motif)];
@@ -1356,7 +1499,7 @@ function comptesDuControle(controle) {
     return trouves.length ? Number(trouves[0][1]) : 0;
   };
   return {
-    sansSiren: lire(/(\d+) client\(s\) actif\(s\) sans SIREN, hors particuliers/g),
+    sansSiren: lire(/(\d+) client\(s\) actif\(s\) « B2B France » ou « Entité publique » sans SIREN \(l’émission de leurs factures est refusée tant que le SIREN manque\)/g),
     sansAdresse: lire(/(\d+) client\(s\) actif\(s\) « B2B France » sans adresse électronique de facturation/g),
   };
 }

@@ -14,7 +14,10 @@
 //  4. garde-fou : dans la transaction de PUT /api/company, sous le FOR UPDATE existant, un changement de la valeur effective d'un
 //     préfixe est refusé en 409 dès qu'une pièce de ce type porte un numéro dans l'année civile en cours, au fuseau de la société ;
 //     un renvoi de la même valeur effective est accepté ; l'émission lit le préfixe après le FOR SHARE de figerIdentiteEmetteur ;
-//  5. Q3 sans réponse : réponse B, le garde-fou à la lettre ; le calcul du numéro à l'émission ne change pas.
+//  5. Q3 : réponse B (le garde-fou à la lettre) livrée par FE-1b, remplacée par la réponse A de Nelson du 13-12-2026 (lot FE-2d-2,
+//     cadrage v2, § 2.2 et critère 2) : « Garde-fou à la lettre, plus un refus à l'émission quand le préfixe diffère de celui des
+//     pièces déjà numérotées dans l'année de la facture », factures et avoirs (« 2. A ») ; le refus est prouvé par
+//     identite-fe2d2.test.mjs, et le test « Q3 » de ce fichier, qui figeait la réponse B, est adapté.
 // Critères observables : 1. 21 caractères refusés avec un message clair ; 2. préfixe d'avoir égal au préfixe effectif de facture
 // refusé, y compris prefixeFacture: 'A' avec un préfixe d'avoir vide ; 3. après une facture numérotée dans l'année, le préfixe de
 // facture ne change plus, celui d'avoir change encore tant qu'aucun avoir n'est numéroté ; 4. renvoi sans changement accepté ;
@@ -26,7 +29,8 @@
 // pièce numérotée ; une pièce ou une séquence d'une année postérieure à l'année en cours verrouille aussi ; un fuseau changé dans
 // la même requête fait retenir la plus ancienne des deux années ; une pièce compte pour l'année de son numéro, et non pour le jour
 // de son émission (corps de la PR : « Ambiguïté liée à Q3, non tranchée : une facture datée de décembre et émise en janvier compte
-// pour l'année de son numéro (lecture du code) »).
+// pour l'année de son numéro (lecture du code) » ; sous-question de Q3, réponse A appliquée sans réponse, choix par défaut, à
+// confirmer : cadrage FE-2d-2 v2, § 1).
 //
 // Horloge : les scénarios du garde-fou figent l'horloge du processus (`mock.timers`, `Date` seulement : ni les minuteries, ni la
 // base) à des instants passés, chacun dans une année encore vierge de pièce de la base du fichier, pour que le test ne dépende pas
@@ -91,6 +95,8 @@ const REFUS = {
     prefixeAvoir: (annee) => `Préfixe d’avoir inchangeable : des avoirs ont déjà été numérotés en ${annee}. Il pourra changer pour l’année suivante, avant le premier avoir.`,
   },
   ecriture: 'Accès réservé au super administrateur',
+  // Refus de numérotation de FE-2d-2 (Q3 A ; cadrage FE-2d-2 v2, § 2.2, « Messages », choix par défaut 2, à confirmer).
+  numerotation: (annee, ancien, nouveau) => `Numérotation refusée : les factures de ${annee} portent le préfixe « ${ancien} », différent du préfixe de facture en vigueur, « ${nouveau} » (un seul préfixe par année). Datez la facture dans l’année en cours : la date d’un brouillon ne se modifie que sur une facture d’échéance ; pour une autre facture, créez un nouveau brouillon daté de l’année en cours.`,
   // Refus de FE-1a (identiteFiscale.ts), contrôlé sous le verrou avant les préfixes.
   siretSiren: 'Le SIRET de la société doit commencer par son SIREN (ses 9 premiers chiffres) : corrigez le SIRET ou le SIREN.',
 };
@@ -751,20 +757,22 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual({ ...(await prefixesEnBase()), fuseauHoraire: (await societeEnBase()).fuseauHoraire }, { prefixeFacture: 'FG', prefixeAvoir: null, fuseauHoraire: 'Europe/Paris' });
     });
 
-    // Question Q3 de FE-1, sans réponse (cadrage, règle 5 et Q3 : « Une facture datée de décembre prend ensuite la séquence de
-    // l'année précédente, avec le nouveau préfixe » ; « Sans réponse : B » ; corps de la PR : « Sans réponse : B, le garde-fou de la
-    // décision 1 à la lettre ; le cas reste possible »), et ambiguïté liée, non tranchée (corps de la PR : « une facture datée de
-    // décembre et émise en janvier compte pour l'année de son numéro (lecture du code) »). En janvier R-2, aucune facture n'est
-    // numérotée dans l'année : le préfixe de facture change ; un brouillon daté du 31-12-(R-3) est ensuite émis le 05-01-(R-2)
-    // (emisLe relu en base : c'est ce qui sépare les deux lectures de « numérotée dans l'année »). Chaque étape écarte une lecture :
-    //  - réponse A (refus à l'émission quand le préfixe diffère de celui des factures déjà numérotées dans l'année de la facture) :
-    //    la facture est émise, sous le nouveau préfixe ;
-    //  - numéro pris dans l'année du jour (R-2) au lieu de l'année de la date de la facture : il continue la séquence de R-3 ;
+    // Question Q3 de FE-1 : réponse A de Nelson du 13-12-2026 (« Garde-fou à la lettre, plus un refus à l'émission quand le préfixe
+    // diffère de celui des pièces déjà numérotées dans l'année de la facture » ; cadrage FE-2d-2 v2, § 2.2 et critère 2), qui
+    // remplace la réponse B livrée par FE-1b (« Une facture datée de décembre prend ensuite la séquence de l'année précédente, avec
+    // le nouveau préfixe ») ; sous-question, une pièce compte pour l'année de son numéro (A, appliquée sans réponse, choix par
+    // défaut, à confirmer). En janvier R-2, aucune facture n'est numérotée dans l'année : le préfixe de facture change (garde-fou à
+    // la lettre, inchangé). Un brouillon daté du 31-12-(R-3) est ensuite émis le 05-01-(R-2). Chaque étape écarte une lecture :
+    //  - réponse B (émission sous le nouveau préfixe, deux préfixes dans l'année de la date) : refus en 409 au message exact, sans
+    //    rien écrire (ni numéro, ni séquence, ni journal) ;
+    //  - préfixe de l'année de la facture rétabli (admis : R-2 reste sans facture) : la facture est émise et continue la séquence
+    //    de R-3, année de sa date, et non celle de l'année du jour ;
     //  - « numérotée dans l'année en cours » lu au jour de l'émission (emisLe) au lieu de l'année du numéro : la facture émise le
     //    05-01-(R-2) ne verrouille pas le préfixe de R-2, qui change encore.
-    // Années R-3 et R-2 : aucune facture n'y est numérotée avant ce test, et la facture du 31-12-(R-3) précède celles du
-    // 15-06-(R-2) (chronologie). Une réponse A de Nelson à Q3 changera ce test avec le calcul de l'émission.
-    test('Q3 sans réponse (réponse B) et lecture du code, à confirmer : une facture datée de décembre et émise en janvier, après un changement de préfixe, prend le nouveau préfixe et la séquence de l’année de sa date, et ne verrouille pas le préfixe de l’année en cours', async () => {
+    // Le même brouillon redaté de l'année en cours, émis sous le nouveau préfixe, est prouvé par identite-fe2d2.test.mjs : ici,
+    // R-2 doit rester sans facture pour les tests de concurrence qui suivent. Années R-3 et R-2 : aucune facture n'y est numérotée
+    // avant ce test, et la facture du 31-12-(R-3) précède celles du 15-06-(R-2) (chronologie).
+    test('Q3 A : une facture datée de décembre et émise en janvier, après un changement de préfixe, est refusée en 409 sans rien écrire ; le préfixe de son année rétabli, elle prend la séquence de l’année de sa date et ne verrouille pas le préfixe de l’année en cours', async () => {
       const decembre = R - 3;
       const janvier = R - 2;
       await remettre({ prefixeFacture: 'QA', fuseauHoraire: 'Europe/Paris' });
@@ -773,11 +781,14 @@ if (!TEST_DATABASE_URL) {
       const projet = await sousHorloge(`${decembre}-12-31T10:00:00.000Z`, () => brouillon(`31-12-${decembre}`));
       await sousHorloge(`${janvier}-01-05T10:00:00.000Z`, async () => {
         await accepte({ prefixeFacture: 'QB' }, 'janvier, aucune facture numérotée dans l’année');
+        await refuse(() => appeler('post', `/factures/${projet.id}/emettre`, {}), 409, REFUS.numerotation(decembre, 'QA', 'QB'), 'Q3 A : brouillon de décembre sous le nouveau préfixe');
+        assert.deepEqual(await numerosDeLAnnee('FACTURE', decembre), [numero('QA', decembre, 1)], 'aucun numéro consommé');
+        await accepte({ prefixeFacture: 'QA' }, 'janvier, préfixe de l’année de la facture rétabli');
         const emise = await ok(appeler('post', `/factures/${projet.id}/emettre`, {}));
-        assert.deepEqual([emise.statut, emise.numero, emise.annee], ['EMISE', numero('QB', decembre, 2), decembre]);
+        assert.deepEqual([emise.statut, emise.numero, emise.annee], ['EMISE', numero('QA', decembre, 2), decembre]);
         const { emisLe } = await prisma.facture.findUniqueOrThrow({ where: { id: projet.id }, select: { emisLe: true } });
         assert.equal(emisLe?.toISOString(), `${janvier}-01-05T10:00:00.000Z`, 'la facture de décembre est numérotée en janvier');
-        assert.deepEqual(await numerosDeLAnnee('FACTURE', decembre), [numero('QA', decembre, 1), numero('QB', decembre, 2)], 'Q3 : l’année de la date porte deux préfixes');
+        assert.deepEqual(await numerosDeLAnnee('FACTURE', decembre), [numero('QA', decembre, 1), numero('QA', decembre, 2)], 'Q3 A : l’année de la date garde un seul préfixe');
         assert.deepEqual(await numerosDeLAnnee('FACTURE', janvier), [], 'aucune facture numérotée dans la séquence de l’année en cours');
         await accepte({ prefixeFacture: 'QC' }, 'facture de décembre émise en janvier : le préfixe de l’année en cours change encore');
         assert.equal((await prefixesEnBase()).prefixeFacture, 'QC');
