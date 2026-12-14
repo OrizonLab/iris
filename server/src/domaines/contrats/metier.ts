@@ -9,7 +9,7 @@ import { CHANTIER_INTERVENTION_SELECT, auteurJournalSav, journaliserIntervention
 // RATTACHEMENT_CONTRAT_RECURRENT, DETACHEMENT_CONTRAT_RECURRENT : lien posé ou retiré par le registre des
 // contrats récurrents (lot (k), K-1a-1, cf. contratsRecurrents/routes.ts), écrit aussi au journal du
 // contrat récurrent.
-export async function journaliserContrat(tx: Prisma.TransactionClient, req: AuthRequest | null, action: 'CREATION' | 'SUSPENSION' | 'REACTIVATION' | 'CLOTURE' | 'MODIFICATION_COUVERTURE' | 'AVANCEMENT_ECHEANCE' | 'ANNULATION' | 'RATTACHEMENT_CONTRAT_RECURRENT' | 'DETACHEMENT_CONTRAT_RECURRENT', contrat: unknown, avant: unknown, motif?: string) {
+export async function journaliserContrat(tx: Prisma.TransactionClient, req: AuthRequest | null, action: 'CREATION' | 'SUSPENSION' | 'REACTIVATION' | 'CLOTURE' | 'MODIFICATION_COUVERTURE' | 'AVANCEMENT_ECHEANCE' | 'ANNULATION' | 'RATTACHEMENT_CONTRAT_RECURRENT' | 'DETACHEMENT_CONTRAT_RECURRENT' | 'SITE_RENSEIGNE', contrat: unknown, avant: unknown, motif?: string) {
   const cibleId = String((contrat as { id: string }).id);
   await tx.journalSaisieChantier.create({ data: {
     chantierId: null, interventionId: null, contratMaintenanceId: cibleId, cible: 'CONTRAT', cibleId, action,
@@ -73,6 +73,11 @@ export async function creerContratMaintenance(
 
 // Tous les parcours qui changent le cycle contractualisé prennent ce verrou avant de
 // relire le statut : aucune création ou modification ne peut contourner une clôture.
+// Un contrat annulé avec son devis (lot 4 suite) ne se modifie, ne se suspend, ne se clôt ni ne se
+// réactive plus, et ne reçoit plus de site (lot QL-2) ; la base le refuse aussi (trigger contrat_annule_fige). La
+// suspension et la clôture d'un contrat restent, elles, documentées par un motif obligatoire et journalisé.
+export const REFUS_CONTRAT_ANNULE = 'Ce contrat a été annulé avec son devis : il ne se modifie plus.';
+
 export async function verrouillerContratMaintenance(tx: Prisma.TransactionClient, contratId: string) {
   await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "ContratMaintenance" WHERE "id" = ${contratId} FOR UPDATE`);
 }

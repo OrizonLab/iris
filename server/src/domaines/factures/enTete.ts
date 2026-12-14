@@ -208,18 +208,19 @@ export async function copiesLieuExecution(
 //   rattaché n'a ni lieu ni signal (même option : « Abonnement : procédure écrite ») ;
 // - origine hors affaire (même option : « Hors affaire : rappel non bloquant sur le brouillon ») : rappel, toujours, Iris ne
 //   connaissant aucun lieu pour cette origine (le lieu n'est dû que s'il diffère de l'adresse du client).
-// Aucune route ne change le site d'une intervention ou d'un contrat de maintenance existants : leur texte constate le manque ;
-// celui du chantier dit le remède (PATCH /api/chantiers/:id), celui d'un contrat récurrent sans contrat de maintenance aussi
+// Chaque texte dit le remède : le site d'une intervention ou d'un contrat de maintenance sans site se renseigne après coup
+// (lot QL-2, « Renseigner le site » : POST /api/interventions/:id/site, POST /api/contrats-maintenance/:id/site), l'adresse
+// du chantier se corrige (PATCH /api/chantiers/:id), un contrat de maintenance se rattache au contrat récurrent
 // (POST /api/contrats-recurrents/:id/rattachement). Textes : rappel repris de l'avis de l'expert-comptable sur #884 (option B
 // de QL-1), apostrophes typographiques ; textes de l'intervention et du contrat de maintenance repris de l'avis sur #884
-// (N-28) ; ceux de l'échéance sur ce modèle ; choix par défaut, à confirmer.
+// (N-28), complétés du remède par le lot QL-2 ; ceux de l'échéance sur ce modèle ; choix par défaut, à confirmer.
 const SUITE_SANS_LIEU = 'la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
 export const SIGNAL_LIEU_TRAVAUX = {
-  INTERVENTION: `Lieu des travaux absent : l’intervention n’a pas de site ; ${SUITE_SANS_LIEU}`,
-  CONTRAT: `Lieu des travaux absent : le contrat de maintenance n’a pas de site ; ${SUITE_SANS_LIEU}`,
+  INTERVENTION: `Lieu des travaux absent : l’intervention n’a pas de site ; renseignez-le sur l’intervention (« Renseigner le site »), sinon ${SUITE_SANS_LIEU}`,
+  CONTRAT: `Lieu des travaux absent : le contrat de maintenance n’a pas de site ; renseignez-le sur le contrat (« Renseigner le site »), sinon ${SUITE_SANS_LIEU}`,
   CHANTIER: 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.',
   ECHEANCE_SANS_CONTRAT_MAINTENANCE: `Lieu des travaux absent : aucun contrat de maintenance n’est rattaché au contrat récurrent (rattachez celui des visites) ; ${SUITE_SANS_LIEU}`,
-  ECHEANCE_SANS_SITE: `Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; ${SUITE_SANS_LIEU}`,
+  ECHEANCE_SANS_SITE: `Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; renseignez-le sur ce contrat (« Renseigner le site »), sinon ${SUITE_SANS_LIEU}`,
   HORS_AFFAIRE: 'Si cette facture porte des travaux exécutés ailleurs qu’à l’adresse du client, facturez-les depuis l’intervention, le contrat de maintenance ou le chantier qui porte ce lieu.',
 } as const;
 const TYPE_CONTRAT_RECURRENT_MAINTENANCE = 'MAINTENANCE';
