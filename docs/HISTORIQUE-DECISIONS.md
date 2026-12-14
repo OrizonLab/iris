@@ -15969,3 +15969,71 @@ NC-1/2 remplie (sous F-1) ; R-1 (NC-1) reste non conforme, par la seule NC-1/1. 
 ### Statuts
 
 FE-2d-1 (#884) **implémenté** ; non validé comptablement (avis « favorable sous réserves ») ; non validé pour mise en service. Aucun lot n'est validé pour mise en service par ce lot.
+
+## Lots du 14-12-2026 : #888 et #890
+
+*Rédigé le 14-12-2026, `main` à `8c58ac4` (fusion de #890, CI verte), après la passation #886 (`e1fee1e`).* Deux lots de code fusionnés, tous deux **implémentés**, **non validés comptablement** (avis de l'`expert-comptable` « favorable sous réserves » pour chacun), **non validés pour mise en service**. Aucun montant calculé ne change. Les choix de mise en œuvre sont des **choix par défaut, à confirmer** ; leur texte complet est dans le corps de chaque PR.
+
+### Lots fusionnés
+
+- **[#888](https://github.com/OrizonLab/iris/pull/888)** (FE-2d-2, identité ; fusion `69a58a6` ; suivi [#889](https://github.com/OrizonLab/iris/issues/889)) :
+  - SIREN exigé des seuls clients « B2B France » et « Entité publique », à la signature d'un devis comme à l'émission d'une facture (FE-1 Q1 A) ; « Prêt à facturer » ne compte que ces deux types ;
+  - un seul préfixe par année pour les factures et pour les avoirs : refus 409 avant le numéro, aucun rang consommé (FE-1 Q3 A, étendue aux avoirs) ; un seul endroit attribue un numéro (`factures/numerotation.ts`, `numeroterPiece`) ;
+  - IBAN (format ISO 13616 et clé MOD 97-10) et BIC (ISO 9362) de la société ; TVA française rapprochée du SIREN (société et clients) ; pas de TVA pour un particulier (FE-1 Q4 A, points 1 à 4) ;
+  - signal non bloquant du type de client et du pays du site de facturation sur le brouillon (FE-2a-2 Q1 A, lecture retenue).
+  - Hors périmètre : FE-1 Q2 A (régime de TVA), points 5 et 6 de Q4, FE-2d-3, lot du lieu des travaux. Ni migration, ni variable d'environnement, ni dépendance.
+  - Audits : `auditeur-montants` et `auditeur-droits-securite` (premier passage sur `4187df5`, chacun une remarque C : le guide de déploiement décrivait l'ancienne règle de « Prêt à facturer », corrigée par `836bad5`) ; vérifications de Sonnet sur `836bad5`, fusionnables ; `controleur-coherence` avant la fusion (C1 : le refus de numérotation d'une facture proposait « créez un nouveau brouillon », impossible pour une facture au temps passé, unique ; corrigée par `d4b447f`) ; vérification sur `d4b447f`, fusionnable.
+  - Avis de l'`expert-comptable` ([commentaire 7693416142](https://github.com/OrizonLab/iris/pull/888#issuecomment-7693416142)) : **favorable sous réserves**.
+    - **RI-1**, non conforme pour la mise en service, sans toucher au code du lot : le numéro de TVA d'un client B2B UE est absent d'une facture intracommunautaire (lignes K ou AE). Levée par le refus avant le numéro (FE-2d-3), l'impression dans le lot du PDF, puis un nouvel avis ; ou par l'attestation que la société ne fait aucun échange intracommunautaire.
+    - **RI-2**, non conforme pour la mise en service : SIREN du client et catégorie d'opération non imprimés. Levée par le lot du PDF, puis un nouvel avis (le point 19 de l'avis sur #837 devient RI-2).
+    - À vérifier : **MC-1** (Monaco : format du numéro de TVA et type d'un client monégasque) ; **D-1** (date de la facture : Iris garde la date du brouillon, qui peut précéder l'émission ; options (a) statu quo, (b) avertir à l'émission, (c) dater du jour d'émission ; recommandation (b) puis (c) à étudier). MC-1 et D-1 sont des questions pour Nelson.
+    - Recommandations (dans #889) : textes du refus et du signal ; DROM GP, MQ et RE traités comme la France pour le signal ; rappel pour une association sans SIREN (P-9 option c, question pour Nelson) ; route d'abandon d'un brouillon non numéroté, qui rejoint la question ouverte sur la voie d'un brouillon au temps passé.
+- **[#890](https://github.com/OrizonLab/iris/pull/890)** (lot QL-1, lieu des travaux d'un particulier hors affaire et en échéance ; fusion `8c58ac4` ; suivi [#891](https://github.com/OrizonLab/iris/issues/891)) :
+  - rappel non bloquant sur le brouillon hors affaire d'un particulier (texte de l'avis sur #884), clé `signalLieuTravaux` de `GET /api/factures` ;
+  - échéance d'un contrat récurrent : le lieu est le site du contrat de maintenance rattaché, quel que soit le type du contrat récurrent (abonnement avec visites : NK-01 et NK-02 du 28-11-2026) et son statut ; copié à l'émission pour un particulier (et pour un autre client si le site diffère du site de facturation, Q11 A), imprimé pour un particulier, recopié par l'avoir ; le contrat récurrent est lu `FOR SHARE` avant les copies, ce qui sérialise l'émission avec le rattachement et le détachement ;
+  - signal sur le brouillon d'un particulier si le lieu manque (contrat récurrent `MAINTENANCE` sans contrat de maintenance rattaché, ou contrat de maintenance rattaché sans site) ; un abonnement sans contrat de maintenance rattaché n'a ni lieu ni signal ;
+  - procédure écrite : section 7 de [`FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md`](FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md#7-procédures-écrites-de-la-société-nc-3) ; textes des signaux de l'intervention et du contrat de maintenance alignés sur N-28 de l'avis sur #884 ; entrée QL-1 de `PARAMETRAGE-INVENTAIRE.md`.
+  - Hors périmètre : champ « Lieu des travaux » sur le brouillon (option écartée), route qui change le site d'une intervention ou d'un contrat de maintenance existants (N-28, lot à décider), refus d'émission sans lieu (déconseillé par l'avis). Ni migration, ni variable d'environnement, ni dépendance.
+  - Audits : `auditeur-montants` (premier passage sur `79480ff` : fusionnable, aucune remarque R ni C ; test T1 versé, remarques N1 et N4 corrigées par `8fb0c70`) ; vérification de Sonnet sur `8fb0c70`, fusionnable ; `controleur-coherence` avant la fusion.
+  - Avis de l'`expert-comptable` (résumé dans le [commentaire 7696105174](https://github.com/OrizonLab/iris/pull/890#issuecomment-7696105174)) : **favorable sous réserves**.
+    - **RF-3** et la part « lieu » de **NC-3** : **levées sous la condition de fait F-3a** (la société adopte par écrit, avec sa date, la procédure 7.1 corrigée avant la mise en service ; pas de nouvel avis si le texte adopté la reprend, sinon relecture). Elles ne sont pas levées sans cette condition.
+    - **AV-N** (à vérifier, nouveau) : note de prestation du droit de la consommation (arrêté n° 83-50/A, art. L112-1 du code de la consommation, arrêté du 24-01-2017) : pourrait exiger le lieu pour toute prestation à un particulier, peut-être même au domicile ; relecture humaine requise (comme RF-4), Légifrance étant fermé à l'agent. Si confirmé, la règle « lieu dû seulement s'il diffère du domicile » est à revoir et à porter à Nelson.
+    - Le « à vérifier » de l'avis sur #884 sur l'entretien périodique (art. 290 quinquies) est levé côté TVA (BOI-TVA-CHAMP-10-10-40-30 § 240), sans effet.
+  - [#885](https://github.com/OrizonLab/iris/issues/885) : N4, N6 et N-28 traités par #890 (commentaire d'état posé).
+
+### Décision de Nelson du 14-12-2026 sur QL-1
+
+- **Carte QL-1** posée le 13-12-2026 : texte et options dans la section [Question posée à Nelson, sans réponse](#question-posée-à-nelson-sans-réponse) du lot de #884.
+- **Choix de Nelson, le 14-12-2026 à 04:02:58 UTC** : l'option « Rappel et site du contrat ». Le texte de l'option est de Claude Code, non de Nelson : « Hors affaire : rappel non bloquant sur le brouillon. Échéance d'un contrat de maintenance : lieu tiré de son site (lot à venir). Abonnement : procédure écrite. »
+- **Mise en œuvre** : #890. Les lectures de Claude Code (même règle que l'origine contrat de maintenance pour tout client ; site du contrat de maintenance rattaché quel que soit le type du contrat récurrent et son statut) sont des choix par défaut, à confirmer, listés dans le corps de #890.
+
+### Question posée à Nelson le 14-12-2026, sans réponse (QL-2)
+
+- **Carte QL-2** (texte de Claude Code, 14-12-2026 ; aucune réponse présumée) : « Comment facturer des travaux d'un particulier quand l'intervention n'a pas de site ? » Options :
+  - « Lot pour renseigner le site après » (option recommandée par Claude Code) : un lot ajoute une modification du site d'une intervention ou d'un contrat de maintenance, journalisée, avant la mise en service ;
+  - « Procédure seule » : la société recrée l'intervention ou le contrat avec son site ; impossible pour une intervention terminée ou un contrat récurrent clos.
+- Elle reprend la question ouverte N-28 (route pour renseigner le site après coup).
+
+### Passage hebdomadaire du 14-12-2026 ([#887](https://github.com/OrizonLab/iris/issues/887))
+
+`controleur-coherence`, semaine du 14-12-2026, sur `main` à `e1fee1e` : **cohérent**, R 0, C 0, T 0, N 7. #817 fermée au profit de #887 ; commentaire d'état posé sur #881. Suites :
+
+- **N1** (documentation de la facturation en retard sur le code) : traitée par cette passation, dans [`FACTURATION-ELECTRONIQUE-CIBLE.md`](FACTURATION-ELECTRONIQUE-CIBLE.md) (matrice EX-11, EX-12, EX-15 à EX-19 ; section 6, lignes 6, 8, 9 et 11) et [`FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md`](FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md) (point 6 et § 4.6), chacun avec une « Suite, 14-12-2026 ». La ligne de `README.md` (l. 285, hors de `docs/`) est à mettre à jour par Claude Code.
+- **N2** : relevé du 14-12-2026 après #891 : 183 issues ouvertes, dont 176 `suivi-audit` ; #883 (fermée par #886) retirée de la passation.
+- **N3** : fait (commentaire d'état sur #881). **N4** : #818 (quantité et taux imprimés au point sur le PDF) rattachée au lot « PDF des factures et des avoirs ».
+- **N5** (codes bruts à l'écran : statut des devis, nature des comptes ; déjà relevés, #540 N8) et **N6** (#488, #791, #812, #813, #815, #816 : un seul lot sur le journal d'administration, après le pilote) : suivis, après le pilote. **N7** : `server/tests/README.md` fait 254 Ko (plafond de 60 Ko, chantier de raccourcissement à faire) ; `Admin.tsx` (760 lignes) et `ChantierDetail.tsx` (753) approchent les 800.
+
+### Effets sur les préalables à la mise en service
+
+RI-1 et RI-2 : non conformes pour la mise en service (nouvelles). F-3a : condition de fait (nouvelle). RF-3 et la part « lieu » de NC-3 : levées sous F-3a. AV-N, MC-1, D-1 : à vérifier. Les autres lignes de la section 5 sont inchangées.
+
+### Textes retirés de la passation (copiés mot pour mot)
+
+- Point de reprise du 13-12-2026 : « **État** : `main` à `6883a0b` (13-12-2026, fusion de #884, CI verte), après `e1e34d3` (passation #882). Dernier lot de code applicatif : [#884] (FE-2d-1 : refus avant le numéro d'une ligne à 0 % sans cas de TVA, sans réglage ; signal du lieu des travaux d'un particulier), **implémenté**, non validé comptablement (avis de l'`expert-comptable` « favorable sous réserves »), non validé pour mise en service. Détail : [historique](HISTORIQUE-DECISIONS.md#lots-du-13-12-2026-nuit--884). Avant lui : #876, #878 et #880 ([historique](HISTORIQUE-DECISIONS.md#lots-du-13-12-2026-soir--876-878-et-880)). »
+- « **Lots suivants** : **FE-2d-2** (identité : FE-1 Q1 A, Q3 A avoirs compris, Q4 A ; signal de cohérence entre le type de client et le pays), puis FE-2d-3 […] » (FE-2d-2 est fait par #888).
+- Section 3 : « **QL-1 (13-12-2026, carte du soir, sans réponse)** : « Comment traiter le lieu des travaux d'un particulier hors affaire ou en échéance ? » Options : « Rappel et site du contrat » (recommandée), « Procédure écrite seule », « Champ lieu sur le brouillon ». En attendant : aucun signal pour ces origines (choix par défaut, à confirmer). » (répondue le 14-12-2026).
+- Section 4 : « aucun signal du lieu des travaux hors affaire et en échéance (QL-1) » (remplacé par #890).
+
+### Statuts
+
+#888 et #890 **implémentés** ; non validés comptablement (avis « favorable sous réserves », réserves ci-dessus) ; non validés pour mise en service. Aucun lot n'est validé pour mise en service par ces lots.
