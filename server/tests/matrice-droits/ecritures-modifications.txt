@@ -409,6 +409,7 @@ AD | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corps
 AD | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 AD | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+AD | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
@@ -499,6 +500,18 @@ AD | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | d
 AD | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
+AD | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+AD | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+AD | POST /api/interventions/:id/site | intervention-affectee-tech | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | intervention-annulee | défaut, corps site du client | 409 « Une intervention annulée ne reçoit plus de site. » inchangé
+AD | POST /api/interventions/:id/site | intervention-autre | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | intervention-chantier-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
 AD | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
 AD | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 AD | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -745,6 +758,7 @@ AD-COM | POST /api/contrats-maintenance | clientId=client-desactive | défaut, c
 AD-COM | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 AD-COM | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+AD-COM | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
@@ -835,6 +849,18 @@ AD-COM | POST /api/interventions/:id/couts/heures | intervention-terminee-signee
 AD-COM | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD-COM | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AD-COM | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
+AD-COM | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+AD-COM | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+AD-COM | POST /api/interventions/:id/site | intervention-affectee-tech | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | intervention-annulee | défaut, corps site du client | 409 « Une intervention annulée ne reçoit plus de site. » inchangé
+AD-COM | POST /api/interventions/:id/site | intervention-autre | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | intervention-chantier-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AD-COM | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
 AD-COM | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
 AD-COM | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 AD-COM | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -1038,6 +1064,7 @@ AT | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corps
 AT | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 AT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+AT | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
@@ -1118,6 +1145,18 @@ AT | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | d
 AT | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AT | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 AT | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
+AT | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+AT | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+AT | POST /api/interventions/:id/site | intervention-affectee-tech | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | intervention-annulee | défaut, corps site du client | 409 « Une intervention annulée ne reçoit plus de site. » inchangé
+AT | POST /api/interventions/:id/site | intervention-autre | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | intervention-chantier-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+AT | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
 AT | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AT | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -1869,6 +1908,18 @@ CT | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | d
 CT | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 CT | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | intervention-affectee-tech | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | intervention-annulee | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | intervention-autre | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | intervention-chantier-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+CT | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+CT | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+CT | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
 CT | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2078,6 +2129,18 @@ CT-N1 | POST /api/interventions/:id/couts/heures | intervention-terminee-signee 
 CT-N1 | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-affectee-tech | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-annulee | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-autre | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-chantier-ct | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT-N1 | POST /api/planning/events | chantierId=chantier-ad | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -2522,6 +2585,7 @@ DIR | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corp
 DIR | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 DIR | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+DIR | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
@@ -2612,6 +2676,18 @@ DIR | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | 
 DIR | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 DIR | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 DIR | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
+DIR | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+DIR | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+DIR | POST /api/interventions/:id/site | intervention-affectee-tech | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | intervention-annulee | défaut, corps site du client | 409 « Une intervention annulée ne reçoit plus de site. » inchangé
+DIR | POST /api/interventions/:id/site | intervention-autre | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | intervention-chantier-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+DIR | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
 DIR | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
 DIR | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 DIR | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
@@ -3343,6 +3419,7 @@ SA | POST /api/contrats-maintenance | clientId=client-desactive | défaut, corps
 SA | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défaut, corps sans corps | 409 « L’échéance ne peut avancer qu’après la fin de son intervention. » inchangé
 SA | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 SA | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
+SA | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
 SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
@@ -3433,6 +3510,18 @@ SA | POST /api/interventions/:id/couts/heures | intervention-terminee-signee | d
 SA | POST /api/interventions/:id/couts/heures | suite-affaire-annulee | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 SA | POST /api/interventions/:id/couts/heures | suite-affaire-close | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
 SA | POST /api/interventions/:id/couts/heures | visite-contrat | défaut, corps date et heures | 403 « Saisie d’heures réservée au technicien affecté. » inchangé
+SA | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+SA | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut, corps site du client | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. » inchangé
+SA | POST /api/interventions/:id/site | intervention-affectee-tech | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | intervention-annulee | défaut, corps site du client | 409 « Une intervention annulée ne reçoit plus de site. » inchangé
+SA | POST /api/interventions/:id/site | intervention-autre | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | intervention-chantier-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
 SA | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
 SA | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 SA | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)

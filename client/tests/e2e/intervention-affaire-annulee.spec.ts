@@ -107,7 +107,10 @@ const actionsDe = (fenetre: Locator) => fenetre.getByRole('button').evaluateAll(
   .map((b) => (b.textContent || '').trim() || b.getAttribute('title') || b.getAttribute('aria-label') || '')
   .filter((nom) => nom !== 'Fermer'));
 
-const ACTIONS_LISTE = ['Planifier', 'Démarrer', 'Terminer', 'Ajouter un compte rendu', 'Remettre à planifier', 'Créer la suite', 'Marquer « à suivre »', 'Retirer la marque « à suivre »', 'Faire signer ce compte rendu', 'Enregistrer l’achat matériel'];
+// Lot QL-2 (cadrage, section 3.1 : une intervention d'une affaire annulée ne reçoit plus de site, refus B1 du contrôleur de
+// cohérence ; section 3.5 : le bouton n'est offert que là où l'écriture est admise) : « Renseigner le site » est retiré comme
+// les autres actions ; ses témoins, sans site, l'offrent à tout statut.
+const ACTIONS_LISTE = ['Planifier', 'Démarrer', 'Terminer', 'Ajouter un compte rendu', 'Remettre à planifier', 'Créer la suite', 'Renseigner le site', 'Marquer « à suivre »', 'Retirer la marque « à suivre »', 'Faire signer ce compte rendu', 'Enregistrer l’achat matériel'];
 
 test('liste et fiche : une intervention d’une affaire annulée porte « Affaire annulée », n’offre que « Annuler » tant qu’elle n’est pas terminée, sans planifier, démarrer, terminer, compte rendu, signature, remise, suite, marque « à suivre », matériel ni envoi ; son annulation reste possible', async ({ allerSurPageAdmin, creerClient, request, session }) => {
   test.slow();
@@ -117,11 +120,11 @@ test('liste et fiche : une intervention d’une affaire annulée porte « Affair
 
   // Témoins, sur l'affaire en cours : chaque bouton retiré ailleurs y est offert, sans mention ni note de l'affaire annulée.
   const temoins: Record<keyof Jeu, string[]> = {
-    aPlanifier: ['Planifier', 'Annuler', 'Créer la suite', 'Enregistrer l’achat matériel'],
-    planifiee: ['Démarrer', 'Annuler', 'Remettre à planifier', 'Créer la suite', 'Enregistrer l’achat matériel'],
-    enCours: ['Terminer', 'Annuler', 'Ajouter un compte rendu', 'Créer la suite', 'Faire signer ce compte rendu', 'Enregistrer l’achat matériel'],
-    terminee: ['Marquer « à suivre »', 'Créer la suite', 'Faire signer ce compte rendu', 'Enregistrer l’achat matériel'],
-    termineeASuivre: ['Retirer la marque « à suivre »', 'Créer la suite', 'Enregistrer l’achat matériel'],
+    aPlanifier: ['Planifier', 'Annuler', 'Créer la suite', 'Renseigner le site', 'Enregistrer l’achat matériel'],
+    planifiee: ['Démarrer', 'Annuler', 'Remettre à planifier', 'Créer la suite', 'Renseigner le site', 'Enregistrer l’achat matériel'],
+    enCours: ['Terminer', 'Annuler', 'Ajouter un compte rendu', 'Créer la suite', 'Renseigner le site', 'Faire signer ce compte rendu', 'Enregistrer l’achat matériel'],
+    terminee: ['Marquer « à suivre »', 'Créer la suite', 'Renseigner le site', 'Faire signer ce compte rendu', 'Enregistrer l’achat matériel'],
+    termineeASuivre: ['Retirer la marque « à suivre »', 'Créer la suite', 'Renseigner le site', 'Enregistrer l’achat matériel'],
   };
   for (const [nom, offerts] of Object.entries(temoins)) {
     const temoin = carte(page, p.E[nom as keyof Jeu]);
@@ -310,7 +313,7 @@ test('sur téléphone, le technicien affecté voit ses interventions d’une aff
     await expect(fiche, `annulée ${nom}`).toHaveCount(1);
     await expect(fiche.getByText(MENTION, { exact: true }), `annulée ${nom} : mention`).toBeVisible();
     await expect(fiche.getByRole('note').filter({ hasText: 'L’affaire de cette intervention est annulée' })).toHaveText(ETATS[nom].etat === 'TERMINEE' ? NOTE_TERMINEE : NOTE_OUVERTE);
-    for (const libelle of ['Démarrer', 'Terminer', 'Ajouter un compte rendu', 'Enregistrer mes heures', 'Retirer la marque « à suivre »', 'Faire signer ce compte rendu', 'Annuler']) {
+    for (const libelle of ['Démarrer', 'Terminer', 'Ajouter un compte rendu', 'Enregistrer mes heures', 'Retirer la marque « à suivre »', 'Faire signer ce compte rendu', 'Renseigner le site', 'Annuler']) {
       await expect(bouton(fiche, libelle), `annulée ${nom} : « ${libelle} » absent`).toHaveCount(0);
     }
     await expect(fiche.getByPlaceholder('Heures (ex. : 1,25)'), `annulée ${nom} : sans saisie des heures`).toHaveCount(0);

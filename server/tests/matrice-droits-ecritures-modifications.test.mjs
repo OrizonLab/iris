@@ -181,6 +181,9 @@ const CORPS = {
     ? [{ nom: 'montantHT et motif', corps: () => ({ motifCorrection: motif('correction du matériel'), montantHT: 12.5 }) }]
     : [{ nom: 'nbrHeures et motif', corps: () => ({ motifCorrection: motif('correction des heures'), nbrHeures: 1.25 }) }]),
   'PUT /api/interventions/:id/planning': (_cible, d) => [{ nom: 'jour, créneau et fiche libre', corps: () => ({ dateDebut: d.demain, creneau: 'JOURNEE', intervenantIds: [d.ficheLibre] }) }],
+  // Site renseigné après coup (lot QL-2) : le site de facturation de client-actif, client de chaque intervention du jeu de
+  // données (aucune n'a de site).
+  'POST /api/interventions/:id/site': (_cible, d) => [{ nom: 'site du client', corps: () => ({ siteId: d.siteDuClient['client-actif'] }) }],
   // --- Planning : affectation d'un chantier (cible portée par chantierId) ou événement libre ---
   'POST /api/planning/events': (cible, d) => [cible.sansChamp
     ? { nom: 'événement libre', corps: () => ({ categorie: 'EVENEMENT', typeEventId: d.typePlanning, dateDebut: d.demain, intervenantIds: [d.ficheLibre] }) }
@@ -243,6 +246,8 @@ const CORPS = {
   'PATCH /api/contrats-maintenance/:id': () => [{ nom: 'note de couverture et motif', corps: () => ({ noteCouverture: 'TEST Note de couverture de la matrice', motif: motif('couverture') }) }],
   'PATCH /api/contrats-maintenance/:id/statut': () => [{ nom: 'statut=SUSPENDU et motif', corps: () => ({ statut: 'SUSPENDU', motif: motif('suspension') }) }],
   'POST /api/contrats-maintenance/:id/avancer-echeance': () => [{ nom: 'sans corps', corps: () => ({}) }],
+  // Site renseigné après coup (lot QL-2) : le site de facturation de client-actif, client de contrat-actif (créé sans site).
+  'POST /api/contrats-maintenance/:id/site': (_cible, d) => [{ nom: 'site du client', corps: () => ({ siteId: d.siteDuClient['client-actif'] }) }],
   'POST /api/contrats-maintenance/:id/envois': () => [{ nom: 'destinataire, messagerie', corps: () => ({ destinataire: DESTINATAIRE }) }],
   // --- Registre des contrats récurrents (lot (k), K-1a-1 ; réponses de Nelson du 28-11-2026, 16:58:14 UTC, 10 « A » et
   // 12 « A ») : création sans engagement (aucune valeur par défaut : chaque option écrite), modification d'une option et du
@@ -720,11 +725,12 @@ if (!TEST_DATABASE_URL) {
     // les 5 écritures du registre des contrats récurrents s'y ajoutent (81, dont 70 jouées) ; lot K-1a-2 : l'ajout et la
     // clôture d'une ligne de prix (83, dont 72 jouées) ; sous-lot K-1b-1 : la création de la facture d'une échéance, réservée
     // à 5d (84, dont 72 jouées) ; lot « Date de clôture de l'exercice » : la saisie de l'exercice en cours (85, dont 73 jouées) ;
-    // lot FE-2b-1 : création et modification d'un cas de TVA à 0 % et d'un code d'unité (89, dont 77 jouées).
-    testPrepare('périmètre : les 89 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 89, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // lot FE-2b-1 : création et modification d'un cas de TVA à 0 % et d'un code d'unité (89, dont 77 jouées) ; lot QL-2
+    // (cadrage, « Droits ») : le site renseigné après coup d'une intervention et d'un contrat de maintenance (91, dont 79 jouées).
+    testPrepare('périmètre : les 91 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 91, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 77, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 79, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

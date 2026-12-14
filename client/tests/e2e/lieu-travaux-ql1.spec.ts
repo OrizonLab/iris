@@ -23,7 +23,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Textes du serveur (server/src/domaines/factures/enTete.ts, SIGNAL_LIEU_TRAVAUX), apostrophe typographique.
 const RAPPEL_HORS_AFFAIRE = 'Si cette facture porte des travaux exécutés ailleurs qu’à l’adresse du client, facturez-les depuis l’intervention, le contrat de maintenance ou le chantier qui porte ce lieu.';
 const SIGNAL_SANS_CONTRAT_MAINTENANCE = 'Lieu des travaux absent : aucun contrat de maintenance n’est rattaché au contrat récurrent (rattachez celui des visites) ; la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
-const SIGNAL_SANS_SITE = 'Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
+// Lot QL-2 (cadrage, section 3.4) : le signal du contrat rattaché sans site dit désormais le remède, « Renseigner le site » sur
+// ce contrat de maintenance.
+const SIGNAL_SANS_SITE = 'Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; renseignez-le sur ce contrat (« Renseigner le site »), sinon la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
 const DEBUT_RAPPEL = 'Si cette facture porte des travaux';
 const DEBUT_SIGNAL_LIEU = 'Lieu des travaux absent';
 
