@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client';
 import { FactureInvalideError } from '../../commun/montants';
 import { replierTexte } from '../documents/gabarit';
 import { SaisieReglageInvalide, lireUnite } from '../tvaZeroUnites/metier';
+import { tauxFr } from '../../commun/tva';
+import { quantiteFr } from '../contratsRecurrents/facturationCalcul';
 import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
 
 // Unité et cas de TVA à 0 % des lignes de facture (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 2 ; réponses Q5 A, Q6 A,
@@ -194,13 +196,14 @@ export function detailModificationLigne(ordre: number, avant: { unite: string | 
 // FE-2b Q3 A (réponse de Nelson du 13-12-2026 ; lot « PDF des factures et des avoirs ») : l'unité copiée de la ligne
 // (texte de la société, 40 caractères au plus) s'imprime après la quantité, séparée par une espace, comme sur le PDF du devis
 // (devis/document.ts) ; rien de plus sans unité. Une unité longue déborde de la colonne comme sur le devis (ligneColonnes).
+// Quantité et taux au format français (#818 : « 1,5 » et « 5,5 % », et non « 1.5 » et « 5.5 % »), comme le devis.
 export function quantiteImprimee(ligne: { quantite: unknown; unite?: string | null }): string {
-  const quantite = String(ligne.quantite);
+  const quantite = quantiteFr(ligne.quantite);
   return ligne.unite ? `${quantite} ${ligne.unite}` : quantite;
 }
 // Taux d'une ligne, de la ventilation et des totaux après réduction d'un avoir, suivi de « % ».
 export function tauxImprime(taux: unknown): string {
-  return `${Number(taux)} %`;
+  return `${tauxFr(Number(taux))} %`;
 }
 
 // Mention copiée du cas, imprimée depuis les copies de la pièce, jamais depuis le cas vivant : rien sur un brouillon (copie
