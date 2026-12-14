@@ -46,9 +46,9 @@ const horsPeriode = (debut: string, fin: string) => `La date de la prestation do
 const REFUS_REFERENCE_LONGUE = 'La référence du bon de commande compte au plus 100 caractères.';
 const SEUL_UN_BROUILLON = 'Seul un brouillon se modifie.';
 // FE-2d-1 (cadrage v2, § 2.4) : signal du lieu des travaux, un texte par cause (server/src/domaines/factures/enTete.ts) ; celui
-// de l'intervention, changé par Claude Code (13-12-2026) par rapport au cadrage, constate le manque, aucune route ne
-// changeant le site d'une intervention existante.
-const SIGNAL_LIEU_INTERVENTION = 'Lieu des travaux absent : l’intervention n’a pas de site, la facture n’imprimera aucun lieu des travaux.';
+// de l'intervention constate le manque, aucune route ne changeant le site d'une intervention existante ; depuis le lot QL-1,
+// c'est celui de l'avis de l'expert-comptable sur #884 (N-28 ; cadrage QL-1, section 7, choix par défaut, à confirmer).
+const SIGNAL_LIEU_INTERVENTION = 'Lieu des travaux absent : l’intervention n’a pas de site ; la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
 const SIGNAL_LIEU_CHANTIER = 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.';
 const DEBUT_SIGNAL_LIEU = 'Lieu des travaux absent';
 // FE-2d-2 (cadrage v2, § 2.4 ; FE-2a-2 Q1 A) : signal du type de client et du pays du site de facturation, libellés en français.

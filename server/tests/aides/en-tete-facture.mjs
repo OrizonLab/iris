@@ -91,6 +91,22 @@ export const ligneLieuSite = (site, libellePays = null) => ligneLieu([site.adres
 export const ligneReference = (reference) => `Référence du bon de commande : ${reference}`;
 export const LIBELLE_INDEMNITE = 'Indemnité forfaitaire pour frais de recouvrement';
 export const ligneIndemnite = (texte) => `${LIBELLE_INDEMNITE} : ${texte}`;
+// Signal du lieu des travaux du brouillon d'un particulier (`signalLieuTravaux` de GET /api/factures), apostrophe
+// typographique. FE-2d-1 (QF-2 A de Nelson du 13-12-2026) : textes du chantier (cadrage FE-2d-1 v2, § 2.4) ; lot QL-1 (option
+// « Rappel et site du contrat » de la carte QL-1, choisie par Nelson le 14-12-2026 ; cadrage QL-1, section 7, « Textes ») :
+// textes de l'intervention et du contrat de maintenance repris de l'avis de l'expert-comptable sur #884 (N-28), qui
+// remplacent ceux de FE-2d-1 ; textes de l'échéance sur ce modèle ; rappel du hors affaire repris de l'avis (option B de
+// QL-1). Choix par défaut, à confirmer.
+const SUITE_SANS_LIEU = 'la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
+export const SIGNAL_LIEU = {
+  INTERVENTION: `Lieu des travaux absent : l’intervention n’a pas de site ; ${SUITE_SANS_LIEU}`,
+  CONTRAT: `Lieu des travaux absent : le contrat de maintenance n’a pas de site ; ${SUITE_SANS_LIEU}`,
+  CHANTIER: 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.',
+  ECHEANCE_SANS_CONTRAT_MAINTENANCE: `Lieu des travaux absent : aucun contrat de maintenance n’est rattaché au contrat récurrent (rattachez celui des visites) ; ${SUITE_SANS_LIEU}`,
+  ECHEANCE_SANS_SITE: `Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; ${SUITE_SANS_LIEU}`,
+  HORS_AFFAIRE: 'Si cette facture porte des travaux exécutés ailleurs qu’à l’adresse du client, facturez-les depuis l’intervention, le contrat de maintenance ou le chantier qui porte ce lieu.',
+};
+
 // Origines dont la facture d'un particulier exige la date de la prestation (MC-18 confirmée par « QF-4: ok », étendue par
 // « QB-1: B ») ; la facture d'échéance d'un contrat récurrent n'en est pas (règles K-1b).
 export const ORIGINES_DATE_EXIGEE = ['HORS_AFFAIRE', 'INTERVENTION', 'CONTRAT', 'CHANTIER'];
