@@ -5,7 +5,7 @@ import { comparerReperes } from '../reglements/lectureFacture';
 import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
 import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee, tauxImprime } from './lignesTva';
 import type { TotauxApresReduction } from './apresReduction';
-import { indemniteImprimee, lieuDesTravauxImprime, referenceAchatImprimee } from './enTete';
+import { categorieImprimee, identiteClientImprimee, indemniteImprimee, lieuDesTravauxImprime, referenceAchatImprimee } from './enTete';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -104,6 +104,8 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne('Client', { taille: 11 });
   ligne(facture.clientRaisonSociale, { taille: 12 });
   ligne(facture.clientAdresse, { taille: 9 });
+  // SIREN et numéro de TVA du client copiés à l'émission (RI-1, RI-2 ; ./enTete.ts).
+  for (const texte of identiteClientImprimee(facture)) ligne(texte, { taille: 9 });
   pdf.moveDown();
   pdf.font('Courier');
   ligne(colonnes('Désignation', 'Qté', enTetePrixUnitaire(facture.lignes), 'TVA', 'Total HT'), { taille: 9 });
@@ -141,9 +143,9 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     for (const texte of situation) ligne(texte, { taille: 10 });
     pdf.moveDown();
   }
-  // Référence du bon de commande (FE-2c-1b, « QF-1: A », MC-15), période, date de la prestation (Q12 A, toute pièce depuis
-  // FE-2c-1) et, pour des travaux chez un particulier, lieu des travaux (QC2 A, NC-3 ; ./enTete.ts).
-  const mentionsEcheance = [...referenceAchatImprimee(facture), ...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture)];
+  // Catégorie d'opération (RI-2), référence du bon de commande (FE-2c-1b, « QF-1: A », MC-15), période, date de la prestation
+  // (Q12 A, toute pièce depuis FE-2c-1) et, pour des travaux chez un particulier, lieu des travaux (QC2 A, NC-3 ; ./enTete.ts).
+  const mentionsEcheance = [...categorieImprimee(facture), ...referenceAchatImprimee(facture), ...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture)];
   if (mentionsEcheance.length) {
     for (const texte of mentionsEcheance) ligne(texte, { taille: 10 });
     pdf.moveDown();

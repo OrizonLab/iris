@@ -337,6 +337,25 @@ export function exigerDatePrestation(facture: { origine: string; datePrestation:
 export function referenceAchatImprimee(piece: { referenceAchat?: string | null }): string[] {
   return piece.referenceAchat ? [`Référence du bon de commande : ${piece.referenceAchat}`] : [];
 }
+// Identité du client et catégorie d'opération imprimées (lot « PDF des factures et des avoirs » ; réserves RI-1 et RI-2 de l'avis
+// de l'expert-comptable sur #888, commentaire 7693416142 : « imprimer la TVA intracommunautaire du client copiée à l'émission,
+// quand elle existe » ; « « SIREN du client : … » dès qu'un SIREN est copié, et la catégorie en toutes lettres » ; exception à
+// Q12 A de FE-2 posée à Nelson). Depuis les seules copies figées à l'émission (FE-2a-2 ; un avoir les recopie de sa facture
+// d'origine) : rien pour une pièce émise avant elles (règle 4). SIREN et TVA dans le bloc « Client », sous l'adresse ; la
+// catégorie en tête du bloc des mentions, sous le libellé de l'écran (« Catégorie d’opération »). Choix d'affichage par défaut,
+// à confirmer.
+export function identiteClientImprimee(piece: { clientSiren?: string | null; clientTvaIntra?: string | null }): string[] {
+  return [
+    ...(piece.clientSiren ? [`SIREN du client : ${piece.clientSiren}`] : []),
+    ...(piece.clientTvaIntra ? [`Numéro de TVA intracommunautaire du client : ${piece.clientTvaIntra}`] : []),
+  ];
+}
+export function categorieImprimee(piece: { categorieOperation?: string | null }): string[] {
+  const code = piece.categorieOperation;
+  if (!code) return [];
+  // Une catégorie inconnue (la base n'admet que B, S et M) s'imprime telle quelle, pour ne rien taire.
+  return [`Catégorie d’opération : ${(LIBELLES_CATEGORIE as Record<string, string>)[code] ?? code}`];
+}
 export function indemniteImprimee(piece: { clientTypeClient?: string | null }, indemniteForfaitaire: string | null | undefined): string | null {
   if (piece.clientTypeClient === TYPE_CLIENT_PARTICULIER || !indemniteForfaitaire) return null;
   return `Indemnité forfaitaire pour frais de recouvrement : ${indemniteForfaitaire}`;
