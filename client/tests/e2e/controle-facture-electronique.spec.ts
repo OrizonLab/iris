@@ -5,11 +5,12 @@ import { test, expect, dateDuJour, horsDuPassageDeMinuit } from './fixtures';
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Lot FE-2d-3b, contrôle de la facture électronique avant le numéro (cadrage FE-2d-3b du 14-12-2026, section 3, points 1 à 4 ;
-// critères 2 et 3 de la section 5 ; tests prévus, section 6 : « E2E : le super administrateur coche la case sur l'écran
-// Société, relue après rechargement ; l'émission d'un brouillon « B2B France » incomplet affiche le refus, le brouillon reste
-// brouillon »). Décision appliquée : FE-2 Q1 A (réponse de Nelson du 06-12-2026), texte de l'option : « Les manques sont
-// signalés sur le brouillon et dans « Prêt à facturer ». Un réglage de la société, désactivé par défaut, les rend bloquants
-// à l'émission. » Le réglage est réservé au super administrateur et journalisé ; activé, l'émission d'une facture d'un client
+// critères 2 et 3 de la section 5 ; tests prévus, section 6 : « E2E : le réglage sur l'écran Société et un refus affiché à
+// l'émission » ; ici, la case cochée puis relue après rechargement, le refus affiché et le brouillon resté brouillon).
+// Décision appliquée : FE-2 Q1 A (réponse de Nelson du 06-12-2026), texte de l'option : « Les manques sont signalés sur le
+// brouillon et dans « Prêt à facturer ». Le refus avant le numéro n'agit que si un réglage de la société est activé
+// (désactivé par défaut, journalisé) ; le connecteur (FE-4) l'activera. » Le réglage est réservé au super administrateur et
+// journalisé ; activé, l'émission d'une facture d'un client
 // « B2B France » à laquelle manque une donnée est refusée avant le numéro, au message du serveur qui nomme les données et qui
 // les complète. Libellé et aide de la case : choix d'affichage par défaut, à confirmer (IdentiteFiscaleSociete.tsx). Les
 // règles (bornes de BR-CO-17, BR-O, RI-1, avoirs, autres types de client, comptes) sont prouvées par l'API

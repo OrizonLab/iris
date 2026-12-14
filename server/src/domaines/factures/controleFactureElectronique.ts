@@ -16,9 +16,8 @@ import { donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1
 //   ou qui porte un écart du format (ecartsDuFormat : BR-CO-17 à 0,01 € près, BR-O-11, BR-O-12). Le code d'unité manquant
 //   (BT-130) est dans la liste : l'unité sans code est refusée avec elle (report de FE-2b-1).
 // - Toujours, sans réglage (RI-1, correctif 1 de l'avis de l'expert-comptable sur #888) : refus d'une pièce d'un client
-//   « B2B UE » qui porte une ligne K ou AE sans numéro de TVA du client. Choix par défaut, à confirmer, par exception à Q1 A,
-//   comme FE-2d-1 et QF-4 : carte posée à Nelson le 14-12-2026, « Refus toujours actif » (recommandé) ou « Refus avec le
-//   contrôle activé » ; la seconde réponse ne déplacerait que ce test sous le réglage.
+//   « B2B UE » qui porte une ligne K ou AE sans numéro de TVA du client. Réponse de Nelson du 14-12-2026 (15:00:36 UTC),
+//   carte « Refus toujours actif », par exception à Q1 A, comme FE-2d-1 et QF-4.
 // - Avoir (point lié de Q1 A : « une fois le réglage activé, l'avoir d'une facture émise avant l'activation n'est refusé que
 //   pour un manque qui lui est propre, pour que cette facture reste corrigeable ») : un manque ou un écart de l'avoir n'est
 //   propre que si son identifiant (BT ou règle) est absent de la liste calculée sur sa facture d'origine ; le libellé n'est

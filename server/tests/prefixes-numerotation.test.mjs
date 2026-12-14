@@ -70,12 +70,14 @@ const CONTRAINTES_FE1A = ['CompanySettings_categorieEntreprise_check', 'CompanyS
 // bout), éprouvée par pays-codes.test.mjs.
 const CONTRAINTES_FE2A1 = ['CompanySettings_codePays_check'];
 // Colonnes de CompanySettings après FE-1a : FE-1b n'en ajoute ni n'en retire aucune. Le lot FE-2a-1 (réponse Q13 A de Nelson du
-// 06-12-2026) y remplace `pays` par `codePays`.
+// 06-12-2026) y remplace `pays` par `codePays`. Le lot FE-2d-3b (migration 20261214160000_controle_facture_electronique, appliquée
+// à la base de ce fichier, migrée jusqu'au bout) y ajoute le réglage `controleFactureElectronique`, éprouvé par
+// controle-fe2d3b.test.mjs.
 const COLONNES_SOCIETE = [
   'id', 'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'codePays', 'telephone', 'email',
   'siteWeb', 'logoUrl', 'logoDocumentId', 'couleurPrimaire', 'couleurSecondaire', 'prefixeFacture', 'prefixeAvoir', 'piedFacture',
   'fuseauHoraire', 'createdAt', 'updatedAt', 'siren', 'categorieEntreprise', 'dateObligation', 'optionDebits',
-  'adresseReceptionStatuts', 'adresseReceptionFactures', 'iban', 'bic', 'moyenPaiementAttendu',
+  'adresseReceptionStatuts', 'adresseReceptionFactures', 'iban', 'bic', 'moyenPaiementAttendu', 'controleFactureElectronique',
 ];
 
 // Messages exacts. Les trois premiers sont ceux du cadrage (règle 4, « Exemples de messages ») ; le refus d'un caractère est celui

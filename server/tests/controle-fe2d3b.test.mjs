@@ -10,8 +10,8 @@
 //    de la facture électronique activé, une TVA par taux qui s'écarte de plus de 0,01 € de base × taux est refusée avant le
 //    numéro (tolérance de la norme). » ; écart de 0,01 € exactement admis, bornes comprises ;
 //  - RI-1 (avis de l'expert-comptable sur #888, correctif 1) : « refuser une facture d'un client « B2B UE » qui porte une ligne de
-//    cas K ou AE sans TVA intracommunautaire du client » ; carte posée à Nelson le 14-12-2026, le code suit l'option recommandée,
-//    « Refus toujours actif » (sans réglage), en attendant sa réponse ;
+//    cas K ou AE sans TVA intracommunautaire du client » ; réponse de Nelson du 14-12-2026 (15:00:36 UTC), carte « Refus toujours
+//    actif » (sans réglage), par exception à Q1 A ;
 //  - B1 du contrôle de cohérence : un manque d'un avoir n'est propre que si son identifiant (BT ou règle) est absent de la liste
 //    de sa facture d'origine, sans comparer les libellés ; B2 : le refus des manques et des écarts ne vaut que pour une pièce
 //    dont le type de client copié est « B2B France » ; un avoir prend le type copié de sa facture d'origine ; RI-1 n'est pas
@@ -735,6 +735,36 @@ if (!process.env.TEST_DATABASE_URL) {
         }
         const total = await b.ok(b.avoirTotal(f.id, b.par('AT2')));
         assert.equal(total.statut, 'ANNULEE');
+      });
+    });
+
+    // Périmètre (AT-3, AT-4 ; MODELE-DROITS-COMPTES.md, « Factures de l'assistante technique » : « une pièce hors de ce périmètre
+    // lui répond 404, avant tout autre refus propre à la pièce ») : réglage activé, le brouillon incomplet d'un compte de
+    // l'administration et l'avoir d'une facture de l'administration auquel manquerait une donnée propre répondent 404 « Facture
+    // introuvable. » à chaque assistante technique, sans rien écrire et sans le message du contrôle, qui nommerait les données
+    // manquantes de la pièce ; témoins : l'administration reçoit, sur les mêmes pièces, le refus du contrôle. Écarte un périmètre
+    // ouvert, un contrôle qui répondrait avant le refus de périmètre (audit des droits de #896, T1).
+    test('périmètre : réglage activé, l’assistante technique reçoit 404 sans le refus du contrôle pour l’émission et les avoirs d’une pièce de l’administration', async () => {
+      await regler(SOCIETE_COMPLETE);
+      const client = await clientDe('B2B_FRANCE', { siren: true, libelle: 'périmètre' });
+      const brouillonAdmin = await brouillon(client, [L()]);
+      const factureAdmin = await brouillon(client, [L({ unite: uniteHeure })]);
+      await emissionAdmise(factureAdmin.id, 'facture de l’administration, réglage désactivé');
+      const ligneCodee = { designation: 'TEST FE-2d-3b avoir périmètre', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 20, unite: uniteHeure };
+      await avecControle(async () => {
+        await regler({ adresseReceptionStatuts: '' });
+        try {
+          for (const code of ASSISTANTES) {
+            await b.refuse(() => b.emettre(brouillonAdmin.id, b.par(code)), 404, REFUS.factureIntrouvable, `émission d’un brouillon de l’administration par ${code}`);
+            await b.refuse(() => b.avoirTotal(factureAdmin.id, b.par(code)), 404, REFUS.factureIntrouvable, `avoir total d’une facture de l’administration par ${code}`);
+            await b.refuse(() => o.avoirPartiel(factureAdmin.id, [ligneCodee], {}, b.par(code)), 404, REFUS.factureIntrouvable, `avoir partiel d’une facture de l’administration par ${code}`);
+          }
+          await emissionRefusee(brouillonAdmin.id, refus({ donnees: [BT34, BT49, unite('de la ligne 1')], qui: [QUI.SOCIETE, QUI.CLIENT, QUI.UNITES] }), 'témoin : émission par l’administration');
+          await b.refuse(() => b.avoirTotal(factureAdmin.id), 409, refus({ donnees: [BT34], qui: [QUI.SOCIETE] }), 'témoin : avoir total par l’administration');
+          await b.refuse(() => o.avoirPartiel(factureAdmin.id, [ligneCodee]), 409, refus({ donnees: [BT34], qui: [QUI.SOCIETE] }), 'témoin : avoir partiel par l’administration');
+        } finally {
+          await regler({ adresseReceptionStatuts: `${SIREN_SOCIETE}_STATUTS` });
+        }
       });
     });
 
