@@ -27,6 +27,7 @@ import { createHash } from 'node:crypto';
 import test, { before, describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc, centimes, exact, fr } from './aides/facture-echeance.mjs';
 import { outilsFe2b } from './aides/lignes-tva-zero.mjs';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE_PUR = 'Lot FE-2d-3a : modèle canonique EN16931, données obligatoires manquantes et texte du signal (fonctions pures du serveur compilé)';
 const TITRE = 'Lot FE-2d-3a : signal des données manquantes du brouillon dans GET /api/factures et modèle canonique d’une pièce émise (lireModeleCanonique)';
@@ -225,6 +226,11 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(ecart.ventilation.map((v) => [v.base, v.montant]), [[61, 12.2], [62.45, 0]]);
     // Aucune remise ni charge de document dans Iris : BT-106 = BT-109.
     assert.equal(ecart.totaux.sommeLignes, ecart.totaux.totalHt);
+    // BT-146 copié du prix unitaire de la ligne, et non déduit de son montant net : 0,333 × 45,00 € = 14,985, arrondi à 14,99 € ;
+    // 14,99 / 0,333 = 45,015…, soit 45,02 € au centime (lecture écartée : BT-146 = arrondi(BT-131 / BT-129), « BT-146 = montantHt »
+    // de R-A étendu aux lignes hors échéance, ou la règle PEPPOL-EN16931-R120 appliquée à rebours). Audit des montants de #894, C1.
+    const millieme = modele(sourceComplete({ lignes: [ligneSource({ quantite: 0.333, prixUnitaireHt: 45, totalHt: 14.99 }), { ...LIGNE_E }] }));
+    assert.deepEqual(millieme.lignes.map((l) => [l.quantite, l.prixNet, l.montantNet]), [[0.333, 45, 14.99], [1, 62.45, 62.45]]);
   });
 
   // Critère 1 (sur un brouillon, BT-1 n'est jamais un manque) et section 3, point 1, « En-tête ». Écarte un BT-1 exigé d'un
@@ -518,6 +524,11 @@ describe(TITRE_PUR, () => {
     assert.deepEqual([sansRemise.remisePrix, sansRemise.prixBrut, sansRemise.prixNet], [null, null, 299.97]);
     assert.deepEqual(sansRemise.periode, { debut: '2025-01-01', fin: '2025-03-31' });
     assert.deepEqual(modele(sourceComplete()).lignes.map((l) => [l.remisePrix, l.prixBrut, l.periode]), [[null, null, null], [null, null, null]], 'ligne hors échéance');
+    // Copies, et non recalcul en nombres (audit des montants de #894, C1) : base 0,30 €, remise 0,20 €, net 0,10 € ; en flottant,
+    // 0,30 − 0,10 = 0,19999999999999998 et 0,10 + 0,20 = 0,30000000000000004 (lectures écartées : BT-147 = base − net,
+    // BT-148 = net + remise, « par construction »).
+    const petite = modele(sourceComplete({ origine: 'CONTRAT_RECURRENT', lignes: [ligneSource({ quantite: 1, prixUnitaireHt: 0.1, totalHt: 0.1, echeance: { montantBaseHt: 0.3, remiseHt: 0.2, montantHt: 0.1, debut: '2025-01-01', fin: '2025-01-31' } })] })).lignes[0];
+    assert.deepEqual([petite.prixNet, petite.remisePrix, petite.prixBrut, petite.montantNet], [0.1, 0.2, 0.3, 0.1]);
   });
 
   // Section 3, point 4 et section 7, « Champ du signal » et « Textes » : « B2B France » toutes données ; « B2B UE » la seule
@@ -884,6 +895,35 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.refuse(() => b.appeler('get', '/factures', undefined, null), 401, REFUS.authentification, 'liste, sans session');
     });
 
+    // Cadrage, § 3, point 3 : « aucune écriture, aucun verrou, aucune erreur levée ». La ligne de la société est tenue FOR UPDATE,
+    // comme par PUT /api/company (verrouillerReglage) ; la liste complète et la liste paginée répondent sans attendre, signal
+    // compris, et aucune de leurs requêtes n'entre dans l'arbre de blocage de la transaction qui tient la ligne. Écarte une
+    // préfiguration qui verrouillerait la société (verrouillerSocietePartage, que l'émission seule prend), dont la lecture
+    // attendrait la fin de tout changement des réglages.
+    test('aucun verrou : la liste et son signal se lisent pendant qu’un changement des réglages de la société tient sa ligne', async () => {
+      await regler(SOCIETE_COMPLETE);
+      const client = await clientDe('B2B_FRANCE', { siren: true, libelle: 'verrou' });
+      const piece = await brouillon(client, [L({ unite: uniteHeure })]);
+      const attendu = signalFe([d('BT-49')], [QUI.CLIENT]);
+      const verrou = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT 1 FROM "CompanySettings" WHERE "id" = 'singleton' FOR UPDATE`, { contexte: 'ligne de la société' });
+      try {
+        for (const chemin of ['/factures', '/factures?page=1&pageSize=100']) {
+          let fini = false;
+          const lecture = Promise.resolve(b.appeler('get', chemin, undefined, b.par('SA'))).finally(() => { fini = true; });
+          const bloquee = await attendreArbre(b.sql, verrou.pid, { fini: () => fini, requete: 'CompanySettings' });
+          if (bloquee) verrou.liberer();
+          assert.equal(bloquee, false, `${chemin} : la lecture attend la ligne de la société`);
+          const res = await lecture;
+          assert.equal(res.status, 200, `${chemin} : ${res.status}`);
+          const pieces = Array.isArray(res.body) ? res.body : res.body.items;
+          assert.equal(pieces.find((f) => f.id === piece.id)?.signalFactureElectronique, attendu, `${chemin} : signal lu sous le verrou`);
+        }
+      } finally {
+        verrou.liberer();
+        await verrou.fin;
+      }
+    });
+
     // --- Modèle d'une pièce émise, lu de ses copies figées (lireModeleCanonique) ---
     // Pièce relue en SQL brut (montants et dates en texte : aucun flottant, aucun fuseau), indépendamment du client Prisma.
     const pieceEnBase = async (id) => (await b.sql.query(`SELECT "type", "numero", "dateEmission"::date::text AS "dateEmission", "dateEcheance"::date::text AS "dateEcheance",
@@ -971,6 +1011,9 @@ if (!process.env.TEST_DATABASE_URL) {
         L({ designation: 'TEST FE-2d-3a maintenance', quantite: 1, prixUnitaireHt: 10.03, unite: uniteHeure }),
         L({ designation: 'TEST FE-2d-3a déplacement', quantite: 1, prixUnitaireHt: 10.03, unite: uniteForfait }),
         L({ designation: 'TEST FE-2d-3a fourniture exonérée', quantite: 2.5, prixUnitaireHt: 40.01, tauxTva: 0, casTvaZeroId: casE.id, unite: uniteForfait }),
+        // Quantité au millième (audit des montants de #894, C1) : 0,333 × 45,00 € = 14,985, arrondi à 14,99 € ; BT-146 relu au prix
+        // figé (45,00 €), et non au montant net divisé par la quantité (45,02 €).
+        L({ designation: 'TEST FE-2d-3a fourniture au millième', quantite: 0.333, prixUnitaireHt: 45, tauxTva: 0, casTvaZeroId: casE.id, unite: uniteForfait }),
       ]);
       await b.ok(b.modifierBrouillon(piece.id, { referenceAchat: 'BC-FE2D3A-42', datePrestation: fr(b.jour) }));
       assert.equal(await signal(piece.id), null, 'brouillon complet : aucun signal');
@@ -998,7 +1041,9 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(f.totalTva, '4.01', 'TVA du taux sur la base cumulée (4,01 €), et non ligne à ligne (4,02 €)');
       assert.deepEqual(ventilation.map((v) => v.tauxTva), ['20.00', '0.00']);
       assert.deepEqual(facture.ventilation.map((v) => [v.categorie, v.taux, v.motifCode, v.motifTexte]), [['S', 20, null, null], ['E', 0, casE.tvaMotifCode, casE.tvaMotifTexte]]);
-      assert.deepEqual(facture.lignes.map((l) => [l.categorie, l.codeUnite, l.remisePrix, l.prixBrut, l.periode]), [['S', 'HUR', null, null, null], ['S', 'C62', null, null, null], ['E', 'C62', null, null, null]]);
+      assert.deepEqual(facture.lignes.map((l) => [l.categorie, l.codeUnite, l.remisePrix, l.prixBrut, l.periode]), [['S', 'HUR', null, null, null], ['S', 'C62', null, null, null], ['E', 'C62', null, null, null], ['E', 'C62', null, null, null]]);
+      assert.deepEqual([lignes[3].quantite, lignes[3].prixUnitaireHt, lignes[3].totalHt], ['0.333', '45.00', '14.99'], 'ligne au millième figée');
+      assert.deepEqual([facture.lignes[3].prixNet, facture.lignes[3].montantNet], [45, 14.99], 'BT-146 copié, et non 14,99 / 0,333');
       assert.equal(lignes[2].tvaMotifCode, casE.tvaMotifCode);
       assert.deepEqual(mc.donneesObligatoiresManquantes(facture), [], 'critère 1 : aucune donnée manquante');
 

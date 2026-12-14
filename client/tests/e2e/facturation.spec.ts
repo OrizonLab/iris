@@ -1548,7 +1548,10 @@ test.describe('Facturation — parcours utilisateur', () => {
     await expect(page.locator('tbody [role="status"]')).toHaveCount(0);
     const ligne = (await afficherFacture(page, client.raisonSociale)).filter({ hasText: 'Facture' });
     await ligne.getByRole('button', { name: /Émettre/ }).click();
-    await expect(page.getByText(/adresse de facturation/i)).toBeVisible();
+    // Le refus lui-même, dans la zone d'alerte (audit des montants de #894, C2) : depuis FE-2d-3a, le signal du brouillon, sous
+    // l'origine, nomme aussi « adresse de facturation du client (BG-8) » ; un texte cherché dans toute la page le trouverait avant
+    // la réponse du serveur, et les brouillons laissés par un passage précédent sur une base conservée le rendraient ambigu.
+    await expect(page.getByRole('alert')).toHaveText('Identité du client incomplète : renseignez adresse de facturation sur la fiche client avant d’émettre une facture.');
     await expect(ligne).toContainText('Brouillon');
   });
 

@@ -186,7 +186,8 @@ export function modeleCanonique(source: SourcePiece, options: { brouillon: boole
     exigibiliteDebits: source.optionDebits === 'OUI' && (categorie === 'S' || categorie === 'M'),
     dateEcheance: source.dateEcheance,
     referenceAchat: texte(source.referenceAchat),
-    // BR-FR-08 : dépôt simple, chiffre « 1 » (aucune facture d'acompte avant FE-12, aucune facture déjà payée).
+    // BR-FR-08 : dépôt simple, chiffre « 1 » : Iris n'enregistre aucun paiement avant l'émission ; l'acompte constaté sur un
+    // devis relève de FE-12 (avis du 14-12-2026 sur le cadrage, P-8 ; cadrage v3, § 7).
     cadre: categorie ? `${categorie}1` : null,
     notes: notes(source),
     factureAnterieure: avoir && source.factureOrigine ? { numero: source.factureOrigine.numero, date: source.factureOrigine.dateEmission } : null,
