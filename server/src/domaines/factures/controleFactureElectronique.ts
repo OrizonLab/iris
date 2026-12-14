@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
 import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
 
 // Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; cadrage du 14-12-2026, B1 et B2 du contrôle de
@@ -30,6 +31,10 @@ export class ControleFactureElectroniqueRefuse extends Error {
 }
 
 export const REFUS_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre : renseignez-le sur la fiche client avant d’émettre.';
+// Client particulier avec une ligne K (RI-1/K, B2 du contrôle de cohérence du cadrage de FE-2d-3c) : Iris refuse tout
+// numéro de TVA à un particulier (clients/metier.ts, Q4 A) ; le refus renvoie donc au cas de TVA de la ligne (texte : choix
+// par défaut, à confirmer).
+export const REFUS_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier : vérifiez le cas de TVA à 0 % de cette ligne avant d’émettre.';
 export const PREFIXE_REFUS_CONTROLE = 'Contrôle de la facture électronique : émission refusée';
 const TYPE_CLIENT_CONTROLE = 'B2B_FRANCE';
 
@@ -49,7 +54,7 @@ export function messageRefusControle(manques: Manque[], ecarts: Ecart[], avoir =
 
 // Fonction pure du contrôle : le message du refus, ou null. `origine` : le modèle de la facture d'origine d'un avoir.
 export function refusControle(modele: ModeleCanonique, origine: ModeleCanonique | null, controleActive: boolean): string | null {
-  if (ri1Manquant(modele) && !(origine && ri1Manquant(origine))) return REFUS_RI1;
+  if (ri1Manquant(modele) && !(origine && ri1Manquant(origine))) return modele.contexte.typeClient === TYPE_CLIENT_PARTICULIER ? REFUS_INCOHERENCE_PARTICULIER_K : REFUS_RI1;
   if (!controleActive || modele.contexte.typeClient !== TYPE_CLIENT_CONTROLE) return null;
   const propres = <T extends { bt: string }>(liste: T[], deLOrigine: T[]) => {
     const connus = new Set(deLOrigine.map((x) => x.bt));

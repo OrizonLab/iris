@@ -36,6 +36,7 @@ import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, jourIso, mo
 // nomme (B4 du contrôle du cadrage).
 export const SIGNAL_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
 export const SIGNAL_INCOHERENCE_PARTICULIER = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
+export const SIGNAL_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier ; l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
 export const PREFIXE_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
 export const PREFIXE_ECARTS_FE = 'Incohérences pour la facture électronique : ';
 export const SUFFIXE_REFUS = ' (l’émission sera refusée)';
@@ -48,10 +49,13 @@ export function etatSignalFactureElectronique(m: ModeleCanonique, controleActive
   if (!m.contexte.brouillon) return { texte: null, refus: false };
   const { typeClient } = m.contexte;
   const kOuAe = m.lignes.some((l) => l.categorie === 'K' || l.categorie === 'AE');
-  if (typeClient === TYPE_CLIENT_PARTICULIER) return { texte: kOuAe ? SIGNAL_INCOHERENCE_PARTICULIER : null, refus: false };
-  if (typeClient === 'B2B_UE') return ri1Manquant(m) ? { texte: SIGNAL_RI1, refus: true } : { texte: null, refus: false };
-  if (typeClient !== 'B2B_FRANCE') return { texte: null, refus: false };
-  const manques: Array<{ libelle: string; bt: string | null; aCompleter: string; refusEmission: boolean }> = donneesObligatoiresManquantes(m);
+  const ri1 = ri1Manquant(m);
+  // RI-1/K (lot FE-2d-3c, option recommandée de la carte du 14-12-2026, sans réponse de Nelson) : une ligne K d'un
+  // particulier est refusée (B2 du contrôle du cadrage), une ligne AE d'un particulier reste seulement signalée.
+  if (typeClient === TYPE_CLIENT_PARTICULIER) return kOuAe ? (ri1 ? { texte: SIGNAL_INCOHERENCE_PARTICULIER_K, refus: true } : { texte: SIGNAL_INCOHERENCE_PARTICULIER, refus: false }) : { texte: null, refus: false };
+  if (typeClient !== 'B2B_FRANCE') return ri1 ? { texte: SIGNAL_RI1, refus: true } : { texte: null, refus: false };
+  const manques: Array<{ libelle: string; bt: string | null; aCompleter: string; refusEmission: boolean }> = donneesObligatoiresManquantes(m)
+    .map((x) => (ri1 && x.bt === 'BT-48' ? { ...x, refusEmission: true } : x));
   if (!m.vendeur?.siret) manques.push({ libelle: SIRET_SOCIETE, bt: null, aCompleter: A_COMPLETER.SOCIETE, refusEmission: true });
   const ecarts = controleActive ? ecartsDuFormat(m) : [];
   if (!manques.length && !ecarts.length) return { texte: null, refus: false };
