@@ -71,6 +71,7 @@ export function copiesClient(identiteFiscale: IdentiteFiscaleClientLue, site: Si
 // documents/identite.ts), avant controlerEtFigerEcheance : identité, option et paiement viennent d'un même état.
 type FactureAEmettre = {
   type: string; origine: string; interventionId: string | null; contratMaintenanceId: string | null; chantierId: string | null;
+  contratRecurrentId: string | null;
   categorieOperation: string | null; lignes: { nature: string }[];
 };
 export async function copiesEmissionFacture(

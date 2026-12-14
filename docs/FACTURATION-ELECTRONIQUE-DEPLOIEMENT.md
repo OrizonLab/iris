@@ -217,6 +217,7 @@
 - **Où dans Iris.** Hors d'Iris.
 - **Preuve.** Avis écrit du cabinet sur les questions utiles à la société (section 11.2 de la proposition) et validation des montants ([passation](ROADMAP-PASSATION.md#5-préalables-à-la-mise-en-service-et-contrat-dune-pr), section 5) ; décision de Nelson consignée dans l'historique.
 - **Rappel.** Seul Nelson décide de la mise en production. Ni une CI verte, ni la fusion d'un lot, ni une liste cochée ne la décident.
+- **Procédures écrites.** Les procédures de la société de la [section 7](#7-procédures-écrites-de-la-société-nc-3) sont adoptées avant l'avis du cabinet, qui les relit (RF-3).
 - **État.** À faire.
 
 ## 5. Ce que la PR b ajoutera
@@ -233,3 +234,18 @@
 3. PA de réception déjà en place, évaluée la première (section 1).
 4. Contrôle de compatibilité limité aux lectures en production (section 4.7).
 5. Contenu des cas de TVA à 0 % et des codes d'unité rangé au point 1 (section 4.1), sans treizième point ajouté à la liste de Nelson (lot FE-2b-2).
+6. Procédures écrites de la société rangées hors des douze points, en section 7, sans treizième point ajouté à la liste de Nelson (lot QL-1).
+
+## 7. Procédures écrites de la société (NC-3)
+
+Ajoutée le 14-12-2026 par le lot QL-1. Hors des douze points (choix 6). Ces procédures complètent ce qu'Iris contrôle ; la société les adopte et les applique, et le cabinet les relit avec la non-conformité NC-3 et la réserve RF-3 de l'avis de l'`expert-comptable` (section 5 de la [passation](ROADMAP-PASSATION.md#5-préalables-à-la-mise-en-service-et-contrat-dune-pr)). Texte proposé par Claude Code, à adopter par la société (choix par défaut, à confirmer).
+
+### 7.1 Lieu des travaux d'une facture à un particulier
+
+Le lieu des travaux est une mention de la facture d'un particulier quand il diffère de son adresse (BOI-TVA-DECLA-30-20-20-30 § 180 et 200, cités par l'avis de l'`expert-comptable` sur #884). Iris ne le saisit pas sur le brouillon (QF-2, réponse « A » de Nelson du 13-12-2026) : il le copie à l'émission de ce que la société a renseigné, et l'imprime.
+
+1. **Toujours renseigner le lieu à la source** (QF-2 A) : le site de l'intervention et celui du contrat de maintenance à leur création, l'adresse du chantier avant d'émettre. Une intervention ou un contrat de maintenance créés sans site ne se corrigent pas après coup dans Iris : les créer avec leur site.
+2. **Lire les signaux du brouillon** (FE-2d-1, QL-1) : un brouillon d'un particulier sans lieu porte un signal dans la liste des factures et dans l'en-tête de la facture ; avant d'émettre, renseigner le lieu à sa source, ou s'assurer que les travaux ont bien été exécutés à l'adresse du client.
+3. **Facture hors affaire** : le brouillon d'un particulier porte un rappel. Tout travail exécuté ailleurs qu'à l'adresse du client se facture depuis l'intervention, le contrat de maintenance ou le chantier qui porte ce lieu, et non hors affaire.
+4. **Échéance d'un contrat récurrent** : le lieu est le site du contrat de maintenance rattaché au contrat récurrent, quel que soit son type. Les visites comprises dans un contrat de maintenance au forfait ou dans un abonnement avec visites passent par ce contrat de maintenance rattaché, créé avec son site, et rattaché avant la première échéance.
+5. **Abonnement sans contrat de maintenance rattaché** (option « Rappel et site du contrat » de la carte QL-1, choisie par Nelson le 14-12-2026 : « Abonnement : procédure écrite ») : sa facture ne porte aucun lieu des travaux. Tout travail exécuté chez un particulier ailleurs qu'à son adresse se facture depuis l'intervention, le contrat de maintenance ou le chantier qui porte ce lieu, et non sur l'échéance de l'abonnement.

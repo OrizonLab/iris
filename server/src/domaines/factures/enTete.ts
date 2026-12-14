@@ -120,13 +120,22 @@ export function lireCategorie(valeur: unknown): Lecture<CategorieOperation | nul
 // --- Lieu d'exécution (Q11 A ; QC2 A et NC-3 pour un particulier) ---
 // Copié à l'émission, sous les verrous de l'émission (l'intervention, le contrat ou l'affaire sont lus FOR SHARE par
 // refuserOrigineAnnulee ; le site l'est ici) :
-// - site de l'affaire (Intervention.siteId, ContratMaintenance.siteId) différent du site de facturation retenu par
-//   exigerIdentiteClient : copie structurée, pour tout client (Q11 A) ;
+// - site de l'affaire (Intervention.siteId, ContratMaintenance.siteId ; pour une facture d'échéance, site du contrat de
+//   maintenance rattaché au contrat récurrent, lot QL-1) différent du site de facturation retenu par exigerIdentiteClient :
+//   copie structurée, pour tout client (Q11 A) ;
 // - client particulier (copie clientTypeClient) : copie structurée du site de l'affaire même s'il est le site de facturation,
 //   et texte de l'adresse du chantier pour l'origine CHANTIER (lecture retenue de QC2 A, MC-6, à confirmer ; confirmée comme
 //   choix par défaut par l'avis, EC-3) ;
-// - sinon (aucun site, hors affaire, contrat récurrent, chantier d'un client qui n'est pas particulier) : rien. Le lieu ne se
-//   saisit pas sur le brouillon (choix de périmètre ; question QF-2 posée à Nelson le 13-12-2026).
+// - sinon (aucun site, hors affaire, contrat récurrent sans contrat de maintenance rattaché, chantier d'un client qui n'est
+//   pas particulier) : rien. Le lieu ne se saisit pas sur le brouillon (QF-2, réponse « A » de Nelson du 13-12-2026).
+// Facture d'échéance (lot QL-1 ; carte QL-1 du 13-12-2026, option « Rappel et site du contrat » choisie par Nelson le
+// 14-12-2026, dont le texte, rédigé par Claude Code d'après l'avis de l'expert-comptable sur #884, dit « Échéance d'un contrat
+// de maintenance : lieu tiré de son site ») : le site de l'affaire est celui du contrat de maintenance rattaché au contrat
+// récurrent (ContratMaintenance.contratRecurrentId, au plus un), quel que soit le type du contrat récurrent, un abonnement avec
+// visites portant ses visites par le contrat de maintenance rattaché (NK-01 et NK-02 du 28-11-2026), et quel que soit le
+// statut de ce contrat de maintenance ; celui qui est rattaché au moment de l'émission (lecture retenue, choix par défaut, à
+// confirmer). Même règle que l'origine CONTRAT, pour tout client (choix par défaut, à confirmer). Le contrat récurrent est lu
+// FOR SHARE par refuserOrigineAnnulee, ce qui sérialise l'émission avec le rattachement et le détachement (FOR UPDATE).
 export const CHAMPS_LIEU_EXECUTION = [
   'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal', 'lieuExecutionVille', 'lieuExecutionCodePays',
   'lieuExecutionTexte',
@@ -140,8 +149,9 @@ type SiteLieu = { id: string; adresse: string; complementAdresse: string | null;
 
 // Décision du lieu, fonction pure commune à la copie de l'émission (copiesLieuExecution) et au signal du brouillon
 // (signalLieuTravaux) : une seule règle (cadrage FE-2d-1, § 2.4). `siteAffaireId` est le site de l'intervention ou du contrat
-// de maintenance, `adresseChantier` l'adresse du chantier (lue pour un particulier seulement), `siteFacturationId` le site
+// de maintenance (rattaché au contrat récurrent pour une facture d'échéance), `adresseChantier` l'adresse du chantier (lue pour un particulier seulement), `siteFacturationId` le site
 // de facturation retenu par exigerIdentiteClient (inconnu sur un brouillon : sans effet pour un particulier).
+const ORIGINES_SITE_AFFAIRE = ['INTERVENTION', 'CONTRAT', 'CONTRAT_RECURRENT'];
 type SourceLieu = { origine: string; particulier: boolean; siteAffaireId: string | null; adresseChantier: string | null; siteFacturationId: string | null };
 export type DecisionLieu = { type: 'SITE'; siteId: string } | { type: 'TEXTE'; texte: string } | { type: 'AUCUN' };
 export function decisionLieu(source: SourceLieu): DecisionLieu {
@@ -149,7 +159,7 @@ export function decisionLieu(source: SourceLieu): DecisionLieu {
     const texte = source.particulier ? source.adresseChantier?.trim() || null : null;
     return texte ? { type: 'TEXTE', texte } : { type: 'AUCUN' };
   }
-  if (source.origine !== 'INTERVENTION' && source.origine !== 'CONTRAT') return { type: 'AUCUN' };
+  if (!ORIGINES_SITE_AFFAIRE.includes(source.origine)) return { type: 'AUCUN' };
   const siteId = source.siteAffaireId;
   if (!siteId || (siteId === source.siteFacturationId && !source.particulier)) return { type: 'AUCUN' };
   return { type: 'SITE', siteId };
@@ -157,7 +167,7 @@ export function decisionLieu(source: SourceLieu): DecisionLieu {
 
 export async function copiesLieuExecution(
   tx: Tx,
-  facture: { origine: string; interventionId: string | null; contratMaintenanceId: string | null; chantierId: string | null },
+  facture: { origine: string; interventionId: string | null; contratMaintenanceId: string | null; chantierId: string | null; contratRecurrentId: string | null },
   identiteClient: { siteFacturation: { id: string }; identiteFiscale: { typeClient: string | null } },
 ): Promise<CopiesLieuExecution> {
   const particulier = identiteClient.identiteFiscale.typeClient === TYPE_CLIENT_PARTICULIER;
@@ -167,6 +177,8 @@ export async function copiesLieuExecution(
     siteAffaireId = (await tx.intervention.findUnique({ where: { id: facture.interventionId }, select: { siteId: true } }))?.siteId ?? null;
   } else if (facture.origine === 'CONTRAT' && facture.contratMaintenanceId) {
     siteAffaireId = (await tx.contratMaintenance.findUnique({ where: { id: facture.contratMaintenanceId }, select: { siteId: true } }))?.siteId ?? null;
+  } else if (facture.origine === 'CONTRAT_RECURRENT' && facture.contratRecurrentId) {
+    siteAffaireId = (await tx.contratMaintenance.findUnique({ where: { contratRecurrentId: facture.contratRecurrentId }, select: { siteId: true } }))?.siteId ?? null;
   } else if (facture.origine === 'CHANTIER' && facture.chantierId && particulier) {
     adresseChantier = (await tx.chantier.findUnique({ where: { id: facture.chantierId }, select: { adresse: true } }))?.adresse ?? null;
   }
@@ -188,27 +200,47 @@ export async function copiesLieuExecution(
 
 // --- Signal du lieu des travaux (FE-2d-1 ; QF-2, réponse « A » de Nelson du 13-12-2026 à l'option « la société renseigne
 // toujours le site ou l'adresse, puis FE-2d le signale » ; aucun champ « Lieu des travaux » sur le brouillon) ---
-// Non bloquant. Brouillon d'un client particulier (type de la fiche, que l'émission copiera), d'une origine dont le PDF
-// imprime le lieu (ORIGINES_LIEU_IMPRIME), dont l'émission ne copierait aucun lieu (decisionLieu). Hors affaire et facture
-// d'échéance : aucun signal, Iris n'ayant rien à faire renseigner (question posée avec l'avis de l'expert-comptable, choix par
-// défaut, à confirmer). Aucune route ne change le site d'une intervention ou d'un contrat de maintenance existants : leur
-// texte constate le manque ; celui du chantier dit le remède (PATCH /api/chantiers/:id). Textes : choix par défaut, à
-// confirmer (cadrage FE-2d-1, § 2.4).
-export const SIGNAL_LIEU_TRAVAUX: Record<'INTERVENTION' | 'CONTRAT' | 'CHANTIER', string> = {
-  INTERVENTION: 'Lieu des travaux absent : l’intervention n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
-  CONTRAT: 'Lieu des travaux absent : le contrat de maintenance n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
+// Non bloquant. Brouillon d'un client particulier (type de la fiche, que l'émission copiera) :
+// - origine intervention, contrat de maintenance, chantier ou échéance d'un contrat récurrent (ORIGINES_LIEU_IMPRIME) dont
+//   l'émission ne copierait aucun lieu (decisionLieu) : texte selon la cause. Échéance (lot QL-1, option « Rappel et site du
+//   contrat » de la carte QL-1, choisie par Nelson le 14-12-2026) : contrat récurrent de type MAINTENANCE sans contrat de
+//   maintenance rattaché, ou contrat de maintenance rattaché (tout type) sans site ; un abonnement sans contrat de maintenance
+//   rattaché n'a ni lieu ni signal (même option : « Abonnement : procédure écrite ») ;
+// - origine hors affaire (même option : « Hors affaire : rappel non bloquant sur le brouillon ») : rappel, toujours, Iris ne
+//   connaissant aucun lieu pour cette origine (le lieu n'est dû que s'il diffère de l'adresse du client).
+// Aucune route ne change le site d'une intervention ou d'un contrat de maintenance existants : leur texte constate le manque ;
+// celui du chantier dit le remède (PATCH /api/chantiers/:id), celui d'un contrat récurrent sans contrat de maintenance aussi
+// (POST /api/contrats-recurrents/:id/rattachement). Textes : rappel repris de l'avis de l'expert-comptable sur #884 (option B
+// de QL-1), apostrophes typographiques ; textes de l'intervention et du contrat de maintenance repris de l'avis sur #884
+// (N-28) ; ceux de l'échéance sur ce modèle ; choix par défaut, à confirmer.
+const SUITE_SANS_LIEU = 'la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
+export const SIGNAL_LIEU_TRAVAUX = {
+  INTERVENTION: `Lieu des travaux absent : l’intervention n’a pas de site ; ${SUITE_SANS_LIEU}`,
+  CONTRAT: `Lieu des travaux absent : le contrat de maintenance n’a pas de site ; ${SUITE_SANS_LIEU}`,
   CHANTIER: 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.',
-};
+  ECHEANCE_SANS_CONTRAT_MAINTENANCE: `Lieu des travaux absent : aucun contrat de maintenance n’est rattaché au contrat récurrent (rattachez celui des visites) ; ${SUITE_SANS_LIEU}`,
+  ECHEANCE_SANS_SITE: `Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; ${SUITE_SANS_LIEU}`,
+  HORS_AFFAIRE: 'Si cette facture porte des travaux exécutés ailleurs qu’à l’adresse du client, facturez-les depuis l’intervention, le contrat de maintenance ou le chantier qui porte ce lieu.',
+} as const;
+const TYPE_CONTRAT_RECURRENT_MAINTENANCE = 'MAINTENANCE';
 export type BrouillonLieu = {
   statut: string; origine: string; client?: { typeClient: string | null } | null;
   intervention?: { siteId: string | null } | null; contratMaintenance?: { siteId: string | null } | null; chantier?: { adresse: string | null } | null;
+  contratRecurrent?: { type: string; contratMaintenance: { siteId: string | null } | null } | null;
 };
 export function signalLieuTravaux(piece: BrouillonLieu): string | null {
   if (piece.statut !== 'BROUILLON' || piece.client?.typeClient !== TYPE_CLIENT_PARTICULIER) return null;
-  if (piece.origine !== 'INTERVENTION' && piece.origine !== 'CONTRAT' && piece.origine !== 'CHANTIER') return null;
+  if (piece.origine === 'HORS_AFFAIRE') return SIGNAL_LIEU_TRAVAUX.HORS_AFFAIRE;
+  if (!ORIGINES_LIEU_IMPRIME.includes(piece.origine)) return null;
+  if (piece.origine === 'CONTRAT_RECURRENT') {
+    const maintenance = piece.contratRecurrent?.contratMaintenance ?? null;
+    if (!maintenance) return piece.contratRecurrent?.type === TYPE_CONTRAT_RECURRENT_MAINTENANCE ? SIGNAL_LIEU_TRAVAUX.ECHEANCE_SANS_CONTRAT_MAINTENANCE : null;
+    const decision = decisionLieu({ origine: piece.origine, particulier: true, siteAffaireId: maintenance.siteId, adresseChantier: null, siteFacturationId: null });
+    return decision.type === 'AUCUN' ? SIGNAL_LIEU_TRAVAUX.ECHEANCE_SANS_SITE : null;
+  }
   const siteAffaireId = piece.origine === 'INTERVENTION' ? piece.intervention?.siteId ?? null : piece.origine === 'CONTRAT' ? piece.contratMaintenance?.siteId ?? null : null;
   const decision = decisionLieu({ origine: piece.origine, particulier: true, siteAffaireId, adresseChantier: piece.chantier?.adresse ?? null, siteFacturationId: null });
-  return decision.type === 'AUCUN' ? SIGNAL_LIEU_TRAVAUX[piece.origine] : null;
+  return decision.type === 'AUCUN' ? SIGNAL_LIEU_TRAVAUX[piece.origine as 'INTERVENTION' | 'CONTRAT' | 'CHANTIER'] : null;
 }
 // --- Signal du type de client et du pays (lot FE-2d-2 ; réponse « je valide tous les A » de Nelson du 13-12-2026 à FE-2a-2,
 // option A de Q1 : le pays de l'acheteur est celui du site de facturation, « avec un signal de cohérence entre le type de
@@ -234,6 +266,7 @@ export const SELECTION_SIGNAUX = {
   id: true, statut: true, origine: true,
   client: { select: { typeClient: true, sites: { orderBy: SITE_FACTURATION_ORDRE, take: 1, select: { codePays: true } } } },
   intervention: { select: { siteId: true } }, contratMaintenance: { select: { siteId: true } }, chantier: { select: { adresse: true } },
+  contratRecurrent: { select: { type: true, contratMaintenance: { select: { siteId: true } } } },
 } as const;
 // Ajoute `signalLieuTravaux` (FE-2d-1) et `signalTypePays` (FE-2d-2), texte ou null, à chaque pièce de la liste, en une
 // lecture pour tous ses brouillons.
@@ -248,11 +281,12 @@ export async function avecSignaux<F extends { id: string; statut: string }>(tx: 
 }
 
 // Ligne imprimée (QC2 A, NC-3 ; libellé MC-7, choix d'affichage, à confirmer, confirmé comme choix par défaut par l'avis) :
-// pour une pièce d'un particulier (copie clientTypeClient) dont l'origine est une intervention, un contrat de maintenance ou
-// un chantier, « Lieu des travaux : » suivi de l'adresse copiée sur une ligne (adresse, complément, code postal et ville,
+// pour une pièce d'un particulier (copie clientTypeClient) dont l'origine est une intervention, un contrat de maintenance, un
+// chantier ou, depuis le lot QL-1, l'échéance d'un contrat récurrent (lieu copié du contrat de maintenance rattaché),
+// « Lieu des travaux : » suivi de l'adresse copiée sur une ligne (adresse, complément, code postal et ville,
 // pays sauf la France, comme l'adresse du client) ou du texte du chantier. Rien pour un autre client (Q12 A), ni sans lieu
 // copié (signalé sur le brouillon depuis FE-2d-1 : signalLieuTravaux, plus haut). Un avoir recopie l'origine, le type du client et le lieu : il imprime la même ligne.
-const ORIGINES_LIEU_IMPRIME = ['INTERVENTION', 'CONTRAT', 'CHANTIER'];
+const ORIGINES_LIEU_IMPRIME = ['INTERVENTION', 'CONTRAT', 'CHANTIER', 'CONTRAT_RECURRENT'];
 const CODE_PAYS_FRANCE = 'FR';
 type PieceLieu = Partial<CopiesLieuExecution> & { origine?: string | null; clientTypeClient?: string | null };
 export function lieuDesTravauxImprime(piece: PieceLieu): string[] {

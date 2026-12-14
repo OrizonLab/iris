@@ -61,7 +61,7 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                   {facture.origine === 'CONTRAT_RECURRENT' && facture.periodeDebut && facture.periodeFin && <span className="block text-xs text-gray-600">{periodeCouverteLisible(facture.periodeDebut, facture.periodeFin)}</span>}
                   {/* Catégorie que l'émission retiendra, visible avant « Émettre » (RF-1a de l'avis sur #876 ; MC-29, choix par défaut, à confirmer). */}
                   {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && <span className="block text-xs text-gray-600">{ligneCategorieListe(naturesDesLignes(facture.lignes), facture.categorieOperation)}</span>}
-                  {/* Lieu des travaux absent d'un brouillon d'un particulier, texte du serveur (FE-2d-1, QF-2 A ; non bloquant). */}
+                  {/* Lieu des travaux d'un brouillon d'un particulier : absent (FE-2d-1, QF-2 A) ou rappel hors affaire (lot QL-1) ; texte du serveur, non bloquant. */}
                   {facture.statut === 'BROUILLON' && facture.signalLieuTravaux && <span className="block text-xs text-amber-800">{facture.signalLieuTravaux}</span>}
                   {facture.statut === 'BROUILLON' && facture.signalTypePays && <span className="block text-xs text-amber-800">{facture.signalTypePays}</span>}</td>
                 <td className="p-3">{fmtEuroCentime(facture.totalTtc)}</td>
