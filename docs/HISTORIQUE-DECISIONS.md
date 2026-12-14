@@ -16009,6 +16009,8 @@ FE-2d-1 (#884) **implémenté** ; non validé comptablement (avis « favorable s
 
 ### Question posée à Nelson le 14-12-2026, sans réponse (QL-2)
 
+*Répondue le 14-12-2026 à 13:03:02 UTC : [réponses de Nelson du 14-12-2026](#réponses-de-nelson-du-14-12-2026-sur-ql-2-br-co-17-et-ri-1).*
+
 - **Carte QL-2** (texte de Claude Code, 14-12-2026 ; aucune réponse présumée) : « Comment facturer des travaux d'un particulier quand l'intervention n'a pas de site ? » Options :
   - « Lot pour renseigner le site après » (option recommandée par Claude Code) : un lot ajoute une modification du site d'une intervention ou d'un contrat de maintenance, journalisée, avant la mise en service ;
   - « Procédure seule » : la société recrée l'intervention ou le contrat avec son site ; impossible pour une intervention terminée ou un contrat récurrent clos.
@@ -16037,3 +16039,78 @@ RI-1 et RI-2 : non conformes pour la mise en service (nouvelles). F-3a : conditi
 ### Statuts
 
 #888 et #890 **implémentés** ; non validés comptablement (avis « favorable sous réserves », réserves ci-dessus) ; non validés pour mise en service. Aucun lot n'est validé pour mise en service par ces lots.
+
+## Lots du 14-12-2026 (soir) : #894 et #896
+
+*Rédigé le 14-12-2026, `main` à `af30c86` (fusion de #896), après la passation du matin #892 (`81f5143`).* Deux lots de code fusionnés, tous deux **implémentés**, **non validés comptablement** (avis de l'`expert-comptable` « favorable sous réserves » pour chacun), **non validés pour mise en service**. Aucun montant calculé ne change. Le découpage de FE-2d-3 en 3a, 3b et 3c est un choix de Claude Code, à confirmer. Les choix de mise en œuvre sont des **choix par défaut, à confirmer** ; leur texte complet est dans le corps de chaque PR.
+
+### Lots fusionnés
+
+- **[#894](https://github.com/OrizonLab/iris/pull/894)** (FE-2d-3a, modèle canonique EN16931 et signal des données manquantes ; fusion `0c1f192` ; suivi [#895](https://github.com/OrizonLab/iris/issues/895)) :
+  - `server/src/domaines/factures/modeleCanonique.ts` : type qui reprend les groupes et données de l'EN16931 (BG, BT), produit par une fonction pure depuis la facture figée ; aucun montant calculé (totaux et ventilation figée copiés ; ligne d'échéance remisée : BT-148 = base HT, BT-147 = remise, BT-146 = prix net) ; `donneesObligatoiresManquantes` ; adaptateur d'une pièce émise (`lireModeleCanonique`, aucun consommateur avant FE-3) ;
+  - signal non bloquant sur le brouillon, clé `signalFactureElectronique` de `GET /api/factures` : client « B2B France » (toutes les données), « B2B UE » (mention RI-1 seule), particulier avec une ligne `K` ou `AE` (incohérence) ; « Entité publique » et « Association » exclues ; aucun signal sur une pièce émise ; aucune émission refusée par ce lot ;
+  - extractions sans changement de comportement (`identiteNormalisee`, `copiesLigne`) ; fiches FE-2 et FE-3, `PARAMETRAGE-INVENTAIRE.md` à jour. Ni migration, ni variable d'environnement, ni dépendance.
+  - Audits : `auditeur-droits-securite` (fusionnable, T1 versé) ; `auditeur-montants` (C1 : test manquant qui touche un montant, BT-146 à BT-148 de l'échéance remisée ; C2 : parcours E2E rendu faux par le signal ; corrigés par `aab71bd`, vérification fusionnable) ; `controleur-coherence` avant la fusion : cohérent. Remarques non bloquantes : #895.
+  - Avis de l'`expert-comptable` du 14-12-2026 ([commentaire 7701923352](https://github.com/OrizonLab/iris/pull/894#issuecomment-7701923352) et [7702516004](https://github.com/OrizonLab/iris/pull/894#issuecomment-7702516004)) : **favorable sous réserves**. R-A à R-D du cadrage levées par le code ; aucun point non conforme, aucun montant faux ; textes du signal conformes. Restent **V-1 à V-6**, « à vérifier » :
+    - V-1 : le 4° du I de l'art. 242 nonies A de l'annexe II du CGI exige-t-il le numéro de TVA du client pour une autoliquidation en France ? (relecture humaine, Légifrance fermé à l'agent) ;
+    - V-2 : acompte constaté sur un devis et paiement reçu avant l'émission, cadres 2 et 4 de BT-23 (à Nelson ; relève de FE-12) ;
+    - V-3 : BT-8 sur une facture `B` (à confirmer avec la plateforme agréée, à FE-3) ;
+    - V-4 : mentions de droit commercial (forme, capital, RCS ; BT-33 ou note `ABL`) ;
+    - **V-5 : la société facture-t-elle des entités publiques ? (à Nelson)** ; avec la recommandation (b) de l'avis pour l'association (même sujet que P-9 de l'avis sur #888) ;
+    - V-6 : avoir d'une ligne d'échéance remisée sans BT-147 ni BT-148.
+- **[#896](https://github.com/OrizonLab/iris/pull/896)** (FE-2d-3b, contrôle de la facture électronique avant le numéro et refus de RI-1 ; fusion `af30c86` ; suivi [#897](https://github.com/OrizonLab/iris/issues/897) ; [#895](https://github.com/OrizonLab/iris/issues/895) traité en partie, commentaire d'état posé) :
+  - réglage `CompanySettings.controleFactureElectronique`, **désactivé par défaut** (migration `20261214160000_controle_facture_electronique`), écrit par le super administrateur seul (400 si non booléen), journalisé au journal d'administration ; case sur l'écran Société ;
+  - **réglage activé**, pour une pièce dont le type de client copié est « B2B France » : refus 409 avant le numéro (aucun numéro consommé, aucune copie) d'une donnée obligatoire manquante, d'un écart **BR-CO-17** (|BT-117 − arrondi(BT-116 × taux)| supérieur à 0,01 €, taux par taux), de **BR-O-11** et de **BR-O-12** ;
+  - **RI-1, toujours actif** (réglage désactivé compris) : refus d'une facture « B2B UE » à ligne `K` ou `AE` sans numéro de TVA du client ;
+  - avoirs (total et partiel) : même contrôle sur l'avoir figé, type de client de l'origine ; refus pour un manque ou un écart propre seulement, comparé par BT ; RI-1 toléré si l'origine le portait ; point lié de FE-2 Q1 A (l'avoir d'une facture émise avant l'activation reste émettable) ;
+  - place : dans la transaction de l'émission, après les refus existants et la prise du numéro, juste avant la validation ; le refus annule tout ;
+  - dédoublonnages de #895 ; `MODELE-DROITS-COMPTES.md` et fiches FE-2 et FE-4 à jour. Une migration (colonne booléenne, défaut faux) ; ni variable d'environnement, ni dépendance.
+  - Audits sur `4ebd6de` : `auditeur-montants` et `auditeur-droits-securite`, non fusionnables (chacun C1 : liste des colonnes de `prefixes-numerotation.test.mjs` ; C2 : statut de RI-1 encore « en attendant sa réponse » ; C3 : citations ou matrice mal nommées), corrigés par `0c64e3d` ; vérifications de Sonnet sur `0c64e3d` : fusionnable. `controleur-coherence` avant la fusion : C1 (refus d'un avoir partiel sans code d'unité : « unités des lignes du brouillon », or un avoir n'a pas de brouillon), corrigé par `c56fc47`. Remarques non bloquantes : #897 ([notes du contrôle](https://github.com/OrizonLab/iris/issues/897)).
+  - Notes N1 et N2 du contrôle avant fusion, **reprises par FE-2d-3c** : N1, le signal du brouillon ne suit pas le réglage (réglage activé, tout manque d'un brouillon « B2B France » est refusé, mais seuls les refus existants portent « (l'émission sera refusée) » ; le signal RI-1 ne dit pas que l'émission sera refusée) ; N2, « Unité (facultative) » sur le formulaire de l'avoir partiel alors que l'unité est exigée réglage activé pour un client « B2B France ».
+  - Avis de l'`expert-comptable` du 14-12-2026 ([commentaire 7706543157](https://github.com/OrizonLab/iris/pull/896#issuecomment-7706543157)) : **favorable sous réserves**. Aucun montant faux ; BR-CO-17 à 0,01 € conforme (plus strict que la norme) ; BR-O-11 et BR-O-12 conformes ; point lié de l'avoir acceptable et nécessaire ; borne « B2B France » : choix licite de l'entreprise.
+    - **RI-1** : la part « avant le numéro » est **levée** pour le client « B2B UE ». Restent (a) l'impression au PDF (lot PDF) et (b) **RI-1/K**, nouveau : une ligne `K` sans numéro de TVA du client s'émet pour un client d'un autre type (BOI-TVA-DECLA-30-20-20-30 § 50, lu) ; **non conforme pour la mise en service** si la société fait de telles livraisons ; carte posée à Nelson, sans réponse.
+    - V-1 à V-6 inchangés ; V-5 appuyé par la FAQ DGFiP Q 11.1 (obligations vers une entité publique identiques à celles des échanges entre entreprises depuis le 01-09-2026).
+    - Points à vérifier nouveaux : **AV-R** (avoir émis après la date d'obligation sur une facture émise avant : électronique ? accepté par la plateforme ? FE-3 et FE-5) ; **AV-O** (lié à AV-4, débours : réglage activé, une facture mêlant lignes hors champ et lignes taxées est refusée, à scinder).
+    - N-5 à N-8 : #897 (N-6 : le circuit de FE-3 et FE-8 devra se décider par l'opération, non par le seul type de client ; N-7 : tout lot de montants futur garde une TVA par taux égale à l'arrondi de base × taux).
+
+### Lots suivants (ordre proposé par Claude Code, à confirmer)
+
+FE-2d-3c (signal de « Prêt à facturer » et variante stricte de M-10, N1 et N2 du contrôle avant fusion de #896, RI-1/K si Nelson répond « Oui »), puis le lot « site renseigné après » (QL-2), puis le lot « PDF des factures et des avoirs » (RI-1 et RI-2 imprimés, #818).
+
+### Textes retirés de la passation (copiés, abrégés par […])
+
+- Point de reprise du matin : « **État** : `main` à `8c58ac4` (14-12-2026, fusion de #890, CI verte), après `69a58a6` (#888). Derniers lots de code applicatif, **implémentés**, non validés comptablement (avis de l'`expert-comptable` « favorable sous réserves »), non validés pour mise en service : #888 (FE-2d-2, identité) et #890 (QL-1, lieu des travaux d'un particulier hors affaire et en échéance). Détail : [historique](HISTORIQUE-DECISIONS.md#lots-du-14-12-2026--888-et-890). Avant eux : #884, #876, #878 et #880. »
+- « **Lots suivants** : **FE-2d-3** (modèle canonique EN16931, contrôle des données obligatoires avec le réglage de FE-2 Q1 A, reports de FE-2b-1 ; refus avant le numéro de RI-1 ; la TVA recalculée, BR-CO-17, est présentée à Nelson avant le code), puis le lot « PDF des factures et des avoirs » (RI-1 impression, RI-2, #818), puis la suite de la section 2. » (FE-2d-3 est fait en 3a et 3b.)
+- Section 3 : « **QL-2 (14-12-2026, carte)** : […] Sans réponse. » (répondue le 14-12-2026 à 13:03:02 UTC, section suivante).
+
+## Réponses de Nelson du 14-12-2026 sur QL-2, BR-CO-17 et RI-1
+
+Cartes de décision du 14-12-2026. Les textes (question, options, conséquence, raison) sont de Claude Code ; seul le choix, par un appui sur la carte, est de Nelson. Heures UTC.
+
+1. **Carte QL-2**, posée à 11:09:21 UTC. Question : « Comment facturer des travaux d'un particulier quand l'intervention n'a pas de site ? »
+   - Option « Lot pour renseigner le site après » (recommandée) : « Un lot ajoute une modification du site d'une intervention ou d'un contrat de maintenance, journalisée, avant la mise en service. »
+   - Option « Procédure seule » : « La société recrée l'intervention ou le contrat avec son site. Impossible pour une intervention terminée ou un contrat récurrent clos. »
+   - Raison donnée : « La voie existante ne couvre pas l'intervention terminée, cas ordinaire au moment de facturer. L'avis comptable recommande le lot si la société travaille souvent hors du domicile. »
+   - **Réponse de Nelson : 14-12-2026 à 13:03:02 UTC, « Lot pour renseigner le site après ».** Elle tranche aussi N-28 (route pour renseigner le site après coup). Suite : lot « site renseigné après », **prévu**, après FE-2d-3c (ordre proposé par Claude Code, à confirmer).
+2. **Carte BR-CO-17**, posée à 11:18:47 UTC. Question : « Comparer la TVA recalculée avant le numéro, avec une tolérance d'un centime ? »
+   - Option « Comparer, tolérance 0,01 € » (recommandée) : « Une fois le contrôle de la facture électronique activé, une TVA par taux qui s'écarte de plus de 0,01 € de base × taux est refusée avant le numéro (tolérance de la norme). »
+   - Option « Ne pas comparer » : « Iris garde son calcul sans le revérifier ; seule la plateforme agréée contrôlera la TVA à la transmission. »
+   - Raison donnée : « Iris calcule déjà la TVA par taux : la comparaison ne refuserait qu'une vraie incohérence, et l'écart d'un avoir partiel (1 centime au plus) reste admis par la norme. »
+   - **Réponse de Nelson : 14-12-2026 à 13:03:17 UTC, « Comparer, tolérance 0,01 € ».** Mise en œuvre : #896.
+   - **Lectures de Claude Code, à confirmer** : (a) « au plus 0,01 € » : un écart de 0,01 € est admis, au-delà refusé ; (b) la remarque « tolérance de la norme » de la carte était inexacte : la norme EN 16931 admet un écart strictement inférieur à une unité de devise, la règle retenue est plus stricte (dit dans le corps de #896, non reporté à Nelson par une autre carte) ; (c) elle remplace, pour la TVA par taux, la lecture « TVA recalculée non comparée jusqu'à FE-2d » (Q8 A revue) ; (d) le TTC de ligne reste non comparé.
+3. **Carte RI-1**, posée à 14:34:28 UTC. Question : « Refuser une facture B2B UE (ligne K ou AE) sans numéro de TVA du client ? »
+   - Option « Refus toujours actif » (recommandée) : « L'émission est refusée avant le numéro, sans réglage, comme une ligne à 0 % sans cas : la mention est due même hors facture électronique. »
+   - Option « Refus avec le contrôle activé » : « Le refus n'agit qu'une fois le contrôle de la facture électronique activé par la société ; d'ici là, seul le signal du brouillon avertit. »
+   - Raison donnée : « Le numéro de TVA du client est une mention obligatoire de tout échange intracommunautaire (réserve RI-1 de l'avis sur #888), facture électronique ou non. »
+   - **Réponse de Nelson : 14-12-2026 à 15:00:36 UTC, « Refus toujours actif ».** Appliquée par #896.
+
+### Question posée à Nelson le 14-12-2026, sans réponse (RI-1/K)
+
+**Carte RI-1/K**, posée à 16:27:34 UTC, **sans réponse** (aucune réponse présumée). Question : « Refuser toute livraison intracommunautaire (ligne K) sans numéro de TVA du client, quel que soit son type ? »
+- Option « Oui, toute ligne K » (recommandée) : « Une facture avec une ligne K sans numéro de TVA du client est refusée avant le numéro, sans réglage, quel que soit le type de client (lot suivant, FE-2d-3c). »
+- Option « Non, B2B UE seulement » : « Le refus reste limité au client B2B UE ; la société devra attester qu'elle ne fait pas de telles livraisons pour d'autres types de clients. »
+- Raison donnée : « L'avis comptable cite le BOFiP (numéro de TVA de l'acquéreur exigé pour toute livraison intracommunautaire) ; une seule condition change. »
+
+### Statuts
+
+#894 et #896 **implémentés** ; non validés comptablement (avis « favorable sous réserves », réserves ci-dessus) ; non validés pour mise en service. FE-2d-3c, le lot « site renseigné après » et le lot « PDF des factures et des avoirs » sont **prévus**.
