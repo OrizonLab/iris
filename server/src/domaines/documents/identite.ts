@@ -16,7 +16,7 @@ export const CHAMPS_IDENTITE_OBLIGATOIRES = [
 
 export const COULEUR_DOCUMENT_PAR_DEFAUT = '#1e3a8a';
 
-type SocieteLue = {
+export type SocieteLue = {
   raisonSociale: string | null; nomCommercial: string | null; siret: string | null; tvaIntra: string | null;
   adresse: string | null; codePostal: string | null; ville: string | null; codePays: string;
   telephone: string | null; email: string | null; siteWeb: string | null; piedFacture: string | null;
@@ -51,15 +51,25 @@ export class IdentiteEmetteurIncompleteError extends Error {
 export function copieIdentite(societe: SocieteLue | null, avant?: string) {
   const manquants = champsIdentiteManquants(societe);
   if (!societe || manquants.length) throw new IdentiteEmetteurIncompleteError(manquants.length ? manquants : CHAMPS_IDENTITE_OBLIGATOIRES.map(([, libelle]) => libelle), avant);
+  const copie = identiteNormalisee(societe);
+  // Les champs exigés, contrôlés plus haut, sont renseignés ; les réaffecter garde l'ordre des clés (empreinte).
+  return { ...copie, raisonSociale: copie.raisonSociale!, siret: copie.siret!, adresse: copie.adresse!, codePostal: copie.codePostal!, ville: copie.ville! };
+}
+
+// Normalisation de l'identité de la société, sans refus (lot FE-2d-3a, extraction sans changement de comportement) : la
+// copie figée (copieIdentite, qui refuse d'abord une identité incomplète) et la préfiguration d'un brouillon pour le modèle
+// canonique (factures/signalFactureElectronique.ts), qui n'écrit rien et ne refuse rien. L'ordre des clés est celui de
+// l'empreinte (empreinteIdentite) : ne pas le changer.
+export function identiteNormalisee(societe: SocieteLue) {
   const couleur = (societe.couleurPrimaire || '').toLowerCase();
   return {
-    raisonSociale: texte(societe.raisonSociale)!,
+    raisonSociale: texte(societe.raisonSociale),
     nomCommercial: texte(societe.nomCommercial),
-    siret: texte(societe.siret)!,
+    siret: texte(societe.siret),
     tvaIntra: texte(societe.tvaIntra),
-    adresse: texte(societe.adresse)!,
-    codePostal: texte(societe.codePostal)!,
-    ville: texte(societe.ville)!,
+    adresse: texte(societe.adresse),
+    codePostal: texte(societe.codePostal),
+    ville: texte(societe.ville),
     pays: libellePays(societe.codePays) ?? null,
     telephone: texte(societe.telephone),
     email: texte(societe.email),

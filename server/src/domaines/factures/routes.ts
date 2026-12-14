@@ -37,6 +37,7 @@ import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIde
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
 import { DatePrestationManquanteError, avecSignaux, datesPreremplies, exigerDatePrestation } from './enTete';
+import { avecSignalFactureElectronique } from './signalFactureElectronique';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
 import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
@@ -87,7 +88,8 @@ export function enregistrerRoutesFactures(app: Express): void {
   });
 
   // Liste : toutes les pièces pour l'administration, celles de son poste pour l'assistante technique (AT-3,
-  // factures/droits.ts) ; le total paginé compte les mêmes. Chaque pièce porte `signalLieuTravaux` (FE-2d-1) et `signalTypePays` (FE-2d-2), ./enTete.ts.
+  // factures/droits.ts) ; le total paginé compte les mêmes. Chaque pièce porte `signalLieuTravaux` (FE-2d-1) et `signalTypePays` (FE-2d-2), ./enTete.ts,
+  // et `signalFactureElectronique` (FE-2d-3a), ./signalFactureElectronique.ts.
   app.get('/api/factures', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     const pageQuery = req.query.page, tailleQuery = req.query.pageSize;
     const entierStrict = (valeur: unknown): number | null => {
@@ -103,14 +105,14 @@ export function enregistrerRoutesFactures(app: Express): void {
       const where = facturesVisibles(req.user?.role);
       if (!pagine) {
         // Liste complète : délai explicite, une base réelle dépasse vite les 5 s par défaut de Prisma.
-        const factures = await transactionVerifiee(async tx => avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy }))), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
+        const factures = await transactionVerifiee(async tx => avecSignalFactureElectronique(tx, await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy })))), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
         return res.json(decimalToNumber(factures));
       }
       const skip = (page! - 1) * pageSize!;
       // Une seule photo de la base : le total, la page et les soldes de ses factures.
       const { total, items } = await transactionVerifiee(async tx => {
         const total = await tx.facture.count({ where });
-        const items = skip >= total ? [] : await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! })));
+        const items = skip >= total ? [] : await avecSignalFactureElectronique(tx, await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! }))));
         return { total, items };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       return res.json({ items: decimalToNumber(items), page, pageSize, total });

@@ -57,6 +57,9 @@ export type Facture = {
   signalLieuTravaux?: string | null;
   // Signal du type de client et du pays du site de facturation d'un brouillon (lot FE-2d-2 ; même route, même module).
   signalTypePays?: string | null;
+  // Signal des données obligatoires de la facture électronique manquantes, ou de la mention du numéro de TVA du client (lot
+  // FE-2d-3a ; même route, server/src/domaines/factures/signalFactureElectronique.ts).
+  signalFactureElectronique?: string | null;
   client: Client;
   // Lignes enregistrées, avec leur unité, leur cas et, une fois la pièce émise, leurs copies (lot FE-2b-2).
   lignes: LigneTva[];
