@@ -237,6 +237,25 @@ async function lignesDuClient(page: Page, raisonSociale: string) {
   }
 }
 const celluleOrigine = (ligne: Locator) => ligne.locator('td').nth(3);
+// Lot FE-2d-3a (cadrage FE-2d-3a v3 du 14-12-2026, section 3, point 4 ; FE-2 Q1 A de Nelson du 06-12-2026, « Les manques sont
+// signalés sur le brouillon ») : le brouillon d'un client « B2B France » porte, en dernier texte sous l'origine, le signal des
+// données de la facture électronique manquantes (server/src/domaines/factures/signalFactureElectronique.ts). Son texte exact,
+// qui dépend de l'identité de la société (état partagé de la base conservée), est éprouvé par signal-facture-electronique.spec.ts ;
+// ici, les textes sous l'origine sont comparés sans lui, et sa présence est affirmée à part, avec la cause propre au client de
+// parcours (fixtures.ts : « B2B France » créé sans adresse électronique de facturation, BT-49).
+const DEBUT_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
+const SIGNAL_FE_SANS_ADRESSE_CLIENT = /^Données manquantes pour la facture électronique : .*adresse électronique de facturation du client \(BT-49\)/;
+const sousOrigineSansSignalFe = (ligne: Locator) => celluleOrigine(ligne).locator('span').filter({ hasNotText: DEBUT_SIGNAL_FE });
+async function signalFeSousOrigine(ligne: Locator) {
+  await expect(celluleOrigine(ligne).locator('span').filter({ hasText: DEBUT_SIGNAL_FE })).toHaveCount(1);
+  await expect(celluleOrigine(ligne).locator('span').last()).toHaveText(SIGNAL_FE_SANS_ADRESSE_CLIENT);
+}
+// Texte de la cellule « Origine » sans le signal FE-2d-3a (retiré d'une copie de la cellule), espaces réduits.
+const origineSansSignalFe = (ligne: Locator) => celluleOrigine(ligne).evaluate((cellule, debut) => {
+  const copie = cellule.cloneNode(true) as Element;
+  copie.querySelectorAll('span').forEach((span) => { if ((span.textContent ?? '').startsWith(debut)) span.remove(); });
+  return (copie.textContent ?? '').replace(/\s+/g, ' ').trim();
+}, DEBUT_SIGNAL_FE);
 const panneauMentions = (page: Page) => page.getByRole('region', { name: 'Mentions de l’échéance' });
 const champMention = (panneau: Locator, libelle: string) => panneau.getByRole('textbox', { name: libelle, exact: true });
 async function ouvrirFactures(page: Page) {
@@ -369,8 +388,11 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await expect(page).toHaveURL(/\/factures$/);
       const ligneBrouillon = await ligneDe(page, client.raisonSociale, 'Brouillon');
       await expect(ligneBrouillon).toHaveCount(1);
-      await expect(celluleOrigine(ligneBrouillon)).toHaveText(/^Contrat récurrent\s*Période couverte : du 01-01-2025 au 31-03-2025\s*Catégorie d’opération : Prestation de services \(proposition\)$/);
-      await expect(celluleOrigine(ligneBrouillon).locator('span')).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
+      // Début de la cellule, puis la cellule entière sans le signal FE-2d-3a, ses textes en petit, et le signal à part.
+      await expect(celluleOrigine(ligneBrouillon)).toHaveText(/^Contrat récurrent\s*Période couverte : du 01-01-2025 au 31-03-2025\s*Catégorie d’opération : Prestation de services \(proposition\)/);
+      await expect.poll(() => origineSansSignalFe(ligneBrouillon)).toMatch(/^Contrat récurrent\s*Période couverte : du 01-01-2025 au 31-03-2025\s*Catégorie d’opération : Prestation de services \(proposition\)$/);
+      await expect(sousOrigineSansSignalFe(ligneBrouillon)).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
+      await signalFeSousOrigine(ligneBrouillon);
       await expect(ligneBrouillon.locator('td').nth(4)).toHaveText(/^349,20\s€$/);
 
       // 1.5 : mentions du brouillon. Rappel de la période de l'échéancier, C10 (période écartée puis rétablie), puis la date de
@@ -515,7 +537,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await ouvrirFactures(page2);
       const ligne = await ligneDe(page2, client.raisonSociale, 'Brouillon');
       await expect(ligne).toHaveCount(1);
-      await expect(celluleOrigine(ligne).locator('span')).toHaveText(['Période couverte : du 01-04-2025 au 30-06-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
+      await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Période couverte : du 01-04-2025 au 30-06-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
+      await signalFeSousOrigine(ligne);
       await ligne.getByRole('button', { name: 'Mentions de l’échéance', exact: true }).click();
       const mentions = panneauMentions(page2);
       await expect(mentions.getByText('Période de l’échéancier : du 01-04-2025 au 30-06-2025', { exact: true })).toBeVisible();
@@ -1252,7 +1275,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
     await ouvrirFactures(page);
     const ligne = await ligneDe(page, client.raisonSociale, 'Brouillon');
     await expect(ligne).toHaveCount(1);
-    await expect(celluleOrigine(ligne).locator('span')).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Prestation de services (proposition)']);
+    await signalFeSousOrigine(ligne);
 
     const bouton = ligne.getByRole('button', { name: 'En-tête de la facture', exact: true });
     await bouton.click();
@@ -1280,7 +1304,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
     await expect(enTete.getByRole('status')).toHaveText('En-tête enregistré.');
     await expect(enTete.getByRole('alert')).toHaveCount(0);
     await expect(categorie).toHaveValue('M');
-    await expect(celluleOrigine(ligne).locator('span')).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Livraison de biens et prestation de services (choix) — s’écarte de la proposition d’après les lignes']);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Période couverte : du 01-01-2025 au 31-03-2025', 'Catégorie d’opération : Livraison de biens et prestation de services (choix) — s’écarte de la proposition d’après les lignes']);
+    await signalFeSousOrigine(ligne);
     await expect(ligne.getByRole('button', { name: 'Mentions de l’échéance', exact: true })).toBeVisible();
 
     const [relu] = await facturesDuContrat(a, contrat.id) as (Facture & { categorieOperation: string | null; referenceAchat: string | null })[];

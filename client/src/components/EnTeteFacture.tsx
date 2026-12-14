@@ -16,7 +16,7 @@ import { LIBELLES_MENTIONS } from '../lib/factureEcheance';
 //   « Mentions de l’échéance » (MC-26). Contrôles des dates avant l'envoi, aux messages du serveur ; un refus de l'API s'affiche
 //   tel quel, et un 404 ou un 409 relit la liste (pièce émise ou sortie du périmètre entre-temps).
 // - Autre pièce : catégorie retenue à l'émission, référence, période et date, en lecture.
-export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null };
+export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null };
 
 export function BoutonEnTeteFacture({ libellePiece, ouvert, onBasculer }: { libellePiece: string; ouvert: boolean; onBasculer: () => void }) {
   return <button type="button" className="btn btn-secondary" aria-label={`En-tête de ${libellePiece}`} aria-expanded={ouvert} aria-controls="en-tete-facture" onClick={onBasculer}><FileText size={16} /> En-tête</button>;
@@ -89,6 +89,7 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
       {/* FE-2d-1 (QF-2 A) et lot QL-1 : lieu des travaux absent d'un brouillon d'un particulier, ou rappel hors affaire ; texte du serveur, non bloquant. */}
       {piece.statut === 'BROUILLON' && piece.signalLieuTravaux && <p className="text-sm text-amber-800">{piece.signalLieuTravaux}</p>}
       {piece.statut === 'BROUILLON' && piece.signalTypePays && <p className="text-sm text-amber-800">{piece.signalTypePays}</p>}
+      {piece.statut === 'BROUILLON' && piece.signalFactureElectronique && <p className="text-sm text-amber-800">{piece.signalFactureElectronique}</p>}
       {!brouillon && (
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
           {lectureEnTete(piece).map((entree) => (

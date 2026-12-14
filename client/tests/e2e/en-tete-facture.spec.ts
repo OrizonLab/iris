@@ -24,6 +24,11 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // - Lot FE-2d-2 (cadrage FE-2d-2 v2 du 14-12-2026, § 2.4 et critère 5 ; FE-2a-2 Q1 A, « je valide tous les A », 13-12-2026) :
 //   signal du type de client et du pays du site de facturation, non bloquant, sur un brouillon seulement, sous l'origine dans la
 //   liste et dans le panneau « En-tête de la facture », comme le signal du lieu ; dernier parcours.
+// - Lot FE-2d-3a (cadrage FE-2d-3a v3 du 14-12-2026, section 3, point 4 ; FE-2 Q1 A de Nelson du 06-12-2026, « Les manques sont
+//   signalés sur le brouillon ») : le brouillon d'un client « B2B France » porte en plus, en dernier texte sous l'origine, le
+//   signal des données de la facture électronique manquantes. Les assertions exactes des textes sous l'origine portent sur les
+//   autres textes ; le signal est affirmé à part (signalFeSousOrigine), son texte exact étant éprouvé par
+//   signal-facture-electronique.spec.ts.
 //
 // Parcours dans Chromium, libellés français, dates JJ-MM-AAAA. Aucun montant ne change (cadrage, § 3) : les montants saisis ne
 // servent qu'à créer des pièces valides. Base conservée : clients, comptes et références suffixés ; chaque parcours crée ses
@@ -54,6 +59,11 @@ const DEBUT_SIGNAL_LIEU = 'Lieu des travaux absent';
 // FE-2d-2 (cadrage v2, § 2.4 ; FE-2a-2 Q1 A) : signal du type de client et du pays du site de facturation, libellés en français.
 const signalTypePays = (type: string, pays: string) => `Type de client « ${type} » et pays du site de facturation « ${pays} » incohérents : vérifiez la fiche client avant d’émettre.`;
 const DEBUT_SIGNAL_TYPE_PAYS = 'Type de client « ';
+// FE-2d-3a (server/src/domaines/factures/signalFactureElectronique.ts) : début du signal, et sa cause propre au client de parcours
+// (fixtures.ts : « B2B France » créé sans adresse électronique de facturation, BT-49). Le reste du texte dépend de l'identité de
+// la société, état partagé de la base conservée, et n'est pas vérifié ici.
+const DEBUT_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
+const SIGNAL_FE_SANS_ADRESSE_CLIENT = /^Données manquantes pour la facture électronique : .*adresse électronique de facturation du client \(BT-49\)/;
 
 type Compte = { id: string; name: string };
 type Piece = {
@@ -132,6 +142,20 @@ async function ligneDe(page: Page, raisonSociale: string, texte: string | RegExp
 }
 // Textes en petit sous l'origine (« Au temps passé », période couverte, catégorie d'opération du brouillon).
 const sousOrigine = (ligne: Locator) => ligne.locator('td').nth(3).locator('span');
+// Les mêmes, sans le signal FE-2d-3a, que signalFeSousOrigine affirme à part.
+const sousOrigineSansSignalFe = (ligne: Locator) => sousOrigine(ligne).filter({ hasNotText: DEBUT_SIGNAL_FE });
+// Brouillon d'un client « B2B France » de parcours : un seul signal FE-2d-3a, dernier texte sous l'origine, qui nomme l'adresse
+// électronique de facturation absente du client.
+async function signalFeSousOrigine(ligne: Locator) {
+  await expect(sousOrigine(ligne).filter({ hasText: DEBUT_SIGNAL_FE })).toHaveCount(1);
+  await expect(sousOrigine(ligne).last()).toHaveText(SIGNAL_FE_SANS_ADRESSE_CLIENT);
+}
+// Texte de la cellule « Origine » sans le signal FE-2d-3a (retiré d'une copie de la cellule), espaces réduits comme toHaveText.
+const origineSansSignalFe = (ligne: Locator) => ligne.locator('td').nth(3).evaluate((cellule, debut) => {
+  const copie = cellule.cloneNode(true) as Element;
+  copie.querySelectorAll('span').forEach((span) => { if ((span.textContent ?? '').startsWith(debut)) span.remove(); });
+  return (copie.textContent ?? '').replace(/\s+/g, ' ').trim();
+}, DEBUT_SIGNAL_FE);
 const panneauEnTete = (page: Page) => page.getByRole('region', { name: 'En-tête de la facture', exact: true });
 // Ouvre le panneau d'une ligne de la liste (bouton « En-tête de <pièce> », aria-expanded), comme « Lignes et TVA ».
 async function ouvrirEnTete(ligne: Locator, libellePiece: string) {
@@ -230,8 +254,9 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     const ligne = await ligneDe(page, client.raisonSociale, 'Brouillon');
     await expect(ligne).toHaveCount(1);
     await expect(panneauEnTete(page)).toHaveCount(0);
-    await expect(sousOrigine(ligne)).toHaveText(['Catégorie d’opération : Livraison de biens (proposition)']);
-    await expect(ligne.locator('td').nth(3)).toHaveText(`Hors affaire — ${motif}Catégorie d’opération : Livraison de biens (proposition)`);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Catégorie d’opération : Livraison de biens (proposition)']);
+    await expect.poll(() => origineSansSignalFe(ligne)).toBe(`Hors affaire — ${motif}Catégorie d’opération : Livraison de biens (proposition)`);
+    await signalFeSousOrigine(ligne);
 
     // Panneau du brouillon : proposition, liste, aides ; rien à enregistrer tant que rien n'a changé.
     const panneau = await ouvrirEnTete(ligne, 'la facture');
@@ -271,7 +296,8 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     await expect(champ(panneau, 'Référence du bon de commande')).toHaveValue(reference);
     await expect(panneau.getByText(RAPPEL_ECART, { exact: true })).toBeVisible();
     await expect(boutonEnregistrer(panneau)).toBeDisabled();
-    await expect(sousOrigine(ligne)).toHaveText([`Catégorie d’opération : Prestation de services (choix)${ECART_LISTE}`]);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText([`Catégorie d’opération : Prestation de services (choix)${ECART_LISTE}`]);
+    await signalFeSousOrigine(ligne);
     expect(enTeteLu(await lirePiece(a, brouillon.id))).toEqual({ statut: 'BROUILLON', categorieOperation: 'S', referenceAchat: reference, periodeDebut: null, periodeFin: null, datePrestation: null });
 
     // Critère 5 : la référence vidée part à null et s'efface ; la catégorie reste.
@@ -326,7 +352,8 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
 
     const ligne = await ligneDe(page, client.raisonSociale, 'Brouillon');
     await expect(ligne).toHaveCount(1);
-    await expect(sousOrigine(ligne)).toHaveText(['Catégorie d’opération : à choisir']);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Catégorie d’opération : à choisir']);
+    await signalFeSousOrigine(ligne);
     const panneau = await ouvrirEnTete(ligne, 'la facture');
     await expect(panneau.getByText('Proposition d’après les lignes : Aucune : les lignes mêlent prestations et articles', { exact: true })).toBeVisible();
     await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toBeVisible();
@@ -351,7 +378,8 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     await expect(champ(panneau, 'Fin de la période couverte')).toHaveValue('01-02-2025');
     await expect(champ(panneau, 'Date de la prestation')).toHaveValue('25-01-2025');
     await expect(boutonEnregistrer(panneau)).toBeDisabled();
-    await expect(sousOrigine(ligne)).toHaveText(['Catégorie d’opération : à choisir']);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Catégorie d’opération : à choisir']);
+    await signalFeSousOrigine(ligne);
     expect(enTeteLu(await lirePiece(a, brouillon.id))).toEqual({ statut: 'BROUILLON', categorieOperation: null, referenceAchat: reference, periodeDebut: '2025-01-02', periodeFin: '2025-02-01', datePrestation: '2025-01-25' });
 
     // L'émission n'est pas refusée faute de catégorie ; émise, aucune catégorie n'est retenue.
@@ -383,7 +411,8 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     const patchs = patchsDuBrouillon(page);
     await ouvrirFactures(page);
     const ligne = await ligneDe(page, client.raisonSociale, 'Brouillon');
-    await expect(sousOrigine(ligne)).toHaveText(['Catégorie d’opération : Prestation de services (proposition)']);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Catégorie d’opération : Prestation de services (proposition)']);
+    await signalFeSousOrigine(ligne);
     const panneau = await ouvrirEnTete(ligne, 'la facture');
     const refus = panneau.getByRole('alert');
 
@@ -474,8 +503,10 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     expect((await largeurs(page)).page, 'liste sans défilement horizontal').toBeLessThanOrEqual(375);
 
     const ligne = await ligneDe(page, client.raisonSociale, 'Brouillon');
-    await expect(sousOrigine(ligne)).toHaveText([`Catégorie d’opération : Livraison de biens et prestation de services (choix)${ECART_LISTE}`]);
-    await sansCodeNiDateIso(sousOrigine(ligne), 'ligne de la liste');
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText([`Catégorie d’opération : Livraison de biens et prestation de services (choix)${ECART_LISTE}`]);
+    await signalFeSousOrigine(ligne);
+    await sansCodeNiDateIso(sousOrigineSansSignalFe(ligne), 'ligne de la liste');
+    await sansCodeNiDateIso(sousOrigine(ligne).filter({ hasText: DEBUT_SIGNAL_FE }), 'signal FE-2d-3a de la ligne');
     const panneau = await ouvrirEnTete(ligne, 'la facture');
     await expect(listeCategorie(panneau)).toHaveValue('M');
     await expect(panneau.getByText(RAPPEL_ECART, { exact: true })).toBeVisible();

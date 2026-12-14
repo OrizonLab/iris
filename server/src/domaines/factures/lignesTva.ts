@@ -114,11 +114,12 @@ export async function exigerCasChoisissables(tx: Prisma.TransactionClient, ids: 
 }
 
 // --- Émission ---
-type CasLu = { tvaCategorie: string; tvaMotifCode: string | null; tvaMotifTexte: string | null; tvaMention: string };
-const copiesDuCas = (cas: CasLu) => ({ tvaCategorie: cas.tvaCategorie, tvaMotifCode: cas.tvaMotifCode, tvaMotifTexte: cas.tvaMotifTexte, tvaMention: cas.tvaMention });
+export type CasLu = { tvaCategorie: string; tvaMotifCode: string | null; tvaMotifTexte: string | null; tvaMention: string };
+export const copiesDuCas = (cas: CasLu) => ({ tvaCategorie: cas.tvaCategorie, tvaMotifCode: cas.tvaMotifCode, tvaMotifTexte: cas.tvaMotifTexte, tvaMention: cas.tvaMention });
 
 // Code officiel de chaque unité, d'après la correspondance du jour (texte exact, M-4) ; nul sans unité ou sans correspondance.
-async function codesUnite(tx: Prisma.TransactionClient, unites: (string | null)[]) {
+// Exportée pour la préfiguration d'un brouillon (lot FE-2d-3a, ./signalFactureElectronique.ts), sans changement.
+export async function codesUnite(tx: Prisma.TransactionClient, unites: (string | null)[]) {
   const distinctes = [...new Set(unites.filter((u): u is string => u !== null))];
   if (!distinctes.length) return new Map<string, string>();
   const lues = await tx.correspondanceUnite.findMany({ where: { unite: { in: distinctes } }, select: { unite: true, uniteCode: true } });
@@ -131,8 +132,16 @@ async function codesUnite(tx: Prisma.TransactionClient, unites: (string | null)[
 // toutes réécrites, aux valeurs du jour ou nulles : une valeur posée sur le brouillon hors de l'API (SQL direct, M-10) ne
 // survit pas à l'émission.
 const CHAMPS_COPIES = ['uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'] as const;
-type Copies = Record<(typeof CHAMPS_COPIES)[number], string | null>;
+export type Copies = Record<(typeof CHAMPS_COPIES)[number], string | null>;
 const SANS_COPIE = { tvaCategorie: null, tvaMotifCode: null, tvaMotifTexte: null, tvaMention: null };
+// Copies d'une ligne, fonction pure commune à l'émission (plus bas) et à la préfiguration d'un brouillon (lot FE-2d-3a,
+// extraction sans changement de comportement) : code d'unité de la correspondance lue, copies du cas de la ligne s'il en a un.
+export function copiesLigne(ligne: { unite: string | null; casTvaZeroId: string | null }, codes: Map<string, string>, cas: CasLu | null): Copies {
+  return {
+    uniteCode: ligne.unite === null ? null : codes.get(ligne.unite) ?? null,
+    ...(ligne.casTvaZeroId !== null && cas ? copiesDuCas(cas) : SANS_COPIE),
+  };
+}
 export async function copierLignesALEmission(tx: Prisma.TransactionClient, facture: { lignes: Array<LigneAvecCas & Copies & { id: string; unite: string | null }> }) {
   if (plusieursCas(facture.lignes)) throw new FactureRattachementRefuse(409, REFUS_PLUSIEURS_CAS);
   const melange = refusMelangeCas(facture.lignes);
@@ -142,10 +151,7 @@ export async function copierLignesALEmission(tx: Prisma.TransactionClient, factu
   const cas = casId ? await tx.casTvaZero.findUniqueOrThrow({ where: { id: casId }, select: { tvaCategorie: true, tvaMotifCode: true, tvaMotifTexte: true, tvaMention: true } }) : null;
   const codes = await codesUnite(tx, facture.lignes.map((l) => l.unite));
   for (const ligne of facture.lignes) {
-    const copies: Copies = {
-      uniteCode: ligne.unite === null ? null : codes.get(ligne.unite) ?? null,
-      ...(ligne.casTvaZeroId !== null && cas ? copiesDuCas(cas) : SANS_COPIE),
-    };
+    const copies = copiesLigne(ligne, codes, cas);
     if (CHAMPS_COPIES.every((champ) => ligne[champ] === copies[champ])) continue;
     await tx.factureLigne.update({ where: { id: ligne.id }, data: copies });
   }
