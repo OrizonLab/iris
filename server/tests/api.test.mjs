@@ -16624,10 +16624,11 @@ if (!TEST_DATABASE_URL) {
       // Septième audit de #302 : le compte système n'écrit, de toutes les cibles et actions du journal SAV,
       // que la création de la visite d'un contrat et l'avancement de son échéance. Les essais ci-dessus
       // laissaient passer une garde élargie à une autre action (CONTRAT/CLOTURE, INTERVENTION/CREATION)
-      // ou à toute une cible (CHANTIER).
+      // ou à toute une cible (CHANTIER). Lot QL-2 : la saisie du site d'une intervention ou d'un contrat (SITE_RENSEIGNE) est
+      // toujours au nom d'un compte, jamais du compte système.
       const CIBLES_JOURNAL = ['ACHAT', 'HEURE', 'INTERVENTION', 'INTERVENTION_RAPPORT', 'INTERVENTION_SIGNATURE', 'COUT_INTERVENTION_HEURE', 'COUT_INTERVENTION_ACHAT', 'CONTRAT', 'CHANTIER'];
       const ACTIONS_JOURNAL = ['CREATION', 'CORRECTION', 'ARCHIVAGE', 'RESTAURATION', 'CHANGEMENT_STATUT', 'CREATION_CONTRAT', 'SUSPENSION', 'REACTIVATION', 'CLOTURE',
-        'MODIFICATION_COUVERTURE', 'AVANCEMENT_ECHEANCE', 'CHANGEMENT_CLIENT', 'CHANGEMENT_TITULAIRE', 'CHANGEMENT_COMMERCIAL', 'CHANGEMENT_ENCAISSEMENT'];
+        'MODIFICATION_COUVERTURE', 'AVANCEMENT_ECHEANCE', 'CHANGEMENT_CLIENT', 'CHANGEMENT_TITULAIRE', 'CHANGEMENT_COMMERCIAL', 'CHANGEMENT_ENCAISSEMENT', 'SITE_RENSEIGNE'];
       // Un seul parent par écriture (contrainte du journal) : le contrat pour sa cible, la visite sinon.
       const insererSysteme = (cible, action) => prisma.$executeRaw`INSERT INTO "JournalSaisieChantier" ("id", "interventionId", "contratMaintenanceId", "cible", "cibleId", "action", "auteurId", "auteurNom", "motif")
         VALUES (${randomUUID()}, ${cible === 'CONTRAT' ? null : id}, ${cible === 'CONTRAT' ? contrat.id : null}, ${cible}, ${cible === 'CONTRAT' ? contrat.id : id}, ${action}, ${SYSTEME.id}, ${SYSTEME.nom}, 'TEST motif')`;

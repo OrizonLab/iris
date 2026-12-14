@@ -88,6 +88,7 @@ GET /api/contrats-maintenance/:id/envois requireAuth#a7a161b93d66 > requireGesti
 POST /api/contrats-maintenance/:id/envois requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > envoyerContrat#aa51e57bc40f
 POST /api/contrats-maintenance requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#cb003fe48a0c
 PATCH /api/contrats-maintenance/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d207d7ce9fc0
+POST /api/contrats-maintenance/:id/site requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#9cb1f14465c1
 PATCH /api/contrats-maintenance/:id/statut requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#288570ca26c3
 POST /api/contrats-maintenance/:id/avancer-echeance requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#6c7a62204870
 POST /api/contrats-maintenance/:id/generer-intervention requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#ff2867025ef0
@@ -125,6 +126,7 @@ PUT /api/interventions/:id/planning requireAuth#a7a161b93d66 > blockCommercial#7
 POST /api/interventions/:id/remise-a-planifier requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > <anonymous>#70a9e2d58177
 PUT /api/interventions/:id/a-suivre requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > <anonymous>#05eb9e597cde
 POST /api/interventions/:id/suites requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > <anonymous>#d5ed850bbae1
+POST /api/interventions/:id/site requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#64828d18da61
 GET /api/interventions/:id/envois requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > refuserTechnicien#ecf4bd84ba83 > <anonymous>{permission="clients:read"}#c4dc4769916b > lireEnvoisCompteRendu#a238f9a230ae
 POST /api/interventions/:id/envois requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > refuserTechnicien#ecf4bd84ba83 > <anonymous>{permission="clients:read"}#c4dc4769916b > envoyerCompteRendu#ec11561c1a9f
 GET /api/health <anonymous>#8e6d60bb30d8

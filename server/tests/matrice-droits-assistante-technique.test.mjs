@@ -148,6 +148,11 @@ for (const route of ROUTES_COMME_AD_K1A) ROUTES_COMME_AD.add(route);
 // l'ajout et la clôture d'une ligne de prix, sous la même garde (requireGestionContratsRecurrents).
 const ROUTES_COMME_AD_K1A2 = ['POST /api/contrats-recurrents/:id/lignes', 'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture'];
 for (const route of ROUTES_COMME_AD_K1A2) ROUTES_COMME_AD.add(route);
+// Lot QL-2 (réponse de Nelson du 14-12-2026 à la carte QL-2, option « Lot pour renseigner le site après » ; cadrage QL-2,
+// sections 3.1 et 3.2) : le site d'une intervention, renseigné par l'encadrement du SAV (estEncadrementCoutIntervention, SAV
+// de toute la société pour l'assistante technique), et celui d'un contrat de maintenance (requireGestionContrats).
+const ROUTES_COMME_AD_QL2 = ['POST /api/interventions/:id/site', 'POST /api/contrats-maintenance/:id/site'];
+for (const route of ROUTES_COMME_AD_QL2) ROUTES_COMME_AD.add(route);
 // Lot (k), K-1a-4 (même réponse « 10.A ») : l'échéancier de facturation prévisionnel d'un contrat récurrent, lu sous la même
 // garde, avec les mêmes montants que l'administration (aucun montant masqué pour l'assistante technique).
 const ROUTES_COMME_AD_K1A4 = ['GET /api/contrats-recurrents/:id/echeancier'];

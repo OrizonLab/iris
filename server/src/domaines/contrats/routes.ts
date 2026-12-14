@@ -9,16 +9,13 @@ import { IdentiteEmetteurIncompleteError } from '../documents/identite';
 import { SaisieEnvoiInvalideError, lireDemandeEnvoi, lireEnvois, propositionDestinataire, repondreEnvoi, texteEnvoiContrat } from '../documents/envois';
 import { envoyerDocument, propositionMicrosoft365 } from '../documents/envoiMicrosoft365';
 import { GenerationVisitesDesactivee, etatGenerationVisites, executerGenerationVisites } from './generation';
-import { journaliserContrat, motifContratValide, lirePolitiqueCouverture, verrouillerContratMaintenance, lireSaisieContrat, creerContratMaintenance, SaisieContratInvalide, visiteDeLEcheance, creerVisiteContrat, avancerEcheanceContrat, VISITE_INCLUDE } from './metier';
+import { REFUS_CONTRAT_ANNULE, journaliserContrat, motifContratValide, lirePolitiqueCouverture, verrouillerContratMaintenance, lireSaisieContrat, creerContratMaintenance, SaisieContratInvalide, visiteDeLEcheance, creerVisiteContrat, avancerEcheanceContrat, VISITE_INCLUDE } from './metier';
 import { produirePdf, repondrePdf } from '../documents/productionPdf';
 import { lireContratPdf, rendreFichierContratPdf } from './productionPdf';
 import { envoiContrat } from './envois';
 import { margeContrat } from './marge';
+import { enregistrerSiteRenseigneContrat } from './siteRenseigne';
 
-// Un contrat annulé avec son devis (lot 4 suite) ne se modifie, ne se suspend, ne se clôt ni ne se
-// réactive plus ; la base le refuse aussi (trigger contrat_annule_fige). La suspension et la clôture
-// d'un contrat restent, elles, documentées par un motif obligatoire et journalisé.
-const REFUS_CONTRAT_ANNULE = 'Ce contrat a été annulé avec son devis : il ne se modifie plus.';
 
 // PDF du contrat de maintenance (lot 6a-4b) : récapitulatif du contrat, de tout statut, avec
 // l'identité actuelle de la société, refusé (409) si elle est incomplète. Toutes les lectures se font
@@ -200,6 +197,9 @@ export function enregistrerRoutesContrats(app: Express): void {
       res.status(500).json({ error: 'Mise à jour de la couverture du contrat impossible.' });
     }
   });
+
+  // Site renseigné après coup (lot QL-2 ; cf. siteRenseigne.ts).
+  enregistrerSiteRenseigneContrat(app);
 
   app.patch('/api/contrats-maintenance/:id/statut', requireAuth, requireGestionContrats, async (req: AuthRequest, res) => {
     try {

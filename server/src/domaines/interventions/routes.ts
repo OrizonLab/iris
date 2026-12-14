@@ -24,6 +24,7 @@ import {
 import { enregistrerLecturesInterventions } from './lectures';
 import { enregistrerRemiseAPlanifier } from './remiseAPlanifier';
 import { enregistrerSuites } from './suites';
+import { enregistrerSiteRenseigneIntervention } from './siteRenseigne';
 import { enregistrerEnvoisCompteRendu } from './envois';
 import { margeDevisIntervention } from './margeDevis';
 import { margeSavHorsContrat, prixVenteHoraireAFiger } from './margeSav';
@@ -575,6 +576,8 @@ export function enregistrerRoutesInterventions(app: Express): void {
 
   // Marque « à suivre » et création d'une suite (intervention de suivi liée ; cf. suites.ts).
   enregistrerSuites(app);
+  // Site renseigné après coup (lot QL-2).
+  enregistrerSiteRenseigneIntervention(app);
 
   // Envoi du compte rendu par la messagerie et journal de ses envois (lot 6a-4d ; cf. envois.ts).
   enregistrerEnvoisCompteRendu(app);

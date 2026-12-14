@@ -7,7 +7,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // convertit en deux cibles de types différents ; son annulation, dont la question dit ce qu'elle
 // annule, annule aussi le chantier, le contrat (statut « Annulé ») et ses visites non réalisées, et
 // l'intervention.
-const ACTIONS_CONTRAT = ['Modifier la couverture', 'Générer l’intervention', 'Échéance suivante', 'Suspendre', 'Réactiver', 'Clôturer'];
+// Lot QL-2 (cadrage, section 3.2 : un contrat annulé ne reçoit plus de site ; section 3.5 : bouton offert seulement là où
+// l'écriture est admise) : le contrat converti d'un devis sans site n'offre plus « Renseigner le site » une fois annulé.
+const ACTIONS_CONTRAT = ['Modifier la couverture', 'Générer l’intervention', 'Échéance suivante', 'Suspendre', 'Réactiver', 'Clôturer', 'Renseigner le site'];
 const largeurDebordee = (page: Page) => page.evaluate(() => { const m = document.querySelector('main')!; return m.scrollWidth - m.clientWidth; });
 
 test('deux conversions depuis l’écran Devis, puis annulation du devis avec ce qu’il a créé', async ({ allerSurPageAdmin, creerClient, request, session, page: pageAdmin }) => {

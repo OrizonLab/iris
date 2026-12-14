@@ -67,7 +67,9 @@ test('migration motif : historique conservé, nouvelles écritures contrôlées'
     assert.deepEqual((await db.query('SELECT motif FROM "JournalSaisieChantier" WHERE id = $1', [ancien])).rows, [{ motif: null }]);
     const contrainte = await db.query('SELECT convalidated FROM pg_constraint WHERE conname = $1', ['JournalSaisieChantier_contrat_motif_check']);
     assert.deepEqual(contrainte.rows, [{ convalidated: false }]);
-    for (const action of ['REACTIVATION', 'SUSPENSION', 'CLOTURE', 'AVANCEMENT_ECHEANCE', 'MODIFICATION_COUVERTURE']) {
+    // Lot QL-2 : la saisie du site d'un contrat (SITE_RENSEIGNE) exige aussi un motif (B2 du contrôle de son cadrage : motif
+    // automatique « Site renseigné : <nom> (<ville>) »).
+    for (const action of ['REACTIVATION', 'SUSPENSION', 'CLOTURE', 'AVANCEMENT_ECHEANCE', 'MODIFICATION_COUVERTURE', 'SITE_RENSEIGNE']) {
       await assert.rejects(ajouter('CONTRAT', action, null), { code: '23514' }, `${action} sans motif refusée`);
       await assert.rejects(ajouter('CONTRAT', action, '   '), { code: '23514' }, `${action} avec motif blanc refusée`);
     }

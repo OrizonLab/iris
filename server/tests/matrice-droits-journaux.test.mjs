@@ -364,6 +364,8 @@ if (!TEST_DATABASE_URL) {
       // Second client actif (changement de client d'un chantier), second compte client et second compte de TVA
       // (remappage des règles), main d'œuvre « main-oeuvre-matrice » (rattachement d'une fiche).
       d.clientSecond = (await api(SA, 'POST', '/api/clients', { raisonSociale: 'TEST Client second de la matrice des journaux' }, 201)).id;
+      // Lot QL-2 : le site de client-actif (son site de facturation), que reçoivent l'intervention et le contrat sans site.
+      d.siteDuClient = { 'client-actif': (await appli.prisma.clientSite.findFirstOrThrow({ where: { clientId: d.clientActif }, select: { id: true } })).id };
       const comptaBis = async (code, libelle, nature) => (await api(SA, 'POST', '/api/comptabilite/comptes', { code, libelle, nature }, 201)).id;
       const clientsBis = await comptaBis('411100', 'TEST Clients bis matrice des journaux', 'ACTIF');
       const tvaBis = await comptaBis('445711', 'TEST TVA bis matrice des journaux', 'TVA');
@@ -651,6 +653,9 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'PUT /api/interventions/:id/a-suivre', 'intervention-terminee-signee', 'défaut, corps aSuivre=oui', () => ({ aSuivre: true }));
         ajouter(compte, 'PUT /api/interventions/:id/planning', 'intervention-creee-ct', 'défaut, corps jour, créneau et fiche libre', () => ({ dateDebut: d.demain, creneau: 'JOURNEE', intervenantIds: [d.ficheLibre] }));
         ajouter(compte, 'POST /api/interventions/:id/envois', 'intervention-terminee-signee', 'défaut, corps destinataire, messagerie', () => ({ destinataire: DESTINATAIRE }));
+        // Lot QL-2 (réponse de Nelson du 14-12-2026 à la carte QL-2) : site renseigné sur une intervention sans site, entrée
+        // INTERVENTION SITE_RENSEIGNE au nom de son auteur, motif automatique ; le conducteur sur celle qu'il a créée.
+        ajouter(compte, 'POST /api/interventions/:id/site', 'intervention-creee-ct', 'défaut, corps site du client', () => ({ siteId: d.siteDuClient['client-actif'] }));
       }
       for (const compte of [SA, 'AD', 'DIR', 'TECH']) {
         ajouter(compte, 'PATCH /api/interventions/:id/statut', 'intervention-affectee-tech', 'défaut, corps statut=TERMINEE et motif sans signature', () => ({ statut: 'TERMINEE', motifSansSignature: 'CLIENT_ABSENT' }));
@@ -719,6 +724,8 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'POST /api/contrats-maintenance/:id/envois', 'contrat-actif', 'défaut, corps destinataire, messagerie', () => ({ destinataire: DESTINATAIRE }));
         ajouter(compte, 'POST /api/contrats-maintenance/:id/generer-intervention', 'contrat-sans-visite', 'défaut', corpsVide);
         ajouter(compte, 'POST /api/contrats-maintenance/:id/avancer-echeance', 'contrat-visite-terminee', 'défaut, corps sans corps', corpsVide, { source: 'nouvelle' });
+        // Lot QL-2 : site renseigné sur contrat-actif (créé sans site), entrée CONTRAT SITE_RENSEIGNE avec son motif automatique.
+        ajouter(compte, 'POST /api/contrats-maintenance/:id/site', 'contrat-actif', 'défaut, corps site du client', () => ({ siteId: d.siteDuClient['client-actif'] }));
       }
       // Lot « Assistante technique », PR AT-2a (cadrage v2, C1 ; réponses 3 et 9 du 06-11-2026) : la gestion des contrats,
       // jouée par l'assistante technique, entrées à son nom ; la modification de la couverture reste à l'administration (choix
@@ -730,6 +737,8 @@ if (!TEST_DATABASE_URL) {
       ajouter('AT', 'POST /api/contrats-maintenance/:id/envois', 'contrat-actif', 'défaut, corps destinataire, messagerie', () => ({ destinataire: DESTINATAIRE }));
       ajouter('AT', 'POST /api/contrats-maintenance/:id/generer-intervention', 'contrat-sans-visite', 'défaut', corpsVide);
       ajouter('AT', 'POST /api/contrats-maintenance/:id/avancer-echeance', 'contrat-visite-terminee', 'défaut, corps sans corps', corpsVide, { source: 'nouvelle' });
+      // Lot QL-2 : la gestion des contrats saisit le site d'un contrat sans site, assistante technique comprise.
+      ajouter('AT', 'POST /api/contrats-maintenance/:id/site', 'contrat-actif', 'défaut, corps site du client', () => ({ siteId: d.siteDuClient['client-actif'] }));
 
       // Registre des contrats récurrents (lot (k), K-1a-1 ; réponses de Nelson du 28-11-2026, « l'assistante technique doit
       // avoir acces au registre », puis 16:58:14 UTC, 10 « A » et 12 « A ») : journal du contrat récurrent (cible

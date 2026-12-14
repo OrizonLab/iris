@@ -128,6 +128,11 @@ export const ROUTES_SESSION = {
   'POST /api/contrats-maintenance': A(),
   'PATCH /api/contrats-maintenance/:id': A('contrat'),
   'PATCH /api/contrats-maintenance/:id/statut': A('contrat'),
+  // Site renseigné après coup (lot QL-2 ; réponse de Nelson du 14-12-2026 à la carte QL-2) : garde requireGestionContrats ; un
+  // corps vide n'écrit rien (404 du contrat absent, 409 de l'état — annulé, site déjà renseigné, client désactivé —, puis 400
+  // du site absent). Non marquée : le 400 vient après la garde, et le gestionnaire ne fait aucun contrôle de droit après elle.
+  // Réponses éprouvées par site-renseigne-apres.test.mjs.
+  'POST /api/contrats-maintenance/:id/site': A('contrat'),
   'POST /api/contrats-maintenance/:id/avancer-echeance': A('contrat'),
   'POST /api/contrats-maintenance/:id/generer-intervention': B('contrat'),
   // --- Registre des contrats récurrents (lot (k), K-1a-1) ---
@@ -191,6 +196,10 @@ export const ROUTES_SESSION = {
   'POST /api/interventions/:id/remise-a-planifier': A('intervention', VAD),
   'PUT /api/interventions/:id/a-suivre': A('intervention', VAD),
   'POST /api/interventions/:id/suites': B('intervention'),
+  // Site renseigné après coup (lot QL-2) : rôle (encadrement du SAV), périmètre relu sous le verrou de l'intervention (404),
+  // état (409 : annulée, site déjà renseigné, affaire annulée, contrat annulé, client désactivé), puis le site (400 absent,
+  // 404 d'un autre client). Un corps vide n'écrit rien ; non marquée : le 400 vient après le rôle et le périmètre.
+  'POST /api/interventions/:id/site': A('intervention'),
   'GET /api/interventions/:id/envois': L('intervention'),
   'POST /api/interventions/:id/envois': A('intervention', VAD),
   // --- Compte connecté ---

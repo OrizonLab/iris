@@ -533,6 +533,8 @@ AC | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut 
 AC | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -709,6 +711,19 @@ AC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sign
 AC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+AC | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 AC | POST /api/interventions/:id/suites | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 AC | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -1359,6 +1374,8 @@ AD | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut 
 AD | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 AD | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 AD | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
+AD | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 400
+AD | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 AD | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
 AD | POST /api/contrats-recurrents | — | défaut | 400
 AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
@@ -1535,6 +1552,19 @@ AD | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sign
 AD | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 AD | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 400
+AD | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 400
+AD | POST /api/interventions/:id/site | inexistant | défaut | 404 « Intervention introuvable. »
+AD | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+AD | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+AD | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 400
+AD | POST /api/interventions/:id/site | intervention-annulee | défaut | 409 « Une intervention annulée ne reçoit plus de site. »
+AD | POST /api/interventions/:id/site | intervention-autre | défaut | 400
+AD | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 400
+AD | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 400
+AD | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 400
+AD | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 400
+AD | POST /api/interventions/:id/site | visite-contrat | défaut | 400
 AD | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 AD | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -2185,6 +2215,8 @@ AD-COM | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | déf
 AD-COM | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 AD-COM | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
+AD-COM | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 400
+AD-COM | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 AD-COM | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
 AD-COM | POST /api/contrats-recurrents | — | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
@@ -2361,6 +2393,19 @@ AD-COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-
 AD-COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 AD-COM | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 400
+AD-COM | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 400
+AD-COM | POST /api/interventions/:id/site | inexistant | défaut | 404 « Intervention introuvable. »
+AD-COM | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+AD-COM | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+AD-COM | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 400
+AD-COM | POST /api/interventions/:id/site | intervention-annulee | défaut | 409 « Une intervention annulée ne reçoit plus de site. »
+AD-COM | POST /api/interventions/:id/site | intervention-autre | défaut | 400
+AD-COM | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 400
+AD-COM | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 400
+AD-COM | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 400
+AD-COM | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 400
+AD-COM | POST /api/interventions/:id/site | visite-contrat | défaut | 400
 AD-COM | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -2628,6 +2673,7 @@ ANONYME | POST /api/contrats-maintenance | — | défaut | 401 « Authentificati
 ANONYME | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Authentification requise »
@@ -2662,6 +2708,7 @@ ANONYME | POST /api/interventions/:id/envois | inexistant | défaut | 401 « Aut
 ANONYME | POST /api/interventions/:id/facture-temps-passe | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/interventions/:id/rapports | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/interventions/:id/site | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/mentions-legales | — | défaut | 401 « Authentification requise »
@@ -3234,6 +3281,8 @@ AT | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut 
 AT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 AT | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 AT | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
+AT | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 400
+AT | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 AT | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
 AT | POST /api/contrats-recurrents | — | défaut | 400
 AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
@@ -3410,6 +3459,19 @@ AT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sign
 AT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 AT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 400
+AT | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 400
+AT | POST /api/interventions/:id/site | inexistant | défaut | 404 « Intervention introuvable. »
+AT | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+AT | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+AT | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 400
+AT | POST /api/interventions/:id/site | intervention-annulee | défaut | 409 « Une intervention annulée ne reçoit plus de site. »
+AT | POST /api/interventions/:id/site | intervention-autre | défaut | 400
+AT | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 400
+AT | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 400
+AT | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 400
+AT | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 400
+AT | POST /api/interventions/:id/site | visite-contrat | défaut | 400
 AT | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 AT | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 AT | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -4060,6 +4122,8 @@ COM | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut
 COM | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -4236,6 +4300,19 @@ COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sig
 COM | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/interventions/:id/suites | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 403 « Accès non autorisé pour un compte commercial. »
@@ -4886,6 +4963,8 @@ CPT | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut
 CPT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5062,6 +5141,19 @@ CPT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sig
 CPT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 CPT | POST /api/interventions/:id/suites | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 CPT | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -5712,6 +5804,8 @@ CPT-FINANCE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant |
 CPT-FINANCE | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5888,6 +5982,19 @@ CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | intervention-term
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+CPT-FINANCE | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 CPT-FINANCE | POST /api/interventions/:id/suites | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 CPT-FINANCE | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -6538,6 +6645,8 @@ CT | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut 
 CT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6714,6 +6823,19 @@ CT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sign
 CT | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 CT | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | inexistant | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | intervention-annulee | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | intervention-autre | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 400
+CT | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 400
+CT | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 404 « Intervention introuvable. »
+CT | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 400
+CT | POST /api/interventions/:id/site | visite-contrat | défaut | 404 « Intervention introuvable. »
 CT | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 CT | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 CT | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -7364,6 +7486,8 @@ CT-N1 | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défa
 CT-N1 | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7540,6 +7664,19 @@ CT-N1 | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-s
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 CT-N1 | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | inexistant | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-annulee | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-autre | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 404 « Intervention introuvable. »
+CT-N1 | POST /api/interventions/:id/site | visite-contrat | défaut | 404 « Intervention introuvable. »
 CT-N1 | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 CT-N1 | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 CT-N1 | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -8190,6 +8327,8 @@ DC | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut 
 DC | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8366,6 +8505,19 @@ DC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sign
 DC | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+DC | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 DC | POST /api/interventions/:id/suites | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 DC | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -8633,6 +8785,7 @@ DESACTIVE | POST /api/contrats-maintenance | — | défaut | 401 COMPTE_DESACTIV
 DESACTIVE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8667,6 +8820,7 @@ DESACTIVE | POST /api/interventions/:id/envois | inexistant | défaut | 401 COMP
 DESACTIVE | POST /api/interventions/:id/facture-temps-passe | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/interventions/:id/rapports | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/interventions/:id/site | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/interventions/:id/suites | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/mentions-legales | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9239,6 +9393,8 @@ DIR | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut
 DIR | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 DIR | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
+DIR | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 400
+DIR | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 DIR | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
 DIR | POST /api/contrats-recurrents | — | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
@@ -9415,6 +9571,19 @@ DIR | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sig
 DIR | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 DIR | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 400
+DIR | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 400
+DIR | POST /api/interventions/:id/site | inexistant | défaut | 404 « Intervention introuvable. »
+DIR | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+DIR | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+DIR | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 400
+DIR | POST /api/interventions/:id/site | intervention-annulee | défaut | 409 « Une intervention annulée ne reçoit plus de site. »
+DIR | POST /api/interventions/:id/site | intervention-autre | défaut | 400
+DIR | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 400
+DIR | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 400
+DIR | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 400
+DIR | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 400
+DIR | POST /api/interventions/:id/site | visite-contrat | défaut | 400
 DIR | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 DIR | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -9682,6 +9851,7 @@ JETON-INVALIDE | POST /api/contrats-maintenance | — | défaut | 401 « Session
 JETON-INVALIDE | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9716,6 +9886,7 @@ JETON-INVALIDE | POST /api/interventions/:id/envois | inexistant | défaut | 401
 JETON-INVALIDE | POST /api/interventions/:id/facture-temps-passe | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/interventions/:id/rapports | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/interventions/:id/site | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/mentions-legales | — | défaut | 401 « Session expirée ou invalide »
@@ -10292,6 +10463,8 @@ RESP | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défau
 RESP | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -10468,6 +10641,19 @@ RESP | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-si
 RESP | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 RESP | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 RESP | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 RESP | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 RESP | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -11118,6 +11304,8 @@ RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/avancer-echeance | inexis
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11294,6 +11482,19 @@ RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | interventio
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 RESP-SANS-BRANCHE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+RESP-SANS-BRANCHE | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 RESP-SANS-BRANCHE | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 RESP-SANS-BRANCHE | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 RESP-SANS-BRANCHE | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -11944,6 +12145,8 @@ SA | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut 
 SA | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 400
 SA | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 400
 SA | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 404 « Contrat de maintenance actif introuvable. »
+SA | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 400
+SA | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 404 « Contrat de maintenance introuvable. »
 SA | POST /api/contrats-maintenance/generation-visites | — | défaut | 409 « La génération automatique des visites est désactivée : réglez d’abord son anticipation. » inchangé
 SA | POST /api/contrats-recurrents | — | défaut | 400
 SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 400
@@ -12120,6 +12323,19 @@ SA | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-sign
 SA | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 400 validation-avant-droit
 SA | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 400 validation-avant-droit
 SA | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 400 validation-avant-droit
+SA | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 400
+SA | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 400
+SA | POST /api/interventions/:id/site | inexistant | défaut | 404 « Intervention introuvable. »
+SA | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+SA | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 409 « L’affaire de cette intervention est annulée : son site ne peut plus être renseigné. »
+SA | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 400
+SA | POST /api/interventions/:id/site | intervention-annulee | défaut | 409 « Une intervention annulée ne reçoit plus de site. »
+SA | POST /api/interventions/:id/site | intervention-autre | défaut | 400
+SA | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 400
+SA | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 400
+SA | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 400
+SA | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 400
+SA | POST /api/interventions/:id/site | visite-contrat | défaut | 400
 SA | POST /api/interventions/:id/suites | inexistant | défaut | 404 « Intervention introuvable. »
 SA | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -12387,6 +12603,7 @@ SUPPRIME | POST /api/contrats-maintenance | — | défaut | 401 « Compte introu
 SUPPRIME | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12421,6 +12638,7 @@ SUPPRIME | POST /api/interventions/:id/envois | inexistant | défaut | 401 « Co
 SUPPRIME | POST /api/interventions/:id/facture-temps-passe | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/interventions/:id/rapports | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/interventions/:id/site | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12610,6 +12828,7 @@ SYSTEME | POST /api/contrats-maintenance | — | défaut | 401 « Compte introuv
 SYSTEME | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-maintenance/generation-visites | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12644,6 +12863,7 @@ SYSTEME | POST /api/interventions/:id/envois | inexistant | défaut | 401 « Com
 SYSTEME | POST /api/interventions/:id/facture-temps-passe | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/interventions/:id/rapports | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/interventions/:id/site | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13216,6 +13436,8 @@ TECH | POST /api/contrats-maintenance/:id/avancer-echeance | inexistant | défau
 TECH | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -13392,6 +13614,19 @@ TECH | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-si
 TECH | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 TECH | POST /api/interventions/:id/suites | inexistant | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. »
 TECH | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 TECH | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
@@ -14042,6 +14277,8 @@ TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/avancer-echeance | inexista
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/generer-intervention | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/site | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-maintenance/generation-visites | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/contrats-recurrents | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14218,6 +14455,19 @@ TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | intervention-
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | intervention-terminee-signee | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | POST /api/interventions/:id/remise-a-planifier | visite-contrat | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | curative-creee-ct-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | curative-sans-chantier-branche | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | inexistant | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-affaire-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-affaire-annulee-en-cours | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-affectee-tech | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-annulee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-autre | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-chantier-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-creee-ct | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-terminee-motif | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | intervention-terminee-signee | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
+TECH-SANS-FICHE | POST /api/interventions/:id/site | visite-contrat | défaut | 403 « Saisie du site réservée à l’encadrement SAV. »
 TECH-SANS-FICHE | POST /api/interventions/:id/suites | inexistant | défaut | 403 « Création d’une suite réservée à l’encadrement du SAV. »
 TECH-SANS-FICHE | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 400 validation-avant-droit
 TECH-SANS-FICHE | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-annulee | défaut | 400 validation-avant-droit
