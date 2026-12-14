@@ -37,7 +37,7 @@ import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIde
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
 import { DatePrestationManquanteError, avecSignaux, datesPreremplies, exigerDatePrestation } from './enTete';
-import { avecSignalFactureElectronique } from './signalFactureElectronique';
+import { avecSignalFactureElectronique, controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
@@ -347,6 +347,8 @@ export function enregistrerRoutesFactures(app: Express): void {
         // Identité fiscale de la société (lot FE-1a) : non bloquante, elle ne change pas `pret`.
         controleIdentiteFiscale(settings),
         await controleIdentiteClients(prisma),
+        // Données de la facture électronique des brouillons (lot FE-2d-3c) : non bloquant, il ne change pas `pret`.
+        await controleFactureElectroniqueBrouillons(prisma),
       ];
       res.json({ pret: controles.every(controle => !controle.bloquant || controle.pret), controles });
     } catch { res.status(500).json({ error: 'Lecture des prérequis de facturation impossible.' }); }

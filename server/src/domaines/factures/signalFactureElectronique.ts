@@ -5,7 +5,7 @@ import { copiesPaiement, optionDebitsEmission } from './copiesEmission';
 import { categorieALEmission, decisionLieu, type DecisionLieu } from './enTete';
 import { codesUnite, copiesLigne } from './lignesTva';
 import { SITE_FACTURATION_ORDRE } from './metier';
-import { donneesObligatoiresManquantes, jourIso, modeleCanonique, ri1Manquant, sourceLignes, sourceVentilation, type ModeleCanonique, type SourcePiece } from './modeleCanonique';
+import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, jourIso, modeleCanonique, ri1Manquant, sourceLignes, sourceVentilation, type ModeleCanonique, type SourcePiece } from './modeleCanonique';
 
 // Signal des données obligatoires de la facture électronique manquantes sur un brouillon (lot FE-2d-3a ; FE-2 Q1 A, réponse de
 // Nelson du 06-12-2026, texte de l'option : « Les manques sont signalés sur le brouillon et dans « Prêt à facturer ». Le refus
@@ -25,22 +25,48 @@ import { donneesObligatoiresManquantes, jourIso, modeleCanonique, ri1Manquant, s
 // - client « B2B UE » : la mention du numéro de TVA du client (RI-1 de l'avis sur #888), pour une ligne K ou AE sans BT-48 ;
 // - client particulier qui porte une ligne K ou AE : incohérence (Iris refuse tout numéro de TVA à un particulier) ;
 // - sinon rien. Textes repris de l'avis (§ 2.8) ; jamais de date d'obligation ni de valeur.
-export const SIGNAL_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre. À compléter : fiche du client.';
+// Signal aligné sur le contrôle avant le numéro (lot FE-2d-3c ; N1 du contrôle de cohérence avant la fusion de #896, #897) :
+// - réglage « Contrôle de la facture électronique avant le numéro » activé : un brouillon « B2B France » signale aussi les
+//   écarts du format (BR-CO-17, BR-O-11, BR-O-12), et une seule phrase finale dit que l'émission sera refusée (N5 du contrôle
+//   du cadrage de FE-2d-3c, au lieu d'une mention par donnée) ; désactivé, le signal reste celui de FE-2d-3a ;
+// - le refus de RI-1 étant toujours actif (#896), son signal le dit ;
+// - le SIRET de la société, que l'émission exige toujours (identité de l'émetteur), est nommé quand il manque, hors de la
+//   liste des données de l'EN16931 (N8 des montants et N-4 de l'avis sur #894, #895 ; N1 du contrôle du cadrage).
+// Le décompte de « Prêt à facturer » (controleFactureElectroniqueBrouillons) compte exactement les brouillons que ce signal
+// nomme (B4 du contrôle du cadrage).
+export const SIGNAL_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
 export const SIGNAL_INCOHERENCE_PARTICULIER = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
 export const PREFIXE_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
+export const PREFIXE_ECARTS_FE = 'Incohérences pour la facture électronique : ';
 export const SUFFIXE_REFUS = ' (l’émission sera refusée)';
+export const PHRASE_CONTROLE_ACTIVE = 'L’émission sera refusée tant qu’elles demeurent (contrôle de la facture électronique avant le numéro activé).';
+export const SIRET_SOCIETE = 'SIRET de la société';
 
-export function signalFactureElectronique(m: ModeleCanonique): string | null {
-  if (!m.contexte.brouillon) return null;
+// État du signal d'un brouillon : son texte (ou null) et s'il annonce un refus de l'émission.
+export type EtatSignal = { texte: string | null; refus: boolean };
+export function etatSignalFactureElectronique(m: ModeleCanonique, controleActive = false): EtatSignal {
+  if (!m.contexte.brouillon) return { texte: null, refus: false };
   const { typeClient } = m.contexte;
   const kOuAe = m.lignes.some((l) => l.categorie === 'K' || l.categorie === 'AE');
-  if (typeClient === TYPE_CLIENT_PARTICULIER) return kOuAe ? SIGNAL_INCOHERENCE_PARTICULIER : null;
-  if (typeClient === 'B2B_UE') return ri1Manquant(m) ? SIGNAL_RI1 : null;
-  const manques = donneesObligatoiresManquantes(m);
-  if (typeClient !== 'B2B_FRANCE' || !manques.length) return null;
-  const donnees = manques.map((x) => `${x.libelle} (${x.bt})${x.refusEmission ? SUFFIXE_REFUS : ''}`).join(' ; ');
-  const qui = [...new Set(manques.map((x) => x.aCompleter))].join(' ; ');
-  return `${PREFIXE_SIGNAL_FE}${donnees}. À compléter : ${qui}.`;
+  if (typeClient === TYPE_CLIENT_PARTICULIER) return { texte: kOuAe ? SIGNAL_INCOHERENCE_PARTICULIER : null, refus: false };
+  if (typeClient === 'B2B_UE') return ri1Manquant(m) ? { texte: SIGNAL_RI1, refus: true } : { texte: null, refus: false };
+  if (typeClient !== 'B2B_FRANCE') return { texte: null, refus: false };
+  const manques: Array<{ libelle: string; bt: string | null; aCompleter: string; refusEmission: boolean }> = donneesObligatoiresManquantes(m);
+  if (!m.vendeur?.siret) manques.push({ libelle: SIRET_SOCIETE, bt: null, aCompleter: A_COMPLETER.SOCIETE, refusEmission: true });
+  const ecarts = controleActive ? ecartsDuFormat(m) : [];
+  if (!manques.length && !ecarts.length) return { texte: null, refus: false };
+  const marque = (refus: boolean) => (refus && !controleActive ? SUFFIXE_REFUS : '');
+  const parties: string[] = [];
+  if (manques.length) parties.push(`${PREFIXE_SIGNAL_FE}${manques.map((x) => `${x.libelle}${x.bt ? ` (${x.bt})` : ''}${marque(x.refusEmission)}`).join(' ; ')}.`);
+  if (ecarts.length) parties.push(`${PREFIXE_ECARTS_FE}${ecarts.map((x) => `${x.libelle} (${x.bt})`).join(' ; ')}.`);
+  if (controleActive) parties.push(PHRASE_CONTROLE_ACTIVE);
+  const qui = [...new Set(manques.map((x) => x.aCompleter))];
+  if (qui.length) parties.push(`À compléter : ${qui.join(' ; ')}.`);
+  return { texte: parties.join(' '), refus: controleActive || manques.some((x) => x.refusEmission) };
+}
+
+export function signalFactureElectronique(m: ModeleCanonique, controleActive = false): string | null {
+  return etatSignalFactureElectronique(m, controleActive).texte;
 }
 
 // --- Préfiguration des brouillons ---
@@ -66,6 +92,11 @@ const SELECTION_BROUILLON = {
 } satisfies Prisma.FactureSelect;
 type BrouillonLu = Prisma.FactureGetPayload<{ select: typeof SELECTION_BROUILLON }>;
 const SELECTION_SITE = { id: true, adresse: true, complementAdresse: true, codePostal: true, ville: true, codePays: true } as const;
+const SELECTION_SOCIETE = {
+  raisonSociale: true, nomCommercial: true, siret: true, tvaIntra: true, adresse: true, codePostal: true, ville: true, codePays: true,
+  telephone: true, email: true, siteWeb: true, piedFacture: true, couleurPrimaire: true, logoDocumentId: true, siren: true, adresseReceptionStatuts: true,
+  optionDebits: true, moyenPaiementAttendu: true, iban: true, bic: true,
+} satisfies Prisma.CompanySettingsSelect;
 
 // Lieu que l'émission copierait (copiesLieuExecution) : même décision, sans verrou.
 function decisionDuBrouillon(b: BrouillonLu): DecisionLieu {
@@ -81,7 +112,9 @@ export async function prefigurerBrouillons(tx: Prisma.TransactionClient, ids: st
   if (!ids.length) return new Map();
   const brouillons = await tx.facture.findMany({ where: { id: { in: ids }, statut: 'BROUILLON' }, select: SELECTION_BROUILLON });
   if (!brouillons.length) return new Map();
-  const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' } });
+  // Société lue sans l'IBAN ni le BIC au-delà du bloc paiement, champs limités à ceux que lisent identiteNormalisee,
+  // copiesPaiement et l'option pour les débits (N3 de l'audit des droits de #894, #895).
+  const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: SELECTION_SOCIETE });
   const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { penalites: true, escompte: true, indemniteForfaitaire: true } });
   const casIds = [...new Set(brouillons.flatMap((b) => b.lignes.flatMap((l) => (l.casTvaZeroId ? [l.casTvaZeroId] : []))))];
   const cas = casIds.length ? await tx.casTvaZero.findMany({ where: { id: { in: casIds } }, select: { id: true, tvaCategorie: true, tvaMotifCode: true, tvaMotifTexte: true, tvaMention: true } }) : [];
@@ -133,11 +166,43 @@ export async function prefigurerBrouillons(tx: Prisma.TransactionClient, ids: st
   }));
 }
 
+// Réglage « Contrôle de la facture électronique avant le numéro » (lot FE-2d-3b), lu sans verrou.
+export async function controleFactureElectroniqueActive(tx: Prisma.TransactionClient): Promise<boolean> {
+  const reglage = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { controleFactureElectronique: true } });
+  return reglage?.controleFactureElectronique === true;
+}
+
 // Ajoute `signalFactureElectronique` (texte ou null) à chaque pièce de la liste ; null pour toute pièce émise.
 export async function avecSignalFactureElectronique<F extends { id: string; statut: string }>(tx: Prisma.TransactionClient, factures: F[]): Promise<Array<F & { signalFactureElectronique: string | null }>> {
-  const modeles = await prefigurerBrouillons(tx, factures.filter((f) => f.statut === 'BROUILLON').map((f) => f.id));
+  const ids = factures.filter((f) => f.statut === 'BROUILLON').map((f) => f.id);
+  const [modeles, controleActive] = ids.length ? await Promise.all([prefigurerBrouillons(tx, ids), controleFactureElectroniqueActive(tx)]) : [new Map<string, ModeleCanonique>(), false];
   return factures.map((f) => {
     const modele = modeles.get(f.id);
-    return { ...f, signalFactureElectronique: modele ? signalFactureElectronique(modele) : null };
+    return { ...f, signalFactureElectronique: modele ? signalFactureElectronique(modele, controleActive) : null };
   });
+}
+
+// --- Contrôle « Données de la facture électronique » de « Prêt à facturer » (lot FE-2d-3c ; FE-2 Q1 A, « Les manques sont
+// signalés sur le brouillon et dans « Prêt à facturer » » ; lecture retenue, choix par défaut, à confirmer : un décompte des
+// brouillons que le signal nomme, sans numéro ni valeur). Toujours non bloquant : il n'entre pas dans `pret` du diagnostic.
+export function controleFactureElectroniqueDepuisEtats(etats: EtatSignal[], controleActive: boolean) {
+  const signales = etats.filter((e) => e.texte !== null).length;
+  const refuses = etats.filter((e) => e.texte !== null && e.refus).length;
+  const reglage = controleActive ? 'Contrôle avant le numéro activé.' : 'Contrôle avant le numéro désactivé (écran Société).';
+  return {
+    cle: 'FACTURE_ELECTRONIQUE',
+    bloquant: false,
+    pret: signales === 0,
+    libelle: 'Données de la facture électronique (brouillons)',
+    detail: signales === 0
+      ? `${reglage} Aucun brouillon ne porte de signal de la facture électronique.`
+      : `${reglage} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} dont l’émission sera refusée tant que le signal demeure ; le détail figure sur chaque brouillon.`,
+    route: '/factures',
+  };
+}
+
+export async function controleFactureElectroniqueBrouillons(tx: Prisma.TransactionClient) {
+  const brouillons = await tx.facture.findMany({ where: { statut: 'BROUILLON' }, select: { id: true } });
+  const [modeles, controleActive] = await Promise.all([prefigurerBrouillons(tx, brouillons.map((b) => b.id)), controleFactureElectroniqueActive(tx)]);
+  return controleFactureElectroniqueDepuisEtats([...modeles.values()].map((m) => etatSignalFactureElectronique(m, controleActive)), controleActive);
 }
