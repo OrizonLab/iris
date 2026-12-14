@@ -389,6 +389,58 @@ if (!process.env.TEST_DATABASE_URL) {
       await refuse('intervention', sansSite.id, {}, 'SA', 400, MSG.siteAbsentIntervention, 'fiche réactivée : la saisie');
     });
 
+    // Devis signé d'un client, prêt à convertir (comme dans l'application : envoyé, puis signé).
+    const devisSigne = async (cl, objet) => {
+      const devis = await b.ok(b.appeler('post', '/devis', { clientId: cl.id, objet: `TEST QL-2 ${objet} ${b.suffixe()}`, lignes: [{ designation: 'TEST Pose', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }] }), 201);
+      await b.ok(b.appeler('put', `/devis/${devis.id}/statut`, { statut: 'ENVOYE' }));
+      await b.ok(b.appeler('post', `/devis/${devis.id}/signature`, { signataire: 'TEST Signataire QL-2', confirme: true }), 201);
+      return devis;
+    };
+
+    // Ordre des refus (suite ; en-tête du code : « affaire annulée, contrat annulé, client désactivé, puis la saisie ») :
+    // l'affaire annulée l'emporte sur le client désactivé et sur la saisie, pour chaque compte de l'encadrement qui la voit.
+    // Lecture écartée : le client désactivé lu avant l'affaire, qui donnerait un remède (« réactivez-le ») sans effet, puisque
+    // l'affaire annulée refuserait encore.
+    test('ordre des refus de l’intervention : l’affaire annulée avant le client désactivé et la saisie ; sans écriture', async () => {
+      const { client: cl, sites: [, travaux] } = await client({ libelle: 'affaire annulée et désactivé' });
+      const devis = await devisSigne(cl, 'affaire et client désactivé');
+      const chantier = await b.ok(b.appeler('post', `/devis/${devis.id}/convertir`, { cible: 'CHANTIER' }), 201);
+      const it = await intervention(cl, { chantierId: chantier.id });
+      await b.ok(b.appeler('post', `/devis/${devis.id}/annulation`, { motif: 'TEST le client renonce QL-2 (ordre)' }));
+      await desactiver(cl);
+      assert.deepEqual([(await b.prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).statut, (await b.prisma.client.findUniqueOrThrow({ where: { id: cl.id } })).actif], ['ANNULE', false], 'témoin : affaire annulée, client désactivé');
+      for (const code of ['SA', 'AT']) await refuse('intervention', it.id, { siteId: travaux.id }, code, 409, MSG.affaireAnnulee, `${code} : affaire annulée, client désactivé`);
+      await refuse('intervention', it.id, { siteId: c.siteAutreClient.id }, 'SA', 409, MSG.affaireAnnulee, 'affaire annulée, client désactivé, site d’un autre client');
+      await refuse('intervention', it.id, {}, 'SA', 409, MSG.affaireAnnulee, 'affaire annulée, client désactivé, corps vide');
+    });
+
+    // Ordre des refus du contrat (en-tête de contrats/siteRenseigne.ts) : rôle (403), contrat absent (404), annulé, site déjà
+    // renseigné, client désactivé (409), puis la saisie (400 site absent, 404 site d'un autre client). Chaque cas réunit deux
+    // causes : la première l'emporte. Le contrat annulé est converti d'un devis avec son site, puis annulé avec lui. Lectures
+    // écartées : un 400 ou un 404 qui masquerait le rôle ; un remède « réactivez-le » donné sur un contrat annulé ou qui a déjà
+    // un site.
+    test('ordre des refus du contrat : rôle, contrat absent, annulé, site déjà renseigné, client désactivé, puis la saisie ; sans écriture', async () => {
+      const { client: pro, sites: [facturation, travaux] } = await client({ particulier: false, libelle: 'ordre du contrat', sites: [{ ...SITE_FACTURATION, nom: 'TEST Siège ordre QL-2' }, SITE_TRAVAUX] });
+      const devis = await devisSigne(pro, 'contrat annulé avec son site');
+      const annuleAvecSite = await b.ok(b.appeler('post', `/devis/${devis.id}/convertir`, { cible: 'CONTRAT', siteId: travaux.id, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-01-2025' }), 201);
+      await b.ok(b.appeler('post', `/devis/${devis.id}/annulation`, { motif: 'TEST le client renonce au contrat QL-2 (ordre)' }));
+      const avecSite = await contrat(pro, { siteId: travaux.id });
+      const sansSite = await contrat(pro);
+      await desactiver(pro);
+      assert.deepEqual(await ligne('contrat', annuleAvecSite.id), { siteId: travaux.id, statut: 'ANNULE' }, 'témoin : contrat annulé, avec son site');
+      const cas = [
+        ['conducteur, contrat annulé, corps vide', annuleAvecSite.id, {}, 'CT', 403, MSG.roleContrat],
+        ['technicien, contrat inexistant, corps vide', randomUUID(), {}, 'TECH', 403, MSG.roleContrat],
+        ['annulé qui a un site, client désactivé', annuleAvecSite.id, { siteId: facturation.id }, 'SA', 409, MSG.contratAnnule],
+        ['site déjà renseigné, client désactivé, corps vide', avecSite.id, {}, 'AT', 409, MSG.contratDejaSite],
+        ['client désactivé, site d’un autre client', sansSite.id, { siteId: c.siteAutreClient.id }, 'SA', 409, MSG.clientDesactiveContrat],
+      ];
+      for (const [quoi, id, corps, code, statut, message] of cas) await refuse('contrat', id, corps, code, statut, message, quoi);
+      await reactiver(pro);
+      await refuse('contrat', sansSite.id, {}, 'SA', 400, MSG.siteAbsentContrat, 'fiche réactivée : la saisie');
+      await refuse('contrat', sansSite.id, { siteId: c.siteAutreClient.id }, 'SA', 404, MSG.siteIntrouvableContrat, 'fiche réactivée : site d’un autre client');
+    });
+
     // Cadrage, section 3.1 : « sous verrou de la ligne (deux saisies concurrentes : la seconde reçoit 409) ». Une transaction
     // tient la ligne de l'intervention FOR UPDATE et y pose un site, comme une première saisie, sans valider : la seconde saisie
     // attend sur son verrou de l'intervention (arbre de blocage), puis, la première validée, relit le site et répond 409, sans
