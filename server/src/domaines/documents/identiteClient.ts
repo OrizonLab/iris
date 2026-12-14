@@ -3,9 +3,10 @@ import { SITE_FACTURATION_ORDRE } from '../factures/metier';
 import { TYPE_CLIENT_PARTICULIER, sirenExige } from '../clients/metier';
 
 // Identité minimale du client pour signer un devis et pour émettre une facture (lot 6a-2 bis), décidée par Nelson le
-// 23-10-2026, portée depuis le lot FE-1c par le type de client, et, depuis le lot FE-2d-2, par la réponse Q1 A de Nelson du
-// 13-12-2026 (« SIREN exigé pour « B2B France » et « Entité publique », interdit pour « Particulier », facultatif pour les autres
-// types », qui remplace la règle du 23-10-2026, « un SIREN suffit », appliquée jusque-là à tout type sauf « Particulier ») :
+// 23-10-2026, portée depuis le lot FE-1c par le type de client, et, depuis le lot FE-2d-2, par la réponse « A » de Nelson du
+// 13-12-2026 à la question Q1 de FE-1 (lecture retenue, à corriger par Nelson si besoin : SIREN exigé pour « B2B France » et
+// « Entité publique », interdit pour « Particulier », facultatif pour les autres types ; elle remplace la règle du 23-10-2026,
+// « un SIREN suffit », appliquée jusque-là à tout type sauf « Particulier ») :
 //   - tout client porte un nom (raison sociale, ou nom complet pour un particulier) et une adresse de facturation (« L’identité
 //     minimal d’un client sans siret, avoir le nom du client complet et de son adresse ») ;
 //   - un client « B2B France » ou « Entité publique » porte en plus un SIREN (TYPES_CLIENT_SIREN_EXIGE, ../clients/metier).

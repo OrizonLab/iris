@@ -96,7 +96,7 @@ const REFUS = {
   },
   ecriture: 'Accès réservé au super administrateur',
   // Refus de numérotation de FE-2d-2 (Q3 A ; cadrage FE-2d-2 v2, § 2.2, « Messages », choix par défaut 2, à confirmer).
-  numerotation: (annee, ancien, nouveau) => `Numérotation refusée : les factures de ${annee} portent le préfixe « ${ancien} », différent du préfixe de facture en vigueur, « ${nouveau} » (un seul préfixe par année). Datez la facture dans l’année en cours : la date d’un brouillon ne se modifie que sur une facture d’échéance ; pour une autre facture, créez un nouveau brouillon daté de l’année en cours.`,
+  numerotation: (annee, ancien, nouveau) => `Numérotation refusée : les factures de ${annee} portent le préfixe « ${ancien} », différent du préfixe de facture en vigueur, « ${nouveau} » (un seul préfixe par année). Datez la facture dans l’année en cours : la date d’un brouillon ne se modifie que sur une facture d’échéance ; pour une autre facture, créez un nouveau brouillon daté de l’année en cours. Une facture au temps passé, unique, n’admet pas de second brouillon : tant qu’aucune facture de l’année en cours n’est numérotée, le super administrateur peut rétablir le préfixe « ${ancien} » le temps d’émettre ce brouillon, puis remettre « ${nouveau} ».`,
   // Refus de FE-1a (identiteFiscale.ts), contrôlé sous le verrou avant les préfixes.
   siretSiren: 'Le SIRET de la société doit commencer par son SIREN (ses 9 premiers chiffres) : corrigez le SIRET ou le SIREN.',
 };

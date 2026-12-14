@@ -42,9 +42,11 @@ export const TYPE_CLIENT_PARTICULIER: TypeClient = 'PARTICULIER';
 export const LIBELLES_TYPE_CLIENT: Record<TypeClient, string> = {
   B2B_FRANCE: 'B2B France', B2B_UE: 'B2B UE', B2B_HORS_UE: 'B2B hors UE', PARTICULIER: 'Particulier', ENTITE_PUBLIQUE: 'Entité publique', ASSOCIATION: 'Association',
 };
-// Types dont le SIREN est exigé pour signer un devis et pour émettre une facture (lot FE-2d-2 ; réponse Q1 A de Nelson du
-// 13-12-2026 : « SIREN exigé pour « B2B France » et « Entité publique », interdit pour « Particulier », facultatif pour les autres
-// types », qui remplace la règle du 23-10-2026). Règle en code, sans réglage : identification du client sur la facture, décidée
+// Types dont le SIREN est exigé pour signer un devis et pour émettre une facture (lot FE-2d-2 ; réponse « A » de Nelson du
+// 13-12-2026 à la question Q1 de FE-1, dont l'option A, texte de Claude Code du 05-12-2026, est « SIREN exigé pour « B2B
+// France » et « Entité publique » ; interdit pour « Particulier » ; facultatif pour « B2B UE », « B2B hors UE » et
+// « Association » » ; lecture retenue, à corriger par Nelson si besoin : à la signature d'un devis comme à l'émission d'une
+// facture ; elle remplace la règle du 23-10-2026). Règle en code, sans réglage : identification du client sur la facture, décidée
 // par Nelson (règle permanente 1 ; docs/PARAMETRAGE-INVENTAIRE.md). documents/identiteClient.ts l'applique ; copie de l'écran
 // dans client/src/lib/identiteClient.ts, comparée par un test.
 export const TYPES_CLIENT_SIREN_EXIGE: readonly TypeClient[] = ['B2B_FRANCE', 'ENTITE_PUBLIQUE'];
