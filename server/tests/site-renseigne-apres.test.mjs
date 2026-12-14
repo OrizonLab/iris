@@ -2,9 +2,9 @@
 // sections 3 et 5, critères 1 à 5 ; contrôle de cohérence avant le code, B1 et B2 appliqués, N3, N5, N7, N9, N10, N13).
 //
 // Décision appliquée : réponse de Nelson du 14-12-2026 (13:03:02 UTC) à la carte QL-2 (« Comment facturer des travaux d'un
-// particulier quand l'intervention n'a pas de site ? »), option « Lot pour renseigner le site après » : « Un lot ajoute une
-// modification du site d'une intervention ou d'un contrat de maintenance, journalisée, avant la mise en service. » Raison
-// donnée : « La voie existante ne couvre pas l'intervention terminée, cas ordinaire au moment de facturer. » Elle tranche
+// particulier quand l'intervention n'a pas de site ? »), option « Lot pour renseigner le site après » ; textes de la carte rédigés par
+// Claude Code, seul le choix est de Nelson : « Un lot ajoute une modification du site d'une intervention ou d'un contrat de
+// maintenance, journalisée, avant la mise en service. » Raison donnée : « La voie existante ne couvre pas l'intervention terminée, cas ordinaire au moment de facturer. » Elle tranche
 // N-28. S'y ajoutent QF-2 A (13-12-2026) et QL-1 (14-12-2026, « Rappel et site du contrat ») : la facture d'un particulier
 // copie à l'émission le lieu tiré du site de l'affaire, et son brouillon porte un signal non bloquant quand aucun lieu ne
 // serait copié.
@@ -163,6 +163,12 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(res.body.id, id, `${quoi} : réponse`);
       assert.equal(res.body.siteId, site.id, `${quoi} : site rendu`);
       assert.deepEqual(res.body.site, siteCourt(site), `${quoi} : site rendu (nom, ville)`);
+      // Données rendues (audit des droits de #902, T1) : le client se réduit à son identifiant et à sa raison sociale (et à son
+      // état pour un contrat), sans aucune autre relation (contact, affaire, affectations, comptes rendus) : ni coordonnées du
+      // client, données personnelles d'un particulier comprises, ni contact. Lecture écartée : un instantané élargi au client entier.
+      const clesClient = type === 'intervention' ? ['id', 'raisonSociale'] : ['actif', 'id', 'raisonSociale'];
+      assert.deepEqual(Object.keys(res.body.client).sort(), clesClient, `${quoi} : client rendu réduit`);
+      for (const relation of ['contact', 'chantier', 'affectations', 'rapports', 'planningEvent', 'contratMaintenance']) assert.ok(!(relation in res.body), `${quoi} : ${relation} non rendu`);
       assert.deepEqual(tablesChangees(empreinteAvant, await b.empreinte()), [type === 'intervention' ? 'Intervention' : 'ContratMaintenance', 'JournalSaisieChantier'], `${quoi} : tables écrites`);
       assert.equal((await ligne(type, id)).siteId, site.id, `${quoi} : site en base`);
       const entrees = await journal(type, id);
@@ -177,6 +183,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(Object.keys(entree.avant).sort(), Object.keys(entree.apres).sort(), `${quoi} : instantanés de même forme`);
       assert.deepEqual([entree.avant.siteId, entree.avant.site], [null, null], `${quoi} : avant, sans site`);
       assert.deepEqual([entree.apres.siteId, entree.apres.site], [site.id, siteCourt(site)], `${quoi} : après, le site`);
+      for (const [nom, instantane] of [['avant', entree.avant], ['après', entree.apres]]) assert.deepEqual(Object.keys(instantane.client).sort(), clesClient, `${quoi} : client réduit dans l’instantané ${nom}`);
       const differents = Object.keys(entree.apres).filter((cle) => JSON.stringify(entree.avant[cle]) !== JSON.stringify(entree.apres[cle])).sort();
       assert.deepEqual(differents.filter((cle) => cle !== 'updatedAt'), ['site', 'siteId'], `${quoi} : seul le site change dans l’instantané`);
       return { res, entree };
@@ -477,6 +484,36 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await journal('intervention', simultanee.id)).filter((e) => e.action === ACTION).length, 1, 'une seule entrée');
     });
 
+    // Audit des droits de #902, T2 (en-tête du code : « l'intervention (FOR UPDATE), puis, pour une visite, son contrat (FOR
+    // UPDATE), puis l'affaire (FOR SHARE) ») : l'affaire se relit sous verrou partagé. Une transaction tient l'affaire FOR NO
+    // KEY UPDATE, le verrou que prend l'annulation du devis, et la passe « annulée » sans valider : la saisie attend sur le
+    // verrou de l'affaire (arbre de blocage), puis, l'annulation validée, reçoit le refus de l'affaire annulée, sans écriture.
+    // Lecture écartée : une affaire relue hors verrou, qui verrait l'affaire encore en cours et poserait le site (200).
+    test('concurrence : une saisie engagée pendant l’annulation de l’affaire attend son verrou, puis reçoit le refus de l’affaire annulée, sans écriture', async () => {
+      const { client: cl, sites: [, travaux] } = await client({ libelle: 'annulation concurrente' });
+      const devis = await devisSigne(cl, 'annulation concurrente');
+      const chantier = await b.ok(b.appeler('post', `/devis/${devis.id}/convertir`, { cible: 'CHANTIER' }), 201);
+      const it = await intervention(cl, { chantierId: chantier.id });
+      const tenu = await tenirVerrou(b.prisma, async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Chantier" WHERE "id" = ${chantier.id} FOR NO KEY UPDATE`;
+        await tx.chantier.update({ where: { id: chantier.id }, data: { statut: 'ANNULE', annuleLe: new Date() } });
+      }, { contexte: 'annulation concurrente de l’affaire' });
+      let fini = false;
+      const reponse = Promise.resolve(renseigner('intervention', it.id, { siteId: travaux.id })).finally(() => { fini = true; });
+      let attend;
+      try {
+        attend = await attendreArbre(b.prisma, tenu.pid, { fini: () => fini, requete: 'FROM "Chantier" WHERE "id" = \\$1 FOR SHARE' });
+      } finally {
+        tenu.liberer();
+        await tenu.fin;
+      }
+      const res = await reponse;
+      assert.ok(attend, 'la saisie attend le verrou de l’affaire');
+      assert.deepEqual([res.status, res.body.error], [409, MSG.affaireAnnulee], JSON.stringify(res.body));
+      assert.equal((await ligne('intervention', it.id)).siteId, null, 'intervention toujours sans site');
+      assert.equal((await journal('intervention', it.id)).filter((e) => e.action === ACTION).length, 0, 'aucune entrée au journal');
+    });
+
     // Une suite déjà créée garde son site, ou son absence (copié à sa création, en-tête du code) ; une suite créée après la
     // saisie copie le site de l'intervention initiale. Écarte une propagation du site aux suites existantes (hors périmètre).
     test('suite : celle déjà créée reste sans site ; celle créée après la saisie reçoit le site de l’intervention initiale', async () => {
@@ -677,7 +714,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const brouillon = await b.facturer(recurrent.id, '2025-04-01');
       await statutContrat(cm.id, 'TERMINE');
       assert.deepEqual(await signaux([brouillon.id, emiseAvant.id]), { [brouillon.id]: SIGNAL_LIEU.ECHEANCE_SANS_SITE, [emiseAvant.id]: null }, 'avant la saisie');
-      assert.equal(SIGNAL_LIEU.ECHEANCE_SANS_SITE, 'Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; renseignez-le sur ce contrat (« Renseigner le site »), sinon la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.', 'texte du signal : il dit le remède (section 3.4)');
+      assert.equal(SIGNAL_LIEU.ECHEANCE_SANS_SITE, 'Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; renseignez-le sur le contrat de maintenance (« Renseigner le site ») ou rattachez un contrat de maintenance qui en a un, sinon la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.', 'texte du signal : il dit le remède (section 3.4)');
       const figeeAvant = { lieu: await o.lieu(emiseAvant.id), totaux: await totaux(emiseAvant.id), facture: await b.facture(emiseAvant.id) };
       assert.deepEqual(figeeAvant.lieu, LIEU_NUL, 'témoin : émise sans lieu');
       const totauxBrouillon = await totaux(brouillon.id);

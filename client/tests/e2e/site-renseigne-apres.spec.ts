@@ -21,8 +21,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // (server/src/domaines/factures/enTete.ts, interventions/siteRenseigne.ts, clients/siteRenseigne.ts), apostrophe typographique.
 const RENSEIGNER = 'Renseigner le site';
 const ENREGISTRER = 'Enregistrer le site';
-const AIDE_SITE_INTERVENTION = 'Le site se renseigne une fois : il ne se change plus ensuite. Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux.';
-const AIDE_SITE_CONTRAT = 'Le site se renseigne une fois : il ne se change plus ensuite. Les visites générées ensuite porteront ce site ; les visites déjà créées restent sans site (renseignez-les depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat portera ce site comme lieu des travaux.';
+const AIDE_SITE_INTERVENTION = 'Le site se renseigne une fois : il ne se change plus ensuite. Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
+const AIDE_SITE_CONTRAT = 'Le site se renseigne une fois : il ne se change plus ensuite. Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
 const SANS_SITE_CLIENT = 'Ce client n’a aucun site : ajoutez-le d’abord sur la fiche du client.';
 const CHOISISSEZ = 'Choisissez un site.';
 const SUCCES_INTERVENTION = 'Site de l’intervention renseigné.';

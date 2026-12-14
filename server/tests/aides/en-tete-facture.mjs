@@ -106,7 +106,7 @@ export const SIGNAL_LIEU = {
   CONTRAT: `Lieu des travaux absent : le contrat de maintenance n’a pas de site ; renseignez-le sur le contrat (« Renseigner le site »), sinon ${SUITE_SANS_LIEU}`,
   CHANTIER: 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.',
   ECHEANCE_SANS_CONTRAT_MAINTENANCE: `Lieu des travaux absent : aucun contrat de maintenance n’est rattaché au contrat récurrent (rattachez celui des visites) ; ${SUITE_SANS_LIEU}`,
-  ECHEANCE_SANS_SITE: `Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; renseignez-le sur ce contrat (« Renseigner le site »), sinon ${SUITE_SANS_LIEU}`,
+  ECHEANCE_SANS_SITE: `Lieu des travaux absent : le contrat de maintenance rattaché au contrat récurrent n’a pas de site ; renseignez-le sur le contrat de maintenance (« Renseigner le site ») ou rattachez un contrat de maintenance qui en a un, sinon ${SUITE_SANS_LIEU}`,
   HORS_AFFAIRE: 'Si cette facture porte des travaux exécutés ailleurs qu’à l’adresse du client, facturez-les depuis l’intervention, le contrat de maintenance ou le chantier qui porte ce lieu.',
 };
 

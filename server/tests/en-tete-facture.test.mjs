@@ -928,10 +928,11 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Critère 8 : « il disparaît quand le site ou l'adresse est renseigné ». L'adresse du chantier se renseigne par
     // PATCH /api/chantiers/:id (administration, chantier terminé) : une adresse d'espaces le laisse ; une adresse le retire, et
-    // l'émission copie alors cette adresse. Aucune route d'Iris ne change le site d'une intervention ou d'un contrat de
-    // maintenance existants (création seulement) : le site est posé ici par Prisma, pour éprouver la seule lecture du signal
-    // (leur texte constate le manque, sans inviter à renseigner un site). Écarte un signal figé à la création du brouillon, au
-    // lieu d'être relu à chaque lecture de la liste.
+    // l'émission copie alors cette adresse. Le site d'une intervention ou d'un contrat de maintenance est posé ici par Prisma,
+    // pour éprouver la seule lecture du signal ; depuis le lot QL-2, il se renseigne aussi par l'API (POST
+    // /api/interventions/:id/site, POST /api/contrats-maintenance/:id/site), dont le texte du signal dit le remède, éprouvé
+    // par site-renseigne-apres.test.mjs. Écarte un signal figé à la création du brouillon, au lieu d'être relu à chaque
+    // lecture de la liste.
     test('signal du lieu : disparaît quand l’adresse du chantier est renseignée par l’API, ou le site de l’intervention ou du contrat posé ; une adresse d’espaces le laisse (critère 8)', async () => {
       const chantier = await o.chantier(c.part.client, { dateFin: '2025-02-28' });
       const fChantier = await o.brouillon({ client: c.part.client, affaire: { origine: 'CHANTIER', id: chantier.id } });

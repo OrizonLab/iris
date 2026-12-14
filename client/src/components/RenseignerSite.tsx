@@ -14,8 +14,8 @@ export type SiteARenseigner =
   | { type: 'intervention'; id: string; reference: string; clientId: string }
   | { type: 'contrat'; id: string; titre: string; clientId: string };
 
-export const AIDE_SITE_INTERVENTION = 'Le site se renseigne une fois : il ne se change plus ensuite. Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux.';
-export const AIDE_SITE_CONTRAT = 'Le site se renseigne une fois : il ne se change plus ensuite. Les visites générées ensuite porteront ce site ; les visites déjà créées restent sans site (renseignez-les depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat portera ce site comme lieu des travaux.';
+export const AIDE_SITE_INTERVENTION = 'Le site se renseigne une fois : il ne se change plus ensuite. Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
+export const AIDE_SITE_CONTRAT = 'Le site se renseigne une fois : il ne se change plus ensuite. Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
 
 export const RenseignerSite = ({ cible, onClose, onRenseigne }: { cible: SiteARenseigner; onClose: () => void; onRenseigne: () => void }) => {
   const titreId = useId();

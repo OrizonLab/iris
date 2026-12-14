@@ -1,9 +1,9 @@
 import { Prisma } from '@prisma/client';
 
 // --- Site renseigné après coup (lot QL-2) ---
-// Réponse de Nelson du 14-12-2026 (13:03:02 UTC) à la carte QL-2, option « Lot pour renseigner le site après » : « Un
-// lot ajoute une modification du site d'une intervention ou d'un contrat de maintenance, journalisée, avant la mise en
-// service. » Lecture retenue, à corriger par Nelson si besoin : le site se renseigne quand il manque, il ne se change
+// Réponse de Nelson du 14-12-2026 (13:03:02 UTC) à la carte QL-2 : option « Lot pour renseigner le site après », dont le
+// texte, rédigé par Claude Code, dit : « Un lot ajoute une modification du site d'une intervention ou d'un contrat de
+// maintenance, journalisée, avant la mise en service. » Lecture retenue, à corriger par Nelson si besoin : le site se renseigne quand il manque, il ne se change
 // pas (une correction d'un site existant reste hors du lot). Routes : POST /api/interventions/:id/site
 // (interventions/siteRenseigne.ts) et POST /api/contrats-maintenance/:id/site (contrats/siteRenseigne.ts).
 
