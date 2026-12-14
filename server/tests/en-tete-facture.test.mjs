@@ -26,9 +26,13 @@
 //  - FE-2d-1 (cadrage FE-2d-1 v2 du 13-12-2026, § 2.4, critère 8 ; QF-2 A de Nelson du 13-12-2026 : « A » à « la société
 //    renseigne toujours le site ou l'adresse, puis FE-2d le signale ») : la liste des factures expose `signalLieuTravaux`,
 //    non nul pour le brouillon d'un particulier d'origine intervention, contrat de maintenance ou chantier dont l'émission ne
-//    copierait aucun lieu ; nul sinon (professionnel, hors affaire, échéance, pièce émise). Textes du § 2.4, choix par défaut,
-//    à confirmer, ceux de l'intervention et du contrat changés par Claude Code (aucune route ne change leur site). Section
-//    « Signal du lieu des travaux », en fin de fichier.
+//    copierait aucun lieu ; nul sinon (professionnel, pièce émise). Textes du § 2.4, choix par défaut, à confirmer, ceux de
+//    l'intervention et du contrat remplacés par le lot QL-1 (avis de l'expert-comptable sur #884, N-28). Section « Signal du
+//    lieu des travaux », en fin de fichier.
+//  - Lot QL-1 (option « Rappel et site du contrat » de la carte QL-1, choisie par Nelson le 14-12-2026 ; cadrage QL-1,
+//    section 7) : le brouillon hors affaire d'un particulier porte le rappel de l'avis (option B) ; l'échéance d'un abonnement
+//    sans contrat de maintenance rattaché n'a ni signal ni lieu (critère 4). Les autres cas de l'échéance sont éprouvés par
+//    lieu-travaux-ql1.test.mjs.
 //
 // Chaque refus est prouvé sans écriture (empreinte de toute la base). Les factures émises sont datées du jour de la société
 // (chronologie globale) ; les jours de prestation sont en 2025. Fichier propre au lot, avec sa base jetable ; sans
@@ -37,8 +41,8 @@ import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, TEXTES, banc, fr, veille } from './aides/facture-echeance.mjs';
 import {
-  ACTION_BROUILLON, ACTION_BROUILLON_ECHEANCE, CHAMPS_EN_TETE, COLONNES_LIEU, EN_TETE_NUL, LIEU_DES_TRAVAUX, LIEU_NUL, MESSAGES, detail, ligneLieu,
-  ligneLieuSite, outilsFe2c, partie,
+  ACTION_BROUILLON, ACTION_BROUILLON_ECHEANCE, CHAMPS_EN_TETE, COLONNES_LIEU, EN_TETE_NUL, LIEU_DES_TRAVAUX, LIEU_NUL, MESSAGES, SIGNAL_LIEU, detail,
+  ligneLieu, ligneLieuSite, outilsFe2c, partie,
 } from './aides/en-tete-facture.mjs';
 import { outilsFe2b } from './aides/lignes-tva-zero.mjs';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
@@ -660,8 +664,9 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Chantier : pour un particulier, le texte de l'adresse du chantier, rogné ; vide ou absent, rien ; pour un professionnel,
-    // rien. Contrat récurrent : rien.
-    test('lieu, chantier : texte de l’adresse pour un particulier, rogné ; rien pour un professionnel ou sans adresse ; rien pour un contrat récurrent', async () => {
+    // rien. Échéance d'un abonnement sans contrat de maintenance rattaché : rien (lot QL-1, critère 4 ; l'échéance d'un contrat
+    // récurrent qui a un contrat de maintenance rattaché prend son site : lieu-travaux-ql1.test.mjs).
+    test('lieu, chantier : texte de l’adresse pour un particulier, rogné ; rien pour un professionnel ou sans adresse ; rien pour l’échéance d’un abonnement sans contrat de maintenance rattaché', async () => {
       const facturerChantier = async (client, adresse) => {
         const chantier = await o.chantier(client, { dateFin: '2025-02-28', adresse });
         const f = await o.brouillon({ client, affaire: { origine: 'CHANTIER', id: chantier.id } });
@@ -675,7 +680,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const contrat = await b.creerContrat({ client: c.part.client, lignes: [b.ligne()] });
       const echeance = await b.facturer(contrat.id, '2025-04-01');
       await o.emise(echeance.id);
-      assert.deepEqual(await o.lieu(echeance.id), LIEU_NUL, 'contrat récurrent d’un particulier');
+      assert.deepEqual(await o.lieu(echeance.id), LIEU_NUL, 'abonnement d’un particulier sans contrat de maintenance rattaché');
     });
 
     // Le site est lu à l'émission : modifié après la création du brouillon, la copie porte la nouvelle adresse ; modifié après
@@ -810,16 +815,11 @@ if (!process.env.TEST_DATABASE_URL) {
     // -------------------------------------------------------------------------------------------------------------------
     // Signal du lieu des travaux (FE-2d-1, cadrage v2, § 2.4 et critère 8 ; QF-2 A de Nelson du 13-12-2026)
     // -------------------------------------------------------------------------------------------------------------------
-    // Textes du § 2.4 (choix par défaut, à confirmer), un par cause, apostrophe typographique. Ceux de l'intervention et du
-    // contrat de maintenance sont changés par Claude Code (13-12-2026) par rapport au cadrage : aucune route d'Iris ne change
-    // le site d'une intervention ou d'un contrat existants (constat du premier passage de ces tests), si bien qu'ils
-    // constatent le manque au lieu d'inviter à renseigner le site ; celui du chantier, qui se renseigne par
-    // PATCH /api/chantiers/:id, est celui du cadrage.
-    const SIGNAL_LIEU = {
-      INTERVENTION: 'Lieu des travaux absent : l’intervention n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
-      CONTRAT: 'Lieu des travaux absent : le contrat de maintenance n’a pas de site, la facture n’imprimera aucun lieu des travaux.',
-      CHANTIER: 'Lieu des travaux absent : renseignez l’adresse du chantier avant d’émettre.',
-    };
+    // Textes (choix par défaut, à confirmer), un par cause, apostrophe typographique : SIGNAL_LIEU de aides/en-tete-facture.mjs.
+    // Ceux de l'intervention et du contrat de maintenance constatent le manque, aucune route d'Iris ne changeant le site d'une
+    // intervention ou d'un contrat existants ; depuis le lot QL-1, ce sont ceux de l'avis de l'expert-comptable sur #884
+    // (N-28 ; cadrage QL-1, section 7). Celui du chantier, qui se renseigne par PATCH /api/chantiers/:id, est celui du
+    // cadrage FE-2d-1. Le rappel du hors affaire est celui de l'option B de QL-1.
     // Signal de chaque pièce `ids`, lu par `code` dans la liste complète et dans la liste paginée (toutes les pages), sans
     // écriture : le champ figure sur chaque pièce des deux listes, texte ou nul, et vaut la même chose dans les deux.
     const signaux = async (ids, code = 'SA') => {
@@ -870,12 +870,14 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Critère 8 et § 2.4 : pour un particulier, l'intervention ou le contrat de maintenance sans site, le chantier sans adresse
     // ou à l'adresse faite d'espaces portent le texte de leur cause ; un site, même le site de facturation, ou une adresse :
-    // aucun signal ; hors affaire et échéance : aucun signal. Pour un professionnel, aucun signal, quelle que soit l'origine.
-    // Mêmes signaux pour chaque compte de l'administration. Lectures écartées : un signal pour un professionnel (la copie d'un
+    // aucun signal. Lot QL-1 (critère 1 et critère 4) : le hors affaire porte le rappel ; l'échéance d'un abonnement sans
+    // contrat de maintenance rattaché, aucun signal. Pour un professionnel, aucun signal, quelle que soit l'origine. Mêmes
+    // signaux pour chaque compte de l'administration. Lectures écartées : un signal pour un professionnel (la copie d'un
     // professionnel ne prend que le site différent du site de facturation, et son PDF n'imprime aucun lieu) ; un signal sur le
     // site de facturation d'un particulier (copié pour un particulier, NC-3) ; une adresse d'espaces prise pour une adresse
-    // (la copie la rogne) ; un seul texte pour toutes les causes ; un signal hors affaire ou sur une échéance.
-    test('signal du lieu, particulier : intervention ou contrat de maintenance sans site, chantier sans adresse ou d’espaces signalés selon la cause ; site ou adresse, hors affaire, échéance et professionnel sans signal (critère 8)', async () => {
+    // (la copie la rogne) ; un seul texte pour toutes les causes ; le rappel absent du hors affaire, ou un signal sur
+    // l'échéance d'un abonnement sans contrat de maintenance rattaché.
+    test('signal du lieu, particulier : intervention ou contrat de maintenance sans site, chantier sans adresse ou d’espaces signalés selon la cause ; hors affaire : le rappel (QL-1) ; site ou adresse, échéance d’un abonnement sans contrat de maintenance rattaché et professionnel sans signal (critère 8)', async () => {
       const part = await brouillonsDuSignal(c.part.client, [c.partFacturation, c.partBe]);
       const pro = await brouillonsDuSignal(c.pro.client, [c.proFacturation, c.proBe]);
       const attendus = {
@@ -887,7 +889,7 @@ if (!process.env.TEST_DATABASE_URL) {
         [part.chantierSansAdresse.id]: SIGNAL_LIEU.CHANTIER,
         [part.chantierAdresseEspaces.id]: SIGNAL_LIEU.CHANTIER,
         [part.chantierAdresse.id]: null,
-        [part.horsAffaire.id]: null,
+        [part.horsAffaire.id]: SIGNAL_LIEU.HORS_AFFAIRE,
         [part.echeance.id]: null,
         ...Object.fromEntries(Object.values(pro).map((f) => [f.id, null])),
       };
@@ -896,10 +898,12 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // § 2.4 : « une seule fonction pure de décision du lieu, dont copiesLieuExecution et le signal tirent tous deux leur
     // règle ». Chaque brouillon d'un particulier est émis (date de la prestation posée d'abord, FE-2c-1b) : le signal était non
-    // nul si et seulement si l'émission ne copie aucun lieu (intervention, contrat de maintenance, chantier ; hors affaire et
-    // échéance : ni signal ni lieu). Émise, la pièce n'a plus de signal, ni ses avoirs. Écarte une
-    // seconde copie de la règle qui divergerait de la copie à l'émission, et un signal laissé sur une pièce émise.
-    test('signal du lieu : non nul si et seulement si l’émission ne copie aucun lieu ; aucun signal sur une pièce émise ni sur ses avoirs (critère 8)', async () => {
+    // nul si et seulement si l'émission ne copie aucun lieu (intervention, contrat de maintenance, chantier). Lot QL-1 : le
+    // hors affaire porte toujours le rappel, et l'émission ne copie aucun lieu (Iris n'en connaît aucun pour cette origine) ;
+    // l'échéance d'un abonnement sans contrat de maintenance rattaché, ni signal ni lieu. Émise, la pièce n'a plus de signal,
+    // ni ses avoirs. Écarte une seconde copie de la règle qui divergerait de la copie à l'émission, et un signal ou un rappel
+    // laissé sur une pièce émise.
+    test('signal du lieu : non nul si et seulement si l’émission ne copie aucun lieu, sauf le rappel du hors affaire (QL-1) ; aucun signal sur une pièce émise ni sur ses avoirs (critère 8)', async () => {
       const part = await brouillonsDuSignal(c.part.client, [c.partFacturation, c.partBe]);
       const ids = Object.values(part).map((f) => f.id);
       const avant = await signaux(ids);
@@ -909,11 +913,13 @@ if (!process.env.TEST_DATABASE_URL) {
         await o.emise(id);
         const lieu = await o.lieu(id);
         const aucunLieu = JSON.stringify(lieu) === JSON.stringify(LIEU_NUL);
-        // Hors affaire et échéance (hors de la portée du § 2.4) : aucun lieu copié, et aucun signal.
-        if (['HORS_AFFAIRE', 'CONTRAT_RECURRENT'].includes(origine)) assert.deepEqual([avant[id], aucunLieu], [null, true], origine);
+        // Hors affaire (lot QL-1, critère 1) : le rappel, et aucun lieu copié. Échéance d'un abonnement sans contrat de
+        // maintenance rattaché (lot QL-1, critère 4) : aucun signal, et aucun lieu copié.
+        if (origine === 'HORS_AFFAIRE') assert.deepEqual([avant[id], aucunLieu], [SIGNAL_LIEU.HORS_AFFAIRE, true], origine);
+        else if (origine === 'CONTRAT_RECURRENT') assert.deepEqual([avant[id], aucunLieu], [null, true], origine);
         else assert.equal(avant[id] !== null, aucunLieu, `${origine} : signal ${JSON.stringify(avant[id])}, lieu copié ${JSON.stringify(lieu)}`);
       }
-      assert.deepEqual(ids.filter((id) => avant[id] !== null).length, 4, 'témoin : quatre brouillons signalés parmi ceux émis');
+      assert.deepEqual(ids.filter((id) => avant[id] !== null).length, 5, 'témoin : cinq brouillons signalés parmi ceux émis (quatre sans lieu, et le rappel du hors affaire)');
       const total = await o.avoirTotal(part.interventionSansSite.id);
       const partiel = await o.avoirPartiel(part.chantierSansAdresse.id, PARTIEL);
       const apres = await signaux([...ids, total.id, partiel.id]);

@@ -86,7 +86,7 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
         <h2 className="font-semibold m-0">{titre}</h2>
         <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer</button>
       </div>
-      {/* FE-2d-1 (QF-2 A) : lieu des travaux absent d'un brouillon d'un particulier, texte du serveur, non bloquant. */}
+      {/* FE-2d-1 (QF-2 A) et lot QL-1 : lieu des travaux absent d'un brouillon d'un particulier, ou rappel hors affaire ; texte du serveur, non bloquant. */}
       {piece.statut === 'BROUILLON' && piece.signalLieuTravaux && <p className="text-sm text-amber-800">{piece.signalLieuTravaux}</p>}
       {piece.statut === 'BROUILLON' && piece.signalTypePays && <p className="text-sm text-amber-800">{piece.signalTypePays}</p>}
       {!brouillon && (
