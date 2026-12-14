@@ -441,6 +441,28 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.ok((await b.pdf(total.id)).includes(ligne), 'avoir : ligne de la copie figée');
     });
 
+    // Avoir partiel d'une échéance émis après des changements postérieurs à l'émission (adresse du site modifiée, contrat de
+    // maintenance détaché, puis un autre rattaché sur le site de facturation) : comme l'avoir total (test précédent), il
+    // recopie la copie figée de sa facture et imprime sa ligne, et non l'état du jour (copiesAvoir). Écarte un avoir partiel qui
+    // relirait le contrat de maintenance rattaché ou son site à sa création (audit des montants de #890, mutant M20).
+    test('avoir partiel d’une échéance émis après la modification du site et le remplacement du contrat de maintenance : il recopie et imprime la copie figée de sa facture (critère 2, B1)', async () => {
+      const { client: cl, sites: [facturationCl, travaux] } = await client({ particulier: true, libelle: 'avoir partiel figé', sites: [SITE_FACTURATION, SITE_TRAVAUX] });
+      const { contrat, facture } = await echeance(cl, { site: travaux });
+      await o.emise(facture.id);
+      const copie = await o.lieu(facture.id);
+      assert.deepEqual(copie, LIEU_TRAVAUX, 'témoin : site du contrat de maintenance copié à l’émission');
+      await o.modifierSite(cl.id, travaux.id, { adresse: '1 rue Après', ville: 'Lisieux', codePostal: '14100' });
+      await detacher(contrat.id);
+      const autre = await maintenance(cl, facturationCl.id);
+      await rattacher(contrat.id, autre.id);
+      assert.deepEqual(await o.lieu(facture.id), copie, 'facture : copie figée');
+      const partiel = await avoirPartiel(facture.id);
+      assert.deepEqual(await o.lieu(partiel.id), copie, 'avoir partiel : copie figée de la facture recopiée');
+      const texte = await b.pdf(partiel.id);
+      assert.ok(texte.includes(LIGNE_TRAVAUX), `avoir partiel : ligne « ${LIGNE_TRAVAUX} » attendue : ${texte}`);
+      assert.ok(!texte.includes('1 rue Après') && !texte.includes(LIGNE_FACTURATION), 'avoir partiel : ni la nouvelle adresse, ni le site du contrat rattaché ensuite');
+    });
+
     // B1 : « quel que soit le statut du contrat de maintenance rattaché » (lecture retenue, choix par défaut, à confirmer) : un
     // contrat de maintenance rattaché passé suspendu ou terminé (route existante) donne encore son site, sans signal. Écarte un
     // filtre sur le statut ACTIF.
