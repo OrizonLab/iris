@@ -15,6 +15,10 @@ export const TYPES_CLIENT = [
 export type TypeClient = typeof TYPES_CLIENT[number]['valeur'];
 // Type présélectionné à la création : celui que le serveur donne à un client créé sans type (choix par défaut 15, à confirmer).
 export const TYPE_CLIENT_PAR_DEFAUT: TypeClient = 'B2B_FRANCE';
+// Types dont le SIREN est exigé pour signer un devis ou émettre une facture (lot FE-2d-2, réponse Q1 A de Nelson du
+// 13-12-2026) : copie de TYPES_CLIENT_SIREN_EXIGE du serveur (clients/metier.ts), comparée par un test.
+export const TYPES_CLIENT_SIREN_EXIGE: readonly TypeClient[] = ['B2B_FRANCE', 'ENTITE_PUBLIQUE'];
+export const sirenExige = (typeClient: unknown): boolean => (TYPES_CLIENT_SIREN_EXIGE as readonly unknown[]).includes(typeClient);
 
 export const estParticulier = (type: string | null | undefined) => type === 'PARTICULIER';
 
@@ -53,18 +57,18 @@ export function saisieIdentiteClient(client: IdentiteClientLue): IdentiteClientS
   };
 }
 
-// Changement de type : choisir « Particulier » vide le SIREN, le SIRET et l'adresse électronique de facturation, que le
-// serveur refuse à un particulier (la TVA, admise pour un particulier, est gardée).
+// Changement de type : choisir « Particulier » vide le SIREN, le SIRET, la TVA (lot FE-2d-2, réponse Q4 A, point 4) et
+// l'adresse électronique de facturation, que le serveur refuse à un particulier.
 export function changerTypeClient(saisie: IdentiteClientSaisie, typeClient: string): IdentiteClientSaisie {
   if (!estParticulier(typeClient)) return { ...saisie, typeClient };
-  return { ...saisie, typeClient, siren: '', siret: '', adresseFacturationElectronique: '' };
+  return { ...saisie, typeClient, siren: '', siret: '', tvaIntra: '', adresseFacturationElectronique: '' };
 }
 
 // Corps envoyé à POST /api/clients ou PUT /api/clients/:id : tous les champs de l'identité, une saisie vide valant
-// « non renseigné » côté serveur. Pour un particulier, le SIREN, le SIRET et l'adresse partent vides.
+// « non renseigné » côté serveur. Pour un particulier, le SIREN, le SIRET, la TVA et l'adresse partent vides.
 export function corpsIdentiteClient(saisie: IdentiteClientSaisie): IdentiteClientSaisie {
   if (!estParticulier(saisie.typeClient)) return { ...saisie };
-  return { ...saisie, siren: '', siret: '', adresseFacturationElectronique: '' };
+  return { ...saisie, siren: '', siret: '', tvaIntra: '', adresseFacturationElectronique: '' };
 }
 
 // ---------------------------------------------------------------------------

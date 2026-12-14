@@ -36,8 +36,9 @@ import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
-import { DatePrestationManquanteError, avecSignalLieu, datesPreremplies, exigerDatePrestation } from './enTete';
+import { DatePrestationManquanteError, avecSignaux, datesPreremplies, exigerDatePrestation } from './enTete';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
+import { NumerotationRefusee, numeroterPiece } from './numerotation';
 import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 
 // Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
@@ -86,7 +87,7 @@ export function enregistrerRoutesFactures(app: Express): void {
   });
 
   // Liste : toutes les pièces pour l'administration, celles de son poste pour l'assistante technique (AT-3,
-  // factures/droits.ts) ; le total paginé compte les mêmes. Chaque pièce porte `signalLieuTravaux` (FE-2d-1, ./enTete.ts).
+  // factures/droits.ts) ; le total paginé compte les mêmes. Chaque pièce porte `signalLieuTravaux` (FE-2d-1) et `signalTypePays` (FE-2d-2), ./enTete.ts.
   app.get('/api/factures', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     const pageQuery = req.query.page, tailleQuery = req.query.pageSize;
     const entierStrict = (valeur: unknown): number | null => {
@@ -102,14 +103,14 @@ export function enregistrerRoutesFactures(app: Express): void {
       const where = facturesVisibles(req.user?.role);
       if (!pagine) {
         // Liste complète : délai explicite, une base réelle dépasse vite les 5 s par défaut de Prisma.
-        const factures = await transactionVerifiee(async tx => avecSignalLieu(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy }))), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
+        const factures = await transactionVerifiee(async tx => avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy }))), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
         return res.json(decimalToNumber(factures));
       }
       const skip = (page! - 1) * pageSize!;
       // Une seule photo de la base : le total, la page et les soldes de ses factures.
       const { total, items } = await transactionVerifiee(async tx => {
         const total = await tx.facture.count({ where });
-        const items = skip >= total ? [] : await avecSignalLieu(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! })));
+        const items = skip >= total ? [] : await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! })));
         return { total, items };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       return res.json({ items: decimalToNumber(items), page, pageSize, total });
@@ -416,18 +417,16 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // Avant le numéro : un refus ne consomme aucun numéro de la séquence, et annule la copie de
         // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.
         const identiteEmetteurId = await figerIdentiteEmetteur(tx);
-        // Lot 6a-2 bis : identité minimale du client (raison sociale, adresse de facturation et SIREN,
-        // ou nom complet et adresse pour un client de type « Particulier »), relue dans la transaction.
+        // Lot 6a-2 bis : identité minimale du client (nom et adresse de facturation, plus le SIREN d'un client « B2B France »
+        // ou « Entité publique » depuis FE-2d-2, réponse Q1 A), relue dans la transaction.
         // Le site retenu est celui dont l'adresse est copiée sur la facture.
         const identiteClient = await exigerIdentiteClient(tx, facture.clientId, 'd’émettre une facture');
         // FE-2c-1b (« Qf-4: A », « QF-4: ok », « QB-1: B ») : la facture d'un particulier porte la date de la prestation
         // (./enTete.ts) ; l'erreur annule la transaction avant le numéro.
         exigerDatePrestation(facture, identiteClient.identiteFiscale.typeClient);
         const ecritures = await ecrituresPourPiece(tx, facture);
-        const sequence = await tx.sequenceFacture.upsert({ where: { annee }, create: { annee, dernierNumero: 1 }, update: { dernierNumero: { increment: 1 } } });
-        const identite = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { prefixeFacture: true } });
-        const prefixe = (identite?.prefixeFacture || 'F').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'F';
-        const numero = `${prefixe}${annee}-${String(sequence.dernierNumero).padStart(4, '0')}`;
+        // FE-2d-2 (Q3 A) : un seul préfixe par année, refus avant le rang (./numerotation.ts).
+        const numero = await numeroterPiece(tx, 'FACTURE', annee);
         const maj = await tx.facture.update({ where: { id: facture.id }, data: { statut: 'EMISE', annee, numero, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId, clientAdresse: formaterAdresseFacturation(identiteClient.siteFacturation), ...await copiesEmissionFacture(tx, facture, identiteClient), ...copiesEcheance }, include: factureInclude });
         await tx.ecritureFacture.createMany({ data: ecritures.map(e => ({ ...e, factureId: facture.id })) });
         await tx.facture.update({ where: { id: facture.id }, data: { ecrituresScellees: true } });
@@ -442,7 +441,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       }
       res.json(decimalToNumber(resultat.facture));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError || error instanceof DatePrestationManquanteError) return res.status(409).json({ error: error.message });
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError || error instanceof DatePrestationManquanteError || error instanceof NumerotationRefusee) return res.status(409).json({ error: error.message });
       if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: 'Numérotation de facture déjà attribuée, veuillez réessayer.' });
       res.status(500).json({ error: 'Émission de facture impossible.' });
@@ -491,13 +490,11 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         const identiteEmetteurId = await figerIdentiteEmetteur(tx);
         const ecritures = await ecrituresPourPiece(tx, facture, facture.id);
         const now = new Date();
-        const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { prefixeAvoir: true, fuseauHoraire: true } });
+        const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
         const jour = jourCivilEntreprise(now, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
         const dateAvoir = new Date(`${jour}T00:00:00.000Z`);
         const annee = dateAvoir.getUTCFullYear();
-        const sequence = await tx.sequenceAvoir.upsert({ where: { annee }, create: { annee, dernierNumero: 1 }, update: { dernierNumero: { increment: 1 } } });
-        const prefixe = (societe?.prefixeAvoir || 'A').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'A';
-        const numero = `${prefixe}${annee}-${String(sequence.dernierNumero).padStart(4, '0')}`;
+        const numero = await numeroterPiece(tx, 'AVOIR', annee);
         const maj = await tx.facture.updateMany({ where: { id: facture.id, statut: 'EMISE', type: 'FACTURE' }, data: { statut: 'ANNULEE' } });
         if (!maj.count) return { erreur: 'NOT_EMITTED' as const };
         const avoir = await tx.facture.create({ data: {
@@ -529,7 +526,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       }
       return res.json(decimalToNumber({ ...resultat.facture, avoir: resultat.avoir }));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError) return res.status(409).json({ error: error.message });
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee) return res.status(409).json({ error: error.message });
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: 'Avoir déjà créé ou numéro déjà attribué, veuillez relire la facture.' });
       return res.status(500).json({ error: 'Annulation de facture impossible.' });
     }
@@ -625,13 +622,11 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         const identiteEmetteurId = await figerIdentiteEmetteur(tx);
         const ecritures = await ecrituresPourPiece(tx, { lignes, ventilationTva, totalTtc }, facture.id);
         const now = new Date();
-        const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { prefixeAvoir: true, fuseauHoraire: true } });
+        const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
         const jour = jourCivilEntreprise(now, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
         const dateAvoir = new Date(`${jour}T00:00:00.000Z`);
         const annee = dateAvoir.getUTCFullYear();
-        const sequence = await tx.sequenceAvoir.upsert({ where: { annee }, create: { annee, dernierNumero: 1 }, update: { dernierNumero: { increment: 1 } } });
-        const prefixe = (societe?.prefixeAvoir || 'A').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'A';
-        const numero = `${prefixe}${annee}-${String(sequence.dernierNumero).padStart(4, '0')}`;
+        const numero = await numeroterPiece(tx, 'AVOIR', annee);
         const avoir = await tx.facture.create({ data: {
           type: 'AVOIR', estAvoirAnnulation: false, factureOrigineId: facture.id, numero, annee, statut: 'EMISE', dateEmission: dateAvoir, dateEcheance: dateAvoir,
           clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse, ...copiesAvoir(facture),
@@ -653,7 +648,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       if ('existant' in resultat) return repondreExistant(resultat.existant!);
       return res.status(201).json(decimalToNumber(resultat.avoir));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError) return res.status(409).json({ error: error.message });
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee) return res.status(409).json({ error: error.message });
       if (error instanceof FactureInvalideError) return res.status(400).json({ error: error.message });
       if (error instanceof AvoirPlafondError) return res.status(409).json({ error: error.message });
       // Même clé sur deux factures en même temps : la seconde bute sur l'index unique de la clé (et non du numéro ni de

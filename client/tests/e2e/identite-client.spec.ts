@@ -19,6 +19,15 @@ const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 // l'écran, en JJ-MM-AAAA, dans le panneau « En-tête de la facture » de la ligne du brouillon, qui ne s'ouvre pas de lui-même
 // après le refus (MC-28) ; enregistrée, l'émission passe, sans recharger la page ni passer par l'API.
 const AIDE_DATE_PRESTATION = 'Pour des travaux sur plusieurs jours, la date de la dernière intervention. Obligatoire pour émettre la facture d’un client particulier.';
+// Lot FE-2d-2 (cadrage FE-2d-2 v2, § 2.1 et § 2.3 (4), critère « E2E » : « aide du SIREN selon le type, champ TVA retiré pour un
+// particulier ») : réponse Q1 A de Nelson du 13-12-2026, le SIREN est exigé d'un client « B2B France » ou « Entité publique »,
+// interdit à un « Particulier », facultatif pour les autres types ; réponse Q4 A, point 4, un particulier n'a pas de TVA :
+// choisir « Particulier » vide et retire aussi le champ TVA. Aides du type et du SIREN, textes de IdentiteClient.tsx.
+const AIDE_TYPE_PARTICULIER = 'Un particulier n’a ni SIREN, ni SIRET, ni TVA intracommunautaire, ni adresse électronique de facturation.';
+const AIDE_TYPE_SIREN_EXIGE = 'Le SIREN est exigé pour signer un devis ou émettre une facture.';
+const AIDE_TYPE_SIREN_FACULTATIF = 'Le SIREN est facultatif pour ce type de client.';
+const AIDE_SIREN_EXIGE = '9 chiffres, exigé pour signer un devis ou émettre une facture.';
+const AIDE_SIREN_FACULTATIF = 'Facultatif : 9 chiffres.';
 
 const TYPES = ['B2B France', 'B2B UE', 'B2B hors UE', 'Particulier', 'Entité publique', 'Association'];
 const AIDE_ADRESSE = 'Facultatif : identifiant d’adressage de la facturation électronique, et non une adresse e-mail. Il commence par le SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément.';
@@ -60,7 +69,7 @@ const corps = (requete: Request) => requete.postDataJSON() as Record<string, unk
 const enteteFiche = (page: Page, nom: string) => page.getByRole('heading', { level: 1, name: nom }).locator('xpath=..');
 const sectionFiche = (page: Page) => page.locator('section', { has: page.getByRole('heading', { level: 1 }) });
 
-test('fiche client : la liste « Type de client » propose les six types ; un SIRET d’un autre SIREN est refusé à l’écran sans rien écrire ; SIRET, TVA et adresse électronique s’enregistrent mis en forme ; « Particulier » vide et retire SIREN, SIRET et adresse, garde la TVA, renomme le champ en « Nom complet » et s’inscrit au journal, à 375 px', async ({ allerSurPageAdmin, creerClient, request, session, apiAdmin }) => {
+test('fiche client : la liste « Type de client » propose les six types ; l’aide du SIREN suit le type ; un SIRET d’un autre SIREN est refusé à l’écran sans rien écrire ; SIRET, TVA et adresse électronique s’enregistrent mis en forme ; « Particulier » vide et retire SIREN, SIRET, TVA et adresse, renomme le champ en « Nom complet » et s’inscrit au journal, à 375 px', async ({ allerSurPageAdmin, creerClient, request, session, apiAdmin }) => {
   test.slow();
   const client = await creerClient('identité type de client', false);
   const depart = await lireClient(request, session.token, client.id);
@@ -95,6 +104,9 @@ test('fiche client : la liste « Type de client » propose les six types ; un SI
   await expect(champAdresse).toHaveValue('');
   // L'aide de l'adresse dit que ce n'est pas un courriel, et qu'elle commence par le SIREN.
   await expect(formulaire.getByText(AIDE_ADRESSE, { exact: true })).toBeVisible();
+  // « B2B France » (Q1 A) : le SIREN est exigé, l'aide du type et celle du SIREN le disent.
+  await expect(type).toHaveAccessibleDescription(AIDE_TYPE_SIREN_EXIGE);
+  await expect(champSiren).toHaveAccessibleDescription(AIDE_SIREN_EXIGE);
   await expect(entete.getByText(`B2B France · SIREN ${siren}`, { exact: true })).toBeVisible();
   await expect(fiche.getByText('SIRET : —', { exact: true })).toBeVisible();
   await expect(fiche.getByText('Adresse électronique de facturation : —', { exact: true })).toBeVisible();
@@ -148,15 +160,17 @@ test('fiche client : la liste « Type de client » propose les six types ; un SI
   await expect(ligne1.getByText(`Adresse électronique de facturation : — → ${siren}_ACHATS`, { exact: true })).toBeVisible();
   await expect(ligne1.getByText(/^(SIREN|Type de client) :/)).toHaveCount(0);
 
-  // « Particulier » : SIREN, SIRET et adresse vidés et retirés ; la TVA, admise pour un particulier (Q4), est gardée.
+  // « Particulier » : SIREN, SIRET, TVA (Q4 A, point 4 : pas de TVA pour un particulier, lot FE-2d-2) et adresse vidés et
+  // retirés. Avant le lot, la TVA était gardée : l'écran l'enverrait et le serveur la refuserait (REFUS_PARTICULIER_TVA).
   await type.selectOption({ label: 'Particulier' });
   await expect(champSiren).toHaveCount(0);
   await expect(champSiret).toHaveCount(0);
+  await expect(champTva).toHaveCount(0);
   await expect(champAdresse).toHaveCount(0);
-  await expect(champTva).toHaveValue(`FR12${siren}`);
   await expect(formulaire.getByLabel('Nom complet', { exact: true })).toHaveValue(client.raisonSociale);
   await expect(formulaire.getByLabel('Raison sociale', { exact: true })).toHaveCount(0);
-  await expect(formulaire.getByText('Un particulier n’a ni SIREN, ni SIRET, ni adresse électronique de facturation.', { exact: true })).toBeVisible();
+  await expect(type).toHaveAccessibleDescription(AIDE_TYPE_PARTICULIER);
+  await expect(formulaire.getByText(AIDE_TYPE_PARTICULIER, { exact: true })).toBeVisible();
   await sansDefilementHorizontal(page);
   await expect(enregistrer).toBeInViewport({ ratio: 1 });
 
@@ -164,21 +178,24 @@ test('fiche client : la liste « Type de client » propose les six types ; un SI
   const reponse2 = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/clients/${client.id}`);
   await enregistrer.click();
   expect((await reponse2).status()).toBe(200);
-  // Le corps envoyé vide le SIREN, le SIRET et l'adresse, et ne porte pas la case retirée.
+  // Le corps envoyé vide le SIREN, le SIRET, la TVA et l'adresse, et ne porte pas la case retirée.
   const envoye2 = corps(await envoi2);
   expect(envoye2).not.toHaveProperty('sansSiret');
-  expect(envoye2).toMatchObject({ typeClient: 'PARTICULIER', siren: '', siret: '', adresseFacturationElectronique: '', tvaIntra: `FR12${siren}` });
+  expect(envoye2).toMatchObject({ typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: '', adresseFacturationElectronique: '' });
   await expect(formulaire.getByRole('status')).toHaveText('Identité du client enregistrée.');
+  await expect(formulaire.getByRole('alert')).toHaveCount(0);
   expect(identite(await lireClient(request, session.token, client.id))).toEqual({
-    raisonSociale: client.raisonSociale, typeClient: 'PARTICULIER', siren: null, siret: null, tvaIntra: `FR12${siren}`, adresseFacturationElectronique: null,
+    raisonSociale: client.raisonSociale, typeClient: 'PARTICULIER', siren: null, siret: null, tvaIntra: null, adresseFacturationElectronique: null,
   });
-  // En-tête : le type en clair, sans SIREN ; ni SIRET ni adresse électronique pour un particulier ; aucun code brut.
+  // En-tête : le type en clair, sans SIREN ; ni SIRET ni adresse électronique pour un particulier ; la TVA vidée n'est plus
+  // affichée ; aucun code brut.
   await expect(entete.getByText('Particulier', { exact: true })).toBeVisible();
   await expect(fiche.getByText(/^SIRET :/)).toHaveCount(0);
   await expect(fiche.getByText(/^Adresse électronique de facturation :/)).toHaveCount(0);
+  await expect(fiche.getByText(`TVA : FR12${siren}`, { exact: true })).toHaveCount(0);
   await expect(page.getByText(/PARTICULIER|B2B_FRANCE/)).toHaveCount(0);
 
-  // Journal : la plus récente d'abord, type en clair, valeurs vidées notées « — » ; la TVA, inchangée, n'y est pas.
+  // Journal : la plus récente d'abord, type en clair, valeurs vidées notées « — », la TVA comprise.
   const entrees2 = await (await apiAdmin.get(`/clients/${client.id}/journal-saisies`)).json() as Array<{ action: string; createdAt: string }>;
   expect(entrees2.map((e) => e.action)).toEqual(['MODIFICATION_IDENTITE_FISCALE', 'MODIFICATION_IDENTITE_FISCALE']);
   const lignes = journal.getByRole('listitem');
@@ -187,28 +204,45 @@ test('fiche client : la liste « Type de client » propose les six types ; un SI
   await expect(lignes.nth(0).getByText('Type de client : B2B France → Particulier', { exact: true })).toBeVisible();
   await expect(lignes.nth(0).getByText(`SIREN : ${siren} → —`, { exact: true })).toBeVisible();
   await expect(lignes.nth(0).getByText(`SIRET : ${siren}00017 → —`, { exact: true })).toBeVisible();
+  await expect(lignes.nth(0).getByText(`TVA intracommunautaire : FR12${siren} → —`, { exact: true })).toBeVisible();
   await expect(lignes.nth(0).getByText(`Adresse électronique de facturation : ${siren}_ACHATS → —`, { exact: true })).toBeVisible();
-  await expect(lignes.nth(0).getByText(/^TVA intracommunautaire :/)).toHaveCount(0);
   await expect(lignes.nth(1).getByText(`SIRET : — → ${siren}00017`, { exact: true })).toBeVisible();
   await sansDefilementHorizontal(page);
 
-  // La fiche relue garde le type et le champ « Nom complet », sans SIREN.
+  // La fiche relue garde le type et le champ « Nom complet », sans SIREN ni TVA.
   await page.reload({ waitUntil: 'networkidle' });
   const relu = page.getByRole('form', { name: 'Identité du client' });
-  await expect(relu.getByLabel('Type de client', { exact: true })).toHaveValue('PARTICULIER');
+  const typeRelu = relu.getByLabel('Type de client', { exact: true });
+  await expect(typeRelu).toHaveValue('PARTICULIER');
   await expect(relu.getByLabel('SIREN', { exact: true })).toHaveCount(0);
+  await expect(relu.getByLabel('TVA intracommunautaire', { exact: true })).toHaveCount(0);
   await expect(relu.getByLabel('Nom complet', { exact: true })).toHaveValue(client.raisonSociale);
+  await expect(typeRelu).toHaveAccessibleDescription(AIDE_TYPE_PARTICULIER);
 
-  // Un autre type rend les champs, vides (le SIREN vidé ne revient pas) et le libellé « Raison sociale ».
-  await relu.getByLabel('Type de client', { exact: true }).selectOption({ label: 'Entité publique' });
-  await expect(relu.getByLabel('SIREN', { exact: true })).toHaveValue('');
+  // Un autre type rend les champs, vides (le SIREN et la TVA vidés ne reviennent pas) et le libellé « Raison sociale ».
+  // « Entité publique » (Q1 A) : SIREN exigé, comme « B2B France ».
+  await typeRelu.selectOption({ label: 'Entité publique' });
+  const sirenRelu = relu.getByLabel('SIREN', { exact: true });
+  await expect(sirenRelu).toHaveValue('');
   await expect(relu.getByLabel('SIRET', { exact: true })).toHaveValue('');
+  await expect(relu.getByLabel('TVA intracommunautaire', { exact: true })).toHaveValue('');
   await expect(relu.getByLabel('Adresse électronique de facturation', { exact: true })).toHaveValue('');
   await expect(relu.getByLabel('Raison sociale', { exact: true })).toHaveValue(client.raisonSociale);
-  await expect(relu.getByText('Le SIREN est exigé pour signer un devis ou émettre une facture.', { exact: true })).toBeVisible();
+  await expect(typeRelu).toHaveAccessibleDescription(AIDE_TYPE_SIREN_EXIGE);
+  await expect(relu.getByText(AIDE_TYPE_SIREN_EXIGE, { exact: true })).toBeVisible();
+  await expect(sirenRelu).toHaveAccessibleDescription(AIDE_SIREN_EXIGE);
+  // « B2B UE », « B2B hors UE » et « Association » (Q1 A) : SIREN facultatif ; les aides le disent, sans retirer le champ.
+  // Une aide restée « exigé » pour tout type professionnel (règle C de FE-1c) ne passe pas.
+  for (const libelle of ['B2B UE', 'B2B hors UE', 'Association']) {
+    await typeRelu.selectOption({ label: libelle });
+    await expect(typeRelu).toHaveAccessibleDescription(AIDE_TYPE_SIREN_FACULTATIF);
+    await expect(sirenRelu).toHaveAccessibleDescription(AIDE_SIREN_FACULTATIF);
+    await expect(relu.getByLabel('TVA intracommunautaire', { exact: true })).toBeVisible();
+  }
+  await sansDefilementHorizontal(page);
 });
 
-test('nouveau client : le type se choisit dès la création ; « Particulier » retire le SIREN saisi, qui ne revient pas ; la liste affiche le type en clair', async ({ allerSurPageAdmin, request, session }) => {
+test('nouveau client : le type se choisit dès la création ; « Particulier » retire le SIREN et la TVA saisis, qui ne reviennent pas ; la liste affiche le type en clair', async ({ allerSurPageAdmin, request, session }) => {
   const page = await allerSurPageAdmin('/clients');
   await page.getByRole('button', { name: 'Nouveau client' }).click();
   const formulaire = page.getByRole('form', { name: 'Nouveau client' });
@@ -217,12 +251,18 @@ test('nouveau client : le type se choisit dès la création ; « Particulier » 
   // « B2B France » présélectionné : le type d'un client créé sans type (choix par défaut 15, à confirmer).
   await expect(type).toHaveValue('B2B_FRANCE');
   await formulaire.getByLabel('SIREN', { exact: true }).fill('123456789');
+  // Lot FE-2d-2 (Q4 A, point 4) : la TVA saisie est retirée aussi, et ne revient pas.
+  await formulaire.getByLabel('TVA intracommunautaire', { exact: true }).fill('FR12123456789');
   await type.selectOption({ label: 'Particulier' });
   await expect(formulaire.getByLabel('SIREN', { exact: true })).toHaveCount(0);
   await expect(formulaire.getByLabel('SIRET', { exact: true })).toHaveCount(0);
+  await expect(formulaire.getByLabel('TVA intracommunautaire', { exact: true })).toHaveCount(0);
   await expect(formulaire.getByLabel('Adresse électronique de facturation', { exact: true })).toHaveCount(0);
+  await expect(type).toHaveAccessibleDescription(AIDE_TYPE_PARTICULIER);
   await type.selectOption({ label: 'B2B France' });
   await expect(formulaire.getByLabel('SIREN', { exact: true })).toHaveValue('');
+  await expect(formulaire.getByLabel('TVA intracommunautaire', { exact: true })).toHaveValue('');
+  await expect(formulaire.getByLabel('SIREN', { exact: true })).toHaveAccessibleDescription(AIDE_SIREN_EXIGE);
   await type.selectOption({ label: 'Particulier' });
   const nom = `E2E Particulier ${Date.now()}`;
   await formulaire.getByLabel('Nom complet', { exact: true }).fill(nom);
@@ -233,7 +273,7 @@ test('nouveau client : le type se choisit dès la création ; « Particulier » 
   expect(creation.status()).toBe(201);
   const envoye = corps(await envoi);
   expect(envoye).not.toHaveProperty('sansSiret');
-  expect(envoye).toMatchObject({ raisonSociale: nom, typeClient: 'PARTICULIER', siren: '', siret: '', adresseFacturationElectronique: '' });
+  expect(envoye).toMatchObject({ raisonSociale: nom, typeClient: 'PARTICULIER', siren: '', siret: '', tvaIntra: '', adresseFacturationElectronique: '' });
   const { id } = await creation.json() as { id: string };
   await expect(page.getByRole('heading', { level: 1, name: nom })).toBeVisible();
   await expect(enteteFiche(page, nom).getByText('Particulier', { exact: true })).toBeVisible();
@@ -248,6 +288,8 @@ test('nouveau client : le type se choisit dès la création ; « Particulier » 
   await page.getByRole('button', { name: 'Nouveau client' }).click();
   const second = page.getByRole('form', { name: 'Nouveau client' });
   await second.getByLabel('Type de client', { exact: true }).selectOption({ label: 'Association' });
+  // « Association » (Q1 A) : SIREN facultatif, saisi ici quand même.
+  await expect(second.getByLabel('SIREN', { exact: true })).toHaveAccessibleDescription(AIDE_SIREN_FACULTATIF);
   await second.getByLabel('Raison sociale', { exact: true }).fill(raisonSociale);
   await second.getByLabel('SIREN', { exact: true }).fill(`${siren.slice(0, 3)} ${siren.slice(3, 6)} ${siren.slice(6)}`);
   await second.getByLabel('SIRET', { exact: true }).fill(`${siren}.00025`);
@@ -412,7 +454,9 @@ test('signature : refusée à l’écran pour un client sans adresse de facturat
   expect(signe?.signature).toBeTruthy();
 });
 
-test('émission : refusée à l’écran pour un client « B2B France » sans SIREN, sans numéro, avec le libellé « SIREN (ou type « Particulier ») », puis, le type « Particulier » choisi, refusée sans date de la prestation et acceptée une fois la date saisie dans le panneau « En-tête », à 375 px', async ({ allerSurPageAdmin, request, session }) => {
+// Lot FE-2d-2 (Q1 A, cadrage v2, § 2.1 et critère 1) : le SIREN reste exigé d'un client « B2B France », sous le nouveau libellé
+// LIBELLE_SIREN_CLIENT_MANQUANT ; la règle par type est prouvée par identite-fiscale-clients.test.mjs.
+test('émission : refusée à l’écran pour un client « B2B France » sans SIREN, sans numéro, avec le libellé « SIREN (exigé pour un client « B2B France » ou « Entité publique ») », puis, le type « Particulier » choisi, refusée sans date de la prestation et acceptée une fois la date saisie dans le panneau « En-tête », à 375 px', async ({ allerSurPageAdmin, request, session }) => {
   const headers = auth(session.token);
   const raisonSociale = `E2E Émission sans SIREN ${Date.now()}`;
   const creation = await request.post(`${api}/clients`, { headers, data: { raisonSociale } });
@@ -452,7 +496,7 @@ test('émission : refusée à l’écran pour un client « B2B France » sans SI
   };
   expect(await emettre()).toBe(409);
   const alerte = page.getByRole('alert');
-  await expect(alerte).toHaveText('Identité du client incomplète : renseignez SIREN (ou type « Particulier ») sur la fiche client avant d’émettre une facture.');
+  await expect(alerte).toHaveText('Identité du client incomplète : renseignez SIREN (exigé pour un client « B2B France » ou « Entité publique ») sur la fiche client avant d’émettre une facture.');
   await expect(alerte).toBeInViewport();
   await sansDefilementHorizontal(page);
   await expect(await ligne()).toContainText('Brouillon');

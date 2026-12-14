@@ -1,14 +1,15 @@
 import { dateIsoStricte } from '../../commun/dates';
 import { LIBELLES_MOYEN_REGLEMENT, MOYENS_REGLEMENT } from '../reglements/metier';
-import { REFUS_CODE_PAYS, libellePays } from '../clients/pays';
+import { PREFIXES_TVA_INTRACOMMUNAUTAIRE, REFUS_CODE_PAYS, libellePays } from '../clients/pays';
 
 // --- Identité fiscale de la société (lot FE-1a, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md) ---
 // Contrôles de saisie de PUT /api/company pour les données de la fiche : SIREN, SIRET et TVA intracommunautaire
 // contrôlés ; catégorie d'entreprise, date d'obligation, option pour les débits, adresses de réception, IBAN, BIC et moyen
 // de paiement attendu. Tous facultatifs et sans valeur par défaut : la fiche ne les exige qu'à l'activation du connecteur
-// (FE-4), et « Prêt à facturer » les signale sans bloquer (factures/controlesIdentiteFiscale.ts). Contrôles livrés selon la
-// fiche, à la lettre (question Q4 sans réponse) : ni clé de Luhn, ni clé de TVA française, ni contrôle de l'IBAN et du BIC,
-// ni cohérence entre la TVA et le SIREN. Le régime de TVA attend sa liste de valeurs (question Q2) : il n'est pas lu.
+// (FE-4), et « Prêt à facturer » les signale sans bloquer (factures/controlesIdentiteFiscale.ts). Depuis le lot FE-2d-2
+// (réponse Q4 A de Nelson du 13-12-2026, points 1 à 3) : IBAN contrôlé par son format et sa clé (ISO 13616), BIC par son
+// format (ISO 9362), TVA française rapprochée du SIREN. Ni clé de Luhn, ni clé de TVA française (Q4 A ne les demande pas). Le
+// régime de TVA attend son lot (réponse Q2 A, section 2 de la passation) : il n'est pas lu.
 
 // Code pays de la société (lot FE-2a-1, BT-40 ; réponses Q2 A et Q13 A de Nelson du 06-12-2026) : code ISO 3166-1 alpha-2 de
 // la liste des sites (../clients/pays), seule source du pays de la société. Un code hors liste est refusé avec le message des
@@ -22,6 +23,9 @@ export class SaisieSocieteInvalide extends Error {}
 export const REFUS_SIREN_SOCIETE = 'Le SIREN de la société doit contenir 9 chiffres.';
 export const REFUS_SIRET_SOCIETE = 'Le SIRET de la société doit contenir 14 chiffres.';
 export const REFUS_SIRET_SIREN_SOCIETE = 'Le SIRET de la société doit commencer par son SIREN (ses 9 premiers chiffres) : corrigez le SIRET ou le SIREN.';
+export const REFUS_TVA_SIREN_SOCIETE = 'La TVA française de la société doit finir par son SIREN (FR, une clé de 2 caractères, puis les 9 chiffres du SIREN) : corrigez la TVA ou le SIREN.';
+export const REFUS_IBAN_SOCIETE = 'L’IBAN de la société est mal formé ou sa clé est fausse : 2 lettres de pays, 2 chiffres de clé, puis le numéro de compte (15 à 34 caractères en tout).';
+export const REFUS_BIC_SOCIETE = 'Le BIC de la société est mal formé : 8 ou 11 caractères, soit 4 lettres ou chiffres de l’établissement, 2 lettres du pays, 2 lettres ou chiffres de la localisation, puis, s’il y a lieu, 3 lettres ou chiffres de l’agence.';
 export const REFUS_TVA_SOCIETE = 'Le numéro de TVA intracommunautaire de la société est mal formé : code d’un État membre de l’Union européenne (FR, BE, DE…) suivi de 2 à 12 chiffres ou lettres ; pour la France, FR, une clé de 2 caractères puis les 9 chiffres du SIREN.';
 export const REFUS_CATEGORIE_ENTREPRISE = 'Catégorie d’entreprise inconnue : choisissez grande entreprise (GE), entreprise de taille intermédiaire (ETI), PME ou micro-entreprise (MICRO), ou laissez-la non renseignée.';
 export const REFUS_DATE_OBLIGATION = 'La date d’obligation d’émission électronique doit être valide au format JJ-MM-AAAA, ou vide.';
@@ -34,15 +38,9 @@ export const REFUS_MOYEN_PAIEMENT_ATTENDU = `Moyen de paiement attendu inconnu :
 // liste fermée, choix par défaut 3 du cadrage, à confirmer). La base la garde aussi (CompanySettings_categorieEntreprise_check).
 export const CATEGORIES_ENTREPRISE = ['GE', 'ETI', 'PME', 'MICRO'] as const;
 
-// Préfixes des numéros de TVA intracommunautaire : le code ISO 3166-1 alpha-2 de l'État membre qui attribue le numéro
-// (directive 2006/112/CE du Conseil, article 215), sauf la Grèce, que le même article autorise à employer « EL » ; « XI »
-// désigne l'Irlande du Nord, dont les assujettis gardent un numéro de TVA de l'Union pour les échanges de biens depuis le
-// 01-01-2021 (protocole sur l'Irlande et l'Irlande du Nord ; codes pays du système VIES de la Commission européenne).
-// Les 27 États membres au 05-12-2026. Sources citées sans consultation en ligne pendant le lot : à relire par l'audit.
-export const PREFIXES_TVA_INTRACOMMUNAUTAIRE = [
-  'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'EL', 'ES', 'FI', 'FR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT',
-  'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'XI',
-] as const;
+// Préfixes des numéros de TVA intracommunautaire : définis dans ../clients/pays (module sans import), avec les États membres
+// qui en sont dérivés (lot FE-2d-2) ; réexportés ici pour les appelants existants.
+export { PREFIXES_TVA_INTRACOMMUNAUTAIRE };
 
 // Champs que seule l'administration lit (dérogation étroite aux règles de lecture de l'identité de la société, choix par
 // défaut 2 du cadrage, à confirmer ; docs/MODELE-DROITS-COMPTES.md et docs/MODELE-DROITS-CIBLE.md).
@@ -83,7 +81,8 @@ export function normaliserSiretSociete(siret: string | null): string | null {
 // Format d'un numéro de TVA intracommunautaire, commun à la société et aux clients (lot FE-1c, clients/metier.ts) :
 // séparateurs retirés, majuscules, puis format seul (cadrage, section 3) : préfixe d'un État membre, suivi de 2 à 12
 // caractères [0-9A-Z+*] ; pour la France, une clé de 2 caractères puis 9 chiffres. Ni clé de TVA française, ni cohérence
-// avec le SIREN (question Q4). Rend le numéro normalisé, ou null s'il est mal formé : chaque appelant refuse avec son message.
+// avec le SIREN, que chaque appelant contrôle sur l'état final (lot FE-2d-2 : verifierIdentiteSociete, plus bas, et
+// clients/metier.ts). Rend le numéro normalisé, ou null s'il est mal formé : chaque appelant refuse avec son message.
 export function formatTvaIntracommunautaire(tva: string): string | null {
   const normalise = tva.replace(SEPARATEURS_IDENTIFIANT, '').toUpperCase();
   const format = /^([A-Z]{2})([0-9A-Z+*]{2,12})$/.exec(normalise);
@@ -133,10 +132,30 @@ export function violeContrainteCodePaysSociete(message: string): boolean {
   return message.includes('CompanySettings_codePays_check');
 }
 
-// IBAN et BIC : texte normalisé (espaces retirés, majuscules), sans contrôle de format (question Q4 sans réponse).
+// IBAN (ISO 13616) : 2 lettres de pays, 2 chiffres de clé, puis 11 à 30 caractères du numéro de compte (15 à 34 en tout ;
+// longueur propre à chaque pays non contrôlée, choix par défaut 3 du cadrage FE-2d-2, à confirmer), et clé ISO 7064 MOD 97-10 :
+// les 4 premiers caractères passent à la fin, chaque lettre devient son rang plus 9 (A = 10 … Z = 35), et le nombre obtenu,
+// divisé par 97, laisse 1. Calcul par tranches, sans grand entier.
+const FORMAT_IBAN = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
+export function ibanValide(iban: string): boolean {
+  if (!FORMAT_IBAN.test(iban)) return false;
+  const chiffres = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (lettre) => String(lettre.charCodeAt(0) - 55));
+  let reste = 0;
+  for (const chiffre of chiffres) reste = (reste * 10 + Number(chiffre)) % 97;
+  return reste === 1;
+}
+// BIC (ISO 9362) : 4 caractères de l'établissement (lettres ou chiffres, ISO 9362:2014), 2 lettres du pays, 2 caractères de la
+// localisation, puis 3 caractères facultatifs de l'agence (choix par défaut 3 du cadrage FE-2d-2, à confirmer).
+const FORMAT_BIC = /^[A-Z0-9]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
+
+// IBAN et BIC : texte normalisé (espaces retirés, majuscules), puis contrôlé (lot FE-2d-2, réponse Q4 A, points 1 et 2) ; vide
+// → null.
 export function lireCoordonneeBancaire(valeur: unknown, champ: 'iban' | 'bic'): string | null {
   const texte = texteFacultatif(valeur, champ);
-  return texte === null ? null : texte.replace(/\s/g, '').toUpperCase() || null;
+  const normalise = texte === null ? null : texte.replace(/\s/g, '').toUpperCase() || null;
+  if (normalise === null) return null;
+  if (champ === 'iban') return ibanValide(normalise) ? normalise : refuser(REFUS_IBAN_SOCIETE);
+  return FORMAT_BIC.test(normalise) ? normalise : refuser(REFUS_BIC_SOCIETE);
 }
 
 // Champs nouveaux de la fiche, lus du corps de PUT /api/company : un champ absent n'est pas modifié. Les adresses de
@@ -161,19 +180,28 @@ export function identiteFiscalePayload(body: Record<string, unknown>): Record<st
 
 const renseigne = (valeur: unknown): valeur is string => typeof valeur === 'string' && valeur.trim() !== '';
 
-// SIRET et SIREN sur l'état final, requête et ligne verrouillée réunies (BR-FR-09) : appelé sous le verrou de
-// PUT /api/company, et seulement quand la requête envoie le SIRET ou le SIREN. Changer le SIREN d'une société qui porte le
-// SIRET d'un autre SIREN est donc refusé. Une requête qui n'envoie ni l'un ni l'autre ne revalide pas la ligne, et une valeur
-// vide en base ('' ou null) vaut absence : le singleton est aussi écrit directement par des tests.
-export function verifierSiretSirenSociete(
+// SIRET, TVA et SIREN sur l'état final, requête et ligne verrouillée réunies : appelé sous le verrou de PUT /api/company.
+//   - SIRET et SIREN (lot FE-1a, BR-FR-09) : contrôlés quand la requête envoie le SIRET ou le SIREN ; changer le SIREN d'une
+//     société qui porte le SIRET d'un autre SIREN est donc refusé ;
+//   - TVA française et SIREN (lot FE-2d-2, réponse Q4 A, point 3) : contrôlés quand la requête envoie la TVA, le SIRET ou le
+//     SIREN (cadrage FE-2d-2, § 2.3) ; une TVA qui commence par FR finit par les 9 chiffres du SIREN. Sans SIREN, la TVA n'est
+//     pas rapprochée, comme le SIRET (choix
+//     par défaut 4 du cadrage FE-2d-2, à confirmer).
+// Une requête qui n'envoie aucune de ces données ne revalide pas la ligne, et une valeur vide en base ('' ou null) vaut absence :
+// le singleton est aussi écrit directement par des tests.
+export function verifierIdentiteSociete(
   data: Record<string, unknown>,
-  avant: { siret?: string | null; siren?: string | null } | null | undefined,
+  avant: { siret?: string | null; siren?: string | null; tvaIntra?: string | null } | null | undefined,
 ): void {
-  if (!('siret' in data) && !('siren' in data)) return;
-  const siret = 'siret' in data ? data.siret : avant?.siret;
-  const siren = 'siren' in data ? data.siren : avant?.siren;
-  if (!renseigne(siret) || !renseigne(siren)) return;
-  if (siret.trim().slice(0, 9) !== siren.trim()) refuser(REFUS_SIRET_SIREN_SOCIETE);
+  const final = (champ: 'siret' | 'siren' | 'tvaIntra') => (champ in data ? data[champ] : avant?.[champ]);
+  const siren = final('siren');
+  if (('siret' in data || 'siren' in data) && renseigne(final('siret')) && renseigne(siren)) {
+    if ((final('siret') as string).trim().slice(0, 9) !== siren.trim()) refuser(REFUS_SIRET_SIREN_SOCIETE);
+  }
+  const tva = final('tvaIntra');
+  if (('tvaIntra' in data || 'siret' in data || 'siren' in data) && renseigne(tva) && renseigne(siren) && tva.trim().startsWith('FR')) {
+    if (tva.trim().slice(-9) !== siren.trim()) refuser(REFUS_TVA_SIREN_SOCIETE);
+  }
 }
 
 // Identité de la société telle qu'un lecteur la reçoit : l'IBAN et le BIC ne sont rendus qu'à l'administration

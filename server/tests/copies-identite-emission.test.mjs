@@ -67,13 +67,15 @@ const COLONNES_POSTERIEURES = {
 const COPIES_NULLES = Object.fromEntries(COPIES.map((c) => [c, null]));
 const PAIEMENT_NUL = { paiementMoyenAttendu: null, paiementIban: null, paiementBic: null };
 
-// Messages exacts (gardes de la base et refus de l'API existants, que le lot ne change pas).
+// Messages exacts (gardes de la base et refus de l'API existants, que le lot ne change pas). Le libellé du SIREN manquant suit
+// le lot FE-2d-2 (Q1 A, cadrage v2, § 2.1 : LIBELLE_SIREN_CLIENT_MANQUANT) ; les clients sans SIREN de ce fichier sont « B2B
+// France », dont le SIREN reste exigé.
 const MESSAGES = {
   figee: 'Les mentions et liens figés d’une facture émise sont immuables.',
   identiteFigee: 'L’identité figée d’un émetteur est immuable.',
   introuvable: 'Facture introuvable.',
   gestion: 'Accès réservé à l’administration et à l’assistante technique.',
-  identiteClient: 'Identité du client incomplète : renseignez SIREN (ou type « Particulier ») sur la fiche client avant d’émettre une facture.',
+  identiteClient: 'Identité du client incomplète : renseignez SIREN (exigé pour un client « B2B France » ou « Entité publique ») sur la fiche client avant d’émettre une facture.',
   identiteSociete: 'Identité de la société incomplète : SIRET à renseigner par le super administrateur (écran Société) avant d’émettre.',
 };
 

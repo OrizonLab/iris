@@ -19,6 +19,11 @@ const REFUS_INVALIDE = 'Préfixe de facture invalide : lettres sans accent, chif
 const REFUS_IDENTIQUES = 'Les préfixes des factures et des avoirs doivent être différents.';
 const refusInchangeable = (annee: number) => `Préfixe de facture inchangeable : des factures ont déjà été numérotées en ${annee}. Il pourra changer pour l’année suivante, avant la première facture.`;
 
+// Lot FE-2d-2 (Q3 A, avoirs compris ; cadrage v2, § 2.2, messages choix par défaut, à confirmer) : refus de numérotation quand
+// le préfixe diffère de celui des pièces déjà numérotées dans l'année de la pièce.
+const refusNumerotationFacture = (annee: number, ancien: string, nouveau: string) => `Numérotation refusée : les factures de ${annee} portent le préfixe « ${ancien} », différent du préfixe de facture en vigueur, « ${nouveau} » (un seul préfixe par année). Datez la facture dans l’année en cours : la date d’un brouillon ne se modifie que sur une facture d’échéance ; pour une autre facture, créez un nouveau brouillon daté de l’année en cours. Une facture au temps passé, unique, n’admet pas de second brouillon : tant qu’aucune facture de l’année en cours n’est numérotée, le super administrateur peut rétablir le préfixe « ${ancien} » le temps d’émettre ce brouillon, puis remettre « ${nouveau} ».`;
+const refusNumerotationAvoir = (annee: number, ancien: string, nouveau: string) => `Numérotation refusée : les avoirs de ${annee} portent le préfixe « ${ancien} », différent du préfixe d’avoir en vigueur, « ${nouveau} » (un seul préfixe par année). Le préfixe d’avoir ne pouvant plus changer en ${annee}, aucun avoir ne sera numéroté avant le 01-01-${annee + 1} : prévenez le super administrateur.`;
+
 type Prefixes = { prefixeFacture: string | null; prefixeAvoir: string | null };
 
 async function lirePrefixes(request: APIRequestContext, token: string): Promise<Prefixes> {
@@ -141,5 +146,93 @@ test.describe('Préfixes de numérotation sur l’écran Société (FE-1b)', () 
     await expect(page.getByRole('button', { name: 'Enregistrer' })).toHaveCount(0);
     await expect(page.getByText('Seul un super administrateur peut modifier ces informations.')).toBeVisible();
     expect(await lirePrefixes(request, session.token)).toEqual(avant);
+  });
+
+  // Lot FE-2d-2 (Q3 A ; cadrage v2, § 2.2 : « Chaque route rend le 409 avec le message » ; l'écran Factures affiche tel quel le
+  // refus de l'émission et de l'annulation, Factures.tsx, inchangé). Le refus ne s'atteint pas sur la base partagée des
+  // parcours : la facture refusée est datée d'une année passée, dont la chronologie refuse d'abord l'émission dès qu'une
+  // facture plus récente est numérotée, et l'avoir refusé ne se produit que par la manœuvre du fuseau du 31 décembre (cadrage,
+  // § 2.2). La règle du serveur, 409 sans rien écrire, est prouvée par identite-fe2d2.test.mjs sur sa base propre ; ce parcours
+  // prouve son affichage : la réponse 409 du serveur est remplacée par celle du cadrage (page.route), et l'écran l'affiche en
+  // tête de page, la pièce inchangée (brouillon sans numéro ; facture émise non annulée, sans avoir).
+  test('refus de numérotation : l’écran Factures affiche tel quel le refus du serveur à l’émission d’un brouillon et à l’annulation d’une facture, sans rien changer', async ({ allerSurPageAdmin, creerClient, request, session }) => {
+    await horsDuPassageDeMinuit();
+    const headers = { Authorization: `Bearer ${session.token}` };
+    const client = await creerClient('numérotation refusée FE-2d-2');
+    const brouillon = async (motif: string) => {
+      const creation = await request.post(`${api}/factures`, { headers, data: {
+        clientId: client.id, dateEmission: dateDuJour(), dateEcheance: dateDuJour(), origine: 'HORS_AFFAIRE', motifHorsAffaire: motif,
+        lignes: [{ designation: 'Maintenance numérotation', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }],
+      } });
+      expect(creation.status(), await creation.text()).toBe(201);
+      return creation.json() as Promise<{ id: string }>;
+    };
+    // Pièce relue dans la liste paginée de l'API (aucune route ne lit une facture seule).
+    type PieceLue = { id: string; statut: string; numero: string | null; avoirs?: unknown[]; factureOrigineId: string | null };
+    const lirePieces = async () => {
+      const pieces: PieceLue[] = [];
+      for (let rang = 1; ; rang += 1) {
+        const reponse = await request.get(`${api}/factures?page=${rang}&pageSize=100`, { headers });
+        expect(reponse.ok(), await reponse.text()).toBeTruthy();
+        const { items, total } = await reponse.json() as { items: PieceLue[]; total: number };
+        pieces.push(...items);
+        if (rang * 100 >= total) return pieces;
+      }
+    };
+    const lireFacture = async (id: string) => {
+      const pieces = await lirePieces();
+      const piece = pieces.find((p) => p.id === id);
+      expect(piece, `pièce ${id} absente de la liste`).toBeTruthy();
+      return { ...piece!, avoirsEnBase: pieces.filter((p) => p.factureOrigineId === id).length };
+    };
+    const aEmettre = await brouillon('Numérotation refusée à l’émission');
+    const aAnnuler = await brouillon('Numérotation refusée à l’annulation');
+    const emission = await request.post(`${api}/factures/${aAnnuler.id}/emettre`, { headers, data: {} });
+    expect(emission.ok(), await emission.text()).toBeTruthy();
+    const emise = await emission.json() as { numero: string; annee: number };
+    const annee = emise.annee;
+    const messageFacture = refusNumerotationFacture(annee - 1, 'FA', 'FB');
+    const messageAvoir = refusNumerotationAvoir(annee, 'AA', 'AB');
+
+    const page = await allerSurPageAdmin('/factures');
+    await page.route(`**/api/factures/${aEmettre.id}/emettre`, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: messageFacture }) }));
+    await page.route(`**/api/factures/${aAnnuler.id}/annuler`, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: messageAvoir }) }));
+    const ligneDe = async (texte: string) => {
+      await expect(page.getByTestId('pagination-factures')).toContainText('document(s)');
+      await expect(page.locator('tbody [role="status"]')).toHaveCount(0);
+      const precedente = page.getByRole('button', { name: 'Page précédente' });
+      while (await precedente.isEnabled()) {
+        await precedente.click();
+        await expect(page.locator('tbody [role="status"]')).toHaveCount(0);
+      }
+      const ligne = page.locator('tbody tr', { hasText: client.raisonSociale }).filter({ hasText: texte });
+      while (!(await ligne.count())) {
+        const suivante = page.getByRole('button', { name: 'Page suivante' });
+        expect(await suivante.isEnabled(), `pièce ${texte} de ${client.raisonSociale} absente de la pagination`).toBeTruthy();
+        await suivante.click();
+        await expect(page.locator('tbody [role="status"]')).toHaveCount(0);
+      }
+      return ligne;
+    };
+
+    // Émission refusée : le message du serveur en tête de page, le brouillon sans numéro.
+    const reponseEmission = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${aEmettre.id}/emettre` && r.request().method() === 'POST');
+    await (await ligneDe('Brouillon')).getByRole('button', { name: 'Émettre', exact: true }).click();
+    expect((await reponseEmission).status()).toBe(409);
+    const alerte = page.getByRole('alert');
+    await expect(alerte).toHaveText(messageFacture);
+    await expect(alerte).toBeInViewport();
+    await expect(page.getByText(/émise et figée/)).toHaveCount(0);
+    expect(await lireFacture(aEmettre.id)).toMatchObject({ statut: 'BROUILLON', numero: null });
+
+    // Annulation refusée : le message du serveur, la facture émise, sans avoir.
+    page.once('dialog', (dialogue) => dialogue.accept());
+    const reponseAnnulation = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${aAnnuler.id}/annuler` && r.request().method() === 'POST');
+    await (await ligneDe(emise.numero)).getByRole('button', { name: 'Annuler la facture', exact: true }).click();
+    expect((await reponseAnnulation).status()).toBe(409);
+    await expect(page.getByRole('alert')).toHaveText(messageAvoir);
+    await expect(page.getByText(/annulée ; avoir/)).toHaveCount(0);
+    const relue = await lireFacture(aAnnuler.id);
+    expect([relue.statut, relue.numero, relue.avoirsEnBase]).toEqual(['EMISE', emise.numero, 0]);
   });
 });

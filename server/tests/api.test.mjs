@@ -18994,15 +18994,16 @@ if (!TEST_DATABASE_URL) {
   // Lot 6a-2 bis, décisions de Nelson du 23-10-2026 : un devis ne se signe, une facture ne s'émet que
   // pour un client identifié. Professionnel : raison sociale, adresse de facturation et SIREN ;
   // particulier : nom complet et adresse. Depuis le lot FE-1c (cadrage FE-1 v2, « Reprise des tests qui
-  // citent sansSiret » ; Q1 sans réponse, règle actuelle C), le type de client « Particulier » remplace la
-  // case « pas de SIRET » : SIREN exigé pour tout type sauf « Particulier ». Les cas propres aux six types,
-  // au SIRET, à la TVA, à l'adresse électronique de facturation et au code pays sont dans
-  // identite-fiscale-clients.test.mjs.
+  // citent sansSiret »), le type de client « Particulier » remplace la case « pas de SIRET ». Depuis le lot
+  // FE-2d-2 (Q1 A, réponse de Nelson du 13-12-2026 ; cadrage v2, § 2.1), le SIREN n'est exigé que pour « B2B
+  // France » et « Entité publique », sous le libellé LIBELLE_SIREN_CLIENT_MANQUANT ; le client sans SIREN de
+  // ce bloc est « B2B France » (type par défaut). Les cas propres aux six types, au SIRET, à la TVA, à
+  // l'adresse électronique de facturation et au code pays sont dans identite-fiscale-clients.test.mjs.
   describe('Lot 6a-2 bis : identité minimale du client pour signer un devis et émettre une facture', () => {
     let session = '';
     const admin = () => ({ Authorization: `Bearer ${session}` });
     const SOCIETE = { raisonSociale: 'TEST Émetteur 6a-2 bis', siret: '55555555500055', adresse: '5 rue de l’Identité', codePostal: '14000', ville: 'Caen' };
-    const SIREN = 'SIREN (ou type « Particulier »)';
+    const SIREN = 'SIREN (exigé pour un client « B2B France » ou « Entité publique »)';
     const PARTICULIER_AVEC_SIREN = 'Un client particulier n’a pas de SIREN : videz le SIREN ou choisissez un autre type de client.';
     const SANS_SIRET_RETIRE = 'Le champ sansSiret n’existe plus : choisissez le type de client (typeClient).';
     const AVANT_SIGNATURE = 'd’enregistrer la signature d’un devis';

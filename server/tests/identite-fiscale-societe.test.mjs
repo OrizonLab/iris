@@ -11,9 +11,12 @@
 //
 // Questions sans réponse, et ce que le code livre en attendant (cadrage, section 4) :
 //  - Q2 (liste des régimes de TVA) : « FE-1 se livre sans ce seul champ » ; `regimeTva` n'existe pas ;
-//  - Q4 (contrôles que la fiche ne demande pas) : « la fiche à la lettre, aucun contrôle ajouté » : IBAN et BIC normalisés
-//    (espaces retirés, majuscules) sans contrôle de format, TVA contrôlée en format seul sans rapprochement du SIREN, adresses
-//    de réception (BT-34 et factures) en texte normalisé sans contrôle ;
+//  - Q4 (contrôles que la fiche ne demande pas) : réponse A de Nelson du 13-12-2026, « ajouter 1 à 4 », livrée par le lot
+//    FE-2d-2 (cadrage v2, § 2.3 et critère 4) : IBAN au format ISO 13616 avec sa clé MOD 97-10, BIC au format ISO 9362, TVA
+//    française dont les 9 derniers chiffres sont le SIREN de la société (sans SIREN, la TVA n'est pas rapprochée, comme le
+//    SIRET) ; le point (4) concerne les clients (identite-fiscale-clients.test.mjs). Les points 5 et 6 ne sont pas retenus : les
+//    adresses de réception (BT-34 et factures) restent en texte normalisé sans contrôle. Avant FE-2d-2, la fiche à la lettre :
+//    IBAN et BIC normalisés sans contrôle de format, TVA contrôlée en format seul ;
 //  - Q5 (code pays de la société) : hors FE-1a.
 // Choix par défaut, à confirmer (cadrage, section 4) : 2 (seuls l'IBAN et le BIC sont réservés à l'administration et exclus de
 // la clé company:read) ; 3 (catégorie en liste fermée GE, ETI, PME, MICRO) ; 4 (IBAN et BIC en clair au journal
@@ -77,10 +80,15 @@ const MOYENS_REGLEMENT = ['VIREMENT', 'CHEQUE', 'CARTE', 'PRELEVEMENT', 'ESPECES
 // 9e chiffre : une comparaison des 8 premiers chiffres seulement l'admettrait.
 const SIREN_A = '845845845'; const SIRET_A = '84584584500017'; const SIRET_A_9 = '84584584600017';
 const SIREN_B = '912912912'; const SIRET_B = '91291291200028';
-// IBAN fictifs à clé mod 97 valide (ISO 13616), et un IBAN dont la clé est fausse (dernier chiffre changé) : Q4 (1) sans réponse,
-// aucun contrôle ne le refuse.
+// IBAN fictifs à clé mod 97 valide (ISO 13616), et un IBAN dont la clé est fausse (dernier chiffre changé) : refusé depuis le lot
+// FE-2d-2 (Q4 A (1)).
 const IBAN_1 = 'FR7630006000011234567890189'; const IBAN_2 = 'FR1420041010050500013M02606'; const IBAN_CLE_FAUSSE = 'FR7630006000011234567890188';
 const BIC_1 = 'AGRIFRPP882'; const BIC_2 = 'BNPAFRPPXXX';
+// Refus du lot FE-2d-2 (Q4 A, cadrage v2, § 2.3) : texte de l'IBAN cité par le cadrage ; BIC et TVA rapprochée du SIREN, textes
+// du code (constantes REFUS_BIC_SOCIETE et REFUS_TVA_SIREN_SOCIETE de administration/identiteFiscale.ts).
+const REFUS_IBAN = 'L’IBAN de la société est mal formé ou sa clé est fausse : 2 lettres de pays, 2 chiffres de clé, puis le numéro de compte (15 à 34 caractères en tout).';
+const REFUS_BIC = 'Le BIC de la société est mal formé : 8 ou 11 caractères, soit 4 lettres ou chiffres de l’établissement, 2 lettres du pays, 2 lettres ou chiffres de la localisation, puis, s’il y a lieu, 3 lettres ou chiffres de l’agence.';
+const REFUS_TVA_SIREN = 'La TVA française de la société doit finir par son SIREN (FR, une clé de 2 caractères, puis les 9 chiffres du SIREN) : corrigez la TVA ou le SIREN.';
 // Date d'obligation : jour et mois différents (05-09-2027), pour qu'une lecture MM-JJ-AAAA (09-05) se voie, et qu'un décalage
 // d'un jour par un fuseau (04-09) se voie aussi.
 const DATE_SAISIE = '05-09-2027'; const DATE_STOCKEE = '2027-09-05'; const DATE_JOURNAL = '2027-09-05T00:00:00.000Z';
@@ -141,6 +149,14 @@ const cleIban = (iban) => {
   let reste = 0;
   for (const chiffre of chiffres) reste = (reste * 10 + Number(chiffre)) % 97;
   return reste;
+};
+// IBAN fictif de pays et de numéro de compte donnés, à clé juste (ISO 13616 : clé = 98 − reste de « compte, pays, 00 » par 97),
+// pour éprouver les bornes de longueur sans que la clé décide : un refus de ces IBAN ne vient que de leur forme.
+const avecCle = (pays, compte) => {
+  const cle = String(98 - cleIban(`${pays}00${compte}`)).padStart(2, '0');
+  const iban = `${pays}${cle}${compte}`;
+  assert.equal(cleIban(iban), 1, `clé de ${iban}`);
+  return iban;
 };
 
 if (!TEST_DATABASE_URL) {
@@ -516,21 +532,160 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await ligneSociete()).siret, null, 'SIRET blanc → null');
     });
 
-    // Q4 sans réponse, « la fiche à la lettre, aucun contrôle ajouté » : ni ISO 13616 et clé mod 97 pour l'IBAN (Q4 (1)), ni
-    // ISO 9362 pour le BIC (Q4 (2)), ni TVA française rapprochée du SIREN (Q4 (3) : « 9 derniers chiffres = SIREN saisi »), ni
-    // règles de BT-49 appliquées aux adresses de la société (Q4 (6)). Écarte chacun de ces contrôles livré sans réponse.
-    test('IBAN, BIC et adresses de réception ne sont pas contrôlés, ni la TVA rapprochée du SIREN (Q4 sans réponse : la fiche à la lettre)', async () => {
-      // Témoin : la clé mod 97 de l'IBAN de test est fausse, celles des deux autres justes.
+    // Q4 A (1), lot FE-2d-2 (cadrage v2, § 2.3 et critère 4) : « après la normalisation actuelle (espaces retirés, majuscules),
+    // format ^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$ (15 à 34 en tout) et clé ISO 7064 MOD 97-10 égale à 1 » ; « IBAN à clé fausse,
+    // trop court, à caractère interdit : 400 ; IBAN valide avec espaces et minuscules : enregistré normalisé ». Les IBAN aux bornes
+    // portent une clé juste (avecCle) : seul leur nombre de caractères décide. Lectures écartées : aucun contrôle (clé fausse
+    // admise : livré par FE-1a) ; clé non contrôlée, format seul (IBAN_CLE_FAUSSE est bien formé) ; clé calculée sans déplacer les
+    // quatre premiers caractères ou attendue à 0 (les IBAN justes seraient refusés) ; bornes 16 à 34, 15 à 33 ou 14 à 35 (14 et 35
+    // refusés, 15 et 34 admis) ; contrôle avant la normalisation (minuscules et espaces refusés) ; tirets ou caractères spéciaux
+    // retirés en silence ; pays ou clé hors de leur forme (chiffres pour le pays, lettres pour la clé) ; lettres du numéro de
+    // compte refusées (IBAN_2 porte un M) ; longueur propre à chaque pays contrôlée (un IBAN français de 15 ou 34 caractères est
+    // admis : la longueur par pays est hors périmètre). Chaque refus : 400, message exact, rien d'écrit, autre champ valide de la
+    // même requête (raison sociale) compris.
+    test('Q4 A (1) : l’IBAN de la société est contrôlé au format ISO 13616 et sur sa clé MOD 97-10, de 15 à 34 caractères, après normalisation ; un IBAN refusé n’écrit rien', async () => {
+      // Témoin de l'oracle : la clé mod 97 de l'IBAN de test est fausse, celles des deux autres justes.
       assert.deepEqual([cleIban(IBAN_1), cleIban(IBAN_2), cleIban(IBAN_CLE_FAUSSE)], [1, 1, 71]);
       await remettre();
-      await ok(enregistrer({ siren: SIREN_A, iban: IBAN_CLE_FAUSSE, bic: 'X' }));
-      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], [IBAN_CLE_FAUSSE, 'X']);
-      await ok(enregistrer({ iban: 'TEST IBAN LIBRE', bic: 'bic libre' }));
-      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], ['TESTIBANLIBRE', 'BICLIBRE']);
-      // TVA française dont les 9 derniers chiffres sont ceux d'un autre SIREN : format conforme, admise.
+      const iban14 = avecCle('FR', '1234567890');
+      const iban15 = avecCle('FR', '12345678901');
+      const iban34 = avecCle('FR', '123456789012345678901234567890');
+      const iban35 = avecCle('FR', '1234567890123456789012345678901');
+      assert.deepEqual([iban14, iban15, iban34, iban35].map((i) => i.length), [14, 15, 34, 35]);
+      const refuses = [
+        [IBAN_CLE_FAUSSE, 'clé fausse (dernier chiffre changé)'],
+        ['FR7630006000', 'trop court, 12 caractères'],
+        [iban14, '14 caractères à clé juste'],
+        [iban35, '35 caractères à clé juste'],
+        ['FR76 3000 6000 0112 3456 7890 18#', 'caractère interdit (#)'],
+        ['FR76-3000-6000-0112-3456-7890-189', 'tirets, que la normalisation ne retire pas'],
+        ['FRAB30006000011234567890189', 'lettres à la place de la clé'],
+        ['7630006000011234567890189FR', 'pays absent en tête'],
+        ['TEST IBAN LIBRE', 'texte libre (admis avant le lot)'],
+      ];
+      for (const [iban, quoi] of refuses) await saisieRefusee({ iban }, REFUS_IBAN, `IBAN refusé : ${quoi}`);
+      assert.equal((await ligneSociete()).iban, null, 'aucun IBAN refusé n’est enregistré');
+      for (const [saisi, attendu, quoi] of [
+        [iban15, iban15, '15 caractères'],
+        [iban34, iban34, '34 caractères'],
+        [IBAN_2, IBAN_2, 'lettre dans le numéro de compte'],
+        [' fr76 3000 6000 0112 3456 7890 189 ', IBAN_1, 'minuscules et espaces, normalisé avant le contrôle'],
+      ]) {
+        await ok(enregistrer({ iban: saisi }));
+        assert.equal((await ligneSociete()).iban, attendu, `IBAN admis : ${quoi}`);
+      }
+      // Renvoi de la même valeur (l'écran envoie tous ses champs) : admis, sans entrée au journal.
+      const renvoi = await entreesDe(() => enregistrer({ iban: IBAN_1 }));
+      assert.deepEqual([renvoi.res.status, renvoi.entrees.length], [200, 0], JSON.stringify(renvoi.res.body));
+    });
+
+    // Q4 A (2), lot FE-2d-2 (cadrage v2, § 2.3 et critère 4) : « format ^[A-Z0-9]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$ (ISO 9362 :
+    // 4 caractères de l'établissement, 2 lettres du pays, 2 caractères de la localisation, 3 facultatifs de l'agence ; 8 ou 11
+    // caractères) » ; « BIC de 8 et 11 caractères acceptés, 7, 9 ou 10 caractères ou pays en chiffres refusés ». Lectures
+    // écartées : aucun contrôle (livré par FE-1a) ; longueur de 8 à 11 admise (9 et 10 refusés) ; 11 caractères seuls (8 admis) ;
+    // établissement en lettres seules (1234FRPP admis, ISO 9362 depuis 2009) ; pays non contrôlé (AGRI12PP refusé) ; contrôle
+    // avant la normalisation (minuscules et espaces refusés) ; caractère spécial retiré en silence.
+    test('Q4 A (2) : le BIC de la société est contrôlé au format ISO 9362, de 8 ou 11 caractères avec le pays en lettres ; un BIC refusé n’écrit rien', async () => {
+      await remettre();
+      const refuses = [
+        ['AGRIFRP', '7 caractères'],
+        ['AGRIFRPP8', '9 caractères'],
+        ['AGRIFRPP88', '10 caractères'],
+        ['AGRIFRPP8820', '12 caractères'],
+        ['AGRI12PP', 'pays en chiffres'],
+        ['AGRI-FRPP', 'tiret'],
+        ['AGRIFRPP88#', 'caractère interdit (#)'],
+        ['X', 'un caractère (admis avant le lot)'],
+      ];
+      for (const [bic, quoi] of refuses) await saisieRefusee({ bic }, REFUS_BIC, `BIC refusé : ${quoi}`);
+      assert.equal((await ligneSociete()).bic, null, 'aucun BIC refusé n’est enregistré');
+      for (const [saisi, attendu, quoi] of [
+        ['AGRIFRPP', 'AGRIFRPP', '8 caractères'],
+        [BIC_1, BIC_1, '11 caractères'],
+        ['1234FRPP', '1234FRPP', 'établissement en chiffres'],
+        [' agri frpp 882 ', BIC_1, 'minuscules et espaces, normalisé avant le contrôle'],
+        [BIC_2, BIC_2, 'agence XXX'],
+      ]) {
+        await ok(enregistrer({ bic: saisi }));
+        assert.equal((await ligneSociete()).bic, attendu, `BIC admis : ${quoi}`);
+      }
+    });
+
+    // Q4 A (3), lot FE-2d-2 (cadrage v2, § 2.3 et critères 4 et 5) : « sur l'état final, sous le verrou, quand la requête envoie la
+    // TVA, le SIRET ou le SIREN : si la TVA et le SIREN sont renseignés et que la TVA commence par FR, ses 9 derniers chiffres
+    // sont le SIREN, sinon 400 REFUS_TVA_SIREN_SOCIETE. Sans SIREN, la TVA n'est pas rapprochée » ; « La clé de 2 caractères
+    // d'une TVA française n'est pas recalculée » ; « TVA étrangère sans rapprochement ». Lectures écartées : aucun rapprochement
+    // (livré par FE-1a) ; comparaison des 8 derniers chiffres (FR27845845846 ne diffère qu'au dernier) ou des 8 premiers des neuf
+    // (FR27945845845 ne diffère qu'au premier) ; TVA française exigée de SIREN (admise sans SIREN pour la société) ; TVA étrangère
+    // rapprochée ; clé recalculée (FR00 et FRAB admis) ; contrôle limité aux requêtes qui envoient la TVA (SIREN ou SIRET envoyé
+    // seul : la TVA en base est rapprochée) ; contrôle contre la seule ligne enregistrée (changement conjoint refusé) ; ligne
+    // revalidée sans envoi des trois champs.
+    test('Q4 A (3) : une TVA française de la société doit finir par son SIREN, à la saisie comme après coup ; sans SIREN ou étrangère, elle n’est pas rapprochée', async () => {
+      await remettre({ siret: null, siren: SIREN_A });
+      for (const [tvaIntra, quoi] of [
+        ['FR27912912912', 'TVA d’un autre SIREN'],
+        ['FR27845845846', 'dernier chiffre différent'],
+        ['FR27945845845', 'premier des neuf chiffres différent'],
+      ]) await saisieRefusee({ tvaIntra }, REFUS_TVA_SIREN, `TVA refusée : ${quoi}`);
+      // Dans la même requête que le SIREN : l'état final compte.
+      await remettre({ siret: null });
+      await saisieRefusee({ siren: SIREN_A, tvaIntra: 'FR27912912912' }, REFUS_TVA_SIREN, 'SIREN et TVA d’un autre SIREN envoyés ensemble');
+      await ok(enregistrer({ siren: SIREN_A, tvaIntra: 'FR27845845845' }));
+      assert.deepEqual([(await ligneSociete()).siren, (await ligneSociete()).tvaIntra], [SIREN_A, 'FR27845845845']);
+      // Clé non recalculée ; TVA étrangère sans rapprochement, avec SIREN.
+      for (const tvaIntra of ['FRAB845845845', 'FR00845845845', 'DE123456789', 'BE0912912912']) {
+        await ok(enregistrer({ tvaIntra }));
+        assert.equal((await ligneSociete()).tvaIntra, tvaIntra, `TVA ${tvaIntra} admise avec le SIREN ${SIREN_A}`);
+      }
+      // Sans SIREN : une TVA française de tout SIREN est admise (comme le SIRET de la société).
+      await remettre({ siret: null });
       await ok(enregistrer({ tvaIntra: 'FR27912912912' }));
       assert.equal((await ligneSociete()).tvaIntra, 'FR27912912912');
-      // Adresses de réception hors des caractères de BT-49 (BR-FR-23 : « A-Z a-z 0-9 - _ . ») et sans le SIREN en tête.
+      // Après coup : le SIREN changé contredit la TVA enregistrée ; le SIRET envoyé seul fait rapprocher la TVA enregistrée.
+      await remettre({ siret: null, siren: SIREN_A, tvaIntra: 'FR27845845845' });
+      await saisieRefusee({ siren: SIREN_B }, REFUS_TVA_SIREN, 'SIREN B sur une société à la TVA du SIREN A');
+      await remettre({ siret: null, siren: SIREN_A, tvaIntra: 'FR27912912912' });
+      await saisieRefusee({ siret: SIRET_A }, REFUS_TVA_SIREN, 'SIRET envoyé seul, TVA enregistrée d’un autre SIREN');
+      // Une TVA d'avant le lot, incohérente, n'est pas revalidée par une requête qui n'envoie ni TVA, ni SIRET, ni SIREN ; renvoyée
+      // telle quelle (l'écran envoie tous ses champs), elle est refusée.
+      const { res } = await entreesDe(() => enregistrer({ telephone: '02 31 46 46 46' }));
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.deepEqual([(await ligneSociete()).telephone, (await ligneSociete()).tvaIntra], ['02 31 46 46 46', 'FR27912912912']);
+      await saisieRefusee({ tvaIntra: 'FR27912912912' }, REFUS_TVA_SIREN, 'TVA d’avant le lot renvoyée telle quelle');
+      // Changement conjoint cohérent : admis.
+      await remettre({ siret: null, siren: SIREN_A, tvaIntra: 'FR27845845845' });
+      await ok(enregistrer({ siren: SIREN_B, tvaIntra: 'FR27912912912' }));
+      assert.deepEqual([(await ligneSociete()).siren, (await ligneSociete()).tvaIntra], [SIREN_B, 'FR27912912912']);
+      // SIREN vidé : la TVA n'est plus rapprochée.
+      await ok(enregistrer({ siren: '' }));
+      await ok(enregistrer({ tvaIntra: 'FR27845845845' }));
+      assert.deepEqual([(await ligneSociete()).siren, (await ligneSociete()).tvaIntra], [null, 'FR27845845845']);
+    });
+
+    // Règle 4 et cadrage FE-2d-2 v2, § 3 : « un IBAN ou un BIC mal formés [...] enregistrés avant le lot ne sont ni corrigés ni
+    // refusés à l'émission [...]. Ils sont revalidés à la prochaine modification qui les envoie, comme le SIRET (choix 5 de
+    // FE-1a) : l'écran Société envoie tous ses champs ». Lectures écartées : une ligne revalidée sans envoi (téléphone ou BIC seul
+    // refusés pour un IBAN d'avant le lot) ; une valeur inchangée dispensée de contrôle (renvoi de l'écran admis) ; une reprise
+    // des données (valeur corrigée ou effacée en silence).
+    test('un IBAN et un BIC d’avant le lot mal formés restent tant qu’on ne les envoie pas, et sont refusés quand l’écran les renvoie', async () => {
+      await remettre({ iban: IBAN_CLE_FAUSSE, bic: 'X' });
+      await ok(enregistrer({ telephone: '02 31 47 47 47' }));
+      await ok(enregistrer({ bic: BIC_1 }));
+      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], [IBAN_CLE_FAUSSE, BIC_1], 'IBAN non envoyé : gardé');
+      await remettre({ iban: IBAN_1, bic: 'X' });
+      await ok(enregistrer({ iban: IBAN_2 }));
+      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], [IBAN_2, 'X'], 'BIC non envoyé : gardé');
+      await remettre({ iban: IBAN_CLE_FAUSSE, bic: BIC_1 });
+      await saisieRefusee({ ...IDENTITE, nomCommercial: '', tvaIntra: '', telephone: '', ...SAISIE, iban: IBAN_CLE_FAUSSE, siren: '' }, REFUS_IBAN, 'IBAN d’avant le lot renvoyé par l’écran');
+      await remettre({ iban: IBAN_1, bic: 'X' });
+      await saisieRefusee({ ...IDENTITE, nomCommercial: '', tvaIntra: '', telephone: '', ...SAISIE, bic: 'X', siren: '' }, REFUS_BIC, 'BIC d’avant le lot renvoyé par l’écran');
+      assert.deepEqual([(await ligneSociete()).iban, (await ligneSociete()).bic], [IBAN_1, 'X']);
+    });
+
+    // Q4 points 5 et 6 non retenus (cadrage FE-2d-2 v2, § 1 : « Le 5 et le 6 ne sont pas retenus ») : les adresses de réception
+    // de la société ne suivent pas les règles de BT-49. Écarte le point 6 livré sans décision.
+    test('les adresses de réception de la société restent sans contrôle (Q4 point 6 non retenu)', async () => {
+      await remettre();
       await ok(enregistrer({ adresseReceptionStatuts: 'STATUTS@EXEMPLE', adresseReceptionFactures: 'FACTURES#1' }));
       const ligne = await ligneSociete();
       assert.deepEqual([ligne.adresseReceptionStatuts, ligne.adresseReceptionFactures], ['STATUTS@EXEMPLE', 'FACTURES#1']);

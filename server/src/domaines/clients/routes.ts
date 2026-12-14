@@ -116,7 +116,7 @@ const modifierClient: express.RequestHandler = async (req, res) => {
     const data = clientPayload(body);
     const id = paramId(req);
     const client = await transactionVerifiee(async tx => {
-      // Fiche verrouillée : l'identité fiscale (type, SIREN, SIRET, adresse électronique de facturation) se contrôle sur
+      // Fiche verrouillée : l'identité fiscale (type, SIREN, SIRET, TVA, adresse électronique de facturation) se contrôle sur
       // l'état final, requête et fiche réunies, sans qu'une modification concurrente s'intercale ; l'identité et `actif`
       // sont relus sous ce même verrou pour le journal des clients.
       const [actuel] = await tx.$queryRaw<Array<IdentiteFiscaleClient & { actif: boolean }>>`SELECT "typeClient", "siren", "siret", "tvaIntra", "adresseFacturationElectronique", "actif" FROM "Client" WHERE "id" = ${id} FOR UPDATE`;

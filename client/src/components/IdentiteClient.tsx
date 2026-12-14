@@ -1,16 +1,16 @@
 import { useEffect, useId, useState } from 'react';
 import { apiFetch } from '../api';
 import {
-  TYPES_CLIENT, changerTypeClient, corpsIdentiteClient, estParticulier, libelleNomClient, saisieIdentiteClient,
+  TYPES_CLIENT, changerTypeClient, corpsIdentiteClient, estParticulier, libelleNomClient, saisieIdentiteClient, sirenExige,
   type IdentiteClientLue, type IdentiteClientSaisie,
 } from '../lib/identiteClient';
 
-// Identité d'une fiche client (lot 6a-2 bis, puis lot FE-1c). Signer un devis ou émettre une facture exige, pour tout type
-// sauf « Particulier », une raison sociale, une adresse de facturation et un SIREN ; pour un particulier, son nom complet et
-// son adresse. Une liste « Type de client » remplace la case « pas de SIRET » : choisir « Particulier » vide le SIREN, le
-// SIRET et l'adresse électronique de facturation, et retire leurs champs (le serveur les refuse à un particulier). Le
-// SIRET, la TVA et l'adresse électronique de facturation sont facultatifs ; « Prêt à facturer » signale ce qui manque pour
-// la facturation électronique.
+// Identité d'une fiche client (lot 6a-2 bis, lot FE-1c, puis lot FE-2d-2). Signer un devis ou émettre une facture exige un nom
+// (raison sociale, ou nom complet d'un particulier) et une adresse de facturation, plus un SIREN pour un client « B2B France »
+// ou « Entité publique » (réponse Q1 A de Nelson du 13-12-2026). Une liste « Type de client » remplace la case « pas de
+// SIRET » : choisir « Particulier » vide le SIREN, le SIRET, la TVA et l'adresse électronique de facturation, et retire leurs
+// champs (le serveur les refuse à un particulier). Le SIRET, la TVA et l'adresse électronique de facturation sont facultatifs ;
+// « Prêt à facturer » signale ce qui manque pour la facturation électronique.
 export type { IdentiteClientSaisie } from '../lib/identiteClient';
 
 export function ChampsIdentiteClient({ valeurs, onChange, autoFocus = false }: {
@@ -20,6 +20,7 @@ export function ChampsIdentiteClient({ valeurs, onChange, autoFocus = false }: {
 }) {
   const id = useId();
   const particulier = estParticulier(valeurs.typeClient);
+  const sirenObligatoire = sirenExige(valeurs.typeClient);
   const texte = (cle: 'siren' | 'siret' | 'tvaIntra' | 'adresseFacturationElectronique', libelle: string, aide: string, numerique = false) => (
     <div className="min-w-0" key={cle}>
       <label htmlFor={`${id}-${cle}`} className="text-sm font-medium">{libelle}</label>
@@ -34,15 +35,15 @@ export function ChampsIdentiteClient({ valeurs, onChange, autoFocus = false }: {
       <select id={`${id}-type`} value={valeurs.typeClient} aria-describedby={`${id}-type-aide`} onChange={e => onChange(changerTypeClient(valeurs, e.target.value))} className="mt-1 w-full border rounded px-3 py-2 bg-white">
         {TYPES_CLIENT.map(type => <option key={type.valeur} value={type.valeur}>{type.libelle}</option>)}
       </select>
-      <p id={`${id}-type-aide`} className="mt-1 text-xs text-gray-500">{particulier ? 'Un particulier n’a ni SIREN, ni SIRET, ni adresse électronique de facturation.' : 'Le SIREN est exigé pour signer un devis ou émettre une facture.'}</p>
+      <p id={`${id}-type-aide`} className="mt-1 text-xs text-gray-500">{particulier ? 'Un particulier n’a ni SIREN, ni SIRET, ni TVA intracommunautaire, ni adresse électronique de facturation.' : sirenObligatoire ? 'Le SIREN est exigé pour signer un devis ou émettre une facture.' : 'Le SIREN est facultatif pour ce type de client.'}</p>
     </div>
     <div className="min-w-0">
       <label htmlFor={`${id}-nom`} className="text-sm font-medium">{libelleNomClient(valeurs.typeClient)}</label>
       <input id={`${id}-nom`} autoFocus={autoFocus} required value={valeurs.raisonSociale} onChange={e => onChange({ ...valeurs, raisonSociale: e.target.value })} className="mt-1 w-full border rounded px-3 py-2" />
     </div>
-    {!particulier && texte('siren', 'SIREN', '9 chiffres, exigé pour signer un devis ou émettre une facture.', true)}
+    {!particulier && texte('siren', 'SIREN', sirenObligatoire ? '9 chiffres, exigé pour signer un devis ou émettre une facture.' : 'Facultatif : 9 chiffres.', true)}
     {!particulier && texte('siret', 'SIRET', 'Facultatif : 14 chiffres, qui commencent par le SIREN.', true)}
-    {texte('tvaIntra', 'TVA intracommunautaire', 'Facultatif : code d’un État membre de l’Union européenne suivi du numéro.')}
+    {!particulier && texte('tvaIntra', 'TVA intracommunautaire', 'Facultatif : code d’un État membre de l’Union européenne suivi du numéro ; une TVA française (FR) finit par le SIREN.')}
     {!particulier && texte('adresseFacturationElectronique', 'Adresse électronique de facturation', 'Facultatif : identifiant d’adressage de la facturation électronique, et non une adresse e-mail. Il commence par le SIREN : le SIREN seul, ou le SIREN suivi d’un tiret bas et d’un complément.')}
   </>;
 }

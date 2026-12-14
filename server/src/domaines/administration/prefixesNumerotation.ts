@@ -12,9 +12,9 @@ import { SaisieSocieteInvalide } from './identiteFiscale';
 //   4. garde-fou de la décision 1 du paramétrage cible (docs/PARAMETRAGE-CIBLE.md, C-01) : sous le verrou de PUT /api/company,
 //      la valeur effective d'un préfixe ne change plus dès qu'une pièce de ce type est numérotée dans l'année civile en cours,
 //      au fuseau de la société (refus en 409).
-// La base garde les règles 1 à 3 (contraintes de la migration 20261205210000_prefixes_numerotation). Le calcul du numéro à
-// l'émission (factures/routes.ts) n'est pas touché : la question Q3 de FE-1 (préfixe changé en janvier, puis facture datée
-// de décembre) est sans réponse, et le garde-fou s'applique à la lettre (réponse B, par défaut).
+// La base garde les règles 1 à 3 (contraintes de la migration 20261205210000_prefixes_numerotation). Le garde-fou s'applique
+// à la lettre ; depuis le lot FE-2d-2 (réponse Q3 A de Nelson du 13-12-2026, étendue aux avoirs), la numérotation refuse en
+// plus une facture ou un avoir dont l'année porte déjà des pièces de ce type sous un autre préfixe (factures/numerotation.ts).
 
 // Refus du garde-fou (règle 4), rendu en 409 avec son message par PUT /api/company ; les règles 1 à 3 lèvent
 // SaisieSocieteInvalide (400).
