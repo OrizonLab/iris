@@ -41,6 +41,10 @@ const REFUSEE = ' (l’émission sera refusée)';
 // actif, réponse de Nelson du 14-12-2026, appliquée par #896) ; « rejet » (par la plateforme) reste exclu.
 const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
 const INCOHERENCE = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
+// RI-1/K (lot FE-2d-3c, option recommandée « Oui, toute ligne K » de la carte posée à Nelson le 14-12-2026, 16:27:34 UTC, sans
+// réponse à l'écriture de ce test ; B2 du contrôle du cadrage) : une ligne K d'un particulier est refusée, son signal le dit ;
+// une ligne K sans numéro de TVA d'un autre type de client porte RI-1 ; la marque du refus suit BT-48 d'un « B2B France ».
+const INCOHERENCE_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier ; l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
 // Qui complète (section 3, point 4 : « fiche client ; réglages de la société par le super administrateur ; mentions légales et
 // correspondances par l'administration ; lignes du brouillon »), textes du code.
 const QUI = {
@@ -449,13 +453,14 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(manques(vide, true), attendu);
     assert.deepEqual(manques({ ...vide, numero: 'F2026-0009' }), attendu.map((x) => ({ ...x, refusEmission: false })), 'émise : aucune marque');
     // Texte du signal du brouillon : la marque suit chaque donnée refusée ; « À compléter » sans doublon, dans l'ordre d'apparition.
+    // BT-48 de la ligne K, sans numéro de TVA du client, est marqué depuis RI-1/K (constante INCOHERENCE_K, plus haut).
     // Depuis FE-2d-3c (cadrage, section 3, point 6 ; N-4 de l'avis et N8 des montants de #894, #895) : le SIRET de la société,
     // absent de cette société et que l'émission exige, est nommé en dernier, marqué, sans identifiant de l'EN16931 (N1 du
     // contrôle du cadrage) ; la liste des manques (`manques`, plus haut) ne change pas.
     const texte = sig.signalFactureElectronique(modele(vide, true));
     assert.equal(texte, signalFe([
       d('BT-23'), d('BT-8'), d('note PMT', true), d('note PMD', true), d('note AAB', true), d('BT-27', true), d('BT-30'), d('BT-31'), d('BT-34'),
-      d('BT-35', true), d('BT-37', true), d('BT-38', true), d('BT-40'), d('BT-44', true), d('BT-47', true), d('BT-48'), d('BT-49'), d('BG-8', true), d('BT-55'),
+      d('BT-35', true), d('BT-37', true), d('BT-38', true), d('BT-40'), d('BT-44', true), d('BT-47', true), d('BT-48', true), d('BT-49'), d('BG-8', true), d('BT-55'),
       d('BT-72 ou BG-14'), d('BT-80'), d('BT-84'), unite('des lignes 1 et 2'), categorieDe('de la ligne 2'), `SIRET de la société${REFUSEE}`,
     ], [QUI.BROUILLON, QUI.SOCIETE, QUI.MENTIONS, QUI.CLIENT, QUI.AFFAIRE, QUI.UNITES]));
     // Identité de la société absente (aucune ligne de société) : BG-4 seul pour le vendeur, marqué.
@@ -545,7 +550,7 @@ describe(TITRE_PUR, () => {
   // « Association » et « B2B hors UE » sans signal ; aucun signal sur une pièce émise. Écarte un signal pour un autre type de
   // client, le texte « B2B France » donné à un « B2B UE » (avec ses autres manques), RI-1 pour une ligne K dont le client a son
   // numéro, un signal sur une pièce émise, l'incohérence pour un particulier sans ligne K ni AE.
-  test('signalFactureElectronique : « B2B France » toutes données ; « B2B UE » la mention RI-1 ; particulier l’incohérence d’une ligne K ou AE ; rien pour les autres types ni sur une pièce émise', () => {
+  test('signalFactureElectronique : « B2B France » toutes données ; « B2B UE » la mention RI-1 ; particulier l’incohérence d’une ligne K ou AE ; rien pour les autres types (sauf RI-1 d’une ligne K sans numéro de TVA, RI-1/K) ni sur une pièce émise', () => {
     // Ventilation de la pièce : une entrée par taux de ses lignes (comme la ventilation figée d'Iris).
     const ventilationDe = (lignes) => [{ tauxTva: 20, totalHt: 61, totalTva: 12.2 }, ...(lignes.some((l) => l.tauxTva === 0) ? [{ tauxTva: 0, totalHt: 50, totalTva: 0 }] : [])];
     const incomplet = (typeClient, lignes = [ligneSource({ uniteCode: null })], extra = {}) => modele(sourceComplete({
@@ -561,8 +566,11 @@ describe(TITRE_PUR, () => {
     for (const ligne of [ligneK, ligneAE]) {
       const lignes = [ligneSource({ uniteCode: null }), ligne];
       assert.equal(sig.signalFactureElectronique(incomplet('B2B_UE', lignes)), RI1, `« B2B UE », ${ligne.tvaCategorie}`);
-      assert.equal(sig.signalFactureElectronique(incomplet('PARTICULIER', lignes)), INCOHERENCE, `particulier, ${ligne.tvaCategorie}`);
-      for (const typeClient of ['B2B_HORS_UE', 'ENTITE_PUBLIQUE', 'ASSOCIATION']) assert.equal(sig.signalFactureElectronique(incomplet(typeClient, lignes)), null, `${typeClient}, ${ligne.tvaCategorie}`);
+      // RI-1/K : une ligne K d'un particulier porte l'incohérence qui dit le refus ; une ligne K sans numéro de TVA d'un autre type,
+      // RI-1 ; une ligne AE, comme avant.
+      const k = ligne.tvaCategorie === 'K';
+      assert.equal(sig.signalFactureElectronique(incomplet('PARTICULIER', lignes)), k ? INCOHERENCE_K : INCOHERENCE, `particulier, ${ligne.tvaCategorie}`);
+      for (const typeClient of ['B2B_HORS_UE', 'ENTITE_PUBLIQUE', 'ASSOCIATION']) assert.equal(sig.signalFactureElectronique(incomplet(typeClient, lignes)), k ? RI1 : null, `${typeClient}, ${ligne.tvaCategorie}`);
       const avecTva = modele(sourceComplete({ numero: null, acheteur: { ...ACHETEUR, typeClient: 'B2B_UE', tvaIntra: 'DE123456789' }, ventilation: [{ tauxTva: 20, totalHt: 61, totalTva: 12.2 }, { tauxTva: 0, totalHt: 50, totalTva: 0 }], lignes, datePrestation: '2026-12-10', lieu: { ...LIEU_VIDE, adresse: '1 rue', codePays: 'DE' } }), true);
       assert.equal(sig.signalFactureElectronique(avecTva), null, `« B2B UE » avec son numéro, ${ligne.tvaCategorie}`);
       // Pièce émise : aucun signal, quelle que soit la pièce.
@@ -574,9 +582,9 @@ describe(TITRE_PUR, () => {
     // « B2B France » avec une ligne AE et son SIREN, sans TVA : aucun BT-48 dans le texte (R-B).
     const aeFrance = sig.signalFactureElectronique(incomplet('B2B_FRANCE', [ligneSource({ uniteCode: null }), ligneAE]));
     assert.equal(aeFrance, signalFe([d('BT-34'), d('BT-49'), unite('de la ligne 1')], [QUI.SOCIETE, QUI.CLIENT, QUI.UNITES]));
-    // « B2B France » avec une ligne K, sans TVA : BT-48, BT-72 ou BG-14 et BT-80 dans le texte (R-B, R-C).
+    // « B2B France » avec une ligne K, sans TVA : BT-48 (marqué, RI-1/K), BT-72 ou BG-14 et BT-80 dans le texte (R-B, R-C).
     const kFrance = sig.signalFactureElectronique(incomplet('B2B_FRANCE', [ligneSource({ uniteCode: null }), ligneK], { datePrestation: null }));
-    assert.equal(kFrance, signalFe([d('BT-34'), d('BT-48'), d('BT-49'), d('BT-72 ou BG-14'), d('BT-80'), unite('de la ligne 1')], [QUI.SOCIETE, QUI.CLIENT, QUI.BROUILLON, QUI.AFFAIRE, QUI.UNITES]));
+    assert.equal(kFrance, signalFe([d('BT-34'), d('BT-48', true), d('BT-49'), d('BT-72 ou BG-14'), d('BT-80'), unite('de la ligne 1')], [QUI.SOCIETE, QUI.CLIENT, QUI.BROUILLON, QUI.AFFAIRE, QUI.UNITES]));
   });
 
   // Lot FE-2d-3b, dédoublonnage 1 (N-1 de l'avis de l'expert-comptable sur #894, issue #895) : une ligne AE d'un client sans
@@ -769,10 +777,12 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Critère 6 : « Aucun signal pour un brouillon d'un autre type de client, sauf une ligne K ou AE sans BT-48 » (R-B : RI-1 pour
-    // « B2B UE » seulement, incohérence pour un particulier). Chaque type, société incomplète et lignes sans unité (des manques
-    // partout) ; « B2B hors UE », « Entité publique » et « Association » même avec une ligne K ou AE sans numéro de TVA. Écarte un
-    // signal pour un type hors champ, le texte « B2B France » donné à un autre type, RI-1 étendu aux clients hors de l'Union.
-    test('critère 6 : aucun signal pour les autres types de client (« B2B UE » sans ligne K ni AE, « B2B hors UE », « Entité publique », « Association », particulier), même avec des données manquantes', async () => {
+    // « B2B UE », incohérence pour un particulier). Chaque type, société incomplète et lignes sans unité (des manques partout) ;
+    // « B2B hors UE », « Entité publique » et « Association » même avec une ligne AE sans numéro de TVA. Depuis RI-1/K (lot
+    // FE-2d-3c, option recommandée de la carte du 14-12-2026, sans réponse de Nelson), une ligne K sans numéro de TVA leur donne
+    // RI-1, seul. Écarte un signal pour un type hors champ, le texte « B2B France » donné à un autre type, RI-1 étendu à une ligne AE
+    // d'un client hors de l'Union.
+    test('critère 6 : aucun signal pour les autres types de client (« B2B UE » sans ligne K ni AE, « B2B hors UE », « Entité publique », « Association », particulier), même avec des données manquantes ; une ligne K sans numéro de TVA porte RI-1 (RI-1/K)', async () => {
       await regler(SOCIETE_BANC);
       const casK = await o.creerCas('K');
       const casAE = await o.creerCas('AE');
@@ -784,7 +794,7 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const [type, options] of [['B2B_HORS_UE', { codePays: 'CH' }], ['ENTITE_PUBLIQUE', { siren: true }], ['ASSOCIATION', {}]]) {
         for (const cas of [casK, casAE]) {
           const client = await clientDe(type, { ...options, libelle: `${type} ligne ${cas.tvaCategorie}` });
-          attendus[(await brouillon(client, [L(), L({ tauxTva: 0, casTvaZeroId: cas.id })])).id] = null;
+          attendus[(await brouillon(client, [L(), L({ tauxTva: 0, casTvaZeroId: cas.id })])).id] = cas.tvaCategorie === 'K' ? RI1 : null;
         }
       }
       for (const code of ADMINISTRATION) assert.deepEqual(await signaux(Object.keys(attendus), code), attendus, `lus par ${code}`);
@@ -807,13 +817,13 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await signaux([k.id, ae.id, s.id]), { [k.id]: null, [ae.id]: null, [s.id]: null }, 'numéro de TVA saisi');
     });
 
-    // R-B et section 7, « Textes » : « particulier : « Catégorie de TVA incohérente : [...] » » pour une ligne K ou AE ; aucun signal
-    // pour une ligne S, ni à 0 % d'une autre catégorie. Écarte RI-1 donné à un particulier (Iris lui refuse tout numéro de TVA),
+    // R-B et section 7, « Textes » : « particulier : « Catégorie de TVA incohérente : [...] » » pour une ligne K ou AE (pour une ligne K,
+    // depuis RI-1/K, le texte qui dit le refus, INCOHERENCE_K) ; aucun signal pour une ligne S, ni à 0 % d'une autre catégorie. Écarte RI-1 donné à un particulier (Iris lui refuse tout numéro de TVA),
     // une incohérence pour une exonération.
     test('particulier : une ligne K ou AE porte le signal d’incohérence ; aucun signal pour une ligne S ou exonérée', async () => {
       await regler(SOCIETE_BANC);
       const attendus = {};
-      for (const [categorie, texte] of [['K', INCOHERENCE], ['AE', INCOHERENCE], ['E', null]]) {
+      for (const [categorie, texte] of [['K', INCOHERENCE_K], ['AE', INCOHERENCE], ['E', null]]) {
         const cas = await o.creerCas(categorie);
         const client = await clientDe('PARTICULIER', { libelle: `particulier ${categorie}` });
         attendus[(await brouillon(client, [L(), L({ tauxTva: 0, casTvaZeroId: cas.id })])).id] = texte;
@@ -822,7 +832,8 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const code of ADMINISTRATION) assert.deepEqual(await signaux(Object.keys(attendus), code), attendus, `lus par ${code}`);
     });
 
-    // R-B et R-C : brouillon « B2B France » (SIREN, sans TVA) avec une ligne K : BT-48, BT-72 ou BG-14 et BT-80 ; une ligne AE
+    // R-B et R-C : brouillon « B2B France » (SIREN, sans TVA) avec une ligne K : BT-48 (marqué « (l’émission sera refusée) » depuis
+    // RI-1/K), BT-72 ou BG-14 et BT-80 ; une ligne AE
     // ne demande pas BT-48 au client qui a son SIREN. Date de la prestation posée : BT-72 sort ; TVA saisie : BT-48 sort ; BT-80
     // reste (brouillon hors affaire, sans lieu). Écarte BT-48 exigé pour une ligne AE d'un « B2B France », BT-72 ou BT-80 non
     // exigés d'une ligne K, une date de la prestation non relue.
@@ -834,11 +845,11 @@ if (!process.env.TEST_DATABASE_URL) {
       const k = await brouillon(client, [L({ unite: uniteHeure }), L({ tauxTva: 0, casTvaZeroId: casK.id, unite: uniteForfait })]);
       const ae = await brouillon(client, [L({ unite: uniteHeure }), L({ tauxTva: 0, casTvaZeroId: casAE.id, unite: uniteForfait })]);
       assert.deepEqual(await signaux([k.id, ae.id]), {
-        [k.id]: signalFe([d('BT-48'), d('BT-72 ou BG-14'), d('BT-80')], [QUI.CLIENT, QUI.BROUILLON, QUI.AFFAIRE]),
+        [k.id]: signalFe([d('BT-48', true), d('BT-72 ou BG-14'), d('BT-80')], [QUI.CLIENT, QUI.BROUILLON, QUI.AFFAIRE]),
         [ae.id]: null,
       });
       await b.ok(b.modifierBrouillon(k.id, { datePrestation: fr(b.jour) }));
-      assert.equal(await signal(k.id), signalFe([d('BT-48'), d('BT-80')], [QUI.CLIENT, QUI.AFFAIRE]), 'date de la prestation posée');
+      assert.equal(await signal(k.id), signalFe([d('BT-48', true), d('BT-80')], [QUI.CLIENT, QUI.AFFAIRE]), 'date de la prestation posée');
       await modifierClient(client, { tvaIntra: `FR12${client.siren}` });
       assert.equal(await signal(k.id), signalFe([d('BT-80')], [QUI.AFFAIRE]), 'numéro de TVA saisi');
       // BG-15 (section 3, point 1 : « lieu structuré (BT-75, BT-77, BT-78, BT-80) ») : le lieu que l'émission copierait
