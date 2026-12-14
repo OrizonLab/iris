@@ -58,6 +58,10 @@ const COLONNES_AVANT = [
 // `codePays` et perd `pays`. La base de ce fichier est migrée jusqu'au bout : ses colonnes sont celles d'avant FE-1a, ainsi
 // changées, plus les neuf de FE-1a. pays-codes.test.mjs éprouve ce changement.
 const COLONNES_AVANT_FE2A1 = [...COLONNES_AVANT.filter((colonne) => colonne !== 'pays'), 'codePays'];
+// Lot FE-2d-3b (migration 20261214160000_controle_facture_electronique ; FE-2 Q1 A de Nelson du 06-12-2026) : la société reçoit
+// le réglage `controleFactureElectronique`, booléen NOT NULL faux par défaut, postérieur à FE-1a ; controle-fe2d3b.test.mjs en
+// éprouve le type, la valeur par défaut, les droits et le journal.
+const COLONNES_APRES_FE1A = ['controleFactureElectronique'];
 // Colonnes de IdentiteEmetteur à 94b049f : la copie des champs nouveaux sur la pièce relevait de FE-2 (cadrage, « Hors périmètre » :
 // « Copie sur IdentiteEmetteur et sur la facture : FE-2 »). Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.1 ; migration
 // 20261212130000_copies_identite_emission) : l'identité figée reçoit le SIREN, le code pays et l'adresse de réception des statuts ;
@@ -394,7 +398,7 @@ if (!TEST_DATABASE_URL) {
       assert.ok(migration.finished_at && !migration.rolled_back_at, `migration ${MIGRATION} terminée`);
       const colonnes = await prisma.$queryRaw`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'CompanySettings' ORDER BY column_name`;
       const parNom = Object.fromEntries(colonnes.map((c) => [c.column_name, c]));
-      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT_FE2A1, ...Object.keys(COLONNES_NOUVELLES)].sort(), 'colonnes de CompanySettings : celles d’avant (pays remplacé par codePays au lot FE-2a-1) et les neuf du lot, rien d’autre');
+      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT_FE2A1, ...Object.keys(COLONNES_NOUVELLES), ...COLONNES_APRES_FE1A].sort(), 'colonnes de CompanySettings : celles d’avant (pays remplacé par codePays au lot FE-2a-1), les neuf du lot et le réglage de FE-2d-3b, rien d’autre');
       for (const [nom, type] of Object.entries(COLONNES_NOUVELLES)) {
         assert.deepEqual([parNom[nom].data_type, parNom[nom].is_nullable, parNom[nom].column_default], [type, 'YES', null], `colonne ${nom}`);
       }

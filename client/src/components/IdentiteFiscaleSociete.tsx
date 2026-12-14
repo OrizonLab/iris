@@ -123,7 +123,7 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
             />
             <span>Contrôler les données de la facture électronique avant le numéro</span>
           </label>
-          <p id={`${id}-controle-aide`} className="mt-1 text-xs text-gray-500">Activé, l’émission d’une facture d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon est refusée avant le numéro ; désactivé, ces manques sont seulement signalés.</p>
+          <p id={`${id}-controle-aide`} className="mt-1 text-xs text-gray-500">Activé, l’émission d’une facture d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon, ou dont la TVA est incohérente (écart de plus de 0,01 € sur un taux, catégorie hors champ mêlée à une autre), est refusée avant le numéro ; désactivé, ces manques sont seulement signalés.</p>
         </div>
       </div>
     </section>

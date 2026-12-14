@@ -228,3 +228,13 @@ test('au journal, les champs d’une version des mentions légales se lisent sou
   assert.deepEqual([lisible(true, 'actif'), lisible(false, 'actif')], ['oui', 'non']);
   for (const champ of ['escompte', 'indemniteForfaitaire']) assert.ok(!CHAMPS_JOURNAL[champ].includes('\''), champ);
 });
+
+// Lot FE-2d-3b (FE-2 Q1 A de Nelson du 06-12-2026 : réglage de la société « désactivé par défaut, journalisé ») : le changement du
+// contrôle de la facture électronique avant le numéro, journalisé par PUT /api/company sous le type SOCIETE, se lit sous son
+// libellé français et ses valeurs en oui ou non. Lectures écartées : la clé technique affichée faute de libellé ; « true » ou
+// « false » affichés tels quels.
+test('le réglage du contrôle de la facture électronique avant le numéro se lit en clair au journal d’administration (FE-2d-3b)', () => {
+  assert.equal(CHAMPS_JOURNAL.controleFactureElectronique, 'Contrôle de la facture électronique avant le numéro');
+  assert.equal(lisible(true, 'controleFactureElectronique'), 'oui');
+  assert.equal(lisible(false, 'controleFactureElectronique'), 'non');
+});
