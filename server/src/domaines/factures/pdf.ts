@@ -3,7 +3,8 @@ import { ligneColonnes, ouvrirDocumentPdf, replierTexte, type IdentiteImprimee }
 import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { comparerReperes } from '../reglements/lectureFacture';
 import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
-import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee } from './lignesTva';
+import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee, tauxImprime } from './lignesTva';
+import type { TotauxApresReduction } from './apresReduction';
 import { indemniteImprimee, lieuDesTravauxImprime, referenceAchatImprimee } from './enTete';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
@@ -58,20 +59,27 @@ export function lignesReglementsImprimes(reglements: ReglementsImprimes): string
 // si elle est régularisée, le texte de régularisation figé à l'émission avec le prix annuel figé de la ligne ; avant les
 // mentions légales, la période couverte et la date de la prestation. Depuis FE-2b-1 (NC-1, QC2 A ; ./lignesTva.ts) : la
 // mention copiée du cas de TVA à 0 %, une fois sous « TVA 0 % sur … » ou sous chaque ligne qui la porte.
-export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null): Promise<Buffer> {
+// Lot « PDF des factures et des avoirs » : quantité suivie de son unité (FE-2b Q3 A), colonnes alignées sur le PDF du devis,
+// en-tête « PU HT net » sur une pièce qui porte une ligne remisée (QN-2 option 1), avoir sans « Échéance » (RC-10 a) et,
+// sur un avoir, les totaux dus après la réduction (AVO-1, RC-11 ; ./apresReduction.ts). Le PDF est rendu à chaque demande :
+// le nouveau rendu vaut pour toute réimpression, sans changer aucun montant ni aucune copie figée.
+export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null, apresReduction: TotauxApresReduction | null = null): Promise<Buffer> {
   const identite: IdentiteImprimee | null = facture.identiteEmetteur ?? null;
   const estAvoir = facture.type === 'AVOIR';
   // Titre du document : « Avoir <numéro> » pour un avoir (#540 N4, #661 N5 ; choix d'affichage par défaut, à confirmer).
   const document = ouvrirDocumentPdf({ titre: `${estAvoir ? 'Avoir' : 'Facture'} ${facture.numero}`, identite });
   const { pdf, ligne, couleur } = document;
   const legal = facture.mentionsLegalesVersion;
-  const colonnes = (...cellules: string[]) => ligneColonnes(cellules, [38, 9, 16, 8, 16]);
+  const colonnes = (...cellules: string[]) => ligneColonnes(cellules, [33, 12, 16, 8, 16]);
 
   pdf.fillColor(couleur);
   ligne(`${estAvoir ? 'AVOIR' : 'FACTURE'} ${facture.numero}`, { taille: 18 });
   pdf.fillColor('#000000');
-  // « Émis le » pour un avoir, comme son statut « Émis » à l'écran (#540 N4 ; choix d'affichage par défaut, à confirmer).
-  ligne(`${estAvoir ? 'Émis' : 'Émise'} le ${formatDateFacture(facture.dateEmission)} · Échéance : ${formatDateFacture(facture.dateEcheance)}`, { taille: 10 });
+  // « Émis le » pour un avoir, comme son statut « Émis » à l'écran (#540 N4 ; choix d'affichage par défaut, à confirmer). L'avoir
+  // n'imprime pas d'échéance (RC-10, réponse « a » de Nelson du 13-12-2026) : sa date reste en base.
+  ligne(estAvoir
+    ? `Émis le ${formatDateFacture(facture.dateEmission)}`
+    : `Émise le ${formatDateFacture(facture.dateEmission)} · Échéance : ${formatDateFacture(facture.dateEcheance)}`, { taille: 10 });
   // Un avoir cite le numéro et la date de la facture qu'il rectifie (règle légale gardée dans le code :
   // BOI-TVA-DECLA-30-20-20-20 § 220 ; correctif NC-A de l'avis de l'expert-comptable du 12-12-2026, #809). La date
   // est la date d'émission figée de la facture d'origine (lue par lireFacturePdf).
@@ -98,11 +106,11 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne(facture.clientAdresse, { taille: 9 });
   pdf.moveDown();
   pdf.font('Courier');
-  ligne(colonnes('Désignation', 'Qté', 'PU HT', 'TVA', 'Total HT'), { taille: 9 });
+  ligne(colonnes('Désignation', 'Qté', enTetePrixUnitaire(facture.lignes), 'TVA', 'Total HT'), { taille: 9 });
   const mentionTvaZero = placementMentionTvaZero(facture.lignes);
   facture.lignes.forEach((item: any, rang: number) => {
-    const [premiere, ...suite] = replierTexte(String(item.designation), 36);
-    ligne(colonnes(premiere, quantiteImprimee(item), formatMontantFacture(item.prixUnitaireHt), `${Number(item.tauxTva)} %`, formatMontantFacture(item.totalHt)), { taille: 9 });
+    const [premiere, ...suite] = replierTexte(String(item.designation), 31);
+    ligne(colonnes(premiere, quantiteImprimee(item), formatMontantFacture(item.prixUnitaireHt), tauxImprime(item.tauxTva), formatMontantFacture(item.totalHt)), { taille: 9 });
     for (const reste of suite) ligne(reste, { taille: 9 });
     for (const texte of textesSousLigne(item.echeanceFacturee, facture.mentionRegularisation)) {
       for (const morceau of replierTexte(texte, 80)) ligne(morceau, { taille: 8 });
@@ -115,12 +123,18 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   const tvaParTaux = ventilationFacture(facture).map(ventilation => ({ taux: ventilation.tauxTva, ht: ventilation.totalHt, tva: ventilation.totalTva }));
   ligne(`Total HT : ${formatMontantFacture(facture.totalHt)}`, { taille: 10, align: 'right' });
   for (const cumul of tvaParTaux) {
-    ligne(`TVA ${cumul.taux} % sur ${formatMontantFacture(cumul.ht)} : ${formatMontantFacture(cumul.tva)}`, { taille: 10, align: 'right' });
+    ligne(`TVA ${tauxImprime(cumul.taux)} sur ${formatMontantFacture(cumul.ht)} : ${formatMontantFacture(cumul.tva)}`, { taille: 10, align: 'right' });
     if (cumul.taux === 0 && mentionTvaZero.sousTotal) for (const morceau of mentionRepliee(mentionTvaZero.sousTotal)) ligne(morceau, { taille: 8, align: 'right' });
   }
   ligne(`TVA totale : ${formatMontantFacture(facture.totalTva)}`, { taille: 10, align: 'right' });
   ligne(`Total TTC : ${formatMontantFacture(facture.totalTtc)}`, { taille: 13, align: 'right' });
   pdf.moveDown();
+  const reduction = estAvoir ? lignesApresReduction(apresReduction) : [];
+  if (reduction.length) {
+    ligne(TITRE_APRES_REDUCTION, { taille: 11 });
+    for (const texte of reduction) ligne(texte, { taille: 10 });
+    pdf.moveDown();
+  }
   const situation = facture.type === 'FACTURE' && (facture.statut === 'EMISE' || facture.statut === 'REGLEE') ? lignesReglementsImprimes(reglements) : [];
   if (situation.length) {
     ligne('Règlements et avoirs', { taille: 11 });
@@ -145,6 +159,27 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   const indemnite = indemniteImprimee(facture, legal.indemniteForfaitaire);
   if (indemnite) ligne(indemnite, { taille: 8 });
   return document.terminer();
+}
+
+// En-tête de la colonne du prix unitaire (QN-2, réponse « option 1 » de Nelson du 13-12-2026 ; avis de l'expert-comptable sur
+// #829, commentaire 7650232533) : « PU HT net » quand une ligne de la pièce porte une copie d'échéance remisée, dont la colonne
+// porte le prix après remise ; sinon « PU HT ». Seule une ligne d'échéance porte une remise. En-tête conditionnel : choix
+// d'affichage par défaut, à confirmer.
+export function enTetePrixUnitaire(lignes: { echeanceFacturee?: { remiseHt: unknown } | null }[]): string {
+  return lignes.some((ligne) => ligne.echeanceFacturee && Number(ligne.echeanceFacturee.remiseHt) > 0) ? 'PU HT net' : 'PU HT';
+}
+
+// Bloc des totaux dus après la réduction d'un avoir (AVO-1, RC-11 ; ./apresReduction.ts). Titre : mots du § 260 du
+// BOI-TVA-DECLA-30-20-20-20, comme le recommande l'avis sur #824. Libellés distincts des totaux de l'avoir, pour ne pas les
+// confondre ; la mention d'un cas de TVA à 0 % n'y est pas répétée. Choix d'affichage par défaut, à confirmer.
+export const TITRE_APRES_REDUCTION = 'Total hors taxes et TVA dus après application de la réduction';
+export function lignesApresReduction(totaux: TotauxApresReduction | null): string[] {
+  if (!totaux || !totaux.parTaux.length) return [];
+  const euros = (centimes: bigint) => formatMontantFacture(Number(centimes) / 100);
+  return [
+    ...totaux.parTaux.map((reste) => `Taux ${tauxImprime(reste.tauxTva)} : ${euros(reste.totalHtCentimes)} HT, TVA ${euros(reste.totalTvaCentimes)}`),
+    `Total après réduction : ${euros(totaux.totalHtCentimes)} HT, TVA ${euros(totaux.totalTvaCentimes)}`,
+  ];
 }
 
 // Copies d'une ligne d'échéance (EcheanceFacturee), imprimées sous la ligne : sous-ligne, puis texte de régularisation.

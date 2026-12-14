@@ -4,6 +4,7 @@ import { type DonneesPdf, type PdfProduit, refusPdf } from '../documents/product
 import { factureInclude, refusDocumentFacture } from './metier';
 import { rendreDocumentFacturePdf } from './pdf';
 import { lireReglementsEtAvoirsDeLaFacture } from '../reglements/lectureFacture';
+import { totauxApresReduction } from './apresReduction';
 
 // PDF d'une facture ou d'un avoir émis, en deux étapes (lot 6b-1a ; cf. documents/productionPdf.ts),
 // sans droit ni verrou : la route garde les siens. La pièce s'imprime depuis ses copies figées
@@ -24,14 +25,30 @@ export async function lireFacturePdf(tx: Prisma.TransactionClient, id: string, v
   const reglements = facture.type === 'FACTURE' && (facture.statut === 'EMISE' || facture.statut === 'REGLEE')
     ? await lireReglementsEtAvoirsDeLaFacture(tx, facture)
     : null;
-  return { facture, reglements };
+  const apresReduction = facture.type === 'AVOIR' && facture.factureOrigineId ? await lireApresReduction(tx, facture.id, facture.factureOrigineId, visibles) : null;
+  return { facture, reglements, apresReduction };
+}
+
+// Totaux dus après la réduction d'un avoir (AVO-1, RC-11 ; ./apresReduction.ts) : montants figés de la facture d'origine et de
+// ses avoirs, lus dans la même transaction que l'avoir. Le périmètre du lecteur s'applique aussi à ces pièces (en ET) : un avoir
+// n'est visible d'une assistante technique que si sa facture d'origine l'est, et alors tous ses avoirs le sont (./droits.ts,
+// facturesVisibles). Si une pièce lue échappait pourtant au périmètre, le bloc n'est pas imprimé, plutôt qu'avec un reste faux.
+async function lireApresReduction(tx: Prisma.TransactionClient, avoirId: string, origineId: string, visibles: Prisma.FactureWhereInput) {
+  const montants = { lignes: { select: { tauxTva: true, totalHt: true } }, ventilationTva: true } as const;
+  const origine = await tx.facture.findFirst({
+    where: { AND: [{ id: origineId }, visibles] },
+    select: { ...montants, _count: { select: { avoirs: true } }, avoirs: { where: visibles, select: { id: true, dateEmission: true, emisLe: true, ...montants } } },
+  });
+  if (!origine || origine.avoirs.length !== origine._count.avoirs) return null;
+  return totauxApresReduction(origine, origine.avoirs, avoirId);
 }
 
 export type FacturePdfLu = DonneesPdf<typeof lireFacturePdf>;
 
-export async function rendreFichierFacturePdf({ facture, reglements }: FacturePdfLu): Promise<PdfProduit> {
-  // L'identité figée garde son logo en octets : elle échappe à la conversion des montants.
+export async function rendreFichierFacturePdf({ facture, reglements, apresReduction }: FacturePdfLu): Promise<PdfProduit> {
+  // L'identité figée garde son logo en octets : elle échappe à la conversion des montants. Les totaux après réduction sont déjà
+  // en centimes entiers.
   const { identiteEmetteur, ...piece } = facture;
-  const pdf = await rendreDocumentFacturePdf({ ...decimalToNumber(piece), identiteEmetteur }, decimalToNumber(reglements));
+  const pdf = await rendreDocumentFacturePdf({ ...decimalToNumber(piece), identiteEmetteur }, decimalToNumber(reglements), apresReduction);
   return { pdf, nomFichier: `${facture.numero}.pdf` };
 }

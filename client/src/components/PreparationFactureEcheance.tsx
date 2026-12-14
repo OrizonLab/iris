@@ -4,7 +4,7 @@ import { apiFetch } from '../api';
 import { fmtMontantDocument } from '../lib/formats';
 import { jourDe, tvaLisible } from '../lib/contratsRecurrents';
 import {
-  colonnesLigneApercu, groupesAlertes, periodeCouverteLisible, periodeDuAu, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION,
+  colonnesLigneApercu, enTetePrixUnitaireApercu, groupesAlertes, periodeCouverteLisible, periodeDuAu, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION,
   type ApercuFactureEcheance,
 } from '../lib/factureEcheance';
 
@@ -100,7 +100,7 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm" aria-label="Lignes de la facture de l’échéance">
             <thead className="bg-gray-50 text-left text-gray-500">
-              <tr><th className="p-2">Désignation</th><th className="p-2">Qté</th><th className="p-2">PU HT</th><th className="p-2">TVA</th><th className="p-2">Total HT</th></tr>
+              <tr><th className="p-2">Désignation</th><th className="p-2">Qté</th><th className="p-2">{enTetePrixUnitaireApercu(apercu.lignes)}</th><th className="p-2">TVA</th><th className="p-2">Total HT</th></tr>
             </thead>
             <tbody>{apercu.lignes.map((ligne) => {
               const colonnes = colonnesLigneApercu(ligne);
