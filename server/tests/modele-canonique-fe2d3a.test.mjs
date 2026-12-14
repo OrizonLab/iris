@@ -41,8 +41,8 @@ const REFUSEE = ' (l’émission sera refusée)';
 // actif, réponse de Nelson du 14-12-2026, appliquée par #896) ; « rejet » (par la plateforme) reste exclu.
 const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
 const INCOHERENCE = 'Catégorie de TVA incohérente : une ligne porte une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
-// RI-1/K (lot FE-2d-3c, option recommandée « Oui, toute ligne K » de la carte posée à Nelson le 14-12-2026, 16:27:34 UTC, sans
-// réponse à l'écriture de ce test ; B2 du contrôle du cadrage) : une ligne K d'un particulier est refusée, son signal le dit ;
+// RI-1/K (lot FE-2d-3c, réponse de Nelson du 14-12-2026, 19:25:40 UTC, carte « Oui, toute ligne K » ; B2 du contrôle du
+// cadrage) : une ligne K d'un particulier est refusée, son signal le dit ;
 // une ligne K sans numéro de TVA d'un autre type de client porte RI-1 ; la marque du refus suit BT-48 d'un « B2B France ».
 const INCOHERENCE_K = 'Catégorie de TVA incohérente : une ligne porte la catégorie « Livraison intracommunautaire (K) », dont l’exonération exige le numéro de TVA intracommunautaire du client ; un client particulier n’en a pas : l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
 // Qui complète (section 3, point 4 : « fiche client ; réglages de la société par le super administrateur ; mentions légales et
@@ -779,7 +779,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // Critère 6 : « Aucun signal pour un brouillon d'un autre type de client, sauf une ligne K ou AE sans BT-48 » (R-B : RI-1 pour
     // « B2B UE », incohérence pour un particulier). Chaque type, société incomplète et lignes sans unité (des manques partout) ;
     // « B2B hors UE », « Entité publique » et « Association » même avec une ligne AE sans numéro de TVA. Depuis RI-1/K (lot
-    // FE-2d-3c, option recommandée de la carte du 14-12-2026, sans réponse de Nelson), une ligne K sans numéro de TVA leur donne
+    // FE-2d-3c, réponse de Nelson du 14-12-2026, « Oui, toute ligne K »), une ligne K sans numéro de TVA leur donne
     // RI-1, seul. Écarte un signal pour un type hors champ, le texte « B2B France » donné à un autre type, RI-1 étendu à une ligne AE
     // d'un client hors de l'Union.
     test('critère 6 : aucun signal pour les autres types de client (« B2B UE » sans ligne K ni AE, « B2B hors UE », « Entité publique », « Association », particulier), même avec des données manquantes ; une ligne K sans numéro de TVA porte RI-1 (RI-1/K)', async () => {

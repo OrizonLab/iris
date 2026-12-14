@@ -50,7 +50,7 @@ export function etatSignalFactureElectronique(m: ModeleCanonique, controleActive
   const { typeClient } = m.contexte;
   const kOuAe = m.lignes.some((l) => l.categorie === 'K' || l.categorie === 'AE');
   const ri1 = ri1Manquant(m);
-  // RI-1/K (lot FE-2d-3c, option recommandée de la carte du 14-12-2026, sans réponse de Nelson) : une ligne K d'un
+  // RI-1/K (lot FE-2d-3c, réponse de Nelson du 14-12-2026, « Oui, toute ligne K ») : une ligne K d'un
   // particulier est refusée (B2 du contrôle du cadrage), une ligne AE d'un particulier reste seulement signalée.
   if (typeClient === TYPE_CLIENT_PARTICULIER) return kOuAe ? (ri1 ? { texte: SIGNAL_INCOHERENCE_PARTICULIER_K, refus: true } : { texte: SIGNAL_INCOHERENCE_PARTICULIER, refus: false }) : { texte: null, refus: false };
   if (typeClient !== 'B2B_FRANCE') return ri1 ? { texte: SIGNAL_RI1, refus: true } : { texte: null, refus: false };

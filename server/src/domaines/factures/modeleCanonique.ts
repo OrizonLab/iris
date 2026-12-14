@@ -320,8 +320,8 @@ export function donneesObligatoiresManquantes(m: ModeleCanonique): Manque[] {
 // Pièce sans numéro de TVA du client (BT-48) qui porte une ligne K (livraison intracommunautaire), quel que soit le type de
 // client, ou une ligne AE d'un client « B2B UE » : signal sur le brouillon (./signalFactureElectronique.ts) et refus de
 // l'émission (./controleFactureElectronique.ts).
-// RI-1/K (lot FE-2d-3c) : codé selon l'option recommandée « Oui, toute ligne K » de la carte posée à Nelson le 14-12-2026
-// (16:27:34 UTC), sans réponse de Nelson à l'écriture de ce code ; source : avis de l'expert-comptable sur #896,
+// RI-1/K (lot FE-2d-3c) : réponse de Nelson du 14-12-2026 (19:25:40 UTC) à la carte posée à 16:27:34 UTC, option « Oui,
+// toute ligne K » ; source : avis de l'expert-comptable sur #896,
 // BOI-TVA-DECLA-30-20-20-30 § 50 (numéro de l'acquéreur pour toute livraison intracommunautaire). Avant RI-1/K : client
 // « B2B UE » seul, pour K comme pour AE.
 export function ri1Manquant(m: ModeleCanonique): boolean {

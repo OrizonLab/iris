@@ -18,8 +18,8 @@ import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleC
 //   (BT-130) est dans la liste : l'unité sans code est refusée avec elle (report de FE-2b-1).
 // - Toujours, sans réglage (RI-1, correctif 1 de l'avis de l'expert-comptable sur #888) : refus d'une pièce d'un client
 //   « B2B UE » qui porte une ligne K ou AE sans numéro de TVA du client. Réponse de Nelson du 14-12-2026 (15:00:36 UTC),
-//   carte « Refus toujours actif », par exception à Q1 A, comme FE-2d-1 et QF-4. RI-1/K (FE-2d-3c, option recommandée de la
-//   carte du 14-12-2026, 16:27:34 UTC) : refus de toute pièce qui porte une ligne K sans numéro de TVA du client, quel que
+//   carte « Refus toujours actif », par exception à Q1 A, comme FE-2d-1 et QF-4. RI-1/K (FE-2d-3c, réponse de Nelson du
+//   14-12-2026, 19:25:40 UTC, carte « Oui, toute ligne K ») : refus de toute pièce qui porte une ligne K sans numéro de TVA du client, quel que
 //   soit le type de client (ri1Manquant) ; un particulier reçoit REFUS_INCOHERENCE_PARTICULIER_K.
 // - Avoir (point lié de Q1 A : « une fois le réglage activé, l'avoir d'une facture émise avant l'activation n'est refusé que
 //   pour un manque qui lui est propre, pour que cette facture reste corrigeable ») : un manque ou un écart de l'avoir n'est

@@ -1,9 +1,10 @@
 // Lot FE-2d-3c : contrôle « Données de la facture électronique » de « Prêt à facturer », signal du brouillon aligné sur le
 // contrôle avant le numéro, SIRET de la société, `select` limité de la société, variante stricte de M-10 (cadrage FE-2d-3c du
 // 14-12-2026, section 3, points 1, 2, 5 et 6 ; critères 1, 2, 4 et 5 de la section 5 ; corrections B3, B4, B5 option (a), N1,
-// N2, N4, N5, N8 du contrôle de cohérence du cadrage). RI-1/K (critère 3), en attente de la réponse de Nelson, est éprouvé à
-// part, dans fe2d3c-ri1k.test.mjs : aucun test de ce fichier n'en dépend (B1 du contrôle du cadrage ; aucune ligne K d'un client
-// autre que « B2B UE », aucune ligne K d'un client sans numéro de TVA hors « B2B UE », aucun particulier avec une ligne K).
+// N2, N4, N5, N8 du contrôle de cohérence du cadrage). RI-1/K (critère 3 ; réponse de Nelson du 14-12-2026, « Oui, toute ligne
+// K ») est éprouvé à part, dans fe2d3c-ri1k.test.mjs : aucun test de ce fichier n'en dépend, hors le texte de l'incohérence d'une
+// ligne AE d'un particulier (réserve R-T de l'avis sur #899) (B1 du contrôle du cadrage ; aucune ligne K d'un client autre que
+// « B2B UE », aucune ligne K d'un client sans numéro de TVA hors « B2B UE », aucun particulier avec une ligne K).
 //
 // Décisions appliquées :
 //  - FE-2 Q1 A (réponse de Nelson du 06-12-2026), texte de l'option : « Les manques sont signalés sur le brouillon et dans

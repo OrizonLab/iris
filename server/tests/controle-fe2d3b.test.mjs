@@ -189,9 +189,8 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(ecarts(reduit([entree('S', 20, 10.03, 2.05), o], [ligneDe('S'), ligneDe('O', 2)])), ['BR-CO-17', 'BR-O-11', 'BR-O-12']);
   });
 
-  // RI-1 (avis sur #888, correctif 1) : client « B2B UE », ligne K ou AE, sans BT-48. Depuis RI-1/K (lot FE-2d-3c, option
-  // recommandée « Oui, toute ligne K » de la carte posée à Nelson le 14-12-2026, 16:27:34 UTC, sans réponse à l'écriture de ce
-  // test ; source : avis de l'expert-comptable sur #896, BOI-TVA-DECLA-30-20-20-30 § 50) : une ligne K sans BT-48, quel que soit
+  // RI-1 (avis sur #888, correctif 1) : client « B2B UE », ligne K ou AE, sans BT-48. Depuis RI-1/K (lot FE-2d-3c, réponse
+  // de Nelson du 14-12-2026, 19:25:40 UTC, carte « Oui, toute ligne K » ; source : avis de l'expert-comptable sur #896, BOI-TVA-DECLA-30-20-20-30 § 50) : une ligne K sans BT-48, quel que soit
   // le type de client ; la ligne AE reste réservée au « B2B UE ». Écarte RI-1 pour un autre type en AE (son SIREN couvre AE,
   // R-B), une ligne K d'un client sans numéro admise hors « B2B UE », RI-1 pour une ligne S ou E, ou malgré le numéro de TVA.
   test('ri1Manquant : une ligne K sans numéro de TVA du client, quel que soit le type (RI-1/K), ou une ligne AE d’un client « B2B UE » ; jamais pour une autre catégorie ou avec le numéro', () => {
@@ -828,7 +827,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // rien écrire ; un brouillon S seul du même client s'émet ; le numéro saisi sur la fiche, K et AE s'émettent (réglage activé :
     // le « B2B UE » n'est pas soumis aux manques, B2). « B2B France » avec SIREN, ligne AE sans TVA : admise, réglage activé
     // (client complet) et désactivé. « B2B France » avec une ligne K sans TVA, réglage désactivé : refusée depuis RI-1/K (lot
-    // FE-2d-3c, option recommandée de la carte du 14-12-2026, sans réponse de Nelson ; fe2d3c-ri1k.test.mjs), au texte de RI-1.
+    // FE-2d-3c, réponse de Nelson du 14-12-2026, « Oui, toute ligne K » ; fe2d3c-ri1k.test.mjs), au texte de RI-1.
     // Lectures écartées : RI-1 placé sous le réglage ; RI-1 étendu à une ligne S, ou à une ligne AE d'un autre type de client ; un
     // refus restant une fois le numéro saisi.
     test('critère 6 : RI-1, une facture « B2B UE » avec une ligne K ou AE sans numéro de TVA du client est refusée (409), réglage désactivé ou activé ; avec le numéro, admise ; « B2B France » en AE avec SIREN, admise', async () => {

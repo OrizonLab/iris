@@ -2,12 +2,12 @@
 // de TVA intracommunautaire du client (BT-48), quel que soit le type de client (cadrage FE-2d-3c du 14-12-2026, section 3,
 // point 3 ; critère 3 de la section 5 ; B1, B2 et N12 du contrôle de cohérence du cadrage).
 //
-// RI-1/K suit l'option recommandée « Oui, toute ligne K » de la carte posée à Nelson le 14-12-2026 (16:27:34 UTC), SANS RÉPONSE
-// de Nelson à l'écriture de ce fichier : « Refuser toute livraison intracommunautaire (ligne K) sans numéro de TVA du client, quel
-// que soit son type ? » ; texte de l'option : « Une facture avec une ligne K sans numéro de TVA du client est refusée avant le
-// numéro, sans réglage, quel que soit le type de client (lot suivant, FE-2d-3c). » Source : avis de l'expert-comptable sur #896
-// (BOI-TVA-DECLA-30-20-20-30 § 50, lu). B1 du contrôle du cadrage : RI-1/K est un commit à part, annulé si la réponse n'est pas
-// « Oui » ; ce fichier le suit (supprimé avec lui), et aucun test de fe2d3c-pret-a-facturer.test.mjs n'en dépend.
+// RI-1/K : carte posée à Nelson le 14-12-2026 (16:27:34 UTC), « Refuser toute livraison intracommunautaire (ligne K) sans
+// numéro de TVA du client, quel que soit son type ? » ; option « Oui, toute ligne K », choisie par Nelson le 14-12-2026 à
+// 19:25:40 UTC : « Une facture avec une ligne K sans numéro de TVA du client est refusée avant le numéro, sans réglage, quel
+// que soit le type de client (lot suivant, FE-2d-3c). » Source : avis de l'expert-comptable sur #896
+// (BOI-TVA-DECLA-30-20-20-30 § 50, lu). B1 du contrôle du cadrage : RI-1/K est resté un commit à part jusqu'à la réponse ;
+// aucun test de fe2d3c-pret-a-facturer.test.mjs n'en dépend.
 // Décisions et règles reprises : RI-1 (carte du 14-12-2026, réponse « Refus toujours actif », 15:00:36 UTC, #896) : refus sans
 // réglage, avoirs tolérés si leur facture d'origine le portait déjà ; pour une ligne AE, le type « B2B UE » reste exigé. B2 du
 // contrôle du cadrage : un particulier avec une ligne K est refusé au texte de l'incohérence (Iris refuse tout numéro de TVA à un
