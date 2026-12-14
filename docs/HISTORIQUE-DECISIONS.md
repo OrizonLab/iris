@@ -16068,14 +16068,14 @@ RI-1 et RI-2 : non conformes pour la mise en service (nouvelles). F-3a : conditi
   - Audits sur `4ebd6de` : `auditeur-montants` et `auditeur-droits-securite`, non fusionnables (chacun C1 : liste des colonnes de `prefixes-numerotation.test.mjs` ; C2 : statut de RI-1 encore « en attendant sa réponse » ; C3 : citations ou matrice mal nommées), corrigés par `0c64e3d` ; vérifications de Sonnet sur `0c64e3d` : fusionnable. `controleur-coherence` avant la fusion : C1 (refus d'un avoir partiel sans code d'unité : « unités des lignes du brouillon », or un avoir n'a pas de brouillon), corrigé par `c56fc47`. Remarques non bloquantes : #897 ([notes du contrôle](https://github.com/OrizonLab/iris/issues/897)).
   - Notes N1 et N2 du contrôle avant fusion, **reprises par FE-2d-3c** : N1, le signal du brouillon ne suit pas le réglage (réglage activé, tout manque d'un brouillon « B2B France » est refusé, mais seuls les refus existants portent « (l'émission sera refusée) » ; le signal RI-1 ne dit pas que l'émission sera refusée) ; N2, « Unité (facultative) » sur le formulaire de l'avoir partiel alors que l'unité est exigée réglage activé pour un client « B2B France ».
   - Avis de l'`expert-comptable` du 14-12-2026 ([commentaire 7706543157](https://github.com/OrizonLab/iris/pull/896#issuecomment-7706543157)) : **favorable sous réserves**. Aucun montant faux ; BR-CO-17 à 0,01 € conforme (plus strict que la norme) ; BR-O-11 et BR-O-12 conformes ; point lié de l'avoir acceptable et nécessaire ; borne « B2B France » : choix licite de l'entreprise.
-    - **RI-1** : la part « avant le numéro » est **levée** pour le client « B2B UE ». Restent (a) l'impression au PDF (lot PDF) et (b) **RI-1/K**, nouveau : une ligne `K` sans numéro de TVA du client s'émet pour un client d'un autre type (BOI-TVA-DECLA-30-20-20-30 § 50, lu) ; **non conforme pour la mise en service** si la société fait de telles livraisons ; carte posée à Nelson, sans réponse.
+    - **RI-1** : la part « avant le numéro » est **levée** pour le client « B2B UE ». Restent (a) l'impression au PDF (lot PDF) et (b) **RI-1/K**, nouveau : une ligne `K` sans numéro de TVA du client s'émet pour un client d'un autre type (BOI-TVA-DECLA-30-20-20-30 § 50, lu) ; **non conforme pour la mise en service** si la société fait de telles livraisons ; carte posée à Nelson, sans réponse à la date de cette section (répondue ensuite le 14-12-2026 à 19:25:40 UTC, « Oui, toute ligne K » : [carte RI-1/K](#carte-ri-1k-du-14-12-2026-et-réponse-de-nelson)).
     - V-1 à V-6 inchangés ; V-5 appuyé par la FAQ DGFiP Q 11.1 (obligations vers une entité publique identiques à celles des échanges entre entreprises depuis le 01-09-2026).
     - Points à vérifier nouveaux : **AV-R** (avoir émis après la date d'obligation sur une facture émise avant : électronique ? accepté par la plateforme ? FE-3 et FE-5) ; **AV-O** (lié à AV-4, débours : réglage activé, une facture mêlant lignes hors champ et lignes taxées est refusée, à scinder).
     - N-5 à N-8 : #897 (N-6 : le circuit de FE-3 et FE-8 devra se décider par l'opération, non par le seul type de client ; N-7 : tout lot de montants futur garde une TVA par taux égale à l'arrondi de base × taux).
 
 ### Lots suivants (ordre proposé par Claude Code, à confirmer)
 
-FE-2d-3c (signal de « Prêt à facturer » et variante stricte de M-10, N1 et N2 du contrôle avant fusion de #896, RI-1/K si Nelson répond « Oui »), puis le lot « site renseigné après » (QL-2), puis le lot « PDF des factures et des avoirs » (RI-1 et RI-2 imprimés, #818).
+FE-2d-3c (signal de « Prêt à facturer » et variante stricte de M-10, N1 et N2 du contrôle avant fusion de #896, RI-1/K si Nelson répond « Oui » ; fait par #899, section « Lots du 14-12-2026 (nuit) : #899 »), puis le lot « site renseigné après » (QL-2), puis le lot « PDF des factures et des avoirs » (RI-1 et RI-2 imprimés, #818).
 
 ### Textes retirés de la passation (copiés, abrégés par […])
 
@@ -16104,13 +16104,48 @@ Cartes de décision du 14-12-2026. Les textes (question, options, conséquence, 
    - Raison donnée : « Le numéro de TVA du client est une mention obligatoire de tout échange intracommunautaire (réserve RI-1 de l'avis sur #888), facture électronique ou non. »
    - **Réponse de Nelson : 14-12-2026 à 15:00:36 UTC, « Refus toujours actif ».** Appliquée par #896.
 
-### Question posée à Nelson le 14-12-2026, sans réponse (RI-1/K)
+### Carte RI-1/K du 14-12-2026 et réponse de Nelson
 
-**Carte RI-1/K**, posée à 16:27:34 UTC, **sans réponse** (aucune réponse présumée). Question : « Refuser toute livraison intracommunautaire (ligne K) sans numéro de TVA du client, quel que soit son type ? »
+**Carte RI-1/K**, posée à 16:27:34 UTC. Les textes de la carte sont rédigés par Claude Code. Question : « Refuser toute livraison intracommunautaire (ligne K) sans numéro de TVA du client, quel que soit son type ? »
 - Option « Oui, toute ligne K » (recommandée) : « Une facture avec une ligne K sans numéro de TVA du client est refusée avant le numéro, sans réglage, quel que soit le type de client (lot suivant, FE-2d-3c). »
 - Option « Non, B2B UE seulement » : « Le refus reste limité au client B2B UE ; la société devra attester qu'elle ne fait pas de telles livraisons pour d'autres types de clients. »
 - Raison donnée : « L'avis comptable cite le BOFiP (numéro de TVA de l'acquéreur exigé pour toute livraison intracommunautaire) ; une seule condition change. »
+- **Réponse de Nelson : 14-12-2026 à 19:25:40 UTC, « Oui, toute ligne K ».** Appliquée par [#899](https://github.com/OrizonLab/iris/pull/899) (FE-2d-3c) ; section [Lot du 14-12-2026 (nuit)](#lots-du-14-12-2026-nuit--899).
 
 ### Statuts
 
 #894 et #896 **implémentés** ; non validés comptablement (avis « favorable sous réserves », réserves ci-dessus) ; non validés pour mise en service. FE-2d-3c, le lot « site renseigné après » et le lot « PDF des factures et des avoirs » sont **prévus**.
+
+## Lots du 14-12-2026 (nuit) : #899
+
+*Rédigé le 14-12-2026, `main` à `b00cf20` (fusion de #899), après la passation du soir (#898, `f608310`).* Un lot de code fusionné : [#899](https://github.com/OrizonLab/iris/pull/899) (FE-2d-3c, tête `52af7fc`, CI verte, suivi [#900](https://github.com/OrizonLab/iris/issues/900)). Il est **implémenté**, **non validé comptablement** (avis de l'`expert-comptable` « favorable sous réserves »), **non validé pour mise en service**. Avec lui, **FE-2d-3 (3a, 3b et 3c) est implémenté**. Aucun montant calculé ne change. Les choix de mise en œuvre sont des **choix par défaut, à confirmer** ; leur texte complet est dans le corps de la PR.
+
+### Lot fusionné
+
+- **#899** (FE-2d-3c, signal et contrôle de « Prêt à facturer », variante stricte de M-10, RI-1/K ; migration `20261214200000_copies_sortie_brouillon`) :
+  - contrôle « Données de la facture électronique (brouillons) » dans « Prêt à facturer » (`GET /api/facturation/prete-a-facturer`, droits inchangés), clé `FACTURE_ELECTRONIQUE`, **non bloquant**, décompte des brouillons signalés et de ceux dont l'émission sera refusée, calculé par la même fonction que le signal du brouillon, sans valeur ni numéro ;
+  - signal du brouillon aligné sur le réglage (N1 de #897) : réglage activé, écarts BR-CO-17, BR-O-11 et BR-O-12 signalés, avec la phrase finale « l'émission sera refusée tant qu'ils demeurent » ; SIRET de la société nommé quand il manque ; texte de RI-1 qui dit le refus ; réglage désactivé : signal inchangé hors ces deux derniers textes ;
+  - société lue avec un `select` limité (N3 des droits sur #894) ;
+  - **variante stricte de M-10** : déclencheur `facture_verifie_copies_emission`, au passage BROUILLON → EMISE d'une facture ; refus de l'absence de copie du type de client, de copies du cas de TVA à 0 % différentes du cas, d'un code d'unité différent de la correspondance ; avoirs (créés émis) et pièces existantes non touchés ;
+  - aides de l'unité (nouveau brouillon, avoir partiel : N2 de #897) et du réglage sur l'écran Société ;
+  - **RI-1/K** : une facture avec une ligne K sans numéro de TVA du client est refusée avant le numéro, sans réglage, quel que soit le type de client ; avoir d'une facture d'avant toléré. Codée avant la réponse de Nelson, en commits séparés qui restent dans la PR ; réponse : [section Carte RI-1/K](#carte-ri-1k-du-14-12-2026-et-réponse-de-nelson).
+  - Aucune variable d'environnement, aucune dépendance ; une migration. Tests : 21 + 10 tests serveur nouveaux (`fe2d3c-pret-a-facturer`, `fe2d3c-ri1k`), 2 parcours E2E, suites jouées deux fois ; instabilité de `lignes-tva-zero.spec.ts:242` (test existant) versée à #900.
+- **Audits** sur `5331dfd` : `auditeur-montants` et `auditeur-droits-securite` non fusionnables (même C1 : test existant `production-pdf.test.mjs` rendu faux par le déclencheur, CI rouge), corrigé par `915c915` ; corrections de l'avis de l'expert par `39be6ee` et `52af7fc` ; vérifications de Sonnet sur `52af7fc` : fusionnables ; `controleur-coherence` avant la fusion : cohérent, aucune remarque R ni C. Remarques non bloquantes : [#900](https://github.com/OrizonLab/iris/issues/900).
+- **Avis de l'`expert-comptable` du 14-12-2026** ([commentaire](https://github.com/OrizonLab/iris/pull/899#issuecomment-7711255947), vérification sur `52af7fc` : [commentaire](https://github.com/OrizonLab/iris/pull/899#issuecomment-7711792662)) : **favorable sous réserves**.
+  - **Levées** : **R-T** (texte du refus d'un particulier avec une ligne K, jugé « non conforme » sur `5331dfd`, corrigé par `39be6ee`, levée à la vérification) ; part « avant le numéro » de **RI-1/K**.
+  - **Restent** : RI-1 (impression au PDF), RI-2, V-1 à V-6, AV-R, AV-O.
+  - **Nouveaux** : **F-MTN** (à vérifier, section 5 de la passation : Iris ne peut pas facturer la livraison intracommunautaire d'un moyen de transport neuf à un acquéreur non identifié, art. 298 sexies du CGI ; levée proposée : attestation écrite de la société à l'installation, « La société ne réalise pas de livraison intracommunautaire de moyens de transport neufs à un acquéreur non identifié à la TVA (article 298 sexies du code général des impôts). », ou lot dédié sur décision de Nelson) ; **P-7** (question à Nelson, section 3 : une ligne K avec un numéro de TVA du client attribué par la France est admise ; BOI-TVA-CHAMP-30-20-10 § 100 : le vendeur doit alors facturer la TVA ; recommandation de l'expert : refus ou signal dans un lot ultérieur) ; **N-8** (choix de l'entreprise : une ligne AE d'un particulier pourrait être refusée avant le numéro, sans obligation légale).
+- **Coût mesuré** (jetons déclarés par les passages) : cadrage du contrôleur 272 k, rédacteur de tests 238 k, auditeur des montants 325 k, auditeur des droits 280 k, expert-comptable 260 k, vérifications de Sonnet 70 k et 48 k, vérification de l'expert 108 k, contrôleur avant la fusion 190 k ; une boucle de correction.
+
+### Lots suivants (ordre proposé par Claude Code, à confirmer)
+
+Le lot « site renseigné après » (QL-2, réponse de Nelson du 14-12-2026 [consignée](#réponses-de-nelson-du-14-12-2026-sur-ql-2-br-co-17-et-ri-1)), puis le lot « PDF des factures et des avoirs » (RI-1 et RI-2 imprimés, #818).
+
+### Textes retirés de la passation (copiés)
+
+- Point de reprise du soir : « **État** : `main` à `af30c86` (14-12-2026, fusion de #896, CI verte), après `0c1f192` (#894). […] »
+- Section 3 : « **RI-1/K (14-12-2026, carte posée à 16:27:34 UTC, sans réponse)** : […] Options : « Oui, toute ligne K » (recommandée, […]), « Non, B2B UE seulement » […]. » (répondue : section [Carte RI-1/K](#carte-ri-1k-du-14-12-2026-et-réponse-de-nelson).)
+
+### Statuts
+
+#899 **implémenté** ; non validé comptablement ; non validé pour mise en service. Le lot « site renseigné après » et le lot « PDF des factures et des avoirs » sont **prévus**.
