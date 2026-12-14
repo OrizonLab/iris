@@ -43,7 +43,9 @@ const TITRE = 'Correctif NC-A : date de la facture d’origine sur le PDF d’un
 const decaler = (jourIso, jours) => new Date(Date.parse(`${jourIso}T00:00:00.000Z`) + jours * 86_400_000).toISOString().slice(0, 10);
 // Libellés attendus, apostrophe typographique comprise.
 const ligneOrigine = (numero, jourIso) => `Facture d’origine : ${numero} du ${fr(jourIso)}`;
-const ligneEmisAvoir = (emission, echeance) => `Émis le ${fr(emission)} · Échéance : ${fr(echeance)}`;
+// Depuis le lot « PDF des factures et des avoirs » (RC-10, réponse « a » de Nelson du 13-12-2026) : l'avoir imprime « Émis le
+// <date> » seul, sans « · Échéance : <date> » (sa date d'échéance reste en base) ; la facture garde son échéance.
+const ligneEmisAvoir = (emission) => `Émis le ${fr(emission)}`;
 const ligneEmiseFacture = (emission, echeance) => `Émise le ${fr(emission)} · Échéance : ${fr(echeance)}`;
 
 // Replis de la ligne de la facture d'origine, inatteignables par l'API (un avoir a toujours une facture d'origine, émise,
@@ -82,7 +84,9 @@ describe('Correctif NC-A : replis de la ligne de la facture d’origine du PDF d
         const texte = lignes.join('\n');
         const enTete = lignes.indexOf('AVOIR TEST-A-NCA-0001');
         assert.ok(enTete >= 0, `${quoi}\n${texte}`);
-        assert.deepEqual(lignes.slice(enTete + 1, enTete + 3), ['Émis le 10-12-2026 · Échéance : 10-12-2026', attendue], `${quoi} : sous le titre\n${texte}`);
+        assert.deepEqual(lignes.slice(enTete + 1, enTete + 3), ['Émis le 10-12-2026', attendue], `${quoi} : sous le titre\n${texte}`);
+        // RC-10 a : aucune échéance imprimée sur un avoir, bien que la pièce rendue en porte une.
+        assert.deepEqual(lignes.filter((l) => /Échéance :/u.test(l)), [], `${quoi} : aucune « Échéance : » sur un avoir (RC-10 a)\n${texte}`);
         assert.deepEqual(lignes.filter((l) => l.startsWith('Facture d’origine') || /Émise le/u.test(l)), [attendue], `${quoi} : une seule ligne de la facture d’origine, sans « Émise le »\n${texte}`);
         // Aucune date imprimée pour la facture d'origine, et un seul des deux replis.
         assert.deepEqual(lignes.filter((l) => DATE_IMPRIMEE.test(l)), [], `${quoi} : aucune date « du <JJ-MM-AAAA> »\n${texte}`);
@@ -128,7 +132,7 @@ if (!process.env.TEST_DATABASE_URL) {
         return { lignes, titre: info?.Title, texte: lignes.join('\n') };
       } finally { await lecteur.destroy(); }
     };
-    // Le PDF d'un avoir : titre « AVOIR <numéro> » en tête, « Émis le » avec sa date et son échéance, puis la seule ligne
+    // Le PDF d'un avoir : titre « AVOIR <numéro> » en tête, « Émis le » avec sa seule date (RC-10 a), puis la seule ligne
     // « Facture d’origine : <numéro> du <JJ-MM-AAAA> », entière, avec la date d'émission de la facture d'origine relue en base ;
     // aucune ligne « Émise le » ; titre du document « Avoir <numéro> ».
     const verifierPdfAvoir = async (avoirId, origineId, quoi, auth = b.par('SA')) => {
@@ -139,7 +143,10 @@ if (!process.env.TEST_DATABASE_URL) {
       const attendue = ligneOrigine(origine.numero, origine.dateEmission);
       const enTete = pdf.lignes.indexOf(`AVOIR ${avoir.numero}`);
       assert.ok(enTete >= 0, `${quoi} : titre « AVOIR ${avoir.numero} » absent\n${pdf.texte}`);
-      assert.deepEqual(pdf.lignes.slice(enTete + 1, enTete + 3), [ligneEmisAvoir(avoir.dateEmission, avoir.dateEcheance), attendue], `${quoi} : « Émis le … », puis la facture d’origine, sous le titre\n${pdf.texte}`);
+      assert.deepEqual(pdf.lignes.slice(enTete + 1, enTete + 3), [ligneEmisAvoir(avoir.dateEmission), attendue], `${quoi} : « Émis le … », puis la facture d’origine, sous le titre\n${pdf.texte}`);
+      // RC-10 a : l'échéance de l'avoir, en base, n'est imprimée nulle part (l'adresse du client de ce banc contient « Échéances »).
+      assert.ok(avoir.dateEcheance, `${quoi} : l’avoir garde sa date d’échéance en base`);
+      assert.deepEqual(pdf.lignes.filter((l) => /Échéance :/u.test(l)), [], `${quoi} : aucune « Échéance : » sur un avoir (RC-10 a)\n${pdf.texte}`);
       assert.deepEqual(pdf.lignes.filter((l) => l.startsWith('Facture d’origine')), [attendue], `${quoi} : une seule ligne « Facture d’origine », entière\n${pdf.texte}`);
       assert.deepEqual(pdf.lignes.filter((l) => /Émise le/u.test(l)), [], `${quoi} : aucune ligne « Émise le » sur un avoir\n${pdf.texte}`);
       assert.equal(pdf.titre, `Avoir ${avoir.numero}`, `${quoi} : titre du document`);
@@ -215,7 +222,7 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Cadrage v2, § Périmètre 1 et 3 ; T1 et T3. Avoir partiel et avoir total d'une facture hors affaire : la ligne entière
-    // « Facture d’origine : <numéro> du <J-3> », juste sous « Émis le <J> · Échéance : <J> ». Lectures écartées : « du <J> »
+    // « Facture d’origine : <numéro> du <J-3> », juste sous « Émis le <J> » (sans échéance depuis RC-10 a). Lectures écartées : « du <J> »
     // (date de l'avoir, ou jour de création), « du <J-1> » (jour de l'`emisLe`), « du <J+27> » (échéance de la facture d'origine),
     // le numéro seul (code d'avant le correctif), une date en AAAA-MM-JJ ou JJ/MM/AAAA ; « Émise le » sur un avoir ; titre du
     // document « Facture <numéro> ».

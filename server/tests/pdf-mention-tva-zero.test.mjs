@@ -6,8 +6,9 @@
 // facture qui mêle, à 0 %, des lignes avec et sans cas est refusée à la création (400) et à l'émission (409) : la mention
 // s'imprime une fois sous « TVA 0 % sur … » quand toutes les lignes à 0 % portent le cas ; sous chaque ligne qui la porte, et
 // rien sous « TVA 0 % sur … », pour une pièce mêlée émise avant le correctif (règle 4 : sans portée faute de données réelles),
-// éprouvé sans base par placementMentionTvaZero et par le rendu direct (cadrage du correctif, § 5). Q3 B (l'unité n'est pas
-// imprimée, Q12 A) reste appliquée jusqu'au lot de Q3 A (réponse de Nelson du 13-12-2026, lot prévu).
+// éprouvé sans base par placementMentionTvaZero et par le rendu direct (cadrage du correctif, § 5). Depuis le lot « PDF des
+// factures et des avoirs » (FE-2b Q3 A, réponse de Nelson du 13-12-2026), l'unité copiée de la ligne (texte de la société)
+// s'imprime après la quantité, séparée par une espace ; son code (UN/ECE) ne s'imprime jamais.
 //
 // Le texte du PDF émis est lu par l'API (GET /api/factures/:id/document.pdf) ; celui d'un brouillon, que l'API refuse
 // (refusDocumentFacture, 409), par la fonction de rendu compilée, appelée directement (N13 du contrôle). Les textes sont
@@ -71,8 +72,13 @@ describe('FE-2b-1 : rendu d’un brouillon qui porte un cas, sans base — aucun
     // Témoin : sans lui, un rendu qui n'imprimerait jamais la mention passerait le test du brouillon.
     const emise = normal(await texteDuPdf(await rendreDocumentFacturePdf(pieceRendue({ statut: 'EMISE', copie: true }))));
     dansLOrdre(emise, ['TVA 0 % sur 1 200,00 € : 0,00 €', normal(MENTION_RENDU), 'TVA 20 % sur 135,00 € : 27,00 €', 'TVA totale : 27,00 €'], 'témoin émis');
-    // Unité non imprimée (Q3 B) : ni le texte de la société, ni le code.
-    for (const texte of [brouillon, emise]) assert.ok(!/\bforfait\b|\bheure\b|\bHUR\b/.test(texte), `unité imprimée\n${texte}`);
+    // Unité imprimée après la quantité (FE-2b Q3 A, lot « PDF des factures et des avoirs ») : le texte de la société, entre la
+    // quantité et le prix unitaire ; jamais le code (HUR).
+    for (const texte of [brouillon, emise]) {
+      assert.ok(texte.includes('TEST Ligne à 20 % 3 heure 45,00 € 20 % 135,00 €'), `unité « heure » après la quantité (Q3 A)\n${texte}`);
+      assert.ok(texte.includes('TEST Ligne à 0 % 1 forfait 1 200,00 € 0 % 1 200,00 €'), `unité « forfait » après la quantité (Q3 A)\n${texte}`);
+      assert.ok(!/\bHUR\b/.test(texte), `code d’unité imprimé\n${texte}`);
+    }
   });
 });
 
@@ -307,14 +313,17 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // C11, X1 : toutes les lignes à 0 % portent le cas ; la mention copiée s'imprime une fois, sous « TVA 0 % sur … », avant
-    // la ligne du taux suivant et la TVA totale. L'unité n'est pas imprimée (Q3 B), ni son texte ni son code.
-    test('facture X1 : mention imprimée une fois sous « TVA 0 % sur 1 200,00 € : 0,00 € », unité non imprimée (C11, Q3 B)', async () => {
+    // la ligne du taux suivant et la TVA totale. Depuis le lot « PDF des factures et des avoirs » (FE-2b Q3 A), l'unité (texte
+    // de la société) s'imprime après la quantité, son code jamais. L'unité d'essai, plus longue que la colonne « Qté » (12),
+    // déborde comme sur le devis (une espace avant la cellule ; choix par défaut, à confirmer).
+    test('facture X1 : mention imprimée une fois sous « TVA 0 % sur 1 200,00 € : 0,00 € », unité imprimée après la quantité, sans son code (C11, Q3 A)', async () => {
       const s = b.suffixe();
       const f = await o.brouillon([L(`TEST X1 main d’œuvre ${s}`, '3', '45.00', '20', { unite: uniteEssai }), L(`TEST X1 forfait ${s}`, '1', '1200.00', '0', { unite: uniteEssai, casTvaZeroId: cas.id })]);
       await b.emise(f.id);
       const texte = await pdf(f.id);
       dansLOrdre(texte, ['Total HT : 1 335,00 €', 'TVA 0 % sur 1 200,00 € : 0,00 €', normal(cas.tvaMention), 'TVA 20 % sur 135,00 € : 27,00 €', 'TVA totale : 27,00 €', 'Total TTC : 1 362,00 €'], 'X1');
-      assert.ok(!texte.includes(uniteEssai) && !/\bHUR\b/.test(texte), `unité imprimée\n${texte}`);
+      for (const attendu of [`3 ${uniteEssai} 45,00 € 20 % 135,00 €`, `1 ${uniteEssai} 1 200,00 € 0 % 1 200,00 €`]) assert.ok(texte.includes(attendu), `« ${attendu} » : unité après la quantité (Q3 A)\n${texte}`);
+      assert.ok(!/\bHUR\b/.test(texte), `code d’unité imprimé\n${texte}`);
     });
 
     // C11 : deux lignes à 0 % portent le même cas ; la mention s'imprime une seule fois, sous « TVA 0 % sur … », et non sous
@@ -388,7 +397,9 @@ if (!process.env.TEST_DATABASE_URL) {
       const partiel = await b.ok(o.avoirPartiel(origine.id, [L(`TEST AP0 ${s}`, '1', '200.00', '0', { unite: uniteEssai })]), 201);
       const textePartiel = await pdf(partiel.id);
       dansLOrdre(textePartiel, [`TEST AP0 ${s}`, 'TVA 0 % sur 200,00 € : 0,00 €', normal(cas.tvaMention), 'TVA totale : 0,00 €'], 'avoir partiel');
-      assert.ok(!textePartiel.includes(uniteEssai) && !/\bHUR\b/.test(textePartiel), 'unité non imprimée sur l’avoir partiel');
+      // L'avoir partiel imprime l'unité de sa ligne après la quantité (FE-2b Q3 A), jamais son code.
+      assert.ok(textePartiel.includes(`1 ${uniteEssai} 200,00 € 0 % 200,00 €`), `unité après la quantité sur l’avoir partiel (Q3 A)\n${textePartiel}`);
+      assert.ok(!/\bHUR\b/.test(textePartiel), 'code d’unité non imprimé sur l’avoir partiel');
       const partiel20 = await b.ok(o.avoirPartiel(origine.id, [L(`TEST Avoir partiel 20 ${s}`, '1', '10.00', '20')]), 201);
       assert.ok(!(await pdf(partiel20.id)).includes(MENTION_ESSAI), 'avoir partiel sans ligne à 0 % : aucune mention');
     });

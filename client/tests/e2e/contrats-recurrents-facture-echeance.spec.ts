@@ -40,6 +40,13 @@ const TITRE_ECHEANCIER = 'Échéancier de facturation (prévisionnel)';
 const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris, sont figés par elle.';
 const EN_TETES_ECHEANCIER = ['Période', 'Date de facturation prévue', 'Détail par ligne (HT)', 'Montant de l’échéance (HT)', 'Facture'];
 const EN_TETES_APERCU = ['Désignation', 'Qté', 'PU HT', 'TVA', 'Total HT'];
+// Lot « PDF des factures et des avoirs » (cadrage v1 du 14-12-2026, § 2.4 ; QN-2, réponse « option 1 » de Nelson du 13-12-2026 ;
+// en-tête conditionnel, choix d'affichage par défaut, à confirmer) : quand une ligne porte une échéance remisée, la colonne du prix
+// unitaire s'intitule « PU HT net », dans l'aperçu comme sur le PDF ; sinon « PU HT ». En-têtes du PDF tels que pdf-parse les
+// lit (colonnes en Courier, blancs réduits).
+const EN_TETES_APERCU_REMISE = ['Désignation', 'Qté', 'PU HT net', 'TVA', 'Total HT'];
+const EN_TETE_PDF = ' Désignation Qté PU HT TVA Total HT ';
+const EN_TETE_PDF_REMISE = ' Désignation Qté PU HT net TVA Total HT ';
 // Messages du serveur (server/src/domaines/contratsRecurrents/facturation.ts, facturationCalcul.ts), nommés comme ses
 // constantes (risque R8).
 // Le refus d'émission sans escompte (K-1b Q8 A) ne se joue plus dans le navigateur : depuis FE-2c-1 (Q10 A), aucune version
@@ -337,7 +344,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const panneau = await preparer(page, rangT1);
       await expect(rangT1.getByRole('button', { name: 'Préparer la facture' })).toHaveAttribute('aria-expanded', 'true');
       await expect(panneau.getByRole('heading', { level: 3 })).toHaveText('Facture de l’échéance du 01-01-2025 au 31-03-2025');
-      expect(await panneau.getByRole('table').locator('thead th').allTextContents()).toEqual(EN_TETES_APERCU);
+      // QN-2 (lot « PDF des factures et des avoirs ») : l'échéance est remisée, la colonne s'intitule « PU HT net ».
+      expect(await panneau.getByRole('table').locator('thead th').allTextContents()).toEqual(EN_TETES_APERCU_REMISE);
       const lignes = await lignesApercu(panneau);
       expect(lignes).toEqual([{
         designation: `${contrat.designation} du 01-01-2025 au 31-03-2025`,
@@ -447,6 +455,9 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
         'Total HT : 291,00 €', 'TVA 20 % sur 291,00 € : 58,20 €', 'TVA totale : 58,20 €', 'Total TTC : 349,20 €',
       ]) expect(pdf, attendu).toContain(attendu);
       expect(pdf, 'C2 : Qté, PU HT, TVA et Total HT de l’aperçu, imprimés tels quels').toContain(suiteColonnes(lignes[0].colonnes));
+      // QN-2 : le PDF porte le même en-tête « PU HT net » que l'aperçu, une seule fois.
+      expect(pdf, 'QN-2 : en-tête « PU HT net » du PDF').toContain(EN_TETE_PDF_REMISE);
+      expect(pdf.split('PU HT').length - 1, 'un seul en-tête de prix unitaire').toBe(1);
 
       // 1.10 : l'échéancier montre « Facturée », le numéro, le lien et le montant figé ; l'en-tête reste « Montant de l’échéance (HT) ».
       await ouvrirFiche(page, contrat.id);
@@ -668,6 +679,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await expect(celluleMontant(rangEcheance(page, 'du 01-11-2025 au 30-11-2025'))).toHaveText('83,33 €');
       await expect(celluleMontant(rangEcheance(page, 'du 01-12-2025 au 31-12-2025'))).toHaveText('83,37 €');
       const panneau = await preparer(page, rangEcheance(page, 'du 01-12-2025 au 31-12-2025'));
+      // QN-2 (lot « PDF des factures et des avoirs ») : une échéance de maintenance n'est pas remisée, la colonne reste « PU HT ».
+      expect(await panneau.getByRole('table').locator('thead th').allTextContents()).toEqual(EN_TETES_APERCU);
       const lignes = await lignesApercu(panneau);
       expect(lignes).toEqual([{
         designation: `${contrat.designation} du 01-12-2025 au 31-12-2025`,
@@ -693,6 +706,9 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
         expect(pdf, attendu).toContain(attendu);
       }
       expect(pdf, 'C2 : colonnes de l’aperçu imprimées telles quelles').toContain(suiteColonnes(lignes[0].colonnes));
+      // QN-2 : même en-tête « PU HT » que l'aperçu, sans « net ».
+      expect(pdf, 'QN-2 : en-tête « PU HT » du PDF').toContain(EN_TETE_PDF);
+      expect(pdf).not.toContain('PU HT net');
     } finally {
       await retablirEtat(a, etat);
     }

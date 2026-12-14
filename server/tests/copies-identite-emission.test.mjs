@@ -714,10 +714,12 @@ if (!TEST_DATABASE_URL) {
 
     // Critère 4 : « Une facture adressée à un site belge copie BE ; son texte imprimé reste celui d'aujourd'hui. » Texte d'avant
     // le lot pour un site belge : « 12 rue Principale\n1000 Bruxelles\nBelgique » (critère 5 de FE-1c, pays-codes.test.mjs).
-    // Q12 A : le PDF ne change pas (aucune copie nouvelle imprimée : ni l'IBAN, ni le BIC, ni l'adresse électronique du client, ni
-    // l'adresse BT-34 de la société). Écarte : le libellé copié au lieu du code ; FR copié par défaut ; « Belgique » perdue ou
-    // « BE » imprimé ; un bloc paiement ou une adresse électronique imprimés.
-    test('critère 4 : une facture adressée à un site belge copie BE, son adresse imprimée reste celle d’avant le lot, et le PDF n’imprime aucune copie nouvelle (Q12 A)', async () => {
+    // Q12 A : le PDF n'imprime ni l'IBAN, ni le BIC, ni l'adresse électronique du client, ni l'adresse BT-34 de la société.
+    // Exception posée à Nelson (RI-1 / RI-2, lot « PDF des factures et des avoirs » ; réserves de l'avis de l'expert-comptable sur
+    // #888) : le SIREN et le numéro de TVA intracommunautaire du client copiés à l'émission s'impriment sous son adresse, et rien
+    // d'autre de ses copies. Écarte : le libellé copié au lieu du code ; FR copié par défaut ; « Belgique » perdue ou « BE »
+    // imprimé ; un bloc paiement ou une adresse électronique imprimés.
+    test('critère 4 : une facture adressée à un site belge copie BE, son adresse imprimée reste celle d’avant le lot, et le PDF n’imprime ni IBAN, ni BIC, ni adresse électronique (Q12 A), mais le SIREN et la TVA copiés (RI-1 / RI-2)', async () => {
       await regler({ moyenPaiementAttendu: 'VIREMENT', iban: IBAN_1, bic: BIC_1 });
       const siteBe = { nom: 'TEST Facturation Bruxelles', adresse: '12 rue Principale', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE', estSiteFacturation: true };
       const { client } = await clientComplet({ typeClient: 'B2B_UE', sites: [siteBe] });
@@ -730,6 +732,10 @@ if (!TEST_DATABASE_URL) {
       const texte = await textePdf(`/api/factures/${f.id}/document.pdf`);
       for (const absent of [IBAN_1, BIC_1, `${client.siren}_FACTURES`, STATUTS]) assert.ok(!texte.includes(absent), `PDF : « ${absent} » ne s’imprime pas (Q12 A)`);
       assert.ok(texte.includes('Belgique'), 'PDF : pays du site belge imprimé');
+      // RI-1 / RI-2 : les copies du SIREN et de la TVA du client, relues en base, chacune sur sa ligne, une fois ; rien d'autre.
+      assert.deepEqual([enBase.clientSiren, enBase.clientTvaIntra], [client.siren, `FR12${client.siren}`], 'témoins : SIREN et TVA copiés de la fiche');
+      const lignesClient = texte.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => /du client :/u.test(l));
+      assert.deepEqual(lignesClient, [`SIREN du client : ${client.siren}`, `Numéro de TVA intracommunautaire du client : FR12${client.siren}`], `PDF : identité copiée du client (RI-1 / RI-2)\n${texte}`);
       await regler();
     });
 

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { fmtMontantDocument } from '../src/lib/formats.ts';
 import {
   CHAMPS_MENTIONS, CODES_ALERTE_CREATION, LIBELLES_MENTIONS, LIBELLES_STATUT_FACTURATION, PRIX_ANNUEL_APERCU, REFUS_DATES_MENTIONS, REFUS_PERIODE_INVERSEE,
-  TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION, apercuMentionRegularisation, champsModifies, colonnesLigneApercu, controleMentions, groupesAlertes,
+  TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION, apercuMentionRegularisation, champsModifies, colonnesLigneApercu, controleMentions, enTetePrixUnitaireApercu, groupesAlertes,
   libelleStatutFacturation, mentionsDeLaFacture, periodeCouverteLisible, periodeDuAu, periodeEcheancierDeTrace, periodeSEcarte, peutPreparer,
   refusPrestationHorsPeriode, type AlerteApercu, type SaisieMentions,
 } from '../src/lib/factureEcheance.ts';
@@ -119,6 +119,25 @@ test('colonnes d’une ligne de l’aperçu, comme la ligne de facture du PDF : 
   // Milliers, demi-centime déjà arrondi par le serveur (aucun arrondi ici), taux décimal.
   assert.deepEqual(colonnesLigneApercu({ montantHt: 1234.5, tauxTva: 5.5 }), { quantite: '1', prixUnitaireHt: `1${NNBSP}234,50 €`, tva: '5,5 %', totalHt: `1${NNBSP}234,50 €` });
   assert.deepEqual(colonnesLigneApercu({ montantHt: 83.37, tauxTva: 10 }), { quantite: '1', prixUnitaireHt: '83,37 €', tva: '10 %', totalHt: '83,37 €' });
+});
+
+// Lot « PDF des factures et des avoirs » (cadrage v1 du 14-12-2026, § 2.4) : en-tête de la colonne du prix unitaire de l'aperçu,
+// comme celui du PDF (QN-2, réponse « option 1 » de Nelson du 13-12-2026 ; en-tête conditionnel, choix d'affichage par défaut, à
+// confirmer). « PU HT net » dès qu'une ligne de l'aperçu porte une remise, « PU HT » sinon. Les deux libellés sont relevés dans
+// l'en-tête du PDF (server/src/domaines/factures/pdf.ts, enTetePrixUnitaire) : un libellé changé d'un côté seulement fait
+// échouer le test. Lectures écartées : en-tête constant ; « net » pour une remise nulle (0, ou « 0.00 » si le serveur la rendait
+// en texte) ; la seule première ligne examinée.
+test('en-tête du prix unitaire de l’aperçu : « PU HT net » dès qu’une ligne est remisée, « PU HT » sans remise, mêmes libellés que le PDF (QN-2)', () => {
+  const PDF = source('src/domaines/factures/pdf.ts');
+  const ternaire = PDF.match(/export function enTetePrixUnitaire\([^)]*\)[^{]*\{[^}]*\? '([^']+)' : '([^']+)';/s);
+  assert.ok(ternaire, 'enTetePrixUnitaire relevée dans pdf.ts');
+  const [, netDuPdf, brutDuPdf] = ternaire;
+  assert.deepEqual([netDuPdf, brutDuPdf], ['PU HT net', 'PU HT']);
+  assert.equal(enTetePrixUnitaireApercu([]), brutDuPdf, 'aperçu sans ligne');
+  assert.equal(enTetePrixUnitaireApercu([{ remiseHt: 0 }]), brutDuPdf, 'remise nulle');
+  assert.equal(enTetePrixUnitaireApercu([{ remiseHt: '0.00' as unknown as number }, { remiseHt: 0 }]), brutDuPdf, 'remise nulle écrite en texte');
+  assert.equal(enTetePrixUnitaireApercu([{ remiseHt: 27 }]), netDuPdf, 'une ligne remisée');
+  assert.equal(enTetePrixUnitaireApercu([{ remiseHt: 0 }, { remiseHt: 0 }, { remiseHt: 0.01 }]), netDuPdf, 'la dernière ligne seule remisée, d’un centime');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
