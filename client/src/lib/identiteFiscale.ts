@@ -44,13 +44,14 @@ export function libelleMoyenPaiementAttendu(code: string | null | undefined): st
 export type IdentiteFiscaleLue = {
   siren?: string | null; categorieEntreprise?: string | null; dateObligation?: string | null; optionDebits?: boolean | null;
   adresseReceptionStatuts?: string | null; adresseReceptionFactures?: string | null; iban?: string | null; bic?: string | null;
-  moyenPaiementAttendu?: string | null;
+  moyenPaiementAttendu?: string | null; controleFactureElectronique?: boolean;
 };
 
 // Saisie du formulaire : des chaînes, la date en JJ-MM-AAAA, l'option pour les débits en « oui », « non » ou vide.
 export type SaisieIdentiteFiscale = {
   siren: string; categorieEntreprise: string; dateObligation: string; optionDebits: '' | 'oui' | 'non';
   adresseReceptionStatuts: string; adresseReceptionFactures: string; iban: string; bic: string; moyenPaiementAttendu: string;
+  controleFactureElectronique: boolean;
 };
 
 export const avecCoordonneesBancaires = (societe: object) => 'iban' in societe || 'bic' in societe;
@@ -67,6 +68,7 @@ export function saisieIdentiteFiscale(societe: IdentiteFiscaleLue): SaisieIdenti
     iban: societe.iban ?? '',
     bic: societe.bic ?? '',
     moyenPaiementAttendu: societe.moyenPaiementAttendu ?? '',
+    controleFactureElectronique: societe.controleFactureElectronique === true,
   };
 }
 
@@ -82,6 +84,7 @@ export function corpsIdentiteFiscale(saisie: SaisieIdentiteFiscale, coordonneesB
     adresseReceptionStatuts: saisie.adresseReceptionStatuts,
     adresseReceptionFactures: saisie.adresseReceptionFactures,
     moyenPaiementAttendu: saisie.moyenPaiementAttendu || null,
+    controleFactureElectronique: saisie.controleFactureElectronique,
   };
   if (coordonneesBancaires) {
     corps.iban = saisie.iban;

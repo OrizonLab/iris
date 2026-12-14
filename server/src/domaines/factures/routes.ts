@@ -38,6 +38,7 @@ import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
 import { DatePrestationManquanteError, avecSignaux, datesPreremplies, exigerDatePrestation } from './enTete';
 import { avecSignalFactureElectronique } from './signalFactureElectronique';
+import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
 import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
 import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
@@ -430,6 +431,9 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // FE-2d-2 (Q3 A) : un seul préfixe par année, refus avant le rang (./numerotation.ts).
         const numero = await numeroterPiece(tx, 'FACTURE', annee);
         const maj = await tx.facture.update({ where: { id: facture.id }, data: { statut: 'EMISE', annee, numero, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId, clientAdresse: formaterAdresseFacturation(identiteClient.siteFacturation), ...await copiesEmissionFacture(tx, facture, identiteClient), ...copiesEcheance }, include: factureInclude });
+        // FE-2d-3b : contrôle de la facture électronique (réglage) et RI-1 (toujours), sur la pièce telle qu'elle serait figée ;
+        // un refus annule toute la transaction, numéro compris (./controleFactureElectronique.ts).
+        await controlerPieceFigee(tx, facture.id, null);
         await tx.ecritureFacture.createMany({ data: ecritures.map(e => ({ ...e, factureId: facture.id })) });
         await tx.facture.update({ where: { id: facture.id }, data: { ecrituresScellees: true } });
         await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'EMISSION', detail: `Numéro ${numero}, version légale ${mentions.id}, identité de l’émetteur ${identiteEmetteurId}` } });
@@ -443,7 +447,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       }
       res.json(decimalToNumber(resultat.facture));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError || error instanceof DatePrestationManquanteError || error instanceof NumerotationRefusee) return res.status(409).json({ error: error.message });
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError || error instanceof DatePrestationManquanteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) return res.status(409).json({ error: error.message });
       if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: 'Numérotation de facture déjà attribuée, veuillez réessayer.' });
       res.status(500).json({ error: 'Émission de facture impossible.' });
@@ -509,6 +513,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
           ventilationTva: { create: facture.ventilationTva.length ? facture.ventilationTva.map(({ id: _id, factureId: _factureId, ...v }) => v) : ventilationTvaDerivee(facture.lignes) },
           ecrituresComptables: { create: ecritures },
         }, include: factureInclude });
+        // FE-2d-3b : contrôle de l'avoir figé ; refusé seulement pour un manque propre, absent de sa facture d'origine.
+        await controlerPieceFigee(tx, avoir.id, facture.id);
         await tx.facture.update({ where: { id: avoir.id }, data: { ecrituresScellees: true } });
         await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'ANNULATION', detail: `Transition EMISE → ANNULEE ; avoir total ${numero}` } });
         await tx.journalFacture.create({ data: { factureId: avoir.id, acteurId: req.user!.id, action: 'CREATION_AVOIR', detail: `Avoir total de la facture ${facture.numero}` } });
@@ -528,7 +534,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       }
       return res.json(decimalToNumber({ ...resultat.facture, avoir: resultat.avoir }));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee) return res.status(409).json({ error: error.message });
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) return res.status(409).json({ error: error.message });
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: 'Avoir déjà créé ou numéro déjà attribué, veuillez relire la facture.' });
       return res.status(500).json({ error: 'Annulation de facture impossible.' });
     }
@@ -637,6 +643,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
           totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now, lignes: { create: await lignesAvoirAvecCopies(tx, lignes, facture.lignes) }, ventilationTva: { create: ventilationTva },
           ecrituresComptables: { create: ecritures }, cleEnvoi,
         }, include: factureInclude });
+        // FE-2d-3b : contrôle de l'avoir figé ; refusé seulement pour un manque propre, absent de sa facture d'origine.
+        await controlerPieceFigee(tx, avoir.id, facture.id);
         // L'avoir rendu est celui relu après le scellement des écritures : un rejeu, qui relit la base, rend alors
         // exactement le même corps (`updatedAt` compris).
         const avoirScelle = await tx.facture.update({ where: { id: avoir.id }, data: { ecrituresScellees: true }, include: factureInclude });
@@ -650,7 +658,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       if ('existant' in resultat) return repondreExistant(resultat.existant!);
       return res.status(201).json(decimalToNumber(resultat.avoir));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee) return res.status(409).json({ error: error.message });
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) return res.status(409).json({ error: error.message });
       if (error instanceof FactureInvalideError) return res.status(400).json({ error: error.message });
       if (error instanceof AvoirPlafondError) return res.status(409).json({ error: error.message });
       // Même clé sur deux factures en même temps : la seconde bute sur l'index unique de la clé (et non du numéro ni de

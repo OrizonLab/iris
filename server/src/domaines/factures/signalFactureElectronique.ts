@@ -5,7 +5,7 @@ import { copiesPaiement, optionDebitsEmission } from './copiesEmission';
 import { categorieALEmission, decisionLieu, type DecisionLieu } from './enTete';
 import { codesUnite, copiesLigne } from './lignesTva';
 import { SITE_FACTURATION_ORDRE } from './metier';
-import { donneesObligatoiresManquantes, jourIso, modeleCanonique, sourceLignes, sourceVentilation, type ModeleCanonique, type SourcePiece } from './modeleCanonique';
+import { donneesObligatoiresManquantes, jourIso, modeleCanonique, ri1Manquant, sourceLignes, sourceVentilation, type ModeleCanonique, type SourcePiece } from './modeleCanonique';
 
 // Signal des données obligatoires de la facture électronique manquantes sur un brouillon (lot FE-2d-3a ; FE-2 Q1 A, réponse de
 // Nelson du 06-12-2026, texte de l'option : « Les manques sont signalés sur le brouillon et dans « Prêt à facturer ». Le refus
@@ -35,8 +35,8 @@ export function signalFactureElectronique(m: ModeleCanonique): string | null {
   const { typeClient } = m.contexte;
   const kOuAe = m.lignes.some((l) => l.categorie === 'K' || l.categorie === 'AE');
   if (typeClient === TYPE_CLIENT_PARTICULIER) return kOuAe ? SIGNAL_INCOHERENCE_PARTICULIER : null;
+  if (typeClient === 'B2B_UE') return ri1Manquant(m) ? SIGNAL_RI1 : null;
   const manques = donneesObligatoiresManquantes(m);
-  if (typeClient === 'B2B_UE') return kOuAe && manques.some((x) => x.bt === 'BT-48') ? SIGNAL_RI1 : null;
   if (typeClient !== 'B2B_FRANCE' || !manques.length) return null;
   const donnees = manques.map((x) => `${x.libelle} (${x.bt})${x.refusEmission ? SUFFIXE_REFUS : ''}`).join(' ; ');
   const qui = [...new Set(manques.map((x) => x.aCompleter))].join(' ; ');

@@ -108,6 +108,23 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
             {MOYENS_PAIEMENT_ATTENDUS.map((moyen) => <option key={moyen.valeur} value={moyen.valeur}>{moyen.libelle}</option>)}
           </select>
         </div>
+
+        {/* Lot FE-2d-3b (FE-2 Q1 A) : réglage désactivé par défaut, journalisé ; libellé et aide : choix d'affichage par défaut, à confirmer. */}
+        <div className="form-group min-w-0 md:col-span-2">
+          <label className="flex items-start gap-2 text-sm" htmlFor={`${id}-controle`}>
+            <input
+              id={`${id}-controle`}
+              type="checkbox"
+              className="mt-1"
+              checked={valeurs.controleFactureElectronique}
+              disabled={!modifiable}
+              aria-describedby={`${id}-controle-aide`}
+              onChange={(e) => maj('controleFactureElectronique', e.target.checked)}
+            />
+            <span>Contrôler les données de la facture électronique avant le numéro</span>
+          </label>
+          <p id={`${id}-controle-aide`} className="mt-1 text-xs text-gray-500">Activé, l’émission d’une facture d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon est refusée avant le numéro ; désactivé, ces manques sont seulement signalés.</p>
+        </div>
       </div>
     </section>
   );
