@@ -35,8 +35,8 @@ import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, jourIso, mo
 // Le décompte de « Prêt à facturer » (controleFactureElectroniqueBrouillons) compte exactement les brouillons que ce signal
 // nomme (B4 du contrôle du cadrage).
 export const SIGNAL_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
-export const SIGNAL_INCOHERENCE_PARTICULIER = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
-export const SIGNAL_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier ; l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
+export const SIGNAL_INCOHERENCE_PARTICULIER = 'Catégorie de TVA incohérente : une ligne porte une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
+export const SIGNAL_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte la catégorie « Livraison intracommunautaire (K) », dont l’exonération exige le numéro de TVA intracommunautaire du client ; un client particulier n’en a pas : l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
 export const PREFIXE_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
 export const PREFIXE_ECARTS_FE = 'Incohérences pour la facture électronique : ';
 export const SUFFIXE_REFUS = ' (l’émission sera refusée)';

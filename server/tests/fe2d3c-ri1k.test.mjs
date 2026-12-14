@@ -30,10 +30,10 @@ const TITRE = 'Lot FE-2d-3c, RI-1/K : une facture qui porte une ligne K sans num
 // Textes (code du lot, choix par défaut, à confirmer ; apostrophe typographique)
 // ---------------------------------------------------------------------------------------------------------------------------
 const REFUS_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre : renseignez-le sur la fiche client avant d’émettre.';
-const REFUS_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier : vérifiez le cas de TVA à 0 % de cette ligne avant d’émettre.';
+const REFUS_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte la catégorie « Livraison intracommunautaire (K) », dont l’exonération exige le numéro de TVA intracommunautaire du client ; un client particulier n’en a pas : vérifiez le cas de TVA à 0 % de cette ligne avant d’émettre.';
 const SIGNAL_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
-const SIGNAL_PARTICULIER = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
-const SIGNAL_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier ; l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
+const SIGNAL_PARTICULIER = 'Catégorie de TVA incohérente : une ligne porte une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
+const SIGNAL_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte la catégorie « Livraison intracommunautaire (K) », dont l’exonération exige le numéro de TVA intracommunautaire du client ; un client particulier n’en a pas : l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
 const PREFIXE = 'Données manquantes pour la facture électronique : ';
 const REFUSEE = ' (l’émission sera refusée)';
 const PHRASE = 'L’émission sera refusée tant qu’elles demeurent (contrôle de la facture électronique avant le numéro activé).';
@@ -46,7 +46,7 @@ const signalFe = (donnees, qui) => `${PREFIXE}${donnees.join(' ; ')}. À complé
 const reglage = (actif) => (actif ? 'Contrôle avant le numéro activé.' : 'Contrôle avant le numéro désactivé (écran Société).');
 const detail = (actif, signales, refuses) => (signales === 0
   ? `${reglage(actif)} Aucun brouillon ne porte de signal de la facture électronique.`
-  : `${reglage(actif)} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} dont l’émission sera refusée tant que le signal demeure ; le détail figure sur chaque brouillon.`);
+  : `${reglage(actif)} ${signales} brouillon(s) portent un signal de la facture électronique, dont ${refuses} seront refusé(s) à l’émission tant que leur signal demeure ; le détail figure sur chaque brouillon.`);
 const TYPES_NON_UE = ['B2B_FRANCE', 'ASSOCIATION', 'ENTITE_PUBLIQUE', 'B2B_HORS_UE'];
 
 // ---------------------------------------------------------------------------------------------------------------------------

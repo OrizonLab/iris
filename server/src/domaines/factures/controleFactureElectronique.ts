@@ -18,7 +18,9 @@ import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleC
 //   (BT-130) est dans la liste : l'unité sans code est refusée avec elle (report de FE-2b-1).
 // - Toujours, sans réglage (RI-1, correctif 1 de l'avis de l'expert-comptable sur #888) : refus d'une pièce d'un client
 //   « B2B UE » qui porte une ligne K ou AE sans numéro de TVA du client. Réponse de Nelson du 14-12-2026 (15:00:36 UTC),
-//   carte « Refus toujours actif », par exception à Q1 A, comme FE-2d-1 et QF-4.
+//   carte « Refus toujours actif », par exception à Q1 A, comme FE-2d-1 et QF-4. RI-1/K (FE-2d-3c, option recommandée de la
+//   carte du 14-12-2026, 16:27:34 UTC) : refus de toute pièce qui porte une ligne K sans numéro de TVA du client, quel que
+//   soit le type de client (ri1Manquant) ; un particulier reçoit REFUS_INCOHERENCE_PARTICULIER_K.
 // - Avoir (point lié de Q1 A : « une fois le réglage activé, l'avoir d'une facture émise avant l'activation n'est refusé que
 //   pour un manque qui lui est propre, pour que cette facture reste corrigeable ») : un manque ou un écart de l'avoir n'est
 //   propre que si son identifiant (BT ou règle) est absent de la liste calculée sur sa facture d'origine ; le libellé n'est
@@ -32,9 +34,10 @@ export class ControleFactureElectroniqueRefuse extends Error {
 
 export const REFUS_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre : renseignez-le sur la fiche client avant d’émettre.';
 // Client particulier avec une ligne K (RI-1/K, B2 du contrôle de cohérence du cadrage de FE-2d-3c) : Iris refuse tout
-// numéro de TVA à un particulier (clients/metier.ts, Q4 A) ; le refus renvoie donc au cas de TVA de la ligne (texte : choix
-// par défaut, à confirmer).
-export const REFUS_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier : vérifiez le cas de TVA à 0 % de cette ligne avant d’émettre.';
+// numéro de TVA à un particulier (clients/metier.ts, Q4 A) ; le refus renvoie donc au cas de TVA de la ligne. Texte de la
+// réserve R-T de l'avis de l'expert-comptable sur #899 (BOI-TVA-CHAMP-30-20-10, § 10 et 100) : l'exonération exige le numéro
+// de TVA de l'acquéreur ; un moyen de transport neuf (art. 298 sexies du CGI) n'est pas pris en charge (point F-MTN).
+export const REFUS_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte la catégorie « Livraison intracommunautaire (K) », dont l’exonération exige le numéro de TVA intracommunautaire du client ; un client particulier n’en a pas : vérifiez le cas de TVA à 0 % de cette ligne avant d’émettre.';
 export const PREFIXE_REFUS_CONTROLE = 'Contrôle de la facture électronique : émission refusée';
 const TYPE_CLIENT_CONTROLE = 'B2B_FRANCE';
 

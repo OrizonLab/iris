@@ -40,11 +40,11 @@ const REFUSEE = ' (l’émission sera refusée)';
 // RI-1 : depuis FE-2d-3c (cadrage du 14-12-2026, section 3, point 2), le texte dit que l'émission sera refusée (refus toujours
 // actif, réponse de Nelson du 14-12-2026, appliquée par #896) ; « rejet » (par la plateforme) reste exclu.
 const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
-const INCOHERENCE = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
+const INCOHERENCE = 'Catégorie de TVA incohérente : une ligne porte une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
 // RI-1/K (lot FE-2d-3c, option recommandée « Oui, toute ligne K » de la carte posée à Nelson le 14-12-2026, 16:27:34 UTC, sans
 // réponse à l'écriture de ce test ; B2 du contrôle du cadrage) : une ligne K d'un particulier est refusée, son signal le dit ;
 // une ligne K sans numéro de TVA d'un autre type de client porte RI-1 ; la marque du refus suit BT-48 d'un « B2B France ».
-const INCOHERENCE_K = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire, impossible pour un client particulier ; l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
+const INCOHERENCE_K = 'Catégorie de TVA incohérente : une ligne porte la catégorie « Livraison intracommunautaire (K) », dont l’exonération exige le numéro de TVA intracommunautaire du client ; un client particulier n’en a pas : l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
 // Qui complète (section 3, point 4 : « fiche client ; réglages de la société par le super administrateur ; mentions légales et
 // correspondances par l'administration ; lignes du brouillon »), textes du code.
 const QUI = {

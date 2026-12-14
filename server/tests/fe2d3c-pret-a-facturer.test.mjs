@@ -50,7 +50,7 @@ const PHRASE = 'L’émission sera refusée tant qu’elles demeurent (contrôle
 const SIRET = 'SIRET de la société';
 // RI-1 : refus toujours actif (#896), le signal le dit (cadrage, section 3, point 2).
 const RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
-const INCOHERENCE = 'Catégorie de TVA incohérente : une ligne porte une livraison intracommunautaire ou une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
+const INCOHERENCE = 'Catégorie de TVA incohérente : une ligne porte une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
 const QUI = {
   CLIENT: 'fiche du client',
   SOCIETE: 'réglages de la société (super administrateur)',
@@ -151,7 +151,7 @@ describe(TITRE_PUR, () => {
   // réglage activé, un identifiant de l'EN16931 inventé pour le SIRET.
   test('textes : RI-1 dit que l’émission sera refusée ; préfixe des écarts, phrase finale du réglage activé, « SIRET de la société » ; apostrophe typographique', () => {
     assert.equal(sig.SIGNAL_RI1, RI1);
-    assert.equal(sig.SIGNAL_INCOHERENCE_PARTICULIER, INCOHERENCE, 'incohérence d’un particulier inchangée');
+    assert.equal(sig.SIGNAL_INCOHERENCE_PARTICULIER, INCOHERENCE, 'incohérence d’un particulier : ligne AE seule depuis RI-1/K');
     assert.equal(sig.PREFIXE_SIGNAL_FE, PREFIXE);
     assert.equal(sig.PREFIXE_ECARTS_FE, PREFIXE_ECARTS);
     assert.equal(sig.SUFFIXE_REFUS, REFUSEE);
