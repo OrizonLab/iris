@@ -214,8 +214,9 @@ if (!process.env.TEST_DATABASE_URL) {
       await prefixes('QA');
       const premiere = await sousHorloge(`${N}-12-15T10:00:00.000Z`, () => emettreLe(`15-12-${N}`));
       assert.deepEqual([premiere.numero, premiere.annee], [numero('QA', N, 1), N]);
-      const [projet, temoin, sansSiren] = await sousHorloge(`${N}-12-31T10:00:00.000Z`, async () => [
+      const [projet, temoin, sansSiren, deLAssistante] = await sousHorloge(`${N}-12-31T10:00:00.000Z`, async () => [
         await brouillon(`31-12-${N}`), await brouillon(`31-12-${N}`), await brouillon(`31-12-${N}`, { client: await clientSansSiren() }),
+        await brouillon(`31-12-${N}`, { auth: b.par('AT') }),
       ]);
       await sousHorloge(`${N + 1}-01-05T10:00:00.000Z`, async () => {
         const t = await emise(temoin.id);
@@ -225,6 +226,15 @@ if (!process.env.TEST_DATABASE_URL) {
         for (const code of ADMINISTRATION) {
           await b.refuse(() => b.emettre(projet.id, b.par(code)), 409, refusFacture(N, 'QA', 'QB'), `brouillon de décembre, ${code}`);
         }
+        // Audit des droits de FE-2d-2 (T) : l'assistante technique reçoit le même refus sur le brouillon de son poste ; le
+        // brouillon de l'administration lui répond 404, avant la numérotation, sans citer de préfixe (AT-3) ; les autres types de
+        // compte reçoivent le refus de la garde.
+        for (const code of ASSISTANTES) {
+          await b.refuse(() => b.emettre(deLAssistante.id, b.par(code)), 409, refusFacture(N, 'QA', 'QB'), `brouillon de décembre de l’assistante, ${code}`);
+          await b.refuse(() => b.emettre(projet.id, b.par(code)), 404, REFUS.factureIntrouvable, `brouillon de l’administration, ${code}`);
+        }
+        for (const code of AUTRES_TYPES) await b.refuse(() => b.emettre(deLAssistante.id, b.par(code)), 403, REFUS.garde, `brouillon de décembre, ${code}`);
+        assert.deepEqual(await etat(deLAssistante.id), { statut: 'BROUILLON', numero: null, annee: null }, 'brouillon de l’assistante intact');
         assert.deepEqual(await etat(projet.id), { statut: 'BROUILLON', numero: null, annee: null }, 'brouillon intact');
         assert.equal(await b.sequence(N), 2, 'séquence de N inchangée');
         assert.equal(await sequenceFactureExiste(N + 1), false, 'aucune séquence ouverte pour N+1');
@@ -235,6 +245,35 @@ if (!process.env.TEST_DATABASE_URL) {
       });
       assert.deepEqual(await numeros('FACTURE', N), [numero('QA', N, 1), numero('QA', N, 2)], 'un seul préfixe en N');
       assert.deepEqual(await numeros('FACTURE', N + 1), [numero('QB', N + 1, 1)], 'un seul préfixe en N+1');
+    });
+
+    // Choix par défaut 2 du cadrage, à confirmer : « refus de numérotation placé en dernier, juste avant le numéro, après les refus
+    // d'émission de FE-2d-1 ». Le test précédent n'éprouve que l'identité du client ; ici, la date de la prestation d'un
+    // particulier (FE-2c-1b, exigerDatePrestation), qui précède aussi le numéro. Fin de R-5 puis janvier R-4 (aucune pièce de R-4
+    // avant le test suivant : le préfixe de facture change). Lecture écartée : le refus de numérotation avancé avant la date de
+    // la prestation (le brouillon recevrait le refus de numérotation alors qu'il lui manque d'abord sa date). La date renseignée,
+    // le même brouillon reçoit le refus de numérotation, sans rien écrire.
+    test('choix par défaut 2 : le refus de la date de la prestation d’un particulier passe avant le refus de numérotation, placé en dernier', async () => {
+      const N = R - 5;
+      const REFUS_DATE = 'La facture d’un client particulier doit porter la date de la prestation : renseignez-la sur le brouillon avant de l’émettre.';
+      const avant = await b.sequence(N);
+      const prefixeAvant = (await b.prisma.companySettings.findUniqueOrThrow({ where: { id: 'singleton' } })).prefixeFacture;
+      const projet = await sousHorloge(`${N}-12-30T10:00:00.000Z`, async () => {
+        const client = await b.ok(b.appeler('post', '/clients', { raisonSociale: `TEST FE-2d-2 particulier ${b.suffixe()}`, typeClient: 'PARTICULIER' }), 201);
+        await b.ok(b.appeler('post', `/clients/${client.id}/sites`, { nom: 'TEST Domicile FE-2d-2', adresse: '3 rue des Dates', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }), 201);
+        const brouillonParticulier = await brouillon(`30-12-${N}`, { client });
+        const { datePrestation } = await b.prisma.facture.findUniqueOrThrow({ where: { id: brouillonParticulier.id }, select: { datePrestation: true } });
+        assert.equal(datePrestation, null, 'brouillon hors affaire sans date de la prestation');
+        return brouillonParticulier;
+      });
+      await sousHorloge(`${N + 1}-01-05T10:00:00.000Z`, async () => {
+        await b.ok(b.appeler('put', '/company', { prefixeFacture: 'QC' }));
+        await b.refuse(() => b.emettre(projet.id), 409, REFUS_DATE, 'date de la prestation avant la numérotation');
+        await b.ok(b.appeler('patch', `/factures/${projet.id}/brouillon`, { datePrestation: `30-12-${N}` }));
+        await b.refuse(() => b.emettre(projet.id), 409, refusFacture(N, prefixeAvant, 'QC'), 'date renseignée : refus de numérotation');
+        assert.deepEqual(await etat(projet.id), { statut: 'BROUILLON', numero: null, annee: null }, 'brouillon intact');
+        assert.equal(await b.sequence(N), avant, 'séquence de N inchangée');
+      });
     });
 
     // Cadrage, § 2.2, point 1 : « le préfixe d'un numéro est tout ce qui précède les 4 chiffres de l'année et le dernier tiret

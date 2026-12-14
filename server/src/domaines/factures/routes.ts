@@ -417,8 +417,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // Avant le numéro : un refus ne consomme aucun numéro de la séquence, et annule la copie de
         // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.
         const identiteEmetteurId = await figerIdentiteEmetteur(tx);
-        // Lot 6a-2 bis : identité minimale du client (raison sociale, adresse de facturation et SIREN,
-        // ou nom complet et adresse pour un client de type « Particulier »), relue dans la transaction.
+        // Lot 6a-2 bis : identité minimale du client (nom et adresse de facturation, plus le SIREN d'un client « B2B France »
+        // ou « Entité publique » depuis FE-2d-2, réponse Q1 A), relue dans la transaction.
         // Le site retenu est celui dont l'adresse est copiée sur la facture.
         const identiteClient = await exigerIdentiteClient(tx, facture.clientId, 'd’émettre une facture');
         // FE-2c-1b (« Qf-4: A », « QF-4: ok », « QB-1: B ») : la facture d'un particulier porte la date de la prestation
