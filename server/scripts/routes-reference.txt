@@ -88,7 +88,7 @@ GET /api/contrats-maintenance/:id/envois requireAuth#a7a161b93d66 > requireGesti
 POST /api/contrats-maintenance/:id/envois requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > envoyerContrat#aa51e57bc40f
 POST /api/contrats-maintenance requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#cb003fe48a0c
 PATCH /api/contrats-maintenance/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d207d7ce9fc0
-POST /api/contrats-maintenance/:id/site requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#eee866016cd5
+POST /api/contrats-maintenance/:id/site requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#7de3a5743024
 PATCH /api/contrats-maintenance/:id/statut requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#288570ca26c3
 POST /api/contrats-maintenance/:id/avancer-echeance requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#6c7a62204870
 POST /api/contrats-maintenance/:id/generer-intervention requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#ff2867025ef0
