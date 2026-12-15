@@ -11,7 +11,8 @@ import { SITE_FACTURATION_ORDRE } from './metier';
 // PDF. Aucun montant n'est lu ni changé. FE-2c-1b (réponses de Nelson du 13-12-2026, « Qf-3:A », « QF-1: A », « Qf-4: A »,
 // « QF-4: ok » et « QB-1: B ») : catégorie choisie sur tout brouillon, ligne de la référence du bon de commande et de
 // l'indemnité forfaitaire au PDF (./pdf.ts), refus d'émettre la facture d'un particulier sans date de la prestation ; les
-// autres manques ne refusent rien (Q1 A : FE-2d les signalera).
+// autres manques ne refusent rien (Q1 A : FE-2d les signalera). Lot « PDF des factures et des avoirs » : SIREN et TVA du client,
+// catégorie d'opération au PDF ; lot RI-3 : adresse de livraison des biens au PDF (adresseLivraisonImprimee).
 
 type Tx = Prisma.TransactionClient;
 const enDate = (jour: string) => new Date(`${jour}T00:00:00.000Z`);
@@ -117,7 +118,7 @@ export function lireCategorie(valeur: unknown): Lecture<CategorieOperation | nul
   return { ok: false, erreur: 'La catégorie d’opération est B (livraison de biens), S (prestation de services) ou M (les deux).' };
 }
 
-// --- Lieu d'exécution (Q11 A ; QC2 A et NC-3 pour un particulier) ---
+// --- Lieu d'exécution (Q11 A ; QC2 A et NC-3 pour un particulier ; imprimé aussi comme adresse de livraison des biens, lot RI-3) ---
 // Copié à l'émission, sous les verrous de l'émission (l'intervention, le contrat ou l'affaire sont lus FOR SHARE par
 // refuserOrigineAnnulee ; le site l'est ici) :
 // - site de l'affaire (Intervention.siteId, ContratMaintenance.siteId ; pour une facture d'échéance, site du contrat de
@@ -285,22 +286,58 @@ export async function avecSignaux<F extends { id: string; statut: string }>(tx: 
 // pour une pièce d'un particulier (copie clientTypeClient) dont l'origine est une intervention, un contrat de maintenance, un
 // chantier ou, depuis le lot QL-1, l'échéance d'un contrat récurrent (lieu copié du contrat de maintenance rattaché),
 // « Lieu des travaux : » suivi de l'adresse copiée sur une ligne (adresse, complément, code postal et ville,
-// pays sauf la France, comme l'adresse du client) ou du texte du chantier. Rien pour un autre client (Q12 A), ni sans lieu
-// copié (signalé sur le brouillon depuis FE-2d-1 : signalLieuTravaux, plus haut). Un avoir recopie l'origine, le type du client et le lieu : il imprime la même ligne.
+// pays sauf la France, comme l'adresse du client) ou du texte du chantier. Rien pour un autre client au titre de cette ligne
+// (Q12 A), ni sans lieu copié (signalé sur le brouillon depuis FE-2d-1 : signalLieuTravaux, plus haut) ; le même lieu peut
+// s'imprimer aussi comme adresse de livraison des biens, pour tout client (lot RI-3 : adresseLivraisonImprimee, plus bas).
+// Un avoir recopie l'origine, le type du client et le lieu : il imprime la même ligne.
 const ORIGINES_LIEU_IMPRIME = ['INTERVENTION', 'CONTRAT', 'CHANTIER', 'CONTRAT_RECURRENT'];
 const CODE_PAYS_FRANCE = 'FR';
 type PieceLieu = Partial<CopiesLieuExecution> & { origine?: string | null; clientTypeClient?: string | null };
-export function lieuDesTravauxImprime(piece: PieceLieu): string[] {
-  if (piece.clientTypeClient !== TYPE_CLIENT_PARTICULIER || !ORIGINES_LIEU_IMPRIME.includes(piece.origine ?? '')) return [];
-  let lieu: string | null = null;
+// Lieu copié mis en forme sur une ligne, commun à « Lieu des travaux » et à « Adresse de livraison » (même texte).
+function lieuCopieImprime(piece: Partial<CopiesLieuExecution>): string | null {
   if (piece.lieuExecutionAdresse) {
     const pays = piece.lieuExecutionCodePays && piece.lieuExecutionCodePays !== CODE_PAYS_FRANCE ? libellePays(piece.lieuExecutionCodePays) : null;
-    lieu = [piece.lieuExecutionAdresse, piece.lieuExecutionComplementAdresse, `${piece.lieuExecutionCodePostal ?? ''} ${piece.lieuExecutionVille ?? ''}`.trim(), pays]
+    return [piece.lieuExecutionAdresse, piece.lieuExecutionComplementAdresse, `${piece.lieuExecutionCodePostal ?? ''} ${piece.lieuExecutionVille ?? ''}`.trim(), pays]
       .filter(Boolean).join(', ');
-  } else if (piece.lieuExecutionTexte) {
-    lieu = piece.lieuExecutionTexte.split(/\s*\r?\n\s*/).filter(Boolean).join(', ');
   }
+  if (piece.lieuExecutionTexte) return piece.lieuExecutionTexte.split(/\s*\r?\n\s*/).filter(Boolean).join(', ') || null;
+  return null;
+}
+export function lieuDesTravauxImprime(piece: PieceLieu): string[] {
+  if (piece.clientTypeClient !== TYPE_CLIENT_PARTICULIER || !ORIGINES_LIEU_IMPRIME.includes(piece.origine ?? '')) return [];
+  const lieu = lieuCopieImprime(piece);
   return lieu ? [`Lieu des travaux : ${lieu}`] : [];
+}
+
+// --- Adresse de livraison des biens (lot RI-3) ---
+// Réserve RI-3 de l'avis de l'expert-comptable sur #904 (commentaire 7718234162 : « imprimer « Adresse de livraison : … » sur
+// une pièce B ou M qui porte un lieu copié » ; mention de la FAQ DGFiP Q 3.4, « le cas échéant ») ; carte du 15-12-2026
+// « Imprimer l'adresse de livraison des biens quand elle diffère de celle de facturation ? », réponse de Nelson « Oui, dans
+// un petit lot suivant » : exception à Q12 A de FE-2. Réponse de l'expert à Q-24 (#809, § 2.4) : le site d'une prestation de
+// services n'est pas une adresse de livraison, d'où la seule catégorie B ou M. Règle fiscale gardée dans le code (règle
+// permanente 1). Depuis les seules copies figées de la pièce, un avoir recopiant celles de sa facture d'origine :
+// - catégorie d'opération copiée B ou M ; sans catégorie, rien (choix par défaut C5, à confirmer : la catégorie manquante est
+//   déjà une mention manquante, RI-2) ;
+// - lieu copié (BG-15, Q11 A) : celui d'un client autre qu'un particulier n'est copié que si le site de l'affaire n'est pas
+//   le site de facturation (decisionLieu) ; celui d'un particulier l'est toujours (QC2 A), d'où la comparaison ci-dessous ;
+// - lieu structuré différent de l'adresse du site de facturation copiée (clientSite*), champ à champ, casse comprise, espaces
+//   de bord ignorés, absent égal à vide (choix par défaut C7, à confirmer) ; un lieu en texte (chantier d'un particulier) ne
+//   se compare pas à une adresse structurée : il s'imprime (choix par défaut C6, à confirmer).
+// Même mise en forme que « Lieu des travaux » ; pour un particulier, les deux lignes portent alors la même adresse, chacune
+// pour sa mention (NC-3, FAQ Q 3.4 ; choix d'affichage par défaut C1, à confirmer). Une même donnée a ainsi trois noms :
+// lieuExecution* dans la base, livraison.lieu (BG-15) dans le modèle canonique, et ces deux libellés du PDF.
+const CATEGORIES_LIVRAISON_BIENS = ['B', 'M'];
+const CHAMPS_LIEU_ET_SITE_FACTURATION = [
+  ['lieuExecutionAdresse', 'clientSiteAdresse'], ['lieuExecutionComplementAdresse', 'clientSiteComplementAdresse'],
+  ['lieuExecutionCodePostal', 'clientSiteCodePostal'], ['lieuExecutionVille', 'clientSiteVille'], ['lieuExecutionCodePays', 'clientSiteCodePays'],
+] as const;
+type SiteFacturationCopie = { clientSiteAdresse?: string | null; clientSiteComplementAdresse?: string | null; clientSiteCodePostal?: string | null; clientSiteVille?: string | null; clientSiteCodePays?: string | null };
+type PieceLivraison = Partial<CopiesLieuExecution> & SiteFacturationCopie & { categorieOperation?: string | null };
+export function adresseLivraisonImprimee(piece: PieceLivraison): string[] {
+  if (!CATEGORIES_LIVRAISON_BIENS.includes(piece.categorieOperation ?? '')) return [];
+  if (piece.lieuExecutionAdresse && CHAMPS_LIEU_ET_SITE_FACTURATION.every(([lieu, site]) => (piece[lieu] ?? '').trim() === (piece[site] ?? '').trim())) return [];
+  const lieu = lieuCopieImprime(piece);
+  return lieu ? [`Adresse de livraison : ${lieu}`] : [];
 }
 
 // --- Date de la prestation d'une facture d'un particulier (réponses de Nelson du 13-12-2026) ---
