@@ -16,7 +16,9 @@ import PreparationFactureEcheance from './PreparationFactureEcheance';
 // numéro et lien vers Factures si la facture est dans le périmètre du lecteur, sinon le statut seul ; choix 2) ; montants
 // d'une échéance qui a une facture, brouillon compris, recopiés de la facture par le serveur (« figé par la facture ») ;
 // message de concordance V-1 au-dessus du tableau ; « Préparer la facture » ouvre l'aperçu sous le tableau, un seul à la
-// fois. Choix d'affichage par défaut, à confirmer (cadrage K-1b-3, C1 à C6).
+// fois. Choix d'affichage par défaut, à confirmer (cadrage K-1b-3, C1 à C6). Facture complémentaire (lot CR-S3, K-1b Q3 A ;
+// choix C5) : la colonne « Facture » liste chaque facture de la période ; une période en partie facturée montre le statut
+// de chaque ligne, « en partie figé par les factures », et « Préparer la facture complémentaire ».
 // Trois sens du mot « échéance » dans le client (N3 du contrôle de cohérence de K-1b-3), à ne pas confondre :
 // - l'échéance d'un contrat récurrent, ici : une période de l'échéancier, facturée par une facture d'échéance (« Montant de
 //   l’échéance (HT) », « Facture de l’échéance du … au … ») ;
@@ -37,7 +39,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
     <h2 id="titre-echeancier" className="text-lg font-semibold m-0">Échéancier de facturation (prévisionnel)</h2>
     {erreur ? <p role="alert" className="text-red-700 m-0">{erreur}</p> : !echeancier ? null : <>
       <div className="text-sm text-gray-600 space-y-1">
-        <p className="m-0">Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris (sauf un brouillon abandonné), sont figés par elle.</p>
+        <p className="m-0">Montants hors taxes. Ceux d’une ligne sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une ligne qui a une facture non annulée, brouillon compris (sauf un brouillon abandonné), sont figés par elle.</p>
         {echeancier.finFacturation && <p className="m-0">Facturation jusqu’au {jourDe(echeancier.finFacturation)} inclus : fin de l’engagement, sans reconduction tacite.</p>}
         {echeancier.finEngagement && !echeancier.finFacturation && <p className="m-0">Engagement jusqu’au {jourDe(echeancier.finEngagement)} inclus, puis reconduction tacite.</p>}
         {echeancier.sansFinConnue && echeancier.calculeJusquAu && <p className="m-0">Une ligne court sans date de fin : l’échéancier est calculé jusqu’au {jourDe(echeancier.calculeJusquAu)}.</p>}
@@ -54,21 +56,27 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
             </tr></thead>
             <tbody>{echeancier.periodes.map((p) => {
               const ouverte = periodeOuverte?.debut === p.debut;
+              const factures = p.factures ?? (p.facture ? [p.facture] : []);
               return <tr key={p.debut} className="border-b last:border-0 align-top">
                 <td className="py-2 pr-3 whitespace-nowrap">{periodeLisible(p.debut, p.fin)}</td>
                 <td className="py-2 pr-3 whitespace-nowrap">{jourDe(p.dateFacturationPrevue)}</td>
                 <td className="py-2 pr-3"><ul className="m-0 p-0 list-none space-y-0.5">{p.lignes.map((l) => (
                   <li key={l.ligneId}>
                     {l.designation} : <span className="whitespace-nowrap">{fmtMontantDocument(l.montantHt)}</span>
-                    <span className="text-gray-500"> (TVA {tvaLisible(l.tauxTva)}{l.debut !== p.debut || l.fin !== p.fin ? `, ${periodeLisible(l.debut, l.fin)}` : ''}{l.regularisation ? ', régularisation de fin d’année' : ''}{remisable ? `, base ${fmtMontantDocument(l.montantBaseHt)}, remise ${fmtMontantDocument(l.remiseHt)}` : ''})</span>
+                    <span className="text-gray-500"> (TVA {tvaLisible(l.tauxTva)}{l.debut !== p.debut || l.fin !== p.fin ? `, ${periodeLisible(l.debut, l.fin)}` : ''}{l.regularisation ? ', régularisation de fin d’année' : ''}{remisable ? `, base ${fmtMontantDocument(l.montantBaseHt)}, remise ${fmtMontantDocument(l.remiseHt)}` : ''}{p.montantsFigesEnPartie && l.statutFacturation ? `, ${libelleStatutFacturation(l.statutFacturation).toLowerCase()}` : ''})</span>
                   </li>))}</ul></td>
-                <td className="py-2 pr-3 text-right whitespace-nowrap font-medium">{fmtMontantDocument(p.totalHt)}{p.montantsFiges && <span className="block text-xs font-normal text-gray-500">figé par la facture</span>}</td>
+                <td className="py-2 pr-3 text-right whitespace-nowrap font-medium">{fmtMontantDocument(p.totalHt)}{p.montantsFiges && <span className="block text-xs font-normal text-gray-500">{factures.length > 1 ? 'figé par les factures' : 'figé par la facture'}</span>}{p.montantsFigesEnPartie && <span className="block text-xs font-normal text-gray-500">en partie figé par les factures</span>}</td>
                 <td className="py-2 space-y-1">
-                  <span className="block whitespace-nowrap">{libelleStatutFacturation(p.statutFacturation)}{p.facture?.numero ? ` ${p.facture.numero}` : ''}</span>
-                  {p.facture && <Link to="/factures" className="block text-sm underline whitespace-nowrap">Ouvrir Factures</Link>}
+                  {factures.length > 1 || p.montantsFigesEnPartie
+                    ? <>
+                      {factures.map((f, i) => <span key={f.id ?? `hors-perimetre-${i}`} className="block whitespace-nowrap">{libelleStatutFacturation(f.statut === 'BROUILLON' ? 'BROUILLON' : 'FACTUREE')}{f.numero ? ` ${f.numero}` : ''}</span>)}
+                      {p.montantsFigesEnPartie && <span className="block whitespace-nowrap">{libelleStatutFacturation(p.statutFacturation)}</span>}
+                    </>
+                    : <span className="block whitespace-nowrap">{libelleStatutFacturation(p.statutFacturation)}{p.facture?.numero ? ` ${p.facture.numero}` : ''}</span>}
+                  {factures.some((f) => f.id) && <Link to="/factures" className="block text-sm underline whitespace-nowrap">Ouvrir Factures</Link>}
                   {peutFacturer && peutPreparer(p.statutFacturation, contratAnnule) && <button type="button" className="btn btn-secondary whitespace-nowrap"
                     aria-expanded={ouverte} aria-controls="preparation-facture-echeance"
-                    onClick={() => setPeriodeOuverte(ouverte ? null : { debut: p.debut, fin: p.fin })}>Préparer la facture</button>}
+                    onClick={() => setPeriodeOuverte(ouverte ? null : { debut: p.debut, fin: p.fin })}>{p.statutFacturation === 'COMPLEMENT_A_FACTURER' ? 'Préparer la facture complémentaire' : 'Préparer la facture'}</button>}
                 </td>
               </tr>;
             })}</tbody>

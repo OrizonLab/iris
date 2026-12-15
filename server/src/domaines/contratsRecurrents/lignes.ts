@@ -172,9 +172,10 @@ const refus = (statut: number, message: string): { refus: Refus } => ({ refus: {
 const UN_JOUR_MS = 24 * 60 * 60 * 1000;
 
 export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
-  // Ajout d'une ligne à un contrat actif, motivé (le journal exige un motif hors de la création). Depuis K-1b-1, refus (409)
-  // d'une ligne qui commencerait au plus tard le dernier jour du bloc civil de la dernière période facturée du contrat : sa
-  // part dans cette période ne se facturerait jamais (option C de K-1b Q3, borne corrigée ; même garde en base).
+  // Ajout d'une ligne à un contrat actif, motivé (le journal exige un motif hors de la création). Depuis le lot CR-S3 (K-1b
+  // Q3, réponse A de Nelson du 13-12-2026), refus (409) d'une ligne qui commencerait avant le premier jour de la dernière
+  // période facturée du contrat ; une ligne qui commence dans cette période y est facturée par une facture complémentaire
+  // (lecture restrictive, choix C4, à confirmer ; même garde en base). Avant CR-S3 : option C, borne au bloc civil.
   app.post('/api/contrats-recurrents/:id/lignes', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;

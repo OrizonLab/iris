@@ -16,9 +16,9 @@ import { STATUT_ABANDONNEE } from '../factures/abandon';
 import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
 import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, calculerEcheancier } from './echeancier';
 import {
-  DESIGNATION_MAX, type EcheanceFigee, MENTION_REGULARISATION_PAR_DEFAUT, centimesDe, dernierJourCouvert, dernierJourFactureDeLaLigne,
-  dernierJourFactureDuContrat, designationLigneFacture, ecartConcordance, eurosDe, jourFr, lendemain, mentionRegularisationImprimee,
-  messageEcartConcordance, prixAnnuelCentimes, sousLigneEcheance, statutFacturationPeriode,
+  DESIGNATION_MAX, type EcheanceFigee, MENTION_REGULARISATION_PAR_DEFAUT, centimesDe, dateAuPlusTotComplement, dernierJourCouvert,
+  dernierJourFactureDeLaLigne, designationLigneFacture, ecartConcordance, eurosDe, facturationDePeriode, jourFr, mentionRegularisationImprimee,
+  messageEcartConcordance, premierJourDernierePeriodeFacturee, prixAnnuelCentimes, sousLigneEcheance,
 } from './facturationCalcul';
 
 // Facture d'une échéance d'un contrat récurrent (lot (k), sous-lot K-1b-1 ; option pour les débits K-1b-2 fondue). Ordre
@@ -37,7 +37,13 @@ import {
 export const REFUS_CONTRAT_INTROUVABLE = 'Contrat récurrent introuvable.';
 export const REFUS_CONTRAT_ANNULE = 'Un contrat récurrent annulé ne se facture pas.';
 export const REFUS_PERIODE_ABSENTE = 'Échéance introuvable dans l’échéancier de ce contrat.';
-export const REFUS_DEJA_FACTUREE = 'Cette échéance a déjà une facture (brouillon ou émise).';
+// Règle « une ligne et une période, une seule facture » (K-1b Q3 A, lot CR-S3) : refus quand toutes les lignes de la
+// période ont déjà une facture non annulée ni abandonnée (texte : choix C6, à confirmer).
+export const REFUS_DEJA_FACTUREE = 'Toutes les lignes de cette échéance ont déjà une facture (brouillon ou émise).';
+// Facture complémentaire (K-1b Q3 A, lot CR-S3 ; textes : choix C6, à confirmer).
+export const RAPPEL_FACTURE_COMPLEMENTAIRE = 'Cette échéance a déjà une facture : celle-ci facture à part les seules lignes qui n’y figurent pas.';
+export const refusAvantDateComplement = (date: string) => `La facture complémentaire de cette échéance est datée au plus tôt du ${jourFr(date)} (premier jour facturé de ses lignes).`;
+export const refusAjoutLigne = (borne: string) => `Le contrat est facturé pour la période qui commence le ${jourFr(borne)} : une ligne nouvelle commence au plus tôt ce jour-là ; sa part de cette période se facture par une facture complémentaire.`;
 export const REFUS_CONTRAT_FACTURE = 'Ce contrat a une facture d’échéance : il ne se modifie plus.';
 // Lot CR-S2 (B5 du contrôle du cadrage, #827) : un brouillon d'échéance s'abandonne (écran Factures), une facture émise
 // s'annule par un avoir (texte : choix par défaut, à confirmer).
@@ -147,11 +153,49 @@ async function facturesDuContrat(tx: Prisma.TransactionClient, contratId: string
 }
 type FactureDuContrat = Awaited<ReturnType<typeof facturesDuContrat>>[number];
 const factureLisible = (f: FactureDuContrat | null) => (f && f.visible ? { id: f.id, numero: f.numero, statut: f.statut } : null);
+// Factures vivantes d'une période (non annulées ni abandonnées), dans l'ordre de leur création : identifiant, numéro et
+// statut dans le périmètre du lecteur ; hors de lui, identifiant et numéro nuls, statut réduit à « BROUILLON » ou « EMISE »
+// (une facture réglée y est rendue « EMISE » : son règlement reste hors de la lecture de l'assistante technique, qui ne voit
+// ni la pièce ni ses règlements ; choix par défaut 2, étendu par CR-S3, B4 ; réduction du statut : la plus restrictive, à
+// confirmer).
+const facturesLisibles = (vivantes: FactureDuContrat[]) =>
+  vivantes.map((f) => (f.visible
+    ? { id: f.id, numero: f.numero, statut: f.statut }
+    : { id: null, numero: null, statut: f.statut === 'BROUILLON' ? 'BROUILLON' : 'EMISE' }));
+
+// État d'une période de l'échéancier calculé selon la règle « une ligne et une période, une seule facture » (K-1b Q3 A, lot
+// CR-S3) : ses factures vivantes, sa facturation (facturationDePeriode), les lignes encore sans facture, et si la facture
+// à créer est complémentaire (la période a déjà une facture vivante).
+function etatDePeriode(periode: PeriodeEcheancier, factures: FactureDuContrat[], aujourdhui: string) {
+  const dePeriode = factures.filter((f) => f.echeanceDebut && jour(f.echeanceDebut) === periode.debut);
+  const vivantes = dePeriode.filter((f) => f.statut !== 'ANNULEE');
+  const annulees = dePeriode.filter((f) => f.statut === 'ANNULEE');
+  const lignesAnnulees = new Set(annulees.flatMap((f) => f.echeancesFacturees.map((e) => e.contratRecurrentLigneId)));
+  const facturation = facturationDePeriode(
+    periode, vivantes.map((f) => ({ statut: f.statut, lignes: f.echeancesFacturees.map((e) => e.contratRecurrentLigneId) })), lignesAnnulees, annulees.length > 0, aujourdhui,
+  );
+  const sansFacture = new Set(facturation.nonFigees);
+  const lignesAFacturer = periode.lignes.filter((l) => sansFacture.has(l.ligneId));
+  const complementaire = vivantes.length > 0 && lignesAFacturer.length > 0;
+  // Date au plus tôt de la facture à créer : la date prévue de la période ; pour une facture complémentaire, le plus tardif
+  // de cette date et du premier jour facturé de ses lignes (choix C2).
+  const dateAuPlusTot = complementaire ? dateAuPlusTotComplement(periode.dateFacturationPrevue, lignesAFacturer.map((l) => l.debut)) : periode.dateFacturationPrevue;
+  return { vivantes, facturation, lignesAFacturer, complementaire, dateAuPlusTot };
+}
+// Période couverte préremplie d'une facture complémentaire (choix C3) : du premier au dernier jour facturé de ses lignes.
+const joursFacturesDe = (lignes: { debut: string; fin: string }[]) => ({
+  debut: lignes.map((l) => l.debut).reduce((a, b) => (b < a ? b : a)), fin: dernierJourCouvert(lignes),
+});
+const minJour = (jours: string[]) => jours.reduce((a, b) => (b < a ? b : a));
+const maxJour = (jours: string[]) => jours.reduce((a, b) => (b > a ? b : a));
 
 // Échéancier enrichi (GET /api/contrats-recurrents/:id/echeancier) : par période et par ligne, le statut de facturation ;
-// la facture non annulée de la période (identifiant, numéro, statut) si elle est dans le périmètre du lecteur, sinon null
-// (le statut reste visible, sans numéro ; choix par défaut 2, à confirmer) ; pour une période facturée (brouillon
-// compris), la période et les montants figés de ses échéances facturées ; et l'écart de concordance V-1, s'il existe.
+// la première facture vivante de la période (identifiant, numéro, statut) si elle est dans le périmètre du lecteur, sinon
+// null (le statut reste visible, sans numéro ; choix par défaut 2, à confirmer), et la liste `factures` de ses factures
+// vivantes (lot CR-S3) ; pour une période dont toutes les lignes sont facturées (brouillon compris), la période et les
+// montants figés de ses échéances facturées ; pour une période en partie facturée, les dates de l'échéancier calculé, les
+// montants figés des lignes facturées et calculés des autres (B1 du contrôle du cadrage de CR-S3) ; et l'écart de
+// concordance V-1, s'il existe.
 export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, contrat: ContratAvecLignes, aujourdhui: string, role: string | undefined) {
   const echeancier = calculerEcheancier(contrat, contrat.lignes, aujourdhui);
   const factures = await facturesDuContrat(tx, contrat.id, role);
@@ -162,25 +206,48 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
   })));
   const ecart = ecartConcordance(echeancier.periodes, figees);
   const periodes = echeancier.periodes.map((periode) => {
-    const dePeriode = factures.filter((f) => f.echeanceDebut && jour(f.echeanceDebut) === periode.debut);
-    const nonAnnulee = dePeriode.find((f) => f.statut !== 'ANNULEE') ?? null;
-    const statutFacturation = statutFacturationPeriode(periode, nonAnnulee, dePeriode.some((f) => f.statut === 'ANNULEE'), aujourdhui);
-    const facture = factureLisible(nonAnnulee);
-    if (!nonAnnulee || !nonAnnulee.echeancesFacturees.length) {
-      return { ...periode, lignes: periode.lignes.map((l) => ({ ...l, statutFacturation })), statutFacturation, facture, montantsFiges: false };
-    }
-    const [premiere] = nonAnnulee.echeancesFacturees;
-    const lignes = nonAnnulee.echeancesFacturees.map((e) => {
+    const { vivantes, facturation } = etatDePeriode(periode, factures, aujourdhui);
+    const statutFacturation = facturation.statut;
+    const facture = factureLisible(vivantes[0] ?? null);
+    const listeFactures = facturesLisibles(vivantes);
+    const echeancesVivantes = vivantes.flatMap((f) => f.echeancesFacturees);
+    const ligneFigee = (e: FactureDuContrat['echeancesFacturees'][number]) => {
       const ligne = lignesContrat.get(e.contratRecurrentLigneId);
       return {
         ligneId: e.contratRecurrentLigneId, ordre: ligne?.ordre ?? null, designation: ligne?.designation ?? '', debut: jour(e.debut), fin: jour(e.fin),
-        montantHt: e.montantHt, montantBaseHt: e.montantBaseHt, remiseHt: e.remiseHt, tauxTva: e.factureLigne.tauxTva, regularisation: e.regularisation, statutFacturation,
+        montantHt: e.montantHt, montantBaseHt: e.montantBaseHt, remiseHt: e.remiseHt, tauxTva: e.factureLigne.tauxTva, regularisation: e.regularisation,
+        statutFacturation: facturation.parLigne.get(e.contratRecurrentLigneId) ?? statutFacturation, montantFige: true,
       };
-    });
+    };
+    if (!echeancesVivantes.length) {
+      return {
+        ...periode, lignes: periode.lignes.map((l) => ({ ...l, statutFacturation: facturation.parLigne.get(l.ligneId) ?? statutFacturation, montantFige: false })),
+        statutFacturation, facture, factures: listeFactures, montantsFiges: false, montantsFigesEnPartie: false,
+      };
+    }
+    if (!facturation.nonFigees.length) {
+      // Toutes les lignes facturées : période figée (fin la plus tardive et date prévue la plus ancienne de ses échéances, B1).
+      const lignes = echeancesVivantes.map(ligneFigee);
+      return {
+        debut: jour(echeancesVivantes[0].periodeDebut), fin: maxJour(echeancesVivantes.map((e) => jour(e.periodeFin))),
+        dateFacturationPrevue: minJour(echeancesVivantes.map((e) => jour(e.dateFacturationPrevue))), lignes,
+        totalHt: eurosDe(echeancesVivantes.reduce((somme, e) => somme + centimesDe(e.montantHt), 0n)),
+        statutFacturation, facture, factures: listeFactures, montantsFiges: true, montantsFigesEnPartie: false,
+      };
+    }
+    // Période en partie facturée : dates de l'échéancier calculé, lignes facturées figées, les autres calculées.
+    const figeeParLigne = new Map(echeancesVivantes.map((e) => [e.contratRecurrentLigneId, e]));
+    const calculees = new Set(periode.lignes.map((l) => l.ligneId));
+    const lignes = [
+      ...periode.lignes.map((l) => {
+        const figee = figeeParLigne.get(l.ligneId);
+        return figee ? ligneFigee(figee) : { ...l, statutFacturation: facturation.parLigne.get(l.ligneId) ?? statutFacturation, montantFige: false };
+      }),
+      ...echeancesVivantes.filter((e) => !calculees.has(e.contratRecurrentLigneId)).map(ligneFigee),
+    ];
     return {
-      debut: jour(premiere.periodeDebut), fin: jour(premiere.periodeFin), dateFacturationPrevue: jour(premiere.dateFacturationPrevue), lignes,
-      totalHt: eurosDe(nonAnnulee.echeancesFacturees.reduce((somme, e) => somme + centimesDe(e.montantHt), 0n)),
-      statutFacturation, facture, montantsFiges: true,
+      ...periode, lignes, totalHt: eurosDe(lignes.reduce((somme, l) => somme + centimesDe(l.montantHt), 0n)),
+      statutFacturation, facture, factures: listeFactures, montantsFiges: false, montantsFigesEnPartie: true,
     };
   });
   return { ...echeancier, periodes, ecartConcordance: ecart ? messageEcartConcordance(ecart, 'lecture') : null };
@@ -200,12 +267,14 @@ export async function contratAUneEcheanceFacturee(tx: Prisma.TransactionClient, 
   return (await tx.echeanceFacturee.count({ where: { contratRecurrentId: contratId, annulee: false } })) > 0;
 }
 
-// Ajout d'une ligne (option C de K-1b Q3, borne corrigée ; choix 20, à confirmer) : refus si elle commence au plus tard le
-// dernier jour du bloc civil de la dernière période qui porte une échéance facturée non annulée.
-export async function refusAjoutLigneFacturee(tx: Prisma.TransactionClient, contrat: { id: string; periodiciteFacturationMois: number }, dateDebut: Date | string): Promise<string | null> {
+// Ajout d'une ligne (K-1b Q3, réponse A de Nelson du 13-12-2026, « Q3: A » ; lot CR-S3, choix C4, lecture restrictive à
+// confirmer) : refus si elle commence avant le premier jour de la dernière période qui porte une échéance facturée non
+// annulée ; une ligne qui commence dans cette période y est facturée par une facture complémentaire. Remplace l'option C
+// (borne au lendemain de la fin du bloc civil de cette période). La base le garde aussi (garder_ligne_contrat_recurrent_facturee).
+export async function refusAjoutLigneFacturee(tx: Prisma.TransactionClient, contrat: { id: string }, dateDebut: Date | string): Promise<string | null> {
   const periodes = await tx.echeanceFacturee.findMany({ where: { contratRecurrentId: contrat.id, annulee: false }, select: { periodeDebut: true }, distinct: ['periodeDebut'] });
-  const borne = dernierJourFactureDuContrat(periodes.map((p) => jour(p.periodeDebut)), contrat.periodiciteFacturationMois);
-  if (borne && jour(dateDebut) <= borne) return `Le contrat est facturé jusqu’au ${jourFr(borne)} : la ligne commence au plus tôt le ${jourFr(lendemain(borne))}.`;
+  const borne = premierJourDernierePeriodeFacturee(periodes.map((p) => jour(p.periodeDebut)));
+  if (borne && jour(dateDebut) < borne) return refusAjoutLigne(borne);
   return null;
 }
 
@@ -265,10 +334,17 @@ const REFUS_PERIODE_INVALIDE = 'Le début de l’échéance doit être une date 
 // Alertes de l'aperçu, sans refus : ce que la création ou l'émission refuserait, plus le rappel des mentions de l'option
 // pour les débits « Oui » (code RAPPEL_MENTION_DEBITS, qui ne bloque rien : K-1b Q5 C). L'alerte d'escompte dit seulement si
 // le texte manque, sans le rendre (l'assistante technique ne lit pas les mentions légales ; choix 2, à confirmer).
-async function alertesApercu(tx: Prisma.TransactionClient, periode: PeriodeEcheancier, aujourdhui: string, ecart: string | null, dejaFacturee: boolean) {
+async function alertesApercu(
+  tx: Prisma.TransactionClient, aCreer: { dateAuPlusTot: string; complementaire: boolean; parDateComplement: boolean }, aujourdhui: string, ecart: string | null, dejaFacturee: boolean,
+) {
   const alertes: { code: string; message: string }[] = [];
   if (dejaFacturee) alertes.push({ code: 'DEJA_FACTUREE', message: REFUS_DEJA_FACTUREE });
-  if (periode.dateFacturationPrevue > aujourdhui) alertes.push({ code: 'DATE_PREVUE_FUTURE', message: `La facture de cette échéance se crée à partir du ${jourFr(periode.dateFacturationPrevue)} (date de facturation prévue).` });
+  if (aCreer.dateAuPlusTot > aujourdhui) {
+    alertes.push({ code: 'DATE_PREVUE_FUTURE', message: aCreer.parDateComplement
+      ? `La facture complémentaire de cette échéance se crée à partir du ${jourFr(aCreer.dateAuPlusTot)} (premier jour facturé de ses lignes).`
+      : `La facture de cette échéance se crée à partir du ${jourFr(aCreer.dateAuPlusTot)} (date de facturation prévue).` });
+  }
+  if (aCreer.complementaire) alertes.push({ code: 'FACTURE_COMPLEMENTAIRE', message: RAPPEL_FACTURE_COMPLEMENTAIRE });
   if (ecart) alertes.push({ code: 'CONCORDANCE', message: ecart });
   const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { escompte: true } });
   if (!mentions) alertes.push({ code: 'MENTIONS_LEGALES_ABSENTES', message: REFUS_MENTIONS_ABSENTES });
@@ -289,16 +365,19 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
       const apercu = await transactionVerifiee(async (tx) => {
         const { contrat, aujourdhui, echeancier, periode } = await lirePeriode(tx, paramId(req), periodeDebut);
         const parametres = await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true } });
-        const prepare = preparerFacture(periode, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
+        // Lignes de la période sans facture vivante (toutes pour une première facture ; une facture complémentaire sinon).
         const factures = await facturesDuContrat(tx, contrat.id, req.user?.role, periode.debut);
-        const nonAnnulee = factures.find((f) => f.statut !== 'ANNULEE') ?? null;
+        const etat = etatDePeriode(periode, factures, aujourdhui);
+        const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
+        const couverte = etat.complementaire ? joursFacturesDe(etat.lignesAFacturer) : { debut: periode.debut, fin: periode.fin };
         const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));
         return {
           aujourdhui,
           contrat: { id: contrat.id, libelle: contrat.libelle, type: contrat.type, client: { id: contrat.client.id, raisonSociale: contrat.client.raisonSociale } },
           periode: { debut: periode.debut, fin: periode.fin, dateFacturationPrevue: periode.dateFacturationPrevue },
-          statutFacturation: statutFacturationPeriode(periode, nonAnnulee, factures.some((f) => f.statut === 'ANNULEE'), aujourdhui),
-          facture: factureLisible(nonAnnulee),
+          complementaire: etat.complementaire, dateAuPlusTot: etat.dateAuPlusTot,
+          statutFacturation: etat.facturation.statut,
+          facture: factureLisible(etat.vivantes[0] ?? null), factures: facturesLisibles(etat.vivantes),
           lignes: prepare.lignes.map(({ echeance, contrat: ligne, prixAnnuelHt, facture, sousLigne, mentionRegularisation }) => ({
             ligneId: echeance.ligneId, designation: facture.designation, designationContrat: ligne.designation, nature: facture.nature,
             debut: echeance.debut, fin: echeance.fin, quantite: ligne.quantite, unite: ligne.unite, prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix,
@@ -306,8 +385,12 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
             totalTtc: facture.totalTtc, regularisation: echeance.regularisation, prixAnnuelHt, sousLigne, mentionRegularisation,
           })),
           totalHt: prepare.totalHt, totalTva: prepare.totalTva, totalTtc: prepare.totalTtc, ventilationTva: prepare.ventilationTva,
-          mentions: { periodeDebut: periode.debut, periodeFin: periode.fin, datePrestation: prepare.datePrestation },
-          alertes: await alertesApercu(tx, periode, aujourdhui, ecart ? messageEcartConcordance(ecart, 'lecture') : null, nonAnnulee !== null),
+          // Rien à facturer (toutes les lignes ont une facture) : lignes vides, totaux à 0,00 €, alerte DEJA_FACTUREE (N6).
+          mentions: { periodeDebut: couverte.debut, periodeFin: couverte.fin, datePrestation: prepare.datePrestation || periode.fin },
+          alertes: await alertesApercu(
+            tx, { dateAuPlusTot: etat.dateAuPlusTot, complementaire: etat.complementaire, parDateComplement: etat.dateAuPlusTot !== periode.dateFacturationPrevue },
+            aujourdhui, ecart ? messageEcartConcordance(ecart, 'lecture') : null, etat.lignesAFacturer.length === 0,
+          ),
         };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       return res.json(decimalToNumber(apercu));
@@ -335,18 +418,22 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
         if (dateEmissionEstFuture(dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
         // 2. et 3. Contrat, client, échéancier, période, sous le verrou du contrat (celui de l'ajout et de la clôture d'une ligne).
         await verrouillerContratRecurrent(tx, paramId(req));
-        const { contrat, echeancier, periode } = await lirePeriode(tx, paramId(req), periodeDebut);
+        const { contrat, aujourdhui, echeancier, periode } = await lirePeriode(tx, paramId(req), periodeDebut);
         // 4. Concordance V-1 : aucune écriture en cas d'écart.
         const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));
         if (ecart) return refuser(409, messageEcartConcordance(ecart, 'creation'));
-        // 5. Pas avant la date de facturation prévue (lecture retenue de NK-04).
-        if (dateEmission < periode.dateFacturationPrevue) return refuser(400, refusAvantDatePrevue(periode.dateFacturationPrevue));
-        // 6. Une seule facture non annulée ni abandonnée par période (la base le garde aussi).
-        if (await tx.facture.count({ where: { contratRecurrentId: contrat.id, type: 'FACTURE', echeanceDebut: enDate(periode.debut), statut: { notIn: ['ANNULEE', STATUT_ABANDONNEE] } } })) {
-          return refuser(409, REFUS_DEJA_FACTUREE);
+        // Lignes de la période sans facture vivante (règle « une ligne et une période, une seule facture », K-1b Q3 A).
+        const etat = etatDePeriode(periode, await facturesDuContrat(tx, contrat.id, req.user?.role, periode.debut), aujourdhui);
+        // 5. Pas avant la date de facturation prévue (lecture retenue de NK-04) ; une facture complémentaire, pas avant le
+        // premier jour facturé de ses lignes (K-1b Q3 A : « datée au plus tôt du 10-04 »).
+        if (dateEmission < etat.dateAuPlusTot) {
+          return refuser(400, etat.dateAuPlusTot !== periode.dateFacturationPrevue ? refusAvantDateComplement(etat.dateAuPlusTot) : refusAvantDatePrevue(periode.dateFacturationPrevue));
         }
+        // 6. Il reste au moins une ligne sans facture (l'index du registre le garde aussi en base).
+        if (!etat.lignesAFacturer.length) return refuser(409, REFUS_DEJA_FACTUREE);
         const parametres = await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true } });
-        const prepare = preparerFacture(periode, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
+        const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
+        const couverte = etat.complementaire ? joursFacturesDe(etat.lignesAFacturer) : { debut: periode.debut, fin: periode.fin };
         // 7. Total HT inchangé depuis l'aperçu, comparé en centimes.
         if (centimesDe(prepare.totalHt) !== centimesDe(totalHtAttendu)) {
           return refuser(409, `L’échéance a changé depuis l’aperçu (total HT ${formatMontantFacture(prepare.totalHt)} au lieu de ${formatMontantFacture(totalHtAttendu)}) : relisez l’aperçu.`);
@@ -358,30 +445,32 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
           if ([...ligne.designation].length > DESIGNATION_MAX) throw new FactureInvalideError(`La désignation de la ligne « ${ligne.designation.slice(0, 60)}… » dépasserait ${DESIGNATION_MAX} caractères avec sa période : raccourcissez la désignation de la ligne du contrat.`);
         }
         if (prepare.totalTtc > PLAFOND_MONTANT) throw new FactureInvalideError('Montant de facture hors des limites acceptées.');
-        // 9. Écriture : facture, lignes, ventilation, une échéance facturée par ligne, journal.
+        // 9. Écriture : facture, lignes, ventilation, une échéance facturée par ligne, journal. Facture complémentaire :
+        // période couverte du premier au dernier jour facturé de ses lignes (C3) ; sa date au plus tôt sur ses échéances (C2).
         const creee = await tx.facture.create({ data: {
           clientId: contrat.client.id, clientRaisonSociale: contrat.client.raisonSociale, origine: 'CONTRAT_RECURRENT', contratRecurrentId: contrat.id,
-          echeanceDebut: enDate(periode.debut), periodeDebut: enDate(periode.debut), periodeFin: enDate(periode.fin), datePrestation: enDate(prepare.datePrestation),
+          echeanceDebut: enDate(periode.debut), periodeDebut: enDate(couverte.debut), periodeFin: enDate(couverte.fin), datePrestation: enDate(prepare.datePrestation),
           dateEmission: enDate(dateEmission), dateEcheance: enDate(dateEcheance), totalHt: prepare.totalHt, totalTva: prepare.totalTva, totalTtc: prepare.totalTtc,
           createdById: req.user!.id, creeParType: req.user!.role, lignes: { create: prepare.lignesFacture }, ventilationTva: { create: prepare.ventilationTva },
         }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
         await tx.echeanceFacturee.createMany({ data: prepare.lignes.map(({ echeance, contrat: ligne, prixAnnuelHt }, ordre) => ({
           contratRecurrentId: contrat.id, contratRecurrentLigneId: echeance.ligneId, factureId: creee.id, factureLigneId: creee.lignes[ordre].id,
-          periodeDebut: enDate(periode.debut), periodeFin: enDate(periode.fin), dateFacturationPrevue: enDate(periode.dateFacturationPrevue),
+          periodeDebut: enDate(periode.debut), periodeFin: enDate(periode.fin), dateFacturationPrevue: enDate(etat.dateAuPlusTot),
           debut: enDate(echeance.debut), fin: enDate(echeance.fin), montantBaseHt: echeance.montantBaseHt, remiseHt: echeance.remiseHt, montantHt: echeance.montantHt,
           regularisation: echeance.regularisation, quantite: ligne.quantite, unite: ligne.unite, prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix,
           prixAnnuelHt, createdById: req.user!.id,
         })) });
         await tx.journalFacture.create({ data: {
           factureId: creee.id, acteurId: req.user!.id, action: 'CREATION_BROUILLON',
-          detail: `Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, échéance du ${jourFr(periode.debut)} au ${jourFr(periode.fin)}`,
+          detail: `Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, échéance du ${jourFr(periode.debut)} au ${jourFr(periode.fin)}${etat.complementaire ? ', facture complémentaire' : ''}`,
         } });
         return tx.facture.findUniqueOrThrow({ where: { id: creee.id }, include: { ...factureInclude, echeancesFacturees: { orderBy: { factureLigne: { ordre: 'asc' } } } } });
       });
       return res.status(201).json(decimalToNumber(facture));
     } catch (error) {
       if (repondreRefus(res, error)) return;
-      // Course entre deux créations : l'un des index uniques (Facture_echeance_contrat_recurrent_unique, EcheanceFacturee_ligne_periode_unique).
+      // Course entre deux créations : l'index unique du registre (EcheanceFacturee_ligne_periode_unique ; l'index d'une facture
+      // par période est retiré par le lot CR-S3).
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: REFUS_DEJA_FACTUREE });
       return res.status(500).json({ error: 'Création de la facture de l’échéance impossible.' });
     }
@@ -408,6 +497,8 @@ export async function controlerDatesBrouillonEcheance(
   apres: DatesBrouillonEcheance,
 ): Promise<{ code: string; message: string }[]> {
   const [echeance] = echeances;
+  // Date de facturation prévue des échéances de la facture : celle de la période, ou la date au plus tôt d'une facture
+  // complémentaire (C2 ; B2 du contrôle du cadrage de CR-S3).
   const prevue = jour(echeance.dateFacturationPrevue);
   if (apres.periodeDebut > apres.periodeFin) return refuser(400, REFUS_PERIODE_INVERSEE);
   const debutEcheancier = jour(echeance.periodeDebut), finEcheancier = jour(echeance.periodeFin);
@@ -417,12 +508,19 @@ export async function controlerDatesBrouillonEcheance(
   if (apres.periodeDebut > premierJourFacture || apres.periodeFin < dernierJourFacture) return refuser(400, refusPeriodeSansLignes(premierJourFacture, dernierJourFacture));
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
   if (dateEmissionEstFuture(apres.dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
-  if (apres.dateEmission < prevue) return refuser(400, refusAvantDatePrevue(prevue));
+  // Facture complémentaire reconnue à sa date : la date prévue d'une facture ordinaire est le premier jour de la période
+  // (terme à échoir) ou son dernier (terme échu, echeancier.ts) ; une date entre les deux est la date au plus tôt d'une
+  // facture complémentaire (premier jour facturé de ses lignes). Seul cas non reconnu : une facture complémentaire à terme à
+  // échoir dont les lignes commencent le dernier jour de la période, refusée à la même date avec le texte ordinaire.
+  const parDateComplement = prevue > debutEcheancier && prevue < finEcheancier;
+  if (apres.dateEmission < prevue) return refuser(400, parDateComplement ? refusAvantDateComplement(prevue) : refusAvantDatePrevue(prevue));
   if (apres.dateEcheance < apres.dateEmission) return refuser(400, REFUS_ECHEANCE_AVANT_EMISSION);
   if (apres.datePrestation < apres.periodeDebut || apres.datePrestation > apres.periodeFin) return refuser(400, refusDateHorsPeriode(apres.periodeDebut, apres.periodeFin));
   const avertissements: { code: string; message: string }[] = [];
-  // Écart permis par QN-1 A (période raccourcie, entre les jours facturés et l'échéancier) : avertissement, sans refus.
-  if (apres.periodeDebut !== debutEcheancier || apres.periodeFin !== finEcheancier) {
+  // Écart permis par QN-1 A (période raccourcie, entre les jours facturés et l'échéancier) : avertissement, sans refus, sauf
+  // quand la période couverte est exactement celle des jours facturés des lignes (lot CR-S3, C3 ; toute facture d'échéance).
+  const surLesJoursFactures = apres.periodeDebut === premierJourFacture && apres.periodeFin === dernierJourFacture;
+  if ((apres.periodeDebut !== debutEcheancier || apres.periodeFin !== finEcheancier) && !surLesJoursFactures) {
     avertissements.push({ code: 'PERIODE_ECART_ECHEANCIER', message: `La période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}) est plus courte que celle de l’échéancier (du ${jourFr(debutEcheancier)} au ${jourFr(finEcheancier)}).` });
   }
   const couvert = dernierJourCouvert(echeances.map((e) => ({ fin: jour(e.fin) })));

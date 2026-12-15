@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { apiFetch } from '../api';
 import {
   CHAMPS_MENTIONS, champsModifies, controleMentions, LIBELLES_MENTIONS, mentionsDeLaFacture, periodeDuAu, periodeEcheancierDeTrace,
-  periodeSEcarte, RAPPEL_PERIODE_PLUS_COURTE, type ChampMention, type EcheanceTracee, type SaisieMentions,
+  joursFacturesDeTrace, periodeSEcarte, RAPPEL_PERIODE_PLUS_COURTE, type ChampMention, type EcheanceTracee, type SaisieMentions,
 } from '../lib/factureEcheance';
 
 // ---------------------------------------------------------------------------
@@ -25,6 +25,8 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
   const cleInitiales = CHAMPS_MENTIONS.map((champ) => initiales[champ]).join('|');
   const [saisie, setSaisie] = useState<SaisieMentions>(initiales);
   const [echeancier, setEcheancier] = useState<{ debut: string; fin: string } | null>(null);
+  // Jours facturés des lignes (traçabilité, lot CR-S3, C3) : pas de rappel quand la période couverte est exactement la leur.
+  const [joursFactures, setJoursFactures] = useState<{ debut: string; fin: string } | null>(null);
   const envoiEnCours = useRef(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -44,8 +46,8 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
       try {
         const res = await apiFetch(`/factures/${encodeURIComponent(facture.id)}/tracabilite`);
         if (!res.ok) return;
-        const data = await res.json().catch(() => null) as { facture?: { echeancesFacturees?: EcheanceTracee[] } } | null;
-        if (actif) setEcheancier(periodeEcheancierDeTrace(data?.facture));
+        const data = await res.json().catch(() => null) as { facture?: { echeancesFacturees?: EcheanceTracee[]; joursFactures?: { debut: string; fin: string } | null } } | null;
+        if (actif) { setEcheancier(periodeEcheancierDeTrace(data?.facture)); setJoursFactures(joursFacturesDeTrace(data?.facture)); }
       } catch {
         // Rappel facultatif.
       }
@@ -87,7 +89,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
         <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer</button>
       </div>
       {echeancier && <p className="text-sm m-0">Période de l’échéancier : {periodeDuAu(echeancier.debut, echeancier.fin)}</p>}
-      {echeancier && periodeSEcarte(saisie, echeancier) && <p className="text-sm text-amber-800 m-0">{RAPPEL_PERIODE_PLUS_COURTE}</p>}
+      {echeancier && periodeSEcarte(saisie, echeancier, joursFactures) && <p className="text-sm text-amber-800 m-0">{RAPPEL_PERIODE_PLUS_COURTE}</p>}
       <form onSubmit={enregistrer} className="space-y-3" noValidate>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {CHAMPS_MENTIONS.map((champ) => (

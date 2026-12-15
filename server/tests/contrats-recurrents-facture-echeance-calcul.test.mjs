@@ -2,16 +2,22 @@
 // 11-12-2026, § 3.2.9, « Fichiers » : « un fichier pur, sans base […] sur le modèle de contrats-recurrents-echeancier-calcul.test.mjs.
 // Il porte : la concordance ; dernierJourFactureDuContrat et fin_bloc_civil ; le jeton ; la désignation ; la date du dernier jour
 // couvert. » ; V-1, point 5 : « Concordance pure : écart de montantHt, de remiseHt, de regularisation, de debut ; ligne absente ;
-// période tronquée puis allongée, où la concordance passe. »). `fin_bloc_civil`, fonction SQL, est comparée à `blocCivil` sur
-// PostgreSQL dans contrats-recurrents-facture-echeance-registre.test.mjs ; ici, `dernierJourFactureDuContrat` l'est à `blocCivil`
-// et à un témoin écrit à part.
+// période tronquée puis allongée, où la concordance passe. »). Depuis le lot CR-S3 (K-1b Q3, réponse A de Nelson du 13-12-2026,
+// « Q3: A »), `dernierJourFactureDuContrat` et `fin_bloc_civil` sont retirées (N4 du contrôle de son cadrage) : la borne de
+// l'ajout d'une ligne est `premierJourDernierePeriodeFacturee` ; s'y ajoutent `dateAuPlusTotComplement` et
+// `facturationDePeriode` (statuts de la règle « une ligne et une période, une seule facture »). `blocCivil`, qui reste (l'échéancier
+// s'en sert), est toujours comparé à un témoin écrit à part.
 //
 // Décisions appliquées :
 //  - V-1 (ordre de Nelson du 05-12-2026 : un écart entre les montants facturés et l'échéancier est montré avant tout avoir) :
 //    chaque échéance facturée non annulée se retrouve dans l'échéancier recalculé, même ligne et période de même début, avec les
 //    mêmes montant net, base, remise, drapeau de régularisation et jours couverts ; la fin de la période et la date prévue ne sont
 //    pas comparées (§ 3.2.4, création, point 4) ; comparaison en centimes entiers (note N7 du contrôle de cohérence) ;
-//  - K-1b Q3, option C, borne corrigée de la v4 : la fin du bloc civil de la dernière période facturée ;
+//  - K-1b Q3, réponse A de Nelson du 13-12-2026 (lot CR-S3 ; choix C2, C4 et C5 de son cadrage, B4 de son contrôle, à
+//    confirmer) : borne de l'ajout au premier jour de la dernière période facturée ; date au plus tôt d'une facture
+//    complémentaire, le plus tardif de la date prévue de la période et du premier jour facturé de ses lignes ; statuts « Complément
+//    à facturer » et « Complément à venir » d'une période en partie facturée, statut de chaque ligne (option C d'avant, borne au
+//    bloc civil, remplacée) ;
 //  - QK-R1 (avis de l'expert-comptable du 06-12-2026) : « La période figure sur chaque ligne » ; date préremplie au dernier jour
 //    couvert par les lignes, le plus tardif (choix 16) ;
 //  - K-1b Q2 : texte par défaut (a') de l'avis de l'expert-comptable sur #821, retenu par Nelson le 13-12-2026 (« Q2: a' » ; lot
@@ -25,8 +31,8 @@ import test, { describe } from 'node:test';
 const calculJs = await import('../dist/src/domaines/contratsRecurrents/facturationCalcul.js');
 const echeancierJs = await import('../dist/src/domaines/contratsRecurrents/echeancier.js');
 const {
-  ecartConcordance, dernierJourFactureDuContrat, dernierJourFactureDeLaLigne, dernierJourCouvert, designationLigneFacture, lireMentionRegularisation,
-  mentionRegularisationImprimee, sousLigneEcheance, prixAnnuelCentimes, MENTION_REGULARISATION_PAR_DEFAUT,
+  ecartConcordance, premierJourDernierePeriodeFacturee, dateAuPlusTotComplement, facturationDePeriode, dernierJourFactureDeLaLigne, dernierJourCouvert,
+  designationLigneFacture, lireMentionRegularisation, mentionRegularisationImprimee, sousLigneEcheance, prixAnnuelCentimes, MENTION_REGULARISATION_PAR_DEFAUT,
 } = calculJs.default ?? calculJs;
 const { calculerEcheancier, blocCivil } = echeancierJs.default ?? echeancierJs;
 
@@ -63,7 +69,7 @@ const veille = (j) => new Date(Date.parse(`${j}T00:00:00Z`) - 86_400_000).toISOS
 // Témoin indépendant : dernier jour du bloc civil de p mois qui contient le jour.
 const finBlocTemoin = (jour, p) => { const [a, m] = jour.split('-').map(Number); return new Date(Date.UTC(a, Math.ceil(m / p) * p, 0)).toISOString().slice(0, 10); };
 
-describe('Lot K-1b-1 : facture d’une échéance — fonctions pures (concordance V-1, borne du bloc civil, date du dernier jour couvert, désignation, repère de la mention) (cadrage v4.1)', () => {
+describe('Lot K-1b-1 : facture d’une échéance — fonctions pures (concordance V-1, borne de l’ajout d’une ligne et facture complémentaire de CR-S3, date du dernier jour couvert, désignation, repère de la mention) (cadrage v4.1)', () => {
   // --------------------------------------------------------------------------------------------------------------------
   // Concordance V-1.
   // --------------------------------------------------------------------------------------------------------------------
@@ -140,25 +146,82 @@ describe('Lot K-1b-1 : facture d’une échéance — fonctions pures (concordan
   // --------------------------------------------------------------------------------------------------------------------
   // Bornes du registre.
   // --------------------------------------------------------------------------------------------------------------------
-  // Borne de l'ajout (§ 3.2.4, borne corrigée) : la fin du bloc civil de la dernière période facturée (la plus tardive, quel que
-  // soit l'ordre), égale à `blocCivil` et au témoin pour chaque périodicité et chaque mois ; null sans échéance facturée. Écarte :
-  // la fin de la période facturée (20-05, tronquée) ; la dernière période de la liste (désordre) ; un bloc glissant.
-  test('dernierJourFactureDuContrat : fin du bloc civil de la dernière période facturée, en désordre comme en ordre ; égale à blocCivil et au témoin', () => {
-    assert.equal(dernierJourFactureDuContrat([], 1), null);
-    assert.equal(dernierJourFactureDuContrat(['2025-04-01'], 3), '2025-06-30', 'trimestre facturé, tronqué ou non');
-    assert.equal(dernierJourFactureDuContrat(['2025-03-01', '2025-01-01'], 1), '2025-03-31', 'désordre');
-    assert.equal(dernierJourFactureDuContrat(['2025-07-01'], 6), '2025-12-31');
-    assert.equal(dernierJourFactureDuContrat(['2025-01-01'], 12), '2025-12-31');
-    assert.equal(dernierJourFactureDuContrat(['2024-02-01'], 1), '2024-02-29', 'février bissextile');
+  // Borne de l'ajout (lot CR-S3, K-1b Q3 A ; choix C4, lecture restrictive, à confirmer ; remplace la fin du bloc civil de
+  // l'option C) : le premier jour de la dernière période facturée (la plus tardive, quel que soit l'ordre) ; null sans échéance
+  // facturée. Écarte : la fin du bloc civil (30-06 pour le trimestre du 01-04 ; ancienne borne) ; la fin de la période facturée ;
+  // la dernière période de la liste (désordre) ; la plus ancienne. `blocCivil`, qui reste (découpage de l'échéancier), est comparé
+  // au témoin pour chaque périodicité et chaque mois de 2024 et de 2025 (ce que prouvait aussi l'ancien test).
+  test('premierJourDernierePeriodeFacturee : premier jour de la dernière période facturée, en désordre comme en ordre ; null sans échéance ; blocCivil égal au témoin', () => {
+    assert.equal(premierJourDernierePeriodeFacturee([]), null);
+    assert.equal(premierJourDernierePeriodeFacturee(['2025-04-01']), '2025-04-01', 'trimestre facturé, tronqué ou non : son premier jour, et non le 30-06');
+    assert.equal(premierJourDernierePeriodeFacturee(['2025-03-01', '2025-01-01']), '2025-03-01', 'désordre');
+    assert.equal(premierJourDernierePeriodeFacturee(['2025-01-01', '2025-03-01', '2025-02-01']), '2025-03-01', 'la plus tardive, et non la dernière ni la première de la liste');
+    assert.equal(premierJourDernierePeriodeFacturee(['2024-12-01', '2025-01-01']), '2025-01-01', 'changement d’année');
     for (const p of [1, 3, 6, 12]) {
       for (const annee of [2024, 2025]) {
         for (let m = 1; m <= 12; m += 1) {
           const jour = `${annee}-${String(m).padStart(2, '0')}-${m === 2 ? '28' : '15'}`;
           assert.equal(blocCivil(jour, p).fin, finBlocTemoin(jour, p), `blocCivil(${jour}, ${p})`);
-          assert.equal(dernierJourFactureDuContrat([jour], p), finBlocTemoin(jour, p), `dernierJourFactureDuContrat([${jour}], ${p})`);
         }
       }
     }
+    assert.equal(finBlocTemoin('2024-02-10', 1), '2024-02-29');
+  });
+
+  // Date au plus tôt d'une facture complémentaire (K-1b Q3 A : « datée au plus tôt du 10-04 » ; choix C2, à confirmer) : le plus
+  // tardif de la date prévue de la période et du premier jour facturé de ses lignes (le plus petit `debut`). Écarte : la date
+  // prévue seule (01-04 au lieu du 10-04) ; le premier jour seul (10-04 au lieu du 30-06 à terme échu) ; le plus tardif des débuts
+  // (20-05 au lieu du 10-04, deux lignes) ; le premier de la liste (désordre).
+  test('dateAuPlusTotComplement : le plus tardif de la date prévue et du premier jour facturé des lignes (le plus petit début)', () => {
+    assert.equal(dateAuPlusTotComplement('2025-04-01', ['2025-04-10']), '2025-04-10', 'à échoir : premier jour facturé de la ligne');
+    assert.equal(dateAuPlusTotComplement('2025-06-30', ['2025-04-10']), '2025-06-30', 'à terme échu : la date prévue, fin de période');
+    assert.equal(dateAuPlusTotComplement('2025-04-01', ['2025-05-20', '2025-04-10']), '2025-04-10', 'deux lignes, en désordre : le plus petit début');
+    assert.equal(dateAuPlusTotComplement('2025-04-01', ['2025-04-10', '2025-05-20']), '2025-04-10', 'deux lignes, en ordre');
+    assert.equal(dateAuPlusTotComplement('2025-04-01', ['2025-04-01']), '2025-04-01', 'ligne du premier jour de la période');
+    assert.equal(dateAuPlusTotComplement('2025-04-01', []), '2025-04-01', 'sans ligne : la date prévue');
+    assert.equal(dateAuPlusTotComplement('2025-06-30', ['2025-06-30']), '2025-06-30');
+  });
+
+  // Statuts d'une période et de ses lignes (lot CR-S3, B4 du contrôle de son cadrage ; choix C5, à confirmer). Écarte : une
+  // période en partie facturée laissée « Facturée » ou « Brouillon » ; « Complément à facturer » avant la date au plus tôt (date
+  // prévue seule) ; une date au plus tôt prise sur le plus tardif des débuts (deux lignes) ; une ligne non figée « Annulée, à
+  // refacturer » sans facture annulée qui la portait ; un brouillon ignoré quand une autre facture est émise ; une période sans
+  // facture vivante qui ne garderait pas ses statuts d'avant.
+  test('facturationDePeriode : statuts de la période et de chaque ligne, lignes non figées, date au plus tôt de la facture complémentaire', () => {
+    const periode = (prevue, lignes) => ({ dateFacturationPrevue: prevue, lignes: lignes.map(([ligneId, debut]) => ({ ligneId, debut })) });
+    const avril = periode('2025-04-01', [['L1', '2025-04-01'], ['L2', '2025-04-01'], ['L3', '2025-04-10']]);
+    const vue = (r) => ({ statut: r.statut, parLigne: Object.fromEntries(r.parLigne), nonFigees: r.nonFigees, dateAuPlusTot: r.dateAuPlusTot });
+    // Sans facture vivante : statuts d'avant (date prévue de la période pour toutes les lignes).
+    assert.deepEqual(vue(facturationDePeriode(avril, [], new Set(), false, '2025-04-01')),
+      { statut: 'A_FACTURER', parLigne: { L1: 'A_FACTURER', L2: 'A_FACTURER', L3: 'A_FACTURER' }, nonFigees: ['L1', 'L2', 'L3'], dateAuPlusTot: null });
+    assert.deepEqual(vue(facturationDePeriode(avril, [], new Set(), false, '2025-03-31')).statut, 'A_VENIR');
+    assert.deepEqual(vue(facturationDePeriode(avril, [], new Set(['L1', 'L2']), true, '2025-04-05')),
+      { statut: 'ANNULEE_A_REFACTURER', parLigne: { L1: 'ANNULEE_A_REFACTURER', L2: 'ANNULEE_A_REFACTURER', L3: 'A_FACTURER' }, nonFigees: ['L1', 'L2', 'L3'], dateAuPlusTot: null },
+    'sans facture vivante, la ligne sans facture annulée garde la date prévue de la période (L3 « À facturer » le 05-04)');
+    // Toutes les lignes figées.
+    const toutes = [{ statut: 'EMISE', lignes: ['L1', 'L2'] }, { statut: 'BROUILLON', lignes: ['L3'] }];
+    assert.deepEqual(vue(facturationDePeriode(avril, toutes, new Set(), false, '2025-04-10')),
+      { statut: 'BROUILLON', parLigne: { L1: 'FACTUREE', L2: 'FACTUREE', L3: 'BROUILLON' }, nonFigees: [], dateAuPlusTot: null });
+    assert.equal(facturationDePeriode(avril, [{ statut: 'REGLEE', lignes: ['L1', 'L2'] }, { statut: 'EMISE', lignes: ['L3'] }], new Set(), false, '2025-04-10').statut, 'FACTUREE');
+    // En partie facturée : L3 sans facture, du 10-04.
+    const origine = [{ statut: 'EMISE', lignes: ['L1', 'L2'] }];
+    assert.deepEqual(vue(facturationDePeriode(avril, origine, new Set(), false, '2025-04-10')),
+      { statut: 'COMPLEMENT_A_FACTURER', parLigne: { L1: 'FACTUREE', L2: 'FACTUREE', L3: 'A_FACTURER' }, nonFigees: ['L3'], dateAuPlusTot: '2025-04-10' });
+    assert.deepEqual(vue(facturationDePeriode(avril, origine, new Set(), false, '2025-04-09')),
+      { statut: 'COMPLEMENT_A_VENIR', parLigne: { L1: 'FACTUREE', L2: 'FACTUREE', L3: 'A_VENIR' }, nonFigees: ['L3'], dateAuPlusTot: '2025-04-10' });
+    assert.equal(facturationDePeriode(avril, [{ statut: 'BROUILLON', lignes: ['L1', 'L2'] }], new Set(), false, '2025-04-10').statut, 'COMPLEMENT_A_FACTURER', 'facture d’origine encore brouillon');
+    // Deux lignes sans facture : date au plus tôt sur le plus petit début ; chaque ligne à sa propre date.
+    const deux = periode('2025-04-01', [['L1', '2025-04-01'], ['L4', '2025-05-20'], ['L3', '2025-04-10']]);
+    assert.deepEqual(vue(facturationDePeriode(deux, [{ statut: 'EMISE', lignes: ['L1'] }], new Set(), false, '2025-05-01')),
+      { statut: 'COMPLEMENT_A_FACTURER', parLigne: { L1: 'FACTUREE', L4: 'A_VENIR', L3: 'A_FACTURER' }, nonFigees: ['L4', 'L3'], dateAuPlusTot: '2025-04-10' });
+    // Facture complémentaire annulée par son avoir total : L3 « Annulée, à refacturer », période « Complément à facturer ».
+    assert.deepEqual(vue(facturationDePeriode(avril, origine, new Set(['L3']), true, '2025-04-10')),
+      { statut: 'COMPLEMENT_A_FACTURER', parLigne: { L1: 'FACTUREE', L2: 'FACTUREE', L3: 'ANNULEE_A_REFACTURER' }, nonFigees: ['L3'], dateAuPlusTot: '2025-04-10' });
+    // À terme échu : la date prévue (fin de période) reste la borne.
+    const echu = periode('2025-06-30', [['L1', '2025-04-01'], ['L3', '2025-04-10']]);
+    assert.deepEqual(vue(facturationDePeriode(echu, [{ statut: 'EMISE', lignes: ['L1'] }], new Set(), false, '2025-05-01')),
+      { statut: 'COMPLEMENT_A_VENIR', parLigne: { L1: 'FACTUREE', L3: 'A_VENIR' }, nonFigees: ['L3'], dateAuPlusTot: '2025-06-30' });
+    assert.equal(facturationDePeriode(echu, [{ statut: 'EMISE', lignes: ['L1'] }], new Set(), false, '2025-06-30').statut, 'COMPLEMENT_A_FACTURER');
   });
 
   // Borne de la clôture (v3, § 3.2.4) : la fin la plus tardive des échéances facturées de la ligne ; null sans échéance.

@@ -80,9 +80,12 @@ const INSTANT_31_DECEMBRE_2027 = Date.UTC(2027, 11, 30, 23, 30); // UTC 30-12-20
 // niveau de l'échéancier ; `statutFacturation`, `facture` et `montantsFiges` par période ; `statutFacturation` par ligne.
 // Leur contenu est éprouvé par contrats-recurrents-facture-echeance*.test.mjs ; ici, les clés exactes seulement.
 const CLES_ECHEANCIER = ['aujourdhui', 'calculeJusquAu', 'ecartConcordance', 'finEngagement', 'finFacturation', 'periodes', 'sansFinConnue'];
-const CLES_PERIODE = ['dateFacturationPrevue', 'debut', 'facture', 'fin', 'lignes', 'montantsFiges', 'statutFacturation', 'totalHt'];
+// Lot CR-S3 (K-1b Q3, réponse A de Nelson du 13-12-2026 ; B1 et B4 du contrôle de son cadrage) : `factures` (factures vivantes
+// de la période) et `montantsFigesEnPartie` par période, `montantFige` par ligne ; leur contenu est éprouvé par
+// contrats-recurrents-facture-complementaire.test.mjs.
+const CLES_PERIODE = ['dateFacturationPrevue', 'debut', 'facture', 'factures', 'fin', 'lignes', 'montantsFiges', 'montantsFigesEnPartie', 'statutFacturation', 'totalHt'];
 // Correctif du 05-12-2026 : `rattrapage` renommé `regularisation`, sans alias ; base et remise de chaque ligne (en vue de K-1b).
-const CLES_LIGNE_ECHEANCE = ['debut', 'designation', 'fin', 'ligneId', 'montantBaseHt', 'montantHt', 'ordre', 'regularisation', 'remiseHt', 'statutFacturation', 'tauxTva'];
+const CLES_LIGNE_ECHEANCE = ['debut', 'designation', 'fin', 'ligneId', 'montantBaseHt', 'montantFige', 'montantHt', 'ordre', 'regularisation', 'remiseHt', 'statutFacturation', 'tauxTva'];
 const trie = (liste) => [...liste].sort();
 
 if (!TEST_DATABASE_URL) {

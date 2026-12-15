@@ -165,12 +165,16 @@ if (!process.env.TEST_DATABASE_URL) {
     // Bornes, sur le brouillon de trois lignes : refus 400 au message exact, sans écriture, d'une période qui sort de l'échéancier
     // (veille du début, lendemain de la fin) ou qui ne contient pas les jours facturés de chaque ligne (lendemain du premier jour
     // facturé, veille du dernier, et les jours de la ligne A seule ou de la ligne B seule) ; admise, la période réduite exactement aux jours
-    // facturés, avec l'avertissement « est plus courte » au texte exact et au journal ; puis la période de l'échéancier, sans
-    // avertissement de période. Écarte : une borne absente ; une borne stricte décalée d'un jour (« >= » pour « > ») ; les jours
-    // facturés d'une seule ligne (A seule, du 15-04 au 10-06 : le 06-04 serait admis ; B seule, du 05-04 au 20-05 : la fin au 20-05
-    // serait admise ; la première échéance lue, quelle qu'elle soit, sur cinq brouillons) ; un avertissement de période donné pour
-    // la période de l'échéancier ; l'ancien texte « s'écarte de celle de l'échéancier ».
-    test('QN-1 A : période hors de l’échéancier ou sans les jours facturés de chaque ligne refusée 400, sans écriture ; réduite aux jours facturés, admise avec l’avertissement « plus courte »', async () => {
+    // facturés ; puis la période de l'échéancier, sans avertissement de période. Depuis le lot CR-S3 (C3, B3 du contrôle de son
+    // cadrage, changement déclaré pour toute facture d'échéance), la période réduite exactement aux jours facturés des lignes
+    // (du 05-04 au 10-06) n'a plus d'avertissement ; une période entre les deux (du 03-04 au 10-06, puis du 05-04 au 20-06) garde
+    // l'avertissement « est plus courte » au texte exact et au journal. Écarte : une borne absente ; une borne stricte décalée d'un
+    // jour (« >= » pour « > ») ; les jours facturés d'une seule ligne (A seule, du 15-04 au 10-06 : le 06-04 serait admis ; B seule,
+    // du 05-04 au 20-05 : la fin au 20-05 serait admise ; la première échéance lue, quelle qu'elle soit, sur cinq brouillons) ; un
+    // avertissement de période donné pour la période de l'échéancier ou pour celle des jours facturés ; un avertissement retiré
+    // pour toute période qui touche un des jours facturés (un seul côté comparé) ; l'ancien texte « s'écarte de celle de
+    // l'échéancier ».
+    test('QN-1 A : période hors de l’échéancier ou sans les jours facturés de chaque ligne refusée 400, sans écriture ; réduite exactement aux jours facturés, admise sans avertissement (CR-S3) ; entre les deux, admise avec l’avertissement « plus courte »', async () => {
       const { facture } = await brouillonTroisLignes();
       const avant = await b.facture(facture.id);
       assert.deepEqual([avant.periodeDebut, avant.periodeFin, avant.datePrestation], ['2025-04-01', '2025-06-30', '2025-06-10'], 'brouillon prérempli');
@@ -186,13 +190,21 @@ if (!process.env.TEST_DATABASE_URL) {
         [{ periodeDebut: '05-04-2025', periodeFin: '20-05-2025' }, sansLignes, 'jours de la ligne B seule'],
       ]) await b.refuse(() => b.modifierBrouillon(facture.id, corps), 400, message, quoi);
       const res = await b.ok(b.modifierBrouillon(facture.id, { periodeDebut: '05-04-2025', periodeFin: '10-06-2025' }));
-      const ecart = { code: 'PERIODE_ECART_ECHEANCIER', message: 'La période couverte (du 05-04-2025 au 10-06-2025) est plus courte que celle de l’échéancier (du 01-04-2025 au 30-06-2025).' };
-      assert.deepEqual(res.avertissements, [ecart], 'écart permis : un seul avertissement, au texte exact (la date de la prestation reste le dernier jour couvert)');
+      assert.deepEqual(res.avertissements, [], 'période des jours facturés exactement : aucun avertissement (CR-S3, C3 ; la date de la prestation reste le dernier jour couvert)');
       const apres = await b.facture(facture.id);
       assert.deepEqual([apres.periodeDebut, apres.periodeFin, apres.datePrestation, apres.totalHt], ['2025-04-05', '2025-06-10', '2025-06-10', avant.totalHt], 'période réduite enregistrée, montant inchangé');
+      const journalExact = (await b.journalEnBase(facture.id)).filter((j) => j.action === 'MODIFICATION_BROUILLON_ECHEANCE');
+      assert.equal(journalExact.length, 1);
+      assert.doesNotMatch(journalExact[0].detail, /plus courte/, `aucun avertissement au journal : ${journalExact[0].detail}`);
+      const ecartDe = (debutFr, finFr) => ({ code: 'PERIODE_ECART_ECHEANCIER', message: `La période couverte (du ${debutFr} au ${finFr}) est plus courte que celle de l’échéancier (du 01-04-2025 au 30-06-2025).` });
+      const ecart = ecartDe('03-04-2025', '10-06-2025');
+      const entre = await b.ok(b.modifierBrouillon(facture.id, { periodeDebut: '03-04-2025' }));
+      assert.deepEqual(entre.avertissements, [ecart], 'début entre l’échéancier et les jours facturés : un seul avertissement, au texte exact');
       const journal = (await b.journalEnBase(facture.id)).filter((j) => j.action === 'MODIFICATION_BROUILLON_ECHEANCE');
-      assert.equal(journal.length, 1);
-      assert.ok(journal[0].detail.includes(ecart.message), `avertissement au journal : ${journal[0].detail}`);
+      assert.equal(journal.length, 2);
+      assert.ok(journal[1].detail.includes(ecart.message), `avertissement au journal : ${journal[1].detail}`);
+      const finEntre = await b.ok(b.modifierBrouillon(facture.id, { periodeDebut: '05-04-2025', periodeFin: '20-06-2025', datePrestation: '10-06-2025' }));
+      assert.deepEqual(finEntre.avertissements, [ecartDe('05-04-2025', '20-06-2025')], 'fin entre les jours facturés et l’échéancier : l’avertissement reste (début sur le premier jour facturé)');
       const retour = await b.ok(b.modifierBrouillon(facture.id, { periodeDebut: '01-04-2025', periodeFin: '30-06-2025' }));
       assert.ok(!(retour.avertissements ?? []).some((a) => a.code === 'PERIODE_ECART_ECHEANCIER'), `période de l’échéancier : aucun avertissement de période (${JSON.stringify(retour.avertissements)})`);
       // Bornes des jours facturés rejouées sur quatre autres brouillons (ordre de lecture des échéances variable, voir plus haut).

@@ -93,7 +93,7 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
   return (
     <section id="preparation-facture-echeance" role="region" aria-label="Préparation de la facture de l’échéance" className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-base font-semibold m-0">Facture de l’échéance {periodeDuAu(periode.debut, periode.fin)}</h3>
+        <h3 className="text-base font-semibold m-0">{apercu?.complementaire ? 'Facture complémentaire de l’échéance' : 'Facture de l’échéance'} {periodeDuAu(periode.debut, periode.fin)}</h3>
         <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer</button>
       </div>
       {chargement && <p role="status" className="text-sm m-0">Chargement de l’aperçu…</p>}

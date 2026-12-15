@@ -204,15 +204,17 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Choix C12 (le plus restrictif) : un compte qui gère les factures sans gérer les contrats récurrents ne reçoit ni
-    // `contratRecurrent` ni `echeancesFacturees`. Aucun type de compte n'est dans ce cas aujourd'hui (les deux capacités couvrent
-    // les mêmes comptes) : le test remplace `gereLesContratsRecurrents`, le temps du test, par une capacité qui refuse
-    // l'administrateur. La garde du registre, qui lit la même capacité, le refuse alors (preuve que le remplacement porte) ; la
-    // traçabilité lui répond 200, sans les deux clés, le reste du corps identique ; les autres comptes gardent les clés. Écarte
-    // une condition retirée (clés rendues à tout compte qui passe la garde des factures) et une clé posée hors de la condition.
-    test('compte qui gère les factures sans gérer les contrats récurrents (simulé) : traçabilité sans `contratRecurrent` ni `echeancesFacturees`, reste du corps identique ; les autres comptes gardent les clés ; rien d’écrit', async (t) => {
+    // `contratRecurrent` ni `echeancesFacturees`, ni, depuis le lot CR-S3 (C3, B3 du contrôle de son cadrage : « mêmes comptes »),
+    // `joursFactures`. Aucun type de compte n'est dans ce cas aujourd'hui (les deux capacités couvrent les mêmes comptes) : le
+    // test remplace `gereLesContratsRecurrents`, le temps du test, par une capacité qui refuse l'administrateur. La garde du
+    // registre, qui lit la même capacité, le refuse alors (preuve que le remplacement porte) ; la traçabilité lui répond 200,
+    // sans les trois clés, le reste du corps identique ; les autres comptes gardent les clés. Écarte une condition retirée (clés
+    // rendues à tout compte qui passe la garde des factures) et une clé posée hors de la condition (`joursFactures` compris).
+    test('compte qui gère les factures sans gérer les contrats récurrents (simulé) : traçabilité sans `contratRecurrent`, `echeancesFacturees` ni `joursFactures`, reste du corps identique ; les autres comptes gardent les clés ; rien d’écrit', async (t) => {
       const { contrat, facture } = await brouillonAvril();
       const avant = await lue(facture.id, 'AD');
       assert.deepEqual(avant.facture.contratRecurrent, { id: contrat.id, libelle: contrat.libelle }, 'avant le remplacement : clés rendues');
+      assert.deepEqual(avant.facture.joursFactures, { debut: '2025-04-01', fin: '2025-04-30' }, 'avant le remplacement : jours facturés rendus');
       const capacite = roles.gereLesContratsRecurrents;
       t.mock.method(roles, 'gereLesContratsRecurrents', (role) => role !== 'ADMIN' && capacite(role));
       await b.refuse(() => b.appeler('get', `/contrats-recurrents/${contrat.id}`, undefined, b.par('AD')), 403, REFUS.garde, 'registre refusé à l’administrateur (simulé)');
@@ -220,12 +222,14 @@ if (!process.env.TEST_DATABASE_URL) {
         const sans = await lue(facture.id, code);
         assert.equal(Object.hasOwn(sans.facture, 'contratRecurrent'), false, `${code} : contratRecurrent absent`);
         assert.equal(Object.hasOwn(sans.facture, 'echeancesFacturees'), false, `${code} : echeancesFacturees absent`);
-        const { contratRecurrent: _c, echeancesFacturees: _e, ...reste } = avant.facture;
+        assert.equal(Object.hasOwn(sans.facture, 'joursFactures'), false, `${code} : joursFactures absent`);
+        const { contratRecurrent: _c, echeancesFacturees: _e, joursFactures: _j, ...reste } = avant.facture;
         assert.deepEqual(sans, { ...avant, facture: reste }, `${code} : reste du corps identique`);
       }
       for (const code of ['SA', 'DIR']) {
         const avec = await lue(facture.id, code);
-        assert.deepEqual([avec.facture.contratRecurrent, avec.facture.echeancesFacturees], [{ id: contrat.id, libelle: contrat.libelle }, periodeEcheancier('2025-04-01', '2025-04-30')], `${code} : clés gardées`);
+        assert.deepEqual([avec.facture.contratRecurrent, avec.facture.echeancesFacturees, avec.facture.joursFactures],
+          [{ id: contrat.id, libelle: contrat.libelle }, periodeEcheancier('2025-04-01', '2025-04-30'), { debut: '2025-04-01', fin: '2025-04-30' }], `${code} : clés gardées`);
       }
     });
 

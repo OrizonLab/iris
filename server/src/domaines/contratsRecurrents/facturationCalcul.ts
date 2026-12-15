@@ -1,7 +1,7 @@
 import { entierDecimal, centimesProrataLigne } from '../../commun/montants';
 import { ajouterJoursCivils } from '../../commun/dates';
 import { formatMontantFacture } from '../factures/metier';
-import { blocCivil, type LigneEcheance, type PeriodeEcheancier } from './echeancier';
+import type { LigneEcheance, PeriodeEcheancier } from './echeancier';
 import { texteDecimal } from './remise';
 
 // Facture d'une échéance d'un contrat récurrent (lot (k), sous-lot K-1b-1) : fonctions pures, sans base, que
@@ -10,8 +10,9 @@ import { texteDecimal } from './remise';
 // les messages et sur la facture.
 
 // Statut de facturation d'une échéance de l'échéancier (choix d'affichage 9, à confirmer) : « À venir », « À facturer »,
-// « Brouillon », « Facturée », « Annulée, à refacturer » (après l'avoir total de sa facture).
-export type StatutFacturation = 'A_VENIR' | 'A_FACTURER' | 'BROUILLON' | 'FACTUREE' | 'ANNULEE_A_REFACTURER';
+// « Brouillon », « Facturée », « Annulée, à refacturer » (après l'avoir total de sa facture) ; depuis le lot CR-S3 (K-1b
+// Q3 A), « Complément à facturer » et « Complément à venir » pour une période en partie facturée (choix C5, à confirmer).
+export type StatutFacturation = 'A_VENIR' | 'A_FACTURER' | 'BROUILLON' | 'FACTUREE' | 'ANNULEE_A_REFACTURER' | 'COMPLEMENT_A_FACTURER' | 'COMPLEMENT_A_VENIR';
 
 export const centimesDe = (valeur: unknown): bigint => entierDecimal(texteDecimal(valeur, 2), 2);
 export const eurosDe = (centimes: bigint): number => Number(centimes) / 100;
@@ -63,12 +64,19 @@ export function messageEcartConcordance(ecart: EcartConcordance, moment: 'creati
   return `Les montants déjà facturés de ce contrat ne concordent plus avec son échéancier (ligne « ${ecart.designation} », période commençant le ${jourFr(ecart.periodeDebut)}) : ${suite}. Signalez-le à l’administration.`;
 }
 
-// Borne de l'ajout d'une ligne (option C de K-1b Q3, borne corrigée, lecture retenue à confirmer) : dernier jour du bloc
-// civil (mois, trimestre, semestre ou année, selon la périodicité) de la dernière période qui porte une échéance
-// facturée non annulée ; null sans échéance facturée. Une ligne nouvelle commence au plus tôt le lendemain.
-export function dernierJourFactureDuContrat(periodesFacturees: string[], periodiciteFacturationMois: number): string | null {
-  const derniere = maxJour(periodesFacturees);
-  return derniere === null ? null : blocCivil(derniere, periodiciteFacturationMois).fin;
+// Borne de l'ajout d'une ligne (K-1b Q3, réponse A de Nelson du 13-12-2026, « Q3: A » ; lot CR-S3, choix C4, lecture
+// restrictive à confirmer) : le premier jour de la dernière période qui porte une échéance facturée non annulée ; null
+// sans échéance facturée. Une ligne nouvelle commence au plus tôt ce jour-là ; sa part de cette période se facture par une
+// facture complémentaire. Remplace l'option C (lendemain de la fin du bloc civil de cette période).
+export function premierJourDernierePeriodeFacturee(periodesFacturees: string[]): string | null {
+  return maxJour(periodesFacturees);
+}
+
+// Date au plus tôt d'une facture complémentaire (K-1b Q3 A : « datée au plus tôt du 10-04 » ; choix C2, à confirmer) : le
+// plus tardif de la date de facturation prévue de la période et du premier jour facturé de ses lignes.
+export function dateAuPlusTotComplement(dateFacturationPrevue: string, debutsDesLignes: string[]): string {
+  const premier = debutsDesLignes.reduce<string | null>((min, j) => (min === null || j < min ? j : min), null);
+  return premier !== null && premier > dateFacturationPrevue ? premier : dateFacturationPrevue;
 }
 
 // Borne de la clôture d'une ligne : la fin de sa dernière échéance facturée non annulée ; null sans échéance facturée.
@@ -142,13 +150,49 @@ export function mentionRegularisationImprimee(texte: string, prixAnnuelHt: unkno
   return texte.replace(REPERE_PRIX_ANNUEL, () => formatMontantFacture(prixAnnuelHt));
 }
 
-// Statut d'une période de l'échéancier : celui de sa facture non annulée, s'il y en a une ; sinon « Annulée, à
-// refacturer » si une facture de la période a été annulée par son avoir total ; sinon « À facturer » dès sa date de
-// facturation prévue, « À venir » avant.
+// Statut d'une période de l'échéancier sans facture vivante, ou dont toutes les lignes sont figées : celui de ses factures
+// vivantes (« Brouillon » si l'une est un brouillon, sinon « Facturée »), s'il y en a ; sinon « Annulée, à refacturer » si
+// une facture de la période a été annulée par son avoir total ; sinon « À facturer » dès sa date de facturation prévue,
+// « À venir » avant.
 export function statutFacturationPeriode(
   periode: { dateFacturationPrevue: string }, factureNonAnnulee: { statut: string } | null, annuleeExiste: boolean, aujourdhui: string,
 ): StatutFacturation {
   if (factureNonAnnulee) return factureNonAnnulee.statut === 'BROUILLON' ? 'BROUILLON' : 'FACTUREE';
   if (annuleeExiste) return 'ANNULEE_A_REFACTURER';
   return periode.dateFacturationPrevue <= aujourdhui ? 'A_FACTURER' : 'A_VENIR';
+}
+
+// Facturation d'une période selon la règle « une ligne et une période, une seule facture » (K-1b Q3 A, lot CR-S3 ; B4 du
+// contrôle du cadrage). Factures vivantes : non annulées ni abandonnées, avec les lignes du contrat qu'elles portent ;
+// lignes annulées : celles qu'une facture annulée de la période portait. Rend le statut de la période, celui de chaque
+// ligne de l'échéancier calculé, les lignes encore sans facture et, pour une période en partie facturée, la date au plus
+// tôt de sa facture complémentaire.
+// - Ligne figée (portée par une facture vivante) : « Brouillon » ou « Facturée » selon cette facture.
+// - Ligne non figée : « Annulée, à refacturer » si une facture annulée la portait ; sinon « À facturer » ou « À venir »
+//   selon sa date au plus tôt (date prévue de la période sans facture vivante, sinon le plus tardif de cette date et de son
+//   premier jour facturé).
+// - Période sans facture vivante : statutFacturationPeriode ; toutes lignes figées : « Brouillon » si une facture vivante
+//   est un brouillon, sinon « Facturée » ; en partie facturée : « Complément à facturer » dès la date au plus tôt de sa
+//   facture complémentaire, « Complément à venir » avant.
+export type FactureVivantePeriode = { statut: string; lignes: readonly string[] };
+export function facturationDePeriode(
+  periode: { dateFacturationPrevue: string; lignes: readonly { ligneId: string; debut: string }[] },
+  vivantes: readonly FactureVivantePeriode[], lignesAnnulees: ReadonlySet<string>, annuleeExiste: boolean, aujourdhui: string,
+): { statut: StatutFacturation; parLigne: Map<string, StatutFacturation>; nonFigees: string[]; dateAuPlusTot: string | null } {
+  const statutDeFacture = (statut: string): StatutFacturation => (statut === 'BROUILLON' ? 'BROUILLON' : 'FACTUREE');
+  const figees = new Map<string, StatutFacturation>();
+  for (const facture of vivantes) for (const ligne of facture.lignes) figees.set(ligne, statutDeFacture(facture.statut));
+  const prevue = periode.dateFacturationPrevue;
+  const parLigne = new Map<string, StatutFacturation>(figees);
+  const nonFigees = periode.lignes.filter((l) => !figees.has(l.ligneId));
+  for (const ligne of nonFigees) {
+    const auPlusTot = vivantes.length ? dateAuPlusTotComplement(prevue, [ligne.debut]) : prevue;
+    parLigne.set(ligne.ligneId, lignesAnnulees.has(ligne.ligneId) ? 'ANNULEE_A_REFACTURER' : auPlusTot <= aujourdhui ? 'A_FACTURER' : 'A_VENIR');
+  }
+  if (!vivantes.length) return { statut: statutFacturationPeriode(periode, null, annuleeExiste, aujourdhui), parLigne, nonFigees: nonFigees.map((l) => l.ligneId), dateAuPlusTot: null };
+  if (!nonFigees.length) {
+    return { statut: vivantes.some((f) => f.statut === 'BROUILLON') ? 'BROUILLON' : 'FACTUREE', parLigne, nonFigees: [], dateAuPlusTot: null };
+  }
+  const dateAuPlusTot = dateAuPlusTotComplement(prevue, nonFigees.map((l) => l.debut));
+  return { statut: dateAuPlusTot <= aujourdhui ? 'COMPLEMENT_A_FACTURER' : 'COMPLEMENT_A_VENIR', parLigne, nonFigees: nonFigees.map((l) => l.ligneId), dateAuPlusTot };
 }

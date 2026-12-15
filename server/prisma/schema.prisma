@@ -826,8 +826,10 @@ model Facture {
   motifHorsAffaire     String?
   // Facture d'une échéance d'un contrat récurrent (lot (k), K-1b-1 ; migration 20261211120000) : origine
   // CONTRAT_RECURRENT, contrat et premier jour de la période facturée (echeanceDebut), posés à la création et figés
-  // (déclencheur facture_echeance_figee) ; une période, une seule facture non annulée (index unique partiel). Un avoir
-  // recopie le contrat, sans échéance. Lignes et montants : EcheanceFacturee.
+  // (déclencheur facture_echeance_figee). Depuis le lot CR-S3 (K-1b Q3 A, migration 20261215210000) : une ligne et une
+  // période, une seule facture (index du registre EcheanceFacturee_ligne_periode_unique) ; une période peut porter une
+  // facture complémentaire pour les lignes que sa première facture ne porte pas. Un avoir recopie le contrat, sans
+  // échéance. Lignes et montants : EcheanceFacturee.
   contratRecurrentId   String?
   contratRecurrent     ContratRecurrent? @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
   echeanceDebut        DateTime? @db.Date
@@ -1484,7 +1486,9 @@ model EcheanceFacturee {
   facture                 Facture               @relation(fields: [factureId], references: [id], onDelete: Restrict)
   factureLigneId          String                @unique
   factureLigne            FactureLigne          @relation(fields: [factureLigneId], references: [id], onDelete: Restrict)
-  // Période de l'échéancier et sa date de facturation prévue, à la création.
+  // Période de l'échéancier, à la création, et date de facturation prévue de cette échéance facturée : celle de la période
+  // pour une facture ordinaire ; pour une facture complémentaire (lot CR-S3, K-1b Q3 A), sa date au plus tôt, le plus
+  // tardif de la date prévue de la période et du premier jour facturé de ses lignes.
   periodeDebut            DateTime              @db.Date
   periodeFin              DateTime              @db.Date
   dateFacturationPrevue   DateTime              @db.Date
