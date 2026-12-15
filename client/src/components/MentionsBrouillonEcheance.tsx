@@ -4,6 +4,7 @@ import {
   CHAMPS_MENTIONS, champsModifies, controleMentions, LIBELLES_MENTIONS, mentionsDeLaFacture, periodeDuAu, periodeEcheancierDeTrace,
   joursFacturesDeTrace, periodeSEcarte, RAPPEL_PERIODE_PLUS_COURTE, type ChampMention, type EcheanceTracee, type SaisieMentions,
 } from '../lib/factureEcheance';
+import { avertissementEcheancePaiement, lireReglagesPaiement } from '../lib/echeancePaiement';
 
 // ---------------------------------------------------------------------------
 // Mentions du brouillon d'une facture d'échéance d'un contrat récurrent (lot (k), K-1b-3), sous la liste de Factures :
@@ -13,7 +14,9 @@ import {
 // l'échéancier quand elle est connue (QN-1 A, lot CR-S1), prestation hors période) ; le serveur reste juge du reste, dont la
 // borne des jours facturés de chaque ligne (QN-1 A). La période de l'échéancier, lue dans la traçabilité de la facture,
 // sert de rappel ; tant que la période saisie en est plus courte (seul écart admis), un rappel permanent le dit (choix C10,
-// réponse d'écran à RC-1). Les avertissements du serveur sont affichés tels quels après l'enregistrement.
+// réponse d'écran à RC-1). Les avertissements du serveur sont affichés tels quels après l'enregistrement. Depuis le lot
+// « paramètres de facturation » (QN-4), un avertissement non bloquant quand l'échéance de paiement saisie dépasse le seuil
+// réglé par la société (sans réglage lisible, rien ne s'affiche) ; l'échéance n'y est jamais recalculée.
 // ---------------------------------------------------------------------------
 export type BrouillonEcheance = { id: string } & Partial<Record<ChampMention, string | null>>;
 
@@ -27,6 +30,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
   const [echeancier, setEcheancier] = useState<{ debut: string; fin: string } | null>(null);
   // Jours facturés des lignes (traçabilité, lot CR-S3, C3) : pas de rappel quand la période couverte est exactement la leur.
   const [joursFactures, setJoursFactures] = useState<{ debut: string; fin: string } | null>(null);
+  const [seuilEcheance, setSeuilEcheance] = useState<number | null>(null);
   const envoiEnCours = useRef(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -54,6 +58,23 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
     })();
     return () => { actif = false; };
   }, [facture.id]);
+
+  // Seuil d'avertissement de l'échéance de paiement : avertissement facultatif, rien en cas d'échec.
+  useEffect(() => {
+    let actif = true;
+    (async () => {
+      try {
+        const res = await apiFetch('/factures/reglages-paiement');
+        if (!res.ok) return;
+        const lus = lireReglagesPaiement(await res.json().catch(() => null));
+        if (actif && lus) setSeuilEcheance(lus.seuilEcheancePaiementJours);
+      } catch {
+        // Avertissement facultatif.
+      }
+    })();
+    return () => { actif = false; };
+  }, []);
+  const avertissementEcheance = avertissementEcheancePaiement(saisie.dateEmission, saisie.dateEcheance, seuilEcheance);
 
   const modifications = champsModifies(initiales, saisie);
   const rienAEnvoyer = Object.keys(modifications).length === 0;
@@ -90,6 +111,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
       </div>
       {echeancier && <p className="text-sm m-0">Période de l’échéancier : {periodeDuAu(echeancier.debut, echeancier.fin)}</p>}
       {echeancier && periodeSEcarte(saisie, echeancier, joursFactures) && <p className="text-sm text-amber-800 m-0">{RAPPEL_PERIODE_PLUS_COURTE}</p>}
+      {avertissementEcheance && <p role="status" aria-label="Avertissement sur l’échéance de paiement" className="text-sm text-amber-800 m-0">{avertissementEcheance}</p>}
       <form onSubmit={enregistrer} className="space-y-3" noValidate>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {CHAMPS_MENTIONS.map((champ) => (

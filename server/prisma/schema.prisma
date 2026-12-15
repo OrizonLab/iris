@@ -473,6 +473,17 @@ model Parametres {
   // journalisé (PARAMETRES, gardé dix ans, NC-2) ; copié à l'émission (Facture.mentionRegularisation) : sans effet sur une
   // facture émise.
   mentionRegularisation    String   @default("Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l’année.")
+  // Échéance de paiement des factures (lot « paramètres de facturation » ; réponses de Nelson du 13-12-2026, RC-17 et QN-4).
+  // Délai de paiement par défaut, en jours civils après la date de la facture : l'écran préremplit l'échéance de paiement
+  // d'une nouvelle facture (facture ordinaire, au temps passé, d'échéance d'un contrat récurrent) à la date de la facture
+  // plus ce délai ; 30 jours à l'installation (valeur décidée par Nelson : « 30jours par defaut mais reste parametrable »),
+  // toujours renseigné, de 0 (paiement le jour de la facture, comptant) à 365 (borne technique ; CHECK en base, choix par défaut, à confirmer).
+  // Seuil d'avertissement : au-delà de ce nombre de jours entre la date de la facture et l'échéance de paiement, l'écran
+  // avertit sans rien refuser ; vide à l'installation (aucun avertissement, aucune valeur inventée), de 0 à 365 (CHECK).
+  // Réglés par un administrateur (PUT /api/parametres), journalisés ; lus aussi par l'assistante technique
+  // (GET /api/factures/reglages-paiement). Le serveur n'en déduit rien : il exige toujours les deux dates d'une facture.
+  delaiPaiementJours         Int      @default(30)
+  seuilEcheancePaiementJours Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

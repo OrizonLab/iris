@@ -204,6 +204,7 @@ AC | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux ad
 AC | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/fournisseurs | — | défaut | 200
 AC | GET /api/heures | — | défaut | 200
 AC | GET /api/intervenants | — | défaut | 200
@@ -1052,6 +1053,7 @@ AD | GET /api/factures/a-regler | — | défaut | 200
 AD | GET /api/factures/chronologie | — | défaut | 200
 AD | GET /api/factures/deja-facturee | — | défaut | 400
 AD | GET /api/factures/export-comptable.csv | — | défaut | 200
+AD | GET /api/factures/reglages-paiement | — | défaut | 200
 AD | GET /api/fournisseurs | — | défaut | 200
 AD | GET /api/heures | — | défaut | 200
 AD | GET /api/intervenants | — | défaut | 200
@@ -1900,6 +1902,7 @@ AD-COM | GET /api/factures/a-regler | — | défaut | 200
 AD-COM | GET /api/factures/chronologie | — | défaut | 200
 AD-COM | GET /api/factures/deja-facturee | — | défaut | 400
 AD-COM | GET /api/factures/export-comptable.csv | — | défaut | 200
+AD-COM | GET /api/factures/reglages-paiement | — | défaut | 200
 AD-COM | GET /api/fournisseurs | — | défaut | 200
 AD-COM | GET /api/heures | — | défaut | 200
 AD-COM | GET /api/intervenants | — | défaut | 200
@@ -2613,6 +2616,7 @@ ANONYME | GET /api/factures/a-regler | — | défaut | 401 « Authentification r
 ANONYME | GET /api/factures/chronologie | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/deja-facturee | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/export-comptable.csv | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/factures/reglages-paiement | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/fournisseurs | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/heures | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/intervenants | — | défaut | 401 « Authentification requise »
@@ -2974,6 +2978,7 @@ AT | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux ad
 AT | GET /api/factures/chronologie | — | défaut | 200
 AT | GET /api/factures/deja-facturee | — | défaut | 400
 AT | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/factures/reglages-paiement | — | défaut | 200
 AT | GET /api/fournisseurs | — | défaut | 200
 AT | GET /api/heures | — | défaut | 200
 AT | GET /api/intervenants | — | défaut | 200
@@ -3822,6 +3827,7 @@ COM | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux a
 COM | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/fournisseurs | — | défaut | 200
 COM | GET /api/heures | — | défaut | 200
 COM | GET /api/intervenants | — | défaut | 200
@@ -4670,6 +4676,7 @@ CPT | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux a
 CPT | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/fournisseurs | — | défaut | 200
 CPT | GET /api/heures | — | défaut | 200
 CPT | GET /api/intervenants | — | défaut | 200
@@ -5518,6 +5525,7 @@ CPT-FINANCE | GET /api/factures/a-regler | — | défaut | 403 « Accès réserv
 CPT-FINANCE | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/fournisseurs | — | défaut | 200
 CPT-FINANCE | GET /api/heures | — | défaut | 200
 CPT-FINANCE | GET /api/intervenants | — | défaut | 200
@@ -6366,6 +6374,7 @@ CT | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux ad
 CT | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/fournisseurs | — | défaut | 200
 CT | GET /api/heures | — | défaut | 200
 CT | GET /api/intervenants | — | défaut | 200
@@ -7214,6 +7223,7 @@ CT-N1 | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux
 CT-N1 | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/fournisseurs | — | défaut | 200
 CT-N1 | GET /api/heures | — | défaut | 200
 CT-N1 | GET /api/intervenants | — | défaut | 200
@@ -8062,6 +8072,7 @@ DC | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux ad
 DC | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/fournisseurs | — | défaut | 200
 DC | GET /api/heures | — | défaut | 200
 DC | GET /api/intervenants | — | défaut | 200
@@ -8775,6 +8786,7 @@ DESACTIVE | GET /api/factures/a-regler | — | défaut | 401 COMPTE_DESACTIVE «
 DESACTIVE | GET /api/factures/chronologie | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/deja-facturee | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/export-comptable.csv | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/factures/reglages-paiement | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/fournisseurs | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/heures | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/intervenants | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9136,6 +9148,7 @@ DIR | GET /api/factures/a-regler | — | défaut | 200
 DIR | GET /api/factures/chronologie | — | défaut | 200
 DIR | GET /api/factures/deja-facturee | — | défaut | 400
 DIR | GET /api/factures/export-comptable.csv | — | défaut | 200
+DIR | GET /api/factures/reglages-paiement | — | défaut | 200
 DIR | GET /api/fournisseurs | — | défaut | 200
 DIR | GET /api/heures | — | défaut | 200
 DIR | GET /api/intervenants | — | défaut | 200
@@ -9849,6 +9862,7 @@ JETON-INVALIDE | GET /api/factures/a-regler | — | défaut | 401 « Session exp
 JETON-INVALIDE | GET /api/factures/chronologie | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/deja-facturee | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/export-comptable.csv | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/factures/reglages-paiement | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/fournisseurs | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/heures | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/intervenants | — | défaut | 401 « Session expirée ou invalide »
@@ -10214,6 +10228,7 @@ RESP | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux 
 RESP | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/fournisseurs | — | défaut | 200
 RESP | GET /api/heures | — | défaut | 200
 RESP | GET /api/intervenants | — | défaut | 200
@@ -11062,6 +11077,7 @@ RESP-SANS-BRANCHE | GET /api/factures/a-regler | — | défaut | 403 « Accès r
 RESP-SANS-BRANCHE | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/fournisseurs | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/heures | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/intervenants | — | défaut | 200
@@ -11910,6 +11926,7 @@ SA | GET /api/factures/a-regler | — | défaut | 200
 SA | GET /api/factures/chronologie | — | défaut | 200
 SA | GET /api/factures/deja-facturee | — | défaut | 400
 SA | GET /api/factures/export-comptable.csv | — | défaut | 200
+SA | GET /api/factures/reglages-paiement | — | défaut | 200
 SA | GET /api/fournisseurs | — | défaut | 200
 SA | GET /api/heures | — | défaut | 200
 SA | GET /api/intervenants | — | défaut | 200
@@ -12623,6 +12640,7 @@ SUPPRIME | GET /api/factures/a-regler | — | défaut | 401 « Compte introuvabl
 SUPPRIME | GET /api/factures/chronologie | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/deja-facturee | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/export-comptable.csv | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/factures/reglages-paiement | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/fournisseurs | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/heures | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/intervenants | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12849,6 +12867,7 @@ SYSTEME | GET /api/factures/a-regler | — | défaut | 401 « Compte introuvable
 SYSTEME | GET /api/factures/chronologie | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/deja-facturee | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/export-comptable.csv | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/factures/reglages-paiement | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/fournisseurs | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/heures | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/intervenants | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13210,6 +13229,7 @@ TECH | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux 
 TECH | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/fournisseurs | — | défaut | 200
 TECH | GET /api/heures | — | défaut | 200
 TECH | GET /api/intervenants | — | défaut | 200
@@ -14058,6 +14078,7 @@ TECH-SANS-FICHE | GET /api/factures/a-regler | — | défaut | 403 « Accès ré
 TECH-SANS-FICHE | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/export-comptable.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | GET /api/factures/reglages-paiement | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/fournisseurs | — | défaut | 200
 TECH-SANS-FICHE | GET /api/heures | — | défaut | 200
 TECH-SANS-FICHE | GET /api/intervenants | — | défaut | 200

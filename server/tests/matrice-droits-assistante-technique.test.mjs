@@ -266,6 +266,10 @@ ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/lignes/:ligneId');
 // de facture d'échéance, sous requireGestionContratsRecurrents et requireGestionFactures (même refus que les autres routes de
 // cette liste), dans le périmètre du poste (pieceVisible) : hors de son poste, 404 avant la garde de nature.
 ROUTES_FACTURES_AT3.add('POST /api/factures/:id/abandon');
+// Lot « paramètres de facturation » (réponses de Nelson du 13-12-2026, RC-17 et QN-4 ; choix par défaut C3 du cadrage, à
+// confirmer) : le délai de paiement par défaut et le seuil d'avertissement de l'échéance, lus sous requireGestionFactures, sans
+// pièce désignée, pour préremplir l'échéance d'une nouvelle facture ; AT ne lit toujours pas GET /api/parametres.
+ROUTES_FACTURES_AT3.add('GET /api/factures/reglages-paiement');
 // Références qui jouent un corps valide sur les routes des pièces : un 400 de l'administration y est propre à la pièce, et AT,
 // hors de son poste, reçoit le 404 qui le précède. factures.txt depuis AT-4 (taux absent de la facture) ; ecritures-actions.txt
 // depuis CR-S2 (garde de nature de l'abandon, corps « motif » valide), seule route des pièces où l'administration y reçoit un 400.
@@ -932,6 +936,8 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     }
     assert.equal(ligne('GET /api/factures'), '200');
     assert.equal(ligne('GET /api/factures/chronologie'), '200');
+    // Lot « paramètres de facturation » (RC-17, QN-4 ; C3) : réglages de l'échéance de paiement, lus comme la chronologie.
+    assert.equal(ligne('GET /api/factures/reglages-paiement'), '200');
     assert.equal(ligne('POST /api/factures'), '400', 'création : garde passée, corps vide refusé');
     assert.equal(ligne('GET /api/interventions/:id/facture-temps-passe', 'intervention-autre'), '409 « Cette intervention n’est pas au temps passé : sa facture se saisit ligne par ligne. »');
     // Pièces de l'administration et pièce absente : 404 avant tout refus du document (T4), sur chaque route des pièces.

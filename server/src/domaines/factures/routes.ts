@@ -16,6 +16,7 @@ import { cleEnvoiValide, nombreDecimalNonNegatif } from '../../commun/validation
 import { estTauxTvaFrancais, REFUS_TAUX_TVA, tauxFr } from '../../commun/tva';
 import { csvComptable } from '../../commun/csv';
 import { getCompanySettings } from '../administration/metier';
+import { getParametres } from '../parametres/metier';
 import { CLES_COMPTABLES, verrouillerParametrageComptable, ImputationIncompletError, ecrituresPourPiece } from '../comptabilite/metier';
 import {
   factureInclude, formaterAdresseFacturation, FactureRattachementRefuse, ventilationTvaDerivee, ventilationFacture,
@@ -68,6 +69,17 @@ export function enregistrerRoutesFactures(app: Express): void {
       const derniere = await derniereDateFactureNumerotee(prisma);
       res.json({ derniereDateEmission: derniere?.dateEmission ?? null });
     } catch { res.status(500).json({ error: 'Lecture de la chronologie impossible.' }); }
+  });
+
+  // Échéance de paiement d'une nouvelle facture (lot « paramètres de facturation » ; RC-17 et QN-4) : délai de paiement par
+  // défaut, qui préremplit l'échéance à l'écran, et seuil d'avertissement (null : aucun avertissement). Ouverte aux comptes
+  // qui créent une facture, assistante technique comprise, qui ne lit pas GET /api/parametres ; ces deux valeurs seules
+  // (choix par défaut, à confirmer).
+  app.get('/api/factures/reglages-paiement', requireAuth, requireGestionFactures, async (_req, res) => {
+    try {
+      const p = await getParametres();
+      res.json({ delaiPaiementJours: p.delaiPaiementJours, seuilEcheancePaiementJours: p.seuilEcheancePaiementJours });
+    } catch { res.status(500).json({ error: 'Lecture des réglages de l’échéance de paiement impossible.' }); }
   });
 
   // Repère « déjà facturée » (AT-4, ./repere.ts) : une facture vivante porte-t-elle déjà cette origine, de qui

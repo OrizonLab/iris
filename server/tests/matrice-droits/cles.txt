@@ -1079,6 +1079,7 @@ CLE-TOUS-SCOPES | GET /api/factures/a-regler | — | défaut | 401 « Session ex
 CLE-TOUS-SCOPES | GET /api/factures/chronologie | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/deja-facturee | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/export-comptable.csv | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/factures/reglages-paiement | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/fournisseurs | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/heures | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/intervenants | — | défaut | 401 « Session expirée ou invalide »

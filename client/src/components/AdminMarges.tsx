@@ -1,6 +1,7 @@
 import { AvisSansPlanCommercial } from './AvisSansPlanCommercial';
 import { EditeurBareme } from './EditeurBareme';
 import { ReglageTempsPasse } from './ReglageTempsPasse';
+import { ReglageEcheancePaiement } from './ReglageEcheancePaiement';
 import { MOTIF_PRIX_DEVIS, TITRE_PRIX_DEVIS } from '../lib/catalogueDevis';
 import { valeurSaisie } from '../lib/mainOeuvre';
 import { affichageSaisie, MOTIF_POURCENTAGE, TITRE_POURCENTAGE } from '../lib/saisiesDecimales';
@@ -136,6 +137,14 @@ export function AdminMarges({ isSuper, estDirecteur, parametres, setParametres, 
           {parametres && <ReglageTempsPasse
             pasTempsPasseMinutes={parametres.pasTempsPasseMinutes ?? null}
             tempsMinimumMinutes={parametres.tempsMinimumMinutes ?? 60}
+            onEnregistre={(reglages) => setParametres((actuels: any) => ({ ...actuels, ...reglages }))}
+          />}
+
+          {/* Échéance de paiement des factures (lot « paramètres de facturation ») : délai par défaut et seuil d'avertissement,
+              dans leur propre formulaire, qui n'envoie que ces deux réglages. */}
+          {parametres && <ReglageEcheancePaiement
+            delaiPaiementJours={parametres.delaiPaiementJours}
+            seuilEcheancePaiementJours={parametres.seuilEcheancePaiementJours ?? null}
             onEnregistre={(reglages) => setParametres((actuels: any) => ({ ...actuels, ...reglages }))}
           />}
 

@@ -510,7 +510,9 @@ test.describe('navigateur à Gambier, société à Wallis', () => {
       liberer();
       await expect(emission).toBeEnabled();
       await expect(emission).toHaveValue('02-01-2027');
-      await expect(page.locator('input[name="dateEcheance"]')).toHaveValue('02-01-2027');
+      // Échéance : ce jour plus le délai de paiement par défaut de l'installation, 30 jours (lot « paramètres de facturation »,
+      // RC-17 ; rétabli par parametres-facturation.spec.ts), soit le 01-02-2027 ; au jour du navigateur, ce serait le 31-01-2027.
+      await expect(page.locator('input[name="dateEcheance"]')).toHaveValue('01-02-2027');
     });
   });
 });

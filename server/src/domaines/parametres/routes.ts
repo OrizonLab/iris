@@ -17,6 +17,14 @@ import { lireMentionRegularisation } from '../contratsRecurrents/facturationCalc
 const REFUS_REGLAGE_DIRECTEUR = 'Un directeur ne règle pas la rentabilité des directeurs.';
 const REFUS_BORNES_ENGAGEMENT = 'La durée d’engagement minimale ne peut pas dépasser la durée maximale.';
 
+// Réglages de l'échéance de paiement des factures : un nombre entier de jours de 0 à 365, en nombre ou en chiffres seuls.
+export const REFUS_DELAI_PAIEMENT = 'Le délai de paiement par défaut doit être un nombre entier de jours entre 0 et 365.';
+export const REFUS_SEUIL_ECHEANCE_PAIEMENT = 'Le seuil d’avertissement de l’échéance de paiement doit être un nombre entier de jours entre 0 et 365, ou vide pour ne pas avertir.';
+function lireJoursEcheancePaiement(brut: unknown): number | null {
+  const jours = typeof brut === 'number' ? brut : typeof brut === 'string' && /^\d{1,3}$/.test(brut.trim()) ? Number(brut.trim()) : NaN;
+  return Number.isInteger(jours) && jours >= 0 && jours <= 365 ? jours : null;
+}
+
 export function enregistrerRoutesParametres(app: Express): void {
   // Paramètres globaux (admin uniquement)
   app.get('/api/parametres', requireAuth, requireAdmin, async (req, res) => {
@@ -122,7 +130,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
     }
   });
 
-  // N'écrit QUE les réglages de marge, d'acompte, d'alertes, d'anticipation des visites, du temps passé (pas, minimum), des bornes de l'engagement et des remises pour paiement d'avance : l'activation des modules (planningActif) et le
+  // N'écrit QUE les réglages de marge, d'acompte, d'alertes, d'anticipation des visites, du temps passé (pas, minimum), des bornes de l'engagement, des remises pour paiement d'avance, de la mention de régularisation et de l'échéance de paiement des factures : l'activation des modules (planningActif) et le
   // mode d'envoi des documents (modeEnvoi) sont réservés au superadmin et passent par PUT /api/modules — un ADMIN ne doit pas pouvoir les
   // modifier, même en glissant le champ dans le corps de cette requête.
   app.put('/api/parametres', requireAuth, requireAdmin, async (req, res) => {
@@ -232,6 +240,24 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         const lu = lireMentionRegularisation(req.body.mentionRegularisation);
         if ('refus' in lu) return res.status(400).json({ error: lu.refus });
         data.mentionRegularisation = lu.texte;
+      }
+      // Échéance de paiement des factures (lot « paramètres de facturation » ; réponses de Nelson du 13-12-2026, RC-17 et
+      // QN-4) : délai de paiement par défaut, toujours renseigné (vide refusé ; choix par défaut, à confirmer), et seuil
+      // d'avertissement, vide pour ne pas avertir ; nombres entiers de jours de 0 à 365 (CHECK en base). Sans effet sur les
+      // factures existantes : le délai ne fait que préremplir l'échéance d'une nouvelle facture à l'écran.
+      if ('delaiPaiementJours' in req.body) {
+        const jours = lireJoursEcheancePaiement(req.body.delaiPaiementJours);
+        if (jours === null) return res.status(400).json({ error: REFUS_DELAI_PAIEMENT });
+        data.delaiPaiementJours = jours;
+      }
+      if ('seuilEcheancePaiementJours' in req.body) {
+        const brut = req.body.seuilEcheancePaiementJours;
+        if (brut === null || (typeof brut === 'string' && brut.trim() === '')) data.seuilEcheancePaiementJours = null;
+        else {
+          const jours = lireJoursEcheancePaiement(brut);
+          if (jours === null) return res.status(400).json({ error: REFUS_SEUIL_ECHEANCE_PAIEMENT });
+          data.seuilEcheancePaiementJours = jours;
+        }
       }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une

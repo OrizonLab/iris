@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { companyDateInputValue } from '../lib/dateFormatting';
+import { avertissementEcheancePaiement, echeancePreremplie, type ReglagesPaiement } from '../lib/echeancePaiement';
 import FactureTempsPasse from './FactureTempsPasse';
 import RepereDejaFacturee from './RepereDejaFacturee';
 import type { ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
@@ -8,7 +10,7 @@ import { libelleCategorie } from '../lib/categoriesTva';
 import { AIDE_UN_CAS_PAR_FACTURE, aZero } from '../lib/lignesEtTva';
 import { useCasActifs } from './useCasActifs';
 
-export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rechercheClient, chercherClient, clientSelection, setClientSelection, viderRattachements, rechercheEnCours, erreurRechercheClient, resultatsClients, clients, fuseauHoraire, erreurListe, origine, setOrigine, interventionChoisie, setInterventionChoisie, rattachementChoisi, setRattachementChoisi, sources, origineChoisie, contrats, interventionTempsPasse, relectureTempsPasse, setApercuTempsPasse, setLignes, lignes, modifierLigne, supprimerLigne, apercuTempsPasse }: {
+export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rechercheClient, chercherClient, clientSelection, setClientSelection, viderRattachements, rechercheEnCours, erreurRechercheClient, resultatsClients, clients, fuseauHoraire, reglagesPaiement, erreurListe, origine, setOrigine, interventionChoisie, setInterventionChoisie, rattachementChoisi, setRattachementChoisi, sources, origineChoisie, contrats, interventionTempsPasse, relectureTempsPasse, setApercuTempsPasse, setLignes, lignes, modifierLigne, supprimerLigne, apercuTempsPasse }: {
   creer: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
   requeteClients: React.RefObject<number>;
   setOuvert: React.Dispatch<React.SetStateAction<boolean>>;
@@ -22,6 +24,7 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
   resultatsClients: Client[] | null;
   clients: Client[];
   fuseauHoraire: string | null;
+  reglagesPaiement: ReglagesPaiement | null;
   erreurListe: string;
   origine: Origine;
   setOrigine: React.Dispatch<React.SetStateAction<Origine>>;
@@ -49,6 +52,29 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
   // Unité et cas de TVA à 0 % de chaque ligne (lot FE-2b-2 ; cadrage, § 2.2) : la liste du cas ne s'affiche que sur une ligne
   // à 0 % et s'il existe un cas actif ; une lecture impossible n'empêche pas de créer le brouillon sans cas (MB-10).
   const { cas: casActifs, erreur: erreurCas, actualiser: actualiserCas } = useCasActifs();
+  // Dates de la facture (lot « paramètres de facturation », RC-17 et QN-4) : préremplies au jour de la société et à ce jour
+  // plus le délai de paiement par défaut, une fois le fuseau et les réglages de paiement lus (désactivées d'ici là, et
+  // après un échec de lecture : jamais de repli sur un délai inventé). L'échéance de paiement suit la date de la facture
+  // tant que l'utilisateur ne l'a pas modifiée lui-même (choix par défaut, à confirmer).
+  const pretes = Boolean(fuseauHoraire && reglagesPaiement);
+  const [dateFacture, setDateFacture] = useState('');
+  const [echeance, setEcheance] = useState('');
+  const [echeanceModifiee, setEcheanceModifiee] = useState(false);
+  useEffect(() => {
+    if (!fuseauHoraire || !reglagesPaiement) return;
+    const jour = companyDateInputValue(fuseauHoraire);
+    setDateFacture((actuelle) => actuelle || jour);
+    setEcheance((actuelle) => actuelle || echeancePreremplie(jour, reglagesPaiement.delaiPaiementJours));
+  }, [fuseauHoraire, reglagesPaiement]);
+  const changerDateFacture = (valeur: string) => {
+    setDateFacture(valeur);
+    if (!echeanceModifiee && reglagesPaiement) {
+      const suivie = echeancePreremplie(valeur, reglagesPaiement.delaiPaiementJours);
+      if (suivie) setEcheance(suivie);
+    }
+  };
+  const avertissementEcheance = pretes ? avertissementEcheancePaiement(dateFacture, echeance, reglagesPaiement?.seuilEcheancePaiementJours) : null;
+  const attente = erreurListe ? 'Actualisez la liste' : 'Chargement…';
   const sourceName = (source: Source) => {
     if (source.reference) return `${source.reference} — ${source.titre ?? ''}`;
     if (source.nom) return source.numeroDevis ? `${source.nom} — ${source.numeroDevis}` : source.nom;
@@ -75,10 +101,12 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
               {resultatsClients?.length === 200 && !rechercheEnCours && !erreurRechercheClient && <p role="status" aria-label="Limite des résultats clients" className="text-sm">200 clients maximum affichés ; veuillez affiner votre recherche.</p>}
               {resultatsClients?.length === 0 && !rechercheEnCours && !erreurRechercheClient && <p role="status" className="text-sm">Aucun client actif trouvé.</p>}
             </div>
-            {/* Préremplies au jour de la société une fois son fuseau connu : la clé remonte les champs
-                à son arrivée, quand le formulaire a été ouvert avant (ils restent désactivés d'ici là). */}
-            <input key={`emission-${fuseauHoraire ?? ''}`} required name="dateEmission" disabled={!fuseauHoraire} defaultValue={fuseauHoraire ? companyDateInputValue(fuseauHoraire) : ''} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={fuseauHoraire ? 'Émission (JJ-MM-AAAA)' : erreurListe ? 'Actualisez la liste' : 'Chargement…'} aria-label="Date d’émission" />
-            <input key={`echeance-${fuseauHoraire ?? ''}`} required name="dateEcheance" disabled={!fuseauHoraire} defaultValue={fuseauHoraire ? companyDateInputValue(fuseauHoraire) : ''} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={fuseauHoraire ? 'Échéance (JJ-MM-AAAA)' : erreurListe ? 'Actualisez la liste' : 'Chargement…'} aria-label="Date d’échéance" />
+            {/* Préremplies une fois le fuseau de la société et les réglages de paiement connus (désactivées d'ici là). */}
+            <input required name="dateEmission" disabled={!pretes} value={dateFacture} onChange={(e) => changerDateFacture(e.target.value)} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={pretes ? 'Émission (JJ-MM-AAAA)' : attente} aria-label="Date d’émission" />
+            <div className="space-y-1">
+              <input required name="dateEcheance" disabled={!pretes} value={echeance} onChange={(e) => { setEcheance(e.target.value); setEcheanceModifiee(true); }} pattern="\d{2}-\d{2}-\d{4}" className="form-input w-full" placeholder={pretes ? 'Échéance (JJ-MM-AAAA)' : attente} aria-label="Date d’échéance" />
+              {avertissementEcheance && <p role="status" aria-label="Avertissement sur l’échéance de paiement" className="text-sm text-amber-700 m-0">{avertissementEcheance}</p>}
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <select name="origine" className="form-input" value={origine} onChange={(e) => { setOrigine(e.target.value as Origine); viderRattachements(); }}>
