@@ -78,7 +78,7 @@ const MSG = {
   // Correction (lot V-2 ; clients/siteRenseigne.ts et contrats/siteRenseigne.ts, 0ef8d1f). Refus de la pièce qui a copié le
   // site réécrits par le lot V-2/R (B1 et N5 du contrôle du cadrage, 0c29808) : celui de l'intervention, et celui du contrat,
   // qui nomme en plus le cas de la variante C6.
-  siteCopie: 'Une facture émise et non annulée a déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
+  siteCopie: 'Une ou plusieurs factures émises et non annulées ont déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
   // Refus du contrat corrigé par l'audit droits et sécurité de #914 (note N-2 de l'avis de l'expert-comptable sur #914) : le
   // contrat de maintenance dont l'échéance a copié le site peut avoir été rattaché avant ou après lui.
   siteCopieContrat: 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total. Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',

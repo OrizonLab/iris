@@ -24,7 +24,7 @@ const ENREGISTRER = 'Enregistrer le site';
 // Aides réécrites par le lot V-2 (le site se corrige, avec un motif, tant qu'aucune facture émise ne l'a copié ; adresse de
 // livraison d'une facture de biens, N2 du mode 2 de #906), puis par le lot V-2/R (« facture émise et non annulée » : une
 // facture annulée par son avoir total ne compte plus ; B1 du contrôle du cadrage, choix par défaut, à confirmer).
-const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise et non annulée ne l’a copié : une facture annulée par son avoir total ne compte plus. Une facture déjà émise ne change pas.';
+const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise et non annulée ne l’a copié : une facture annulée par son avoir total ne compte plus, ni une facture émise à 0,00 €. Une facture déjà émise ne change pas.';
 const AIDE_SITE_INTERVENTION = `La facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
 const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). La facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE}`;
 const SANS_SITE_CLIENT = 'Ce client n’a aucun site : ajoutez-le d’abord sur la fiche du client.';
@@ -41,10 +41,10 @@ const motifSite = (nom: string, ville: string) => `Site renseigné : ${nom} (${v
 // Lot V-2 (RenseignerSite.tsx en mode correction, Interventions.tsx, clients/siteRenseigne.ts).
 const CORRIGER = 'Corriger le site';
 // Aide du motif et refus de la facture qui a copié le site, réécrits par le lot V-2/R (N12 et B1 du contrôle du cadrage).
-const AIDE_MOTIF_CORRECTION = 'La correction est journalisée avec ce motif (3 à 500 caractères) ; citez le numéro de la facture annulée s’il y en a une.';
+const AIDE_MOTIF_CORRECTION = 'La correction est journalisée avec ce motif (3 à 500 caractères) ; citez le numéro de chaque facture annulée ou émise à 0,00 € qui porte l’ancien site, s’il y en a.';
 const MOTIF_DEMANDE = 'Indiquez le motif de la correction (3 caractères au moins).';
 const SUCCES_CORRECTION = 'Site de l’intervention corrigé.';
-const REFUS_SITE_COPIE = 'Une facture émise et non annulée a déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
+const REFUS_SITE_COPIE = 'Une ou plusieurs factures émises et non annulées ont déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
 const MOTIF_V2 = 'Site choisi par erreur : les travaux ont eu lieu à la maison de campagne';
 
 type Client = { id: string; raisonSociale: string };
