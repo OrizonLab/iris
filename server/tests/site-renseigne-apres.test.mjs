@@ -32,6 +32,15 @@
 // que l'actuel, journal `SITE_CORRIGE`), sauf dès qu'une facture émise l'a copié (409). Les tests QL-2 qui attendaient
 // « 409, déjà un site » attendent désormais le refus de la correction sans motif, ou celui du même site.
 //
+// Lot V-2/R (bloc imbriqué en fin du bloc V-2 ; point V-2/R de l'avis de l'expert-comptable sur #908, option R1 ; carte du
+// 15-12-2026 rédigée par Claude Code, « Permettre de corriger un site copié par une facture, une fois cette facture
+// annulée ? », réponse de Nelson du 15-12-2026 à 10:11:01 UTC : « Oui, après annulation ») : la facture annulée et son avoir
+// d'annulation ne bloquent plus la correction ; une facture émise ou réglée, et un avoir partiel, la bloquent toujours ;
+// variante restrictive C6 des échéances gardée (B3 du contrôle du cadrage). Les tests V-2 qui attendaient « 409 » après
+// l'annulation par l'avoir total attendent désormais la correction admise. Textes du refus de B1 et N5 du contrôle du
+// cadrage (choix par défaut, à confirmer) : `REFUS_SITE_COPIE` pour l'intervention, `REFUS_SITE_COPIE_CONTRAT` pour le
+// contrat (il nomme le cas C6), relus au caractère près dans le code livré (0c29808).
+//
 // Chaque refus est prouvé sans aucune écriture (empreinte de toute la base, chaque table, contenu compris). Chaque saisie
 // admise, par sa réponse, par la base (seules la ligne visée et le journal changent) et par le journal, relu en base et par
 // l'API (N13 : le journal n'est pas affiché à l'écran). Fichier propre au lot, sur sa base jetable copiée du modèle migré
@@ -65,8 +74,11 @@ const MSG = {
   clientDesactiveContrat: 'Le client de ce contrat est désactivé : réactivez-le avant de renseigner son site.',
   siteAbsentContrat: 'Choisissez le site du contrat.',
   siteIntrouvableContrat: 'Site introuvable.',
-  // Correction (lot V-2 ; clients/siteRenseigne.ts et contrats/siteRenseigne.ts, 0ef8d1f).
-  siteCopie: 'Une facture émise a déjà copié ce site comme lieu : il ne se corrige plus (une facture émise ne change pas).',
+  // Correction (lot V-2 ; clients/siteRenseigne.ts et contrats/siteRenseigne.ts, 0ef8d1f). Refus de la pièce qui a copié le
+  // site réécrits par le lot V-2/R (B1 et N5 du contrôle du cadrage, 0c29808) : celui de l'intervention, et celui du contrat,
+  // qui nomme en plus le cas de la variante C6.
+  siteCopie: 'Une facture émise et non annulée a déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
+  siteCopieContrat: 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un contrat de maintenance rattaché avant lui au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
   memeSite: 'Choisissez un autre site que le site actuel.',
   motifCorrection: 'Indiquez le motif de la correction du site (3 à 500 caractères, sans caractère de contrôle).',
   conflitRattachement: 'Conflit concurrent : le rattachement du contrat a changé ; rechargez la liste et réessayez.',
@@ -773,7 +785,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // l'origine, ou d'un contrat récurrent auquel le contrat a été rattaché un jour (C6, variante restrictive), porte un lieu
     // copié (C3) ; ordre : rôle, périmètre, annulée, affaire annulée, contrat annulé, client désactivé, facture émise qui a
     // copié le site, puis la saisie (site absent, site d'un autre client, même site, motif) ; verrous du contrat (C7).
-    describe('Lot V-2 : correction d’un site renseigné par erreur, avec un motif, avant toute facture émise', () => {
+    describe('Lot V-2 : correction d’un site renseigné par erreur, avec un motif, avant toute facture émise et non annulée', () => {
       const CORRIGE = 'SITE_CORRIGE';
       const MOTIF = 'TEST V-2 : site choisi par erreur, travaux exécutés ailleurs';
       const recurrent = (cl) => b.creerContrat({ client: cl, type: 'MAINTENANCE', tauxRemise: null, lignes: [b.ligne({ designation: `TEST V-2 maintenance ${b.suffixe()}`, prixUnitaireHt: '123.45' })] });
@@ -966,16 +978,18 @@ if (!process.env.TEST_DATABASE_URL) {
       });
 
       // Critère « Après l'émission d'une facture de l'intervention qui a copié le lieu (particulier) : 409 ; un brouillon ne
-      // bloque pas et copie le nouveau site à l'émission » ; C3 ; hors périmètre : « Après une facture émise qui a copié le site
-      // (annulée comprise) : aucune correction ». Particulier : brouillon créé quand l'intervention porte le garage ; correction
-      // admise (le brouillon ne bloque pas) ; émission : le site corrigé (travaux) copié ; correction suivante 409 pour
-      // l'administration et l'assistante technique, et avant la saisie (corps vide, même site sans motif) ; le rôle (403) et
-      // le périmètre (404) passent avant ; une autre intervention du client, sans facture, se corrige encore ; la facture
-      // annulée par un avoir total (qui recopie le lieu) bloque toujours ; une facture réglée bloque aussi. Lectures écartées :
-      // tout brouillon qui bloquerait ; une copie figée à la création du brouillon ; un refus porté à toutes les interventions
-      // du client ; un refus levé par l'annulation de la facture ; un refus limité au statut « émise » (la facture réglée le
-      // lèverait) ; un refus de la facture qui masquerait le rôle ou le périmètre.
-      test('V-2 : facture d’une intervention d’un particulier : le brouillon ne bloque pas et copie à l’émission le site corrigé ; la facture émise qui a copié le site bloque la correction (409), réglée ou annulée par un avoir aussi ; une autre intervention du client reste corrigeable', async () => {
+      // bloque pas et copie le nouveau site à l'émission » ; C3. Le hors périmètre de V-2 (« Après une facture émise qui a copié
+      // le site (annulée comprise) : aucune correction ») est remplacé par le lot V-2/R (réponse de Nelson du 15-12-2026,
+      // « Oui, après annulation ») : la facture annulée par son avoir total ne bloque plus. Particulier : brouillon créé quand
+      // l'intervention porte le garage ; correction admise (le brouillon ne bloque pas) ; émission : le site corrigé (travaux)
+      // copié ; correction suivante 409 pour l'administration et l'assistante technique, et avant la saisie (corps vide, même
+      // site sans motif) ; le rôle (403) et le périmètre (404) passent avant ; une autre intervention du client, sans facture,
+      // se corrige encore ; la facture annulée par un avoir total (qui recopie le lieu) ne bloque plus : la correction passe,
+      // avec son motif (V-2/R) ; une facture réglée bloque toujours. Lectures écartées : tout brouillon qui bloquerait ; une
+      // copie figée à la création du brouillon ; un refus porté à toutes les interventions du client ; un refus maintenu après
+      // l'annulation de la facture par son avoir total (lecture de V-2, remplacée par V-2/R) ; un refus limité au statut
+      // « émise » (la facture réglée le lèverait) ; un refus de la facture qui masquerait le rôle ou le périmètre.
+      test('V-2 : facture d’une intervention d’un particulier : le brouillon ne bloque pas et copie à l’émission le site corrigé ; la facture émise qui a copié le site bloque la correction (409), réglée aussi ; annulée par son avoir total, elle ne bloque plus (lot V-2/R) ; une autre intervention du client reste corrigeable', async () => {
         const it = await intervention(c.part.client, { siteId: c.garage.id });
         const temoin = await intervention(c.part.client, { siteId: c.garage.id });
         const brouillon = await o.brouillon({ client: c.part.client, affaire: { origine: 'INTERVENTION', id: it.id }, lignes: LIGNES() });
@@ -991,7 +1005,7 @@ if (!process.env.TEST_DATABASE_URL) {
         const avoir = await o.avoirTotal(brouillon.id);
         assert.equal((await b.facture(brouillon.id)).statut, 'ANNULEE', 'témoin : facture annulée');
         assert.deepEqual(await o.lieu(avoir.id), o.lieuDuSite(c.travaux), 'témoin : l’avoir recopie le lieu');
-        await refuse('intervention', it.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopie, 'facture annulée par un avoir total');
+        await corrige('intervention', it.id, c.travaux, c.garage, { quoi: 'facture annulée par son avoir total : correction admise (lot V-2/R)' });
         const reglee = await intervention(c.part.client, { siteId: c.travaux.id });
         const facture = await o.brouillon({ client: c.part.client, affaire: { origine: 'INTERVENTION', id: reglee.id }, lignes: LIGNES() });
         await emettre(facture.id);
@@ -1080,25 +1094,27 @@ if (!process.env.TEST_DATABASE_URL) {
       });
 
       // Critère « Contrat de maintenance : idem avec ses factures » (origine CONTRAT) ; C3. Particulier : brouillon du contrat
-      // créé avec le garage ; correction admise ; émission : le site corrigé copié ; correction suivante 409 pour chaque compte
-      // de la gestion des contrats, et avant la saisie (corps vide) ; un autre contrat du client se corrige encore ; la facture
-      // annulée par un avoir total bloque toujours. Professionnel sur son site de facturation : la facture du contrat émise sans
-      // lieu ne bloque pas. Lectures écartées : un brouillon qui bloquerait ; une copie figée à la création du brouillon ; un
-      // refus porté à tous les contrats du client ; un refus levé par l'annulation ; une facture sans lieu qui bloquerait.
-      test('V-2 : facture d’un contrat de maintenance : le brouillon ne bloque pas et copie le site corrigé ; émise, puis annulée par un avoir, elle bloque la correction (409) ; un autre contrat du client reste corrigeable ; une facture émise sans lieu (professionnel sur son site de facturation) ne bloque pas', async () => {
+      // créé avec le garage ; correction admise ; émission : le site corrigé copié ; correction suivante 409 (refus propre au
+      // contrat, N5 du contrôle du cadrage V-2/R) pour chaque compte de la gestion des contrats, et avant la saisie (corps
+      // vide) ; un autre contrat du client se corrige encore ; la facture annulée par un avoir total ne bloque plus : la
+      // correction passe, avec son motif (lot V-2/R, réponse de Nelson du 15-12-2026, « Oui, après annulation »).
+      // Professionnel sur son site de facturation : la facture du contrat émise sans lieu ne bloque pas. Lectures écartées : un
+      // brouillon qui bloquerait ; une copie figée à la création du brouillon ; un refus porté à tous les contrats du client ;
+      // un refus maintenu après l'annulation (lecture de V-2, remplacée par V-2/R) ; une facture sans lieu qui bloquerait.
+      test('V-2 : facture d’un contrat de maintenance : le brouillon ne bloque pas et copie le site corrigé ; émise, elle bloque la correction (409) ; annulée par son avoir total, elle ne bloque plus (lot V-2/R) ; un autre contrat du client reste corrigeable ; une facture émise sans lieu (professionnel sur son site de facturation) ne bloque pas', async () => {
         const cm = await contrat(c.part.client, { siteId: c.garage.id });
         const temoin = await contrat(c.part.client, { siteId: c.garage.id });
         const brouillon = await o.brouillon({ client: c.part.client, affaire: { origine: 'CONTRAT', id: cm.id }, lignes: LIGNES() });
         await corrige('contrat', cm.id, c.garage, c.travaux, { quoi: 'brouillon du contrat : correction admise' });
         await emettre(brouillon.id);
         assert.deepEqual(await o.lieu(brouillon.id), o.lieuDuSite(c.travaux), 'émission : le site corrigé du contrat copié');
-        for (const code of GESTION_CONTRATS) await refuse('contrat', cm.id, corpsCorrection(c.garage.id, MOTIF), code, 409, MSG.siteCopie, `${code} : facture du contrat émise`);
-        await refuse('contrat', cm.id, {}, 'SA', 409, MSG.siteCopie, 'ordre : la facture avant la saisie (corps vide)');
+        for (const code of GESTION_CONTRATS) await refuse('contrat', cm.id, corpsCorrection(c.garage.id, MOTIF), code, 409, MSG.siteCopieContrat, `${code} : facture du contrat émise`);
+        await refuse('contrat', cm.id, {}, 'SA', 409, MSG.siteCopieContrat, 'ordre : la facture avant la saisie (corps vide)');
         await refuse('contrat', cm.id, corpsCorrection(c.garage.id, MOTIF), 'CT', 403, MSG.roleContrat, 'ordre : le rôle avant la facture');
         await corrige('contrat', temoin.id, c.garage, c.travaux, { quoi: 'témoin : autre contrat du client, sans facture' });
         await o.avoirTotal(brouillon.id);
         assert.equal((await b.facture(brouillon.id)).statut, 'ANNULEE', 'témoin : facture annulée');
-        await refuse('contrat', cm.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopie, 'facture du contrat annulée par un avoir total');
+        await corrige('contrat', cm.id, c.travaux, c.garage, { quoi: 'facture du contrat annulée par son avoir total : correction admise (lot V-2/R)' });
         const { client: pro, sites: [siege, chantierPro] } = await professionnel('V-2 contrat');
         const cmPro = await contrat(pro, { siteId: siege.id });
         const sansLieu = await o.brouillon({ client: pro, affaire: { origine: 'CONTRAT', id: cmPro.id }, lignes: LIGNES() });
@@ -1125,17 +1141,17 @@ if (!process.env.TEST_DATABASE_URL) {
         await corrige('contrat', m1.id, c.garage, c.travaux, { quoi: 'brouillon d’échéance : correction admise' });
         await o.emise(echeance.id);
         assert.deepEqual(await o.lieu(echeance.id), o.lieuDuSite(c.travaux), 'émission de l’échéance : le site corrigé de M1 copié');
-        await refuse('contrat', m1.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopie, 'M1 rattaché, échéance émise');
+        await refuse('contrat', m1.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopieContrat, 'M1 rattaché, échéance émise');
         await detacher(r1);
         assert.equal((await b.prisma.contratMaintenance.findUniqueOrThrow({ where: { id: m1.id } })).contratRecurrentId, null, 'témoin : M1 détaché');
-        await refuse('contrat', m1.id, corpsCorrection(c.garage.id, MOTIF), 'AT', 409, MSG.siteCopie, 'M1 détaché après l’échéance émise');
+        await refuse('contrat', m1.id, corpsCorrection(c.garage.id, MOTIF), 'AT', 409, MSG.siteCopieContrat, 'M1 détaché après l’échéance émise');
         const r2 = await recurrent(c.part.client);
         await rattacher(r2, m1);
-        await refuse('contrat', m1.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopie, 'M1 rattaché à un autre contrat récurrent, sans échéance');
+        await refuse('contrat', m1.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopieContrat, 'M1 rattaché à un autre contrat récurrent, sans échéance');
         const m3 = await contrat(c.part.client, { siteId: c.garage.id });
         await corrige('contrat', m3.id, c.garage, c.facturation, { quoi: 'témoin : M3, jamais rattaché' });
         await rattacher(r1, m3);
-        await refuse('contrat', m3.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopie, 'M3 rattaché après une échéance émise du site de M1 (variante restrictive C6)');
+        await refuse('contrat', m3.id, corpsCorrection(c.garage.id, MOTIF), 'SA', 409, MSG.siteCopieContrat, 'M3 rattaché après une échéance émise du site de M1 (variante restrictive C6)');
         const { client: pro, sites: [siege, chantierPro] } = await professionnel('V-2 échéance');
         const rPro = await recurrent(pro);
         const mPro = await contrat(pro, { siteId: siege.id });
@@ -1202,7 +1218,7 @@ if (!process.env.TEST_DATABASE_URL) {
         const [resEmission, resCorrection] = await Promise.all([emission, correction]);
         assert.equal(resEmission.status, 200, JSON.stringify(resEmission.body));
         assert.deepEqual(await o.lieu(factureId), o.lieuDuSite(c.garage), 'l’émission a copié l’ancien site');
-        assert.deepEqual([resCorrection.status, resCorrection.body.error], [409, MSG.siteCopie], JSON.stringify(resCorrection.body));
+        assert.deepEqual([resCorrection.status, resCorrection.body.error], [409, type === 'contrat' ? MSG.siteCopieContrat : MSG.siteCopie], JSON.stringify(resCorrection.body));
         assert.equal((await ligne(type, cibleId)).siteId, c.garage.id, 'site gardé');
         assert.equal((await journal(type, cibleId)).filter((e) => e.action === CORRIGE).length, 0, 'aucune entrée de correction');
       };
@@ -1231,7 +1247,269 @@ if (!process.env.TEST_DATABASE_URL) {
         const { totalTtc } = await b.facture(facture.id);
         await b.ok(b.appeler('post', '/reglements', { clientId: c.part.client.id, dateReglement: fr(b.jour), montant: Number(totalTtc), moyen: 'VIREMENT', reference: `TEST-V2-AUD-${b.suffixe()}`, affectations: [{ factureId: facture.id, montant: Number(totalTtc) }] }), 201);
         assert.equal((await b.facture(facture.id)).statut, 'REGLEE', 'témoin : facture réglée');
-        await refuse('contrat', cm.id, corpsCorrection(c.travaux.id, MOTIF), 'SA', 409, MSG.siteCopie, 'facture réglée du contrat qui a copié le site');
+        await refuse('contrat', cm.id, corpsCorrection(c.travaux.id, MOTIF), 'SA', 409, MSG.siteCopieContrat, 'facture réglée du contrat qui a copié le site');
+      });
+
+      // =================================================================================================================
+      // Lot V-2/R : correction d'un site copié par une facture, une fois cette facture annulée
+      // =================================================================================================================
+      // Point V-2/R de l'avis de l'expert-comptable sur #908 (option R1 : « Permettre la correction, avec motif, quand toutes les
+      // pièces non brouillon qui portent ce lieu sont annulées : la facture au statut annulée et son avoir total » ; « Une
+      // facture réglée ou créditée en partie reste dans V-1 ») ; carte du 15-12-2026 rédigée par Claude Code, « Permettre de
+      // corriger un site copié par une facture, une fois cette facture annulée ? », réponse de Nelson du 15-12-2026 (10:11:01
+      // UTC) : « Oui, après annulation ». Cadrage V-2/R, périmètre 1 (règle) et 2 (aucun autre changement de la correction :
+      // mêmes routes, comptes, motif obligatoire, journal `SITE_CORRIGE`, verrous, ordre des refus ; la facture annulée garde
+      // ses copies, la nouvelle facture de la même origine copie le site corrigé), critères observables ; B1 et N5 du contrôle
+      // du cadrage (textes des refus, choix par défaut, à confirmer) ; B3 (variante C6 gardée, plus restrictive que le texte de
+      // l'option, critère des échéances scindé ; choix par défaut, à confirmer) ; N13 (concurrence, facultatif).
+      describe('Lot V-2/R : correction d’un site copié par une facture, une fois chacune de ces factures annulée par son avoir total', () => {
+        // Refus de l'annulation (factures/routes.ts, inchangés par le lot) : une facture créditée en partie ou réglée ne
+        // s'annule pas, d'où le 409 de la correction qui demeure.
+        const ANNULATION_AVOIRS_PARTIELS = 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.';
+        const ANNULATION_REGLEMENT = 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.';
+        const MOTIF_R = 'TEST V-2/R : facture annulée par son avoir total, travaux exécutés ailleurs';
+        const CHEMIN_GARAGE = 'Lieu des travaux : 21 chemin du Garage, 14400 Bayeux';
+        const CHEMIN_TRAVAUX = 'Lieu des travaux : 8 allée des Travaux, Porte 2, 50000 Saint-Lô';
+
+        // Facture émise de l'origine : brouillon de lignes d'une seule nature (une ligne de prestation : aucune catégorie à
+        // choisir depuis RI-2/C, #912), date de la prestation, émission ; le lieu copié relu en base.
+        const factureEmise = async (affaire, site) => {
+          const f = await o.brouillon({ client: c.part.client, affaire, lignes: LIGNES() });
+          await emettre(f.id);
+          assert.deepEqual(await o.lieu(f.id), o.lieuDuSite(site), 'témoin : la facture émise copie le site');
+          return f;
+        };
+        // Annulation par l'avoir total (POST /api/factures/:id/annuler) : la facture passe « annulée », son avoir naît émis,
+        // avoir d'annulation de cette facture, et recopie son lieu.
+        const annuler = async (factureId, site) => {
+          const avoir = await o.avoirTotal(factureId);
+          assert.equal((await b.facture(factureId)).statut, 'ANNULEE', 'témoin : facture annulée');
+          const a = await b.facture(avoir.id);
+          assert.deepEqual([a.type, a.statut, a.estAvoirAnnulation, a.factureOrigineId], ['AVOIR', 'EMISE', true, factureId], 'témoin : avoir d’annulation émis');
+          assert.deepEqual(await o.lieu(avoir.id), o.lieuDuSite(site), 'témoin : l’avoir recopie le lieu de sa facture');
+          return avoir;
+        };
+        // Pièce figée : ligne de la facture (statut, numéro, origine, totaux), lieu copié, lignes.
+        const figee = async (id) => ({ facture: await b.facture(id), lieu: await o.lieu(id), lignes: await b.lignesFacture(id) });
+        const regler = async (f) => {
+          const { totalTtc } = await b.facture(f.id);
+          await b.ok(b.appeler('post', '/reglements', { clientId: c.part.client.id, dateReglement: fr(b.jour), montant: Number(totalTtc), moyen: 'VIREMENT', reference: `TEST-V2R-${b.suffixe()}`, affectations: [{ factureId: f.id, montant: Number(totalTtc) }] }), 201);
+          assert.equal((await b.facture(f.id)).statut, 'REGLEE', 'témoin : facture réglée');
+        };
+
+        // ---------------------------------------------------------------------------------------------------------------
+        // Intervention
+        // ---------------------------------------------------------------------------------------------------------------
+        // Critère « Intervention d'un particulier : facture émise avec lieu → correction 409 ; après annulation (avoir total) →
+        // correction acceptée avec motif, journal SITE_CORRIGE ; nouveau brouillon de la même intervention émis avec le lieu
+        // corrigé ; la facture annulée et son avoir gardent l'ancien lieu » ; périmètre 2. F1 émise avec le garage : 409, au
+        // texte de l'intervention. F1 annulée par son avoir total A1 : le rôle (403), le périmètre (404), la clé et l'absence de
+        // session (401) refusent toujours, puis le motif absent et le même site (400) : l'annulation n'ouvre la correction qu'avec
+        // un motif. L'assistante technique corrige (garage → travaux) : réponse, base, une entrée `SITE_CORRIGE` à son nom, avec
+        // son motif, relue par l'API. F1 et A1 gardent ligne, lieu (garage) et lignes, et leur PDF imprime encore le garage. F2,
+        // nouveau brouillon de la même intervention, émis : il copie et imprime le site corrigé ; la correction est de nouveau
+        // refusée (F2 la bloque). Lectures écartées : un refus maintenu après l'annulation (V-2) ; une annulation qui ouvrirait la
+        // correction sans motif, ou à un autre compte ; une correction qui réécrirait la copie de la facture annulée ou de son
+        // avoir (pièces figées) ; une nouvelle facture qui recopierait l'ancien lieu (celui de F1) ; une correction laissée ouverte
+        // après l'émission de F2.
+        test('V-2/R : intervention d’un particulier : la facture émise qui a copié le site refuse la correction (409) ; annulée par son avoir total, la correction passe avec un motif (journal `SITE_CORRIGE`), mêmes refus de rôle, de périmètre, de clé et de motif ; la facture annulée et son avoir gardent l’ancien lieu ; la nouvelle facture de l’intervention copie le site corrigé, puis bloque à son tour', async () => {
+          const it = await intervention(c.part.client, { siteId: c.garage.id });
+          const f1 = await factureEmise({ origine: 'INTERVENTION', id: it.id }, c.garage);
+          for (const code of ['SA', 'AT']) await refuse('intervention', it.id, corpsCorrection(c.travaux.id, MOTIF_R), code, 409, MSG.siteCopie, `${code} : F1 émise, non annulée`);
+          const a1 = await annuler(f1.id, c.garage);
+          const figeesAvant = { f1: await figee(f1.id), a1: await figee(a1.id) };
+          const corps = corpsCorrection(c.travaux.id, MOTIF_R);
+          await refuse('intervention', it.id, corps, 'TECH', 403, MSG.roleIntervention, 'F1 annulée : le technicien reste refusé');
+          await refuse('intervention', it.id, corps, 'COM', 403, MSG.commercial, 'F1 annulée : le commercial reste refusé');
+          await refuse('intervention', it.id, corps, 'CT', 404, MSG.interventionIntrouvable, 'F1 annulée : le conducteur hors périmètre reste refusé');
+          const cle = await o.cleIntegration();
+          await refuse('intervention', it.id, corps, b.entete(cle.apiKey), 401, REFUS.session, 'F1 annulée : clé d’intégration 401');
+          await refuse('intervention', it.id, corps, null, 401, REFUS.authentification, 'F1 annulée : sans session 401');
+          await refuse('intervention', it.id, corpsCorrection(c.travaux.id), 'SA', 400, MSG.motifCorrection, 'F1 annulée : motif absent 400');
+          await refuse('intervention', it.id, corpsCorrection(c.garage.id, MOTIF_R), 'SA', 400, MSG.memeSite, 'F1 annulée : même site 400');
+          await corrige('intervention', it.id, c.garage, c.travaux, { code: 'AT', motif: MOTIF_R, quoi: 'F1 annulée par son avoir total : correction admise' });
+          const lus = await b.ok(b.appeler('get', `/interventions/${it.id}/journal-saisies`));
+          assert.deepEqual([lus[0].action, lus[0].motif, lus[0].auteurNom, lus[0].avant?.site?.id, lus[0].apres?.site?.id], ['SITE_CORRIGE', MOTIF_R, b.comptes.AT.name, c.garage.id, c.travaux.id], 'journal SAV lu par l’API');
+          assert.deepEqual({ f1: await figee(f1.id), a1: await figee(a1.id) }, figeesAvant, 'F1 et A1 inchangées : ligne, lieu (garage), lignes');
+          assert.deepEqual(figeesAvant.f1.lieu, o.lieuDuSite(c.garage), 'F1 garde l’ancien lieu');
+          assert.deepEqual(figeesAvant.a1.lieu, o.lieuDuSite(c.garage), 'A1 garde l’ancien lieu');
+          for (const [nom, id] of [['F1', f1.id], ['A1', a1.id]]) {
+            const texte = await b.pdf(id);
+            assert.ok(texte.includes(CHEMIN_GARAGE) && !texte.includes('8 allée des Travaux'), `${nom} : PDF à l’ancien lieu : ${texte}`);
+          }
+          const f2 = await factureEmise({ origine: 'INTERVENTION', id: it.id }, c.travaux);
+          assert.equal(ligneLieuSite(c.travaux), CHEMIN_TRAVAUX, 'témoin : ligne de l’aide');
+          assert.ok((await b.pdf(f2.id)).includes(CHEMIN_TRAVAUX), 'F2 : PDF au site corrigé');
+          await refuse('intervention', it.id, corpsCorrection(c.garage.id, MOTIF_R), 'SA', 409, MSG.siteCopie, 'F2 émise : la correction de nouveau refusée');
+        });
+
+        // Critère « Deux factures avec lieu, une seule annulée → 409 ; les deux annulées → acceptée » (« toutes les pièces
+        // non brouillon qui portent ce lieu sont annulées »). Intervention I1 (créée par le conducteur, dans son périmètre) :
+        // F1 et F2 émises au garage ; F2, la plus récente, annulée seule : 409 ; F1 annulée à son tour : le conducteur corrige.
+        // Intervention I2 : G1 annulée seule, la plus ancienne : 409 ; G2 annulée : correction admise. Lectures écartées : une
+        // seule facture annulée qui suffirait ; la dernière facture émise (I1) ou la première (I2) qui déciderait seule ; une
+        // correction réservée à l'administration après l'annulation.
+        test('V-2/R : deux factures émises de l’intervention ont copié le site : une seule annulée (la plus récente, puis la plus ancienne), la correction reste refusée (409) ; les deux annulées, le conducteur dans son périmètre corrige', async () => {
+          const i1 = await intervention(c.part.client, { siteId: c.garage.id, code: 'CT' });
+          const f1 = await factureEmise({ origine: 'INTERVENTION', id: i1.id }, c.garage);
+          const f2 = await factureEmise({ origine: 'INTERVENTION', id: i1.id }, c.garage);
+          await annuler(f2.id, c.garage);
+          await refuse('intervention', i1.id, corpsCorrection(c.travaux.id, MOTIF_R), 'CT', 409, MSG.siteCopie, 'I1 : F2 annulée, F1 émise');
+          await annuler(f1.id, c.garage);
+          await corrige('intervention', i1.id, c.garage, c.travaux, { code: 'CT', motif: MOTIF_R, quoi: 'I1 : F1 et F2 annulées' });
+          const i2 = await intervention(c.part.client, { siteId: c.garage.id });
+          const g1 = await factureEmise({ origine: 'INTERVENTION', id: i2.id }, c.garage);
+          const g2 = await factureEmise({ origine: 'INTERVENTION', id: i2.id }, c.garage);
+          await annuler(g1.id, c.garage);
+          await refuse('intervention', i2.id, corpsCorrection(c.travaux.id, MOTIF_R), 'SA', 409, MSG.siteCopie, 'I2 : G1 annulée, G2 émise');
+          await annuler(g2.id, c.garage);
+          await corrige('intervention', i2.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'I2 : G1 et G2 annulées' });
+        });
+
+        // Critère « Facture avec avoir partiel (non annulable) → 409 ; facture réglée → 409 » ; avis : « Une facture réglée ou
+        // créditée en partie reste dans V-1 ». F, créditée en partie (avoir partiel qui recopie le lieu) : son annulation est
+        // refusée (409, refus existant, rien d'écrit) et la correction aussi (409). G, réglée : même chose. Lectures écartées :
+        // un avoir partiel pris pour une annulation ; un refus limité au statut « émise » (la facture réglée le lèverait) ; une
+        // annulation de ces factures qui serait admise.
+        test('V-2/R : facture créditée en partie ou réglée : elle ne s’annule pas (409, refus existants) et la correction du site qu’elle a copié reste refusée (409), sans écriture', async () => {
+          const it = await intervention(c.part.client, { siteId: c.garage.id });
+          const f = await factureEmise({ origine: 'INTERVENTION', id: it.id }, c.garage);
+          const partiel = await o.avoirPartiel(f.id, [{ ordre: 0, designation: 'TEST V-2/R geste commercial', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }]);
+          const p = await b.facture(partiel.id);
+          assert.deepEqual([p.type, p.statut, p.estAvoirAnnulation, p.factureOrigineId, (await b.facture(f.id)).statut], ['AVOIR', 'EMISE', false, f.id, 'EMISE'], 'témoin : avoir partiel émis, facture restée émise');
+          assert.deepEqual(await o.lieu(partiel.id), o.lieuDuSite(c.garage), 'témoin : l’avoir partiel recopie le lieu');
+          await b.refuse(() => b.avoirTotal(f.id), 409, ANNULATION_AVOIRS_PARTIELS, 'facture créditée en partie : annulation refusée');
+          await refuse('intervention', it.id, corpsCorrection(c.travaux.id, MOTIF_R), 'SA', 409, MSG.siteCopie, 'facture créditée en partie');
+          const reglee = await intervention(c.part.client, { siteId: c.garage.id });
+          const g = await factureEmise({ origine: 'INTERVENTION', id: reglee.id }, c.garage);
+          await regler(g);
+          await b.refuse(() => b.avoirTotal(g.id), 409, ANNULATION_REGLEMENT, 'facture réglée : annulation refusée');
+          await refuse('intervention', reglee.id, corpsCorrection(c.travaux.id, MOTIF_R), 'AT', 409, MSG.siteCopie, 'facture réglée');
+        });
+
+        // N13 du contrôle du cadrage (facultatif) ; N4 et commentaire de siteCopieParPieceEmise : « L'annulation n'ajoute aucun
+        // verrou : elle passe la facture ANNULEE et crée son avoir dans une même transaction […] ; une annulation pas encore
+        // validée laisse la facture émise, et la correction est refusée ». Une transaction tient la ligne de l'année de la
+        // séquence des avoirs ; l'annulation de F, lancée ensuite, prend le verrou de F puis attend la séquence (arbre de
+        // blocage). Pendant cette attente, la correction répond 409, sans attendre l'annulation (elle n'entre pas dans l'arbre de
+        // blocage) et sans écriture. Le verrou relâché, l'annulation aboutit ; la correction relancée passe. Lectures écartées :
+        // une correction qui lirait l'annulation non validée (admise trop tôt) ; une correction qui attendrait le verrou de la
+        // facture (elle ne répondrait qu'après l'annulation).
+        test('V-2/R : concurrence : une correction engagée pendant une annulation pas encore validée répond 409 sans l’attendre, sans écriture ; l’annulation validée, la correction passe', async () => {
+          const it = await intervention(c.part.client, { siteId: c.garage.id });
+          const f = await factureEmise({ origine: 'INTERVENTION', id: it.id }, c.garage);
+          const annee = Number(b.jour.slice(0, 4));
+          const tenu = await tenirVerrou(b.prisma, (tx) => tx.$executeRaw`INSERT INTO "SequenceAvoir" ("annee", "dernierNumero") VALUES (${annee}, 0)
+            ON CONFLICT ("annee") DO UPDATE SET "dernierNumero" = "SequenceAvoir"."dernierNumero"`, { contexte: 'séquence des avoirs tenue (V-2/R, annulation)' });
+          let annulationFinie = false;
+          let correctionFinie = false;
+          const annulation = Promise.resolve(b.avoirTotal(f.id)).finally(() => { annulationFinie = true; });
+          let correction;
+          let correctionBloquee;
+          let annulationEnCours;
+          try {
+            assert.ok(await attendreArbre(b.prisma, tenu.pid, { fini: () => annulationFinie, requete: 'SequenceAvoir' }), 'l’annulation attend la séquence des avoirs');
+            correction = Promise.resolve(renseigner('intervention', it.id, corpsCorrection(c.travaux.id, MOTIF_R))).finally(() => { correctionFinie = true; });
+            // Au moins deux sessions dans l'arbre : l'annulation et la correction, si elle attendait le verrou de la facture.
+            correctionBloquee = await attendreArbre(b.prisma, tenu.pid, { auMoins: 2, fini: () => correctionFinie });
+            // Bloquée, la correction ne répondrait qu'après l'annulation, donc après le relâchement du verrou.
+            if (!correctionBloquee) await correction;
+            annulationEnCours = !annulationFinie;
+          } finally {
+            tenu.liberer();
+            await tenu.fin;
+          }
+          assert.equal(correctionBloquee, false, 'la correction n’attend pas l’annulation');
+          assert.equal(annulationEnCours, true, 'la correction a répondu pendant l’annulation en cours');
+          const resCorrection = await correction;
+          assert.deepEqual([resCorrection.status, resCorrection.body.error], [409, MSG.siteCopie], JSON.stringify(resCorrection.body));
+          assert.equal((await ligne('intervention', it.id)).siteId, c.garage.id, 'site gardé');
+          assert.equal((await journal('intervention', it.id)).filter((e) => e.action === CORRIGE).length, 0, 'aucune entrée de correction');
+          const resAnnulation = await annulation;
+          assert.equal(resAnnulation.status, 200, JSON.stringify(resAnnulation.body));
+          assert.equal((await b.facture(f.id)).statut, 'ANNULEE', 'l’annulation a abouti');
+          await corrige('intervention', it.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'relancée après l’annulation validée' });
+        });
+
+        // ---------------------------------------------------------------------------------------------------------------
+        // Contrat de maintenance
+        // ---------------------------------------------------------------------------------------------------------------
+        // Critère « Contrat de maintenance : facture CONTRAT annulée → acceptée » ; périmètre 2. F1 du contrat émise au garage :
+        // 409 au texte du contrat (N5), pour chaque compte de la gestion des contrats. F1 annulée par son avoir total : le
+        // conducteur et le commercial (403), la clé (401), le motif absent (400) refusent toujours ; l'assistante technique
+        // corrige (garage → travaux), journal du contrat `SITE_CORRIGE` relu par l'API ; F1 et A1 inchangées ; F2 du contrat,
+        // émise, copie le site corrigé, et bloque à son tour. Lectures écartées : un refus maintenu après l'annulation ; le refus
+        // de l'intervention donné au contrat ; une correction qui toucherait la facture annulée ou son avoir ; une nouvelle
+        // facture qui recopierait l'ancien lieu.
+        test('V-2/R : contrat de maintenance : sa facture émise refuse la correction (409, refus propre au contrat) ; annulée par son avoir total, la gestion des contrats corrige avec un motif, mêmes refus de rôle, de clé et de motif ; la facture annulée et son avoir gardent l’ancien lieu ; la nouvelle facture du contrat copie le site corrigé', async () => {
+          const cm = await contrat(c.part.client, { siteId: c.garage.id });
+          const f1 = await factureEmise({ origine: 'CONTRAT', id: cm.id }, c.garage);
+          for (const code of GESTION_CONTRATS) await refuse('contrat', cm.id, corpsCorrection(c.travaux.id, MOTIF_R), code, 409, MSG.siteCopieContrat, `${code} : F1 du contrat émise`);
+          const a1 = await annuler(f1.id, c.garage);
+          const figeesAvant = { f1: await figee(f1.id), a1: await figee(a1.id) };
+          const corps = corpsCorrection(c.travaux.id, MOTIF_R);
+          for (const code of ['CT', 'COM']) await refuse('contrat', cm.id, corps, code, 403, MSG.roleContrat, `F1 annulée : ${code} reste refusé`);
+          const cle = await o.cleIntegration();
+          await refuse('contrat', cm.id, corps, b.entete(cle.apiKey), 401, REFUS.session, 'F1 annulée : clé d’intégration 401');
+          await refuse('contrat', cm.id, corpsCorrection(c.travaux.id), 'SA', 400, MSG.motifCorrection, 'F1 annulée : motif absent 400');
+          await corrige('contrat', cm.id, c.garage, c.travaux, { code: 'AT', motif: MOTIF_R, quoi: 'F1 du contrat annulée : correction admise' });
+          const lus = await b.ok(b.appeler('get', `/contrats-maintenance/${cm.id}/journal-saisies`));
+          assert.deepEqual([lus[0].action, lus[0].motif, lus[0].avant?.site?.id, lus[0].apres?.site?.id], ['SITE_CORRIGE', MOTIF_R, c.garage.id, c.travaux.id], 'journal du contrat lu par l’API');
+          assert.deepEqual({ f1: await figee(f1.id), a1: await figee(a1.id) }, figeesAvant, 'F1 et A1 inchangées : ligne, lieu (garage), lignes');
+          assert.deepEqual([figeesAvant.f1.lieu, figeesAvant.a1.lieu], [o.lieuDuSite(c.garage), o.lieuDuSite(c.garage)], 'F1 et A1 gardent l’ancien lieu');
+          await factureEmise({ origine: 'CONTRAT', id: cm.id }, c.travaux);
+          await refuse('contrat', cm.id, corpsCorrection(c.garage.id, MOTIF_R), 'SA', 409, MSG.siteCopieContrat, 'F2 du contrat émise : la correction de nouveau refusée');
+        });
+
+        // Critère scindé par B3 : « échéance du CR rattaché qui a copié ce site, annulée → 200 ». Contrat récurrent de type
+        // maintenance R, contrat de maintenance M (garage) rattaché ; échéance de mars émise : elle copie le garage ; correction
+        // 409 (texte du contrat). L'échéance annulée par son avoir total : M se corrige (garage → travaux) ; l'échéance annulée
+        // et son avoir gardent le garage ; la même période facturée de nouveau et émise copie le site corrigé, et bloque à son
+        // tour. Lectures écartées : une échéance annulée qui bloquerait encore (condition d'annulation limitée aux factures de
+        // l'origine CONTRAT) ; une nouvelle échéance qui recopierait l'ancien lieu.
+        test('V-2/R : échéance du contrat récurrent rattaché qui a copié le site : émise, elle refuse la correction (409) ; annulée par son avoir total, le contrat de maintenance se corrige ; l’échéance annulée et son avoir gardent l’ancien lieu ; l’échéance refacturée copie le site corrigé', async () => {
+          const r = await recurrent(c.part.client);
+          const m = await contrat(c.part.client, { siteId: c.garage.id });
+          await rattacher(r, m);
+          const e1 = await b.facturer(r.id, '2025-03-01');
+          await o.emise(e1.id);
+          assert.deepEqual(await o.lieu(e1.id), o.lieuDuSite(c.garage), 'témoin : l’échéance copie le site de M');
+          await refuse('contrat', m.id, corpsCorrection(c.travaux.id, MOTIF_R), 'SA', 409, MSG.siteCopieContrat, 'échéance émise, non annulée');
+          const a1 = await annuler(e1.id, c.garage);
+          const figeesAvant = { e1: await figee(e1.id), a1: await figee(a1.id) };
+          await corrige('contrat', m.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'échéance annulée : correction admise' });
+          assert.deepEqual({ e1: await figee(e1.id), a1: await figee(a1.id) }, figeesAvant, 'échéance annulée et avoir inchangés');
+          const e2 = await b.facturer(r.id, '2025-03-01');
+          await o.emise(e2.id);
+          assert.deepEqual(await o.lieu(e2.id), o.lieuDuSite(c.travaux), 'échéance refacturée : le site corrigé copié');
+          await refuse('contrat', m.id, corpsCorrection(c.garage.id, MOTIF_R), 'AT', 409, MSG.siteCopieContrat, 'échéance refacturée émise : la correction de nouveau refusée');
+        });
+
+        // Critère scindé par B3 : « échéance non annulée qui a copié le site d'un autre contrat → 409 ; échéance non annulée d'un
+        // CR rattaché autrefois → 409 » (variante restrictive C6 gardée, plus restrictive que le texte de l'option ; choix par
+        // défaut, à confirmer). R rattaché à M1 (garage) ; échéance émise : copie le garage ; R détaché de M1, puis rattaché à M3
+        // (site de facturation). M1, rattaché autrefois : 409 ; M3, dont le contrat récurrent a une échéance émise du site de M1 :
+        // 409 ; les deux au texte du contrat, qui nomme ce cas. L'échéance annulée par son avoir total : M1 et M3 se corrigent.
+        // Lectures écartées : un refus limité au rattachement actuel (M1 serait admis) ; la variante par périodes (M3 serait
+        // admis) ; le refus de l'intervention, qui ne nomme pas le contrat rattaché avant ; une échéance annulée qui bloquerait
+        // encore un ancien rattachement ou un autre contrat.
+        test('V-2/R : échéance non annulée d’un contrat récurrent rattaché autrefois, ou qui a copié le site d’un autre contrat de maintenance : 409 au refus propre au contrat (variante restrictive C6) ; l’échéance annulée par son avoir total, les deux contrats se corrigent', async () => {
+          const r = await recurrent(c.part.client);
+          const m1 = await contrat(c.part.client, { siteId: c.garage.id });
+          await rattacher(r, m1);
+          const e = await b.facturer(r.id, '2025-03-01');
+          await o.emise(e.id);
+          assert.deepEqual(await o.lieu(e.id), o.lieuDuSite(c.garage), 'témoin : l’échéance copie le site de M1');
+          await detacher(r);
+          const m3 = await contrat(c.part.client, { siteId: c.facturation.id });
+          await rattacher(r, m3);
+          assert.deepEqual([(await b.prisma.contratMaintenance.findUniqueOrThrow({ where: { id: m1.id } })).contratRecurrentId, (await b.prisma.contratMaintenance.findUniqueOrThrow({ where: { id: m3.id } })).contratRecurrentId], [null, r.id], 'témoin : M1 détaché, M3 rattaché');
+          await refuse('contrat', m1.id, corpsCorrection(c.travaux.id, MOTIF_R), 'SA', 409, MSG.siteCopieContrat, 'M1 : échéance non annulée d’un contrat récurrent rattaché autrefois');
+          await refuse('contrat', m3.id, corpsCorrection(c.travaux.id, MOTIF_R), 'AT', 409, MSG.siteCopieContrat, 'M3 : échéance non annulée qui a copié le site de M1');
+          await annuler(e.id, c.garage);
+          await corrige('contrat', m1.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'M1 : échéance annulée' });
+          await corrige('contrat', m3.id, c.facturation, c.travaux, { code: 'AT', motif: MOTIF_R, quoi: 'M3 : échéance annulée' });
+        });
       });
     });
   });
