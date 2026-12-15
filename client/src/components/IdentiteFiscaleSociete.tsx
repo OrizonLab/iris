@@ -9,10 +9,16 @@ import {
  * (PUT /api/company, super administrateur seul). En lecture seule pour l'administration. Ces données sont attendues pour
  * la facturation électronique : aucune n'est exigée pour émettre une facture aujourd'hui (« Prêt à facturer » les signale
  * sans bloquer), sauf l'option pour les débits, à « Non », pour émettre une facture d'échéance d'un contrat récurrent
- * (K-1b-1 ; aide et texte de K-1b-3, choix C14, à confirmer). L'IBAN et le BIC ne sont montrés que s'ils ont été lus
+ * (K-1b-1 ; aide et texte de K-1b-3, choix C14, à confirmer). Avec « Oui », la facture d'échéance s'émet et copie le réglage ;
+ * la mention de l'option s'écrit dans les mentions légales (K-1b Q5, réponse C de Nelson du 13-12-2026 ; lot CR-S1). Aide
+ * de sa date d'effet (QN-3, réponse « recommandée » de Nelson du 13-12-2026), qui ne dit que sa source. L'IBAN et le BIC ne sont montrés que s'ils ont été lus
  * (administration seule, côté serveur). Leur copie sur une facture émise (lot FE-2a-2, moyen « virement ») se lit avec la
  * facture : l'aide le dit (docs/MODELE-DROITS-COMPTES.md, bloc « Identité fiscale de la société »).
  */
+// QN-3 (réponse « recommandée » de Nelson du 13-12-2026 ; lot CR-S1) : aide près du réglage, qui ne dit que sa source
+// (texte de la question, BOI-TVA-BASE-20-50-10 § 50 ; validé par l'avis de l'expert-comptable du lot).
+const AIDE_DATE_EFFET_DEBITS = 'L’option prend effet le premier jour du mois qui suit son exercice (BOI-TVA-BASE-20-50-10 § 50).';
+
 export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, coordonneesBancaires }: {
   valeurs: SaisieIdentiteFiscale;
   onChange: (valeurs: SaisieIdentiteFiscale) => void;
@@ -79,11 +85,12 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
 
         <div className="form-group min-w-0">
           <label className="form-label" htmlFor={`${id}-debits`}>Option pour les débits</label>
-          <select id={`${id}-debits`} value={valeurs.optionDebits} disabled={!modifiable} aria-describedby={`${id}-debits-aide`} onChange={(e) => maj('optionDebits', e.target.value as SaisieIdentiteFiscale['optionDebits'])} className="form-input">
+          <select id={`${id}-debits`} value={valeurs.optionDebits} disabled={!modifiable} aria-describedby={`${id}-debits-aide ${id}-debits-source`} onChange={(e) => maj('optionDebits', e.target.value as SaisieIdentiteFiscale['optionDebits'])} className="form-input">
             <option value="">{NON_RENSEIGNE}</option>
             {OPTIONS_DEBITS.map((option) => <option key={option.valeur} value={option.valeur}>{option.libelle}</option>)}
           </select>
-          <p id={`${id}-debits-aide`} className="mt-1 text-xs text-gray-500">À renseigner pour émettre une facture d’échéance d’un contrat récurrent ; avec « Oui », leur émission attend le choix du texte de la mention.</p>
+          <p id={`${id}-debits-aide`} className="mt-1 text-xs text-gray-500">À renseigner pour émettre une facture d’échéance d’un contrat récurrent ; avec « Oui », écrivez la mention de cette option dans les mentions légales.</p>
+          <p id={`${id}-debits-source`} className="mt-1 text-xs text-gray-500">{AIDE_DATE_EFFET_DEBITS}</p>
         </div>
 
         {texte('adresseReceptionStatuts', 'Adresse de réception des statuts (BT-34)')}

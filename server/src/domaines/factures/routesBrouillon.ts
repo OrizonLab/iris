@@ -85,7 +85,7 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
         const facture = await tx.facture.findFirst({
           where: pieceVisible(paramId(req), req.user?.role),
-          include: { echeancesFacturees: { select: { periodeDebut: true, periodeFin: true, dateFacturationPrevue: true, fin: true } } },
+          include: { echeancesFacturees: { select: { periodeDebut: true, periodeFin: true, dateFacturationPrevue: true, debut: true, fin: true } } },
         });
         if (!facture) return refuser(404, 'Facture introuvable.');
         if (facture.statut !== 'BROUILLON') return refuser(409, 'Seul un brouillon se modifie.');

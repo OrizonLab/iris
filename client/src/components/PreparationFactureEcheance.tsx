@@ -4,7 +4,7 @@ import { apiFetch } from '../api';
 import { fmtMontantDocument } from '../lib/formats';
 import { jourDe, tvaLisible } from '../lib/contratsRecurrents';
 import {
-  colonnesLigneApercu, enTetePrixUnitaireApercu, groupesAlertes, periodeCouverteLisible, periodeDuAu, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION,
+  colonnesLigneApercu, enTetePrixUnitaireApercu, groupesAlertes, periodeCouverteLisible, periodeDuAu, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION, TITRE_RAPPELS,
   type ApercuFactureEcheance,
 } from '../lib/factureEcheance';
 
@@ -13,7 +13,8 @@ import {
 // aperçu rendu par le serveur (GET …/echeances/:periodeDebut/apercu-facture), puis création du brouillon (POST
 // …/echeances/:periodeDebut/facture, avec le total HT de l'aperçu lu : un changement entre les deux est refusé). Les colonnes,
 // la sous-ligne, la mention de régularisation et les libellés des totaux sont ceux du PDF (choix C7) ; l'écran n'additionne
-// rien et ne recompose aucun texte de montant. Alertes en deux groupes, messages du serveur tels quels (C8). Dates
+// rien et ne recompose aucun texte de montant. Alertes en trois groupes (C8 ; rappels sans refus, CR-S1), messages du
+// serveur tels quels. Dates
 // préremplies au jour de la société rendu par l'aperçu (choix 7 de la v3). Avertissement avant la création (C9) : un
 // brouillon d'échéance ne se supprime pas et fige le contrat (QN-5). Le serveur reste juge de tout refus.
 // ---------------------------------------------------------------------------
@@ -136,6 +137,10 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
         {alertes.emission.length > 0 && <div role="status" aria-label="Refus de l’émission" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
           <p className="m-0 font-medium">{TITRE_ALERTES_EMISSION}</p>
           <ul className="m-0 list-disc pl-5">{alertes.emission.map((a) => <li key={a.code}>{a.message}</li>)}</ul>
+        </div>}
+        {alertes.rappels.length > 0 && <div role="status" aria-label="Rappels avant l’émission" className="rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900">
+          <p className="m-0 font-medium">{TITRE_RAPPELS}</p>
+          <ul className="m-0 list-disc pl-5">{alertes.rappels.map((a) => <li key={a.code}>{a.message}</li>)}</ul>
         </div>}
       </>}
       {cree ? <p role="status" className="text-sm text-emerald-700 m-0">

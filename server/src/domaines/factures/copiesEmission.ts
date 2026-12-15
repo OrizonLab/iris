@@ -17,7 +17,8 @@ import { CHAMPS_LIEU_EXECUTION, categorieALEmission, copiesLieuExecution } from 
 
 // Option pour les débits copiée : le réglage de la société (CompanySettings.optionDebits) sur trois valeurs, comme K-1b-2
 // (Facture_option_debits_check). « Non renseigné » est copié tel quel, sans refus, hors facture d'échéance (Q1 A ; la
-// facture d'échéance garde les refus de controlerEtFigerEcheance, contratsRecurrents/facturation.ts).
+// facture d'échéance garde le refus de controlerEtFigerEcheance, contratsRecurrents/facturation.ts, qui copie « Oui »
+// depuis K-1b Q5 C).
 export type OptionDebitsEmission = 'OUI' | 'NON' | 'NON_RENSEIGNE';
 export function optionDebitsEmission(optionDebits: boolean | null | undefined): OptionDebitsEmission {
   if (optionDebits === true) return 'OUI';

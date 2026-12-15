@@ -121,11 +121,12 @@ export function sousLigneEcheance(copie: CopieLigne): string | null {
 export const prixAnnuelCentimes = (quantite: unknown, prixUnitaireHt: unknown): bigint =>
   centimesProrataLigne(texteDecimal(quantite, 3), texteDecimal(prixUnitaireHt, 2), 1n, 1n);
 
-// Texte de la mention de régularisation (paramètre Parametres.mentionRegularisation ; K-1b Q2 reposée, sans réponse :
-// option (c), choix 17, à confirmer). Seul repère admis : {prix annuel}, une fois au plus, remplacé par le prix annuel
+// Texte de la mention de régularisation (paramètre Parametres.mentionRegularisation). Valeur par défaut : texte (a') de
+// l'avis de l'expert-comptable sur #821, retenu par Nelson le 13-12-2026 (K-1b Q2, « Q2: a' » ; lot « contrats récurrents,
+// suites », CR-S1), à la place de (c), livré sans réponse. Seul repère admis : {prix annuel}, une fois au plus, remplacé par le prix annuel
 // figé de la ligne ; un texte sans repère s'imprime tel quel.
 export const REPERE_PRIX_ANNUEL = '{prix annuel}';
-export const MENTION_REGULARISATION_PAR_DEFAUT = 'Régularisation de fin d’année (prix annuel : {prix annuel} HT)';
+export const MENTION_REGULARISATION_PAR_DEFAUT = 'Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l’année.';
 export const REFUS_MENTION_REGULARISATION_LONGUEUR = 'Le texte de la mention de régularisation doit contenir de 1 à 300 caractères, sans caractère de contrôle.';
 export const REFUS_MENTION_REGULARISATION_REPERE = 'Le texte de la mention de régularisation n’admet que le repère {prix annuel}, une fois au plus.';
 // Même règle que les textes libres du registre (`texteSansControle`, metier.ts, non importé ici pour garder ce module sans

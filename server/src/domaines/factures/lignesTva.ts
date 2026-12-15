@@ -56,13 +56,16 @@ export function uniteEtCasSaisis(ligne: { unite?: unknown; casTvaZeroId?: unknow
 // bord, vide → nulle. Le devis la borne déjà à 40 caractères (devis/metier.ts).
 export const uniteReprise = (unite: string | null | undefined) => unite?.trim() || null;
 
-// FE-2b Q4 : option B (M-5), appliquée jusqu'au lot de Q4 A (réponse de Nelson du 13-12-2026, lot prévu) : l'unité d'une
-// ligne d'échéance d'un contrat récurrent est nulle à la création et se saisit sur le brouillon (la ligne vaut 1 × le
-// montant de la période ; quantité et unité du contrat restent dans sa désignation et dans le registre des échéances). La
-// réponse A se codera ici : la ligne portera le texte fixe « période » (cadrage FE-2b v3, § 12.1) ; jamais l'unité du
-// contrat avec une quantité de 1 (avis du 13-12-2026 sur le cadrage, § 3.3).
+// FE-2b Q4 A (réponse de Nelson du 13-12-2026, « Q4: A » ; lot « contrats récurrents, suites », CR-S1) : la ligne d'une
+// facture d'échéance d'un contrat récurrent porte le texte fixe « période » dès sa création (cadrage FE-2b v3, § 12.1) : la
+// ligne vaut 1 × le montant de la période ; quantité et unité du contrat restent dans sa désignation et dans le registre
+// des échéances ; jamais l'unité du contrat avec une quantité de 1 (avis du 13-12-2026 sur le cadrage, § 3.3). Valeur
+// décidée par Nelson, gardée dans le code (règle permanente 1) ; elle reste modifiable sur le brouillon comme toute unité
+// (FE-2b-2). Son code officiel (BT-130) se tire, comme toute unité, de la table de correspondance saisie à l'installation
+// (vide à l'installation, FE-2 Q5 A) : rien n'est inventé ici.
+export const UNITE_LIGNE_ECHEANCE = 'période';
 export function uniteLigneEcheance(_ligneContrat: { unite: string | null }): string | null {
-  return null;
+  return UNITE_LIGNE_ECHEANCE;
 }
 
 // --- Règle d'un cas par facture (Q1 A) et mélange (Q2) ---
