@@ -19,7 +19,8 @@ import { interventionDAffaireAnnulee, refusAffaireAnnulee } from './affaireAnnul
 // - une intervention de tout statut sauf annulée (terminée comprise : cas ordinaire au moment de facturer) ; sans site, le
 //   site se renseigne ; avec un site, il se corrige (lot V-2) : motif saisi obligatoire (motifInterventionValide), autre
 //   site que l'actuel, refus dès qu'une pièce émise et non annulée de l'intervention a copié le site
-//   (siteCopieParPieceEmise ; une facture annulée et son avoir d'annulation ne comptent plus depuis le lot V-2/R) ; mêmes
+//   (siteCopieParPieceEmise ; une facture annulée et son avoir d'annulation ne comptent plus depuis le lot V-2/R, ni une
+//   facture émise à 0,00 € depuis le lot V-2/R0) ; mêmes
 //   comptes et mêmes refus que la saisie ;
 // - refusée pour l'intervention d'une affaire annulée (réponse 4 de Nelson du 05-12-2026, affaireAnnulee.ts), pour la
 //   visite d'un contrat annulé (sa facture est refusée) et pour un client désactivé (comme la création d'une suite) ;

@@ -77,11 +77,12 @@ const MSG = {
   siteIntrouvableContrat: 'Site introuvable.',
   // Correction (lot V-2 ; clients/siteRenseigne.ts et contrats/siteRenseigne.ts, 0ef8d1f). Refus de la pièce qui a copié le
   // site réécrits par le lot V-2/R (B1 et N5 du contrôle du cadrage, 0c29808) : celui de l'intervention, et celui du contrat,
-  // qui nomme en plus le cas de la variante C6.
-  siteCopie: 'Une ou plusieurs factures émises et non annulées ont déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
+  // qui nomme en plus le cas de la variante C6 ; puis par le lot V-2/R0 (une facture émise à 0,00 € ne compte plus : clause
+  // retirée du refus de l'intervention, puis incise N-R0-1 de l'avis de l'expert-comptable sur #919 dans les deux refus).
+  siteCopie: 'Une ou plusieurs factures émises et non annulées ont déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune annulée par son avoir total (une facture émise à 0,00 € ne compte pas ; une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
   // Refus du contrat corrigé par l'audit droits et sécurité de #914 (note N-2 de l'avis de l'expert-comptable sur #914) : le
   // contrat de maintenance dont l'échéance a copié le site peut avoir été rattaché avant ou après lui.
-  siteCopieContrat: 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total. Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
+  siteCopieContrat: 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise à 0,00 € ne compte pas). Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
   memeSite: 'Choisissez un autre site que le site actuel.',
   motifCorrection: 'Indiquez le motif de la correction du site (3 à 500 caractères, sans caractère de contrôle).',
   conflitRattachement: 'Conflit concurrent : le rattachement du contrat a changé ; rechargez la liste et réessayez.',
@@ -1561,9 +1562,12 @@ if (!process.env.TEST_DATABASE_URL) {
         //  - U, un centime : 1 × 0,01 € HT à 20 % → TVA 0,002 € arrondie à 0,00 €, TTC 0,01 €. Bloque (409). Écarte « TTC au plus
         //    0,01 € » (mutant « ≤ 0,01 » de #529), « TVA nulle » (sa TVA vaut 0,00 €) et tout arrondi plus large que le centime
         //    (au dixième ou à l'euro, U vaudrait 0) ;
-        //  - non départagées, et dites équivalentes : « HT nul » et « TTC nul », « > 0 » et « <> 0 » : toute pièce non brouillon a
-        //    ses totaux positifs ou nuls et TTC = HT + TVA (verifier_coherence_piece, migration 20261125120000_coherence_pieces_emises),
-        //    et la requête écarte déjà les brouillons ; une facture réglée à 0,00 € ne se construit pas (#529).
+        //  - T, TVA seule : 0,00 € HT, 0,01 € de TVA à 20 %, 0,01 € TTC. Ne se crée pas par l'API, mais la base l'admet (la TVA n'est
+        //    pas gardée par sa base, #243 ; même preuve que C2 de l'audit des montants de #530, avoir-non-nul.test.mjs) : écrite en
+        //    SQL sur un brouillon, puis émise par l'API. Bloque (409). Écarte « HT nul » (audit des droits de #919, C1) ;
+        //  - non départagées, et dites équivalentes : « > 0 » et « <> 0 » : toute pièce non brouillon a ses totaux positifs ou nuls
+        //    (verifier_coherence_piece, migration 20261125120000_coherence_pieces_emises), et la requête écarte déjà les brouillons ;
+        //    une facture réglée à 0,00 € ne se construit pas (#529).
         describe('Lot V-2/R0 : une facture émise à 0,00 € garde l’ancien lieu mais ne bloque plus la correction du site', () => {
           // Refus existants, au texte exact (factures/routes.ts et factures/metier.ts, inchangés par le lot).
           const ANNULATION_ZERO = 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.';
@@ -1661,6 +1665,42 @@ if (!process.env.TEST_DATABASE_URL) {
             const avoirU = await annuler(u.id, c.garage);
             assert.deepEqual(await totauxDe(avoirU.id), UN_CENTIME, 'témoin : l’avoir total de U vaut 0,01 €, et non 0,00 €');
             await corrige('intervention', i2.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'U annulée par son avoir total : correction admise' });
+          });
+
+          // Lecture « HT nul » écartée (audit des droits de #919, C1 ; même preuve que C2 de l'audit des montants de #530) : T, pièce
+          // de TVA seule, pour l'intervention et pour le contrat (les deux requêtes). Brouillon d'une ligne offerte créé par l'API
+          // (date de la prestation posée), porté en SQL à 0,01 € de TVA à 20 % (totaux, ventilation, TTC de la ligne ; le HT reste
+          // nul), puis émis par l'API, qui copie le site et pose ses écritures depuis la ventilation (client 0,01 €, TVA 0,01 €) ;
+          // la garde de cohérence l'admet au COMMIT. T doit 0,01 € : ce n'est pas une facture à 0,00 €, elle bloque (409, texte de
+          // l'intervention ou du contrat) ; « HT nul » (`"totalHt" <> 0`) ne la compterait pas. Annulée par son avoir total de
+          // 0,01 €, la correction passe (V-2/R).
+          test('V-2/R0 : la frontière se lit sur le TTC, et non sur le HT : une facture de TVA seule (0,00 € HT, 0,01 € de TVA, 0,01 € TTC), écrite en SQL puis émise par l’API, bloque (409) la correction du site de l’intervention et du contrat jusqu’à son avoir total', async () => {
+            const tvaSeule = async (affaire, site, quoi) => {
+              const brouillon = await o.brouillon({ client: c.part.client, affaire, lignes: LIGNE_OFFERTE() });
+              await b.ok(o.patch(brouillon.id, { datePrestation: DATE_PRESTATION }));
+              await b.prisma.$transaction(async (tx) => {
+                await tx.facture.update({ where: { id: brouillon.id }, data: { totalTva: 0.01, totalTtc: 0.01 } });
+                await tx.factureLigne.updateMany({ where: { factureId: brouillon.id }, data: { totalTtc: 0.01 } });
+                await tx.factureVentilationTva.deleteMany({ where: { factureId: brouillon.id } });
+                await tx.factureVentilationTva.create({ data: { factureId: brouillon.id, tauxTva: 20, totalHt: 0, totalTva: 0.01, totalTtc: 0.01 } });
+              });
+              await o.emise(brouillon.id);
+              const t = await b.facture(brouillon.id);
+              assert.deepEqual([t.type, t.statut, t.numero !== null, t.totalHt, t.totalTva, t.totalTtc], ['FACTURE', 'EMISE', true, '0.00', '0.01', '0.01'], `témoin : ${quoi} émise, TVA seule`);
+              assert.deepEqual(await o.lieu(t.id), o.lieuDuSite(site), `témoin : ${quoi} copie le site`);
+              return t;
+            };
+            const it = await intervention(c.part.client, { siteId: c.garage.id });
+            const ti = await tvaSeule({ origine: 'INTERVENTION', id: it.id }, c.garage, 'T de l’intervention');
+            for (const code of ['SA', 'AT']) await refuse('intervention', it.id, corpsCorrection(c.travaux.id, MOTIF_R), code, 409, MSG.siteCopie, `${code} : T de l’intervention, 0,00 € HT mais 0,01 € TTC, bloque`);
+            const avoirTi = await annuler(ti.id, c.garage);
+            assert.deepEqual(await totauxDe(avoirTi.id), ['0.00', '0.01', '0.01'], 'témoin : l’avoir total de T vaut 0,01 € TTC');
+            await corrige('intervention', it.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'T de l’intervention annulée par son avoir total : correction admise' });
+            const cm = await contrat(c.part.client, { siteId: c.garage.id });
+            const tc = await tvaSeule({ origine: 'CONTRAT', id: cm.id }, c.garage, 'T du contrat');
+            for (const code of GESTION_CONTRATS) await refuse('contrat', cm.id, corpsCorrection(c.travaux.id, MOTIF_R), code, 409, MSG.siteCopieContrat, `${code} : T du contrat, 0,00 € HT mais 0,01 € TTC, bloque`);
+            await annuler(tc.id, c.garage);
+            await corrige('contrat', cm.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'T du contrat annulée par son avoir total : correction admise' });
           });
 
           // Consigne du lot : « facture à 0,00 € plus une facture à montant non nul non annulée → 409 au texte REFUS_SITE_COPIE ;
