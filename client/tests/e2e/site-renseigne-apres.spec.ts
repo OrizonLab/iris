@@ -21,18 +21,29 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // (server/src/domaines/factures/enTete.ts, interventions/siteRenseigne.ts, clients/siteRenseigne.ts), apostrophe typographique.
 const RENSEIGNER = 'Renseigner le site';
 const ENREGISTRER = 'Enregistrer le site';
-const AIDE_SITE_INTERVENTION = 'Le site se renseigne une fois : il ne se change plus ensuite. Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
-const AIDE_SITE_CONTRAT = 'Le site se renseigne une fois : il ne se change plus ensuite. Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
+// Aides réécrites par le lot V-2 (le site se corrige, avec un motif, tant qu'aucune facture émise ne l'a copié ; adresse de
+// livraison d'une facture de biens, N2 du mode 2 de #906).
+const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise ne l’a copié. Une facture déjà émise ne change pas.';
+const AIDE_SITE_INTERVENTION = `La facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
+const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). La facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE}`;
 const SANS_SITE_CLIENT = 'Ce client n’a aucun site : ajoutez-le d’abord sur la fiche du client.';
 const CHOISISSEZ = 'Choisissez un site.';
 const SUCCES_INTERVENTION = 'Site de l’intervention renseigné.';
 const SUCCES_CONTRAT = 'Site du contrat renseigné : les visites générées ensuite le porteront.';
-const DEJA_SITE = 'L’intervention a déjà un site.';
+// Depuis le lot V-2, un site renseigné entre-temps fait de la demande une correction, refusée sans motif.
+const REFUS_MOTIF_CORRECTION = 'Indiquez le motif de la correction du site (3 à 500 caractères, sans caractère de contrôle).';
 const REFUS_ROLE = 'Saisie du site réservée à l’encadrement SAV.';
 const SIGNAL_LIEU_INTERVENTION = 'Lieu des travaux absent : l’intervention n’a pas de site ; renseignez-le sur l’intervention (« Renseigner le site »), sinon la facture n’imprimera que l’adresse du client, ce qui ne suffit que si les travaux y ont été exécutés.';
 const DEBUT_SIGNAL_LIEU = 'Lieu des travaux absent';
 const MENTION_AFFAIRE_ANNULEE = 'Affaire annulée';
 const motifSite = (nom: string, ville: string) => `Site renseigné : ${nom} (${ville})`;
+// Lot V-2 (RenseignerSite.tsx en mode correction, Interventions.tsx, clients/siteRenseigne.ts).
+const CORRIGER = 'Corriger le site';
+const AIDE_MOTIF_CORRECTION = 'La correction est journalisée avec ce motif (3 à 500 caractères).';
+const MOTIF_DEMANDE = 'Indiquez le motif de la correction (3 caractères au moins).';
+const SUCCES_CORRECTION = 'Site de l’intervention corrigé.';
+const REFUS_SITE_COPIE = 'Une facture émise a déjà copié ce site comme lieu : il ne se corrige plus (une facture émise ne change pas).';
+const MOTIF_V2 = 'Site choisi par erreur : les travaux ont eu lieu à la maison de campagne';
 
 type Client = { id: string; raisonSociale: string };
 type Site = { id: string; nom: string; ville: string };
@@ -135,6 +146,9 @@ const bouton = (portee: Locator, nom: string) => portee.getByRole('button', { na
 const dialogueIntervention = (page: Page, i: Intervention) => page.getByRole('dialog', { name: `Renseigner le site de ${i.reference}`, exact: true });
 const dialogueContrat = (page: Page, c: Contrat) => page.getByRole('dialog', { name: `Renseigner le site du contrat ${c.titre}`, exact: true });
 const listeSites = (dialogue: Locator) => dialogue.getByRole('combobox', { name: 'Site', exact: true });
+const dialogueCorrection = (page: Page, i: Intervention) => page.getByRole('dialog', { name: `Corriger le site de ${i.reference}`, exact: true });
+const nouveauSite = (dialogue: Locator) => dialogue.getByRole('combobox', { name: 'Nouveau site', exact: true });
+const motifCorrection = (dialogue: Locator) => dialogue.getByRole('textbox', { name: /^Motif de la correction/ });
 // Options de la liste des sites, attendues dans l'ordre (assertion qui attend le chargement des sites du client).
 const optionsAttendues = (liste: Locator, textes: string[]) => expect(liste.locator('option')).toHaveText(textes);
 const largeurPage = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -149,7 +163,7 @@ test.describe('Site renseigné après coup (lot QL-2)', () => {
   // copie le site comme lieu des travaux. Refus du serveur (site renseigné entre-temps) : son message s'affiche dans le dialogue,
   // qui reste ouvert. Bouton absent : intervention qui a un site, intervention annulée (fiche), intervention d'une affaire
   // annulée ; témoins : l'intervention terminée et une intervention à planifier sans site, qui l'offrent.
-  // Lectures écartées : un site changé une fois renseigné ; un signal figé à la création du brouillon ; un lieu imprimé à partir
+  // Lectures écartées : un site changé sans motif une fois renseigné (lot V-2) ; un signal figé à la création du brouillon ; un lieu imprimé à partir
   // du domicile (adresse du client) ; un bouton offert là où le serveur refuse ; un refus du serveur muet à l'écran.
   test('intervention terminée sans site : l’encadrement SAV choisit le site parmi ceux du client depuis la liste des interventions ; le journal SAV le trace, le signal du brouillon d’un particulier disparaît et la facture émise copie le lieu ; aucun bouton pour une intervention qui a un site, annulée ou d’une affaire annulée', async ({ connexion, request, session }) => {
     test.slow();
@@ -251,7 +265,7 @@ test.describe('Site renseigné après coup (lot QL-2)', () => {
     expect(await siteLuAnnulee(a, annulee.id), 'intervention annulée : toujours sans site').toBeNull();
 
     // Refus du serveur : le site de l'intervention à planifier renseigné entre-temps, le dialogue montre le message du serveur
-    // et reste ouvert ; le premier site reste.
+    // (depuis le lot V-2, la demande devient une correction, refusée sans motif) et reste ouvert ; le premier site reste.
     await page.goto('/interventions', { waitUntil: 'networkidle' });
     await bouton(carte(page, aPlanifier.titre), RENSEIGNER).click();
     dialogue = dialogueIntervention(page, aPlanifier);
@@ -259,7 +273,7 @@ test.describe('Site renseigné après coup (lot QL-2)', () => {
     await a.envoyer('post', `/interventions/${aPlanifier.id}/site`, { siteId: domicile.id }, 200);
     await listeSites(dialogue).selectOption({ label: 'Maison de campagne — Saint-Lô' });
     await bouton(dialogue, ENREGISTRER).click();
-    await expect(dialogue.getByRole('alert')).toHaveText(DEJA_SITE);
+    await expect(dialogue.getByRole('alert')).toHaveText(REFUS_MOTIF_CORRECTION);
     await expect(dialogue).toBeVisible();
     expect((await siteLu(a, aPlanifier.id))?.id, 'le premier site reste').toBe(domicile.id);
     await bouton(dialogue, 'Annuler').click();
@@ -412,5 +426,81 @@ test.describe('Site renseigné après coup (lot QL-2)', () => {
     await bouton(dialogue, 'Annuler').click();
     await expect(dialogue).toHaveCount(0);
     expect(await siteLu(a, planifiee.id)).toBeNull();
+  });
+
+  // Lot V-2 : point V-2 de l'avis de l'expert-comptable sur #902 ; réponse de Nelson du 15-12-2026 (04:16:35 UTC) à la carte
+  // « Permettre de corriger un site déjà renseigné par erreur, avec un motif ? » (texte de Claude Code) : « Oui, avant toute
+  // facture émise ». Cadrage V-2, périmètre 2 et critère « Écran : bouton, dialogue, motif obligatoire, message de succès ;
+  // refus du serveur affiché ». Un particulier, trois sites. Intervention A créée sur « Domicile » par erreur : la carte offre
+  // « Corriger le site » (et non « Renseigner le site ») ; le dialogue « Corriger le site de … » porte l'aide, le site actuel,
+  // les seuls autres sites du client et le champ « Motif de la correction » ; sans motif, l'écran le demande sans rien
+  // écrire ; avec un motif, le message de réussite s'affiche, la carte montre le nouveau site et le journal SAV porte l'entrée
+  // `SITE_CORRIGE` et le motif saisi. Intervention B, dont une facture émise a copié le site : le refus du serveur s'affiche
+  // dans le dialogue, qui reste ouvert ; le site reste. Lectures écartées : une correction sans motif ; le site actuel offert
+  // comme nouveau site ; un refus du serveur muet ; un succès affiché comme une saisie (« renseigné »).
+  test('corriger le site d’une intervention (lot V-2) : « Corriger le site », site actuel, autres sites du client, motif obligatoire, message de réussite et journal ; refus affiché quand une facture émise a copié le site', async ({ connexion, request, session }) => {
+    test.slow();
+    const a = outilsApi(request, session.token);
+    const suffixe = suffixeUnique();
+    const client = await a.envoyer<Client>('post', '/clients', { raisonSociale: `E2E V-2 particulier ${suffixe}`, typeClient: 'PARTICULIER' }, 201);
+    const domicile = await a.envoyer<Site>('post', `/clients/${client.id}/sites`, { nom: 'Domicile', adresse: '4 rue du Particulier', codePostal: '14000', ville: 'Caen', estSiteFacturation: true }, 201);
+    const travaux = await a.envoyer<Site>('post', `/clients/${client.id}/sites`, { nom: 'Maison de campagne', adresse: '8 allée des Travaux', codePostal: '50000', ville: 'Saint-Lô' }, 201);
+    await a.envoyer<Site>('post', `/clients/${client.id}/sites`, { nom: 'Garage', adresse: '21 chemin du Garage', codePostal: '14400', ville: 'Bayeux' }, 201);
+    const erronee = await intervention(a, { clientId: client.id, siteId: domicile.id, titre: `E2E V-2 site erroné ${suffixe}` });
+    const facturee = await intervention(a, { clientId: client.id, siteId: travaux.id, titre: `E2E V-2 site facturé ${suffixe}` });
+    // Facture de B émise par l'API (date de la prestation posée d'abord) : elle copie le site comme lieu des travaux.
+    const facture = await a.envoyer<Piece>('post', '/factures', {
+      clientId: client.id, origine: 'INTERVENTION', interventionId: facturee.id, dateEmission: dateDuJour(), dateEcheance: dateDuJour(),
+      lignes: [{ designation: `Dépannage E2E V-2 ${suffixe}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }],
+    }, 201);
+    await a.envoyer('patch', `/factures/${facture.id}/brouillon`, { datePrestation: '15-03-2025' });
+    const emise = await a.envoyer<Piece>('post', `/factures/${facture.id}/emettre`, {}, 200);
+    expect(emise).toMatchObject({ statut: 'EMISE', lieuExecutionAdresse: '8 allée des Travaux', lieuExecutionVille: 'Saint-Lô' });
+
+    const page = await connexion('SA');
+    const erreursPage: string[] = [];
+    page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
+    await page.goto('/interventions', { waitUntil: 'networkidle' });
+    const carteErronee = carte(page, erronee.titre);
+    await expect(carteErronee).toContainText('Site : Domicile (Caen)');
+    await expect(bouton(carteErronee, RENSEIGNER), 'site renseigné : pas de « Renseigner le site »').toHaveCount(0);
+
+    // Dialogue de correction : titre, aide, site actuel, autres sites du client seulement, motif.
+    await bouton(carteErronee, CORRIGER).click();
+    let dialogue = dialogueCorrection(page, erronee);
+    await expect(dialogue).toBeVisible();
+    await expect(dialogue).toHaveAccessibleDescription(AIDE_SITE_INTERVENTION);
+    await expect(dialogue.getByText('Site actuel : Domicile — Caen', { exact: true })).toBeVisible();
+    await optionsAttendues(nouveauSite(dialogue), ['Choisir un site', 'Garage — Bayeux', 'Maison de campagne — Saint-Lô']);
+    await expect(dialogue.getByText(AIDE_MOTIF_CORRECTION, { exact: true })).toBeVisible();
+    await nouveauSite(dialogue).selectOption({ label: 'Maison de campagne — Saint-Lô' });
+    await bouton(dialogue, CORRIGER).click();
+    await expect(dialogue.getByRole('alert')).toHaveText(MOTIF_DEMANDE);
+    expect((await siteLu(a, erronee.id))?.id, 'aucune correction écrite sans motif').toBe(domicile.id);
+    await motifCorrection(dialogue).fill(MOTIF_V2);
+    const reponse = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/interventions/${erronee.id}/site` && r.request().method() === 'POST');
+    await bouton(dialogue, CORRIGER).click();
+    expect((await reponse).status()).toBe(200);
+    await expect(dialogue).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: SUCCES_CORRECTION })).toHaveText(SUCCES_CORRECTION);
+    await expect(carteErronee).toContainText('Site : Maison de campagne (Saint-Lô)');
+    expect((await siteLu(a, erronee.id))?.id).toBe(travaux.id);
+    const entrees = (await a.lire<Entree[]>(`/interventions/${erronee.id}/journal-saisies`)).filter((e) => e.action === 'SITE_CORRIGE');
+    expect(entrees).toHaveLength(1);
+    expect(entrees[0]).toMatchObject({ action: 'SITE_CORRIGE', motif: MOTIF_V2, auteurNom: (session.user as { name: string }).name });
+
+    // Intervention dont une facture émise a copié le site : le refus du serveur s'affiche, le dialogue reste ouvert.
+    await bouton(carte(page, facturee.titre), CORRIGER).click();
+    dialogue = dialogueCorrection(page, facturee);
+    await expect(dialogue.getByText('Site actuel : Maison de campagne — Saint-Lô', { exact: true })).toBeVisible();
+    await nouveauSite(dialogue).selectOption({ label: 'Garage — Bayeux' });
+    await motifCorrection(dialogue).fill(MOTIF_V2);
+    await bouton(dialogue, CORRIGER).click();
+    await expect(dialogue.getByRole('alert')).toHaveText(REFUS_SITE_COPIE);
+    await expect(dialogue).toBeVisible();
+    expect((await siteLu(a, facturee.id))?.id, 'le site copié par la facture émise reste').toBe(travaux.id);
+    await bouton(dialogue, 'Annuler').click();
+    await expect(dialogue).toHaveCount(0);
+    expect(erreursPage, 'aucune erreur de la page').toEqual([]);
   });
 });

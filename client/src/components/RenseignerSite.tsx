@@ -4,24 +4,32 @@ import { apiFetch } from '../api';
 // ---------------------------------------------------------------------------
 // Dialogue « Renseigner le site » (lot QL-2, réponse de Nelson du 14-12-2026 à la carte QL-2, option « Lot pour renseigner
 // le site après ») : choisit le site d'une intervention ou d'un contrat de maintenance qui n'en a pas, parmi les sites de
-// son client (GET /api/clients/:id). Le site se renseigne une fois et ne se change plus ensuite (lecture retenue, à
-// corriger par Nelson si besoin). Ouvert depuis la liste des interventions (encadrement du SAV) et celle des contrats de
-// maintenance (gestion des contrats). Un refus du serveur s'affiche dans le dialogue, qui reste ouvert.
+// son client (GET /api/clients/:id). Depuis le lot V-2 (réponse de Nelson du 15-12-2026, « Oui, avant toute facture
+// émise »), le même dialogue corrige un site déjà renseigné (« Corriger le site ») : site actuel affiché, autres sites du
+// client, motif obligatoire, refus du serveur dès qu'une facture émise a copié le site. Ouvert depuis la liste des
+// interventions (encadrement du SAV) et celle des contrats de maintenance (gestion des contrats). Un refus du serveur
+// s'affiche dans le dialogue, qui reste ouvert. Textes : choix d'affichage par défaut, à confirmer.
 // ---------------------------------------------------------------------------
 type Site = { id: string; nom: string; ville: string };
 
+// `siteActuel` présent : correction (lot V-2).
+type SiteActuel = { id: string; nom: string; ville?: string | null };
 export type SiteARenseigner =
-  | { type: 'intervention'; id: string; reference: string; clientId: string }
-  | { type: 'contrat'; id: string; titre: string; clientId: string };
+  | { type: 'intervention'; id: string; reference: string; clientId: string; siteActuel?: SiteActuel }
+  | { type: 'contrat'; id: string; titre: string; clientId: string; siteActuel?: SiteActuel };
 
-export const AIDE_SITE_INTERVENTION = 'Le site se renseigne une fois : il ne se change plus ensuite. Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
-export const AIDE_SITE_CONTRAT = 'Le site se renseigne une fois : il ne se change plus ensuite. Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux. Une facture déjà émise ne change pas.';
+const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise ne l’a copié. Une facture déjà émise ne change pas.';
+export const AIDE_SITE_INTERVENTION = `La facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
+export const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). La facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE}`;
+export const AIDE_MOTIF_CORRECTION = 'La correction est journalisée avec ce motif (3 à 500 caractères).';
 
 export const RenseignerSite = ({ cible, onClose, onRenseigne }: { cible: SiteARenseigner; onClose: () => void; onRenseigne: () => void }) => {
   const titreId = useId();
   const aideId = useId();
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState('');
+  const [motif, setMotif] = useState('');
+  const correction = Boolean(cible.siteActuel);
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
 
@@ -47,18 +55,21 @@ export const RenseignerSite = ({ cible, onClose, onRenseigne }: { cible: SiteARe
 
   const fermer = () => { if (!envoi) onClose(); };
   const route = cible.type === 'intervention' ? `/interventions/${cible.id}/site` : `/contrats-maintenance/${cible.id}/site`;
-  const titre = cible.type === 'intervention' ? `Renseigner le site de ${cible.reference}` : `Renseigner le site du contrat ${cible.titre}`;
+  const action = correction ? 'Corriger' : 'Renseigner';
+  const titre = cible.type === 'intervention' ? `${action} le site de ${cible.reference}` : `${action} le site du contrat ${cible.titre}`;
+  const choix = sites?.filter((site) => site.id !== cible.siteActuel?.id) ?? null;
 
   const confirmer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!siteId) return setErreur('Choisissez un site.');
+    if (correction && [...motif.trim()].length < 3) return setErreur('Indiquez le motif de la correction (3 caractères au moins).');
     setEnvoi(true);
     setErreur('');
     try {
-      const res = await apiFetch(route, { method: 'POST', body: JSON.stringify({ siteId }) });
+      const res = await apiFetch(route, { method: 'POST', body: JSON.stringify(correction ? { siteId, motif: motif.trim() } : { siteId }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErreur(data.error || 'Saisie du site impossible.');
+        setErreur(data.error || (correction ? 'Correction du site impossible.' : 'Saisie du site impossible.'));
         return;
       }
       onRenseigne();
@@ -74,18 +85,23 @@ export const RenseignerSite = ({ cible, onClose, onRenseigne }: { cible: SiteARe
       <div role="dialog" aria-modal="true" aria-labelledby={titreId} aria-describedby={aideId} className="bg-white rounded-xl shadow-lg w-full max-w-md max-h-[90vh] overflow-y-auto p-6 break-words" onClick={(e) => e.stopPropagation()}>
         <h2 id={titreId} className="text-lg font-bold text-primary-dark m-0 mb-2">{titre}</h2>
         <p id={aideId} className="text-sm text-muted mb-4">{cible.type === 'intervention' ? AIDE_SITE_INTERVENTION : AIDE_SITE_CONTRAT}</p>
+        {cible.siteActuel && <p className="text-sm text-gray-700 mb-3">Site actuel : {cible.siteActuel.nom}{cible.siteActuel.ville ? ` — ${cible.siteActuel.ville}` : ''}</p>}
         <form onSubmit={confirmer} noValidate className="flex flex-col gap-3">
-          {sites === null ? <p className="text-sm text-gray-500 m-0">Chargement des sites…</p> : sites.length === 0 && !erreur
-            ? <p className="text-sm text-gray-700 m-0">Ce client n’a aucun site : ajoutez-le d’abord sur la fiche du client.</p>
-            : sites.length > 0 && <label className="form-label mb-0">Site
+          {choix === null ? <p className="text-sm text-gray-500 m-0">Chargement des sites…</p> : choix.length === 0 && !erreur
+            ? <p className="text-sm text-gray-700 m-0">{correction ? 'Ce client n’a aucun autre site : ajoutez-le d’abord sur la fiche du client.' : 'Ce client n’a aucun site : ajoutez-le d’abord sur la fiche du client.'}</p>
+            : choix.length > 0 && <label className="form-label mb-0">{correction ? 'Nouveau site' : 'Site'}
               <select autoFocus required className="form-input mt-1" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
                 <option value="">Choisir un site</option>
-                {sites.map((site) => <option key={site.id} value={site.id}>{site.nom} — {site.ville}</option>)}
+                {choix.map((site) => <option key={site.id} value={site.id}>{site.nom} — {site.ville}</option>)}
               </select>
             </label>}
+          {correction && choix && choix.length > 0 && <label className="form-label mb-0">Motif de la correction
+            <textarea required maxLength={500} rows={3} className="form-input mt-1" value={motif} onChange={(e) => setMotif(e.target.value)} />
+            <span className="block text-xs text-muted mt-1">{AIDE_MOTIF_CORRECTION}</span>
+          </label>}
           {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={envoi || !sites || sites.length === 0} className="btn btn-primary">{envoi ? 'Enregistrement…' : 'Enregistrer le site'}</button>
+            <button type="submit" disabled={envoi || !choix || choix.length === 0} className="btn btn-primary">{envoi ? 'Enregistrement…' : correction ? 'Corriger le site' : 'Enregistrer le site'}</button>
             <button type="button" disabled={envoi} onClick={onClose} className="btn bg-white border">Annuler</button>
           </div>
         </form>

@@ -136,7 +136,7 @@ export function lireCategorie(valeur: unknown): Lecture<CategorieOperation | nul
 // visites portant ses visites par le contrat de maintenance rattaché (NK-01 et NK-02 du 28-11-2026), et quel que soit le
 // statut de ce contrat de maintenance ; celui qui est rattaché au moment de l'émission (lecture retenue, choix par défaut, à
 // confirmer). Même règle que l'origine CONTRAT, pour tout client (choix par défaut, à confirmer). Le contrat récurrent est lu
-// FOR SHARE par refuserOrigineAnnulee, ce qui sérialise l'émission avec le rattachement et le détachement (FOR UPDATE).
+// FOR SHARE par refuserOrigineAnnulee, ce qui sérialise l'émission avec le rattachement et le détachement (FOR UPDATE), et avec la saisie et la correction du site du contrat de maintenance rattaché (lot V-2, contrats/siteRenseigne.ts).
 export const CHAMPS_LIEU_EXECUTION = [
   'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal', 'lieuExecutionVille', 'lieuExecutionCodePays',
   'lieuExecutionTexte',
