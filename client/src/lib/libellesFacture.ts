@@ -2,8 +2,9 @@
 // code (correctif R1 du passage hebdomadaire du 14-11-2026, #540). Un avoir est « émis » (masculin), une facture
 // « émise ». Côté serveur, seule une pièce de type FACTURE devient REGLEE ou ANNULEE ; un avoir naît EMISE.
 // Un code inconnu reste affiché tel quel, pour ne rien masquer. Libellés : choix d'affichage par défaut, à confirmer.
+// « Abandonnée » : brouillon de facture d'échéance abandonné, sans numéro (lot CR-S2, choix par défaut C1, à confirmer).
 
-const STATUTS_FACTURE: Readonly<Record<string, string>> = { BROUILLON: 'Brouillon', EMISE: 'Émise', REGLEE: 'Réglée', ANNULEE: 'Annulée' };
+const STATUTS_FACTURE: Readonly<Record<string, string>> = { BROUILLON: 'Brouillon', EMISE: 'Émise', REGLEE: 'Réglée', ANNULEE: 'Annulée', ABANDONNEE: 'Abandonnée' };
 const STATUTS_AVOIR: Readonly<Record<string, string>> = { BROUILLON: 'Brouillon', EMISE: 'Émis' };
 
 export function libelleStatutPiece(type: string, statut: string): string {

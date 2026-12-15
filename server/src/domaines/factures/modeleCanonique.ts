@@ -422,10 +422,10 @@ export function sourcePieceEmise(f: PieceEmiseLue): SourcePiece {
   };
 }
 
-// Modèle d'une pièce émise, lu de ses copies figées ; null pour un brouillon ou une pièce inconnue (un brouillon n'a qu'une
-// préfiguration, jamais rendue par l'API). Aucun consommateur dans l'API avant FE-3.
+// Modèle d'une pièce émise, lu de ses copies figées ; null pour un brouillon, un brouillon abandonné (lot CR-S2) ou une pièce
+// inconnue (un brouillon n'a qu'une préfiguration, jamais rendue par l'API). Aucun consommateur dans l'API avant FE-3.
 export async function lireModeleCanonique(db: Prisma.TransactionClient | PrismaClient, factureId: string): Promise<ModeleCanonique | null> {
   const piece = await db.facture.findUnique({ where: { id: factureId }, select: SELECTION_PIECE_EMISE });
-  if (!piece || piece.statut === 'BROUILLON') return null;
+  if (!piece || piece.statut === 'BROUILLON' || piece.statut === 'ABANDONNEE') return null;
   return modeleCanonique(sourcePieceEmise(piece), { brouillon: false });
 }

@@ -26,6 +26,9 @@ const CATEGORIE_SANS_MOTIF = 'Z';
 export const AIDE_UN_CAS_PAR_FACTURE = 'Une facture porte au plus un cas de TVA à 0 % : pour changer de cas, passez les autres lignes à « non renseigné », puis indiquez le nouveau cas sur chaque ligne à 0 %.';
 export const PHRASE_BROUILLON = 'Unité et cas de TVA à 0 % modifiables tant que la pièce est un brouillon ; ils sont copiés à l’émission.';
 export const PHRASE_COPIES = 'Données copiées à l’émission : une modification ultérieure des réglages ne les change pas.';
+// Brouillon de facture d'échéance abandonné (lot CR-S2) : jamais émis, il n'a aucune copie et ne se modifie plus (N8 du
+// contrôle du cadrage ; texte : choix par défaut, à confirmer).
+export const PHRASE_ABANDONNEE = 'Brouillon abandonné : jamais émis, il n’a aucune donnée copiée et ne se modifie plus.';
 export const CAS_LISTE_INDISPONIBLE = 'Liste des cas de TVA à 0 % indisponible : actualisez avant de choisir un cas.';
 
 const renseigne = (valeur: string | null | undefined): valeur is string => typeof valeur === 'string' && valeur.trim() !== '';

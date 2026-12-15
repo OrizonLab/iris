@@ -35,6 +35,7 @@ import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
+import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
 import { DatePrestationManquanteError, avecSignaux, datesPreremplies, exigerDatePrestation } from './enTete';
 import { avecSignalFactureElectronique, controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
@@ -404,6 +405,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         await verrouillerSocietePartage(tx);
         const facture = await tx.facture.findFirst({ where: pieceVisible(paramId(req), req.user?.role), include: { lignes: true, ventilationTva: true } });
         if (!facture) return { erreur: 'NOT_FOUND' as const };
+        if (facture.statut === STATUT_ABANDONNEE) return { erreur: 'ABANDONNEE' as const };
         if (facture.statut !== 'BROUILLON') return { erreur: 'NOT_DRAFT' as const };
         // Un brouillon dont l'origine a été annulée depuis sa création ne s'émet pas (choix par défaut validé
         // par Nelson le 29-10-2026) ; faute de route qui l'abandonne, il reste brouillon.
@@ -443,6 +445,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       });
       if ('erreur' in resultat) {
         if (resultat.erreur === 'NOT_FOUND') return res.status(404).json({ error: 'Facture introuvable.' });
+        if (resultat.erreur === 'ABANDONNEE') return res.status(409).json({ error: REFUS_PIECE_ABANDONNEE });
         if (resultat.erreur === 'CHRONOLOGY') return res.status(409).json({ error: `La numérotation est chronologique : la dernière facture émise porte la date du ${dateFrancaise(resultat.limite)}. Ce brouillon ne peut plus être numéroté.` });
         if (resultat.erreur === 'LEGAL_MENTIONS_MISSING') return res.status(409).json({ error: 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.' });
         return res.status(409).json({ error: 'Seul un brouillon peut être émis.' });
