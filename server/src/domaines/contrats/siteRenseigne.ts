@@ -4,7 +4,7 @@ import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireGestionContrats } from '../../http/gardes';
 import { paramId } from '../../http/requete';
 import { decimalToNumber } from '../../commun/montants';
-import { REFUS_MEME_SITE, REFUS_MOTIF_CORRECTION, REFUS_SITE_COPIE, RefusSiteRenseigne, motifSiteRenseigne, siteCopieParPieceEmise, siteDuClient, siteIdSaisi } from '../clients/siteRenseigne';
+import { REFUS_MEME_SITE, REFUS_MOTIF_CORRECTION, REFUS_SITE_COPIE_CONTRAT, RefusSiteRenseigne, motifSiteRenseigne, siteCopieParPieceEmise, siteDuClient, siteIdSaisi } from '../clients/siteRenseigne';
 import { verrouillerContratRecurrent } from '../contratsRecurrents/metier';
 import { REFUS_CONTRAT_ANNULE, journaliserContrat, motifContratValide, verrouillerContratMaintenance } from './metier';
 
@@ -14,8 +14,9 @@ import { REFUS_CONTRAT_ANNULE, journaliserContrat, motifContratValide, verrouill
 // - comptes : ceux qui créent un contrat (requireGestionContrats : l'administration et l'assistante technique) ;
 // - un contrat de tout statut sauf annulé : actif, suspendu et clos compris ; sans site (« Tous sites / site non précisé »
 //   à la création), le site se renseigne ; avec un site, il se corrige (lot V-2) : motif saisi obligatoire
-//   (motifContratValide), autre site que l'actuel, refus dès qu'une pièce émise a copié le site (siteCopieParPieceEmise :
-//   factures du contrat, échéances de tout contrat récurrent auquel il a été rattaché). Le contrat clos se corrige comme il
+//   (motifContratValide), autre site que l'actuel, refus dès qu'une pièce émise et non annulée a copié le site
+//   (siteCopieParPieceEmise : factures du contrat, échéances de tout contrat récurrent auquel il a été rattaché ; une facture
+//   annulée et son avoir d'annulation ne comptent plus depuis le lot V-2/R). Le contrat clos se corrige comme il
 //   se renseigne (choix par défaut C8 de V-2, à confirmer). Le contrat clos est admis par exception à la modification de sa couverture (« Un contrat clos ne
 //   peut plus être modifié. ») : l'option QL-2 vise la facturation d'un contrat récurrent clos, qui imprime le lieu tiré
 //   du contrat de maintenance rattaché (QL-1) ;
@@ -47,7 +48,7 @@ export function enregistrerSiteRenseigneContrat(app: Express): void {
         if (avant.statut === 'ANNULE') throw new RefusSiteRenseigne(REFUS_CONTRAT_ANNULE, 409);
         const ancienSiteId = avant.siteId;
         if (!avant.client.actif) throw new RefusSiteRenseigne('Le client de ce contrat est désactivé : réactivez-le avant de renseigner son site.', 409);
-        if (ancienSiteId && await siteCopieParPieceEmise(tx, { contratMaintenanceId: id, contratRecurrentId: avant.contratRecurrentId })) throw new RefusSiteRenseigne(REFUS_SITE_COPIE, 409);
+        if (ancienSiteId && await siteCopieParPieceEmise(tx, { contratMaintenanceId: id, contratRecurrentId: avant.contratRecurrentId })) throw new RefusSiteRenseigne(REFUS_SITE_COPIE_CONTRAT, 409);
         const siteId = siteIdSaisi(req.body);
         if (!siteId) throw new RefusSiteRenseigne('Choisissez le site du contrat.', 400);
         const site = await siteDuClient(tx, siteId, avant.clientId);
