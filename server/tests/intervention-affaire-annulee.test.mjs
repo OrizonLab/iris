@@ -565,10 +565,12 @@ if (!TEST_DATABASE_URL) {
     // de cohérence de son cadrage) : le site d'une intervention d'une affaire annulée ne se renseigne plus, comme ses autres
     // changements (réponse 4 du 05-12-2026). Refus de forme commune (« L’affaire de cette intervention est annulée : son site
     // ne peut plus être renseigné. »), après ceux du rôle (403), du périmètre (404) et de l'état propre à l'action
-    // (intervention annulée, site déjà renseigné), avant la saisie (400). Lecture écartée : une saisie du site admise sur une
-    // intervention d'une affaire annulée, ou un refus de l'affaire qui masquerait l'état propre à l'action.
+    // (intervention annulée), avant la saisie (400). Depuis le lot V-2 (réponse de Nelson du 15-12-2026, « Oui, avant toute
+    // facture émise »), un site déjà renseigné n'est plus un refus (la route le corrige, avec un motif) : l'intervention qui en
+    // a un reçoit aussi le refus de l'affaire, même sans motif. Lecture écartée : une saisie ou une correction du site admise
+    // sur une intervention d'une affaire annulée, ou un refus de l'affaire qui masquerait l'état propre à l'action.
     // ------------------------------------------------------------------------------------------------------------------
-    test('site renseigné (lot QL-2) : refusé (409, refus de l’affaire) à chaque compte de l’encadrement SAV, à tout statut, sans écriture ; rôle, périmètre, intervention annulée et site déjà renseigné passent avant ; une affaire en cours l’admet', async () => {
+    test('site renseigné (lot QL-2) : refusé (409, refus de l’affaire) à chaque compte de l’encadrement SAV, à tout statut, sans écriture ; rôle, périmètre et intervention annulée passent avant ; un site déjà renseigné ne se corrige pas non plus (lot V-2) ; une affaire en cours l’admet', async () => {
       const { A } = await jeuCommun();
       const MSG_SITE = AFFAIRE('son site ne peut plus être renseigné');
       const site = (await prisma.clientSite.findFirstOrThrow({ where: { clientId: client.id }, select: { id: true } })).id;
@@ -583,16 +585,18 @@ if (!TEST_DATABASE_URL) {
       for (const cle of ['TECH', 'RESP', 'DC', 'AC', 'CPT']) await sansEcriture(() => renseigner(A.it.terminee.id, { siteId: site }, cle), 403, 'Saisie du site réservée à l’encadrement SAV.', `${cle} : le rôle avant l’affaire`);
       await sansEcriture(() => renseigner(A.it.terminee.id, { siteId: site }, 'COM'), 403, REFUS.commercial, 'COM : le rôle avant l’affaire');
       await sansEcriture(() => renseigner(A.it.terminee.id, { siteId: site }, 'CTT'), 404, REFUS.intervention, 'CTT, titulaire de l’affaire annulée : le périmètre avant l’affaire');
-      // Témoin et état propre : sur une affaire en cours, le site d'une intervention terminée se renseigne (journal SAV) ; l'affaire
-      // annulée ensuite, elle refuse une nouvelle saisie par son propre refus (site déjà renseigné), et une intervention de la même
-      // affaire restée sans site reçoit le refus de l'affaire.
+      // Témoin : sur une affaire en cours, le site d'une intervention terminée se renseigne (journal SAV) ; l'affaire annulée
+      // ensuite, sa correction reçoit le refus de l'affaire (lot V-2 : avec un motif valide, et pour le même site sans motif),
+      // comme une intervention de la même affaire restée sans site.
       const S = await preparer({ renseignee: { etat: 'TERMINEE' }, sansSite: { etat: 'TERMINEE' } }, { annuler: false });
       const admis = await ok(renseigner(S.it.renseignee.id, { siteId: site }, 'CT'));
       assert.equal(admis.siteId, site, 'témoin : affaire en cours, site renseigné');
       assert.deepEqual((await journal(S.it.renseignee.id)).filter((e) => e.action === 'SITE_RENSEIGNE').map((e) => [e.auteurId, e.motif?.startsWith('Site renseigné : ')]), [[c.CT.id, true]], 'témoin : entrée au journal SAV');
       await ok(appeler('post', `/devis/${S.devis.id}/annulation`, { motif: 'TEST le client renonce à l’affaire (QL-2)' }));
       assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: S.chantier.id } })).statut, 'ANNULE', 'affaire annulée avec son devis');
-      await sansEcriture(() => renseigner(S.it.renseignee.id, { siteId: site }, 'SA'), 409, 'L’intervention a déjà un site.', 'site déjà renseigné : son refus avant celui de l’affaire');
+      await sansEcriture(() => renseigner(S.it.renseignee.id, { siteId: site }, 'SA'), 409, MSG_SITE, 'site déjà renseigné, même site sans motif : le refus de l’affaire avant la saisie (lot V-2)');
+      const autreSite = (await prisma.clientSite.create({ data: { clientId: client.id, nom: `TEST Autre site V-2 ${randomUUID().slice(0, 8)}`, adresse: '2 rue de la Correction', codePostal: '14000', ville: 'Caen' }, select: { id: true } })).id;
+      await sansEcriture(() => renseigner(S.it.renseignee.id, { siteId: autreSite, motif: 'TEST correction refusée par l’affaire annulée (V-2)' }, 'SA'), 409, MSG_SITE, 'site déjà renseigné, correction valide : le refus de l’affaire (lot V-2)');
       await sansEcriture(() => renseigner(S.it.sansSite.id, { siteId: site }, 'SA'), 409, MSG_SITE, 'même affaire, sans site : refus de l’affaire');
     });
 
