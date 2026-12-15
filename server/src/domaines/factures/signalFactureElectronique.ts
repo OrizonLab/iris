@@ -5,7 +5,7 @@ import { copiesPaiement, optionDebitsEmission } from './copiesEmission';
 import { categorieALEmission, decisionLieu, type DecisionLieu } from './enTete';
 import { codesUnite, copiesLigne } from './lignesTva';
 import { SITE_FACTURATION_ORDRE } from './metier';
-import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, jourIso, modeleCanonique, ri1Manquant, sourceLignes, sourceVentilation, type ModeleCanonique, type SourcePiece } from './modeleCanonique';
+import { A_COMPLETER, categorieManquante, donneesObligatoiresManquantes, ecartsDuFormat, jourIso, modeleCanonique, ri1Manquant, sourceLignes, sourceVentilation, type ModeleCanonique, type SourcePiece } from './modeleCanonique';
 
 // Signal des données obligatoires de la facture électronique manquantes sur un brouillon (lot FE-2d-3a ; FE-2 Q1 A, réponse de
 // Nelson du 06-12-2026, texte de l'option : « Les manques sont signalés sur le brouillon et dans « Prêt à facturer ». Le refus
@@ -24,7 +24,8 @@ import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, jourIso, mo
 //   selon l'assujettissement, EX-02 « À valider ») exclues, questions V-5 et P-9 portées à Nelson ;
 // - client « B2B UE » : la mention du numéro de TVA du client (RI-1 de l'avis sur #888), pour une ligne K ou AE sans BT-48 ;
 // - client particulier qui porte une ligne K ou AE : incohérence (Iris refuse tout numéro de TVA à un particulier) ;
-// - sinon rien. Textes repris de l'avis (§ 2.8) ; jamais de date d'obligation ni de valeur.
+// - sinon rien, hors la catégorie d'opération manquante, signalée pour tout type de client depuis le lot RI-2/C (ci-dessous),
+//   « Entité publique » et « Association » comprises. Textes repris de l'avis (§ 2.8) ; jamais de date d'obligation ni de valeur.
 // Signal aligné sur le contrôle avant le numéro (lot FE-2d-3c ; N1 du contrôle de cohérence avant la fusion de #896, #897) :
 // - réglage « Contrôle de la facture électronique avant le numéro » activé : un brouillon « B2B France » signale aussi les
 //   écarts du format (BR-CO-17, BR-O-11, BR-O-12), et une seule phrase finale dit que l'émission sera refusée (N5 du contrôle
@@ -32,11 +33,14 @@ import { A_COMPLETER, donneesObligatoiresManquantes, ecartsDuFormat, jourIso, mo
 // - le refus de RI-1 étant toujours actif (#896), son signal le dit ;
 // - le SIRET de la société, que l'émission exige toujours (identité de l'émetteur), est nommé quand il manque, hors de la
 //   liste des données de l'EN16931 (N8 des montants et N-4 de l'avis sur #894, #895 ; N1 du contrôle du cadrage).
+// Catégorie d'opération manquante (lot RI-2/C, refus toujours actif, tout client) : le brouillon « B2B France » la marque
+// « (l’émission sera refusée) » dans la liste ; tout autre type de client reçoit SIGNAL_CATEGORIE, après son texte éventuel.
 // Le décompte de « Prêt à facturer » (controleFactureElectroniqueBrouillons) compte exactement les brouillons que ce signal
 // nomme (B4 du contrôle du cadrage).
 export const SIGNAL_RI1 = 'Mention obligatoire manquante : numéro de TVA intracommunautaire du client (BT-48), exigé pour une livraison intracommunautaire ou une prestation autoliquidée par un client d’un autre État membre ; l’émission sera refusée tant qu’il manque. À compléter : fiche du client.';
 export const SIGNAL_INCOHERENCE_PARTICULIER = 'Catégorie de TVA incohérente : une ligne porte une autoliquidation, impossible pour un client particulier ; vérifiez le cas de TVA à 0 % de cette ligne.';
 export const SIGNAL_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente : une ligne porte la catégorie « Livraison intracommunautaire (K) », dont l’exonération exige le numéro de TVA intracommunautaire du client ; un client particulier n’en a pas : l’émission sera refusée tant que le cas de TVA à 0 % de cette ligne n’est pas corrigé.';
+export const SIGNAL_CATEGORIE = 'Mention obligatoire manquante : catégorie d’opération (BT-23), que les lignes ne permettent pas de proposer ; l’émission sera refusée tant qu’elle n’est pas choisie. À compléter : brouillon de la facture.';
 export const PREFIXE_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
 export const PREFIXE_ECARTS_FE = 'Incohérences pour la facture électronique : ';
 export const SUFFIXE_REFUS = ' (l’émission sera refusée)';
@@ -52,8 +56,13 @@ export function etatSignalFactureElectronique(m: ModeleCanonique, controleActive
   const ri1 = ri1Manquant(m);
   // RI-1/K (lot FE-2d-3c, réponse de Nelson du 14-12-2026, « Oui, toute ligne K ») : une ligne K d'un
   // particulier est refusée (B2 du contrôle du cadrage), une ligne AE d'un particulier reste seulement signalée.
-  if (typeClient === TYPE_CLIENT_PARTICULIER) return kOuAe ? (ri1 ? { texte: SIGNAL_INCOHERENCE_PARTICULIER_K, refus: true } : { texte: SIGNAL_INCOHERENCE_PARTICULIER, refus: false }) : { texte: null, refus: false };
-  if (typeClient !== 'B2B_FRANCE') return ri1 ? { texte: SIGNAL_RI1, refus: true } : { texte: null, refus: false };
+  if (typeClient !== 'B2B_FRANCE') {
+    const base: EtatSignal = typeClient === TYPE_CLIENT_PARTICULIER
+      ? (kOuAe ? (ri1 ? { texte: SIGNAL_INCOHERENCE_PARTICULIER_K, refus: true } : { texte: SIGNAL_INCOHERENCE_PARTICULIER, refus: false }) : { texte: null, refus: false })
+      : (ri1 ? { texte: SIGNAL_RI1, refus: true } : { texte: null, refus: false });
+    if (!categorieManquante(m)) return base;
+    return { texte: base.texte ? `${base.texte} ${SIGNAL_CATEGORIE}` : SIGNAL_CATEGORIE, refus: true };
+  }
   const manques: Array<{ libelle: string; bt: string | null; aCompleter: string; refusEmission: boolean }> = donneesObligatoiresManquantes(m)
     .map((x) => (ri1 && x.bt === 'BT-48' ? { ...x, refusEmission: true } : x));
   if (!m.vendeur?.siret) manques.push({ libelle: SIRET_SOCIETE, bt: null, aCompleter: A_COMPLETER.SOCIETE, refusEmission: true });

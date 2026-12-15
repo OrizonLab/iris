@@ -49,6 +49,8 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
 
   const natures = naturesDesLignes(piece.lignes);
   const etat = etatCategorie(natures, saisie.categorieOperation || null);
+  // Rappel du refus (lot RI-2/C) : d'après la catégorie enregistrée, que l'émission lira.
+  const aChoisirEnregistre = etatCategorie(natures, piece.categorieOperation ?? null).aChoisir;
   const modifications = champsEnTeteModifies(initiales, saisie, echeance);
   const rienAEnvoyer = Object.keys(modifications).length === 0;
 
@@ -112,7 +114,7 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
               {CATEGORIES_OPERATION.map((code) => <option key={code} value={code}>{LIBELLES_CATEGORIE[code]}</option>)}
             </select>
             {etat.ecart && <p className="text-sm text-amber-800 m-0">{RAPPEL_ECART}</p>}
-            {etat.aChoisir && <p className="text-sm text-amber-800 m-0">{RAPPEL_A_CHOISIR}</p>}
+            {aChoisirEnregistre && <p className="text-sm text-amber-800 m-0">{RAPPEL_A_CHOISIR}</p>}
             <p className="text-sm text-gray-600 m-0">{AIDE_CATEGORIE}</p>
           </fieldset>
           <div className="space-y-1 min-w-0">
