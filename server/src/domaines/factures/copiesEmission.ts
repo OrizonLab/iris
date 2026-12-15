@@ -7,7 +7,8 @@ import { CHAMPS_LIEU_EXECUTION, categorieALEmission, copiesLieuExecution } from 
 // l'émission d'une facture (POST /api/factures/:id/emettre, toute origine, facture d'échéance comprise), l'avoir total
 // (POST /api/factures/:id/annuler) et l'avoir partiel (POST /api/factures/:id/avoirs), dans leur transaction. Aucune
 // copie ne refuse l'émission (Q1 A : les manques sont signalés par « Prêt à facturer » ; un refus éventuel revient à
-// FE-2d) ; aucune ne s'imprime (Q12 A). La base les fige hors brouillon (interdire_modification_origine_facture_emise) et
+// FE-2d) ; aucune ne s'imprime (Q12 A), sauf, depuis le lot « PDF des factures et des avoirs », le SIREN et le numéro de TVA
+// du client (exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux » ; factures/enTete.ts). La base les fige hors brouillon (interdire_modification_origine_facture_emise) et
 // n'en admet aucune sur un brouillon (Facture_copies_emission_check) ; la présence des copies sur toute pièce émise après
 // le lot est garantie ici, et non par une contrainte, qui refuserait les pièces d'avant le lot (choix par défaut 8 du
 // cadrage, à confirmer). Les noms reprennent ceux de la source (choix par défaut 1, à confirmer) : schema.prisma, Facture.

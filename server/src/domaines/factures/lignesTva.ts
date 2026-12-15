@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client';
 import { FactureInvalideError } from '../../commun/montants';
 import { replierTexte } from '../documents/gabarit';
 import { SaisieReglageInvalide, lireUnite } from '../tvaZeroUnites/metier';
+import { tauxFr } from '../../commun/tva';
+import { quantiteFr } from '../contratsRecurrents/facturationCalcul';
 import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
 
 // Unité et cas de TVA à 0 % des lignes de facture (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 2 ; réponses Q5 A, Q6 A,
@@ -12,8 +14,8 @@ import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
 //   de la correspondance du jour, et les quatre champs du cas, ses valeurs du jour. Aucune copie sur un brouillon (M-10).
 // Options du cadrage (§ 12.1), chacune isolée dans une petite fonction ci-dessous : FE-2b Q1 A (au plus un cas par facture) ;
 // Q2 A, réponse de Nelson du 13-12-2026 (« Q2:A ») : le mélange, à 0 %, de lignes avec et sans cas est refusé (correctif FE-2b
-// Q2 A) ; Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance vide à la création), appliquées jusqu'à leurs lots
-// (Q3 A et Q4 A répondues le 13-12-2026). Le refus d'un second cas agit sans réglage, comme la règle d'une catégorie par taux
+// Q2 A) ; Q3 A (unité imprimée après la quantité, lot « PDF des factures et des avoirs », quantiteImprimee plus bas) ; Q4 B
+// (unité d'une ligne d'échéance vide à la création), appliquée jusqu'au lot de Q4 A (répondue le 13-12-2026). Le refus d'un second cas agit sans réglage, comme la règle d'une catégorie par taux
 // dont il découle (M-13 : refus de deux catégories au même taux sur une même facture, « Oui » de Nelson du 13-12-2026).
 // FE-2d-1 : une ligne à 0 % sans cas est refusée à l'émission, sans réglage (réponse de Nelson du 13-12-2026, « Refus toujours
 // actif »).
@@ -191,10 +193,17 @@ export function detailModificationLigne(ordre: number, avant: { unite: string | 
 }
 
 // --- Impression (NC-1 ; QC2 A) ---
-// FE-2b Q3 : option B, appliquée jusqu'au lot de Q3 A (réponse de Nelson du 13-12-2026, lot « PDF des factures et des
-// avoirs », prévu) : l'unité n'est pas imprimée (Q12 A). Ce lot fera ajouter ici l'unité à la quantité.
+// FE-2b Q3 A (réponse de Nelson du 13-12-2026 ; lot « PDF des factures et des avoirs ») : l'unité copiée de la ligne
+// (texte de la société, 40 caractères au plus) s'imprime après la quantité, séparée par une espace, comme sur le PDF du devis
+// (devis/document.ts) ; rien de plus sans unité. Une unité longue déborde de la colonne comme sur le devis (ligneColonnes).
+// Quantité et taux au format français (#818 : « 1,5 » et « 5,5 % », et non « 1.5 » et « 5.5 % »), comme le devis.
 export function quantiteImprimee(ligne: { quantite: unknown; unite?: string | null }): string {
-  return String(ligne.quantite);
+  const quantite = quantiteFr(ligne.quantite);
+  return ligne.unite ? `${quantite} ${ligne.unite}` : quantite;
+}
+// Taux d'une ligne, de la ventilation et des totaux après réduction d'un avoir, suivi de « % ».
+export function tauxImprime(taux: unknown): string {
+  return `${tauxFr(Number(taux))} %`;
 }
 
 // Mention copiée du cas, imprimée depuis les copies de la pièce, jamais depuis le cas vivant : rien sur un brouillon (copie

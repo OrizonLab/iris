@@ -199,9 +199,9 @@ test('textes du panneau : rappel d’écart, « À choisir », option de la prop
   assert.equal(OPTION_PROPOSITION, 'Proposition d’après les lignes');
   assert.equal(SUFFIXE_ECART, ' — s’écarte de la proposition d’après les lignes');
   assert.equal(AIDE_DATE_PRESTATION, 'Pour des travaux sur plusieurs jours, la date de la dernière intervention. Obligatoire pour émettre la facture d’un client particulier.');
-  // Aide de la catégorie (lecture de #868 et Q12 A : aucun montant changé, pas d'impression) ; le cadrage en donne le sens,
-  // le texte est celui du code.
-  assert.equal(AIDE_CATEGORIE, 'La catégorie d’opération ne change aucun montant et n’est pas imprimée sur la facture.');
+  // Aide de la catégorie (lecture de #868 : aucun montant changé ; imprimée depuis le lot « PDF des factures et des avoirs »,
+  // exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux ») ; le texte est celui du code.
+  assert.equal(AIDE_CATEGORIE, 'La catégorie d’opération ne change aucun montant ; elle est imprimée sur la facture et sur ses avoirs.');
   // MC-26 : le panneau nomme « Mentions de l’échéance ».
   assert.ok(RENVOI_MENTIONS_ECHEANCE.includes('« Mentions de l’échéance »'), RENVOI_MENTIONS_ECHEANCE);
   assert.equal(libelleProposition('B'), 'Livraison de biens');

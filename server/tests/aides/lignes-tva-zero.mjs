@@ -12,7 +12,7 @@
 // au PATCH d'une ligne (MQ-3) ; la mention s'imprime une fois sous « TVA 0 % sur … » si toutes les lignes à 0 % portent le
 // cas, sous chaque ligne qui la porte pour une pièce émise avant le correctif (règle 4 : sans portée faute de données
 // réelles) ; Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance vide à la création), appliquées jusqu'à leurs
-// lots ; M-13 (« le refus de deux catégories de TVA au même taux reste actif dès maintenant », « Oui » de Nelson du
+// lots (depuis le lot « PDF des factures et des avoirs », Q3 A : l'unité s'imprime après la quantité) ; M-13 (« le refus de deux catégories de TVA au même taux reste actif dès maintenant », « Oui » de Nelson du
 // 13-12-2026 : le refus d'un second cas sur une facture agit sans réglage). FE-2d-1 (cadrage v2 du 13-12-2026, § 2.1 et
 // § 2.5) : une ligne à 0 % sans cas refuse l'émission (409, avant la séquence), sans réglage (réponse de Nelson du
 // 13-12-2026 : « Refus toujours actif », option (b)) ; textes des refus réécrits (N-24 et N6 de #881, choix par défaut, à

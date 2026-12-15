@@ -265,13 +265,17 @@ if (!TEST_DATABASE_URL) {
     const texteDuPdf = async (reponse) => { const lecteur = new PDFParse({ data: reponse.body }); const contenu = await lecteur.getText(); await lecteur.destroy(); return contenu.text; };
     // Correctif NC-A (cadrage v2, § Périmètre 1 et 3 ; T3 du contrôle de mode 1) : l'en-tête d'un avoir, lignes entières. La
     // facture d'origine s'imprime « Facture d’origine : <numéro> du <JJ-MM-AAAA> », à sa date d'émission relue en base (date-seule
-    // à minuit UTC, lue sans fuseau comme formatDateFacture), une seule fois ; l'avoir dit « Émis le », jamais « Émise le ».
+    // à minuit UTC, lue sans fuseau comme formatDateFacture), une seule fois ; l'avoir dit « Émis le », jamais « Émise le ». Depuis
+    // le lot « PDF des factures et des avoirs » (RC-10, réponse « a » de Nelson du 13-12-2026), « Émis le <date> » seul : l'échéance
+    // de l'avoir, gardée en base, n'est plus imprimée.
     const jourDeDateSeule = (valeur) => valeur.toISOString().slice(0, 10).split('-').reverse().join('-');
     const verifierEnTeteAvoir = (texte, avoirEnBase, origineEnBase, quoi) => {
       const lignes = texte.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
       const origine = `Facture d’origine : ${origineEnBase.numero} du ${jourDeDateSeule(origineEnBase.dateEmission)}`;
       assert.deepEqual(lignes.filter((l) => l.startsWith('Facture d’origine')), [origine], `${quoi} : ligne entière de la facture d’origine\n${texte}`);
-      assert.deepEqual(lignes.filter((l) => /^Émis(e)? le /u.test(l)), [`Émis le ${jourDeDateSeule(avoirEnBase.dateEmission)} · Échéance : ${jourDeDateSeule(avoirEnBase.dateEcheance)}`], `${quoi} : « Émis le », et non « Émise le »\n${texte}`);
+      assert.deepEqual(lignes.filter((l) => /^Émis(e)? le /u.test(l)), [`Émis le ${jourDeDateSeule(avoirEnBase.dateEmission)}`], `${quoi} : « Émis le », et non « Émise le »\n${texte}`);
+      assert.ok(avoirEnBase.dateEcheance, `${quoi} : l’échéance de l’avoir reste en base (RC-10 a)`);
+      assert.deepEqual(lignes.filter((l) => /Échéance :/u.test(l)), [], `${quoi} : aucune « Échéance : » imprimée sur un avoir (RC-10 a)\n${texte}`);
       return origine;
     };
     const nombres = (liste) => liste.map((valeur) => (valeur === null || valeur === undefined ? valeur : Number(valeur)));
@@ -557,10 +561,11 @@ if (!TEST_DATABASE_URL) {
       assert.equal(pdf.status, 200, pdf.text);
       const texte = await texteDuPdf(pdf);
       const ligneOrigine = verifierEnTeteAvoir(texte, relu, f, 'PDF de son avoir partiel');
-      for (const attendu of [`AVOIR ${a2.numero}`, ligneOrigine, 'Total HT : 32,16 €', 'TVA 5.5 % sur 20,09 € : 1,11 €', 'TVA 20 % sur 12,07 € : 2,42 €', 'TVA totale : 3,53 €', 'Total TTC : 35,69 €', '24,13 €', '40,17 €']) {
+      // Taux au format français sur le PDF (#818, lot « PDF des factures et des avoirs ») : « 5,5 % », et non « 5.5 % ».
+      for (const attendu of [`AVOIR ${a2.numero}`, ligneOrigine, 'Total HT : 32,16 €', 'TVA 5,5 % sur 20,09 € : 1,11 €', 'TVA 20 % sur 12,07 € : 2,42 €', 'TVA totale : 3,53 €', 'Total TTC : 35,69 €', '24,13 €', '40,17 €']) {
         assert.ok(texte.includes(attendu), `PDF : ${attendu}`);
       }
-      for (const ecarte of ['TVA totale : 3,51 €', 'Total TTC : 35,67 €', 'TVA 20 % sur 12,07 € : 2,41 €', 'TVA 5.5 % sur 20,09 € : 1,10 €', '12,06 €', '20,08 €']) assert.ok(!texte.includes(ecarte), `PDF : lecture écartée ${ecarte}`);
+      for (const ecarte of ['TVA totale : 3,51 €', 'Total TTC : 35,67 €', 'TVA 20 % sur 12,07 € : 2,41 €', 'TVA 5,5 % sur 20,09 € : 1,10 €', '12,06 €', '20,08 €']) assert.ok(!texte.includes(ecarte), `PDF : lecture écartée ${ecarte}`);
       assert.equal(await texteDuPdf(await appeler('get', `/factures/${a2.id}/document.pdf`, null, par('AD'))), texte, 'le même document pour l’administration');
 
       // F' : la même suite d'avoirs, toute de l'administration ; A2' et A3' égaux à A2 et A3, centime pour centime (lignes,
@@ -655,7 +660,8 @@ if (!TEST_DATABASE_URL) {
         // PDF de l'avoir total, lu par elle.
         const texte = await texteDuPdf(await appeler('get', `/factures/${avoirTotal.id}/document.pdf`, null, par('AT')));
         const ligneOrigine = verifierEnTeteAvoir(texte, relu, origine, `${cas}, PDF de l’avoir total`);
-        for (const attendu of [`AVOIR ${avoirTotal.numero}`, ligneOrigine, 'Total HT : 219,03 €', 'TVA 5.5 % sur 100,01 € : 5,50 €', 'TVA 20 % sur 119,02 € : 23,80 €', 'TVA totale : 29,30 €', 'Total TTC : 248,33 €']) {
+        // Taux au format français (#818).
+        for (const attendu of [`AVOIR ${avoirTotal.numero}`, ligneOrigine, 'Total HT : 219,03 €', 'TVA 5,5 % sur 100,01 € : 5,50 €', 'TVA 20 % sur 119,02 € : 23,80 €', 'TVA totale : 29,30 €', 'Total TTC : 248,33 €']) {
           assert.ok(texte.includes(attendu), `${cas}, PDF : ${attendu}`);
         }
         assert.ok(!texte.includes('23,81 €'), `${cas}, PDF : TVA ligne par ligne écartée`);

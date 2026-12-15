@@ -197,7 +197,8 @@ if (!TEST_DATABASE_URL) {
       const lecteur = new PDFParse({ data: octets });
       try { return (await lecteur.getInfo()).info?.Title; } finally { await lecteur.destroy(); }
     };
-    // En-tête d'un avoir : sous « AVOIR <numéro> », « Émis le <date> · Échéance : <date> » (et non « Émise le »), puis la seule
+    // En-tête d'un avoir : sous « AVOIR <numéro> », « Émis le <date> » seul (et non « Émise le » ; sans « · Échéance : <date> »
+    // depuis RC-10, réponse « a » de Nelson du 13-12-2026 : l'échéance reste en base), puis la seule
     // ligne « Facture d’origine : <numéro> du <JJ-MM-AAAA> », entière, à la date d'émission de la facture d'origine relue en base
     // (BOI-TVA-DECLA-30-20-20-20 § 220) ; titre du document « Avoir <numéro> » (#540 N4, #661 N5 ; choix d'affichage par défaut,
     // à confirmer). Ici, la facture d'origine et l'avoir sont datés du même jour : avoir-date-facture-origine.test.mjs départage
@@ -209,7 +210,9 @@ if (!TEST_DATABASE_URL) {
       const origine = `Facture d’origine : ${origineEnBase.numero} du ${jourDeDateSeule(origineEnBase.dateEmission)}`;
       const rang = lignes.indexOf(`AVOIR ${avoirEnBase.numero}`);
       assert.ok(rang >= 0, `${quoi} : titre « AVOIR ${avoirEnBase.numero} » absent\n${piece.texte}`);
-      assert.deepEqual(lignes.slice(rang + 1, rang + 3), [`Émis le ${jourDeDateSeule(avoirEnBase.dateEmission)} · Échéance : ${jourDeDateSeule(avoirEnBase.dateEcheance)}`, origine], `${quoi} : « Émis le … », puis la facture d’origine, sous le titre\n${piece.texte}`);
+      assert.deepEqual(lignes.slice(rang + 1, rang + 3), [`Émis le ${jourDeDateSeule(avoirEnBase.dateEmission)}`, origine], `${quoi} : « Émis le … », puis la facture d’origine, sous le titre\n${piece.texte}`);
+      assert.ok(avoirEnBase.dateEcheance, `${quoi} : l’échéance de l’avoir reste en base (RC-10 a)`);
+      assert.deepEqual(lignes.filter((l) => /Échéance :/u.test(l)), [], `${quoi} : aucune « Échéance : » sur un avoir (RC-10 a)\n${piece.texte}`);
       assert.deepEqual(lignes.filter((l) => l.startsWith('Facture d’origine')), [origine], `${quoi} : une seule ligne « Facture d’origine », entière\n${piece.texte}`);
       assert.deepEqual(lignes.filter((l) => /Émise le/u.test(l)), [], `${quoi} : aucune ligne « Émise le » sur un avoir\n${piece.texte}`);
       assert.equal(await titreDuPdf(piece.octets), `Avoir ${avoirEnBase.numero}`, `${quoi} : titre du document`);
@@ -646,6 +649,9 @@ if (!TEST_DATABASE_URL) {
     // son titre « AVOIR » et son numéro les départagent. La ligne 2,5 × 0,33 € = 0,825 € s'imprime 0,83 € (arrondi commercial, à l'émission) : un PDF qui
     // recalculerait au demi-centime pair ou tronquerait imprimerait 0,82 € et un total de 250,82 €.
     test('facture, avoir : chaque pièce imprime son numéro, ses montants figés et sa mention ; le PDF émis ne bouge pas après l’émission, hors sa mention et son bloc « Règlements et avoirs »', async () => {
+      // RI-1 / RI-2 : catégorie d'opération copiée à l'émission (proposée par la nature des lignes : prestations), imprimée en
+      // toutes lettres (lot « PDF des factures et des avoirs » ; exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux »).
+      const CATEGORIE_IMPRIMEE = ' Catégorie d’opération : Prestation de services';
       const lirePiece = async (piece) => {
         const res = await lire(CHEMINS.facture(piece.id));
         verifierPdf(res, `${piece.numero}.pdf`, piece.numero);
@@ -665,12 +671,14 @@ if (!TEST_DATABASE_URL) {
       const emise = await lirePiece(f.factureEmise);
       for (const attendu of [
         `FACTURE ${f.factureEmise.numero}`, `Émise le ${jourDeDateSeule(emiseEnBase.dateEmission)} · Échéance : ${jourDeDateSeule(emiseEnBase.dateEcheance)}`, 'Client', f.client.raisonSociale, '5 rue de la Facturation', '75002 Paris',
-        'TEST Prestation émise 6b1a', '125,00 €', '250,00 €', 'TEST Fourniture émise 6b1a', '2.5', '0,33 €', '0,83 €',
+        // Quantité au format français (#818, lot « PDF des factures et des avoirs ») : « 2,5 », et non « 2.5 ».
+        'TEST Prestation émise 6b1a', '125,00 €', '250,00 €', 'TEST Fourniture émise 6b1a 2,5 0,33 €', '0,83 €',
         'Total HT : 250,83 €', 'TVA 20 % sur 250,83 € : 50,17 €', 'TVA totale : 50,17 €', 'Total TTC : 301,00 €',
         'Mentions légales et CGV — version 1', 'TEST mentions 6b1a v1', 'TEST CGV 6b1a v1', 'Pénalités : TEST pénalités 6b1a v1',
         SOCIETE.raisonSociale, `SIRET ${SOCIETE.siret}`, SOCIETE.piedFacture,
       ]) assert.ok(emise.plat.includes(attendu), `facture émise : absent du PDF « ${attendu} »\n${emise.texte}`);
       assert.doesNotMatch(emise.plat, /ANNUL|réglée|AVOIR|Facture d’origine|0,82 €|250,82 €|Émis le/u, emise.texte);
+      assert.ok(!emise.plat.includes(' 2.5 '), `facture émise : quantité au point (« 2.5 ») imprimée (#818)\n${emise.texte}`);
       // Correctif NC-A (cadrage v2, § Périmètre 3) : une facture garde son titre de document « Facture <numéro> ».
       assert.equal(await titreDuPdf(emise.octets), `Facture ${f.factureEmise.numero}`, 'facture émise : titre du document');
       verifierSeulNumero(emise.plat, f.factureEmise.numero, numeros());
@@ -693,7 +701,9 @@ if (!TEST_DATABASE_URL) {
           // #407 : la date de l'avoir est celle qu'il porte en base (posée par le serveur à sa création).
           const avoirEnBase = await prisma.facture.findUniqueOrThrow({ where: { id: avoirPartiel.id } });
           const bloc = ` Règlements et avoirs Avoir ${avoirPartiel.numero} du ${jourDeDateSeule(avoirEnBase.dateEmission)} : 48,00 € Reste à payer : 253,00 €`;
-          assert.ok(creditee.plat.includes(` Total TTC : 301,00 €${bloc} Mentions légales et CGV — version 1 `), `bloc de la facture créditée, après les totaux\n${creditee.texte}`);
+          // RI-1 / RI-2 (lot « PDF des factures et des avoirs ») : la catégorie d'opération copiée à l'émission s'imprime en tête du
+          // bloc des mentions, entre le bloc « Règlements et avoirs » et les mentions légales.
+          assert.ok(creditee.plat.includes(` Total TTC : 301,00 €${bloc}${CATEGORIE_IMPRIMEE} Mentions légales et CGV — version 1 `), `bloc de la facture créditée, après les totaux\n${creditee.texte}`);
           assert.equal(creditee.plat.replace(bloc, ''), emise.plat, 'la facture créditée ne diffère de l’émise que par son bloc « Règlements et avoirs »');
           assert.doesNotMatch(creditee.plat, /ANNUL|réglée|40,00 €|261,00 €|Reste à payer : 0,00 €/u, creditee.texte);
           // Avoir partiel : créé sous la société d'origine, il imprime sa copie, ses montants et sa facture d'origine.
@@ -722,7 +732,7 @@ if (!TEST_DATABASE_URL) {
       // du paiement est celle du règlement enregistré en base, et non le jour recalculé ici.
       const reglementEnBase = await prisma.reglement.findUniqueOrThrow({ where: { id: reglement.id } });
       const blocReglee = ` Règlements et avoirs Paiement du ${jourDeDateSeule(reglementEnBase.dateReglement)} (virement) : 120,00 €`;
-      assert.ok(reglee.plat.includes(` Total TTC : 120,00 €${blocReglee} Mentions légales et CGV — version `), reglee.texte);
+      assert.ok(reglee.plat.includes(` Total TTC : 120,00 €${blocReglee}${CATEGORIE_IMPRIMEE} Mentions légales et CGV — version `), `catégorie copiée imprimée après le bloc (RI-1 / RI-2)\n${reglee.texte}`);
       assert.doesNotMatch(reglee.plat, /Reste à payer|Trop-perçu|réglée par avoir/u, reglee.texte);
       assert.equal(reglee.plat.replace(' Facture réglée.', '').replace(blocReglee, ''), avantReglement.plat, 'la réglée ne diffère de l’émise que par sa mention et son bloc « Règlements et avoirs »');
       for (const attendu of ['Total HT : 100,00 €', 'TVA 20 % sur 100,00 € : 20,00 €', 'Total TTC : 120,00 €']) assert.ok(reglee.plat.includes(attendu), `${attendu}\n${reglee.texte}`);

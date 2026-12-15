@@ -53,9 +53,15 @@ export type ApercuFactureEcheance = {
 // Colonnes d'une ligne de l'aperçu, celles de la ligne de facture que le PDF imprimera (server/src/domaines/factures/pdf.ts ;
 // facturation.ts, preparerFacture) : « Qté » 1, « PU HT » et « Total HT » égaux au montant HT de l'échéance de la ligne,
 // « TVA » son taux. Aucun calcul : le montant est celui du serveur. Choix par défaut C7, à confirmer (correspondance de C2
-// du contrôle de cohérence ; RC-2 et RC-6 pourraient la changer).
+// du contrôle de cohérence ; RC-6 pourrait la changer).
 export function colonnesLigneApercu(ligne: Pick<LigneApercuEcheance, 'montantHt' | 'tauxTva'>) {
   return { quantite: '1', prixUnitaireHt: fmtMontantDocument(ligne.montantHt), tva: tvaLisible(ligne.tauxTva), totalHt: fmtMontantDocument(ligne.montantHt) };
+}
+// En-tête de la colonne du prix unitaire, comme celui du PDF (server/src/domaines/factures/pdf.ts, enTetePrixUnitaire ; QN-2,
+// réponse « option 1 » de Nelson du 13-12-2026) : « PU HT net » quand une ligne de l'aperçu est remisée, sinon « PU HT ».
+// En-tête conditionnel : choix d'affichage par défaut, à confirmer.
+export function enTetePrixUnitaireApercu(lignes: Pick<LigneApercuEcheance, 'remiseHt'>[]): string {
+  return lignes.some((ligne) => Number(ligne.remiseHt) > 0) ? 'PU HT net' : 'PU HT';
 }
 
 // Alertes de l'aperçu en deux groupes (choix C8) : ce que la création refusera, et ce que seule l'émission refusera. Un

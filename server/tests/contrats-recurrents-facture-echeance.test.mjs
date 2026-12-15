@@ -436,8 +436,13 @@ if (!process.env.TEST_DATABASE_URL) {
       const f = await b.facture(facture.id);
       assert.deepEqual([f.optionDebitsEmission, f.mentionRegularisation], ['NON', null], 'copies de l’émission : débits « NON », aucune mention de régularisation');
       const texte = await b.pdf(facture.id);
+      // Lot « PDF des factures et des avoirs » : colonnes alignées sur le PDF du devis, désignation repliée à 31 caractères (au lieu
+      // de 36) ; « Abo F20 du 01-04-2025 au 30-06-2025 » (35 caractères) se replie donc après « au », la fin de la période passant
+      // sous les montants de la ligne (texte aplati). En-tête « PU HT net » : les lignes portent une remise (QN-2, réponse
+      // « option 1 » de Nelson du 13-12-2026).
+      assert.ok(texte.includes('Désignation Qté PU HT net TVA Total HT'), `PDF du cas F : en-tête « PU HT net » (QN-2) absent de ${texte}`);
       for (const attendu of [
-        'Abo F20 du 01-04-2025 au 30-06-2025', 'Abo F10 du 01-04-2025 au 30-06-2025',
+        'Abo F20 du 01-04-2025 au 1 291,00 € 20 % 291,00 € 30-06-2025', 'Abo F10 du 01-04-2025 au 1 74,35 € 10 % 74,35 € 30-06-2025',
         TEXTES.baseRemiseNet('300,00 €', '9,00 €', '291,00 €'), TEXTES.baseRemiseNet('76,65 €', '2,30 €', '74,35 €'),
         TEXTES.periodeCouverte('01-04-2025', '30-06-2025'), TEXTES.datePrestation('30-06-2025'),
         'TVA 10 % sur 74,35 € : 7,44 €', 'TVA 20 % sur 291,00 € : 58,20 €', 'Total HT : 365,35 €', 'Total TTC : 430,99 €',
@@ -932,7 +937,9 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await b.facture(decembre.id)).optionDebitsEmission, 'NON', 'facture d’échéance d’origine : option « Non » copiée');
       assert.deepEqual([a.type, centimes(a.totalHt), centimes(a.totalTva), centimes(a.totalTtc), a.mentionRegularisation, a.optionDebitsEmission], ['AVOIR', 8337n, 1667n, 10004n, null, 'NON'], 'avoir en base : totaux de la facture, sans mention de régularisation, option pour les débits de l’origine recopiée (FE-2a-2)');
       const texte = await b.pdf(avoir.id);
-      for (const attendu of ['Mnt AV du 01-12-2025 au 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
+      // Désignation repliée à 31 caractères depuis le lot « PDF des factures et des avoirs » : la fin de la période passe sous les
+      // montants de la ligne (texte aplati) ; en-tête « PU HT » : l'avoir ne porte aucune copie d'échéance remisée (QN-2).
+      for (const attendu of ['Désignation Qté PU HT TVA Total HT', 'Mnt AV du 01-12-2025 au 1 83,37 € 20 % 83,37 € 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
         assert.ok(texte.includes(aplatir(attendu)), `PDF de l’avoir : « ${attendu} » absent de ${texte}`);
       }
       // Correctif NC-A (cadrage v2, § Périmètre 1 et 4) : l'avoir cite la facture d'échéance par son numéro et sa date d'émission,
@@ -940,7 +947,10 @@ if (!process.env.TEST_DATABASE_URL) {
       // la ligne est bornée par la ligne voisine). avoir-date-facture-origine.test.mjs départage cette date de celle de l'avoir.
       const origine = await b.facture(decembre.id);
       const ligneOrigine = `Facture d’origine : ${origine.numero} du ${fr(origine.dateEmission)}`;
-      assert.ok(texte.includes(` Émis le ${fr(a.dateEmission)} · Échéance : ${fr(a.dateEcheance)} ${ligneOrigine} `), `PDF de l’avoir : « Émis le … » puis « ${ligneOrigine} » absents de ${texte}`);
+      // Depuis RC-10 (réponse « a » de Nelson du 13-12-2026) : « Émis le <date> » seul, l'échéance de l'avoir reste en base.
+      assert.ok(texte.includes(` Émis le ${fr(a.dateEmission)} ${ligneOrigine} `), `PDF de l’avoir : « Émis le … » puis « ${ligneOrigine} » absents de ${texte}`);
+      assert.ok(a.dateEcheance, 'avoir en base : date d’échéance gardée (RC-10 a)');
+      assert.doesNotMatch(texte, /Échéance :/u, 'PDF de l’avoir : aucune « Échéance : » (RC-10 a)');
       assert.equal(texte.split('Facture d’origine').length, 2, `PDF de l’avoir : une seule mention de la facture d’origine dans ${texte}`);
       assert.doesNotMatch(texte, /Émise le/u, 'PDF de l’avoir : « Émis le », et non « Émise le »');
       for (const attendu of [TEXTES.periodeCouverte('01-12-2025', '31-12-2025'), TEXTES.datePrestation('31-12-2025')]) {

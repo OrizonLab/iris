@@ -14359,7 +14359,10 @@ if (!TEST_DATABASE_URL) {
       const texteDuPdf = async (reponse) => { const lecteur = new PDFParse({ data: reponse.body }); const contenu = await lecteur.getText(); await lecteur.destroy(); return contenu.text; };
       const pdfSecond = await request(app).get(`/api/factures/${second.body.id}/document.pdf`).set('Authorization', `Bearer ${session}`);
       assert.equal(pdfSecond.status, 200, pdfSecond.text);
-      assert.match(await texteDuPdf(pdfSecond), /TVA 5\.5 % sur 9,00 € : 0,49 €/);
+      // Taux au format français sur le PDF (#818, lot « PDF des factures et des avoirs ») : « 5,5 % », et non « 5.5 % ».
+      const texteSecond = await texteDuPdf(pdfSecond);
+      assert.match(texteSecond, /TVA 5,5 % sur 9,00 € : 0,49 €/);
+      assert.doesNotMatch(texteSecond, /5\.5 %/, 'taux au point imprimé (#818)');
 
       const exportation = await request(app).get('/api/factures/export-comptable.csv').set('Authorization', `Bearer ${session}`);
       assert.equal(exportation.status, 200, exportation.text);
@@ -17579,29 +17582,42 @@ if (!TEST_DATABASE_URL) {
       assert.match(texte, /^TEST Lot 10 20 m 1\s+1\s+10,00 €\s+20 %\s+10,00 €$/m, texte);
     });
 
-    // Lot 6a-2 : le repli des désignations, mis en commun avec le devis, garde la largeur de la facture.
-    test('gabarit : une désignation de 35 caractères tient sur la ligne de ses montants', async () => {
-      const facture = await creerEmise('TEST Désignation de trente-quatre');
+    // Lot 6a-2 : le repli des désignations, mis en commun avec le devis, garde la largeur de la facture. Depuis le lot « PDF des
+    // factures et des avoirs » (colonnes alignées sur le PDF du devis : désignation repliée à 31 caractères, et non plus 36), une
+    // désignation de 31 caractères, rang compris, tient sur la ligne de ses montants ; une de 32 se replie, le dernier mot passant
+    // sous la ligne. Le nouveau rendu vaut pour toute réimpression, y compris d'une pièce émise avant le lot (cadrage, § 3 ;
+    // B2 du contrôle de cohérence du cadrage ; décidée par Nelson le 15-12-2026, « Oui aux deux »).
+    test('gabarit : une désignation de 31 caractères tient sur la ligne de ses montants, une de 32 se replie', async () => {
+      // « TEST Désignation de trente-un » (29) et le rang « 1 » : 31 caractères.
+      const facture = await creerEmise('TEST Désignation de trente-un');
       const { texte } = await documentPdf(facture.id);
-      assert.match(texte, /^TEST Désignation de trente-quatre 1\s+1\s+10,00 €\s+20 %\s+10,00 €$/m, texte);
+      assert.match(texte, /^TEST Désignation de trente-un 1\s+1\s+10,00 €\s+20 %\s+10,00 €$/m, texte);
+      // « TEST Désignation de trente-six » (30) et le rang : 32 caractères ; le rang passe à la ligne suivante, seul.
+      const repliee = await creerEmise('TEST Désignation de trente-six');
+      const { texte: texteReplie } = await documentPdf(repliee.id);
+      assert.match(texteReplie, /^TEST Désignation de trente-six\s+1\s+10,00 €\s+20 %\s+10,00 €\n1$/m, texteReplie);
     });
 
     // Audit n° 14 : la facture replie elle aussi sur le texte imprimé (replierTexte commun). Saisie avec
-    // un accent décomposé, cette désignation a 37 caractères, mais 36 une fois imprimée : elle tient sur
-    // la ligne de ses montants, comme sa forme composée ; le repli de main renvoyait le rang à la ligne.
+    // un accent décomposé, cette désignation a 32 caractères, rang compris, mais 31 une fois imprimée (largeur du repli depuis
+    // le lot « PDF des factures et des avoirs ») : elle tient sur la ligne de ses montants, comme sa forme composée ; un repli
+    // sur le texte saisi renverrait le rang à la ligne.
     test('gabarit : la désignation d’une facture se replie sur le texte imprimé, accent décomposé compris', async () => {
-      const facture = await creerEmise('TEST De\u0301signation de trente-quatre!');
+      const facture = await creerEmise('TEST De\u0301signation de trente-un');
       const { texte } = await documentPdf(facture.id);
-      assert.match(texte, /^TEST Désignation de trente-quatre! 1\s+1\s+10,00 €\s+20 %\s+10,00 €$/m, texte);
+      assert.match(texte, /^TEST Désignation de trente-un 1\s+1\s+10,00 €\s+20 %\s+10,00 €$/m, texte);
     });
 
-    // Audit n° 7 : la mise en page de la facture reste celle de main, colonne par colonne (largeurs 38,
-    // 9, 16, 8 et 16 ; désignation repliée à 36 caractères), relevée dans le flux du PDF, que
-    // l'extraction du texte ne restitue pas : le PDF d'une facture déjà émise ne bouge pas.
-    test('gabarit : colonnes de la facture inchangées, relevées dans le flux du PDF', async () => {
+    // Audit n° 7 : la mise en page de la facture, colonne par colonne, relevée dans le flux du PDF, que l'extraction du texte ne
+    // restitue pas. Depuis le lot « PDF des factures et des avoirs » (FE-2b Q3 A : unité imprimée après la quantité), les colonnes
+    // sont celles du PDF du devis : largeurs 33, 12, 16, 8 et 16, désignation repliée à 31 caractères (au lieu de 38, 9, 16, 8 et
+    // 16, repli à 36). Le PDF est rendu à chaque demande : ce rendu vaut aussi pour la réimpression d'une facture émise avant le
+    // lot (cadrage, § 3 ; B2 du contrôle de cohérence du cadrage ; décidée par Nelson le 15-12-2026, « Oui aux deux »), sans
+    // qu'aucun montant ni aucune copie figée ne change.
+    test('gabarit : colonnes de la facture alignées sur le PDF du devis (33, 12, 16, 8, 16), relevées dans le flux du PDF', async () => {
       const { inflateSync } = await import('node:zlib');
-      // 36 caractères avec le rang ajouté par creerBrouillon : la largeur exacte du repli.
-      const facture = await creerEmise('TEST Désignation de trente-quatre!');
+      // 31 caractères avec le rang ajouté par creerBrouillon : la largeur exacte du repli.
+      const facture = await creerEmise('TEST Désignation de trente-un');
       const res = await request(app).get(`/api/factures/${facture.id}/document.pdf`).set(admin()).buffer(true).parse((reponse, fin) => { const morceaux = []; reponse.on('data', (m) => morceaux.push(m)); reponse.on('end', () => fin(null, Buffer.concat(morceaux))); });
       assert.equal(res.status, 200);
       const octets = res.body, brut = octets.toString('latin1'), lignes = [];
@@ -17611,10 +17627,13 @@ if (!TEST_DATABASE_URL) {
         try { contenu = inflateSync(octets.subarray(debut, brut.indexOf('endstream', debut))).toString('latin1'); } catch { continue; }
         for (const [, morceaux] of contenu.matchAll(/\[([^\]]*)\] TJ/g)) lignes.push([...morceaux.matchAll(/<([0-9a-f]*)>/g)].map(([, hex]) => Buffer.from(hex, 'hex').toString('latin1')).join(''));
       }
-      // Formule des colonnes de main (factures/pdf.ts avant le lot 6a-2), euro en WinAnsi (0x80).
-      const colonnes = (a, b, c, d, e) => a.padEnd(38) + b.padStart(9) + c.padStart(16) + d.padStart(8) + e.padStart(16);
+      // Formule des colonnes du PDF du devis (devis/document.ts), reprise par la facture ; euro en WinAnsi (0x80).
+      const colonnes = (a, b, c, d, e) => a.padEnd(33) + b.padStart(12) + c.padStart(16) + d.padStart(8) + e.padStart(16);
       assert.ok(lignes.includes(colonnes('D\xe9signation', 'Qt\xe9', 'PU HT', 'TVA', 'Total HT')), JSON.stringify(lignes));
-      assert.ok(lignes.includes(colonnes('TEST D\xe9signation de trente-quatre! 1', '1', '10,00 \x80', '20 %', '10,00 \x80')), JSON.stringify(lignes));
+      assert.ok(lignes.includes(colonnes('TEST D\xe9signation de trente-un 1', '1', '10,00 \x80', '20 %', '10,00 \x80')), JSON.stringify(lignes));
+      // Les colonnes d'avant le lot ne s'impriment plus (lecture écartée : rendu inchangé).
+      const anciennes = (a, b, c, d, e) => a.padEnd(38) + b.padStart(9) + c.padStart(16) + d.padStart(8) + e.padStart(16);
+      assert.ok(!lignes.includes(anciennes('D\xe9signation', 'Qt\xe9', 'PU HT', 'TVA', 'Total HT')), JSON.stringify(lignes));
     });
   });
 
@@ -31022,7 +31041,8 @@ if (!TEST_DATABASE_URL) {
       assert.equal(pdf.status, 200, pdf.text);
       assert.match(pdf.headers['content-type'] || '', /application\/pdf/);
       const texte = await texteDuPdf(pdf);
-      for (const attendu of [`FACTURE ${emise.numero}`, 'Total HT : 70,42 €', 'TVA 5.5 % sur 20,20 € : 1,11 €', 'TVA 20 % sur 50,22 € : 10,04 €', 'TVA totale : 11,15 €', 'Total TTC : 81,57 €', '18,49 €', '31,73 €', client.raisonSociale]) {
+      // Taux au format français (#818, lot « PDF des factures et des avoirs ») : « 5,5 % », et non « 5.5 % ».
+      for (const attendu of [`FACTURE ${emise.numero}`, 'Total HT : 70,42 €', 'TVA 5,5 % sur 20,20 € : 1,11 €', 'TVA 20 % sur 50,22 € : 10,04 €', 'TVA totale : 11,15 €', 'Total TTC : 81,57 €', '18,49 €', '31,73 €', client.raisonSociale]) {
         assert.ok(texte.includes(attendu), `PDF : ${attendu}`);
       }
       for (const ecarte of ['81,59 €', '70,40 €', '10,05 €', '1,12 €', '11,17 €']) assert.ok(!texte.includes(ecarte), `PDF : lecture écartée ${ecarte}`);
@@ -31113,7 +31133,8 @@ if (!TEST_DATABASE_URL) {
         const emise = await emettre(creee.body.id, assistante);
         assert.deepEqual([emise.statut, emise.totalTtc], ['EMISE', 78.98]);
         const texte = await texteDuPdf(await lire(`/api/factures/${creee.body.id}/document.pdf`, assistante));
-        for (const attendu of [`FACTURE ${emise.numero}`, 'Total HT : 67,03 €', 'TVA 5.5 % sur 10,10 € : 0,56 €', 'TVA 20 % sur 56,93 € : 11,39 €', 'TVA totale : 11,95 €', 'Total TTC : 78,98 €', '45,54 €', '56,93 €']) {
+        // Taux au format français (#818).
+        for (const attendu of [`FACTURE ${emise.numero}`, 'Total HT : 67,03 €', 'TVA 5,5 % sur 10,10 € : 0,56 €', 'TVA 20 % sur 56,93 € : 11,39 €', 'TVA totale : 11,95 €', 'Total TTC : 78,98 €', '45,54 €', '56,93 €']) {
           assert.ok(texte.includes(attendu), `PDF : ${attendu}`);
         }
         for (const ecarte of ['56,92 €', '50,09 €', '91,08 €', '99,99 €', '124,99 €']) assert.ok(!texte.includes(ecarte), `PDF : lecture écartée ${ecarte}`);

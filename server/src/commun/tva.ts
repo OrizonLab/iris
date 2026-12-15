@@ -17,7 +17,8 @@ export function estTauxTvaFrancais(taux: unknown): boolean {
   return TAUX_TVA_FRANCAIS.includes(Number(taux));
 }
 
-// Taux écrit à la française dans un message lisible (#572, #588) : « 5,5 », « 20 ». Deux décimales au plus suffisent :
-// un taux en a au plus deux (colonnes Decimal(5, 2), lignesAvoirPartiel). Jamais dans un document émis ni dans un
-// fichier structuré : le PDF des factures et la facturation électronique gardent leur propre écriture.
+// Taux écrit à la française dans un message lisible (#572, #588) et, depuis le lot « PDF des factures et des avoirs » (#818),
+// sur le PDF des factures et des avoirs (factures/lignesTva.ts, tauxImprime) : « 5,5 », « 20 ». Deux décimales au plus
+// suffisent : un taux en a au plus deux (colonnes Decimal(5, 2), lignesAvoirPartiel). Jamais dans un fichier structuré : la
+// facturation électronique garde sa propre écriture.
 export const tauxFr = (taux: number | string) => Number(taux).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
