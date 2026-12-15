@@ -966,13 +966,21 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
-    // C5 et critère 5 (hors affaire) : facture d'un client « B2B France » sur son site belge, natures mêlées sans choix
-    // (catégorie non copiée, état atteignable aujourd'hui, contrôle FE-2d-3b désactivé par défaut) : lieu copié, ni catégorie ni
-    // adresse de livraison. Facture hors affaire d'articles (B) : aucun lieu copié, la catégorie seule. Écarte une ligne déduite
-    // des lignes de nature ARTICLE sans catégorie, et une ligne lue d'un autre lieu que le lieu copié (site de facturation).
-    test('RI-3 : aucune « Adresse de livraison » sans catégorie (natures mêlées sans choix, lieu copié) ni sans lieu copié (facture B hors affaire) (C5)', async () => {
+    // C5 et critère 5 (hors affaire) : facture d'un client « B2B France » sur son site belge, natures mêlées, émise sans
+    // catégorie : lieu copié, ni catégorie ni adresse de livraison. Depuis le lot RI-2/C (décision de Nelson du 15-12-2026,
+    // « Refus toujours actif »), une telle pièce ne s'émet plus (ri2c-categorie-refus.test.mjs) : elle reste celle d'une facture
+    // émise avant le lot (N1 du cadrage RI-2/C : C5 sans objet pour les nouvelles pièces). Elle est donc émise avec M, puis sa
+    // catégorie est effacée en mode réplica (déclencheurs coupés), comme les copies effacées plus haut ; la garde de la migration
+    // 20261213150000_en_tete_facture (l. 113) refuse d'abord cet effacement par une requête ordinaire. Facture hors affaire
+    // d'articles (B) : aucun lieu copié, la catégorie seule. Écarte une ligne déduite des lignes de nature ARTICLE sans
+    // catégorie, et une ligne lue d'un autre lieu que le lieu copié (site de facturation).
+    test('RI-3 : aucune « Adresse de livraison » sans catégorie (natures mêlées, pièce émise avant RI-2/C, lieu copié) ni sans lieu copié (facture B hors affaire) (C5)', async () => {
       const pro = await proRi3();
-      const sansCategorie = await factureIntervention(pro.client, pro.be.id, [fe2c.ligne('PRESTATION'), fe2c.ligne('ARTICLE')]);
+      const sansCategorie = await factureIntervention(pro.client, pro.be.id, [fe2c.ligne('PRESTATION'), fe2c.ligne('ARTICLE')], { categorieOperation: 'M' });
+      const effacer = ['UPDATE "Facture" SET "categorieOperation" = NULL WHERE "id" = $1', [sansCategorie.id]];
+      const garde = await b.essaiSql([effacer]);
+      assert.equal(garde?.message, 'Les mentions et liens figés d’une facture émise sont immuables.', 'garde : la catégorie figée ne s’efface pas par une requête ordinaire');
+      await fe2c.sqlReplica([effacer]);
       await verifierCopies(sansCategorie.id, { categorieOperation: null, lieu: fe2c.lieuDuSite(pro.be) }, 'sans catégorie');
       const texteSans = await pdf(sansCategorie.id, 'sans catégorie');
       assert.ok(!texteSans.plat.includes(LIVRAISON) && !texteSans.plat.includes('Catégorie d’opération'), `ni adresse de livraison ni catégorie\n${texteSans.texte}`);

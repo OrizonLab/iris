@@ -168,7 +168,13 @@ if (!TEST_DATABASE_URL) {
     const brouillon = (auth, motif, lignes) => ok(appeler('post', '/factures', {
       clientId: client.id, dateEmission: jour().fr, dateEcheance: jour().fr, lignes, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST cohérence ${motif} ${suffixe()}`,
     }, auth), 201);
-    const factureEmise = async (auth, motif, lignes) => ok(appeler('post', `/factures/${(await brouillon(auth, motif, lignes)).id}/emettre`, {}, auth));
+    // `categorie` : catégorie d'opération choisie sur le brouillon (PATCH …/brouillon) avant l'émission (lot RI-2/C, décision de
+    // Nelson du 15-12-2026, « Refus toujours actif » : des natures mêlées ne s'émettent qu'avec elle) ; sans effet sur les montants.
+    const factureEmise = async (auth, motif, lignes, { categorie = null } = {}) => {
+      const cree = await brouillon(auth, motif, lignes);
+      if (categorie) await ok(appeler('patch', `/factures/${cree.id}/brouillon`, { categorieOperation: categorie }, auth));
+      return ok(appeler('post', `/factures/${cree.id}/emettre`, {}, auth));
+    };
     const avoirCree = (id, lignes, auth) => ok(appeler('post', `/factures/${id}/avoirs`, { lignes }, auth), 201);
 
     // --- État de la base ---
@@ -355,7 +361,7 @@ if (!TEST_DATABASE_URL) {
     // de sa facture. Toutes ces pièces sont admises, et la fonction du lot, appelée sur chacune, les admet. Lectures écartées : TTC des
     // lignes comparé (24,00 € de lignes pour 25,86 €) ; écritures de vente comparées au seul total (et non par nature).
     test('voies de l’application : facture de 800 lignes de 0,03 € à 5,5 % et 10 % (24,00 € de TTC de lignes, 25,86 € TTC) émise par l’administrateur, créditée de 6,47 € par le directeur après le remappage de la TVA à 10 %, réglée pour 19,39 € ; la même annulée par le super administrateur ; toutes admises, et admises par la fonction du lot', async () => {
-      const f1 = await factureEmise(par('AD'), 'petites lignes créditée', PETITES);
+      const f1 = await factureEmise(par('AD'), 'petites lignes créditée', PETITES, { categorie: 'M' });
       assert.deepEqual([...totaux(f1), ...ventilation(f1)], [24, 1.86, 25.86, [5.5, 12, 0.66, 12.66], [10, 12, 1.2, 13.2]]);
       const relue = await enBase(f1.id);
       assert.equal(relue.lignes.length, 2 * N_PETITES);
@@ -375,7 +381,7 @@ if (!TEST_DATABASE_URL) {
       await ok(appeler('post', '/reglements', { clientId: client.id, dateReglement: jour().fr, montant: 19.39, moyen: 'VIREMENT', affectations: [{ factureId: f1.id, montant: 19.39 }] }, par('AD')), 201);
       assert.equal((await enBase(f1.id)).statut, 'REGLEE');
       // La même facture, émise puis annulée : son avoir d'annulation recopie les 800 lignes, la ventilation et les totaux.
-      const f2 = await factureEmise(par('AD'), 'petites lignes annulée', PETITES);
+      const f2 = await factureEmise(par('AD'), 'petites lignes annulée', PETITES, { categorie: 'M' });
       const annulee = await ok(appeler('post', `/factures/${f2.id}/annuler`, {}, par('SA')));
       const avoirTotal = await enBase(annulee.avoir.id);
       assert.deepEqual([annulee.statut, avoirTotal.estAvoirAnnulation, avoirTotal.lignes.length, ...totaux(avoirTotal), ...ventilation(avoirTotal)], ['ANNULEE', true, 2 * N_PETITES, 24, 1.86, 25.86, [5.5, 12, 0.66, 12.66], [10, 12, 1.2, 13.2]]);

@@ -587,10 +587,18 @@ if (!TEST_DATABASE_URL) {
       await emettre('facture-client-desactive', MONTANTS.cibles.clientDesactive, d.clientDesactive);
       await api(SA, 'DELETE', `/api/clients/${d.clientDesactive}`, {});
       // Brouillon à trois lignes et deux taux, émis par la matrice.
-      suivis.set((await brouillon(d.clientActif, 'TEST facture à deux taux de la matrice des factures', MONTANTS.lignes)).id, 'facture-brouillon-deux-taux');
+      const brouillonDeuxTaux = (await brouillon(d.clientActif, 'TEST facture à deux taux de la matrice des factures', MONTANTS.lignes)).id;
+      suivis.set(brouillonDeuxTaux, 'facture-brouillon-deux-taux');
       // AT-3 : le même brouillon, créé par l'assistante technique (type figé ASSISTANTE_TECHNIQUE) ; émis par l'administration
       // (réponse 1 du 09-11-2026) comme par elle (réponse 6 du 06-11-2026), mêmes montants attendus.
-      suivis.set((await api(ASSISTANTE, 'POST', '/api/factures', { clientId: d.clientActif, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST facture à deux taux de l’assistante, matrice des factures', dateEmission: d.aujourdhui, dateEcheance: d.aujourdhui, lignes: MONTANTS.lignes }, 201)).id, 'facture-brouillon-deux-taux-at');
+      const brouillonDeuxTauxAt = (await api(ASSISTANTE, 'POST', '/api/factures', { clientId: d.clientActif, origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST facture à deux taux de l’assistante, matrice des factures', dateEmission: d.aujourdhui, dateEcheance: d.aujourdhui, lignes: MONTANTS.lignes }, 201)).id;
+      suivis.set(brouillonDeuxTauxAt, 'facture-brouillon-deux-taux-at');
+      // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : ces brouillons mêlent prestations et article ;
+      // leur catégorie d'opération est choisie avant l'instantané (PATCH …/brouillon, par le compte qui a créé chacun), pour que
+      // l'émission reste jouée par la matrice. Aucun montant ne dépend de la catégorie ; le refus sans elle est éprouvé par
+      // ri2c-categorie-refus.test.mjs.
+      await api(SA, 'PATCH', `/api/factures/${brouillonDeuxTaux}/brouillon`, { categorieOperation: 'M' });
+      await api(ASSISTANTE, 'PATCH', `/api/factures/${brouillonDeuxTauxAt}/brouillon`, { categorieOperation: 'M' });
       // Intervention au temps passé : main d'œuvre à 61,70, pas de 45 minutes, devis au temps passé signé et converti,
       // placée, démarrée, 2,75 h du technicien, compte rendu, terminée (motif) ; prix de la main d'œuvre changé à 99,99
       // après la signature.

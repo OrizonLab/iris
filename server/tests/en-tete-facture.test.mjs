@@ -14,6 +14,9 @@
 //    choisir B, S ou M sur tout brouillon », qui remplace Q9 A et MC-2 sur ce point ; cadrage FE-2c-1b v2, périmètre 1) : le
 //    choix se pose sur tout brouillon, lignes homogènes, mêlées, sans ligne, facture d'échéance comprise, et l'emporte à
 //    l'émission ; sans choix, la catégorie déduite (S, B) ou rien ;
+//  - lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : sans catégorie retenue, l'émission est refusée
+//    (409) ; le refus lui-même est éprouvé par ri2c-categorie-refus.test.mjs ; ici, la seule pièce mêlée émise sans choix
+//    est désormais refusée ;
 //  - FE-2c-1b, « Qf-4: A », « QF-4: ok » et « QB-1: B » : la facture d'un particulier hors affaire, d'intervention, de contrat de
 //    maintenance ou de chantier ne s'émet qu'avec sa date de la prestation (date-prestation-particulier.test.mjs) ; les
 //    factures d'un particulier émises ici la reçoivent d'abord par PATCH …/brouillon (MC-19, choix par défaut, à confirmer),
@@ -49,6 +52,8 @@ import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE = 'Lot FE-2c-1 : en-tête de la facture — préremplissage, brouillon, catégorie d’opération, référence du bon de commande, lieu d’exécution, avoirs et document';
 const AUCUNE_DATE = { periodeDebut: null, periodeFin: null, datePrestation: null };
+// Lot RI-2/C (texte N2 du cadrage, choix par défaut, à confirmer) : refus d'émettre une facture sans catégorie d'opération.
+const REFUS_CATEGORIE = 'Mention obligatoire manquante : catégorie d’opération (BT-23), que les lignes ne permettent pas de proposer : choisissez-la sur le brouillon (livraison de biens, prestation de services, ou livraison de biens et prestation de services) avant d’émettre.';
 
 if (!process.env.TEST_DATABASE_URL) {
   describe(TITRE, { skip: 'TEST_DATABASE_URL absent — voir tests/README.md' }, () => {
@@ -572,10 +577,12 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await o.enTete(f.id)).categorieOperation, null);
     });
 
-    // Natures mêlées : le choix se pose, se change et s'efface, au journal par son libellé ; à l'émission, le choix est gardé,
-    // et sans choix la catégorie reste vide (aucun refus, Q1 A). Écarte une catégorie déduite « M » imposée aux natures mêlées,
-    // un refus d'émission sans catégorie, le code au journal au lieu du libellé.
-    test('catégorie, natures mêlées : choix posé, changé, effacé au journal par son libellé ; gardé à l’émission, vide sans choix', async () => {
+    // Natures mêlées : le choix se pose, se change et s'efface, au journal par son libellé ; à l'émission, le choix est gardé.
+    // Sans choix, l'émission est refusée (lot RI-2/C, décision de Nelson du 15-12-2026 « Refus toujours actif », exception à
+    // FE-2 Q1 A ; texte N2 du cadrage, choix par défaut, à confirmer) : 409, brouillon intact, numéro non consommé. Inversé par
+    // RI-2/C : avant le lot, la pièce s'émettait sans catégorie (MC-10). Écarte une catégorie déduite « M » imposée aux natures
+    // mêlées, une émission sans catégorie, le code au journal au lieu du libellé.
+    test('catégorie, natures mêlées : choix posé, changé, effacé au journal par son libellé ; gardé à l’émission ; sans choix, émission refusée (RI-2/C)', async () => {
       const f = await o.brouillon({ lignes: [o.ligne('PRESTATION'), o.ligne('ARTICLE')] });
       await b.ok(o.patch(f.id, { categorieOperation: 'M' }));
       assert.equal((await o.dernierJournal(f.id)).detail, partie('categorieOperation', null, 'Livraison de biens et prestation de services'));
@@ -588,8 +595,13 @@ if (!process.env.TEST_DATABASE_URL) {
       await o.emise(f.id);
       assert.equal((await o.enTete(f.id)).categorieOperation, 'S', 'choix gardé à l’émission');
       const sansChoix = await o.brouillon({ lignes: [o.ligne('ARTICLE'), o.ligne('PRESTATION')] });
-      await o.emise(sansChoix.id);
-      assert.equal((await o.enTete(sansChoix.id)).categorieOperation, null, 'natures mêlées sans choix : vide, sans refus');
+      const sequenceAvant = await b.sequence(Number(b.jour.slice(0, 4)));
+      await o.refus(() => b.emettre(sansChoix.id), 409, 'natures mêlées sans choix', REFUS_CATEGORIE);
+      const piece = (await b.sql.query('SELECT "statut", "numero", "categorieOperation" FROM "Facture" WHERE "id" = $1', [sansChoix.id])).rows[0];
+      assert.deepEqual(piece, { statut: 'BROUILLON', numero: null, categorieOperation: null }, 'natures mêlées sans choix : brouillon intact');
+      assert.deepEqual(await o.ecritures(sansChoix.id), [], 'aucune écriture');
+      assert.equal((await b.journalEnBase(sansChoix.id)).some((e) => e.action === 'EMISSION'), false, 'aucune émission au journal');
+      assert.equal(await b.sequence(Number(b.jour.slice(0, 4))), sequenceAvant, 'numéro non consommé');
     });
 
     // Qf-3:A, à l'émission (cadrage FE-2c-1b v2, périmètre 1) : le choix du brouillon s'il existe, sinon la catégorie déduite

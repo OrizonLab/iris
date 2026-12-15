@@ -200,6 +200,10 @@ if (!process.env.TEST_DATABASE_URL) {
         const avant = await montantsDe(f.id);
         const sequence = await refusSansCas(f.id, ['SA', 'AD'], quoi);
         await poserCas(f.id, cas);
+        // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : le temps passé mêle main d'œuvre (PRESTATION) et
+        // fourniture (ARTICLE) ; sa catégorie d'opération est choisie avant l'émission. Le refus sans cas, contrôlé avant elle
+        // (copierLignesALEmission, avant le numéro), reste le seul servi ci-dessus.
+        if (quoi === 'temps passé') await b.ok(b.modifierBrouillon(f.id, { categorieOperation: 'M' }));
         await emiseALaSuite(f.id, sequence, quoi);
         await copiesEmises(f.id, cas);
         assert.deepEqual(await montantsDe(f.id), avant, `${quoi} : montants inchangés`);

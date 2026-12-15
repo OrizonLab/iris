@@ -243,7 +243,14 @@ if (!TEST_DATABASE_URL) {
     const brouillon = (auth, motif, lignes) => ok(appeler('post', '/factures', {
       clientId: client.id, dateEmission: jour().fr, dateEcheance: jour().fr, lignes, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST statut ${motif} ${suffixe()}`,
     }, auth), 201);
-    const factureEmise = async (auth, motif, lignes) => ok(appeler('post', `/factures/${(await brouillon(auth, motif, lignes)).id}/emettre`, {}, auth));
+    // `categorie` : catégorie d'opération choisie sur le brouillon (PATCH …/brouillon, par le compte qui émet) avant l'émission
+    // (lot RI-2/C, décision de Nelson du 15-12-2026, « Refus toujours actif » : des natures mêlées ne s'émettent qu'avec elle) ;
+    // `transitions` ne lit que les entrées REGLEMENT et RETOUR_EMISE.
+    const factureEmise = async (auth, motif, lignes, { categorie = null } = {}) => {
+      const cree = await brouillon(auth, motif, lignes);
+      if (categorie) await ok(appeler('patch', `/factures/${cree.id}/brouillon`, { categorieOperation: categorie }, auth));
+      return ok(appeler('post', `/factures/${cree.id}/emettre`, {}, auth));
+    };
     const avoir = (id, lignes, auth) => appeler('post', `/factures/${id}/avoirs`, { lignes }, auth);
     const avoirCree = (id, lignes, auth) => ok(avoir(id, lignes, auth), 201);
     const reglement = (factureId, montant) => appeler('post', '/reglements', { clientId: client.id, dateReglement: jour().fr, montant, moyen: 'VIREMENT', reference: `TEST-STATUT-${suffixe()}`, affectations: [{ factureId, montant }] }, par('AD'));
@@ -576,7 +583,7 @@ if (!TEST_DATABASE_URL) {
     test('deux avoirs à deux taux (35,52 € puis 190,63 €, TVA différentielle) soldent ensemble une facture de 226,15 € : « émise » après le premier (reste dû 190,63 €), « réglée » après le second, entrée REGLEMENT au nom de l’auteur du second avec « avoirs 226,15 € », administration et assistante technique dans les deux ordres', async () => {
       for (const [premier, second] of [['AD', 'AT'], ['AT', 'AD']]) {
         const quoi = `${premier} puis ${second}`;
-        const facture = await factureEmise(par('AT'), `deux taux ${quoi}`, LIGNES_DEUX_TAUX);
+        const facture = await factureEmise(par('AT'), `deux taux ${quoi}`, LIGNES_DEUX_TAUX, { categorie: 'M' });
         assert.deepEqual(nombres([facture.totalHt, facture.totalTva, facture.totalTtc]), [200.54, 25.61, 226.15], quoi);
         const b1 = await avoirCree(facture.id, B1, par(premier));
         assert.deepEqual(nombres([b1.totalHt, b1.totalTva, b1.totalTtc]), [32.02, 3.5, 35.52], quoi);

@@ -14,7 +14,9 @@
 // 13-12-2026 : l'en-tête ne change aucun montant.
 //
 // Méthode : une même facture est émise sans en-tête (client professionnel, ni période, ni date, ni référence, ni catégorie
-// choisie, ni lieu), puis avec un en-tête complet et une catégorie choisie, pour un professionnel et pour un particulier ; ses
+// choisie, ni lieu ; pour M1, aux natures mêlées, la catégorie M seule, depuis le lot RI-2/C : décision de Nelson du
+// 15-12-2026, « Refus toujours actif », une facture sans catégorie ne s'émet plus), puis avec un en-tête complet et une
+// catégorie choisie, pour un professionnel et pour un particulier ; ses
 // avoirs total et partiel de même. Sont comparés, au centime : lignes, totaux, ventilation et écritures (comptes compris), au
 // brouillon avant et après la saisie de l'en-tête, puis émis. Chaque attendu est écrit en dur, en texte (numeric::text, aucun
 // flottant), et recalculé par un témoin en décimal exact (BigInt, hors de l'application) ; chaque lecture plausible qu'un
@@ -163,8 +165,9 @@ if (!process.env.TEST_DATABASE_URL) {
       ...(ecritures ? { ecritures: (await o.ecritures(id)).map((e) => [e.cle, e.compteNum, e.debit, e.credit]) } : {}),
     });
     // Une facture émise : sans en-tête (`enTete: false` ; client professionnel, intervention sans site, rien saisi ; la catégorie
-    // est alors la proposition, ou rien pour des natures mêlées), ou avec (intervention sur le site en Belgique, période, date,
-    // référence et, si elle est donnée, la catégorie choisie). Ses montants au brouillon, avant et après la saisie, puis émise.
+    // est alors la proposition ; pour des natures mêlées, la catégorie donnée, seule saisie, faute de quoi l'émission est refusée
+    // depuis RI-2/C), ou avec (intervention sur le site en Belgique, période, date, référence et, si elle est donnée, la
+    // catégorie choisie). Ses montants au brouillon, avant et après la saisie, puis émise.
     const emettre = async ({ lignes, client = 'professionnel', enTete = true, categorie = null, categorieAttendue }) => {
       const { client: fiche, siteBe } = clients[client];
       const intervention = await o.intervention(fiche, { siteId: enTete ? siteBe.id : null });
@@ -174,6 +177,8 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.ok(o.patch(f.id, {
           periodeDebut: '01-03-2025', periodeFin: '31-03-2025', datePrestation: '15-03-2025', referenceAchat: 'BC-MONTANTS', ...(categorie ? { categorieOperation: categorie } : {}),
         }));
+      } else if (categorie) {
+        await b.ok(o.patch(f.id, { categorieOperation: categorie }));
       }
       const apres = await montants(f.id, { ecritures: false });
       await o.emise(f.id);
@@ -184,7 +189,7 @@ if (!process.env.TEST_DATABASE_URL) {
       } else {
         const { categorieOperation, ...reste } = e;
         assert.deepEqual(Object.values(reste), Object.values(reste).map(() => null), `${quoi} : la série « sans » n’a aucun en-tête`);
-        assert.equal(categorieOperation, categorieAttendue, `${quoi} : catégorie proposée, ou rien`);
+        assert.equal(categorieOperation, categorieAttendue, `${quoi} : catégorie proposée, ou choisie seule (natures mêlées)`);
       }
       return { id: f.id, avant, apres, emise: await montants(f.id) };
     };
@@ -217,13 +222,15 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(calculer(M2.lignes, { tva: exact.tronque }).totaux, ['50.03', '10.00', '60.03']);
     });
 
-    // Factures : M1 sans en-tête (client professionnel : la facture d'un particulier sans date ne s'émet plus, FE-2c-1b), puis
+    // Factures : M1 sans en-tête (client professionnel : la facture d'un particulier sans date ne s'émet plus, FE-2c-1b ; catégorie
+    // M seule choisie, natures mêlées, RI-2/C ; M y laisse les ventes par nature, 706000 et 707000, et non partagées), puis
     // avec un en-tête complet et la catégorie B, puis S, pour un professionnel et pour un particulier ; au brouillon (avant et
     // après la saisie) et émises, mêmes lignes, totaux, ventilation et écritures, égaux aux attendus. Écarte un compte de vente
     // choisi par la catégorie, un total recalculé à la saisie de l'en-tête.
     test('factures : mêmes montants et mêmes écritures sans en-tête et avec un en-tête complet (catégorie B, puis S), professionnel et particulier', async () => {
-      const sans = await emettre({ lignes: M1.lignes, enTete: false, categorieAttendue: null });
+      const sans = await emettre({ lignes: M1.lignes, enTete: false, categorie: 'M', categorieAttendue: 'M' });
       assert.deepEqual(sans.avant, sansEcritures(M1.attendu), 'sans : brouillon');
+      assert.deepEqual(sans.apres, sans.avant, 'sans : brouillon après le choix de la catégorie M');
       assert.deepEqual(sans.emise, M1.attendu, 'sans : émise');
       for (const client of ['professionnel', 'particulier']) {
         for (const categorie of ['B', 'S']) {
@@ -258,19 +265,20 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
-    // Avoirs total et partiel : mêmes montants et écritures (inversées) sans et avec en-tête (catégorie B ou S, particulier) ;
+    // Avoirs total et partiel : mêmes montants et écritures (inversées) sans en-tête (catégorie M seule, RI-2/C) et avec en-tête
+    // (catégorie B ou S, particulier) ;
     // l'avoir recopie la catégorie de son origine. FE-2c-1b : de même pour M3 choisie S et M4 choisie B (catégorie contraire,
     // recopiée), avoirs partiels M5 et M6. Écarte un compte de vente de l'avoir choisi par la catégorie recopiée.
     test('avoirs total et partiel : mêmes montants et écritures sans et avec en-tête, catégorie contraire à la proposition comprise', async () => {
       const series = [
-        [M1, M2, { enTete: false, categorieAttendue: null }],
+        [M1, M2, { enTete: false, categorie: 'M', categorieAttendue: 'M' }],
         [M1, M2, { client: 'particulier', categorie: 'B', categorieAttendue: 'B' }],
         [M1, M2, { client: 'particulier', categorie: 'S', categorieAttendue: 'S' }],
         [M3, M5, { client: 'particulier', categorie: 'S', categorieAttendue: 'S' }],
         [M4, M6, { client: 'professionnel', categorie: 'B', categorieAttendue: 'B' }],
       ];
       for (const [facture, partielAttendu, options] of series) {
-        const quoi = `${facture === M1 ? 'M1' : facture === M3 ? 'M3' : 'M4'}, ${options.categorie ?? 'sans en-tête'}`;
+        const quoi = `${facture === M1 ? 'M1' : facture === M3 ? 'M3' : 'M4'}, ${options.enTete === false ? 'sans en-tête' : options.categorie}`;
         const pourTotal = await emettre({ lignes: facture.lignes, ...options });
         const total = await o.avoirTotal(pourTotal.id);
         assert.deepEqual(await montants(total.id), avoirTotalDe(facture), `${quoi} : avoir total`);

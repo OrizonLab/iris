@@ -269,13 +269,15 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(manques({ ...echeance, numero: 'F2026-0008' }), [{ bt: 'BT-8', libelle: LIB['BT-8'], aCompleter: QUI.SOCIETE, refusEmission: false }], 'émise : aucune marque');
   });
 
-  // BT-23 (EX-11, BR-FR-08) : catégorie d'opération suivie de « 1 » (dépôt simple) ; absente, un manque. Écarte un cadre sans
-  // chiffre, un chiffre « 2 » (déjà payée) ou « 4 » (définitive après acompte, FE-12).
-  test('BT-23 : catégorie d’opération suivie de « 1 » ; sans catégorie, un manque', () => {
+  // BT-23 (EX-11, BR-FR-08) : catégorie d'opération suivie de « 1 » (dépôt simple) ; absente, un manque, marqué refusé sur un
+  // brouillon depuis le lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif » ; cadrage RI-2/C, périmètre 4).
+  // Écarte un cadre sans chiffre, un chiffre « 2 » (déjà payée) ou « 4 » (définitive après acompte, FE-12), un manque sans marque.
+  test('BT-23 : catégorie d’opération suivie de « 1 » ; sans catégorie, un manque que l’émission refuse (RI-2/C)', () => {
     for (const categorie of ['B', 'S', 'M']) assert.equal(modele(sourceComplete({ categorieOperation: categorie })).cadre, `${categorie}1`);
     const sans = sourceComplete({ categorieOperation: null, numero: null });
     assert.equal(modele(sans, true).cadre, null);
-    assert.deepEqual(manques(sans, true).filter((x) => x.bt === 'BT-23'), [{ bt: 'BT-23', libelle: LIB['BT-23'], aCompleter: QUI.BROUILLON, refusEmission: false }]);
+    assert.deepEqual(manques(sans, true).filter((x) => x.bt === 'BT-23'), [{ bt: 'BT-23', libelle: LIB['BT-23'], aCompleter: QUI.BROUILLON, refusEmission: true }]);
+    assert.deepEqual(manques({ ...sans, numero: 'F2026-0010' }).filter((x) => x.bt === 'BT-23'), [{ bt: 'BT-23', libelle: LIB['BT-23'], aCompleter: QUI.BROUILLON, refusEmission: false }], 'émise : aucune marque');
   });
 
   // Section 7, « Pour O » : « ni BT-31, ni BT-48 (BR-O-02), ni BT-119 (BR-O-05), ni BT-152 » ; motif exigé (BR-O-10). Les
@@ -426,7 +428,7 @@ describe(TITRE_PUR, () => {
 
   // Section 7, « Liste » : « les manques que l'émission refuse déjà sont marqués « (l'émission sera refusée) » sur un brouillon ».
   // Refus existants : identité de la société (CHAMPS_IDENTITE_OBLIGATOIRES), identité du client (nom, adresse, SIREN « B2B
-  // France »), version publiée des mentions, ligne à 0 % sans cas. Tout manque, sur un brouillon « B2B France » : liste
+  // France »), version publiée des mentions, ligne à 0 % sans cas, catégorie d'opération (lot RI-2/C). Tout manque, sur un brouillon « B2B France » : liste
   // ordonnée (en-tête, notes, vendeur, acheteur, livraison, paiement, ventilation, lignes), marques, et la même pièce émise sans
   // aucune marque. Écarte une marque posée sur une donnée que l'émission admet (SIREN, TVA ou BT-34 de la société, BT-49, code
   // d'unité), une marque absente d'un refus existant, une marque sur une pièce émise.
@@ -440,7 +442,7 @@ describe(TITRE_PUR, () => {
       lignes: [ligneSource({ tauxTva: 0, uniteCode: null, tvaCategorie: 'K' }), ligneSource({ ordre: 1, tauxTva: 0, uniteCode: null })],
     };
     const attendu = [
-      ['BT-23', QUI.BROUILLON, false], ['BT-8', QUI.SOCIETE, false],
+      ['BT-23', QUI.BROUILLON, true], ['BT-8', QUI.SOCIETE, false],
       ['note PMT', QUI.MENTIONS, true], ['note PMD', QUI.MENTIONS, true], ['note AAB', QUI.MENTIONS, true],
       ['BT-27', QUI.SOCIETE, true], ['BT-30', QUI.SOCIETE, false], ['BT-31', QUI.SOCIETE, false], ['BT-34', QUI.SOCIETE, false],
       ['BT-35', QUI.SOCIETE, true], ['BT-37', QUI.SOCIETE, true], ['BT-38', QUI.SOCIETE, true], ['BT-40', QUI.SOCIETE, false],
@@ -459,7 +461,7 @@ describe(TITRE_PUR, () => {
     // contrôle du cadrage) ; la liste des manques (`manques`, plus haut) ne change pas.
     const texte = sig.signalFactureElectronique(modele(vide, true));
     assert.equal(texte, signalFe([
-      d('BT-23'), d('BT-8'), d('note PMT', true), d('note PMD', true), d('note AAB', true), d('BT-27', true), d('BT-30'), d('BT-31'), d('BT-34'),
+      d('BT-23', true), d('BT-8'), d('note PMT', true), d('note PMD', true), d('note AAB', true), d('BT-27', true), d('BT-30'), d('BT-31'), d('BT-34'),
       d('BT-35', true), d('BT-37', true), d('BT-38', true), d('BT-40'), d('BT-44', true), d('BT-47', true), d('BT-48', true), d('BT-49'), d('BG-8', true), d('BT-55'),
       d('BT-72 ou BG-14'), d('BT-80'), d('BT-84'), unite('des lignes 1 et 2'), categorieDe('de la ligne 2'), `SIRET de la société${REFUSEE}`,
     ], [QUI.BROUILLON, QUI.SOCIETE, QUI.MENTIONS, QUI.CLIENT, QUI.AFFAIRE, QUI.UNITES]));
@@ -885,7 +887,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // EX-15 et section 7, « Statuts de manque » : « NON_RENSEIGNE (ou option nulle) est un manque si la catégorie vaut S, M ou est
     // inconnue ; jamais BT-8 pour B ». L'option est lue dans les réglages de la société à chaque lecture (préfiguration,
     // optionDebitsEmission) : non renseignée, BT-8 est nommé sur le brouillon de prestations (S) et sur celui de natures mêlées
-    // sans choix (catégorie inconnue, BT-23 aussi), jamais sur celui d'articles (B) ; « Oui » ou « Non » posé, il sort, sans
+    // sans choix (catégorie inconnue, BT-23 aussi, marqué refusé depuis RI-2/C), jamais sur celui d'articles (B) ; « Oui » ou « Non » posé, il sort, sans
     // marque hors échéance. Écarte une option non renseignée lue « Non », une option figée à la création du brouillon, BT-8
     // exigé pour B.
     test('BT-8 : option pour les débits non renseignée dans les réglages, un manque sur un brouillon de prestations ou de catégorie inconnue, jamais de livraison de biens ; « Oui » ou « Non » posé, il sort', async () => {
@@ -900,11 +902,11 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual(await signaux(ids), {
           [prestations.id]: signalFe([d('BT-8')], [QUI.SOCIETE]),
           [articles.id]: null,
-          [melees.id]: signalFe([d('BT-23'), d('BT-8')], [QUI.BROUILLON, QUI.SOCIETE]),
+          [melees.id]: signalFe([d('BT-23', true), d('BT-8')], [QUI.BROUILLON, QUI.SOCIETE]),
         }, 'option non renseignée');
         for (const optionDebits of [true, false]) {
           await regler({ optionDebits });
-          assert.deepEqual(await signaux(ids), { [prestations.id]: null, [articles.id]: null, [melees.id]: signalFe([d('BT-23')], [QUI.BROUILLON]) }, `option ${optionDebits}`);
+          assert.deepEqual(await signaux(ids), { [prestations.id]: null, [articles.id]: null, [melees.id]: signalFe([d('BT-23', true)], [QUI.BROUILLON]) }, `option ${optionDebits}`);
         }
       } finally {
         await regler({ optionDebits: false });
