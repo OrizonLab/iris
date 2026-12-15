@@ -715,7 +715,7 @@ if (!TEST_DATABASE_URL) {
     // Critère 4 : « Une facture adressée à un site belge copie BE ; son texte imprimé reste celui d'aujourd'hui. » Texte d'avant
     // le lot pour un site belge : « 12 rue Principale\n1000 Bruxelles\nBelgique » (critère 5 de FE-1c, pays-codes.test.mjs).
     // Q12 A : le PDF n'imprime ni l'IBAN, ni le BIC, ni l'adresse électronique du client, ni l'adresse BT-34 de la société.
-    // Exception posée à Nelson (RI-1 / RI-2, lot « PDF des factures et des avoirs » ; réserves de l'avis de l'expert-comptable sur
+    // Exception décidée par Nelson le 15-12-2026, « Oui aux deux » (RI-1 / RI-2, lot « PDF des factures et des avoirs » ; réserves de l'avis de l'expert-comptable sur
     // #888) : le SIREN et le numéro de TVA intracommunautaire du client copiés à l'émission s'impriment sous son adresse, et rien
     // d'autre de ses copies. Écarte : le libellé copié au lieu du code ; FR copié par défaut ; « Belgique » perdue ou « BE »
     // imprimé ; un bloc paiement ou une adresse électronique imprimés.

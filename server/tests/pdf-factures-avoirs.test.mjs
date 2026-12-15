@@ -6,8 +6,8 @@
 //    jamais. Colonnes alignées sur le PDF du devis : [33, 12, 16, 8, 16], désignation repliée à 31 ; une unité longue déborde
 //    comme sur le devis (une espace avant la cellule ; choix par défaut, à confirmer) ;
 //  - #818 : quantité et taux au format français (« 1,5 », « 5,5 % »), sur la ligne, dans la ventilation et dans le bloc des
-//    totaux après réduction. Commit fcc70f3, en attente d'une réponse de Nelson (passation, section 3) : ses tests et assertions
-//    portent « #818 » dans leur titre ou leur message, et l'écriture du taux à décimale du bloc passe par TAUX_55, plus bas ;
+//    totaux après réduction (réponse de Nelson du 15-12-2026, « Oui aux deux ») : ses tests et assertions portent « #818 » dans
+//    leur titre ou leur message, et l'écriture du taux à décimale du bloc passe par TAUX_55, plus bas ;
 //  - RC-10, réponse « a » de Nelson du 13-12-2026 : l'avoir imprime « Émis le <date> » seul ; la facture garde « Émise le
 //    <date> · Échéance : <date> » ; la date d'échéance de l'avoir reste en base ;
 //  - QN-2, réponse « option 1 » de Nelson du 13-12-2026 (avis de l'expert-comptable sur #829) : en-tête « PU HT net » quand une
@@ -22,11 +22,11 @@
 //    contrôle) : « Taux τ % : X € HT, TVA Y € » et « Total après réduction : X € HT, TVA Y € » (choix d'affichage du code, à
 //    confirmer ; le cadrage v1, § 2.5, écrivait la forme des totaux, que N4 écarte) ; la mention d'un cas de TVA à 0 % n'y est pas
 //    répétée ;
-//  - RI-1 et RI-2 (réserves de l'avis de l'expert-comptable sur #888 ; exception à Q12 A posée à Nelson, B1 du contrôle) :
+//  - RI-1 et RI-2 (réserves de l'avis de l'expert-comptable sur #888 ; exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux », B1 du contrôle) :
 //    « SIREN du client : … » et « Numéro de TVA intracommunautaire du client : … » sous l'adresse du client, « Catégorie
 //    d’opération : … » en toutes lettres en tête du bloc des mentions, depuis les seules copies figées (un avoir les recopie de sa
-//    facture d'origine). Commit 6e1930b, en attente de la réponse de Nelson : ses tests portent « RI-1 / RI-2 » dans leur titre ;
-//  - § 3 du cadrage (question posée à Nelson, B2 du contrôle) : le nouveau rendu vaut pour toute réimpression ; aucun montant,
+//    facture d'origine). Ses tests portent « RI-1 / RI-2 » dans leur titre ;
+//  - § 3 du cadrage (B2 du contrôle ; décidée par Nelson le 15-12-2026, « Oui aux deux ») : le nouveau rendu vaut pour toute réimpression ; aucun montant,
 //    aucune copie ni aucune mention figée ne change (invariance, N11 du contrôle : montants relus en base, écrits en dur, et
 //    chaque lecture d'un PDF prouvée sans écriture par l'empreinte de toute la base).
 //
@@ -60,8 +60,7 @@ import { tablesChangees } from './matrice-droits/outils.mjs';
 
 const TITRE = 'Lot « PDF des factures et des avoirs » : unité, PU HT net, avoir sans échéance, totaux après réduction (AVO-1), identité du client (RI-1 / RI-2), format français (#818)';
 const TITRE_BLOC = 'Total hors taxes et TVA dus après application de la réduction';
-// #818 : écriture du taux à décimale sur le PDF (« 5,5 % », et non « 5.5 % »). Si le commit fcc70f3 est retiré, cette seule
-// constante redevient « 5.5 % » pour les tests de montants E3 et E4.
+// #818 : écriture du taux à décimale sur le PDF (« 5,5 % », et non « 5.5 % »), pour les tests de montants E3 et E4.
 const TAUX_55 = '5,5 %';
 // Espaces d'Intl (fine insécable des milliers) ramenées à une espace ordinaire, comme dans le texte lu d'un PDF.
 const espaces = (texte) => String(texte).replace(/\s/g, ' ');

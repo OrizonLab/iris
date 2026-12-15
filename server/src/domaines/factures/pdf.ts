@@ -62,7 +62,9 @@ export function lignesReglementsImprimes(reglements: ReglementsImprimes): string
 // Lot « PDF des factures et des avoirs » : quantité suivie de son unité (FE-2b Q3 A), colonnes alignées sur le PDF du devis,
 // en-tête « PU HT net » sur une pièce qui porte une ligne remisée (QN-2 option 1), avoir sans « Échéance » (RC-10 a) et,
 // sur un avoir, les totaux dus après la réduction (AVO-1, RC-11 ; ./apresReduction.ts). Le PDF est rendu à chaque demande :
-// le nouveau rendu vaut pour toute réimpression, sans changer aucun montant ni aucune copie figée.
+// le nouveau rendu vaut pour toute réimpression, sans changer aucun montant ni aucune copie figée (réponse de Nelson du
+// 15-12-2026, « Oui aux deux », à la question « Changer le PDF des factures : mentions du client et virgule, pièces émises
+// comprises ? »).
 export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null, apresReduction: TotauxApresReduction | null = null): Promise<Buffer> {
   const identite: IdentiteImprimee | null = facture.identiteEmetteur ?? null;
   const estAvoir = facture.type === 'AVOIR';

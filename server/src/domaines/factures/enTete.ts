@@ -340,7 +340,7 @@ export function referenceAchatImprimee(piece: { referenceAchat?: string | null }
 // Identité du client et catégorie d'opération imprimées (lot « PDF des factures et des avoirs » ; réserves RI-1 et RI-2 de l'avis
 // de l'expert-comptable sur #888, commentaire 7693416142 : « imprimer la TVA intracommunautaire du client copiée à l'émission,
 // quand elle existe » ; « « SIREN du client : … » dès qu'un SIREN est copié, et la catégorie en toutes lettres » ; exception à
-// Q12 A de FE-2 posée à Nelson). Depuis les seules copies figées à l'émission (FE-2a-2 ; un avoir les recopie de sa facture
+// Q12 A de FE-2 décidée par Nelson le 15-12-2026, « Oui aux deux »). Depuis les seules copies figées à l'émission (FE-2a-2 ; un avoir les recopie de sa facture
 // d'origine) : rien pour une pièce émise avant elles (règle 4). SIREN et TVA dans le bloc « Client », sous l'adresse ; la
 // catégorie en tête du bloc des mentions, sous le libellé de l'écran (« Catégorie d’opération »). Choix d'affichage par défaut,
 // à confirmer.

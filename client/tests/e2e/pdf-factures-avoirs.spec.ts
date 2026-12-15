@@ -18,9 +18,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //    porte, après ses totaux, le bloc « Total hors taxes et TVA dus après application de la réduction », par taux de la facture
 //    d'origine, facture moins avoirs, aux libellés distincts de ceux des totaux (N4 : « Taux τ % : X € HT, TVA Y € »,
 //    « Total après réduction : X € HT, TVA Y € » ; choix d'affichage du code, à confirmer) ;
-//  - RI-1 / RI-2 (réserves de l'avis sur #888 ; exception à Q12 A posée à Nelson, B1 du contrôle ; commit 6e1930b, en attente) : le
+//  - RI-1 / RI-2 (réserves de l'avis sur #888 ; exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux », B1 du contrôle) : le
 //    SIREN copié du client et la catégorie d'opération en toutes lettres, sur la facture comme sur l'avoir. Ces assertions sont
-//    regroupées et portent « RI-1 / RI-2 » dans leur message, pour être retirées seules si Nelson écarte l'exception.
+//    regroupées et portent « RI-1 / RI-2 » dans leur message.
 //
 // Données (dates passées de 2025 pour l'échéance ; la date de la facture est le jour de la société, chronologie de la
 // numérotation) : abonnement trimestriel à échoir, remise du contrat 3 % (donnée de test saisie sur le contrat), une ligne de

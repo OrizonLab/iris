@@ -650,7 +650,7 @@ if (!TEST_DATABASE_URL) {
     // recalculerait au demi-centime pair ou tronquerait imprimerait 0,82 € et un total de 250,82 €.
     test('facture, avoir : chaque pièce imprime son numéro, ses montants figés et sa mention ; le PDF émis ne bouge pas après l’émission, hors sa mention et son bloc « Règlements et avoirs »', async () => {
       // RI-1 / RI-2 : catégorie d'opération copiée à l'émission (proposée par la nature des lignes : prestations), imprimée en
-      // toutes lettres (lot « PDF des factures et des avoirs » ; exception à Q12 A posée à Nelson).
+      // toutes lettres (lot « PDF des factures et des avoirs » ; exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux »).
       const CATEGORIE_IMPRIMEE = ' Catégorie d’opération : Prestation de services';
       const lirePiece = async (piece) => {
         const res = await lire(CHEMINS.facture(piece.id));

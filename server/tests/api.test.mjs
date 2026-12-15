@@ -17586,7 +17586,7 @@ if (!TEST_DATABASE_URL) {
     // factures et des avoirs » (colonnes alignées sur le PDF du devis : désignation repliée à 31 caractères, et non plus 36), une
     // désignation de 31 caractères, rang compris, tient sur la ligne de ses montants ; une de 32 se replie, le dernier mot passant
     // sous la ligne. Le nouveau rendu vaut pour toute réimpression, y compris d'une pièce émise avant le lot (cadrage, § 3 ;
-    // question posée à Nelson, B2 du contrôle de cohérence du cadrage : choix par défaut, à confirmer).
+    // B2 du contrôle de cohérence du cadrage ; décidée par Nelson le 15-12-2026, « Oui aux deux »).
     test('gabarit : une désignation de 31 caractères tient sur la ligne de ses montants, une de 32 se replie', async () => {
       // « TEST Désignation de trente-un » (29) et le rang « 1 » : 31 caractères.
       const facture = await creerEmise('TEST Désignation de trente-un');
@@ -17612,7 +17612,7 @@ if (!TEST_DATABASE_URL) {
     // restitue pas. Depuis le lot « PDF des factures et des avoirs » (FE-2b Q3 A : unité imprimée après la quantité), les colonnes
     // sont celles du PDF du devis : largeurs 33, 12, 16, 8 et 16, désignation repliée à 31 caractères (au lieu de 38, 9, 16, 8 et
     // 16, repli à 36). Le PDF est rendu à chaque demande : ce rendu vaut aussi pour la réimpression d'une facture émise avant le
-    // lot (cadrage, § 3 ; question posée à Nelson, B2 du contrôle de cohérence du cadrage : choix par défaut, à confirmer), sans
+    // lot (cadrage, § 3 ; B2 du contrôle de cohérence du cadrage ; décidée par Nelson le 15-12-2026, « Oui aux deux »), sans
     // qu'aucun montant ni aucune copie figée ne change.
     test('gabarit : colonnes de la facture alignées sur le PDF du devis (33, 12, 16, 8, 16), relevées dans le flux du PDF', async () => {
       const { inflateSync } = await import('node:zlib');
