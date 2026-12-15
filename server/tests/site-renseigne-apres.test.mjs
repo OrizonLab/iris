@@ -39,7 +39,8 @@
 // variante restrictive C6 des échéances gardée (B3 du contrôle du cadrage). Les tests V-2 qui attendaient « 409 » après
 // l'annulation par l'avoir total attendent désormais la correction admise. Textes du refus de B1 et N5 du contrôle du
 // cadrage (choix par défaut, à confirmer) : `REFUS_SITE_COPIE` pour l'intervention, `REFUS_SITE_COPIE_CONTRAT` pour le
-// contrat (il nomme le cas C6), relus au caractère près dans le code livré (0c29808).
+// contrat (il nomme le cas C6), relus au caractère près dans le code livré (0c29808 ; refus du contrat repris de N-2 de
+// l'avis de l'expert-comptable sur #914 dans b2fc795, C1 de l'audit des droits).
 //
 // Chaque refus est prouvé sans aucune écriture (empreinte de toute la base, chaque table, contenu compris). Chaque saisie
 // admise, par sa réponse, par la base (seules la ligne visée et le journal changent) et par le journal, relu en base et par
