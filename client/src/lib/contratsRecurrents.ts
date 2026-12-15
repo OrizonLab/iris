@@ -11,7 +11,7 @@ import { fmtEuroCentime, fmtPourcentage, fmtQuantite, toDateFrancaise } from './
 import { formatCompanyDateTime, jourCivilEntrepriseIso, jourFrancais } from './dateFormatting';
 import { valeurSaisie } from './mainOeuvre';
 import type { FamilleCatalogue, FicheCatalogueDevis } from './catalogueDevis';
-import type { FactureDeLEcheance, StatutFacturation } from './factureEcheance';
+import type { FactureDeLaPeriode, FactureDeLEcheance, StatutFacturation } from './factureEcheance';
 
 export type TypeContratRecurrent = 'ABONNEMENT' | 'MAINTENANCE';
 export type StatutContratRecurrent = 'ACTIF' | 'TERMINE' | 'ANNULE';
@@ -43,13 +43,15 @@ export type ContratRecurrent = {
 // Depuis K-1b-1 (#821) : statut de facturation de chaque période, sa facture non annulée (null hors du périmètre du
 // lecteur), `montantsFiges` quand une facture, brouillon compris, fige ses lignes et ses montants, et le message de
 // concordance V-1 (`ecartConcordance`, null sans écart). Lignes figées : `ordre` peut valoir null.
+// Depuis le lot CR-S3 (K-1b Q3 A) : statut de chaque ligne, `montantFige` d'une ligne portée par une facture vivante, liste
+// `factures` des factures vivantes de la période, `montantsFigesEnPartie` d'une période en partie facturée.
 export type LigneEcheance = {
   ligneId: string; ordre: number | null; designation: string; debut: string; fin: string; montantHt: number; montantBaseHt: number; remiseHt: number;
-  tauxTva: number; regularisation: boolean; statutFacturation?: StatutFacturation;
+  tauxTva: number; regularisation: boolean; statutFacturation?: StatutFacturation; montantFige?: boolean;
 };
 export type PeriodeEcheancier = {
   debut: string; fin: string; dateFacturationPrevue: string; lignes: LigneEcheance[]; totalHt: number;
-  statutFacturation?: StatutFacturation; facture?: FactureDeLEcheance | null; montantsFiges?: boolean;
+  statutFacturation?: StatutFacturation; facture?: FactureDeLEcheance | null; factures?: FactureDeLaPeriode[]; montantsFiges?: boolean; montantsFigesEnPartie?: boolean;
 };
 export type Echeancier = {
   aujourdhui: string; finEngagement: string | null; finFacturation: string | null; calculeJusquAu: string | null;

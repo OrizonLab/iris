@@ -41,7 +41,7 @@ GET /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#2
 POST /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#b64d41a67d7d
 GET /api/factures/:id/journal requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#328a38ce51e7
 GET /api/factures/:id/reglements requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#db9a946a3736
-GET /api/factures/:id/tracabilite requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#df9f263d96a0
+GET /api/factures/:id/tracabilite requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#cd1e65256df3
 POST /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#bd698b14e358
 GET /api/facturation/prete-a-facturer requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#88e65f84e02e
 GET /api/comptabilite requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#13e90d7b003f
@@ -104,8 +104,8 @@ POST /api/contrats-recurrents/:id/rattachement requireAuth#a7a161b93d66 > requir
 POST /api/contrats-recurrents/:id/detachement requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#746160291cd1
 POST /api/contrats-recurrents/:id/lignes requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#1145b1ad5874
 POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#c8ec78239b79
-GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#9af21bb0dcc7
-POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5af05d9f574a
+GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#550b042fc50e
+POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#392e3ca974ad
 PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#66a253cda499
 POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#ca614c90ae38
 POST /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed

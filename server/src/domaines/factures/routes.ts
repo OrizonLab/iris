@@ -53,6 +53,13 @@ const REFUS_AVOIR_PARTIEL = {
   NOT_CREDITABLE: 'Seule une facture émise ou réglée peut recevoir un avoir partiel.',
 } as const;
 
+
+// Premier et dernier jours facturés des lignes d'une facture d'échéance (lot CR-S3, C3), dates seules au format AAAA-MM-JJ,
+// sans montant ; null sans échéance facturée (autre origine, avoir).
+async function joursFacturesDeLaFacture(factureId: string): Promise<{ debut: string; fin: string } | null> {
+  const bornes = await prisma.echeanceFacturee.aggregate({ where: { factureId }, _min: { debut: true }, _max: { fin: true } });
+  return bornes._min.debut && bornes._max.fin ? { debut: dateSeuleEnJourCivil(bornes._min.debut), fin: dateSeuleEnJourCivil(bornes._max.fin) } : null;
+}
 export function enregistrerRoutesFactures(app: Express): void {
   // Date de la dernière facture numérotée, que l'écran compare aux brouillons : ouverte à l'assistante technique
   // (AT-3), qui l'apprendrait du refus d'émission (choix par défaut, à confirmer).
@@ -198,7 +205,9 @@ export function enregistrerRoutesFactures(app: Express): void {
       // Contrat récurrent (identifiant, libellé) et période de l'échéancier de la première échéance facturée (dates seules,
       // sans montant ; une ligne d'échéance par ligne de facture, toutes de la même période) : au seul compte qui gère
       // aussi les contrats récurrents (K-1b-3, choix par défaut C12, le plus restrictif, à confirmer ; N5 du contrôle de
-      // cohérence). Absents pour un autre compte ; null et [] pour une autre origine ; [] pour un avoir.
+      // cohérence). Absents pour un autre compte ; null et [] pour une autre origine ; [] pour un avoir. Depuis le lot CR-S3
+      // (C3, B3 du contrôle du cadrage), `joursFactures` : premier et dernier jours facturés des lignes (dates seules, sans
+      // montant), mêmes comptes, null sans échéance.
       const registre = gereLesContratsRecurrents(req.user?.role) ? {
         contratRecurrent: { select: { id: true, libelle: true } },
         echeancesFacturees: { select: { periodeDebut: true, periodeFin: true }, orderBy: { factureLigne: { ordre: 'asc' as const } }, take: 1 },
@@ -230,7 +239,8 @@ export function enregistrerRoutesFactures(app: Express): void {
         cibleDevis ? prisma.devisConversion.findMany({ where: { ...cibleDevis, devis: { clientId: facture.clientId } }, orderBy: { id: 'asc' }, take: 2, include: { devis: { select: { id: true, numero: true, objet: true } } } }) : [],
         affaire ? prisma.intervention.findMany({ where: { chantierId: affaire.id, clientId: facture.clientId }, select: { id: true, reference: true, titre: true, clientId: true, chantierId: true, statut: true }, orderBy: [{ reference: 'asc' }, { id: 'asc' }] }) : [],
       ]);
-      res.json(decimalToNumber({ facture: { ...facture, chantier: affaire }, devis: conversions.length === 1 ? conversions[0].devis : null, devisAmbigu: conversions.length > 1, interventionsLiees }));
+      const joursFactures = gereLesContratsRecurrents(req.user?.role) ? await joursFacturesDeLaFacture(facture.id) : undefined;
+      res.json(decimalToNumber({ facture: { ...facture, chantier: affaire, ...(joursFactures === undefined ? {} : { joursFactures }) }, devis: conversions.length === 1 ? conversions[0].devis : null, devisAmbigu: conversions.length > 1, interventionsLiees }));
     } catch { res.status(500).json({ error: 'Lecture de la traçabilité impossible.' }); }
   });
 
