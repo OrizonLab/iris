@@ -1536,6 +1536,232 @@ if (!process.env.TEST_DATABASE_URL) {
           await annuler(e.id, c.facturation);
           await corrige('contrat', m1.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'M1 : échéance annulée' });
         });
+
+        // =================================================================================================================
+        // Lot V-2/R0 : une facture émise à 0,00 € ne bloque plus la correction du site
+        // =================================================================================================================
+        // Point V-2/R0 de l'avis de l'expert-comptable sur #914 (option Z1 : « Ne pas compter, dans le blocage, une facture émise
+        // à 0,00 € (TTC exactement nul), comme le repère « déjà facturée » depuis #529 ») ; carte du 15-12-2026 rédigée par
+        // Claude Code, « Ne plus compter une facture à 0,00 € pour bloquer la correction d'un site ? », réponse de Nelson du
+        // 15-12-2026 (14:02:24 UTC) : « Oui, l'ignorer (petit lot) » (option : « Une facture émise à 0,00 € garde l'ancien lieu
+        // mais ne bloque plus : le site se corrige avec un motif qui la cite. »). Règle éprouvée : les deux requêtes de
+        // siteCopieParPieceEmise (clients/siteRenseigne.ts ; intervention, puis contrat de maintenance avec les échéances des
+        // contrats récurrents rattachés) écartent la pièce de TTC exactement nul, comme FACTURE_VIVANTE (factures/repere.ts).
+        // Une telle facture ne s'annule pas (409) et ne reçoit aucun avoir (décisions de Nelson du 10-11-2026) : sans le lot,
+        // elle bloquait la correction sans aucune voie. Une facture de montant non nul bloque toujours, même à côté d'une facture
+        // à 0,00 €, et les refus de rôle, de périmètre, de clé et de motif restent ceux de V-2. Refus de l'intervention au texte
+        // `REFUS_SITE_COPIE` réécrit par le lot (MSG.siteCopie) ; refus du contrat inchangé (MSG.siteCopieContrat).
+        //
+        // Montants (le lot place une frontière sur un montant, classé C) : chaque pièce est créée et émise par l'API, ses totaux
+        // relus en base en décimal (numeric::text). Chaque construction écarte une lecture plausible de « facture émise à 0,00 € » :
+        //  - Z, ligne offerte : 1 × 0,00 € HT à 20 % → 0.00 / 0.00 / 0.00. Ne bloque pas (lecture retenue : TTC exactement nul) ;
+        //  - Z', nulle par l'arrondi de la ligne : 0,25 × 0,01 € HT = 0,0025 € → 0,00 € HT (arrondi commercial de la ligne au
+        //    centime), TVA 0,00 €, TTC 0,00 €, prix unitaire NON nul. Ne bloque pas. Écarte la lecture « facture offerte » (prix
+        //    unitaire nul sur chaque ligne), qui la compterait ;
+        //  - U, un centime : 1 × 0,01 € HT à 20 % → TVA 0,002 € arrondie à 0,00 €, TTC 0,01 €. Bloque (409). Écarte « TTC au plus
+        //    0,01 € » (mutant « ≤ 0,01 » de #529), « TVA nulle » (sa TVA vaut 0,00 €) et tout arrondi plus large que le centime
+        //    (au dixième ou à l'euro, U vaudrait 0) ;
+        //  - non départagées, et dites équivalentes : « HT nul » et « TTC nul », « > 0 » et « <> 0 » : toute pièce non brouillon a
+        //    ses totaux positifs ou nuls et TTC = HT + TVA (verifier_coherence_piece, migration 20261125120000_coherence_pieces_emises),
+        //    et la requête écarte déjà les brouillons ; une facture réglée à 0,00 € ne se construit pas (#529).
+        describe('Lot V-2/R0 : une facture émise à 0,00 € garde l’ancien lieu mais ne bloque plus la correction du site', () => {
+          // Refus existants, au texte exact (factures/routes.ts et factures/metier.ts, inchangés par le lot).
+          const ANNULATION_ZERO = 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.';
+          const AVOIR_LIGNE_ZERO = 'Une ligne d’avoir à 0,00 € n’est pas admise : Iris n’émet pas d’avoir à 0,00 €.';
+          const LIGNE_OFFERTE = () => [o.ligne('PRESTATION', { quantite: 1, prixUnitaireHt: 0, tauxTva: 20 })];
+          const LIGNE_ARRONDIE_A_ZERO = () => [o.ligne('PRESTATION', { quantite: 0.25, prixUnitaireHt: 0.01, tauxTva: 20 })];
+          const LIGNE_UN_CENTIME = () => [o.ligne('PRESTATION', { quantite: 1, prixUnitaireHt: 0.01, tauxTva: 20 })];
+          const ZERO = ['0.00', '0.00', '0.00'];
+          const UN_CENTIME = ['0.01', '0.00', '0.01'];
+          const totauxDe = async (id) => {
+            const f = await b.facture(id);
+            return [f.totalHt, f.totalTva, f.totalTtc];
+          };
+          // Facture de l'origine émise par l'API (brouillon, date de la prestation, émission) : statut, totaux attendus (écrits en
+          // dur) et lieu copié relus en base ; rend la ligne relue (numéro compris).
+          const emiseDe = async (affaire, lignes, site, totaux, quoi) => {
+            const f = await o.brouillon({ client: c.part.client, affaire, lignes });
+            await emettre(f.id);
+            const relue = await b.facture(f.id);
+            assert.deepEqual([relue.type, relue.statut, relue.numero !== null], ['FACTURE', 'EMISE', true], `${quoi} : facture émise, numérotée`);
+            assert.deepEqual([relue.totalHt, relue.totalTva, relue.totalTtc], totaux, `${quoi} : totaux HT, TVA, TTC`);
+            assert.deepEqual(await o.lieu(f.id), o.lieuDuSite(site), `${quoi} : le site copié comme lieu`);
+            return relue;
+          };
+          // Une facture à 0,00 € ne s'annule pas et ne reçoit aucun avoir : annulation 409 ; avoir partiel dont la ligne
+          // s'arrondit à 0,00 € (0,25 × 0,01 €, prix non nul), 400 ; rien d'écrit. D'où : aucun avoir n'est jamais à 0,00 €, et
+          // l'exclusion du lot ne touche jamais un avoir.
+          const sansAvoirPossible = async (id, quoi) => {
+            await b.refuse(() => b.avoirTotal(id), 409, ANNULATION_ZERO, `${quoi} : annulation refusée`);
+            await b.refuse(() => b.avoirPartiel(id, [{ designation: 'TEST V-2/R0 avoir à 0,00 €', nature: 'PRESTATION', quantite: 0.25, prixUnitaireHt: 0.01, tauxTva: 20 }]), 400, AVOIR_LIGNE_ZERO, `${quoi} : avoir partiel à 0,00 € refusé`);
+            assert.equal((await b.facture(id)).statut, 'EMISE', `${quoi} : reste émise`);
+          };
+          const motifZero = (numero) => `TEST V-2/R0 : facture ${numero} émise à 0,00 € à l’ancien site, travaux exécutés ailleurs`;
+
+          // -------------------------------------------------------------------------------------------------------------
+          // Intervention
+          // -------------------------------------------------------------------------------------------------------------
+          // Option Z1, texte de l'option choisie : « Une facture émise à 0,00 € garde l'ancien lieu mais ne bloque plus : le site
+          // se corrige avec un motif qui la cite. » Consigne du lot : « facture émise à 0,00 € qui a copié le site (elle ne
+          // s'annule pas, 409) → la correction est acceptée avec un motif, journal SITE_CORRIGE ; la facture à 0,00 € garde
+          // l'ancien lieu ; la facture émise ensuite copie le site corrigé ». Z (ligne offerte, 0.00 / 0.00 / 0.00) émise au
+          // garage ; ni annulation ni avoir. Les refus de V-2 demeurent : technicien et commercial 403, conducteur hors
+          // périmètre 404, clé et sans session 401 ; le motif absent répond 400, et non 409 (Z ne bloque pas, le contrôle passe à
+          // la saisie) ; même site 400. L'assistante technique corrige (garage → travaux) avec un motif qui cite le numéro de Z :
+          // réponse, base, une seule entrée `SITE_CORRIGE` à son nom, relue par l'API. Z garde ligne, totaux, lieu, lignes et PDF
+          // au garage. F, facture non nulle émise ensuite (3 × 12,34 € HT à 20 %, 44,42 € TTC), copie le site corrigé et refuse
+          // la correction suivante (409, texte de l'intervention). Lectures écartées : Z qui bloquerait encore (état d'avant le
+          // lot : 409) ; Z qui lèverait les refus de rôle, de périmètre, de clé ou de motif ; une correction qui réécrirait le lieu
+          // de Z (pièce figée) ; une nouvelle facture qui recopierait l'ancien lieu ; une exclusion étendue aux factures non nulles.
+          test('V-2/R0 : intervention d’un particulier : la facture émise à 0,00 € qui a copié le site ne s’annule pas mais ne bloque plus ; l’assistante technique corrige avec un motif qui cite son numéro (journal `SITE_CORRIGE`), mêmes refus de rôle, de périmètre, de clé et de motif ; la facture à 0,00 € garde l’ancien lieu ; la facture émise ensuite copie le site corrigé, puis bloque', async () => {
+            const it = await intervention(c.part.client, { siteId: c.garage.id });
+            const z = await emiseDe({ origine: 'INTERVENTION', id: it.id }, LIGNE_OFFERTE(), c.garage, ZERO, 'Z, ligne offerte');
+            await sansAvoirPossible(z.id, 'Z');
+            const figeeAvant = await figee(z.id);
+            const corps = corpsCorrection(c.travaux.id, motifZero(z.numero));
+            await refuse('intervention', it.id, corps, 'TECH', 403, MSG.roleIntervention, 'Z à 0,00 € : le technicien reste refusé');
+            await refuse('intervention', it.id, corps, 'COM', 403, MSG.commercial, 'Z à 0,00 € : le commercial reste refusé');
+            await refuse('intervention', it.id, corps, 'CT', 404, MSG.interventionIntrouvable, 'Z à 0,00 € : le conducteur hors périmètre reste refusé');
+            const cle = await o.cleIntegration();
+            await refuse('intervention', it.id, corps, b.entete(cle.apiKey), 401, REFUS.session, 'Z à 0,00 € : clé d’intégration 401');
+            await refuse('intervention', it.id, corps, null, 401, REFUS.authentification, 'Z à 0,00 € : sans session 401');
+            await refuse('intervention', it.id, corpsCorrection(c.travaux.id), 'SA', 400, MSG.motifCorrection, 'Z à 0,00 € : motif absent 400, et non 409');
+            await refuse('intervention', it.id, corpsCorrection(c.garage.id, motifZero(z.numero)), 'SA', 400, MSG.memeSite, 'Z à 0,00 € : même site 400');
+            await corrige('intervention', it.id, c.garage, c.travaux, { code: 'AT', motif: motifZero(z.numero), quoi: 'Z à 0,00 € : correction admise' });
+            const lus = await b.ok(b.appeler('get', `/interventions/${it.id}/journal-saisies`));
+            assert.deepEqual([lus[0].action, lus[0].motif, lus[0].auteurNom, lus[0].avant?.site?.id, lus[0].apres?.site?.id], [CORRIGE, motifZero(z.numero), b.comptes.AT.name, c.garage.id, c.travaux.id], 'journal SAV lu par l’API : le motif cite le numéro de Z');
+            assert.ok(lus[0].motif.includes(z.numero), 'le motif cite le numéro de la facture à 0,00 €');
+            assert.deepEqual(await figee(z.id), figeeAvant, 'Z inchangée : ligne, totaux, lieu, lignes');
+            assert.deepEqual(figeeAvant.lieu, o.lieuDuSite(c.garage), 'Z garde l’ancien lieu');
+            const texteZ = await b.pdf(z.id);
+            assert.ok(texteZ.includes(CHEMIN_GARAGE) && !texteZ.includes('8 allée des Travaux'), `Z : PDF à l’ancien lieu : ${texteZ}`);
+            // F : 3 × 12,34 € HT à 20 % = 37,02 € HT, 7,40 € de TVA, 44,42 € TTC (témoin de la facture non nulle de ce fichier).
+            const f = await emiseDe({ origine: 'INTERVENTION', id: it.id }, LIGNES(), c.travaux, ['37.02', '7.40', '44.42'], 'F, émise après la correction');
+            assert.ok((await b.pdf(f.id)).includes(CHEMIN_TRAVAUX), 'F : PDF au site corrigé');
+            await refuse('intervention', it.id, corpsCorrection(c.garage.id, MOTIF_R), 'SA', 409, MSG.siteCopie, 'F émise (non nulle) : la correction de nouveau refusée');
+            assert.deepEqual(await figee(z.id), figeeAvant, 'Z toujours inchangée');
+          });
+
+          // Frontière du montant (classé C ; lectures écartées en tête du bloc) : « TTC exactement nul ». Intervention I1 : Z',
+          // 0,25 × 0,01 € HT (prix non nul), 0.00 / 0.00 / 0.00 une fois la ligne arrondie, ne s'annule pas et ne bloque pas :
+          // correction admise. Intervention I2 : U, 1 × 0,01 € HT à 20 %, 0.01 / 0.00 / 0.01, bloque (409, texte de l'intervention)
+          // pour l'administration et l'assistante technique ; U, non nulle, s'annule par son avoir total (avoir de 0,01 €, et non à
+          // 0,00 €) et la correction passe alors (V-2/R). Lectures écartées : « prix unitaire nul » (Z' bloquerait) ; « TTC ≤ 0,01 € »
+          // ou « TVA nulle » (U ne bloquerait pas) ; une frontière lue sur le HT non arrondi (0,0025 €, non nul : Z' bloquerait).
+          test('V-2/R0 : la frontière est le TTC exactement nul : une facture de 0,25 × 0,01 € HT (0,00 € une fois la ligne arrondie) ne bloque pas ; une facture de 0,01 € TTC, à la TVA arrondie à 0,00 €, bloque (409) jusqu’à son avoir total', async () => {
+            const i1 = await intervention(c.part.client, { siteId: c.garage.id });
+            const zPrime = await emiseDe({ origine: 'INTERVENTION', id: i1.id }, LIGNE_ARRONDIE_A_ZERO(), c.garage, ZERO, 'Z’, nulle par l’arrondi');
+            const [ligneZPrime] = await b.lignesFacture(zPrime.id);
+            assert.deepEqual([Number(ligneZPrime.quantite), Number(ligneZPrime.prixUnitaireHt), ligneZPrime.totalHt], [0.25, 0.01, '0.00'], 'témoin : prix unitaire non nul, ligne arrondie à 0,00 € HT');
+            await sansAvoirPossible(zPrime.id, 'Z’');
+            await corrige('intervention', i1.id, c.garage, c.travaux, { motif: motifZero(zPrime.numero), quoi: 'Z’ à 0,00 € (prix non nul) : correction admise' });
+            const i2 = await intervention(c.part.client, { siteId: c.garage.id });
+            const u = await emiseDe({ origine: 'INTERVENTION', id: i2.id }, LIGNE_UN_CENTIME(), c.garage, UN_CENTIME, 'U, un centime');
+            for (const code of ['SA', 'AT']) await refuse('intervention', i2.id, corpsCorrection(c.travaux.id, MOTIF_R), code, 409, MSG.siteCopie, `${code} : U à 0,01 € TTC (TVA 0,00 €) bloque`);
+            const avoirU = await annuler(u.id, c.garage);
+            assert.deepEqual(await totauxDe(avoirU.id), UN_CENTIME, 'témoin : l’avoir total de U vaut 0,01 €, et non 0,00 €');
+            await corrige('intervention', i2.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'U annulée par son avoir total : correction admise' });
+          });
+
+          // Consigne du lot : « facture à 0,00 € plus une facture à montant non nul non annulée → 409 au texte REFUS_SITE_COPIE ;
+          // après l'avoir total de la seconde → acceptée ». Intervention I1 : Z émise, puis F (44,42 € TTC) : 409. Intervention
+          // I2, créée par le conducteur (son périmètre) : F' émise, puis Z' (ligne offerte) : 409 pour le conducteur. F et F'
+          // annulées par leur avoir total : les deux corrections passent, celle de I2 par le conducteur, Z et Z' ne s'annulant
+          // pas. Lectures écartées : une facture à 0,00 € qui lèverait le blocage de toute l'origine ; une décision prise sur la
+          // première ou la dernière facture émise seule (les deux ordres) ; un refus maintenu par la facture à 0,00 € une fois la
+          // facture non nulle annulée.
+          test('V-2/R0 : une facture à 0,00 € et une facture non nulle non annulée ont copié le site : 409 au refus de l’intervention, quel que soit l’ordre d’émission ; la facture non nulle annulée par son avoir total, la correction passe, par le conducteur dans son périmètre aussi', async () => {
+            const i1 = await intervention(c.part.client, { siteId: c.garage.id });
+            const z1 = await emiseDe({ origine: 'INTERVENTION', id: i1.id }, LIGNE_OFFERTE(), c.garage, ZERO, 'I1 : Z, d’abord');
+            const f1 = await emiseDe({ origine: 'INTERVENTION', id: i1.id }, LIGNES(), c.garage, ['37.02', '7.40', '44.42'], 'I1 : F, ensuite');
+            await refuse('intervention', i1.id, corpsCorrection(c.travaux.id, motifZero(z1.numero)), 'SA', 409, MSG.siteCopie, 'I1 : Z puis F non annulée');
+            const i2 = await intervention(c.part.client, { siteId: c.garage.id, code: 'CT' });
+            const f2 = await emiseDe({ origine: 'INTERVENTION', id: i2.id }, LIGNES(), c.garage, ['37.02', '7.40', '44.42'], 'I2 : F’, d’abord');
+            const z2 = await emiseDe({ origine: 'INTERVENTION', id: i2.id }, LIGNE_OFFERTE(), c.garage, ZERO, 'I2 : Z’, ensuite');
+            await refuse('intervention', i2.id, corpsCorrection(c.travaux.id, motifZero(z2.numero)), 'CT', 409, MSG.siteCopie, 'I2 : F’ non annulée puis Z’');
+            await annuler(f1.id, c.garage);
+            await corrige('intervention', i1.id, c.garage, c.travaux, { motif: motifZero(z1.numero), quoi: 'I1 : F annulée, Z à 0,00 € restée émise' });
+            await annuler(f2.id, c.garage);
+            await corrige('intervention', i2.id, c.garage, c.travaux, { code: 'CT', motif: motifZero(z2.numero), quoi: 'I2 : F’ annulée, Z’ à 0,00 € restée émise' });
+            for (const z of [z1, z2]) assert.deepEqual([(await b.facture(z.id)).statut, await o.lieu(z.id)], ['EMISE', o.lieuDuSite(c.garage)], `${z.numero} : restée émise, à l’ancien lieu`);
+          });
+
+          // Consigne du lot : « un brouillon à 0,00 € ne bloque pas (déjà le cas) ». Brouillon B (ligne offerte) de l'intervention :
+          // la correction passe (garage → travaux) ; B émis copie le site corrigé, à 0.00 / 0.00 / 0.00, et ne bloque pas non plus :
+          // la correction suivante (travaux → garage) passe. Lectures écartées : un brouillon à 0,00 € qui bloquerait ; une
+          // copie figée à la création du brouillon (B recopierait le garage).
+          test('V-2/R0 : un brouillon à 0,00 € ne bloque pas ; émis après la correction, il copie le site corrigé et ne bloque pas non plus', async () => {
+            const it = await intervention(c.part.client, { siteId: c.garage.id });
+            const brouillon = await o.brouillon({ client: c.part.client, affaire: { origine: 'INTERVENTION', id: it.id }, lignes: LIGNE_OFFERTE() });
+            assert.deepEqual([(await b.facture(brouillon.id)).statut, ...(await totauxDe(brouillon.id))], ['BROUILLON', ...ZERO], 'témoin : brouillon à 0,00 €');
+            await corrige('intervention', it.id, c.garage, c.travaux, { quoi: 'brouillon à 0,00 € : correction admise' });
+            await emettre(brouillon.id);
+            assert.deepEqual([(await b.facture(brouillon.id)).statut, ...(await totauxDe(brouillon.id))], ['EMISE', ...ZERO], 'témoin : émis à 0,00 €');
+            assert.deepEqual(await o.lieu(brouillon.id), o.lieuDuSite(c.travaux), 'émis : le site corrigé copié');
+            await corrige('intervention', it.id, c.travaux, c.garage, { motif: motifZero((await b.facture(brouillon.id)).numero), quoi: 'émis à 0,00 € : correction admise' });
+            assert.deepEqual(await o.lieu(brouillon.id), o.lieuDuSite(c.travaux), 'la facture à 0,00 € garde le lieu copié');
+          });
+
+          // -------------------------------------------------------------------------------------------------------------
+          // Contrat de maintenance
+          // -------------------------------------------------------------------------------------------------------------
+          // Consigne du lot : « Contrat de maintenance : facture du contrat à 0,00 € → acceptée ; le refus du contrat garde son
+          // texte pour une pièce non nulle » (seconde requête de siteCopieParPieceEmise, origine CONTRAT). Z du contrat (ligne
+          // offerte) émise au garage ; ni annulation ni avoir ; le conducteur et le commercial (403), la clé (401) et le motif
+          // absent (400, et non 409) refusent toujours ; l'assistante technique corrige (garage → travaux), journal du contrat
+          // `SITE_CORRIGE` relu par l'API ; Z garde ligne, totaux, lieu et lignes. U du contrat, 0.01 / 0.00 / 0.01, émise ensuite :
+          // elle copie le site corrigé et refuse la correction (409 au refus propre au contrat, inchangé) pour chaque compte de la
+          // gestion des contrats. Lectures écartées : Z qui bloquerait encore le contrat ; l'exclusion appliquée à la seule
+          // requête de l'intervention ; « TTC ≤ 0,01 € » ou « TVA nulle » sur la requête du contrat (U ne bloquerait pas) ; le
+          // refus de l'intervention donné au contrat.
+          test('V-2/R0 : contrat de maintenance : sa facture émise à 0,00 € ne s’annule pas mais ne bloque plus ; la gestion des contrats corrige avec un motif (journal du contrat `SITE_CORRIGE`), mêmes refus de rôle, de clé et de motif ; la facture à 0,00 € garde l’ancien lieu ; une facture du contrat à 0,01 € TTC refuse ensuite la correction, au refus propre au contrat', async () => {
+            const cm = await contrat(c.part.client, { siteId: c.garage.id });
+            const z = await emiseDe({ origine: 'CONTRAT', id: cm.id }, LIGNE_OFFERTE(), c.garage, ZERO, 'Z du contrat');
+            await sansAvoirPossible(z.id, 'Z du contrat');
+            const figeeAvant = await figee(z.id);
+            const corps = corpsCorrection(c.travaux.id, motifZero(z.numero));
+            for (const code of ['CT', 'COM']) await refuse('contrat', cm.id, corps, code, 403, MSG.roleContrat, `Z du contrat : ${code} reste refusé`);
+            const cle = await o.cleIntegration();
+            await refuse('contrat', cm.id, corps, b.entete(cle.apiKey), 401, REFUS.session, 'Z du contrat : clé d’intégration 401');
+            await refuse('contrat', cm.id, corpsCorrection(c.travaux.id), 'SA', 400, MSG.motifCorrection, 'Z du contrat : motif absent 400, et non 409');
+            await corrige('contrat', cm.id, c.garage, c.travaux, { code: 'AT', motif: motifZero(z.numero), quoi: 'Z du contrat à 0,00 € : correction admise' });
+            const lus = await b.ok(b.appeler('get', `/contrats-maintenance/${cm.id}/journal-saisies`));
+            assert.deepEqual([lus[0].action, lus[0].motif, lus[0].avant?.site?.id, lus[0].apres?.site?.id], [CORRIGE, motifZero(z.numero), c.garage.id, c.travaux.id], 'journal du contrat lu par l’API');
+            assert.deepEqual(await figee(z.id), figeeAvant, 'Z du contrat inchangée : ligne, totaux, lieu (garage), lignes');
+            await emiseDe({ origine: 'CONTRAT', id: cm.id }, LIGNE_UN_CENTIME(), c.travaux, UN_CENTIME, 'U du contrat, un centime');
+            for (const code of GESTION_CONTRATS) await refuse('contrat', cm.id, corpsCorrection(c.garage.id, MOTIF_R), code, 409, MSG.siteCopieContrat, `${code} : U du contrat à 0,01 € TTC bloque`);
+          });
+
+          // Consigne du lot : « échéance à 0,00 € d'un contrat récurrent rattaché » (branche CONTRAT_RECURRENT de la seconde
+          // requête). Contrat récurrent de maintenance R0 d'une seule ligne à 0,00 € HT par mois ; contrat de maintenance M
+          // (garage) rattaché ; l'échéance de mars, 0.00 / 0.00 / 0.00, émise, copie le garage, ne s'annule pas et ne bloque pas :
+          // M se corrige (garage → travaux) ; l'échéance garde le garage. M détaché de R0 puis rattaché à R1 (123,45 € HT par
+          // mois à 20 % : 148,14 € TTC) : l'échéance de mars de R1, émise, copie le site corrigé et refuse la correction (409 au
+          // refus propre au contrat). Lectures écartées : l'exclusion limitée aux factures de l'origine CONTRAT (l'échéance à
+          // 0,00 € bloquerait encore) ; une échéance non nulle qui ne bloquerait plus.
+          test('V-2/R0 : échéance à 0,00 € d’un contrat récurrent rattaché qui a copié le site : elle ne s’annule pas mais ne bloque plus, le contrat de maintenance se corrige ; elle garde l’ancien lieu ; l’échéance non nulle d’un contrat récurrent rattaché ensuite refuse la correction', async () => {
+            const r0 = await b.creerContrat({ client: c.part.client, type: 'MAINTENANCE', tauxRemise: null, lignes: [b.ligne({ designation: `TEST V-2/R0 maintenance offerte ${b.suffixe()}`, prixUnitaireHt: '0' })] });
+            const m = await contrat(c.part.client, { siteId: c.garage.id });
+            await rattacher(r0, m);
+            const e0 = await b.facturer(r0.id, '2025-03-01');
+            await o.emise(e0.id);
+            const relue = await b.facture(e0.id);
+            assert.deepEqual([relue.origine, relue.statut, relue.numero !== null, relue.totalHt, relue.totalTva, relue.totalTtc], ['CONTRAT_RECURRENT', 'EMISE', true, ...ZERO], 'témoin : échéance émise à 0,00 €');
+            assert.deepEqual(await o.lieu(e0.id), o.lieuDuSite(c.garage), 'témoin : l’échéance à 0,00 € copie le site de M');
+            await sansAvoirPossible(e0.id, 'échéance à 0,00 €');
+            const figeeAvant = await figee(e0.id);
+            await corrige('contrat', m.id, c.garage, c.travaux, { motif: motifZero(relue.numero), quoi: 'échéance à 0,00 € : correction admise' });
+            assert.deepEqual(await figee(e0.id), figeeAvant, 'échéance à 0,00 € inchangée : ligne, totaux, lieu (garage), lignes');
+            await detacher(r0);
+            const r1 = await recurrent(c.part.client);
+            await rattacher(r1, m);
+            const e1 = await b.facturer(r1.id, '2025-03-01');
+            await o.emise(e1.id);
+            assert.deepEqual(await totauxDe(e1.id), ['123.45', '24.69', '148.14'], 'témoin : échéance non nulle (123,45 € HT à 20 %)');
+            assert.deepEqual(await o.lieu(e1.id), o.lieuDuSite(c.travaux), 'l’échéance non nulle copie le site corrigé');
+            await refuse('contrat', m.id, corpsCorrection(c.garage.id, MOTIF_R), 'SA', 409, MSG.siteCopieContrat, 'échéance non nulle émise : la correction de nouveau refusée');
+          });
+        });
       });
     });
   });
