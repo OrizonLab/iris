@@ -76,7 +76,7 @@ PUT /api/correspondances-unites/:id requireAuth#a7a161b93d66 > requireAdmin#7244
 DELETE /api/correspondances-unites/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#5d3fd836c63e
 GET /api/listes-officielles requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c477a31ffdf2
 GET /api/reglements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c8df78a7855a
-POST /api/reglements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#37934b315480
+POST /api/reglements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d1652d7d18c6
 POST /api/reglements/:id/contrepasser requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#f9592331ed59
 GET /api/contrats-maintenance requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#106802cb4df7
 GET /api/contrats-maintenance/generation-visites requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#373a35ed462c
@@ -107,7 +107,7 @@ POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#a7a161b93d
 GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#9af21bb0dcc7
 POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5af05d9f574a
 PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#66a253cda499
-POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#60490883458d
+POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#ca614c90ae38
 POST /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed
 GET /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#3367306260fa
 GET /api/interventions/journee requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#d500f244c2e5

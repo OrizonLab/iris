@@ -5,8 +5,9 @@
 // Décision appliquée, mot pour mot : réponse de Nelson du 13-12-2026 à QN-5, « QN-5: abandonn avec trace au journal » (option
 // A : « un brouillon d'échéance non numéroté peut être abandonné, avec une trace au journal »), lue avec K-1b Q6 e B
 // (« abandon d'un brouillon d'échéance, jamais numéroté, avec un motif journalisé. — L'échéance est libérée. — Il faut un état
-// nouveau dans le cycle des pièces, fixé par votre décision du 19-10-2026 (#221). ») et Q6 b A (« un brouillon ne bloque plus
-// rien durablement » ; une facture émise, même annulée depuis, fige le contrat). Lecture retenue, à corriger par Nelson : un
+// nouveau dans le cycle des pièces, fixé par votre décision du 19-10-2026 (#221). » ; le texte de l'option, rédigé par Claude
+// Code, ajoutait « Avec B, un brouillon ne bloque plus rien durablement ») et Q6 b A (une facture émise, même annulée depuis,
+// fige le contrat). Lecture retenue, à corriger par Nelson : un
 // statut ABANDONNEE, final, sans numéro (C1 et B6). Choix par défaut, à confirmer : route POST /api/factures/:id/abandon, comptes
 // de la création du brouillon d'échéance (C2), motif de 3 à 500 caractères sans caractère de contrôle (C3), brouillons
 // d'échéance seuls (C4), PDF et envoi refusés (C5), textes des refus et de l'action du journal (C6).
@@ -55,7 +56,7 @@ const detailAbandon = (libelle, debutFr, finFr, motif) => `Brouillon abandonné,
 const REFUS_DOCUMENT = 'Le document est disponible uniquement pour une facture émise.';
 const REFUS_ANNULATION = 'Seule une facture émise peut être annulée.';
 const REFUS_AVOIR_PARTIEL = 'Seule une facture émise ou réglée peut recevoir un avoir partiel.';
-const REFUS_REGLEMENT = 'Seule une facture émise non soldée reçoit un règlement : la facture abandonnée ne le peut pas.';
+const REFUS_REGLEMENT = 'Seule une facture émise non soldée reçoit un règlement : le brouillon abandonné ne le peut pas.';
 // Messages des gardes en base (migration 20261215180000_abandon_brouillon_echeance ; B5 pour les deux derniers).
 const BASE = {
   insertion: 'Création hors du cycle des pièces : une pièce naît brouillon ou émise, pas « ABANDONNEE ».',
@@ -131,6 +132,9 @@ if (!process.env.TEST_DATABASE_URL) {
       ]);
       assert.deepEqual([factureAvant.statut, factureAvant.numero, factureAvant.totalHt, factureAvant.totalTtc], ['BROUILLON', null, '100.00', '120.00']);
       assert.deepEqual(echeancesAvant.map((e) => e.annulee), [false]);
+      const exportComptable = () => b.request(b.app).get('/api/factures/export-comptable.csv').set(b.par('SA'));
+      const exportAvant = await exportComptable();
+      assert.equal(exportAvant.status, 200, 'export comptable lisible avant l’abandon');
       const avant = await b.empreinte();
       const motif = 'TEST Brouillon créé par erreur : mauvaise période';
       const res = await abandonner(brouillon.id, `   ${motif}   `, b.par('AD'));
@@ -152,6 +156,32 @@ if (!process.env.TEST_DATABASE_URL) {
       // Visible en lecture seule dans la liste des factures, sans numéro, au statut abandonné.
       const liste = await b.ok(b.appeler('get', '/factures'));
       assert.deepEqual(liste.filter((f) => f.id === brouillon.id).map((f) => [f.statut, f.numero]), [['ABANDONNEE', null]]);
+      // Audit des montants (mutants E1 et E2) : une pièce abandonnée ne compte pas comme émise (cadrage, critère « ni comme
+      // émise (listes, exports, tableaux de bord) »). Ni reste dû, ni montant réglé, ni avoirs (liste ; solde nul de la route des
+      // règlements de la facture) : écarte un reste dû lu sur toute facture ni brouillon ni annulée (120,00 €). Export comptable
+      // inchangé, toujours 200 : écarte un export de toute pièce non brouillon, que le brouillon abandonné, sans écriture,
+      // bloquerait en entier (409 « pièce historique sans imputation comptable validée »).
+      assert.deepEqual(liste.filter((f) => f.id === brouillon.id).map((f) => [f.resteDu, f.montantRegle, f.montantAvoirs]), [[null, null, null]], 'aucun reste dû');
+      assert.equal((await b.ok(b.appeler('get', `/factures/${brouillon.id}/reglements`))).solde, null, 'aucun solde');
+      const exportApres = await exportComptable();
+      assert.deepEqual([exportApres.status, exportApres.text], [200, exportAvant.text], 'export comptable inchangé par l’abandon');
+    });
+
+    // Audit des montants (mutant E3) : une pièce abandonnée ne compte pas parmi les taux « déjà facturés » du contrôle « Règles
+    // TVA » de « Prêt à facturer » (liste des statuts émis, réglés et annulés). Brouillon d'un abonnement à 5,5 %, taux sans
+    // compte de TVA dans ce banc (20 % et 10 % seulement) : le contrôle est identique avant et après l'abandon, sans « 5,5 % ».
+    // Écarte une lecture des taux sur toute pièce non brouillon, qui afficherait « ce taux a déjà été facturé » et rendrait le
+    // contrôle bloquant pour une pièce jamais émise.
+    test('pièce abandonnée à 5,5 %, taux sans compte de TVA : le contrôle « Règles TVA » de « Prêt à facturer » ne la compte pas comme facturée', async () => {
+      const contrat = await b.creerContrat({ ...ABO(1), lignes: [ligne('TEST CR-S2 taux 5,5', '100', { tauxTva: '5.5' })] });
+      const brouillon = await b.facturer(contrat.id, '2025-03-01');
+      assert.equal((await b.facture(brouillon.id)).totalTva, '5.50');
+      const controleTva = async () => (await b.ok(b.appeler('get', '/facturation/prete-a-facturer'))).controles.find((c) => c.cle === 'TVA');
+      const avant = await controleTva();
+      await abandonne(brouillon.id);
+      const apres = await controleTva();
+      assert.deepEqual(apres, avant, 'contrôle « Règles TVA » inchangé par l’abandon');
+      assert.doesNotMatch(apres.detail, /5,5 %/);
     });
 
     // Critère observable 1 (suite) : la période redevient « À facturer » dans l'échéancier (sans facture, montants recalculés et
@@ -224,9 +254,24 @@ if (!process.env.TEST_DATABASE_URL) {
       await admisSql(sql('UPDATE "ContratRecurrent" SET "tauxRemise" = 2, "libelle" = \'TEST libellé SQL\' WHERE "id" = $1', [contrat.id]), 'remise et libellé changés en SQL après l’abandon');
       const modifie = await b.ok(b.modifierContrat(contrat.id, { tauxRemise: '2', libelle: `TEST CR-S2 remise modifiée ${b.suffixe()}` }));
       assert.equal(Number(modifie.tauxRemise), 2);
+      // Audit des montants (mutant M2) : le registre du brouillon abandonné (291,00 € HT, remise 9,00 €) ne compte plus parmi
+      // les échéances figées. L'échéancier montre le trimestre à facturer, calculé à la nouvelle remise (294,00 € HT, remise
+      // 6,00 €), sans écart de concordance V-1 ; l'aperçu, de même, sans alerte CONCORDANCE. Écarte : une concordance de
+      // l'échéancier qui comparerait encore les échéances du brouillon abandonné (291,00 € ≠ 294,00 € : « aucune facture ne peut
+      // être créée ni émise » affiché à tort), alors que la création passe.
+      const echeancierApres = await b.echeancier(contrat.id);
+      const t1Apres = echeancierApres.periodes.find((p) => p.debut === '2025-01-01');
+      assert.deepEqual([t1Apres.statutFacturation, t1Apres.montantsFiges, centimes(t1Apres.totalHt), t1Apres.lignes.map((l) => centimes(l.remiseHt))], ['A_FACTURER', false, 29400n, [600n]], 'trimestre à facturer, à la nouvelle remise');
+      assert.equal(echeancierApres.ecartConcordance, null, 'aucun écart de concordance : le brouillon abandonné ne compte pas');
+      const apercuApres = await b.ok(b.apercu(contrat.id, '2025-01-01'));
+      assert.deepEqual([centimes(apercuApres.totalHt), apercuApres.alertes.filter((a) => a.code === 'CONCORDANCE')], [29400n, []], 'aperçu à 294,00 € HT, sans alerte de concordance');
       const refait = await b.facturer(contrat.id, '2025-01-01');
       const f = await b.facture(refait.id);
       assert.deepEqual([centimes(f.totalHt), centimes(f.totalTva), centimes(f.totalTtc)], [29400n, 5880n, 35280n], 'nouvelle remise : 294,00 € HT, 58,80 € de TVA, 352,80 € TTC');
+      // Le nouveau brouillon fige le trimestre à 294,00 € ; le brouillon abandonné, à 291,00 €, ne crée toujours aucun écart.
+      const echeancierRefait = await b.echeancier(contrat.id);
+      const t1Refait = echeancierRefait.periodes.find((p) => p.debut === '2025-01-01');
+      assert.deepEqual([t1Refait.statutFacturation, t1Refait.montantsFiges, centimes(t1Refait.totalHt), echeancierRefait.ecartConcordance], ['BROUILLON', true, 29400n, null]);
       assert.equal((await b.facture(t1.id)).totalHt, '291.00', 'le brouillon abandonné garde ses montants');
     });
 
@@ -482,6 +527,33 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([erreur.code, erreur.constraint], ['23514', 'Facture_abandon_check'], JSON.stringify(erreur));
     });
 
+    // Audit des montants (mutants D9, D10 et D11) : la portée de Facture_abandon_check, condition par condition, en SQL direct
+    // (états anormaux, écrits dans des transactions annulées ; l'API ne les produit pas). Refusés 23514 au nom de la contrainte :
+    // l'abandon d'un brouillon d'échéance porteur d'un numéro (numéro consommé par une pièce jamais émise : continuité de la
+    // numérotation) ; celui d'un avoir brouillon d'origine « contrat récurrent » (un avoir abandonné, qui n'est plus
+    // « BROUILLON », serait compté parmi les avoirs émis par reste_du_facture, le plafond des avoirs et soldesFactures, qui
+    // retiennent statut <> 'BROUILLON' : reste dû et plafond faussés) ; celui d'un brouillon aux écritures scellées. Témoin : le
+    // même brouillon, sans numéro ni scellement, s'abandonne (test « base : abandon d'un brouillon d'échéance admis »).
+    // Écarte une contrainte qui ne garderait que l'origine.
+    test('base : Facture_abandon_check refuse l’abandon d’un brouillon numéroté, d’un avoir brouillon d’échéance et d’un brouillon scellé (23514, SQL direct)', async () => {
+      const contrat = await contratMensuel('TEST CR-S2 base portée');
+      const emise = await facturerEtEmettre(contrat.id, '2025-01-01');
+      const f = await b.facturer(contrat.id, '2025-02-01');
+      const abandonSql = (id) => sql('UPDATE "Facture" SET "statut" = \'ABANDONNEE\' WHERE "id" = $1', [id]);
+      const attendu = ['23514', 'Facture_abandon_check'];
+      const numerote = await refusSql([sql('UPDATE "Facture" SET "numero" = $2 WHERE "id" = $1', [f.id, `TEST-CRS2-${b.suffixe()}`]), abandonSql(f.id)], 'brouillon numéroté abandonné');
+      assert.deepEqual([numerote.code, numerote.constraint], attendu, JSON.stringify(numerote));
+      const scelle = await refusSql([sql('UPDATE "Facture" SET "ecrituresScellees" = true WHERE "id" = $1', [f.id]), abandonSql(f.id)], 'brouillon scellé abandonné');
+      assert.deepEqual([scelle.code, scelle.constraint], attendu, JSON.stringify(scelle));
+      const idAvoir = randomUUID();
+      const avoirBrouillon = sql(`INSERT INTO "Facture" SELECT (jsonb_populate_record(NULL::"Facture", to_jsonb(f) || jsonb_build_object('id', $2::text, 'type', 'AVOIR',
+        'factureOrigineId', $3::text, 'echeanceDebut', NULL, 'totalHt', 10, 'totalTva', 2, 'totalTtc', 12))).* FROM "Facture" f WHERE f."id" = $1`, [f.id, idAvoir, emise.id]);
+      await admisSql([avoirBrouillon], 'témoin : avoir brouillon d’échéance écrit en SQL', { immediat: false });
+      const avoir = await refusSql([avoirBrouillon, abandonSql(idAvoir)], 'avoir brouillon abandonné', { immediat: false });
+      assert.deepEqual([avoir.code, avoir.constraint], attendu, JSON.stringify(avoir));
+      assert.deepEqual([(await b.facture(f.id)).statut, (await b.facture(f.id)).numero, (await b.facture(emise.id)).statut], ['BROUILLON', null, 'EMISE'], 'transactions annulées : rien n’est resté');
+    });
+
     // B2 : une pièce ne naît pas abandonnée. La copie en SQL d'une facture abandonnée, au statut ABANDONNEE, est refusée par le
     // cycle des pièces (message exact) ; la même copie au statut BROUILLON passe les contraintes immédiates, l'index de la période
     // excluant le brouillon abandonné qu'elle double (Facture_echeance_contrat_recurrent_unique). Écarte : une pièce abandonnée
@@ -683,6 +755,23 @@ if (!process.env.TEST_DATABASE_URL) {
       }
       assert.equal(reponse.status, 200, JSON.stringify(reponse.body));
       assert.deepEqual([(await b.facture(f.id)).statut, (await b.echeancesDeFacture(f.id)).map((e) => e.annulee)], ['ABANDONNEE', [true]]);
+    });
+
+    // Suivi de l'audit des droits de #922 (T1) : le journal d'un brouillon abandonné de l'administration suit le périmètre de la
+    // pièce (404 pour les assistantes, 403 pour les sept autres types, sans écriture) ; l'assistante reçoit le refus propre au
+    // brouillon abandonné sur la ligne de sa pièce (409), comme l'administration. Écarte un journal lisible hors du poste et une
+    // ligne modifiable par l'assistante sur sa pièce abandonnée.
+    test('suivi T1 : journal d’un brouillon abandonné de l’administration, 404 aux assistantes et 403 aux autres types ; ligne de sa pièce abandonnée refusée 409 à l’assistante', async () => {
+      const contrat = await contratMensuel('TEST CR-S2 suivi T1');
+      const deLAdministration = await b.facturer(contrat.id, '2025-01-01');
+      await abandonne(deLAdministration.id);
+      const journal = (code) => b.appeler('get', `/factures/${deLAdministration.id}/journal`, undefined, b.par(code));
+      for (const code of ASSISTANTES) await b.refuse(() => journal(code), 404, REFUS.factureIntrouvable, `${code} : journal hors de son poste`);
+      for (const code of AUTRES_TYPES) await b.refuse(() => journal(code), 403, REFUS.garde, `${code} : journal`);
+      const duPoste = await b.facturer(contrat.id, '2025-02-01', { auth: b.par('AT') });
+      await abandonne(duPoste.id, 'TEST abandon par l’assistante', b.par('AT'));
+      const [{ id: ligneId }] = await b.lignesFacture(duPoste.id);
+      await b.refuse(() => o.patch(duPoste.id, ligneId, { unite: 'TEST unité' }, b.par('AT')), 409, ABANDON.pieceAbandonnee, 'AT : ligne de sa pièce abandonnée');
     });
   });
 }

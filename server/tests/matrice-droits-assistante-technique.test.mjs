@@ -262,7 +262,7 @@ ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/brouillon');
 // dans le périmètre du poste (pieceVisible) ; cible : le couple pièce et ligne (famille ligne-facture), dont
 // ligne-facture-at-brouillon est la seule pièce de son poste.
 ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/lignes/:ligneId');
-// CR-S2 (cadrage CR-S2, B4 ; réponse de Nelson du 13-12-2026, QN-5, « abandon avec trace au journal ») : l'abandon d'un brouillon
+// CR-S2 (cadrage CR-S2, B4 ; réponse de Nelson du 13-12-2026, « QN-5: abandonn avec trace au journal ») : l'abandon d'un brouillon
 // de facture d'échéance, sous requireGestionContratsRecurrents et requireGestionFactures (même refus que les autres routes de
 // cette liste), dans le périmètre du poste (pieceVisible) : hors de son poste, 404 avant la garde de nature.
 ROUTES_FACTURES_AT3.add('POST /api/factures/:id/abandon');

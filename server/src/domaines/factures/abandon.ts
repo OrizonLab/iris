@@ -48,7 +48,7 @@ export function enregistrerRouteAbandonBrouillon(app: Express): void {
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
         const piece = await tx.facture.findFirst({
           where: pieceVisible(paramId(req), req.user?.role),
-          select: { id: true, type: true, origine: true, statut: true, numero: true, contratRecurrentId: true, echeanceDebut: true, contratRecurrent: { select: { libelle: true } }, echeancesFacturees: { select: { periodeDebut: true, periodeFin: true }, take: 1 } },
+          select: { id: true, type: true, origine: true, statut: true, numero: true, contratRecurrentId: true, echeanceDebut: true, contratRecurrent: { select: { libelle: true } }, echeancesFacturees: { select: { periodeDebut: true, periodeFin: true }, orderBy: { periodeDebut: 'asc' }, take: 1 } },
         });
         if (!piece) return refuser(404, 'Facture introuvable.');
         if (piece.type !== 'FACTURE' || piece.origine !== 'CONTRAT_RECURRENT' || !piece.contratRecurrentId) return refuser(400, REFUS_ABANDON_NATURE);
