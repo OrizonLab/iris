@@ -662,12 +662,16 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.refuse(() => b.creer(contrat.id, '2025-05-01', { totalHtAttendu: 100 }), 409, REFUS.dejaFacturee, 'mai couvert par un avoir partiel');
     });
 
-    // § 3.2.3 : les deux clés uniques en base, éprouvées par des insertions SQL directes dans des transactions annulées : une seconde
-    // facture non annulée pour la même période du contrat (index partiel de `Facture`), et une seconde échéance facturée pour la
-    // même ligne et la même période (index partiel d'`EcheanceFacturee`), chacune refusée en 23505 par son propre index ; témoin :
-    // la même insertion pour une autre période passe l'index. Écarte un index absent, sans `WHERE NOT annulee`, ou sans filtre sur
-    // le type.
-    test('clés uniques en base : seconde facture d’une période et seconde échéance d’une ligne pour une période refusées par leur index (SQL direct)', async () => {
+    // § 3.2.3, inversé par le lot CR-S3 (K-1b Q3, réponse A de Nelson du 13-12-2026, « Q3: A » ; règle « une ligne et une période,
+    // une seule facture ») : l'index d'une seule facture non annulée par période (`Facture_echeance_contrat_recurrent_unique`)
+    // est retiré par la migration 20261215210000 ; la clé du registre reste. Insertions SQL directes dans des transactions
+    // annulées : une seconde facture de la même période du contrat passe désormais les index (elle n'échoue, sans ligne, qu'à la
+    // vérification différée de la facture d'échéance, au message de cette vérification) ; une seconde échéance facturée pour la
+    // même ligne et la même période est refusée en 23505 par l'index partiel d'`EcheanceFacturee`. Témoin : la même insertion pour
+    // une autre période passe l'index du registre. Écarte un index de `Facture` resté en place (une facture complémentaire serait
+    // refusée), un registre sans index, sans `WHERE NOT annulee`, ou une vérification différée qui admettrait une facture
+    // d'échéance sans ligne.
+    test('clés uniques en base (CR-S3) : seconde facture d’une période admise par les index, refusée sans ligne par la vérification différée ; seconde échéance d’une ligne pour une période refusée par l’index du registre (SQL direct)', async () => {
       const contrat = await b.creerContrat({ ...ABO(1), lignes: [ligne('Abo SQL', '100')] });
       const avril = await b.facturer(contrat.id, '2025-04-01');
       const [ech] = await b.echeancesDeFacture(avril.id);
@@ -675,9 +679,13 @@ if (!process.env.TEST_DATABASE_URL) {
         "origine", "contratRecurrentId", "echeanceDebut", "periodeDebut", "periodeFin", "datePrestation", "creeParType", "createdById", "updatedAt")
         VALUES ($1, $2, 'TEST SQL', 'BROUILLON', 'FACTURE', $3::date, $3::date, 100, 20, 120, 'CONTRAT_RECURRENT', $4, $5::date, $5::date, ($5::date + interval '1 month' - interval '1 day')::date,
         ($5::date + interval '1 month' - interval '1 day')::date, 'SUPERADMIN', $6, now())`, [id, b.client.id, b.jour, contrat.id, echeanceDebut, b.secours.id]];
-      const doublon = await b.essaiSql([nouvelleFacture(randomUUID(), '2025-04-01')], { immediat: false });
-      assert.equal(doublon?.code, '23505', `facture en double : ${JSON.stringify(doublon)}`);
-      assert.match(doublon.constraint ?? doublon.message, /Facture_echeance_contrat_recurrent_unique/);
+      const { rows: index } = await b.sql.query(`SELECT indexname, indexdef FROM pg_indexes WHERE indexname IN ('Facture_echeance_contrat_recurrent_unique', 'EcheanceFacturee_ligne_periode_unique')`);
+      assert.deepEqual(index.map((i) => i.indexname), ['EcheanceFacturee_ligne_periode_unique'], 'seul l’index du registre reste');
+      assert.match(index[0].indexdef, /WHERE \(NOT annulee\)/);
+      assert.equal(await b.essaiSql([nouvelleFacture(randomUUID(), '2025-04-01')], { immediat: false }), null, 'seconde facture de la période : admise par les index');
+      const sansLigne = await b.essaiSql([nouvelleFacture(randomUUID(), '2025-04-01')], { immediat: true });
+      assert.ok(sansLigne, 'seconde facture sans ligne : refusée à la validation');
+      assert.notEqual(sansLigne.code, '23505', `refusée par la vérification différée, et non par un index : ${JSON.stringify(sansLigne)}`);
       const idF = randomUUID(); const idL = randomUUID();
       const echeanceEnDouble = await b.essaiSql([
         nouvelleFacture(idF, '2025-05-01'),
@@ -688,10 +696,17 @@ if (!process.env.TEST_DATABASE_URL) {
           "regularisation", "quantite", "unite", "prixUnitaireHt", "periodePrix", "prixAnnuelHt", false, "createdById" FROM "EcheanceFacturee" WHERE "id" = $4`, [randomUUID(), idF, idL, ech.id]],
       ], { immediat: false });
       assert.equal(echeanceEnDouble?.code, '23505', `échéance en double : ${JSON.stringify(echeanceEnDouble)}`);
-      assert.doesNotMatch(echeanceEnDouble.constraint ?? echeanceEnDouble.message, /Facture_echeance_contrat_recurrent_unique/, 'refusée par l’index des échéances, et non par celui des factures');
-      assert.match(echeanceEnDouble.constraint ?? echeanceEnDouble.message, /EcheanceFacturee/);
-      // Témoin : une facture pour une autre période passe l'index de `Facture` (elle n'échoue qu'à la contrainte différée).
-      const autrePeriode = await b.essaiSql([nouvelleFacture(randomUUID(), '2025-06-01')], { immediat: false });
+      assert.match(echeanceEnDouble.constraint ?? echeanceEnDouble.message, /EcheanceFacturee_ligne_periode_unique/);
+      // Témoin : la même échéance déplacée sur juin (période non facturée) passe l'index du registre.
+      const temoinF = randomUUID(); const temoinL = randomUUID();
+      const autrePeriode = await b.essaiSql([
+        nouvelleFacture(temoinF, '2025-06-01'),
+        [`INSERT INTO "FactureLigne" ("id", "factureId", "ordre", "designation", "nature", "quantite", "prixUnitaireHt", "tauxTva", "totalHt", "totalTtc") VALUES ($1, $2, 0, 'TEST SQL', 'PRESTATION', 1, 100, 20, 100, 120)`, [temoinL, temoinF]],
+        [`INSERT INTO "EcheanceFacturee" ("id", "contratRecurrentId", "contratRecurrentLigneId", "factureId", "factureLigneId", "periodeDebut", "periodeFin", "dateFacturationPrevue", "debut", "fin",
+          "montantBaseHt", "remiseHt", "montantHt", "regularisation", "quantite", "unite", "prixUnitaireHt", "periodePrix", "prixAnnuelHt", "annulee", "createdById")
+          SELECT $1, "contratRecurrentId", "contratRecurrentLigneId", $2, $3, '2025-06-01', '2025-06-30', '2025-06-01', '2025-06-01', '2025-06-30', "montantBaseHt", "remiseHt", "montantHt",
+          "regularisation", "quantite", "unite", "prixUnitaireHt", "periodePrix", "prixAnnuelHt", false, "createdById" FROM "EcheanceFacturee" WHERE "id" = $4`, [randomUUID(), temoinF, temoinL, ech.id]],
+      ], { immediat: false });
       assert.equal(autrePeriode, null, `autre période : ${JSON.stringify(autrePeriode)}`);
     });
 

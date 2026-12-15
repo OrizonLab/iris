@@ -503,8 +503,11 @@ export async function controlerDatesBrouillonEcheance(
   if (apres.periodeDebut > premierJourFacture || apres.periodeFin < dernierJourFacture) return refuser(400, refusPeriodeSansLignes(premierJourFacture, dernierJourFacture));
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
   if (dateEmissionEstFuture(apres.dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
-  // Facture complémentaire reconnue à sa date : premier jour facturé de ses lignes, après le début de la période.
-  const parDateComplement = prevue === premierJourFacture && prevue > debutEcheancier;
+  // Facture complémentaire reconnue à sa date : la date prévue d'une facture ordinaire est le premier jour de la période
+  // (terme à échoir) ou son dernier (terme échu, echeancier.ts) ; une date entre les deux est la date au plus tôt d'une
+  // facture complémentaire (premier jour facturé de ses lignes). Seul cas non reconnu : une facture complémentaire à terme à
+  // échoir dont les lignes commencent le dernier jour de la période, refusée à la même date avec le texte ordinaire.
+  const parDateComplement = prevue > debutEcheancier && prevue < finEcheancier;
   if (apres.dateEmission < prevue) return refuser(400, parDateComplement ? refusAvantDateComplement(prevue) : refusAvantDatePrevue(prevue));
   if (apres.dateEcheance < apres.dateEmission) return refuser(400, REFUS_ECHEANCE_AVANT_EMISSION);
   if (apres.datePrestation < apres.periodeDebut || apres.datePrestation > apres.periodeFin) return refuser(400, refusDateHorsPeriode(apres.periodeDebut, apres.periodeFin));

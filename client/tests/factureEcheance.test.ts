@@ -20,7 +20,7 @@ import {
   CHAMPS_MENTIONS, CODES_ALERTE_CREATION, CODES_RAPPEL, LIBELLES_MENTIONS, LIBELLES_STATUT_FACTURATION, PRIX_ANNUEL_APERCU, QUANTITE_LIGNE_ECHEANCE, RAPPEL_PERIODE_PLUS_COURTE,
   REFUS_DATES_MENTIONS, REFUS_PERIODE_INVERSEE, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION, TITRE_RAPPELS, apercuMentionRegularisation, champsModifies,
   colonnesLigneApercu, controleMentions, enTetePrixUnitaireApercu, groupesAlertes, libelleStatutFacturation, mentionsDeLaFacture, periodeCouverteLisible, periodeDuAu,
-  periodeEcheancierDeTrace, periodeSEcarte, peutPreparer, refusPeriodeHorsEcheancier, refusPrestationHorsPeriode, type AlerteApercu, type SaisieMentions,
+  joursFacturesDeTrace, periodeEcheancierDeTrace, periodeSEcarte, peutPreparer, refusPeriodeHorsEcheancier, refusPrestationHorsPeriode, type AlerteApercu, type SaisieMentions,
 } from '../src/lib/factureEcheance.ts';
 
 const NNBSP = ' '; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
@@ -45,16 +45,22 @@ const constanteDuServeur = (texte: string, nom: string) => {
 // Statuts de l'échéancier (§ 3.1 a ; choix 9 de la v3)
 // ---------------------------------------------------------------------------------------------------------------------
 
-test('statut de facturation d’une échéance : « À venir », « À facturer », « Brouillon », « Facturée », « Annulée, à refacturer », exactement les cinq codes du serveur', () => {
+// Depuis le lot CR-S3 (K-1b Q3, réponse A de Nelson du 13-12-2026, « Q3: A » ; choix C5, à confirmer ; B4 du contrôle de son
+// cadrage) : « Complément à facturer » et « Complément à venir », statuts d'une période en partie facturée. Les sept codes sont
+// relevés dans le type du serveur : un statut ajouté d'un côté sans l'autre se voit.
+test('statut de facturation d’une échéance : « À venir », « À facturer », « Brouillon », « Facturée », « Annulée, à refacturer », « Complément à facturer », « Complément à venir », exactement les sept codes du serveur', () => {
   const type = CALCUL.match(/export type StatutFacturation = ([^;]+);/);
   assert.ok(type, 'type StatutFacturation relevé dans facturationCalcul.ts');
   const codes = [...type[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  assert.equal(codes.length, 7, `sept codes relevés : ${codes.join(', ')}`);
   assert.deepEqual(Object.keys(LIBELLES_STATUT_FACTURATION).sort(), codes, 'mêmes codes que le serveur, ni plus ni moins');
   assert.equal(libelleStatutFacturation('A_VENIR'), 'À venir');
   assert.equal(libelleStatutFacturation('A_FACTURER'), 'À facturer');
   assert.equal(libelleStatutFacturation('BROUILLON'), 'Brouillon');
   assert.equal(libelleStatutFacturation('FACTUREE'), 'Facturée');
   assert.equal(libelleStatutFacturation('ANNULEE_A_REFACTURER'), 'Annulée, à refacturer');
+  assert.equal(libelleStatutFacturation('COMPLEMENT_A_FACTURER'), 'Complément à facturer');
+  assert.equal(libelleStatutFacturation('COMPLEMENT_A_VENIR'), 'Complément à venir');
 });
 
 // Un code inconnu reste affiché tel quel (comme libellesFacture.ts) ; lecture écartée : une table lue par `libelles[code] ?? code`,
@@ -69,8 +75,13 @@ test('statut de facturation inconnu affiché tel quel, y compris une clé hérit
 // § 3.1 b et choix C4 (E17) : « Préparer la facture » sur « À facturer » et « Annulée, à refacturer » seulement, jamais sur un
 // contrat annulé. Lectures écartées : le bouton sur « À venir » (date prévue future : le serveur refuserait), sur « Brouillon »
 // ou « Facturée » (déjà facturée), son absence sur « Annulée, à refacturer » (statut sans action), sa présence sur un contrat annulé.
-test('« Préparer la facture » : vrai pour « À facturer » et « Annulée, à refacturer » seulement, faux sur un contrat annulé', () => {
-  const attendus: [string, boolean][] = [['A_VENIR', false], ['A_FACTURER', true], ['BROUILLON', false], ['FACTUREE', false], ['ANNULEE_A_REFACTURER', true], ['INCONNU', false]];
+// Depuis le lot CR-S3 (point 9 du cadrage, « Préparer la facture complémentaire ») : vrai aussi pour « Complément à facturer »,
+// faux pour « Complément à venir » (date au plus tôt future : le serveur refuserait la création).
+test('« Préparer la facture » : vrai pour « À facturer », « Annulée, à refacturer » et « Complément à facturer » seulement, faux sur un contrat annulé', () => {
+  const attendus: [string, boolean][] = [
+    ['A_VENIR', false], ['A_FACTURER', true], ['BROUILLON', false], ['FACTUREE', false], ['ANNULEE_A_REFACTURER', true],
+    ['COMPLEMENT_A_FACTURER', true], ['COMPLEMENT_A_VENIR', false], ['INCONNU', false],
+  ];
   for (const [statut, attendu] of attendus) {
     assert.equal(peutPreparer(statut, false), attendu, `${statut}, contrat non annulé`);
     assert.equal(peutPreparer(statut, true), false, `${statut}, contrat annulé`);
@@ -91,21 +102,22 @@ test('« Préparer la facture » : vrai pour « À facturer » et « Annulée, �
 // l'alerte de refus d'avant le lot, a disparu). Messages repris à l'identique, dans l'ordre reçu. Lectures écartées : un code
 // inconnu rangé dans « création » (qui désactiverait la création sans raison) ; le rappel rangé dans « émission » (il
 // annoncerait un refus que le serveur ne fait plus) ou en double dans deux groupes ; un message recomposé ; un ordre changé.
-test('alertes de l’aperçu : DEJA_FACTUREE, DATE_PREVUE_FUTURE et CONCORDANCE vont dans « création », RAPPEL_MENTION_DEBITS dans « rappels », les trois autres codes du serveur et un code inconnu dans « émission », messages repris à l’identique et dans l’ordre', () => {
+test('alertes de l’aperçu : DEJA_FACTUREE, DATE_PREVUE_FUTURE et CONCORDANCE vont dans « création », RAPPEL_MENTION_DEBITS et FACTURE_COMPLEMENTAIRE dans « rappels », les trois autres codes du serveur et un code inconnu dans « émission », messages repris à l’identique et dans l’ordre', () => {
   const debut = FACTURATION.indexOf('async function alertesApercu');
   const fin = FACTURATION.indexOf('\n}\n', debut);
   assert.ok(debut > 0 && fin > debut, 'alertesApercu relevée dans facturation.ts');
   const codesServeur = [...FACTURATION.slice(debut, fin).matchAll(/code: '([A-Z_]+)'/g)].map((m) => m[1]);
-  assert.deepEqual(codesServeur, ['DEJA_FACTUREE', 'DATE_PREVUE_FUTURE', 'CONCORDANCE', 'MENTIONS_LEGALES_ABSENTES', 'ESCOMPTE_ABSENT', 'OPTION_DEBITS_NON_RENSEIGNEE', 'RAPPEL_MENTION_DEBITS'], 'codes du serveur (témoin du relevé)');
+  assert.deepEqual(codesServeur, ['DEJA_FACTUREE', 'DATE_PREVUE_FUTURE', 'FACTURE_COMPLEMENTAIRE', 'CONCORDANCE', 'MENTIONS_LEGALES_ABSENTES', 'ESCOMPTE_ABSENT', 'OPTION_DEBITS_NON_RENSEIGNEE', 'RAPPEL_MENTION_DEBITS'], 'codes du serveur (témoin du relevé)');
   assert.deepEqual([...CODES_ALERTE_CREATION].sort(), ['CONCORDANCE', 'DATE_PREVUE_FUTURE', 'DEJA_FACTUREE']);
-  assert.deepEqual([...CODES_RAPPEL], ['RAPPEL_MENTION_DEBITS']);
+  // Lot CR-S3 (B4 du contrôle de son cadrage) : FACTURE_COMPLEMENTAIRE, rappel sans refus, entre dans les rappels.
+  assert.deepEqual([...CODES_RAPPEL], ['RAPPEL_MENTION_DEBITS', 'FACTURE_COMPLEMENTAIRE']);
   const alertes: AlerteApercu[] = [...codesServeur, 'CODE_FUTUR'].map((code, rang) => ({ code, message: `Message ${rang} du serveur : ${code} (01-04-2025, 1 000,00 €).` }));
-  // Ordre mêlé : un code d'émission avant un code de création, le rappel au milieu.
-  const recues = [alertes[4], alertes[0], alertes[6], alertes[7], alertes[2], alertes[3], alertes[1], alertes[5]];
+  // Ordre mêlé : un code d'émission avant un code de création, les rappels au milieu et à la fin.
+  const recues = [alertes[5], alertes[0], alertes[7], alertes[8], alertes[3], alertes[4], alertes[1], alertes[6], alertes[2]];
   const { creation, emission, rappels } = groupesAlertes(recues);
-  assert.deepEqual(creation, [alertes[0], alertes[2], alertes[1]], 'création : trois codes, dans l’ordre reçu');
-  assert.deepEqual(emission, [alertes[4], alertes[7], alertes[3], alertes[5]], 'émission : trois codes et le code inconnu, dans l’ordre reçu, sans le rappel');
-  assert.deepEqual(rappels, [alertes[6]], 'rappels : RAPPEL_MENTION_DEBITS seul');
+  assert.deepEqual(creation, [alertes[0], alertes[3], alertes[1]], 'création : trois codes, dans l’ordre reçu');
+  assert.deepEqual(emission, [alertes[5], alertes[8], alertes[4], alertes[6]], 'émission : trois codes et le code inconnu, dans l’ordre reçu, sans les rappels');
+  assert.deepEqual(rappels, [alertes[7], alertes[2]], 'rappels : RAPPEL_MENTION_DEBITS et FACTURE_COMPLEMENTAIRE, dans l’ordre reçu');
   for (const alerte of [...creation, ...emission, ...rappels]) assert.ok(recues.includes(alerte), `${alerte.code} : objet reçu, non recomposé`);
   assert.equal(creation.length + emission.length + rappels.length, recues.length, 'chaque alerte dans un seul groupe');
   assert.deepEqual(groupesAlertes([]), { creation: [], emission: [], rappels: [] });
@@ -114,6 +126,7 @@ test('alertes de l’aperçu : DEJA_FACTUREE, DATE_PREVUE_FUTURE et CONCORDANCE 
   assert.equal(TITRE_RAPPELS, 'À vérifier avant l’émission :');
   // Le message du rappel vient du serveur, tel quel (texte du lot, choix par défaut à confirmer) ; témoin du relevé.
   assert.equal(constanteDuServeur(FACTURATION, 'RAPPEL_MENTION_DEBITS'), 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».');
+  assert.equal(constanteDuServeur(FACTURATION, 'RAPPEL_FACTURE_COMPLEMENTAIRE'), 'Cette échéance a déjà une facture : celle-ci la complète, pour les seules lignes qui n’y figurent pas.');
 });
 
 // Choix C7 et C2 du contrôle de mode 1 (montant affiché, requis avant la fusion) : les colonnes d'une ligne de l'aperçu sont
@@ -182,6 +195,22 @@ test('période de l’échéancier lue dans la traçabilité : la première éch
   assert.equal(periodeEcheancierDeTrace({ echeancesFacturees: null }), null);
   assert.equal(periodeEcheancierDeTrace(null), null);
   assert.equal(periodeEcheancierDeTrace(undefined), null);
+});
+
+// Lot CR-S3 (C3, B3 du contrôle de son cadrage) : la traçabilité rend `joursFactures`, premier et dernier jours facturés des
+// lignes ; l'écran les lit tels quels, et rien sans eux (avoir, autre origine : null ; compte qui ne gère pas les contrats
+// récurrents : champ absent). Lectures écartées : la période couverte de la facture ou celle de l'échéancier prises pour les jours
+// facturés ; une valeur inventée quand le champ manque.
+test('jours facturés lus dans la traçabilité : `joursFactures` tel quel, jamais la période couverte ni celle de l’échéancier ; null sans lui', () => {
+  const facture = {
+    periodeDebut: '2025-04-01T00:00:00.000Z', periodeFin: '2025-06-30T00:00:00.000Z', joursFactures: { debut: '2025-04-10', fin: '2025-06-30' },
+    echeancesFacturees: [{ periodeDebut: '2025-04-01T00:00:00.000Z', periodeFin: '2025-06-30T00:00:00.000Z' }],
+  };
+  assert.deepEqual(joursFacturesDeTrace(facture), { debut: '2025-04-10', fin: '2025-06-30' });
+  assert.equal(joursFacturesDeTrace({ joursFactures: null }), null, 'avoir, autre origine');
+  assert.equal(joursFacturesDeTrace({ periodeDebut: '2025-04-01', periodeFin: '2025-06-30' } as never), null, 'champ absent');
+  assert.equal(joursFacturesDeTrace(null), null);
+  assert.equal(joursFacturesDeTrace(undefined), null);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -334,6 +363,28 @@ test('rappel « plus courte » : vrai pour une période valide, dans l’échéa
     [{ periodeDebut: '', periodeFin: '31-03-2025' }, false, 'champ vide'],
     [{ periodeDebut: ' 01-02-2025 ', periodeFin: '31-03-2025' }, true, 'espaces de bord'],
   ] as const) assert.equal(periodeSEcarte(saisie, echeancier), attendu, quoi);
+});
+
+// Lot CR-S3 (C3, B3 du contrôle de son cadrage) : pas de rappel « plus courte » quand la période saisie est exactement celle des
+// jours facturés des lignes (lus dans la traçabilité, `joursFactures`), comme l'avertissement du serveur, qui ne le donne plus
+// (facturation.ts, `surLesJoursFactures`) ; le rappel reste pour une période entre les deux, et sans jours facturés connus,
+// comme avant. Dates de l'API sous leurs deux formes. Lectures écartées : un seul côté comparé (début égal au premier jour
+// facturé, fin entre les deux : rappel retiré à tort) ; le rappel retiré pour toute période qui contient les jours facturés ;
+// une comparaison de textes de formats différents ; le paramètre ignoré.
+test('rappel « plus courte » et jours facturés : faux pour la période exacte des jours facturés ; vrai entre les jours facturés et l’échéancier ; sans jours facturés, comme avant', () => {
+  assert.ok(FACTURATION.includes('const surLesJoursFactures = apres.periodeDebut === premierJourFacture && apres.periodeFin === dernierJourFacture;'), 'règle du serveur relevée dans facturation.ts');
+  const echeancier = { debut: '2025-04-01T00:00:00.000Z', fin: '2025-06-30T00:00:00.000Z' };
+  const jours = { debut: '2025-04-10', fin: '2025-06-30' };
+  for (const [saisie, joursFactures, attendu, quoi] of [
+    [{ periodeDebut: '10-04-2025', periodeFin: '30-06-2025' }, jours, false, 'jours facturés exactement'],
+    [{ periodeDebut: '10-04-2025', periodeFin: '30-06-2025' }, { debut: '2025-04-10T00:00:00.000Z', fin: '2025-06-30T00:00:00.000Z' }, false, 'jours facturés en ISO avec heure'],
+    [{ periodeDebut: '05-04-2025', periodeFin: '30-06-2025' }, jours, true, 'début entre l’échéancier et les jours facturés'],
+    [{ periodeDebut: '10-04-2025', periodeFin: '29-06-2025' }, { debut: '2025-04-10', fin: '2025-06-20' }, true, 'début sur le premier jour facturé, fin entre les deux'],
+    [{ periodeDebut: '01-04-2025', periodeFin: '30-06-2025' }, jours, false, 'période de l’échéancier'],
+    [{ periodeDebut: '10-04-2025', periodeFin: '30-06-2025' }, null, true, 'sans jours facturés connus : comme avant'],
+    [{ periodeDebut: '10-04-2025', periodeFin: '30-06-2025' }, undefined, true, 'paramètre absent : comme avant'],
+    [{ periodeDebut: '31-03-2025', periodeFin: '30-06-2025' }, jours, false, 'hors de l’échéancier : pas de rappel (l’envoi la refuse)'],
+  ] as const) assert.equal(periodeSEcarte(saisie, echeancier, joursFactures), attendu, quoi);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

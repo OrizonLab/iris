@@ -74,8 +74,13 @@ export const REFUS = {
   concordanceDebut: (designation, debutFr) => `Les montants déjà facturés de ce contrat ne concordent plus avec son échéancier (ligne « ${designation} », période commençant le ${debutFr}) : `,
   // § 3.2.4, création, point 5 (v3, point 4 : texte de la v3, lecture retenue de NK-04).
   avantDatePrevue: (prevueFr) => `La facture de cette échéance est datée au plus tôt du ${prevueFr} (date de facturation prévue).`,
-  // § 3.2.4, création, points 6 et 10.
-  dejaFacturee: 'Cette échéance a déjà une facture (brouillon ou émise).',
+  // § 3.2.4, création, points 6 et 10. Depuis le lot CR-S3 (K-1b Q3, réponse A de Nelson du 13-12-2026, « Q3: A » ; règle « une
+  // ligne et une période, une seule facture »), le refus ne vient que quand toutes les lignes de la période ont déjà une facture
+  // vivante (texte : choix C6, à confirmer, relevé dans contratsRecurrents/facturation.ts). Avant CR-S3 : « Cette échéance a déjà
+  // une facture (brouillon ou émise). »
+  dejaFacturee: 'Toutes les lignes de cette échéance ont déjà une facture (brouillon ou émise).',
+  // Lot CR-S3 (B2 du contrôle de son cadrage) : date au plus tôt d'une facture complémentaire, à la création et sur le brouillon.
+  avantDateComplement: (jourFr) => `La facture complémentaire de cette échéance est datée au plus tôt du ${jourFr} (premier jour facturé de ses lignes).`,
   // § 3.2.4, création, point 7 (v3, point 6).
   totalChange: (calcule, attendu) => `L’échéance a changé depuis l’aperçu (total HT ${calcule} au lieu de ${attendu}) : relisez l’aperçu.`,
   // POST /api/factures, liste des origines (factures/routes.ts:238), inchangée.
@@ -102,7 +107,12 @@ export const REFUS = {
   mentionTexte: 'Le texte de la mention de régularisation doit contenir de 1 à 300 caractères, sans caractère de contrôle.',
   // § 3.2.4, gardes du registre (v3, inchangées, et borne corrigée de la v4).
   contratFacture: 'Ce contrat a une facture d’échéance : il ne se modifie plus.',
-  ligneAvantFacture: (finFr, lendemainFr) => `Le contrat est facturé jusqu’au ${finFr} : la ligne commence au plus tôt le ${lendemainFr}.`,
+  // Ajout d'une ligne depuis le lot CR-S3 (K-1b Q3 A, borne restrictive C4 ; texte N5 du contrôle de son cadrage) : au plus tôt
+  // le premier jour de la dernière période qui porte une échéance facturée non annulée. Avant CR-S3 (option C, borne du bloc
+  // civil) : « Le contrat est facturé jusqu’au … : la ligne commence au plus tôt le …. »
+  ligneAvantFacture: (borneFr) => `Le contrat est facturé pour la période qui commence le ${borneFr} : une ligne nouvelle commence au plus tôt ce jour-là ; sa part de cette période se facture par une facture complémentaire.`,
+  // Même borne en base (garder_ligne_contrat_recurrent_facturee, migration 20261215210000).
+  ligneAvantFactureBase: (borneFr) => `Ligne de contrat récurrent : le contrat est facturé pour la période qui commence le ${borneFr} ; une ligne nouvelle commence au plus tôt ce jour-là.`,
   clotureAvantFacture: (finFr) => `Cette ligne est facturée jusqu’au ${finFr} : sa date de fin ne peut pas être antérieure.`,
   // Lot CR-S2 (B5 du contrôle de son cadrage, #827) : le texte distingue le brouillon, qui s'abandonne depuis Factures, de la
   // facture émise, qui s'annule par un avoir (texte : choix par défaut C6, à confirmer, relevé dans
@@ -115,6 +125,9 @@ export const REFUS = {
 // Option pour les débits « Oui » (K-1b Q5, réponse C de Nelson du 13-12-2026, « Q5: C » ; B1 du contrôle du cadrage CR-S1) :
 // l'émission n'est plus refusée ; l'aperçu porte ce rappel, sans refus, sous le code RAPPEL_MENTION_DEBITS (texte : choix par
 // défaut, à confirmer, relevé dans contratsRecurrents/facturation.ts).
+// Lot CR-S3 (K-1b Q3 A ; point 7 du cadrage, texte C6, à confirmer) : rappel sans refus de l'aperçu d'une facture
+// complémentaire, code FACTURE_COMPLEMENTAIRE.
+export const RAPPEL_FACTURE_COMPLEMENTAIRE = 'Cette échéance a déjà une facture : celle-ci la complète, pour les seules lignes qui n’y figurent pas.';
 export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 
 // Textes imprimés (§ 3.2.3 et § 3.2.5). Défaut de la mention de régularisation : texte (a') de l'avis de l'expert-comptable sur
