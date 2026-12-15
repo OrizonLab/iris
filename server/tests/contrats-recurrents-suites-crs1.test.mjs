@@ -118,6 +118,26 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await quantiteEnBase(decimale.id), { q: '1.500', p: 'MOIS' }, 'abonnement : 1,5 à prix mensuel admis à l’ajout');
     });
 
+    // RC-6 A sur chaque périodicité et chaque terme d'une maintenance (audit des montants de #918) : la réponse de Nelson
+    // (« Rc-6: A », « n'accepter qu'un entier ») vise toute ligne de maintenance à prix mensuel, sans condition de périodicité
+    // ni de terme. Refus 400 au message exact, sans rien écrire, de 2,5 à prix mensuel, à la création du contrat et à l'ajout
+    // d'une ligne, facturé au mois, au trimestre, au semestre et à l'année, à échoir et à terme échu ; 2 admis sur les mêmes
+    // contrats. Écarte : un refus limité aux périodicités où l'exemple de la question montre un écart (2,5 × 33,33 € : 999,96 €
+    // au mois et 999,92 € au trimestre pour 999,90 €, aucun écart au semestre ni à l'année), ou à celles que la régularisation
+    // de fin d'année couvre (périodicité < 12, echeancier.ts) ; un refus limité au terme à échoir.
+    test('RC-6 A : quantité non entière refusée 400 sur une ligne de maintenance à prix mensuel quelles que soient la périodicité (1, 3, 6, 12 mois) et le terme, à la création et à l’ajout, sans rien écrire ; entière admise', async () => {
+      for (const periodicite of [1, 3, 6, 12]) {
+        for (const terme of ['A_ECHOIR', 'ECHU']) {
+          const quoi = `maintenance facturée tous les ${periodicite} mois, ${terme}`;
+          await b.refuse(() => creationBrute({ ...MAINT(periodicite, { terme }), lignes: [ligne({ quantite: '2,5' })] }), 400, REFUS_QUANTITE_ENTIERE, `création, ${quoi}`);
+          const contrat = await b.creerContrat({ ...MAINT(periodicite, { terme }) });
+          await b.refuse(() => b.ajouterLigne(contrat.id, ligne({ quantite: '2,5' })), 400, REFUS_QUANTITE_ENTIERE, `ajout, ${quoi}`);
+          const admise = await b.ok(b.ajouterLigne(contrat.id, ligne({ quantite: '2' })), 201);
+          assert.deepEqual(await quantiteEnBase(admise.id), { q: '2.000', p: 'MOIS' }, `ajout de 2, ${quoi}`);
+        }
+      }
+    });
+
     // ==================================================================================================================
     // QN-1 A : bornes de la période couverte d'un brouillon d'échéance (PATCH /api/factures/:id/brouillon).
     // ==================================================================================================================

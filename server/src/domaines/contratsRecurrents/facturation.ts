@@ -43,8 +43,8 @@ export const REFUS_ESCOMPTE = 'Les mentions légales en vigueur ne portent pas d
 // Option pour les débits « Oui » (K-1b Q5, réponse C de Nelson du 13-12-2026 : « Q5: C ») : plus de refus ; la facture
 // d'échéance copie le réglage, la mention s'écrit dans les mentions légales versionnées, et l'aperçu le rappelle sans
 // bloquer (texte de l'option C : « l'aperçu rappelle de vérifier les mentions légales quand il vaut « oui » » ; texte du
-// rappel : choix par défaut, à confirmer, soumis à l'avis de l'expert-comptable).
-export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent cette mention.';
+// rappel : recommandation RC-A de l'avis de l'expert-comptable sur #918, qui nomme la mention ; choix par défaut, à confirmer).
+export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 export const REFUS_DEBITS_NON_RENSEIGNE = 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.';
 const REFUS_MENTIONS_ABSENTES = 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.';
 const REFUS_DATES = 'Les dates doivent être valides au format JJ-MM-AAAA.';
@@ -384,8 +384,9 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
 
 // Mentions du brouillon d'une facture d'échéance (K-1b-1, inchangé par FE-2c-1) : période couverte, date de la prestation,
 // date de la facture et échéance de paiement, toutes obligatoires, contrôlées sur l'état obtenu après la modification ;
-// avertissements sans refus : période qui s'écarte de l'échéancier (choix 10), date de la prestation différente du dernier
-// jour couvert (choix 16). Appelée par PATCH /api/factures/:id/brouillon (factures/routesBrouillon.ts), sous le verrou de la
+// refus d'une période hors de l'échéancier ou qui ne contient pas les jours facturés de chaque ligne (QN-1 A, lot CR-S1) ;
+// avertissements sans refus : période plus courte que celle de l'échéancier (choix 10), date de la prestation différente du
+// dernier jour couvert (choix 16). Appelée par PATCH /api/factures/:id/brouillon (factures/routesBrouillon.ts), sous le verrou de la
 // facture, que l'émission prend aussi ; les montants, les lignes, l'échéance et le lien au contrat ne s'y modifient pas.
 export const REFUS_PERIODE_INVERSEE = 'La période couverte commence au plus tard le jour où elle finit.';
 export const refusDateHorsPeriode = (debut: string, fin: string) => `La date de la prestation doit tomber dans la période couverte (du ${jourFr(debut)} au ${jourFr(fin)}).`;

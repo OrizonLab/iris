@@ -59,7 +59,7 @@ const EN_TETE_PDF_REMISE = ' Désignation Qté PU HT net TVA Total HT ';
 // lot (contrats-recurrents-facture-echeance-brouillon.test.mjs).
 const REFUS_DEBITS_NON_RENSEIGNE = 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.';
 // Option pour les débits « Oui » (K-1b Q5 C, lot CR-S1) : rappel de l'aperçu, sans refus (RAPPEL_MENTION_DEBITS de facturation.ts).
-const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent cette mention.';
+const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 const REFUS_DEJA_FACTUREE = 'Cette échéance a déjà une facture (brouillon ou émise).';
 const REFUS_MENTION_REGULARISATION_REPERE = 'Le texte de la mention de régularisation n’admet que le repère {prix annuel}, une fois au plus.';
 // Texte (a') de l'avis de l'expert-comptable sur #821 (K-1b Q2, « Q2: a' » de Nelson du 13-12-2026 ; lot CR-S1).

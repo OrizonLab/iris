@@ -113,7 +113,7 @@ test('alertes de l’aperçu : DEJA_FACTUREE, DATE_PREVUE_FUTURE et CONCORDANCE 
   assert.equal(TITRE_ALERTES_EMISSION, 'Le brouillon peut être créé, mais son émission sera refusée :');
   assert.equal(TITRE_RAPPELS, 'À vérifier avant l’émission :');
   // Le message du rappel vient du serveur, tel quel (texte du lot, choix par défaut à confirmer) ; témoin du relevé.
-  assert.equal(constanteDuServeur(FACTURATION, 'RAPPEL_MENTION_DEBITS'), 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent cette mention.');
+  assert.equal(constanteDuServeur(FACTURATION, 'RAPPEL_MENTION_DEBITS'), 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».');
 });
 
 // Choix C7 et C2 du contrôle de mode 1 (montant affiché, requis avant la fusion) : les colonnes d'une ligne de l'aperçu sont

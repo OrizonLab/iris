@@ -112,7 +112,7 @@ export const REFUS = {
 // Option pour les débits « Oui » (K-1b Q5, réponse C de Nelson du 13-12-2026, « Q5: C » ; B1 du contrôle du cadrage CR-S1) :
 // l'émission n'est plus refusée ; l'aperçu porte ce rappel, sans refus, sous le code RAPPEL_MENTION_DEBITS (texte : choix par
 // défaut, à confirmer, relevé dans contratsRecurrents/facturation.ts).
-export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent cette mention.';
+export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 
 // Textes imprimés (§ 3.2.3 et § 3.2.5). Défaut de la mention de régularisation : texte (a') de l'avis de l'expert-comptable sur
 // #821, retenu par Nelson le 13-12-2026 (K-1b Q2, « Q2: a' » ; lot CR-S1), à la place de (c), « Régularisation de fin d'année
