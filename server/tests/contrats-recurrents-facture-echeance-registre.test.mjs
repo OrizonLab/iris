@@ -284,7 +284,8 @@ if (!process.env.TEST_DATABASE_URL) {
     // ------------------------------------------------------------------------------------------------------------------
 
     // Une échéance facturée ne se modifie ni ne se supprime en SQL direct (montant, drapeau `annulee` posé à la main, suppression,
-    // vidage) ; seul l'avoir total de sa facture la libère (éprouvé dans le fichier principal).
+    // vidage) ; seul l'avoir total de sa facture la libère (éprouvé dans le fichier principal), ou, depuis CR-S2, l'abandon de son
+    // brouillon (contrats-recurrents-abandon-brouillon.test.mjs).
     test('échéance facturée immuable en SQL direct : modification du montant, annulation à la main, suppression et vidage refusés', async () => {
       const contrat = await contratMensuel('TEST Immuable');
       const f = await b.facturer(contrat.id, '2025-02-01');

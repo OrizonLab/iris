@@ -63,7 +63,8 @@ export async function siteDuClient(tx: Prisma.TransactionClient, siteId: string,
 // (estAvoirAnnulation), dont la facture d'origine est toujours annulée (garde différée facture_avoir_annulation_origine de
 // la migration 20261019120000_cycle_statuts_factures) ; un avoir partiel compte toujours (sa facture ne s'annule plus). Une
 // facture annulée sans avoir, d'avant les avoirs, ne porte jamais de lieu (copié depuis 20261213150000). Depuis le lot
-// V-2/R0, une facture émise à 0,00 € ne compte plus non plus (TTC exactement nul) ; elle garde l'ancien lieu. Lecture retenue de « tant qu'aucune facture émise ne l'a copié » (choix par défaut C3, à confirmer) : une pièce de
+// V-2/R0, une facture émise à 0,00 € ne compte plus non plus (TTC exactement nul) ; elle garde l'ancien lieu. Un brouillon
+// abandonné (lot CR-S2), qui ne porte aucune copie, est exclu par prudence (N15 du contrôle du cadrage). Lecture retenue de « tant qu'aucune facture émise ne l'a copié » (choix par défaut C3, à confirmer) : une pièce de
 // l'origine qui porte un lieu copié (lieuExecutionAdresse ; pour ces origines, decisionLieu ne copie que le site de l'objet,
 // enTete.ts), et non toute pièce émise : une facture émise sans lieu (client professionnel à son site de facturation, ou
 // émise avant que le site soit renseigné) ne bloque pas. Contrat de maintenance : ses factures (origine CONTRAT) et les
@@ -82,12 +83,12 @@ export async function siteCopieParPieceEmise(
 ): Promise<boolean> {
   if ('interventionId' in cible) {
     const lignes = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0
+      SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE', 'ABANDONNEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0
         AND "lieuExecutionAdresse" IS NOT NULL AND "origine" = 'INTERVENTION' AND "interventionId" = ${cible.interventionId} LIMIT 1`);
     return lignes.length > 0;
   }
   const lignes = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0
+    SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE', 'ABANDONNEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0
       AND "lieuExecutionAdresse" IS NOT NULL AND (
       ("origine" = 'CONTRAT' AND "contratMaintenanceId" = ${cible.contratMaintenanceId})
       OR ("origine" = 'CONTRAT_RECURRENT' AND ("contratRecurrentId" = ${cible.contratRecurrentId} OR "contratRecurrentId" IN (

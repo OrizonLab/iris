@@ -12,6 +12,7 @@ import { FactureRattachementRefuse, factureInclude, formatMontantFacture, ventil
 import { facturesVisibles, pieceVisible } from '../factures/droits';
 import { uniteLigneEcheance } from '../factures/lignesTva';
 import { optionDebitsEmission as optionDebitsEmissionDe } from '../factures/copiesEmission';
+import { STATUT_ABANDONNEE } from '../factures/abandon';
 import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
 import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, calculerEcheancier } from './echeancier';
 import {
@@ -38,7 +39,9 @@ export const REFUS_CONTRAT_ANNULE = 'Un contrat récurrent annulé ne se facture
 export const REFUS_PERIODE_ABSENTE = 'Échéance introuvable dans l’échéancier de ce contrat.';
 export const REFUS_DEJA_FACTUREE = 'Cette échéance a déjà une facture (brouillon ou émise).';
 export const REFUS_CONTRAT_FACTURE = 'Ce contrat a une facture d’échéance : il ne se modifie plus.';
-export const REFUS_ANNULATION_FACTUREE = 'Ce contrat a une facture d’échéance non annulée : annulez-la d’abord par un avoir.';
+// Lot CR-S2 (B5 du contrôle du cadrage, #827) : un brouillon d'échéance s'abandonne (écran Factures), une facture émise
+// s'annule par un avoir (texte : choix par défaut, à confirmer).
+export const REFUS_ANNULATION_FACTUREE = 'Ce contrat a une facture d’échéance non annulée : abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.';
 export const REFUS_ESCOMPTE = 'Les mentions légales en vigueur ne portent pas de conditions d’escompte : l’administration doit en publier une version qui les indique (écran Mentions & CGV) avant d’émettre une facture d’échéance.';
 // Option pour les débits « Oui » (K-1b Q5, réponse C de Nelson du 13-12-2026 : « Q5: C ») : plus de refus ; la facture
 // d'échéance copie le réglage, la mention s'écrit dans les mentions légales versionnées, et l'aperçu le rappelle sans
@@ -125,8 +128,10 @@ async function lirePeriode(tx: Prisma.TransactionClient, contratId: string, peri
 }
 
 // Factures (type FACTURE) d'une période du contrat, et celles que le lecteur voit (périmètre du poste, factures/droits.ts).
+// Un brouillon abandonné (lot CR-S2) ne compte pour aucune période : ni facture de la période, ni facture annulée (la
+// période redevient « À facturer » ou « À venir »), ni échéance figée.
 async function facturesDuContrat(tx: Prisma.TransactionClient, contratId: string, role: string | undefined, echeanceDebut?: string) {
-  const where: Prisma.FactureWhereInput = { contratRecurrentId: contratId, type: 'FACTURE', ...(echeanceDebut ? { echeanceDebut: enDate(echeanceDebut) } : {}) };
+  const where: Prisma.FactureWhereInput = { contratRecurrentId: contratId, type: 'FACTURE', statut: { not: STATUT_ABANDONNEE }, ...(echeanceDebut ? { echeanceDebut: enDate(echeanceDebut) } : {}) };
   const [factures, visibles] = await Promise.all([
     tx.facture.findMany({
       where, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -183,10 +188,11 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
 
 // --- Gardes du registre (§ 3.2.4), sous le verrou du contrat, pris par l'appelant ---
 
-// Modification du contrat (K-1b Q6 b, option A, sans réponse) : refusée dès qu'une facture d'échéance existe sur le
-// contrat, brouillon compris, même annulée depuis.
+// Modification du contrat (K-1b Q6 b, option A, confirmée par « Q6: ok » le 13-12-2026) : refusée dès qu'une facture
+// d'échéance existe sur le contrat, brouillon compris, même annulée depuis ; un brouillon abandonné ne compte pas (lot
+// CR-S2 ; Q6 e B : « un brouillon ne bloque plus rien durablement »). La base le garde aussi (garder_contrat_recurrent_facture).
 export async function contratAUneFactureEcheance(tx: Prisma.TransactionClient, contratId: string): Promise<boolean> {
-  return (await tx.facture.count({ where: { contratRecurrentId: contratId, type: 'FACTURE' } })) > 0;
+  return (await tx.facture.count({ where: { contratRecurrentId: contratId, type: 'FACTURE', statut: { not: STATUT_ABANDONNEE } } })) > 0;
 }
 
 // Annulation du contrat (K-1b Q6 c) : refusée tant qu'une échéance facturée non annulée existe.
@@ -335,8 +341,8 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
         if (ecart) return refuser(409, messageEcartConcordance(ecart, 'creation'));
         // 5. Pas avant la date de facturation prévue (lecture retenue de NK-04).
         if (dateEmission < periode.dateFacturationPrevue) return refuser(400, refusAvantDatePrevue(periode.dateFacturationPrevue));
-        // 6. Une seule facture non annulée par période (la base le garde aussi).
-        if (await tx.facture.count({ where: { contratRecurrentId: contrat.id, type: 'FACTURE', echeanceDebut: enDate(periode.debut), statut: { not: 'ANNULEE' } } })) {
+        // 6. Une seule facture non annulée ni abandonnée par période (la base le garde aussi).
+        if (await tx.facture.count({ where: { contratRecurrentId: contrat.id, type: 'FACTURE', echeanceDebut: enDate(periode.debut), statut: { notIn: ['ANNULEE', STATUT_ABANDONNEE] } } })) {
           return refuser(409, REFUS_DEJA_FACTUREE);
         }
         const parametres = await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true } });

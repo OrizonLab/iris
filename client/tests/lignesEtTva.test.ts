@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  ABSENT, ABSENTE, AIDE_UN_CAS_PAR_FACTURE, AJOUT_AUCUN_CAS, CAS_LISTE_INDISPONIBLE, PHRASE_BROUILLON, PHRASE_COPIES, SANS_OBJET, SIGNAL_MELANGE_CAS, SIGNAL_SANS_CAS, aZero,
+  ABSENT, ABSENTE, AIDE_UN_CAS_PAR_FACTURE, AJOUT_AUCUN_CAS, CAS_LISTE_INDISPONIBLE, PHRASE_ABANDONNEE, PHRASE_BROUILLON, PHRASE_COPIES, SANS_OBJET, SIGNAL_MELANGE_CAS, SIGNAL_SANS_CAS, aZero,
   changementsLigne, copiesLigne, estBrouillon, ligneAvecTaux, lignesAZeroMelees, lignesAZeroSansCas, motifLisible, phraseCasRepris, signalCasTvaZero,
   uniteEtCasEnvoyes, type LigneTva,
 } from '../src/lib/lignesEtTva.ts';
@@ -348,4 +348,22 @@ test('signal sans cas : liste non lue ou illisible (null), signal seul ; liste l
   assert.ok(AJOUT_AUCUN_CAS.includes('« TVA à 0 % et unités »'), `l’ajout nomme la page des cas : ${AJOUT_AUCUN_CAS}`);
   assert.ok(!AJOUT_AUCUN_CAS.includes('\''), `apostrophe typographique : ${AJOUT_AUCUN_CAS}`);
   assert.ok(!/retir/i.test(AJOUT_AUCUN_CAS), AJOUT_AUCUN_CAS);
+});
+
+// Lot CR-S2 (cadrage CR-S2, N8 du contrôle du cadrage ; réponse de Nelson du 13-12-2026, QN-5 A ; texte : choix par défaut, à
+// confirmer) : le panneau d'une facture abandonnée ne dit ni « modifiables tant que la pièce est un brouillon » (elle ne se
+// modifie plus), ni « données copiées à l'émission » (elle n'a jamais été émise) : il a sa propre phrase. Lectures écartées :
+// l'une des deux phrases existantes reprise pour elle, et une apostrophe droite.
+test('phrase du panneau d’une facture abandonnée : texte exact, distinct des phrases du brouillon et des copies, en apostrophe typographique', () => {
+  assert.equal(PHRASE_ABANDONNEE, 'Brouillon abandonné : jamais émis, il n’a aucune donnée copiée et ne se modifie plus.');
+  assert.notEqual(PHRASE_ABANDONNEE, PHRASE_BROUILLON);
+  assert.notEqual(PHRASE_ABANDONNEE, PHRASE_COPIES);
+  assert.ok(!PHRASE_ABANDONNEE.includes('\''), PHRASE_ABANDONNEE);
+});
+
+// CR-S2 : une facture abandonnée ne se modifie plus (serveur : 409 « Ce brouillon a été abandonné… » sur les mentions et les
+// lignes) ; le panneau ne l'ouvre donc pas en modification. Lecture écartée : un test « n'est pas émise » (statut ≠ EMISE,
+// REGLEE, ANNULEE), qui la rouvrirait.
+test('une facture abandonnée n’est pas un brouillon : son panneau ne s’ouvre pas en modification', () => {
+  assert.equal(estBrouillon({ statut: 'ABANDONNEE' }), false);
 });

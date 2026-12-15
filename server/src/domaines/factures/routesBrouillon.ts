@@ -9,6 +9,7 @@ import { jourFr } from '../contratsRecurrents/facturationCalcul';
 import { type DatesBrouillonEcheance, REFUS_PERIODE_INVERSEE, controlerDatesBrouillonEcheance, refusDateHorsPeriode } from '../contratsRecurrents/facturation';
 import { FactureRattachementRefuse, factureInclude } from './metier';
 import { pieceVisible } from './droits';
+import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
 import {
   type CategorieOperation, LIBELLES_CATEGORIE, lireCategorie, lireReferenceAchat,
 } from './enTete';
@@ -88,6 +89,7 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
           include: { echeancesFacturees: { select: { periodeDebut: true, periodeFin: true, dateFacturationPrevue: true, debut: true, fin: true } } },
         });
         if (!facture) return refuser(404, 'Facture introuvable.');
+        if (facture.statut === STATUT_ABANDONNEE) return refuser(409, REFUS_PIECE_ABANDONNEE);
         if (facture.statut !== 'BROUILLON') return refuser(409, 'Seul un brouillon se modifie.');
         const echeance = facture.origine === 'CONTRAT_RECURRENT';
         if (echeance && (facture.type !== 'FACTURE' || !facture.echeancesFacturees.length)) return refuser(409, 'Ce brouillon d’échéance n’a pas d’échéance facturée : il ne se modifie pas ici.');

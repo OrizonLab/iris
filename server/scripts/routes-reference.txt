@@ -59,13 +59,13 @@ GET /api/factures/export-comptable.csv requireAuth#a7a161b93d66 > requireAdmin#7
 POST /api/mentions-legales/:version/publier requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#98bd1aad44dd
 POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9efcbf0112be
 GET /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#dcdb04c92920
-POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#31e5e18c1275
+POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#2551e3c726ee
 POST /api/factures/:id/regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#7c4c1669baf6
 POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#96134f13e1b5
 POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#6960b7bca879
 GET /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e75e8b253ce9
 POST /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#31eef7968772
-PATCH /api/factures/:id/lignes/:ligneId requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#0b52b94db8e3
+PATCH /api/factures/:id/lignes/:ligneId requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e9b897ecfc4b
 GET /api/cas-tva-zero/actifs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#39586a7abafd
 GET /api/cas-tva-zero requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#2925b7f5d74c
 POST /api/cas-tva-zero requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#f26e38c16510
@@ -76,7 +76,7 @@ PUT /api/correspondances-unites/:id requireAuth#a7a161b93d66 > requireAdmin#7244
 DELETE /api/correspondances-unites/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#5d3fd836c63e
 GET /api/listes-officielles requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c477a31ffdf2
 GET /api/reglements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c8df78a7855a
-POST /api/reglements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#37934b315480
+POST /api/reglements requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d1652d7d18c6
 POST /api/reglements/:id/contrepasser requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#f9592331ed59
 GET /api/contrats-maintenance requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#106802cb4df7
 GET /api/contrats-maintenance/generation-visites requireAuth#a7a161b93d66 > requireGestionContrats#2ab5bdaf047c > <anonymous>#373a35ed462c
@@ -105,8 +105,9 @@ POST /api/contrats-recurrents/:id/detachement requireAuth#a7a161b93d66 > require
 POST /api/contrats-recurrents/:id/lignes requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#1145b1ad5874
 POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#c8ec78239b79
 GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#9af21bb0dcc7
-POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#80c8ad17cd3d
-PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#aae0da7797fd
+POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5af05d9f574a
+PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#66a253cda499
+POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#ca614c90ae38
 POST /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed
 GET /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#3367306260fa
 GET /api/interventions/journee requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#d500f244c2e5

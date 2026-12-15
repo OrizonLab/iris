@@ -262,6 +262,14 @@ ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/brouillon');
 // dans le périmètre du poste (pieceVisible) ; cible : le couple pièce et ligne (famille ligne-facture), dont
 // ligne-facture-at-brouillon est la seule pièce de son poste.
 ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/lignes/:ligneId');
+// CR-S2 (cadrage CR-S2, B4 ; réponse de Nelson du 13-12-2026, « QN-5: abandonn avec trace au journal ») : l'abandon d'un brouillon
+// de facture d'échéance, sous requireGestionContratsRecurrents et requireGestionFactures (même refus que les autres routes de
+// cette liste), dans le périmètre du poste (pieceVisible) : hors de son poste, 404 avant la garde de nature.
+ROUTES_FACTURES_AT3.add('POST /api/factures/:id/abandon');
+// Références qui jouent un corps valide sur les routes des pièces : un 400 de l'administration y est propre à la pièce, et AT,
+// hors de son poste, reçoit le 404 qui le précède. factures.txt depuis AT-4 (taux absent de la facture) ; ecritures-actions.txt
+// depuis CR-S2 (garde de nature de l'abandon, corps « motif » valide), seule route des pièces où l'administration y reçoit un 400.
+const CORPS_VALIDES_PIECE_AT = ['factures.txt', 'ecritures-actions.txt'];
 const PIECES_AT = ['facture-at-brouillon', 'facture-at-emise', 'avoir-facture-at', 'facture-brouillon-deux-taux-at', 'ligne-facture-at-brouillon'];
 // Écritures que journaux.txt joue pour AT sur une pièce de son poste, et pour l'administration sur la sienne : cible d'AT, cible
 // de l'administration. FE-2c-1 (cadrage FE-2c v2, § 2.2) : le PATCH du brouillon, ouvert à toute origine, joué par AT sur
@@ -452,7 +460,7 @@ function regle(fichier, cle, lignes) {
       // factures.txt joue des corps valides : un 400 de l'administration y est propre à la pièce (taux absent de la facture,
       // AT-4), et le 404 le précède (C2 du contrôle de mode 1 d'AT-4).
       if (fichier === 'donnees.txt') return { modele: 'nommé', attendu: undefined };
-      if (ad?.startsWith('400') && fichier !== 'factures.txt') return { modele: 'AD', attendu: ad };
+      if (ad?.startsWith('400') && !CORPS_VALIDES_PIECE_AT.includes(fichier)) return { modele: 'AD', attendu: ad };
       // Références échantillonnées (journaux, montants) : AT n'y joue pas ces cas ; une ligne d'elle, s'il y en a, est ce 404.
       return { modele: 'nommé', verifier: (at) => ((at === undefined && ECHANTILLONS.includes(fichier)) || at === INTROUVABLE || at?.startsWith(`${INTROUVABLE} inchangé`) ? [] : [`404 « Facture introuvable. » attendu (AT « ${at} »)`]) };
     }

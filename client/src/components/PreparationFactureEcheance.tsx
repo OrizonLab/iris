@@ -16,7 +16,8 @@ import {
 // rien et ne recompose aucun texte de montant. Alertes en trois groupes (C8 ; rappels sans refus, CR-S1), messages du
 // serveur tels quels. Dates
 // préremplies au jour de la société rendu par l'aperçu (choix 7 de la v3). Avertissement avant la création (C9) : un
-// brouillon d'échéance ne se supprime pas et fige le contrat (QN-5). Le serveur reste juge de tout refus.
+// brouillon d'échéance fige le contrat tant qu'il n'est pas abandonné (QN-5 A, lot CR-S2 ; B5 du contrôle du cadrage).
+// Le serveur reste juge de tout refus.
 // ---------------------------------------------------------------------------
 type Props = { contratId: string; periode: { debut: string; fin: string }; onFermer: () => void; onModifie: () => void };
 
@@ -159,7 +160,7 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
               value={dates.dateEcheance} onChange={(e) => setDates((d) => ({ ...d, dateEcheance: e.target.value }))} />
           </div>
         </div>
-        <p className="text-sm text-amber-800 m-0">Une fois créé, le brouillon ne se supprime pas, et le contrat ne se modifie plus.</p>
+        <p className="text-sm text-amber-800 m-0">Une fois créé, le brouillon fige le contrat, qui ne se modifie plus ; un brouillon créé par erreur s’abandonne depuis l’écran Factures, avec un motif.</p>
         <button type="submit" className="btn btn-primary" disabled={envoi || chargement || alertes.creation.length > 0}>Créer le brouillon</button>
       </form>}
       {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}

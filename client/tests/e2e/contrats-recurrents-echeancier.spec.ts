@@ -41,7 +41,9 @@ const AIDE_CLOTURE = 'Le contrat passera « Terminé » et ne se modifiera plus.
 // Texte d'introduction depuis K-1b-3 (facture d'une échéance ; texte de N6 du contrôle de cohérence de K-1b-3, § 3.1 d du cadrage,
 // précisé par N2 de l'audit des montants de #829) : les montants d'une échéance qui a une facture non annulée, brouillon compris,
 // sont figés par elle.
-const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris, sont figés par elle.';
+// Lot CR-S2 (cadrage CR-S2 ; réponse de Nelson du 13-12-2026, QN-5 A) : un brouillon abandonné ne fige plus les montants de son
+// échéance. Texte d'avant : « …, brouillon compris, sont figés par elle. »
+const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris (sauf un brouillon abandonné), sont figés par elle.';
 type Ligne = { id: string; designation: string };
 type Contrat = { id: string; libelle: string; lignes: Ligne[] };
 

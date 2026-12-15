@@ -801,7 +801,7 @@ model Facture {
   clientRaisonSociale String
   // Adresse de facturation figée à l'émission : mention obligatoire du document français.
   clientAdresse       String?
-  statut        String         @default("BROUILLON") // BROUILLON | EMISE | REGLEE | ANNULEE
+  statut        String         @default("BROUILLON") // BROUILLON | EMISE | REGLEE | ANNULEE | ABANDONNEE (brouillon de facture d'échéance abandonné, lot CR-S2 : final, sans numéro)
   // FACTURE et AVOIR portent des montants positifs ; leur sens comptable est déterminé par ce type.
   type          String         @default("FACTURE") // FACTURE | AVOIR
   // Un avoir peut être partiel : plusieurs avoirs partagent alors la même facture source.

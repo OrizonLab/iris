@@ -4,7 +4,7 @@ import { apiFetch } from '../api';
 import { libelleCategorie } from '../lib/categoriesTva';
 import { fmtPourcentage, fmtQuantite } from '../lib/formats';
 import {
-  AIDE_UN_CAS_PAR_FACTURE, PHRASE_BROUILLON, PHRASE_COPIES, aZero, changementsLigne, copiesLigne, estBrouillon, signalCasTvaZero,
+  AIDE_UN_CAS_PAR_FACTURE, PHRASE_ABANDONNEE, PHRASE_BROUILLON, PHRASE_COPIES, aZero, changementsLigne, copiesLigne, estBrouillon, signalCasTvaZero,
   type LigneTva,
 } from '../lib/lignesEtTva';
 import { useCasActifs } from './useCasActifs';
@@ -83,7 +83,7 @@ export default function LignesEtTva({ piece, titre, onFermer, onLignes, onRelire
         <h2 className="font-semibold">{titre}</h2>
         <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer</button>
       </div>
-      <p className="text-sm text-gray-600">{brouillon ? PHRASE_BROUILLON : PHRASE_COPIES}</p>
+      <p className="text-sm text-gray-600">{brouillon ? PHRASE_BROUILLON : piece.statut === 'ABANDONNEE' ? PHRASE_ABANDONNEE : PHRASE_COPIES}</p>
       {brouillon && <p className="text-sm text-gray-600">{AIDE_UN_CAS_PAR_FACTURE}</p>}
       {signalCas && <p className="text-sm text-amber-800">{signalCas}</p>}
       {erreur && <p role="alert" className="text-sm text-red-700">{erreur}</p>}

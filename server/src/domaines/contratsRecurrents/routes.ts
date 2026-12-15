@@ -19,6 +19,7 @@ import {
   enregistrerRoutesFacturationEcheances,
 } from './facturation';
 import { enregistrerRouteBrouillonFacture } from '../factures/routesBrouillon';
+import { enregistrerRouteAbandonBrouillon } from '../factures/abandon';
 import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
@@ -344,4 +345,5 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // En-tête du brouillon d'une facture, de toute origine (FE-2c-1, factures/routesBrouillon.ts) : enregistrée ici, à la place
   // qu'elle avait dans les routes de K-1b-1, dont elle garde les contrôles propres à l'échéance.
   enregistrerRouteBrouillonFacture(app);
+  enregistrerRouteAbandonBrouillon(app);
 }

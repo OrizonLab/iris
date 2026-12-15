@@ -4,6 +4,8 @@ import { apiFetch } from '../api';
 import { messageRefus } from '../lib/appelServeur';
 import { telechargerFichier } from '../lib/telechargement';
 import { isAdminRole, useCurrentUser } from '../roles';
+import { gereLesContratsRecurrents, gereLesFactures } from '../lib/droits';
+import { AbandonBrouillonEcheance } from '../components/AbandonBrouillonEcheance';
 import { telechargerPdf } from '../lib/documentPdf';
 import EnvoiDocument, { type DocumentAEnvoyer } from '../components/EnvoiDocument';
 import { nombreFr, totauxApercuAvoir } from '../lib/apercuAvoir';
@@ -17,7 +19,7 @@ import { sourcesFacturables } from '../lib/sourcesFacture';
 import { fmtEuroCentime } from '../lib/formats';
 import { nouvelleCleEnvoi } from '../lib/cleEnvoi';
 import MentionsBrouillonEcheance from '../components/MentionsBrouillonEcheance';
-import { periodeEcheancierDeTrace } from '../lib/factureEcheance';
+import { periodeDuAu, periodeEcheancierDeTrace } from '../lib/factureEcheance';
 import { formatDate, nouvelleLigne, type Client, type Facture, type Ligne, type Origine, type Source, type Trace } from '../lib/ecranFactures';
 import { FacturesAvoirPartiel } from '../components/FacturesAvoirPartiel';
 import { FacturesNouveauBrouillon } from '../components/FacturesNouveauBrouillon';
@@ -29,7 +31,12 @@ export default function Factures() {
   // et émet ses brouillons, et lit les règlements reçus ; depuis AT-4, elle crée des avoirs partiels, annule par
   // l'avoir total et envoie tout avoir de son poste (périmètre : factures/droits.ts). Ni saisie de règlement, ni
   // export comptable (le serveur les refuse : requireAdmin).
-  const administration = isAdminRole(useCurrentUser()?.role);
+  const role = useCurrentUser()?.role;
+  const administration = isAdminRole(role);
+  // Abandon d'un brouillon de facture d'échéance (lot CR-S2) : comptes qui le créent (gestion des contrats récurrents et des
+  // factures, comme la route), le serveur restant juge du périmètre.
+  const peutAbandonner = gereLesContratsRecurrents(role) && gereLesFactures(role);
+  const [factureAbandon, setFactureAbandon] = useState<Facture | null>(null);
   const [factures, setFactures] = useState<Facture[]>([]);
   const [page, setPage] = useState(1);
   // Inconnu (null) jusqu'à la première réponse : la pagination ne donne pas de compte qu'elle n'a pas
@@ -520,7 +527,7 @@ export default function Factures() {
       )}
 
       <FacturesListe factures={factures} factureTraceId={factureTraceId} fermerTrace={fermerTrace} chargerTrace={chargerTrace}
-        emissionImpossible={emissionImpossible} derniereDateEmission={derniereDateEmission} emettre={emettre} factureMentionsId={factureMentionsId}
+        emissionImpossible={emissionImpossible} derniereDateEmission={derniereDateEmission} emettre={emettre} abandonner={peutAbandonner ? setFactureAbandon : null} factureMentionsId={factureMentionsId}
         setFactureMentionsId={setFactureMentionsId} chargement={chargement} ouvrirAvoirPartiel={ouvrirAvoirPartiel} administration={administration}
         annuler={annuler} telechargerDocument={telechargerDocument} factureReglements={factureReglements} setFactureReglements={setFactureReglements}
         libellePiece={libellePiece} ouvrirEnvoi={ouvrirEnvoi} factureIdentite={factureIdentite} setFactureIdentite={setFactureIdentite}
@@ -531,6 +538,10 @@ export default function Factures() {
         <span>{total === null ? `Page ${page}` : `Page ${page} sur ${nombrePages} — ${total} document(s)`}</span>
         <button type="button" className="btn btn-secondary" disabled={page >= nombrePages} onClick={() => changerPage(page + 1)}>Page suivante</button>
       </nav>
+      {factureAbandon && <AbandonBrouillonEcheance key={factureAbandon.id} factureId={factureAbandon.id}
+        periode={factureAbandon.periodeDebut && factureAbandon.periodeFin ? periodeDuAu(factureAbandon.periodeDebut, factureAbandon.periodeFin) : null}
+        onClose={() => setFactureAbandon(null)}
+        onAbandonne={() => { setFactureAbandon(null); setErreur(''); setSucces('Brouillon abandonné : son échéance redevient à facturer.'); void charger(); }} />}
       {factureMentions && <MentionsBrouillonEcheance key={factureMentions.id} facture={factureMentions} onFermer={() => setFactureMentionsId(null)} onEnregistre={() => void charger()} />}
       {factureEnTete && <EnTeteFacture key={factureEnTete.id} piece={factureEnTete} titre={`En-tête de ${libellePiece(factureEnTete)}`}
         onFermer={() => setFactureEnTeteId(null)} onRelire={() => void charger()} />}

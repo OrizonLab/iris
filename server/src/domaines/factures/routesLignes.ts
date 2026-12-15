@@ -7,6 +7,7 @@ import { paramId } from '../../http/requete';
 import { FactureInvalideError, decimalToNumber } from '../../commun/montants';
 import { FactureRattachementRefuse, factureInclude } from './metier';
 import { pieceVisible } from './droits';
+import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
 import { REFUS_CAS_TAUX, REFUS_PLUSIEURS_CAS, detailModificationLigne, exigerCasChoisissables, lireCasLigne, lireUniteLigne, plusieursCas } from './lignesTva';
 
 // Unité et cas de TVA à 0 % d'une ligne d'un brouillon, de toute origine, facture d'échéance comprise (lot FE-2b-1 ; cadrage
@@ -40,6 +41,7 @@ export function enregistrerRoutesLignesFacture(app: Express): void {
         if (!piece) return refuser(404, 'Facture introuvable.');
         const ligne = piece.lignes.find((l) => l.id === ligneId);
         if (!ligne) return refuser(404, 'Ligne introuvable sur cette facture.');
+        if (piece.statut === STATUT_ABANDONNEE) refuser(409, REFUS_PIECE_ABANDONNEE);
         if (piece.statut !== 'BROUILLON') refuser(409, 'Seul un brouillon se modifie.');
         const apres = { unite: unite === undefined ? ligne.unite : unite, casTvaZeroId: casTvaZeroId === undefined ? ligne.casTvaZeroId : casTvaZeroId };
         if (apres.casTvaZeroId !== null && !ligne.tauxTva.isZero()) refuser(400, REFUS_CAS_TAUX);

@@ -104,7 +104,10 @@ export const REFUS = {
   contratFacture: 'Ce contrat a une facture d’échéance : il ne se modifie plus.',
   ligneAvantFacture: (finFr, lendemainFr) => `Le contrat est facturé jusqu’au ${finFr} : la ligne commence au plus tôt le ${lendemainFr}.`,
   clotureAvantFacture: (finFr) => `Cette ligne est facturée jusqu’au ${finFr} : sa date de fin ne peut pas être antérieure.`,
-  annulationContrat: 'Ce contrat a une facture d’échéance non annulée : annulez-la d’abord par un avoir.',
+  // Lot CR-S2 (B5 du contrôle de son cadrage, #827) : le texte distingue le brouillon, qui s'abandonne depuis Factures, de la
+  // facture émise, qui s'annule par un avoir (texte : choix par défaut C6, à confirmer, relevé dans
+  // contratsRecurrents/facturation.ts). Avant CR-S2 : « … : annulez-la d’abord par un avoir. »
+  annulationContrat: 'Ce contrat a une facture d’échéance non annulée : abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.',
   // Annulation existante d'une facture à 0,00 € (factures/routes.ts, ZERO_TOTAL).
   annulationZero: 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.',
 };
