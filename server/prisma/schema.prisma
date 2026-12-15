@@ -841,7 +841,9 @@ model Facture {
   // celui de sa facture d'origine :
   // - `categorieOperation` (BT-23 : B, S ou M ; CHECK) : sur un brouillon, le choix B, S ou M, admis sur tout brouillon
   //   (« Qf-3:A » de Nelson du 13-12-2026, FE-2c-1b) ; à l'émission, ce choix, sinon la catégorie déduite des lignes (toutes
-  //   PRESTATION → S, toutes ARTICLE → B), sinon rien (Q1 A) ; elle ne pèse sur aucun montant ni aucune écriture ;
+  //   PRESTATION → S, toutes ARTICLE → B) ; sans l'un ni l'autre, l'émission est refusée avant le numéro, pour tout client
+  //   (lot RI-2/C, réponse de Nelson du 15-12-2026, « Refus toujours actif » ; seuls une pièce émise avant ce lot et ses
+  //   avoirs peuvent en manquer) ; elle ne pèse sur aucun montant ni aucune écriture ;
   // - `referenceAchat` (BT-13) : saisie facultative sur le brouillon, 1 à 100 caractères (CHECK) ;
   // - lieu d'exécution (BG-15 ; Q11 A, QC2 A), copie posée à l'émission (nulle sur un brouillon,
   //   Facture_copies_emission_check) : site de l'affaire (intervention, contrat de maintenance) en adresse structurée,

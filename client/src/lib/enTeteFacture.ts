@@ -8,7 +8,7 @@
 //   confirmer). Avis de l'expert-comptable sur #876, RF-1a : « FE-2c-2 doit montrer, avant toute émission à l'écran, la
 //   proposition, le choix et un choix devenu contraire aux lignes » (MC-25 et MC-29, choix d'affichage par défaut, à
 //   confirmer). Lignes mêlées (ou aucune ligne) sans choix : « à choisir », et l'émission est refusée, pour tout client (lot
-//   RI-2/C, réponse de Nelson du 15-12-2026, « Refus toujours actif » ; MC-10 levé).
+//   RI-2/C, réponse de Nelson du 15-12-2026, « Refus toujours actif » ; l'émission sans catégorie, admise jusque-là, prend fin).
 // - Dates : mêmes contrôles et mêmes messages que le serveur, avant l'envoi (format et date inexistante, bornes par paire,
 //   période inversée, date hors période) ; brouillon d'échéance : les dates restent dans « Mentions de l’échéance » (MC-26).
 import { planningDayToIso } from './contractPlanningDate';
@@ -44,12 +44,13 @@ export function libelleCategorieOperation(code: string | null | undefined): stri
 export type EtatCategorie = {
   proposition: 'B' | 'S' | null;
   choix: CategorieOperation | null;
-  // Ce que l'émission retiendra : le choix, sinon la proposition, sinon rien (categorieALEmission, enTete.ts).
+  // Ce que l'émission retiendra : le choix, sinon la proposition (categorieALEmission, enTete.ts) ; sans l'un ni l'autre,
+  // l'émission est refusée (lot RI-2/C).
   retenue: CategorieOperation | null;
   // Choix fait et différent d'une proposition (RF-1a : « un choix devenu contraire aux lignes »).
   ecart: boolean;
   // Lignes mêlées (ou aucune ligne) sans choix : l'émission sera refusée, pour tout client (lot RI-2/C, réponse de Nelson du
-  // 15-12-2026, « Refus toujours actif » ; remplace MC-10, qui l'émettait sans catégorie).
+  // 15-12-2026, « Refus toujours actif » ; l'émission sans catégorie, admise jusque-là, prend fin).
   aChoisir: boolean;
 };
 export function etatCategorie(natures: readonly string[], choix: string | null | undefined): EtatCategorie {
