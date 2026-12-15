@@ -22,6 +22,15 @@ import { Prisma } from '@prisma/client';
 // annulée ? », réponse de Nelson du 15-12-2026 (10:11:01 UTC) : « Oui, après annulation ». Une facture annulée et son avoir
 // d'annulation ne bloquent plus la correction ; ils gardent l'ancien lieu, et la nouvelle facture de la même origine copie
 // le site corrigé à son émission. Une facture réglée ou créditée en partie, qui ne s'annule pas, bloque toujours.
+//
+// --- Facture émise à 0,00 € (lot V-2/R0) ---
+// Point V-2/R0 de l'avis de l'expert-comptable sur #914 (option Z1 : « Ne pas compter, dans le blocage, une facture émise à
+// 0,00 € (TTC exactement nul), comme le repère « déjà facturée » depuis #529 ») ; carte du 15-12-2026, rédigée par Claude
+// Code, « Ne plus compter une facture à 0,00 € pour bloquer la correction d'un site ? », réponse de Nelson du 15-12-2026
+// (14:02:24 UTC) : « Oui, l'ignorer (petit lot) » (option : « Une facture émise à 0,00 € garde l'ancien lieu mais ne bloque
+// plus : le site se corrige avec un motif qui la cite. »). Une telle facture ne s'annule pas et ne reçoit aucun avoir
+// (décisions du 10-11-2026) : sans ce lot, elle bloquait la correction sans voie. Même définition que FACTURE_VIVANTE
+// (factures/repere.ts) : TTC exactement nul en décimal ; un avoir n'est jamais à 0,00 € (Iris n'en émet pas).
 
 // Refus d'une saisie du site : message et statut HTTP, levé dans la transaction pour l'annuler.
 export class RefusSiteRenseigne extends Error {
@@ -53,7 +62,8 @@ export async function siteDuClient(tx: Prisma.TransactionClient, siteId: string,
 // le site ? Depuis le lot V-2/R, ne comptent plus la facture annulée (statut ANNULEE) ni l'avoir d'annulation
 // (estAvoirAnnulation), dont la facture d'origine est toujours annulée (garde différée facture_avoir_annulation_origine de
 // la migration 20261019120000_cycle_statuts_factures) ; un avoir partiel compte toujours (sa facture ne s'annule plus). Une
-// facture annulée sans avoir, d'avant les avoirs, ne porte jamais de lieu (copié depuis 20261213150000). Lecture retenue de « tant qu'aucune facture émise ne l'a copié » (choix par défaut C3, à confirmer) : une pièce de
+// facture annulée sans avoir, d'avant les avoirs, ne porte jamais de lieu (copié depuis 20261213150000). Depuis le lot
+// V-2/R0, une facture émise à 0,00 € ne compte plus non plus (TTC exactement nul) ; elle garde l'ancien lieu. Lecture retenue de « tant qu'aucune facture émise ne l'a copié » (choix par défaut C3, à confirmer) : une pièce de
 // l'origine qui porte un lieu copié (lieuExecutionAdresse ; pour ces origines, decisionLieu ne copie que le site de l'objet,
 // enTete.ts), et non toute pièce émise : une facture émise sans lieu (client professionnel à son site de facturation, ou
 // émise avant que le site soit renseigné) ne bloque pas. Contrat de maintenance : ses factures (origine CONTRAT) et les
@@ -72,12 +82,12 @@ export async function siteCopieParPieceEmise(
 ): Promise<boolean> {
   if ('interventionId' in cible) {
     const lignes = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE') AND NOT "estAvoirAnnulation"
+      SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0
         AND "lieuExecutionAdresse" IS NOT NULL AND "origine" = 'INTERVENTION' AND "interventionId" = ${cible.interventionId} LIMIT 1`);
     return lignes.length > 0;
   }
   const lignes = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE') AND NOT "estAvoirAnnulation"
+    SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0
       AND "lieuExecutionAdresse" IS NOT NULL AND (
       ("origine" = 'CONTRAT' AND "contratMaintenanceId" = ${cible.contratMaintenanceId})
       OR ("origine" = 'CONTRAT_RECURRENT' AND ("contratRecurrentId" = ${cible.contratRecurrentId} OR "contratRecurrentId" IN (
@@ -91,9 +101,11 @@ export async function siteCopieParPieceEmise(
 // en plus le cas de la variante C6 : une échéance de tout contrat récurrent auquel il a été rattaché un jour, qui a pu copier
 // le site d'un autre contrat de maintenance, rattaché avant ou après lui (texte de la note N-2 de l'avis de l'expert-comptable
 // sur #914, qui remplace N-A de l'avis sur #908) ; il avertit qu'une échéance émise de nouveau copie le site du contrat alors
-// rattaché (point 1 de la 7.1).
-const SUITE_REFUS_SITE_COPIE = ' : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
-export const REFUS_SITE_COPIE = `Une facture émise et non annulée a déjà copié ce site comme lieu${SUITE_REFUS_SITE_COPIE}`;
-export const REFUS_SITE_COPIE_CONTRAT = 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total. Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
+// rattaché (point 1 de la 7.1). Refus de l'intervention : texte de la note N-1 de l'avis sur #914 (#915), sans sa clause sur
+// la facture à 0,00 €, devenue sans objet par le lot V-2/R0 (une telle facture ne bloque plus) ; « ne peut plus » gardé.
+// Les deux refus portent l'incise de la note N-R0-1 de l'avis de l'expert-comptable sur #919 (« une facture émise à 0,00 € ne
+// compte pas »), pour le cas d'une facture à 0,00 € à côté d'une facture qui bloque.
+export const REFUS_SITE_COPIE = 'Une ou plusieurs factures émises et non annulées ont déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune annulée par son avoir total (une facture émise à 0,00 € ne compte pas ; une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
+export const REFUS_SITE_COPIE_CONTRAT = 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise à 0,00 € ne compte pas). Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
 export const REFUS_MEME_SITE = 'Choisissez un autre site que le site actuel.';
 export const REFUS_MOTIF_CORRECTION = 'Indiquez le motif de la correction du site (3 à 500 caractères, sans caractère de contrôle).';

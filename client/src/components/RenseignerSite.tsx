@@ -7,10 +7,11 @@ import { apiFetch } from '../api';
 // son client (GET /api/clients/:id). Depuis le lot V-2 (réponse de Nelson du 15-12-2026, « Oui, avant toute facture
 // émise »), le même dialogue corrige un site déjà renseigné (« Corriger le site ») : site actuel affiché, autres sites du
 // client, motif obligatoire, refus du serveur dès qu'une facture émise et non annulée a copié le site (une facture annulée
-// par son avoir total ne compte plus depuis le lot V-2/R, réponse de Nelson du 15-12-2026, « Oui, après annulation »).
+// par son avoir total ne compte plus depuis le lot V-2/R, réponse de Nelson du 15-12-2026, « Oui, après annulation » ; une
+// facture émise à 0,00 € non plus depuis le lot V-2/R0, réponse de Nelson du 15-12-2026, « Oui, l'ignorer (petit lot) »).
 // Ouvert depuis la liste des interventions (encadrement du SAV) et celle des contrats de maintenance (gestion des
-// contrats). Un refus du serveur
-// s'affiche dans le dialogue, qui reste ouvert. Textes : choix d'affichage par défaut, à confirmer.
+// contrats). Un refus du serveur s'affiche dans le dialogue, qui reste ouvert. Textes : choix d'affichage par défaut, à
+// confirmer.
 // ---------------------------------------------------------------------------
 type Site = { id: string; nom: string; ville: string };
 
@@ -20,10 +21,10 @@ export type SiteARenseigner =
   | { type: 'intervention'; id: string; reference: string; clientId: string; siteActuel?: SiteActuel }
   | { type: 'contrat'; id: string; titre: string; clientId: string; siteActuel?: SiteActuel };
 
-const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise et non annulée ne l’a copié : une facture annulée par son avoir total ne compte plus. Une facture déjà émise ne change pas.';
+const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise et non annulée ne l’a copié : une facture annulée par son avoir total ne compte plus, ni une facture émise à 0,00 €. Une facture déjà émise ne change pas.';
 export const AIDE_SITE_INTERVENTION = `La facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
 export const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). La facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE}`;
-export const AIDE_MOTIF_CORRECTION = 'La correction est journalisée avec ce motif (3 à 500 caractères) ; citez le numéro de la facture annulée s’il y en a une.';
+export const AIDE_MOTIF_CORRECTION = 'La correction est journalisée avec ce motif (3 à 500 caractères) ; citez le numéro de chaque facture annulée ou émise à 0,00 € qui porte l’ancien site, s’il y en a.';
 
 export const RenseignerSite = ({ cible, onClose, onRenseigne }: { cible: SiteARenseigner; onClose: () => void; onRenseigne: () => void }) => {
   const titreId = useId();
