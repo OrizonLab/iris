@@ -7,6 +7,7 @@ import {
   colonnesLigneApercu, enTetePrixUnitaireApercu, groupesAlertes, periodeCouverteLisible, periodeDuAu, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION, TITRE_RAPPELS,
   type ApercuFactureEcheance,
 } from '../lib/factureEcheance';
+import { avertissementEcheancePaiement, echeancePreremplie, lireReglagesPaiement, type ReglagesPaiement } from '../lib/echeancePaiement';
 
 // ---------------------------------------------------------------------------
 // Préparation de la facture d'une échéance (lot (k), K-1b-3), sous l'échéancier de la fiche d'un contrat récurrent :
@@ -15,10 +16,14 @@ import {
 // la sous-ligne, la mention de régularisation et les libellés des totaux sont ceux du PDF (choix C7) ; l'écran n'additionne
 // rien et ne recompose aucun texte de montant. Alertes en trois groupes (C8 ; rappels sans refus, CR-S1), messages du
 // serveur tels quels. Dates
-// préremplies au jour de la société rendu par l'aperçu (choix 7 de la v3). Avertissement avant la création (C9) : un
+// préremplies au jour de la société rendu par l'aperçu (choix 7 de la v3) ; depuis le lot « paramètres de facturation »
+// (RC-17, QN-4), l'échéance de paiement à ce jour plus le délai de paiement par défaut, qu'elle suit tant qu'elle n'est pas
+// modifiée à la main ; sans réglages lisibles, elle n'est pas préremplie (saisie à la main, jamais de repli sur la date de
+// la facture), et un avertissement non bloquant s'affiche au-delà du seuil réglé. Avertissement avant la création (C9) : un
 // brouillon d'échéance fige le contrat tant qu'il n'est pas abandonné (QN-5 A, lot CR-S2 ; B5 du contrôle du cadrage).
 // Le serveur reste juge de tout refus.
 // ---------------------------------------------------------------------------
+const ECHEC_REGLAGES_PAIEMENT = 'Le délai de paiement par défaut n’a pas pu être lu : saisissez l’échéance de paiement.';
 type Props = { contratId: string; periode: { debut: string; fin: string }; onFermer: () => void; onModifie: () => void };
 
 export default function PreparationFactureEcheance({ contratId, periode, onFermer, onModifie }: Props) {
@@ -28,6 +33,9 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
   const [chargement, setChargement] = useState(true);
   const [relecture, setRelecture] = useState(0);
   const [dates, setDates] = useState({ dateEmission: '', dateEcheance: '' });
+  const [reglages, setReglages] = useState<ReglagesPaiement | null>(null);
+  const [erreurReglages, setErreurReglages] = useState('');
+  const [echeanceModifiee, setEcheanceModifiee] = useState(false);
   // Verrou synchrone : un double clic n'envoie qu'une demande, avant même que l'état n'ait désactivé le bouton.
   const envoiEnCours = useRef(false);
   const [envoi, setEnvoi] = useState(false);
@@ -48,7 +56,7 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
         const lu = data as ApercuFactureEcheance;
         setApercu(lu);
         // Jour de la société (AAAA-MM-JJ), et non du navigateur ; une saisie déjà faite est gardée à la relecture.
-        setDates((actuelles) => ({ dateEmission: actuelles.dateEmission || jourDe(lu.aujourdhui), dateEcheance: actuelles.dateEcheance || jourDe(lu.aujourdhui) }));
+        setDates((actuelles) => ({ ...actuelles, dateEmission: actuelles.dateEmission || jourDe(lu.aujourdhui) }));
       } catch (e) {
         if (actif) { setApercu(null); setErreurLecture(e instanceof Error && e.message ? e.message : 'Aperçu de la facture de l’échéance impossible.'); }
       } finally {
@@ -57,6 +65,32 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
     })();
     return () => { actif = false; };
   }, [chemin, relecture]);
+
+  // Réglages de l'échéance de paiement, lus une fois : un échec laisse l'échéance à saisir, et le dit.
+  useEffect(() => {
+    let actif = true;
+    (async () => {
+      try {
+        const res = await apiFetch('/factures/reglages-paiement');
+        const lus = res.ok ? lireReglagesPaiement(await res.json().catch(() => null)) : null;
+        if (!actif) return;
+        if (lus) setReglages(lus);
+        else setErreurReglages(ECHEC_REGLAGES_PAIEMENT);
+      } catch {
+        if (actif) setErreurReglages(ECHEC_REGLAGES_PAIEMENT);
+      }
+    })();
+    return () => { actif = false; };
+  }, []);
+  useEffect(() => {
+    if (!reglages || echeanceModifiee) return;
+    setDates((d) => (d.dateEmission && !d.dateEcheance ? { ...d, dateEcheance: echeancePreremplie(d.dateEmission, reglages.delaiPaiementJours) } : d));
+  }, [reglages, apercu, echeanceModifiee]);
+  const changerDateFacture = (valeur: string) => setDates((d) => {
+    const suivie = reglages && !echeanceModifiee ? echeancePreremplie(valeur, reglages.delaiPaiementJours) : '';
+    return { dateEmission: valeur, dateEcheance: suivie || d.dateEcheance };
+  });
+  const avertissementEcheance = avertissementEcheancePaiement(dates.dateEmission, dates.dateEcheance, reglages?.seuilEcheancePaiementJours);
 
   // Bouton désactivé dès la demande de relecture, dans le même rendu que la fin de l'envoi (T1 de l'audit des montants).
   const relire = () => { setChargement(true); setRelecture((n) => n + 1); onModifie(); };
@@ -152,12 +186,14 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
           <div className="space-y-1 min-w-0">
             <label htmlFor={`${id}-emission`} className="block text-sm font-medium">Date de la facture</label>
             <input id={`${id}-emission`} required pattern="\d{2}-\d{2}-\d{4}" inputMode="numeric" placeholder="JJ-MM-AAAA" className="form-input w-full"
-              value={dates.dateEmission} onChange={(e) => setDates((d) => ({ ...d, dateEmission: e.target.value }))} />
+              value={dates.dateEmission} onChange={(e) => changerDateFacture(e.target.value)} />
           </div>
           <div className="space-y-1 min-w-0">
             <label htmlFor={`${id}-echeance`} className="block text-sm font-medium">Échéance de paiement</label>
             <input id={`${id}-echeance`} required pattern="\d{2}-\d{2}-\d{4}" inputMode="numeric" placeholder="JJ-MM-AAAA" className="form-input w-full"
-              value={dates.dateEcheance} onChange={(e) => setDates((d) => ({ ...d, dateEcheance: e.target.value }))} />
+              value={dates.dateEcheance} onChange={(e) => { setEcheanceModifiee(true); setDates((d) => ({ ...d, dateEcheance: e.target.value })); }} />
+            {erreurReglages && <p role="alert" className="text-sm text-red-700 m-0">{erreurReglages}</p>}
+            {avertissementEcheance && <p role="status" aria-label="Avertissement sur l’échéance de paiement" className="text-sm text-amber-700 m-0">{avertissementEcheance}</p>}
           </div>
         </div>
         <p className="text-sm text-amber-800 m-0">Une fois créé, le brouillon fige le contrat, qui ne se modifie plus ; un brouillon créé par erreur s’abandonne depuis l’écran Factures, avec un motif.</p>

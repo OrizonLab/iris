@@ -54,6 +54,9 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   seuilMargeFaible: 'Seuil de marge faible (%)',
   joursSansSaisie: 'Jours sans saisie',
   anticipationVisitesJours: 'Anticipation des visites (jours)',
+  // Échéance de paiement des factures (lot « paramètres de facturation » ; RC-17 et QN-4).
+  delaiPaiementJours: 'Délai de paiement par défaut (jours)',
+  seuilEcheancePaiementJours: 'Seuil d’avertissement de l’échéance de paiement (jours)',
   // Bornes de la durée d'engagement d'un contrat récurrent (lot (k), K-1a-1).
   engagementMinMois: 'Engagement minimal (mois)',
   engagementMaxMois: 'Engagement maximal (mois)',

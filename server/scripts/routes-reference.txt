@@ -33,6 +33,7 @@ USE /api/company/logo jsonParser{readOptions.defaultCharset="utf-8",readOptions.
 USE / jsonParser{readOptions.defaultCharset="utf-8",readOptions.inflate=true,readOptions.limit=102400,readOptions.verify=false}#223e9f48a546
 USE / <anonymous>#aad6e7e7a45c
 GET /api/factures/chronologie requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#d089685a5f45
+GET /api/factures/reglages-paiement requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#206e8de8808d
 GET /api/factures/deja-facturee requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#88f220e35727
 GET /api/factures/a-regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#da27e52f58a3
 GET /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#abc0e73623bc
@@ -277,7 +278,7 @@ PUT /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 
 DELETE /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#a0ed659f0e66
 GET /api/parametres/remuneration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#605e262dfbeb
 PUT /api/parametres/remuneration requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#280f75cd23b1
-PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#6e0a54966360
+PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#868a28ec1dc9
 GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#18f1d1bdff55
 PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#d4741a4c3bd5
 GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#4c33929ec0b0

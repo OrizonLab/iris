@@ -15,6 +15,7 @@ import LignesEtTva from '../components/LignesEtTva';
 import EnTeteFacture from '../components/EnTeteFacture';
 import { ligneAvecTaux, uniteEtCasEnvoyes, type LigneTva } from '../lib/lignesEtTva';
 import { corpsFactureTempsPasse, type ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
+import { lireReglagesPaiement, type ReglagesPaiement } from '../lib/echeancePaiement';
 import { sourcesFacturables } from '../lib/sourcesFacture';
 import { fmtEuroCentime } from '../lib/formats';
 import { nouvelleCleEnvoi } from '../lib/cleEnvoi';
@@ -86,6 +87,9 @@ export default function Factures() {
   // Fuseau de la société, lu avec la liste : tant qu'il n'est pas connu, les dates d'émission et
   // d'échéance ne sont pas préremplies (un jour d'Europe/Paris par défaut serait faux ailleurs).
   const [fuseauHoraire, setFuseauHoraire] = useState<string | null>(null);
+  // Délai de paiement par défaut et seuil d'avertissement de l'échéance (lot « paramètres de facturation ») ; null tant qu'ils
+  // ne sont pas lus, ou s'ils sont illisibles : les dates du nouveau brouillon restent alors désactivées.
+  const [reglagesPaiement, setReglagesPaiement] = useState<ReglagesPaiement | null>(null);
   const [factureAvoir, setFactureAvoir] = useState<Facture | null>(null);
   const [lignesAvoir, setLignesAvoir] = useState<Ligne[]>([nouvelleLigne()]);
   // Un avoir émis est figé : un double clic ou une touche Entrée répétée ne doit pas en émettre deux
@@ -157,7 +161,7 @@ export default function Factures() {
       const chemins = {
         factures: `/factures?page=${pageDemandee}&pageSize=${taillePage}`, clients: '/clients', chantiers: '/chantiers',
         interventions: '/interventions', contrats: '/contrats-maintenance',
-        societe: '/company', chronologie: '/factures/chronologie',
+        societe: '/company', chronologie: '/factures/chronologie', reglagesPaiement: '/factures/reglages-paiement',
       };
       const entrees = await Promise.all(Object.entries(chemins).map(async ([cle, path]) => {
         const reponse = await apiFetch(path);
@@ -169,7 +173,7 @@ export default function Factures() {
       const {
         factures: facturesData, clients: clientsData, chantiers: chantiersData,
         interventions: interventionsData, contrats: contratsData, societe: societeData,
-        chronologie: chronologieData,
+        chronologie: chronologieData, reglagesPaiement: reglagesPaiementData,
       } = Object.fromEntries(entrees);
       if (pageDemandee > 1 && facturesData.total <= (pageDemandee - 1) * taillePage) {
         changerPage(Math.max(1, Math.ceil(facturesData.total / taillePage)));
@@ -191,6 +195,7 @@ export default function Factures() {
       setContrats(Array.isArray(contratsData) ? contratsData : []);
       setFuseauHoraire(societeData?.fuseauHoraire || 'Europe/Paris');
       setDerniereDateEmission(chronologieData.derniereDateEmission);
+      setReglagesPaiement(lireReglagesPaiement(reglagesPaiementData));
     } catch (e) {
       if (requete === requeteListe.current) {
         setChargement(false);
@@ -372,7 +377,7 @@ export default function Factures() {
     setSucces('');
     // Champs de date désactivés tant que le fuseau n'est pas lu (chargement en échec, par exemple) :
     // le formulaire les omettrait, et le serveur ne refuserait qu'une « date invalide ».
-    if (!fuseauHoraire) return setErreur('Les paramètres de la société ne sont pas chargés : actualisez la liste avant de créer la facture, ses dates suivent le jour de la société.');
+    if (!fuseauHoraire || !reglagesPaiement) return setErreur('Les paramètres de la société ne sont pas chargés : actualisez la liste avant de créer la facture, ses dates suivent le jour de la société et son délai de paiement.');
     const form = new FormData(event.currentTarget);
     if (interventionTempsPasse) {
       if (!apercuTempsPasse) return setErreur('La facture au temps passé de cette intervention n’est pas disponible : lisez le motif affiché sous l’intervention.');
@@ -519,7 +524,7 @@ export default function Factures() {
         <FacturesNouveauBrouillon creer={creer} requeteClients={requeteClients} setOuvert={setOuvert} rechercheClient={rechercheClient}
           chercherClient={chercherClient} clientSelection={clientSelection} setClientSelection={setClientSelection} viderRattachements={viderRattachements}
           rechercheEnCours={rechercheEnCours} erreurRechercheClient={erreurRechercheClient} resultatsClients={resultatsClients} clients={clients}
-          fuseauHoraire={fuseauHoraire} erreurListe={erreurListe} origine={origine} setOrigine={setOrigine} interventionChoisie={interventionChoisie}
+          fuseauHoraire={fuseauHoraire} reglagesPaiement={reglagesPaiement} erreurListe={erreurListe} origine={origine} setOrigine={setOrigine} interventionChoisie={interventionChoisie}
           setInterventionChoisie={setInterventionChoisie} rattachementChoisi={rattachementChoisi} setRattachementChoisi={setRattachementChoisi}
           sources={sources} origineChoisie={origineChoisie} contrats={contrats} interventionTempsPasse={interventionTempsPasse}
           relectureTempsPasse={relectureTempsPasse} setApercuTempsPasse={setApercuTempsPasse} setLignes={setLignes} lignes={lignes}
