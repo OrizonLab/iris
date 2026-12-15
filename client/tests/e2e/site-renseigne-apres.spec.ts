@@ -23,9 +23,9 @@ const RENSEIGNER = 'Renseigner le site';
 const ENREGISTRER = 'Enregistrer le site';
 // Aides réécrites par le lot V-2 (le site se corrige, avec un motif, tant qu'aucune facture émise ne l'a copié ; adresse de
 // livraison d'une facture de biens, N2 du mode 2 de #906).
-const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise ne l’a copié. Une facture déjà émise ne change pas.';
-const AIDE_SITE_INTERVENTION = `Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux ; ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
-const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux ; ${SUITE_FACTURE}`;
+const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise ne l’a copié. Une facture déjà émise ne change pas.';
+const AIDE_SITE_INTERVENTION = `La facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
+const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). La facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE}`;
 const SANS_SITE_CLIENT = 'Ce client n’a aucun site : ajoutez-le d’abord sur la fiche du client.';
 const CHOISISSEZ = 'Choisissez un site.';
 const SUCCES_INTERVENTION = 'Site de l’intervention renseigné.';

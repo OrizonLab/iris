@@ -18,9 +18,9 @@ export type SiteARenseigner =
   | { type: 'intervention'; id: string; reference: string; clientId: string; siteActuel?: SiteActuel }
   | { type: 'contrat'; id: string; titre: string; clientId: string; siteActuel?: SiteActuel };
 
-const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise ne l’a copié. Une facture déjà émise ne change pas.';
-export const AIDE_SITE_INTERVENTION = `Pour un client particulier, la facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux ; ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
-export const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). Pour un client particulier, la facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux ; ${SUITE_FACTURE}`;
+const SUITE_FACTURE = 'pour une facture de biens (catégorie B ou M), quel que soit le client, comme adresse de livraison s’il diffère de l’adresse de facturation. Le site se corrige ensuite, avec un motif, tant qu’aucune facture émise ne l’a copié. Une facture déjà émise ne change pas.';
+export const AIDE_SITE_INTERVENTION = `La facture émise ensuite depuis cette intervention portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE} Une suite déjà créée garde son site.`;
+export const AIDE_SITE_CONTRAT = `Les visites générées ensuite porteront ce site ; les visites déjà créées gardent leur site, ou son absence (renseignez-le ou corrigez-le depuis la liste des interventions). La facture émise ensuite depuis ce contrat, ou pour l’échéance du contrat récurrent auquel il est rattaché, portera ce site comme lieu des travaux pour un client particulier et, ${SUITE_FACTURE}`;
 export const AIDE_MOTIF_CORRECTION = 'La correction est journalisée avec ce motif (3 à 500 caractères).';
 
 export const RenseignerSite = ({ cible, onClose, onRenseigne }: { cible: SiteARenseigner; onClose: () => void; onRenseigne: () => void }) => {

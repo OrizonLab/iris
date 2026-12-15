@@ -1177,6 +1177,62 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal((await journal('contrat', cm.id)).filter((e) => e.action === CORRIGE).length, 0, 'aucune entrée de correction');
         await corrige('contrat', cm.id, c.garage, c.travaux, { quoi: 'témoin : relancée après le détachement' });
       });
+
+      // Audit des droits de #908, T1 et T2 (mutants D7 et D8 survivants : pièces émises lues avant le verrou). La correction lit
+      // les pièces émises sous le verrou que l'émission prend en partage avant de copier le site (refuserOrigineAnnulee :
+      // l'intervention ; le contrat récurrent pour une échéance). Une transaction tient la fiche du client FOR UPDATE :
+      // l'émission prend son verrou partagé puis attend la fiche du client (exigerIdentiteClient, FOR SHARE) ; la correction,
+      // lancée ensuite, attend son verrou exclusif derrière l'émission (arbre de blocage). Le verrou relâché, l'émission copie
+      // l'ancien site, puis la correction relit les pièces et répond 409, sans écriture. Lecture écartée : des pièces lues avant
+      // le verrou (la correction passerait après une pièce qui a copié l'ancien site).
+      const correctionPendantEmission = async ({ type, cibleId, factureId, verrou }) => {
+        const tenu = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT "id" FROM "Client" WHERE "id" = ${c.part.client.id} FOR UPDATE`, { contexte: 'fiche du client tenue (V-2, émission)' });
+        let emissionFinie = false;
+        let correctionFinie = false;
+        const emission = Promise.resolve(b.emettre(factureId)).finally(() => { emissionFinie = true; });
+        let correction;
+        try {
+          assert.ok(await attendreArbre(b.prisma, tenu.pid, { fini: () => emissionFinie, requete: 'FROM "Client" WHERE "id" = \\$1 FOR SHARE' }), 'l’émission attend la fiche du client');
+          correction = Promise.resolve(renseigner(type, cibleId, corpsCorrection(c.travaux.id, MOTIF))).finally(() => { correctionFinie = true; });
+          assert.ok(await attendreArbre(b.prisma, tenu.pid, { fini: () => correctionFinie, requete: verrou }), 'la correction attend son verrou derrière l’émission');
+        } finally {
+          tenu.liberer();
+          await tenu.fin;
+        }
+        const [resEmission, resCorrection] = await Promise.all([emission, correction]);
+        assert.equal(resEmission.status, 200, JSON.stringify(resEmission.body));
+        assert.deepEqual(await o.lieu(factureId), o.lieuDuSite(c.garage), 'l’émission a copié l’ancien site');
+        assert.deepEqual([resCorrection.status, resCorrection.body.error], [409, MSG.siteCopie], JSON.stringify(resCorrection.body));
+        assert.equal((await ligne(type, cibleId)).siteId, c.garage.id, 'site gardé');
+        assert.equal((await journal(type, cibleId)).filter((e) => e.action === CORRIGE).length, 0, 'aucune entrée de correction');
+      };
+      test('V-2 : concurrence : une correction engagée pendant l’émission d’une facture de l’intervention attend le verrou de l’intervention, puis répond 409 (la facture a copié l’ancien site), sans écriture', async () => {
+        const it = await intervention(c.part.client, { siteId: c.garage.id });
+        const brouillon = await o.brouillon({ client: c.part.client, affaire: { origine: 'INTERVENTION', id: it.id }, lignes: LIGNES() });
+        await b.ok(o.patch(brouillon.id, { datePrestation: DATE_PRESTATION }));
+        await correctionPendantEmission({ type: 'intervention', cibleId: it.id, factureId: brouillon.id, verrou: 'FROM "Intervention" WHERE "id" = \\$1 FOR UPDATE' });
+      });
+      test('V-2 : concurrence : une correction engagée pendant l’émission d’une échéance du contrat récurrent rattaché attend le verrou du contrat récurrent, puis répond 409 (l’échéance a copié l’ancien site), sans écriture', async () => {
+        const r = await recurrent(c.part.client);
+        const cm = await contrat(c.part.client, { siteId: c.garage.id });
+        await rattacher(r, cm);
+        const echeance = await b.facturer(r.id, '2025-03-01');
+        await correctionPendantEmission({ type: 'contrat', cibleId: cm.id, factureId: echeance.id, verrou: 'FROM "ContratRecurrent" WHERE "id" = \\$1 FOR UPDATE' });
+      });
+
+      // Audit des droits de #908, T3 (mutant D13 survivant : seules les pièces « émises » bloqueraient un contrat). Une facture du
+      // contrat réglée, qui a copié le site, bloque la correction comme celle de l'intervention. Lecture écartée : un statut
+      // « émise » seul (l'avoir d'une facture annulée, émis, masquait ce cas).
+      test('V-2 : une facture réglée du contrat qui a copié le site bloque la correction (409), sans écriture', async () => {
+        const cm = await contrat(c.part.client, { siteId: c.garage.id });
+        const facture = await o.brouillon({ client: c.part.client, affaire: { origine: 'CONTRAT', id: cm.id }, lignes: LIGNES() });
+        await emettre(facture.id);
+        assert.deepEqual(await o.lieu(facture.id), o.lieuDuSite(c.garage), 'témoin : la facture du contrat copie le site');
+        const { totalTtc } = await b.facture(facture.id);
+        await b.ok(b.appeler('post', '/reglements', { clientId: c.part.client.id, dateReglement: fr(b.jour), montant: Number(totalTtc), moyen: 'VIREMENT', reference: `TEST-V2-AUD-${b.suffixe()}`, affectations: [{ factureId: facture.id, montant: Number(totalTtc) }] }), 201);
+        assert.equal((await b.facture(facture.id)).statut, 'REGLEE', 'témoin : facture réglée');
+        await refuse('contrat', cm.id, corpsCorrection(c.travaux.id, MOTIF), 'SA', 409, MSG.siteCopie, 'facture réglée du contrat qui a copié le site');
+      });
     });
   });
 }
