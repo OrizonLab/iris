@@ -87,6 +87,13 @@ export const ROUTES_SESSION = {
   // validation-avant-droit et un corps valide rejoué par matrice-droits-ecritures-actions.test.mjs. Ses réponses sont
   // éprouvées par contrats-recurrents-facture-echeance-brouillon.test.mjs.
   'PATCH /api/factures/:id/brouillon': A('facture', VAD),
+  // Abandon d'un brouillon de facture d'échéance (lot CR-S2 ; QN-5 A, réponse de Nelson du 13-12-2026 ; B4 du contrôle de son
+  // cadrage) : gardes requireGestionContratsRecurrents et requireGestionFactures, puis motif lu AVANT la pièce (3 à 500
+  // caractères), puis périmètre du poste (pieceVisible) dans le gestionnaire : un corps vide répond 400 avant le 404 du
+  // périmètre, d'où la marque validation-avant-droit et un corps valide (motif) rejoué par
+  // matrice-droits-ecritures-actions.test.mjs. Écriture qu'un corps vide n'exécute pas : (a). Ses réponses sont éprouvées par
+  // contrats-recurrents-abandon-brouillon.test.mjs.
+  'POST /api/factures/:id/abandon': A('facture', VAD),
   // Unité et cas de TVA à 0 % d'une ligne de brouillon (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 2.3 et § 7) : garde
   // requireGestionFactures, puis périmètre du poste (pieceVisible) et ligne de la pièce dans le gestionnaire, APRÈS la lecture
   // du corps (clés admises, corps non vide, unité) : un corps vide répond 400 avant le 404 du périmètre, d'où la marque

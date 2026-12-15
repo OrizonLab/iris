@@ -75,3 +75,22 @@ test('origine d’une facture d’échéance : « Contrat récurrent », distinc
   assert.notEqual(libelleOrigineFacture('CONTRAT_RECURRENT'), libelleOrigineFacture('CONTRAT'));
   assert.equal(libelleOrigineFacture('CONTRAT'), 'Contrat de maintenance');
 });
+
+// Lot CR-S2 (cadrage CR-S2 ; réponse de Nelson du 13-12-2026, « QN-5: abandonn avec trace au journal » ; libellé : choix par
+// défaut C1, à confirmer) : un brouillon de facture d'échéance abandonné se lit « Abandonnée », au féminin comme les autres
+// statuts d'une facture. Lectures écartées : le code affiché (« ABANDONNEE »), un repli sur « Annulée » (statut voisin, mais
+// d'une facture émise annulée par un avoir) ou sur « Brouillon » (la pièce ne se modifie plus).
+test('statut d’une facture abandonnée : « Abandonnée », distinct de « Annulée » et de « Brouillon »', () => {
+  assert.equal(libelleStatutPiece('FACTURE', 'ABANDONNEE'), 'Abandonnée');
+  assert.notEqual(libelleStatutPiece('FACTURE', 'ABANDONNEE'), libelleStatutPiece('FACTURE', 'ANNULEE'));
+  assert.notEqual(libelleStatutPiece('FACTURE', 'ABANDONNEE'), libelleStatutPiece('FACTURE', 'BROUILLON'));
+  // Les statuts d'avant CR-S2 gardent leur libellé.
+  assert.deepEqual(['BROUILLON', 'EMISE', 'REGLEE', 'ANNULEE'].map((statut) => libelleStatutPiece('FACTURE', statut)), ['Brouillon', 'Émise', 'Réglée', 'Annulée']);
+});
+
+// CR-S2 : seule une facture d'échéance s'abandonne (garde de nature du serveur) ; un avoir n'est jamais abandonné. Un avoir
+// « ABANDONNEE » serait une donnée anormale : affiché tel quel, sans emprunter le libellé d'une facture (même règle que
+// « REGLEE » et « ANNULEE » ci-dessus).
+test('statut « ABANDONNEE » sous un avoir : affiché tel quel, sans emprunter « Abandonnée »', () => {
+  assert.equal(libelleStatutPiece('AVOIR', 'ABANDONNEE'), 'ABANDONNEE');
+});

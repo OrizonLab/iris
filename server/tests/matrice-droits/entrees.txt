@@ -574,6 +574,13 @@ AC | POST /api/devis/:id/signature | devis-converti | défaut | 400
 AC | POST /api/devis/:id/signature | devis-signe | défaut | 400
 AC | POST /api/devis/:id/signature | inexistant | défaut | 400
 AC | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1415,6 +1422,13 @@ AD | POST /api/devis/:id/signature | devis-converti | défaut | 400
 AD | POST /api/devis/:id/signature | devis-signe | défaut | 400
 AD | POST /api/devis/:id/signature | inexistant | défaut | 400
 AD | POST /api/factures | — | défaut | 400
+AD | POST /api/factures/:id/abandon | avoir-emis | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/abandon | facture-at-emise | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/abandon | facture-brouillon | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/abandon | facture-emise | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/abandon | inexistant | défaut | 400 validation-avant-droit
 AD | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
 AD | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
 AD | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
@@ -2256,6 +2270,13 @@ AD-COM | POST /api/devis/:id/signature | devis-converti | défaut | 400
 AD-COM | POST /api/devis/:id/signature | devis-signe | défaut | 400
 AD-COM | POST /api/devis/:id/signature | inexistant | défaut | 400
 AD-COM | POST /api/factures | — | défaut | 400
+AD-COM | POST /api/factures/:id/abandon | avoir-emis | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/abandon | facture-at-emise | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/abandon | facture-brouillon | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/abandon | facture-emise | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/abandon | inexistant | défaut | 400 validation-avant-droit
 AD-COM | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
 AD-COM | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
 AD-COM | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
@@ -2691,6 +2712,7 @@ ANONYME | POST /api/devis/:id/envois | inexistant | défaut | 401 « Authentific
 ANONYME | POST /api/devis/:id/revisions | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/devis/:id/signature | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Authentification requise »
@@ -3322,6 +3344,13 @@ AT | POST /api/devis/:id/signature | devis-converti | défaut | 400
 AT | POST /api/devis/:id/signature | devis-signe | défaut | 400
 AT | POST /api/devis/:id/signature | inexistant | défaut | 400
 AT | POST /api/factures | — | défaut | 400
+AT | POST /api/factures/:id/abandon | avoir-emis | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/abandon | facture-at-emise | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/abandon | facture-brouillon | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/abandon | facture-emise | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/abandon | inexistant | défaut | 400 validation-avant-droit
 AT | POST /api/factures/:id/annuler | avoir-emis | défaut | 404 « Facture introuvable. »
 AT | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
 AT | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
@@ -4163,6 +4192,13 @@ COM | POST /api/devis/:id/signature | devis-converti | défaut | 400
 COM | POST /api/devis/:id/signature | devis-signe | défaut | 400
 COM | POST /api/devis/:id/signature | inexistant | défaut | 400
 COM | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5004,6 +5040,13 @@ CPT | POST /api/devis/:id/signature | devis-converti | défaut | 400
 CPT | POST /api/devis/:id/signature | devis-signe | défaut | 400
 CPT | POST /api/devis/:id/signature | inexistant | défaut | 400
 CPT | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5845,6 +5888,13 @@ CPT-FINANCE | POST /api/devis/:id/signature | devis-converti | défaut | 400
 CPT-FINANCE | POST /api/devis/:id/signature | devis-signe | défaut | 400
 CPT-FINANCE | POST /api/devis/:id/signature | inexistant | défaut | 400
 CPT-FINANCE | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6686,6 +6736,13 @@ CT | POST /api/devis/:id/signature | devis-converti | défaut | 403 « Permissio
 CT | POST /api/devis/:id/signature | devis-signe | défaut | 403 « Permission requise : devis:write »
 CT | POST /api/devis/:id/signature | inexistant | défaut | 403 « Permission requise : devis:write »
 CT | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7527,6 +7584,13 @@ CT-N1 | POST /api/devis/:id/signature | devis-converti | défaut | 403 « Permis
 CT-N1 | POST /api/devis/:id/signature | devis-signe | défaut | 403 « Permission requise : devis:write »
 CT-N1 | POST /api/devis/:id/signature | inexistant | défaut | 403 « Permission requise : devis:write »
 CT-N1 | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8368,6 +8432,13 @@ DC | POST /api/devis/:id/signature | devis-converti | défaut | 400
 DC | POST /api/devis/:id/signature | devis-signe | défaut | 400
 DC | POST /api/devis/:id/signature | inexistant | défaut | 400
 DC | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8803,6 +8874,7 @@ DESACTIVE | POST /api/devis/:id/envois | inexistant | défaut | 401 COMPTE_DESAC
 DESACTIVE | POST /api/devis/:id/revisions | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/devis/:id/signature | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/factures/:id/abandon | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/annuler | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/avoirs | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/emettre | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9434,6 +9506,13 @@ DIR | POST /api/devis/:id/signature | devis-converti | défaut | 400
 DIR | POST /api/devis/:id/signature | devis-signe | défaut | 400
 DIR | POST /api/devis/:id/signature | inexistant | défaut | 400
 DIR | POST /api/factures | — | défaut | 400
+DIR | POST /api/factures/:id/abandon | avoir-emis | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/abandon | facture-at-emise | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/abandon | facture-brouillon | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/abandon | facture-emise | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/abandon | inexistant | défaut | 400 validation-avant-droit
 DIR | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
 DIR | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
 DIR | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
@@ -9869,6 +9948,7 @@ JETON-INVALIDE | POST /api/devis/:id/envois | inexistant | défaut | 401 « Sess
 JETON-INVALIDE | POST /api/devis/:id/revisions | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/devis/:id/signature | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10504,6 +10584,13 @@ RESP | POST /api/devis/:id/signature | devis-converti | défaut | 403 « Permiss
 RESP | POST /api/devis/:id/signature | devis-signe | défaut | 403 « Permission requise : devis:write »
 RESP | POST /api/devis/:id/signature | inexistant | défaut | 403 « Permission requise : devis:write »
 RESP | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11345,6 +11432,13 @@ RESP-SANS-BRANCHE | POST /api/devis/:id/signature | devis-converti | défaut | 4
 RESP-SANS-BRANCHE | POST /api/devis/:id/signature | devis-signe | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | POST /api/devis/:id/signature | inexistant | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -12186,6 +12280,13 @@ SA | POST /api/devis/:id/signature | devis-converti | défaut | 400
 SA | POST /api/devis/:id/signature | devis-signe | défaut | 400
 SA | POST /api/devis/:id/signature | inexistant | défaut | 400
 SA | POST /api/factures | — | défaut | 400
+SA | POST /api/factures/:id/abandon | avoir-emis | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/abandon | facture-at-emise | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/abandon | facture-brouillon | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/abandon | facture-emise | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/abandon | inexistant | défaut | 400 validation-avant-droit
 SA | POST /api/factures/:id/annuler | avoir-emis | défaut | 409 « Un avoir ne s’annule pas. »
 SA | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 409 « Un avoir ne s’annule pas. »
 SA | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
@@ -12621,6 +12722,7 @@ SUPPRIME | POST /api/devis/:id/envois | inexistant | défaut | 401 « Compte int
 SUPPRIME | POST /api/devis/:id/revisions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/devis/:id/signature | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12846,6 +12948,7 @@ SYSTEME | POST /api/devis/:id/envois | inexistant | défaut | 401 « Compte intr
 SYSTEME | POST /api/devis/:id/revisions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/devis/:id/signature | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13477,6 +13580,13 @@ TECH | POST /api/devis/:id/signature | devis-converti | défaut | 403 « Permiss
 TECH | POST /api/devis/:id/signature | devis-signe | défaut | 403 « Permission requise : devis:write »
 TECH | POST /api/devis/:id/signature | inexistant | défaut | 403 « Permission requise : devis:write »
 TECH | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14318,6 +14428,13 @@ TECH-SANS-FICHE | POST /api/devis/:id/signature | devis-converti | défaut | 403
 TECH-SANS-FICHE | POST /api/devis/:id/signature | devis-signe | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | POST /api/devis/:id/signature | inexistant | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | POST /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/annuler | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/annuler | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/annuler | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »

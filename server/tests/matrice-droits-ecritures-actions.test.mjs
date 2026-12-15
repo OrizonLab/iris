@@ -9,7 +9,8 @@
 //    par les 16 comptes sur CHAQUE CIBLE RÉELLE de leur famille, et non plus sur un identifiant inexistant (cadrage
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
-//  - les 21 routes (a) marquées validation-avant-droit (18 avec une famille de cibles ; POST /api/achats, /api/heures
+//  - les 22 routes (a) marquées validation-avant-droit (19 avec une famille de cibles, dont l'abandon d'un brouillon de facture
+//    d'échéance depuis le lot CR-S2 ; POST /api/achats, /api/heures
 //    et /api/devis sans famille ; 16 et 13 avant le lot #587, qui y range l'activation d'un compte, son accès
 //    financier et sa marque « aussi commercial »), rejouées AVEC UN CORPS VALIDE par les 16 comptes sur chaque cible
 //    réelle de leur famille, ou avec la cible portée par le corps (chantierId, clientId), dans et hors du périmètre. Le
@@ -171,6 +172,10 @@ const CORPS = {
   // Les lignes du jeu de données sont à 20 % : le choix d'un cas de TVA à 0 % y serait refusé pour son taux, et non pour un
   // droit ; il est éprouvé par lignes-unite-cas-tva-zero.test.mjs.
   'PATCH /api/factures/:id/lignes/:ligneId': () => [{ nom: 'unite', corps: () => ({ unite: 'TEST unité de la matrice' }) }],
+  // Abandon d'un brouillon de facture d'échéance (lot CR-S2) : un motif valide. Aucune pièce du jeu de données n'est un brouillon
+  // d'échéance : la ligne enregistre le refus de nature (400), de périmètre (404) ou de garde (403), sans écriture ; l'abandon
+  // admis est éprouvé par contrats-recurrents-abandon-brouillon.test.mjs.
+  'POST /api/factures/:id/abandon': () => [{ nom: 'motif', corps: () => ({ motif: 'TEST abandon par la matrice des écritures' }) }],
   // Conversion d'un devis : chacune des trois cibles, sans champ d'ouverture du chantier (titulaire, commercial,
   // types, date), ni coût d'achat prévu.
   'POST /api/devis/:id/convertir': (_cible, d) => [
@@ -396,9 +401,11 @@ if (!TEST_DATABASE_URL) {
     // Lot FE-2b-1 : la suppression d'un code d'unité (DELETE /api/correspondances-unites/:id) rejoint les (b), 18 ; l'unité et le
     // cas de TVA à 0 % d'une ligne de brouillon (PATCH /api/factures/:id/lignes/:ligneId) lisent le corps avant le périmètre du
     // poste : 21 routes marquées, dont 18 avec une famille.
-    testPrepare('périmètre : les 18 routes (b) et les 21 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+    // Lot CR-S2 : l'abandon d'un brouillon de facture d'échéance (POST /api/factures/:id/abandon) lit le motif avant le périmètre
+    // du poste : 22 routes marquées, dont 19 avec une famille.
+    testPrepare('périmètre : les 18 routes (b) et les 22 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
       assert.equal(ROUTES_B.length, 18, `routes (b) : ${ROUTES_B.join(', ')}`);
-      assert.equal(ROUTES_MARQUEES.length, 21, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
+      assert.equal(ROUTES_MARQUEES.length, 22, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');
       assert.deepEqual(ROUTES_B.filter((route) => !ROUTES_SESSION[route].famille), [ROUTE_MENTIONS], 'seule route (b) sans famille : la publication des mentions légales');

@@ -159,6 +159,12 @@ AC | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devis
 AC | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 AC | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 AC | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+AC | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -420,6 +426,12 @@ AD | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devis
 AD | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 AD | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 AD | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+AD | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 AD | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -681,6 +693,12 @@ AD-COM | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (D
 AD-COM | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 AD-COM | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 AD-COM | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+AD-COM | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 AD-COM | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD-COM | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD-COM | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -942,6 +960,12 @@ AT | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devis
 AT | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 AT | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 AT | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+AT | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AT | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/emettre | avoir-emis | défaut | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -1203,6 +1227,12 @@ COM | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devi
 COM | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 COM | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 COM | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+COM | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -1464,6 +1494,12 @@ CPT | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devi
 CPT | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 CPT | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 CPT | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+CPT | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -1725,6 +1761,12 @@ CPT-FINANCE | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écr
 CPT-FINANCE | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 CPT-FINANCE | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 CPT-FINANCE | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+CPT-FINANCE | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -1986,6 +2028,12 @@ CT | POST /api/devis/:id/duplication | devis-signe | défaut | 403 « Permission
 CT | POST /api/devis/:id/revisions | devis-brouillon | défaut | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/revisions | devis-converti | défaut | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/revisions | devis-signe | défaut | 403 « Permission requise : devis:write » inchangé
+CT | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2247,6 +2295,12 @@ CT-N1 | POST /api/devis/:id/duplication | devis-signe | défaut | 403 « Permiss
 CT-N1 | POST /api/devis/:id/revisions | devis-brouillon | défaut | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/revisions | devis-converti | défaut | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/revisions | devis-signe | défaut | 403 « Permission requise : devis:write » inchangé
+CT-N1 | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2508,6 +2562,12 @@ DC | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devis
 DC | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 DC | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 DC | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+DC | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2769,6 +2829,12 @@ DIR | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devi
 DIR | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 DIR | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 DIR | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+DIR | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 DIR | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 DIR | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 DIR | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -3030,6 +3096,12 @@ RESP | POST /api/devis/:id/duplication | devis-signe | défaut | 403 « Permissi
 RESP | POST /api/devis/:id/revisions | devis-brouillon | défaut | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/revisions | devis-converti | défaut | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/revisions | devis-signe | défaut | 403 « Permission requise : devis:write » inchangé
+RESP | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -3291,6 +3363,12 @@ RESP-SANS-BRANCHE | POST /api/devis/:id/duplication | devis-signe | défaut | 40
 RESP-SANS-BRANCHE | POST /api/devis/:id/revisions | devis-brouillon | défaut | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/revisions | devis-converti | défaut | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/revisions | devis-signe | défaut | 403 « Permission requise : devis:write » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -3552,6 +3630,12 @@ SA | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devis
 SA | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 SA | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 SA | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
+SA | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 SA | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 SA | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 SA | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -3813,6 +3897,12 @@ TECH | POST /api/devis/:id/duplication | devis-signe | défaut | 403 « Permissi
 TECH | POST /api/devis/:id/revisions | devis-brouillon | défaut | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/revisions | devis-converti | défaut | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/revisions | devis-signe | défaut | 403 « Permission requise : devis:write » inchangé
+TECH | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -4074,6 +4164,12 @@ TECH-SANS-FICHE | POST /api/devis/:id/duplication | devis-signe | défaut | 403 
 TECH-SANS-FICHE | POST /api/devis/:id/revisions | devis-brouillon | défaut | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/revisions | devis-converti | défaut | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/revisions | devis-signe | défaut | 403 « Permission requise : devis:write » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé

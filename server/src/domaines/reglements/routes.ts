@@ -94,7 +94,7 @@ export function enregistrerRoutesReglements(app: Express): void {
         for (const affectation of affectations) {
           const facture = parId.get(affectation.factureId)!;
           if (facture.clientId !== client.id) throw new ReglementRefuse(409, `La facture ${facture.numero || 'brouillon'} appartient à un autre client : un règlement ne s’affecte qu’aux factures de son client.`);
-          if (facture.type !== 'FACTURE' || facture.statut !== 'EMISE') throw new ReglementRefuse(409, `Seule une facture émise non soldée reçoit un règlement : la facture ${facture.numero || 'brouillon'} ne le peut pas.`);
+          if (facture.type !== 'FACTURE' || facture.statut !== 'EMISE') throw new ReglementRefuse(409, `Seule une facture émise non soldée reçoit un règlement : la facture ${facture.numero || (facture.statut === 'ABANDONNEE' ? 'abandonnée' : 'brouillon')} ne le peut pas.`);
           if (dateReglement < dateSeuleEnJourCivil(facture.dateEmission)) throw new ReglementRefuse(409, `Le règlement ne peut pas précéder l’émission de la facture ${facture.numero} (${formatDateFacture(facture.dateEmission)}).`);
         }
         // Une part peut dépasser le reste dû (décision de Nelson du 17-10-2026) : la facture est

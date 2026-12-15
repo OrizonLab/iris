@@ -42,7 +42,9 @@ const TITRE_ECHEANCIER = 'Échéancier de facturation (prévisionnel)';
 // Texte d'introduction de l'échéancier (texte de N6 du contrôle de cohérence de K-1b-3, retenu par Claude Code à la place du
 // texte C2 du cadrage, § 3.1 d : « brouillon compris » ; « facture non annulée » depuis N2 de l'audit des montants de #829 : la
 // facture annulée d'une échéance « Annulée, à refacturer » ne fige plus ses montants, recalculés).
-const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris, sont figés par elle.';
+// Lot CR-S2 (cadrage CR-S2 ; réponse de Nelson du 13-12-2026, QN-5 A) : un brouillon abandonné ne fige plus les montants de son
+// échéance. Texte d'avant : « …, brouillon compris, sont figés par elle. »
+const MONTANTS_HT = 'Montants hors taxes. Ceux d’une échéance sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une échéance qui a une facture non annulée, brouillon compris (sauf un brouillon abandonné), sont figés par elle.';
 const EN_TETES_ECHEANCIER = ['Période', 'Date de facturation prévue', 'Détail par ligne (HT)', 'Montant de l’échéance (HT)', 'Facture'];
 const EN_TETES_APERCU = ['Désignation', 'Qté', 'PU HT', 'TVA', 'Total HT'];
 // Lot « PDF des factures et des avoirs » (cadrage v1 du 14-12-2026, § 2.4 ; QN-2, réponse « option 1 » de Nelson du 13-12-2026 ;
@@ -77,7 +79,9 @@ const TITRE_RAPPELS = 'À vérifier avant l’émission :';
 // Colonne « Qté » d'une ligne d'échéance (FE-2b Q4 A, lot CR-S1 : unité « période », imprimée après la quantité).
 const QTE = '1 période';
 const SUCCES_BROUILLON = 'Brouillon créé : il ne porte aucun numéro tant qu’il n’est pas émis. Ses mentions se modifient et il s’émet depuis Factures.';
-const AVERTISSEMENT_CREATION = 'Une fois créé, le brouillon ne se supprime pas, et le contrat ne se modifie plus.';
+// Avertissement C9 depuis CR-S2 (B5 du contrôle du cadrage ; QN-5 A : un brouillon créé par erreur s'abandonne, avec un motif).
+// Texte d'avant : « Une fois créé, le brouillon ne se supprime pas, et le contrat ne se modifie plus. »
+const AVERTISSEMENT_CREATION = 'Une fois créé, le brouillon fige le contrat, qui ne se modifie plus ; un brouillon créé par erreur s’abandonne depuis l’écran Factures, avec un motif.';
 // Rappel permanent de l'écart admis par QN-1 A (lot CR-S1 ; B4 du contrôle du cadrage) : une période plus courte, dans l'échéancier.
 const RAPPEL_PERIODE_PLUS_COURTE = 'La période couverte est plus courte que celle de l’échéancier : elle s’imprimera telle quelle sur la facture.';
 // Texte de l'avoir partiel (C11), précisé par RC-13 de l'expert-comptable : l'échéance ne se refacture pas, et seuls d'autres

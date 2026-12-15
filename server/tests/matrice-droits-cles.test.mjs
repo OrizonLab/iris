@@ -431,8 +431,9 @@ if (!TEST_DATABASE_URL) {
       // seulement, aucune route /api/v1), plus les 10 routes du lot FE-2b-1 (unité et cas de TVA à 0 % d'une ligne de brouillon ;
       // cas de TVA à 0 %, liste des cas actifs, codes d'unité et listes officielles ; session seulement, aucune route /api/v1), plus
       // les 2 routes du lot QL-2 (site d'une intervention et d'un contrat de maintenance renseigné après coup ; session seulement,
-      // aucune route /api/v1).
-      assert.equal(routesSession.length, 225, 'routes de session de la table de D1a-1');
+      // aucune route /api/v1), plus l'abandon d'un brouillon de facture d'échéance (lot CR-S2 : session seulement, aucune route
+      // /api/v1).
+      assert.equal(routesSession.length, 226, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

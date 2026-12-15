@@ -1178,6 +1178,7 @@ CLE-TOUS-SCOPES | POST /api/devis/:id/envois | inexistant | défaut | 401 « Ses
 CLE-TOUS-SCOPES | POST /api/devis/:id/revisions | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/devis/:id/signature | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Session expirée ou invalide »
