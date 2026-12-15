@@ -3,7 +3,8 @@ import { porteDesCopies, sectionsIdentiteEmission, titreIdentiteEmission, AUCUN_
 
 // Identité à l'émission d'une pièce (lot FE-2a-2), sous la liste des factures, comme « Origine de la facture » et
 // « Règlements » : copies du client et de son site de facturation, bloc paiement et option pour les débits, figés à
-// l'émission et rendus par GET /api/factures (droits de la facture). Lecture seule ; rien ne s'imprime (Q12 A). Composant à
+// l'émission et rendus par GET /api/factures (droits de la facture). Lecture seule ; rien ne s'imprime (Q12 A), sauf le SIREN et le numéro de TVA du client depuis le lot
+// « PDF des factures et des avoirs » (exception décidée par Nelson le 15-12-2026, « Oui aux deux »). Composant à
 // part de Factures.tsx (règle permanente 2) ; logique d'affichage : lib/identiteEmission.ts.
 
 // Bouton de la ligne d'une pièce : rien pour un brouillon ni pour une pièce qui ne porte pas les copies du client.

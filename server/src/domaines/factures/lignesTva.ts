@@ -14,8 +14,8 @@ import { FactureRattachementRefuse, lignesAvoirPartiel } from './metier';
 //   de la correspondance du jour, et les quatre champs du cas, ses valeurs du jour. Aucune copie sur un brouillon (M-10).
 // Options du cadrage (§ 12.1), chacune isolée dans une petite fonction ci-dessous : FE-2b Q1 A (au plus un cas par facture) ;
 // Q2 A, réponse de Nelson du 13-12-2026 (« Q2:A ») : le mélange, à 0 %, de lignes avec et sans cas est refusé (correctif FE-2b
-// Q2 A) ; Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance vide à la création), appliquées jusqu'à leurs lots
-// (Q3 A et Q4 A répondues le 13-12-2026). Le refus d'un second cas agit sans réglage, comme la règle d'une catégorie par taux
+// Q2 A) ; Q3 A (unité imprimée après la quantité, lot « PDF des factures et des avoirs », quantiteImprimee plus bas) ; Q4 B
+// (unité d'une ligne d'échéance vide à la création), appliquée jusqu'au lot de Q4 A (répondue le 13-12-2026). Le refus d'un second cas agit sans réglage, comme la règle d'une catégorie par taux
 // dont il découle (M-13 : refus de deux catégories au même taux sur une même facture, « Oui » de Nelson du 13-12-2026).
 // FE-2d-1 : une ligne à 0 % sans cas est refusée à l'émission, sans réglage (réponse de Nelson du 13-12-2026, « Refus toujours
 // actif »).
