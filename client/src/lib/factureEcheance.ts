@@ -51,11 +51,14 @@ export type ApercuFactureEcheance = {
 };
 
 // Colonnes d'une ligne de l'aperçu, celles de la ligne de facture que le PDF imprimera (server/src/domaines/factures/pdf.ts ;
-// facturation.ts, preparerFacture) : « Qté » 1, « PU HT » et « Total HT » égaux au montant HT de l'échéance de la ligne,
-// « TVA » son taux. Aucun calcul : le montant est celui du serveur. Choix par défaut C7, à confirmer (correspondance de C2
-// du contrôle de cohérence ; RC-6 pourrait la changer).
+// facturation.ts, preparerFacture) : « Qté » « 1 période » (unité fixe de la ligne d'une facture d'échéance, FE-2b Q4 A,
+// lot CR-S1 ; même texte que UNITE_LIGNE_ECHEANCE du serveur, factures/lignesTva.ts, imprimé après la quantité comme
+// quantiteImprimee), « PU HT » et « Total HT » égaux au montant HT de l'échéance de la ligne, « TVA » son taux. Aucun
+// calcul : le montant est celui du serveur. Choix par défaut C7, à confirmer (correspondance de C2 du contrôle de
+// cohérence).
+export const QUANTITE_LIGNE_ECHEANCE = '1 période';
 export function colonnesLigneApercu(ligne: Pick<LigneApercuEcheance, 'montantHt' | 'tauxTva'>) {
-  return { quantite: '1', prixUnitaireHt: fmtMontantDocument(ligne.montantHt), tva: tvaLisible(ligne.tauxTva), totalHt: fmtMontantDocument(ligne.montantHt) };
+  return { quantite: QUANTITE_LIGNE_ECHEANCE, prixUnitaireHt: fmtMontantDocument(ligne.montantHt), tva: tvaLisible(ligne.tauxTva), totalHt: fmtMontantDocument(ligne.montantHt) };
 }
 // En-tête de la colonne du prix unitaire, comme celui du PDF (server/src/domaines/factures/pdf.ts, enTetePrixUnitaire ; QN-2,
 // réponse « option 1 » de Nelson du 13-12-2026) : « PU HT net » quand une ligne de l'aperçu est remisée, sinon « PU HT ».
@@ -64,15 +67,20 @@ export function enTetePrixUnitaireApercu(lignes: Pick<LigneApercuEcheance, 'remi
   return lignes.some((ligne) => Number(ligne.remiseHt) > 0) ? 'PU HT net' : 'PU HT';
 }
 
-// Alertes de l'aperçu en deux groupes (choix C8) : ce que la création refusera, et ce que seule l'émission refusera. Un
-// code inconnu va dans le second groupe : il ne masque rien et n'empêche rien. Messages du serveur repris tels quels.
+// Alertes de l'aperçu en trois groupes (choix C8, puis CR-S1) : ce que la création refusera, ce que seule l'émission
+// refusera, et les rappels qui ne refusent rien (option pour les débits « Oui », K-1b Q5 C : « l'aperçu rappelle de
+// vérifier les mentions légales quand il vaut « oui » »). Un code inconnu va dans le deuxième groupe : il ne masque rien et
+// n'empêche rien. Messages du serveur repris tels quels.
 export const CODES_ALERTE_CREATION: readonly string[] = ['DEJA_FACTUREE', 'DATE_PREVUE_FUTURE', 'CONCORDANCE'];
+export const CODES_RAPPEL: readonly string[] = ['RAPPEL_MENTION_DEBITS'];
 export const TITRE_ALERTES_CREATION = 'La création sera refusée :';
 export const TITRE_ALERTES_EMISSION = 'Le brouillon peut être créé, mais son émission sera refusée :';
-export function groupesAlertes(alertes: readonly AlerteApercu[]): { creation: AlerteApercu[]; emission: AlerteApercu[] } {
+export const TITRE_RAPPELS = 'À vérifier avant l’émission :';
+export function groupesAlertes(alertes: readonly AlerteApercu[]): { creation: AlerteApercu[]; emission: AlerteApercu[]; rappels: AlerteApercu[] } {
   return {
     creation: alertes.filter((a) => CODES_ALERTE_CREATION.includes(a.code)),
-    emission: alertes.filter((a) => !CODES_ALERTE_CREATION.includes(a.code)),
+    emission: alertes.filter((a) => !CODES_ALERTE_CREATION.includes(a.code) && !CODES_RAPPEL.includes(a.code)),
+    rappels: alertes.filter((a) => CODES_RAPPEL.includes(a.code)),
   };
 }
 
@@ -111,11 +119,19 @@ export function mentionsDeLaFacture(facture: Partial<Record<ChampMention, string
 export const REFUS_DATES_MENTIONS = 'Les dates doivent être valides au format JJ-MM-AAAA.';
 export const REFUS_PERIODE_INVERSEE = 'La période couverte commence au plus tard le jour où elle finit.';
 export const refusPrestationHorsPeriode = (debut: string, fin: string) => `La date de la prestation doit tomber dans la période couverte (du ${debut} au ${fin}).`;
+// QN-1 A (réponse de Nelson du 13-12-2026, lot CR-S1) : même texte que refusPeriodeHorsEcheancier du serveur
+// (contratsRecurrents/facturation.ts). La borne des jours facturés de chaque ligne reste contrôlée par le serveur seul.
+export const refusPeriodeHorsEcheancier = (debut: string, fin: string) => `La période couverte doit rester dans celle de l’échéancier (du ${debut} au ${fin}).`;
+const jourIso = (valeur: string) => valeur.slice(0, 10);
 // Rend le premier refus, ou null. Format et dates inexistantes : planningDayToIso (N11), sans nouvelle fonction de lecture.
-export function controleMentions(saisie: SaisieMentions): string | null {
+// Avec la période de l'échéancier (lue dans la traçabilité), la période saisie doit y rester (QN-1 A).
+export function controleMentions(saisie: SaisieMentions, echeancier?: { debut: string; fin: string } | null): string | null {
   const iso = Object.fromEntries(CHAMPS_MENTIONS.map((champ) => [champ, planningDayToIso(saisie[champ].trim())])) as Record<ChampMention, string | null>;
   if (CHAMPS_MENTIONS.some((champ) => !iso[champ])) return REFUS_DATES_MENTIONS;
   if (iso.periodeDebut! > iso.periodeFin!) return REFUS_PERIODE_INVERSEE;
+  if (echeancier && (iso.periodeDebut! < jourIso(echeancier.debut) || iso.periodeFin! > jourIso(echeancier.fin))) {
+    return refusPeriodeHorsEcheancier(jourDe(echeancier.debut), jourDe(echeancier.fin));
+  }
   if (iso.datePrestation! < iso.periodeDebut! || iso.datePrestation! > iso.periodeFin!) {
     return refusPrestationHorsPeriode(saisie.periodeDebut.trim(), saisie.periodeFin.trim());
   }
@@ -126,9 +142,13 @@ export function controleMentions(saisie: SaisieMentions): string | null {
 export function champsModifies(initiales: SaisieMentions, saisie: SaisieMentions): Partial<SaisieMentions> {
   return Object.fromEntries(CHAMPS_MENTIONS.filter((champ) => saisie[champ].trim() !== initiales[champ]).map((champ) => [champ, saisie[champ].trim()]));
 }
-// Rappel permanent (choix C10, réponse d'écran à RC-1) : la période saisie s'écarte de celle de l'échéancier.
+// Rappel permanent (choix C10, réponse d'écran à RC-1) : la période saisie, valide et dans l'échéancier, en est plus
+// courte, seul écart que QN-1 A admet ; une période hors de l'échéancier ou illisible n'a pas de rappel (l'envoi la refuse).
+export const RAPPEL_PERIODE_PLUS_COURTE = 'La période couverte est plus courte que celle de l’échéancier : elle s’imprimera telle quelle sur la facture.';
 export function periodeSEcarte(saisie: Pick<SaisieMentions, 'periodeDebut' | 'periodeFin'>, echeancier: { debut: string; fin: string }): boolean {
-  return saisie.periodeDebut.trim() !== jourDe(echeancier.debut) || saisie.periodeFin.trim() !== jourDe(echeancier.fin);
+  const debut = planningDayToIso(saisie.periodeDebut.trim()), fin = planningDayToIso(saisie.periodeFin.trim());
+  if (!debut || !fin || debut > fin || debut < jourIso(echeancier.debut) || fin > jourIso(echeancier.fin)) return false;
+  return debut !== jourIso(echeancier.debut) || fin !== jourIso(echeancier.fin);
 }
 
 // --- Réglage du texte de régularisation ---

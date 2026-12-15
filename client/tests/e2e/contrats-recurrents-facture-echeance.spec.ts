@@ -12,12 +12,17 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // K-1b-1 (#821) ; les écrans affichent ses montants et ses messages tels quels (choix C7 et C8, règle « le client ne recompose
 // aucun texte de montant »). Décisions appliquées : choix 2 (facture hors périmètre : statut seul, sans numéro ni lien), 5
 // (« Montant de l’échéance (HT) »), 6 (origine « Contrat récurrent »), 7 (dates préremplies au jour de la société), 9 (statuts
-// des échéances) de la v3 ; K-1b Q1 A et Q5 (option pour les débits : « Non » seul admis), Q7 A (avertissement sans blocage),
+// des échéances) de la v3 ; K-1b Q1 A (option pour les débits non renseignée : émission refusée) et Q5 C (réponse de Nelson du
+// 13-12-2026, lot CR-S1 : « Oui » s'émet, l'aperçu le rappelle sans refus), Q7 A (avertissement sans blocage),
 // Q8 A (escompte exigé dans les mentions légales en vigueur) ; QK-R1 et K-1b Q4 A (date de la prestation : dernier jour couvert) ;
 // règle des montants de Nelson du 05-12-2026 (remise pour paiement d'avance d'un abonnement à échoir ; régularisation de fin
 // d'année d'un contrat de maintenance). Choix d'écran par défaut, à confirmer : C1 à C16 du cadrage (colonne « Facture » en
 // dernière position, « Préparer la facture », alertes en deux groupes, avertissement avant la création, rappel de la période
-// de l'échéancier, textes des avoirs, réglage du texte de régularisation).
+// de l'échéancier, textes des avoirs, réglage du texte de régularisation). Lot CR-S1 (contrats récurrents, suites ; réponses de
+// Nelson du 13-12-2026) : rappels de l'aperçu en troisième groupe (B1 du contrôle du cadrage), unité « période » de la ligne
+// (FE-2b Q4 A, « Qté » « 1 période » dans l'aperçu et sur le PDF), texte (a') de la mention de régularisation (K-1b Q2), bornes
+// de la période couverte (QN-1 A : refus du serveur, refus avant l'envoi hors de l'échéancier, rappel « plus courte » pour
+// l'écart admis).
 //
 // Parcours critiques (montants, factures figées, droits), dans Chromium. Données créées par l'API, libellés suffixés (base
 // conservée), dates passées de 2025 ; la date de la facture est le jour de la société (chronologie de la numérotation).
@@ -53,19 +58,28 @@ const EN_TETE_PDF_REMISE = ' Désignation Qté PU HT net TVA Total HT ';
 // sans escompte ne se crée par l'API ; il reste prouvé par l'API, sur une version écrite en base comme une version d'avant le
 // lot (contrats-recurrents-facture-echeance-brouillon.test.mjs).
 const REFUS_DEBITS_NON_RENSEIGNE = 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.';
-const REFUS_DEBITS_OUI = 'La société a opté pour le paiement de la TVA d’après les débits : l’émission des factures d’échéance attend le choix du texte de cette mention.';
+// Option pour les débits « Oui » (K-1b Q5 C, lot CR-S1) : rappel de l'aperçu, sans refus (RAPPEL_MENTION_DEBITS de facturation.ts).
+const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 const REFUS_DEJA_FACTUREE = 'Cette échéance a déjà une facture (brouillon ou émise).';
 const REFUS_MENTION_REGULARISATION_REPERE = 'Le texte de la mention de régularisation n’admet que le repère {prix annuel}, une fois au plus.';
-const MENTION_REGULARISATION_PAR_DEFAUT = 'Régularisation de fin d’année (prix annuel : {prix annuel} HT)';
+// Texte (a') de l'avis de l'expert-comptable sur #821 (K-1b Q2, « Q2: a' » de Nelson du 13-12-2026 ; lot CR-S1).
+const MENTION_REGULARISATION_PAR_DEFAUT = 'Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l’année.';
 const REFUS_DATES = 'Les dates doivent être valides au format JJ-MM-AAAA.';
 const REFUS_PERIODE_INVERSEE = 'La période couverte commence au plus tard le jour où elle finit.';
+// QN-1 A (réponse de Nelson du 13-12-2026, lot CR-S1) : refusPeriodeHorsEcheancier et refusPeriodeSansLignes de facturation.ts.
+const refusPeriodeHorsEcheancier = (debut: string, fin: string) => `La période couverte doit rester dans celle de l’échéancier (du ${debut} au ${fin}).`;
+const refusPeriodeSansLignes = (debut: string, fin: string) => `La période couverte doit contenir les jours facturés de chaque ligne (du ${debut} au ${fin}).`;
 const messageConcordance = (designation: string, debut: string) => `Les montants déjà facturés de ce contrat ne concordent plus avec son échéancier (ligne « ${designation} », période commençant le ${debut}) : aucune facture ne peut être créée ni émise. Signalez-le à l’administration.`;
 // Textes des écrans (cadrage § 3.2 à § 3.6 ; compte rendu du code, § 3).
 const TITRE_ALERTES_CREATION = 'La création sera refusée :';
 const TITRE_ALERTES_EMISSION = 'Le brouillon peut être créé, mais son émission sera refusée :';
+const TITRE_RAPPELS = 'À vérifier avant l’émission :';
+// Colonne « Qté » d'une ligne d'échéance (FE-2b Q4 A, lot CR-S1 : unité « période », imprimée après la quantité).
+const QTE = '1 période';
 const SUCCES_BROUILLON = 'Brouillon créé : il ne porte aucun numéro tant qu’il n’est pas émis. Ses mentions se modifient et il s’émet depuis Factures.';
 const AVERTISSEMENT_CREATION = 'Une fois créé, le brouillon ne se supprime pas, et le contrat ne se modifie plus.';
-const ECART_PERIODE = 'La période couverte s’écarte de celle de l’échéancier : elle s’imprimera telle quelle sur la facture.';
+// Rappel permanent de l'écart admis par QN-1 A (lot CR-S1 ; B4 du contrôle du cadrage) : une période plus courte, dans l'échéancier.
+const RAPPEL_PERIODE_PLUS_COURTE = 'La période couverte est plus courte que celle de l’échéancier : elle s’imprimera telle quelle sur la facture.';
 // Texte de l'avoir partiel (C11), précisé par RC-13 de l'expert-comptable : l'échéance ne se refacture pas, et seuls d'autres
 // avoirs partiels restent possibles.
 const TEXTE_AVOIR_PARTIEL = 'Un avoir partiel ne libère pas l’échéance : elle reste facturée et ne pourra pas être refacturée ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.';
@@ -202,6 +216,7 @@ const lignesApercu = (panneau: Locator) => panneau.getByRole('table', { name: 'L
 const totauxApercu = (panneau: Locator) => panneau.locator('[aria-label="Totaux de la facture de l’échéance"] p').allTextContents();
 const alertesEmission = (panneau: Locator) => panneau.getByRole('status', { name: 'Refus de l’émission' });
 const alertesCreation = (panneau: Locator) => panneau.getByRole('alert', { name: 'Refus de la création' });
+const rappelsApercu = (panneau: Locator) => panneau.getByRole('status', { name: 'Rappels avant l’émission' });
 
 // --- Écran Factures ---
 async function ligneDe(page: Page, raisonSociale: string, texte: string | RegExp, sauf?: string): Promise<Locator> {
@@ -304,8 +319,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
   // Scénario 1 (§ 8.3), avec le scénario 5 (alerte de l'émission dans l'aperçu : option pour les débits non renseignée ; le
   // refus sans escompte n'est plus jouable par l'API depuis FE-2c-1, voir le commentaire des refus, plus haut), T2 du contrôle
   // en mode 1 (ligne « Brouillon » figée de l'échéancier) et C2 (colonnes de l'aperçu égales à celles du PDF). Critères 1 à 9 du § 7. Montants de l'aperçu, de la liste et du PDF, lectures écartées :
-  //  - « PU HT » 291,00 € et « Qté » 1 : la ligne de facture porte le montant HT de l'échéance (choix C7). Écarte le prix
-  //    mensuel de la ligne du contrat (100,00 €, `prixUnitaireHt` de l'aperçu) et une quantité de 3 mois : l'aperçu ne
+  //  - « PU HT » 291,00 € et « Qté » « 1 période » (unité de FE-2b Q4 A, lot CR-S1) : la ligne de facture porte le montant HT
+  //    de l'échéance (choix C7). Écarte le prix mensuel de la ligne du contrat (100,00 €, `prixUnitaireHt` de l'aperçu) et une quantité de 3 mois : l'aperçu ne
   //    montrerait plus ce que le PDF imprime ;
   //  - « Total HT » 291,00 € (et non la base de 300,00 € sans la remise), TVA 58,20 € (et non 60,00 € sur la base), TTC
   //    349,20 € (et non 360,00 €) ;
@@ -350,7 +365,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       expect(lignes).toEqual([{
         designation: `${contrat.designation} du 01-01-2025 au 31-03-2025`,
         dessous: ['Prix de base 300,00 € HT · Remise pour paiement d’avance 9,00 € HT · Prix net 291,00 € HT'],
-        colonnes: ['1', '291,00 €', '20 %', '291,00 €'],
+        colonnes: [QTE, '291,00 €', '20 %', '291,00 €'],
       }]);
       expect(await totauxApercu(panneau)).toEqual(['Total HT : 291,00 €', 'TVA 20 % sur 291,00 € : 58,20 €', 'TVA totale : 58,20 €', 'Total TTC : 349,20 €']);
       await expect(panneau.getByText('Période couverte : du 01-01-2025 au 31-03-2025', { exact: true })).toBeVisible();
@@ -403,8 +418,12 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await signalFeSousOrigine(ligneBrouillon);
       await expect(ligneBrouillon.locator('td').nth(4)).toHaveText(/^349,20\s€$/);
 
-      // 1.5 : mentions du brouillon. Rappel de la période de l'échéancier, C10 (période écartée puis rétablie), puis la date de
-      // la prestation au 15-03-2025, seul champ envoyé, avec l'avertissement du serveur.
+      // 1.5 : mentions du brouillon. Rappel de la période de l'échéancier, C10, puis QN-1 A (lot CR-S1) : la fin au 30-03-2025
+      // est plus courte que l'échéancier (rappel « plus courte » de l'écran, qui ne connaît pas les jours facturés), mais la ligne
+      // court jusqu'au 31-03-2025 : avec la date de la prestation au 15-03-2025 (dans la période saisie, pour que l'écran envoie),
+      // le serveur refuse, message affiché, brouillon inchangé ; la fin rétablie, plus de rappel, et la date de la prestation au
+      // 15-03-2025, seul champ envoyé, avec l'avertissement du serveur. L'écart admis (période réduite aux jours facturés) est joué
+      // par le scénario QN-1, plus bas.
       const patchs: string[] = [];
       page.on('request', (r) => { if (r.method() === 'PATCH' && /^\/api\/factures\/[^/]+\/brouillon$/.test(new URL(r.url()).pathname)) patchs.push(r.postData() ?? ''); });
       await ligneBrouillon.getByRole('button', { name: 'Mentions de l’échéance', exact: true }).click();
@@ -414,18 +433,22 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const valeurs = [['Début de la période couverte', '01-01-2025'], ['Fin de la période couverte', '31-03-2025'], ['Date de la prestation', '31-03-2025'], ['Date de la facture', dateDuJour()], ['Échéance de paiement', dateDuJour()]];
       for (const [libelle, valeur] of valeurs) await expect(champMention(mentions, libelle), libelle).toHaveValue(valeur);
       await expect(mentions.getByRole('button', { name: 'Enregistrer les mentions' })).toBeDisabled();
-      await expect(mentions.getByText(ECART_PERIODE)).toHaveCount(0);
+      await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE)).toHaveCount(0);
       await champMention(mentions, 'Fin de la période couverte').fill('30-03-2025');
-      await expect(mentions.getByText(ECART_PERIODE, { exact: true })).toBeVisible();
-      await champMention(mentions, 'Fin de la période couverte').fill('31-03-2025');
-      await expect(mentions.getByText(ECART_PERIODE)).toHaveCount(0);
-      await expect(mentions.getByRole('button', { name: 'Enregistrer les mentions' })).toBeDisabled();
+      await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE, { exact: true })).toBeVisible();
       await champMention(mentions, 'Date de la prestation').fill('15-03-2025');
+      const refusBorne = page.waitForResponse((r) => /^\/api\/factures\/[^/]+\/brouillon$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
+      await mentions.getByRole('button', { name: 'Enregistrer les mentions' }).click();
+      expect((await refusBorne).status()).toBe(400);
+      await expect(mentions.getByRole('alert')).toHaveText(refusPeriodeSansLignes('01-01-2025', '31-03-2025'));
+      expect((await facturesDuContrat(a, contrat.id)).map((f) => [f.periodeFin?.slice(0, 10), f.datePrestation?.slice(0, 10)])).toEqual([['2025-03-31', '2025-03-31']]);
+      await champMention(mentions, 'Fin de la période couverte').fill('31-03-2025');
+      await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE)).toHaveCount(0);
       const modification = page.waitForResponse((r) => /^\/api\/factures\/[^/]+\/brouillon$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
       await mentions.getByRole('button', { name: 'Enregistrer les mentions' }).click();
       const reponseModification = await modification;
       expect(reponseModification.status(), await reponseModification.text()).toBe(200);
-      expect(patchs.map((corps) => JSON.parse(corps))).toEqual([{ datePrestation: '15-03-2025' }]);
+      expect(patchs.map((corps) => JSON.parse(corps))).toEqual([{ periodeFin: '30-03-2025', datePrestation: '15-03-2025' }, { datePrestation: '15-03-2025' }]);
       await expect(mentions.getByRole('status').locator('p')).toHaveText(['Mentions enregistrées.', 'La date de la prestation (15-03-2025) diffère du dernier jour couvert par les lignes (31-03-2025).']);
       await expect(champMention(mentions, 'Date de la prestation')).toHaveValue('15-03-2025');
 
@@ -528,7 +551,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await expect(celluleMontant(rangT1).locator('span')).toHaveText('figé par la facture');
       const rangT2 = rangEcheance(page1, 'du 01-04-2025 au 30-06-2025');
       const panneau = await preparer(page1, rangT2);
-      expect((await lignesApercu(panneau))[0].colonnes).toEqual(['1', '291,00 €', '20 %', '291,00 €']);
+      expect((await lignesApercu(panneau))[0].colonnes).toEqual([QTE, '291,00 €', '20 %', '291,00 €']);
       const creation = page1.waitForResponse((r) => /\/echeances\/[^/]+\/facture$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
       await panneau.getByRole('button', { name: 'Créer le brouillon', exact: true }).click();
       const reponse = await creation;
@@ -615,12 +638,15 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
     }
   });
 
-  // Scénario 5 (§ 8.3) ; choix C8 (alertes en deux groupes, messages du serveur repris mot pour mot) ; K-1b Q1 A et Q5. Option
-  // pour les débits à « Oui » : le refus va sous « … son émission sera refusée : », la création reste possible (l'escompte
-  // absent ne se joue plus par l'API depuis FE-2c-1, Q10 A : la version publiée porte ses cinq textes). Une alerte DEJA_FACTUREE (réponse simulée, l'échéancier ne proposant pas le bouton sur une échéance facturée) va
-  // sous « La création sera refusée : » et désactive le bouton ; un code inconnu reste affiché, avec l'émission, sans rien
-  // bloquer.
-  test('l’aperçu range les refus du serveur : débits à « Oui » pour l’émission, échéance déjà facturée pour la création, qui désactive le bouton', async ({ connexion, request, session, creerClient }) => {
+  // Scénario 5 (§ 8.3) ; choix C8 (alertes en groupes, messages du serveur repris mot pour mot) ; K-1b Q1 A et Q5, réponse C de
+  // Nelson du 13-12-2026 (lot CR-S1 ; B1 du contrôle du cadrage : « l'aperçu rappelle de vérifier les mentions légales quand il
+  // vaut « oui » »). Option pour les débits à « Oui » : le rappel va sous « À vérifier avant l’émission : », aucun refus
+  // d'émission n'est annoncé, le brouillon se crée et s'émet, copie `OUI` (test inversé par le lot : il attendait le refus de
+  // « Oui » sous « … son émission sera refusée : ») ; l'escompte absent ne se joue plus par l'API depuis FE-2c-1, Q10 A. Une
+  // alerte DEJA_FACTUREE (réponse simulée, l'échéancier ne proposant pas le bouton sur une échéance facturée) va sous « La
+  // création sera refusée : » et désactive le bouton ; un code inconnu reste affiché, avec l'émission, sans rien bloquer ; le
+  // rappel reste à part.
+  test('l’aperçu range les alertes du serveur : débits à « Oui » en rappel, sans refus, puis émission réussie ; échéance déjà facturée pour la création, qui désactive le bouton', async ({ connexion, request, session, creerClient }) => {
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
     const etat = await lireEtat(a);
@@ -634,11 +660,21 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await ouvrirFiche(page, contrat.id);
       const panneau = await preparer(page, rangEcheance(page, 'du 01-01-2025 au 31-03-2025'));
       await expect(alertesCreation(panneau)).toHaveCount(0);
-      await expect(alertesEmission(panneau).locator('p')).toHaveText(TITRE_ALERTES_EMISSION);
-      await expect(alertesEmission(panneau).locator('li')).toHaveText([REFUS_DEBITS_OUI]);
+      await expect(alertesEmission(panneau)).toHaveCount(0);
+      await expect(rappelsApercu(panneau).locator('p')).toHaveText(TITRE_RAPPELS);
+      await expect(rappelsApercu(panneau).locator('li')).toHaveText([RAPPEL_MENTION_DEBITS]);
       await expect(panneau.getByRole('button', { name: 'Créer le brouillon', exact: true })).toBeEnabled();
-      await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
-      await expect(panneau).toHaveCount(0);
+      const creation = page.waitForResponse((r) => /\/echeances\/[^/]+\/facture$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
+      await panneau.getByRole('button', { name: 'Créer le brouillon', exact: true }).click();
+      expect((await creation).status()).toBe(201);
+      await ouvrirFactures(page);
+      const emission = await emettreDepuisLaListe(page, await ligneDe(page, client.raisonSociale, 'Brouillon'));
+      expect(emission.status(), await emission.text()).toBe(200);
+      const emise = await emission.json() as Facture & { optionDebitsEmission: string };
+      expect([emise.statut, Boolean(emise.numero), emise.optionDebitsEmission]).toEqual(['EMISE', true, 'OUI']);
+      await expect(page.getByText(`Facture ${emise.numero} émise et figée.`, { exact: true })).toBeVisible();
+      await expect(refusEnTete(page, 'débits')).toHaveCount(0);
+      await ouvrirFiche(page, contrat.id);
 
       const injectees: Alerte[] = [{ code: 'DEJA_FACTUREE', message: REFUS_DEJA_FACTUREE }, { code: 'CODE_FUTUR', message: 'Alerte future du serveur, affichée telle quelle.' }];
       await page.route(/\/api\/contrats-recurrents\/[^/]+\/echeances\/2025-04-01[^/]*\/apercu-facture$/, async (route) => {
@@ -649,18 +685,21 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const panneauT2 = await preparer(page, rangEcheance(page, 'du 01-04-2025 au 30-06-2025'));
       await expect(alertesCreation(panneauT2).locator('p')).toHaveText(TITRE_ALERTES_CREATION);
       await expect(alertesCreation(panneauT2).locator('li')).toHaveText([REFUS_DEJA_FACTUREE]);
-      await expect(alertesEmission(panneauT2).locator('li')).toHaveText(['Alerte future du serveur, affichée telle quelle.', REFUS_DEBITS_OUI]);
+      await expect(alertesEmission(panneauT2).locator('li')).toHaveText(['Alerte future du serveur, affichée telle quelle.']);
+      await expect(rappelsApercu(panneauT2).locator('li')).toHaveText([RAPPEL_MENTION_DEBITS]);
       await expect(panneauT2.getByRole('button', { name: 'Créer le brouillon', exact: true })).toBeDisabled();
-      expect(await facturesDuContrat(a, contrat.id)).toEqual([]);
+      expect((await facturesDuContrat(a, contrat.id)).map((f) => [f.statut, f.echeanceDebut?.slice(0, 10)])).toEqual([['EMISE', '2025-01-01']]);
     } finally {
       await retablirEtat(a, etat);
     }
   });
 
   // Scénario 6 (§ 8.3) ; critères 2 et 9 du § 7 ; règle des montants du 05-12-2026 (régularisation de fin d'année d'une année
-  // entièrement couverte) ; K-1b Q2, défaut (c) du texte. Le texte en vigueur est mis à sa valeur par défaut pendant le parcours.
+  // entièrement couverte) ; K-1b Q2, défaut (a') du texte (« Q2: a' » de Nelson du 13-12-2026, lot CR-S1, au lieu de (c)). Le
+  // texte en vigueur est mis à sa valeur par défaut pendant le parcours.
   // Montants, lectures écartées : novembre 83,33 € et décembre 83,37 € (et non 83,33 € tous les mois, ni la régularisation
-  // ailleurs qu'en décembre) ; « PU HT » 83,37 € et « Qté » 1 (et non le prix annuel de 1 000,00 € de la ligne du contrat) ;
+  // ailleurs qu'en décembre) ; « PU HT » 83,37 € et « Qté » « 1 période » (et non le prix annuel de 1 000,00 € de la ligne du
+  // contrat) ;
   // TVA 16,67 € (16,674 arrondi une fois), TTC 100,04 € ; mention « 1 000,00 € » avec l'espace fine des milliers dans
   // l'aperçu, espace ordinaire dans le PDF (WinAnsi).
   test('l’aperçu de décembre d’un contrat de maintenance montre la régularisation de fin d’année, et le PDF émis l’imprime', async ({ connexion, request, session, creerClient }) => {
@@ -684,8 +723,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const lignes = await lignesApercu(panneau);
       expect(lignes).toEqual([{
         designation: `${contrat.designation} du 01-12-2025 au 31-12-2025`,
-        dessous: [`Régularisation de fin d’année (prix annuel : 1${NNBSP}000,00 € HT)`],
-        colonnes: ['1', '83,37 €', '20 %', '83,37 €'],
+        dessous: [`Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de 1${NNBSP}000,00 € HT et les autres échéances de l’année.`],
+        colonnes: [QTE, '83,37 €', '20 %', '83,37 €'],
       }]);
       expect(await totauxApercu(panneau)).toEqual(['Total HT : 83,37 €', 'TVA 20 % sur 83,37 € : 16,67 €', 'TVA totale : 16,67 €', 'Total TTC : 100,04 €']);
       await expect(panneau.getByText('Date de la prestation : 31-12-2025', { exact: true })).toBeVisible();
@@ -702,7 +741,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const emise = await emission.json() as Facture;
       await expect(page.getByText(`Facture ${emise.numero} émise et figée.`, { exact: true })).toBeVisible();
       const pdf = await textePdf(page, await ligneFacture(page, client, emise.numero!), emise.numero!);
-      for (const attendu of ['Régularisation de fin d’année (prix annuel : 1 000,00 € HT)', 'Période couverte : du 01-12-2025 au 31-12-2025', 'Date de la prestation : 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
+      for (const attendu of ['Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de 1 000,00 € HT et les autres échéances de l’année.', 'Période couverte : du 01-12-2025 au 31-12-2025', 'Date de la prestation : 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
         expect(pdf, attendu).toContain(attendu);
       }
       expect(pdf, 'C2 : colonnes de l’aperçu imprimées telles quelles').toContain(suiteColonnes(lignes[0].colonnes));
@@ -715,8 +754,10 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
   });
 
   // Scénario 7 (§ 8.3) ; critère 6 du § 7 ; § 3.3 (contrôles avant l'envoi, messages exacts du serveur). Date de la prestation
-  // hors période, période inversée, date inexistante, date ISO : message affiché, aucune requête PATCH, brouillon inchangé.
-  test('les mentions du brouillon refusent avant l’envoi une date de la prestation hors période, une période inversée et une date invalide', async ({ connexion, request, session, creerClient }) => {
+  // hors période, période inversée, date inexistante, date ISO, et depuis QN-1 A (lot CR-S1 ; B4 du contrôle du cadrage) période
+  // qui sort de l'échéancier au début ou à la fin, sans rappel « plus courte » : message affiché, aucune requête PATCH, brouillon
+  // inchangé.
+  test('les mentions du brouillon refusent avant l’envoi une date de la prestation hors période, une période inversée, une période hors de l’échéancier et une date invalide', async ({ connexion, request, session, creerClient }) => {
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
     const suffixe = suffixeUnique();
@@ -730,6 +771,8 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
     await (await ligneDe(page, client.raisonSociale, 'Brouillon')).getByRole('button', { name: 'Mentions de l’échéance', exact: true }).click();
     const mentions = panneauMentions(page);
     await expect(champMention(mentions, 'Date de la prestation')).toHaveValue('31-03-2025');
+    // La période de l'échéancier, lue dans la traçabilité, est affichée : le contrôle QN-1 de l'écran la connaît.
+    await expect(mentions.getByText('Période de l’échéancier : du 01-01-2025 au 31-03-2025', { exact: true })).toBeVisible();
     const enregistrer = mentions.getByRole('button', { name: 'Enregistrer les mentions' });
     const refus = mentions.getByRole('alert');
     const cas: [string, string, string][] = [
@@ -738,17 +781,97 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       ['Date de la prestation', '31-02-2025', REFUS_DATES],
       ['Date de la prestation', '2025-03-15', REFUS_DATES],
       ['Début de la période couverte', '01-04-2025', REFUS_PERIODE_INVERSEE],
+      ['Début de la période couverte', '31-12-2024', refusPeriodeHorsEcheancier('01-01-2025', '31-03-2025')],
+      ['Fin de la période couverte', '01-04-2025', refusPeriodeHorsEcheancier('01-01-2025', '31-03-2025')],
     ];
     for (const [champ, valeur, message] of cas) {
       await champMention(mentions, 'Date de la prestation').fill('31-03-2025');
       await champMention(mentions, 'Début de la période couverte').fill('01-01-2025');
+      await champMention(mentions, 'Fin de la période couverte').fill('31-03-2025');
       await champMention(mentions, champ).fill(valeur);
       await enregistrer.click();
       await expect(refus, `${champ} ${valeur}`).toHaveText(message);
+      // Une période hors de l'échéancier n'a pas le rappel « plus courte » (seul l'écart admis l'a).
+      await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE), `${champ} ${valeur} : aucun rappel`).toHaveCount(0);
     }
     expect(patchs, 'aucune requête PATCH').toEqual([]);
     const [relu] = await facturesDuContrat(a, contrat.id);
     expect([relu.id, relu.periodeDebut?.slice(0, 10), relu.periodeFin?.slice(0, 10), relu.datePrestation?.slice(0, 10)]).toEqual([brouillon.id, '2025-01-01', '2025-03-31', '2025-03-31']);
+  });
+
+  // QN-1 A (réponse de Nelson du 13-12-2026, lot CR-S1 ; cadrage CR-S1, règle 5 ; B4 du contrôle du cadrage) : la période
+  // couverte reste dans celle de l'échéancier et contient les jours facturés de chaque ligne ; l'écart permis est une période
+  // plus courte réduite aux jours facturés, avec le rappel de l'écran et l'avertissement du serveur. Abonnement trimestriel :
+  // ligne A du 01-01-2025, close au 15-03-2025, ligne B du 01-04-2025 (qui garde le trimestre entier dans l'échéancier) ; jours
+  // facturés du trimestre : du 01-01-2025 au 15-03-2025. Fin au 14-03-2025 : refus du serveur (l'écran ne connaît pas les jours
+  // facturés), message affiché, brouillon inchangé ; fin au 15-03-2025 : admise, avertissement, émission, PDF à cette période.
+  test('la période couverte réduite aux jours facturés est admise avec le rappel « plus courte » et s’imprime telle quelle ; un jour de moins est refusé par le serveur', async ({ connexion, request, session, creerClient }) => {
+    await horsDuPassageDeMinuit();
+    const a = outilsApi(request, session.token);
+    const etat = await lireEtat(a);
+    try {
+      const suffixe = suffixeUnique();
+      await preparerEmission(a, suffixe);
+      const client = await creerClient(`periode QN1 ${suffixe}`);
+      const ligne = (designation: string, dateDebut: string) => ({ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut });
+      const contrat = await a.envoyer<Omit<Contrat, 'designation'>>('post', '/contrats-recurrents', {
+        clientId: client.id, type: 'ABONNEMENT', libelle: `Abonnement QN1 ${suffixe}`, dateDebut: '01-01-2025',
+        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+        lignes: [ligne(`Ligne A QN1 ${suffixe}`, '01-01-2025'), ligne(`Ligne B QN1 ${suffixe}`, '01-04-2025')],
+      });
+      await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '15-03-2025', motif: 'Fin de la ligne A du parcours' });
+      await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[1].id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin de la ligne B du parcours' });
+      const brouillon = await brouillonParApi(a, contrat.id, '2025-01-01');
+      const page = await connexion('SA');
+      const patchs: string[] = [];
+      page.on('request', (r) => { if (r.method() === 'PATCH' && /^\/api\/factures\/[^/]+\/brouillon$/.test(new URL(r.url()).pathname)) patchs.push(r.postData() ?? ''); });
+      await ouvrirFactures(page);
+      await (await ligneDe(page, client.raisonSociale, 'Brouillon')).getByRole('button', { name: 'Mentions de l’échéance', exact: true }).click();
+      const mentions = panneauMentions(page);
+      await expect(mentions.getByText('Période de l’échéancier : du 01-01-2025 au 31-03-2025', { exact: true })).toBeVisible();
+      await expect(champMention(mentions, 'Fin de la période couverte')).toHaveValue('31-03-2025');
+      await expect(champMention(mentions, 'Date de la prestation')).toHaveValue('15-03-2025');
+      await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE)).toHaveCount(0);
+      const enregistrer = mentions.getByRole('button', { name: 'Enregistrer les mentions' });
+      const reponsePatch = () => page.waitForResponse((r) => /^\/api\/factures\/[^/]+\/brouillon$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
+
+      // Un jour de moins que les jours facturés : le rappel de l'écran s'affiche, le serveur refuse, rien n'est écrit.
+      await champMention(mentions, 'Fin de la période couverte').fill('14-03-2025');
+      await champMention(mentions, 'Date de la prestation').fill('14-03-2025');
+      await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE, { exact: true })).toBeVisible();
+      const refus = reponsePatch();
+      await enregistrer.click();
+      expect((await refus).status()).toBe(400);
+      await expect(mentions.getByRole('alert')).toHaveText(refusPeriodeSansLignes('01-01-2025', '15-03-2025'));
+      const [inchange] = await facturesDuContrat(a, contrat.id);
+      expect([inchange.id, inchange.periodeDebut?.slice(0, 10), inchange.periodeFin?.slice(0, 10), inchange.datePrestation?.slice(0, 10)]).toEqual([brouillon.id, '2025-01-01', '2025-03-31', '2025-03-15']);
+
+      // Les jours facturés exactement : admis, avec l'avertissement du serveur ; le rappel reste, la période s'imprimera telle quelle.
+      await champMention(mentions, 'Date de la prestation').fill('15-03-2025');
+      await champMention(mentions, 'Fin de la période couverte').fill('15-03-2025');
+      const admis = reponsePatch();
+      await enregistrer.click();
+      const reponseAdmis = await admis;
+      expect(reponseAdmis.status(), await reponseAdmis.text()).toBe(200);
+      await expect(mentions.getByRole('status').locator('p')).toHaveText(['Mentions enregistrées.', 'La période couverte (du 01-01-2025 au 15-03-2025) est plus courte que celle de l’échéancier (du 01-01-2025 au 31-03-2025).']);
+      await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE, { exact: true })).toBeVisible();
+      expect(patchs.map((corps) => JSON.parse(corps))).toEqual([{ periodeFin: '14-03-2025', datePrestation: '14-03-2025' }, { periodeFin: '15-03-2025' }]);
+      const [relu] = await facturesDuContrat(a, contrat.id);
+      expect([relu.id, relu.periodeDebut?.slice(0, 10), relu.periodeFin?.slice(0, 10), relu.datePrestation?.slice(0, 10)]).toEqual([brouillon.id, '2025-01-01', '2025-03-15', '2025-03-15']);
+
+      // Émission ; la liste et le PDF portent la période réduite.
+      const emission = await emettreDepuisLaListe(page, await ligneDe(page, client.raisonSociale, 'Brouillon'));
+      expect(emission.status(), await emission.text()).toBe(200);
+      const emise = await emission.json() as Facture;
+      await expect(page.getByText(`Facture ${emise.numero} émise et figée.`, { exact: true })).toBeVisible();
+      const ligneEmise = await ligneFacture(page, client, emise.numero!);
+      await expect(sousOrigineSansSignalFe(ligneEmise).first()).toHaveText('Période couverte : du 01-01-2025 au 15-03-2025');
+      const pdf = await textePdf(page, ligneEmise, emise.numero!);
+      for (const attendu of ['Période couverte : du 01-01-2025 au 15-03-2025', 'Date de la prestation : 15-03-2025']) expect(pdf, attendu).toContain(attendu);
+      expect(pdf).not.toContain('au 31-03-2025');
+    } finally {
+      await retablirEtat(a, etat);
+    }
   });
 
   // Scénario 8 (§ 8.3) ; critère 15 du § 7 ; K-1b Q3 C (borne de l'ajout : fin du bloc civil de la dernière période facturée,
@@ -871,8 +994,11 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
   });
 
   // Scénario 10 (§ 8.3) ; critère 10 du § 7 ; § 3.4 g et § 3.5 (traçabilité étendue : période de l'échéancier, et non période
-  // couverte, N5). La période couverte du brouillon est déplacée (02-01-2025 au 30-03-2025) : la liste montre la période
-  // couverte, le panneau d'origine l'échéance de l'échéancier (01-01-2025 au 31-03-2025). Le lien ouvre la fiche. L'avoir total
+  // couverte, N5). La période couverte du brouillon est réduite (02-01-2025 au 30-03-2025) : la liste montre la période
+  // couverte, le panneau d'origine l'échéance de l'échéancier (01-01-2025 au 31-03-2025). Depuis QN-1 A (réponse de Nelson du
+  // 13-12-2026, lot CR-S1), la période couverte contient les jours facturés de chaque ligne : la ligne facturée court du
+  // 02-01-2025 au 30-03-2025, et une seconde ligne, du 01-04-2025, garde le trimestre entier dans l'échéancier (contrat repris
+  // par le lot : l'abonnement d'une ligne du 01-01-2025 au 31-12-2025 ne permet plus ce déplacement). Le lien ouvre la fiche. L'avoir total
   // ne montre que le contrat dans le panneau d'origine. Depuis FE-2c-1 (AVO-2, cadrage FE-2c v2, § 2.1 et § 2.6), sa ligne de la
   // liste montre la période couverte recopiée de la facture (02-01-2025 au 30-03-2025), et non l'échéance de l'échéancier.
   // Navigateur au fuseau de Los Angeles : aucune date décalée d'un jour (critère 16).
@@ -884,8 +1010,16 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const suffixe = suffixeUnique();
       await preparerEmission(a, suffixe);
       const client = await creerClient(`origine K1B3 ${suffixe}`);
-      const contrat = await abonnementTrimestriel(a, client, suffixe);
+      const ligneOrigine = (designation: string, dateDebut: string) => ({ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut });
+      const contrat = await a.envoyer<Omit<Contrat, 'designation'>>('post', '/contrats-recurrents', {
+        clientId: client.id, type: 'ABONNEMENT', libelle: `Abonnement trimestriel K1B3 ${suffixe}`, dateDebut: '01-01-2025',
+        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '3',
+        lignes: [ligneOrigine(`Télésurveillance K1B3 ${suffixe}`, '02-01-2025'), ligneOrigine(`Télésurveillance suite K1B3 ${suffixe}`, '01-04-2025')],
+      });
+      await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '30-03-2025', motif: 'Fin de la première ligne du parcours' });
+      await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[1].id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin de l’abonnement du parcours' });
       const brouillon = await brouillonParApi(a, contrat.id, '2025-01-01');
+      expect([brouillon.periodeDebut?.slice(0, 10), brouillon.periodeFin?.slice(0, 10), brouillon.datePrestation?.slice(0, 10)]).toEqual(['2025-01-01', '2025-03-31', '2025-03-30']);
       await a.envoyer('patch', `/factures/${brouillon.id}/brouillon`, { periodeDebut: '02-01-2025', periodeFin: '30-03-2025', datePrestation: '30-03-2025' });
       const emise = await emettreParApi(a, brouillon.id);
       const annulation = await a.envoyer<{ avoir: { numero: string } }>('post', `/factures/${emise.id}/annuler`);
@@ -1142,9 +1276,9 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const panneau = await preparer(page, rang);
       const lignes = await lignesApercu(panneau);
       expect(lignes).toEqual([
-        { designation: `${designations[0]} du 01-01-2025 au 31-01-2025`, dessous: [], colonnes: ['1', '83,33 €', '20 %', '83,33 €'] },
-        { designation: `${designations[1]} (2) du 01-01-2025 au 31-01-2025`, dessous: ['2 × 500,00 € HT par an'], colonnes: ['1', '83,33 €', '20 %', '83,33 €'] },
-        { designation: `${designations[2]} du 01-01-2025 au 31-01-2025`, dessous: [], colonnes: ['1', '10,00 €', '10 %', '10,00 €'] },
+        { designation: `${designations[0]} du 01-01-2025 au 31-01-2025`, dessous: [], colonnes: [QTE, '83,33 €', '20 %', '83,33 €'] },
+        { designation: `${designations[1]} (2) du 01-01-2025 au 31-01-2025`, dessous: ['2 × 500,00 € HT par an'], colonnes: [QTE, '83,33 €', '20 %', '83,33 €'] },
+        { designation: `${designations[2]} du 01-01-2025 au 31-01-2025`, dessous: [], colonnes: [QTE, '10,00 €', '10 %', '10,00 €'] },
       ]);
       expect(await totauxApercu(panneau)).toEqual([
         'Total HT : 176,66 €', 'TVA 10 % sur 10,00 € : 1,00 €', 'TVA 20 % sur 166,66 € : 33,33 €', 'TVA totale : 34,33 €', 'Total TTC : 210,99 €',

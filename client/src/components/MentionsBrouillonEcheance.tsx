@@ -2,17 +2,18 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { apiFetch } from '../api';
 import {
   CHAMPS_MENTIONS, champsModifies, controleMentions, LIBELLES_MENTIONS, mentionsDeLaFacture, periodeDuAu, periodeEcheancierDeTrace,
-  periodeSEcarte, type ChampMention, type EcheanceTracee, type SaisieMentions,
+  periodeSEcarte, RAPPEL_PERIODE_PLUS_COURTE, type ChampMention, type EcheanceTracee, type SaisieMentions,
 } from '../lib/factureEcheance';
 
 // ---------------------------------------------------------------------------
 // Mentions du brouillon d'une facture d'échéance d'un contrat récurrent (lot (k), K-1b-3), sous la liste de Factures :
 // période couverte, date de la prestation, date de la facture et échéance de paiement (PATCH /api/factures/:id/brouillon,
-// libellés du journal du serveur). Saisie en JJ-MM-AAAA ; seuls les champs modifiés partent. Trois contrôles avant l'envoi,
-// avec le message exact du serveur (format et dates inexistantes par planningDayToIso, période inversée, prestation hors
-// période) ; le serveur reste juge du reste. La période de l'échéancier, lue dans la traçabilité de la facture, sert de
-// rappel ; tant que la période saisie s'en écarte, un rappel permanent le dit (choix C10, réponse d'écran à RC-1, en
-// attendant QN-1). Les avertissements du serveur sont affichés tels quels après l'enregistrement.
+// libellés du journal du serveur). Saisie en JJ-MM-AAAA ; seuls les champs modifiés partent. Quatre contrôles avant l'envoi,
+// avec le message exact du serveur (format et dates inexistantes par planningDayToIso, période inversée, période hors de
+// l'échéancier quand elle est connue (QN-1 A, lot CR-S1), prestation hors période) ; le serveur reste juge du reste, dont la
+// borne des jours facturés de chaque ligne (QN-1 A). La période de l'échéancier, lue dans la traçabilité de la facture,
+// sert de rappel ; tant que la période saisie en est plus courte (seul écart admis), un rappel permanent le dit (choix C10,
+// réponse d'écran à RC-1). Les avertissements du serveur sont affichés tels quels après l'enregistrement.
 // ---------------------------------------------------------------------------
 export type BrouillonEcheance = { id: string } & Partial<Record<ChampMention, string | null>>;
 
@@ -60,7 +61,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
     if (envoiEnCours.current || rienAEnvoyer) return;
     setErreur('');
     setEnregistre(null);
-    const refus = controleMentions(saisie);
+    const refus = controleMentions(saisie, echeancier);
     if (refus) return setErreur(refus);
     envoiEnCours.current = true;
     setEnvoi(true);
@@ -86,7 +87,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
         <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer</button>
       </div>
       {echeancier && <p className="text-sm m-0">Période de l’échéancier : {periodeDuAu(echeancier.debut, echeancier.fin)}</p>}
-      {echeancier && periodeSEcarte(saisie, echeancier) && <p className="text-sm text-amber-800 m-0">La période couverte s’écarte de celle de l’échéancier : elle s’imprimera telle quelle sur la facture.</p>}
+      {echeancier && periodeSEcarte(saisie, echeancier) && <p className="text-sm text-amber-800 m-0">{RAPPEL_PERIODE_PLUS_COURTE}</p>}
       <form onSubmit={enregistrer} className="space-y-3" noValidate>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {CHAMPS_MENTIONS.map((champ) => (

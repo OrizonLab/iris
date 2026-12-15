@@ -8,8 +8,8 @@
 // (« Chaque ligne à 0 % choisit un cas »), Q7 B (un total par taux ; « refuser deux catégories au même taux sur une même
 // facture »), Q8 A (aucun montant ne change), réponses de Nelson du 06-12-2026, lecture retenue, à confirmer. Réponses de
 // Nelson du 13-12-2026 : FE-2b Q1 A (au plus un cas de 0 % par facture : refus à la création 400, au PATCH 409, à l'émission
-// 409 ; déjà appliquée) ; Q4 A, lot prévu, jusqu'auquel Q4 B (unité d'une ligne d'échéance vide à la création) reste
-// appliquée ; M-13, « Oui » à « le refus de deux catégories de TVA au même taux reste actif dès maintenant » (refus d'un
+// 409 ; déjà appliquée) ; Q4 A, appliquée par le lot CR-S1 (unité « période » d'une ligne d'échéance dès la création ; Q4 B,
+// unité vide, l'était jusque-là) ; M-13, « Oui » à « le refus de deux catégories de TVA au même taux reste actif dès maintenant » (refus d'un
 // second cas sur une facture, sans réglage ; formulation précisée par #881 N5). FE-2b Q2 : réponse A de Nelson du 13-12-2026
 // (« Q2:A » ; lecture consignée : « Une facture qui mêle, à 0 %, des lignes avec un cas et des lignes sans cas est refusée
 // tout de suite. On
@@ -204,13 +204,16 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const l of lignes) assert.deepEqual([l.casTvaZeroId, o.copies(l)], [null, COPIES_NULLES], l.designation);
     });
 
-    // § 2.2 et FE-2b Q4, option B (M-5), appliquée jusqu'au lot de Q4 A (réponse de Nelson du 13-12-2026) : la ligne d'une facture d'échéance naît sans unité, même quand la
-    // ligne du contrat en porte une ; l'unité du contrat reste dans le registre des échéances (EcheanceFacturee.unite) et dans la
-    // désignation quand la quantité diffère de 1. Écarte l'option A (« période ») et une copie de l'unité du contrat.
-    test('facture d’échéance : la ligne naît sans unité ni cas, même si la ligne du contrat a une unité ; le registre garde l’unité du contrat (C6, FE-2b Q4 B)', async () => {
+    // § 2.2 et FE-2b Q4, réponse A de Nelson du 13-12-2026 (« Q4: A » ; lot CR-S1, qui remplace l'option B appliquée jusque-là) :
+    // la ligne d'une facture d'échéance naît avec l'unité fixe « période », même quand la ligne du contrat en porte une autre ;
+    // l'unité du contrat reste dans le registre des échéances (EcheanceFacturee.unite) et dans la désignation quand la quantité
+    // diffère de 1 ; aucun cas, aucune copie sur le brouillon. Test inversé par le lot CR-S1 (il attendait l'unité nulle de
+    // l'option B). Écarte l'option B (unité nulle) et une copie de l'unité du contrat (« mois » avec une quantité de 1, avis du
+    // 13-12-2026 sur le cadrage FE-2b, § 3.3).
+    test('facture d’échéance : la ligne naît avec l’unité « période », sans cas, même si la ligne du contrat a une autre unité ; le registre garde l’unité du contrat (C6, FE-2b Q4 A)', async () => {
       const { facture } = await brouillonEcheance({ unite: 'mois', quantite: '2' });
       const [ligne] = await o.lignes(facture.id);
-      assert.deepEqual(sansChoix(ligne), [null, null, COPIES_NULLES]);
+      assert.deepEqual(sansChoix(ligne), ['période', null, COPIES_NULLES]);
       assert.match(ligne.designation, /\(2 mois\)/, 'quantité et unité du contrat dans la désignation');
       assert.deepEqual((await b.echeancesDeFacture(facture.id)).map((e) => e.unite), ['mois']);
     });

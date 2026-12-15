@@ -224,9 +224,9 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         }
         data[champ] = taux;
       }
-      // Texte de la mention de régularisation de fin d'année d'une facture d'échéance (lot (k), K-1b-1 ; K-1b Q2 reposée,
-      // sans réponse : option (c), choix 17, à confirmer). Défaut : « Régularisation de fin d’année (prix annuel : {prix
-      // annuel} HT) ». De 1 à 300 caractères, sans caractère de contrôle ; seul repère admis, {prix annuel}, une fois au plus
+      // Texte de la mention de régularisation de fin d'année d'une facture d'échéance (lot (k), K-1b-1). Défaut : texte (a')
+      // de l'avis de l'expert-comptable sur #821, retenu par Nelson le 13-12-2026 (K-1b Q2, « Q2: a' » ;
+      // MENTION_REGULARISATION_PAR_DEFAUT, contratsRecurrents/facturationCalcul.ts). De 1 à 300 caractères, sans caractère de contrôle ; seul repère admis, {prix annuel}, une fois au plus
       // (CHECK en base). Copié sur la facture à son émission : sans effet sur les factures déjà émises.
       if ('mentionRegularisation' in req.body) {
         const lu = lireMentionRegularisation(req.body.mentionRegularisation);

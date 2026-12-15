@@ -182,7 +182,9 @@ test.describe('PDF des factures et des avoirs : « PU HT net » de l’aperçu a
       await expect(tableau.locator('thead th'), 'QN-2 : « PU HT net » dans l’aperçu').toHaveText(EN_TETES_APERCU_REMISE);
       await expect(tableau.locator('tbody tr')).toHaveCount(1);
       await expect(tableau.locator('tbody tr td').nth(0)).toContainText(contrat.designation);
-      await expect(tableau.locator('tbody tr td')).toHaveText([/./, '1', '291,00 €', '20 %', '291,00 €']);
+      // « Qté » « 1 période » : unité de la ligne d'échéance (FE-2b Q4, réponse A de Nelson du 13-12-2026, lot CR-S1 ; attendu
+      // repris par le lot, il était « 1 » sans unité).
+      await expect(tableau.locator('tbody tr td')).toHaveText([/./, '1 période', '291,00 €', '20 %', '291,00 €']);
 
       // 2. Création du brouillon depuis l'aperçu, échéance de paiement à J + 30, puis émission depuis la liste des factures.
       await panneau.getByRole('textbox', { name: 'Échéance de paiement', exact: true }).fill(echeance);

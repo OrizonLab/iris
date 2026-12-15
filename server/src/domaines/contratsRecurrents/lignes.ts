@@ -45,6 +45,15 @@ export type LigneSaisie = {
 };
 
 export const REFUS_PRIX_ABONNEMENT_MENSUEL = 'Le prix d’une ligne d’abonnement est mensuel.';
+// RC-6 A (réponse de Nelson du 13-12-2026, « Rc-6: A » ; lot « contrats récurrents, suites », CR-S1) : quantité entière
+// seulement sur une ligne de maintenance à prix mensuel. Raison, gardée dans le code (règle permanente 1, intégrité) :
+// seule une ligne à prix annuel est régularisée en fin d'année (règle B du 05-12-2026, « le total fait pile le prix
+// annuel ») ; une quantité décimale à prix mensuel laisserait un écart d'arrondi sur l'année (2,5 × 33,33 € : 999,96 € en
+// mensuel, 999,92 € en trimestriel, pour 999,90 €). Un abonnement n'est pas visé : toutes ses périodes entières valent le
+// même prix (règle A du 05-12-2026), sans écart à corriger ; la question posée ne portait que sur la maintenance. Contrôle
+// de l'API seul (le déclencheur ligne_contrat_recurrent_figee n'est pas étendu ; choix par défaut, à confirmer). Les lignes
+// existantes ne sont pas reprises (règle 4).
+export const REFUS_QUANTITE_ENTIERE_MENSUEL = 'La quantité d’une ligne de maintenance à prix mensuel doit être un nombre entier.';
 export const REFUS_PRIX_PERIODE_NON_REMISABLE = 'Le prix de la période ne se saisit que sur une ligne d’un abonnement à échoir facturé par trimestre, semestre ou année.';
 
 const refuser = (message: string): never => { throw new SaisieContratRecurrentInvalide(message); };
@@ -103,11 +112,13 @@ export function lireLignesCreation(valeur: unknown): LigneSaisie[] {
 
 // Règles d'une ligne qui dépendent de son contrat (correctif des montants du 05-12-2026) : prix mensuel seulement sur un
 // abonnement ; prix de période saisi seulement sur un contrat remisable, entre 0 et le prix mensuel × le nombre de mois
-// de la période ; prix annuel refusé s'il rendait négative la régularisation d'une année entièrement couverte.
+// de la période ; prix annuel refusé s'il rendait négative la régularisation d'une année entièrement couverte ; quantité
+// entière sur une ligne de maintenance à prix mensuel (RC-6 A).
 type ContratDeLigne = { id: string; dateDebut: Date; type: string; terme: string; periodiciteFacturationMois: number };
 const montantLisible = (centimes: bigint) => `${(Number(centimes) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 function verifierLigneDuContrat(ligne: LigneSaisie, contrat: ContratDeLigne): void {
   if (contrat.type === 'ABONNEMENT' && ligne.periodePrix !== 'MOIS') refuser(REFUS_PRIX_ABONNEMENT_MENSUEL);
+  if (contrat.type === 'MAINTENANCE' && ligne.periodePrix === 'MOIS' && !Number.isInteger(ligne.quantite)) refuser(REFUS_QUANTITE_ENTIERE_MENSUEL);
   if (ligne.prixPeriodeHt !== null) {
     if (!contratRemisable(contrat)) refuser(REFUS_PRIX_PERIODE_NON_REMISABLE);
     const maximum = prixPeriodeMaximumCentimes(ligne.prixUnitaireHt, contrat.periodiciteFacturationMois);

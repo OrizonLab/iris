@@ -4,8 +4,9 @@ import { fmtMontantDocument } from '../lib/formats';
 import { apercuMentionRegularisation, PRIX_ANNUEL_APERCU, REPERE_PRIX_ANNUEL } from '../lib/factureEcheance';
 
 // ---------------------------------------------------------------------------
-// Texte de la mention de régularisation de fin d'année d'une facture d'échéance (lot (k), K-1b-3 ; paramètre de K-1b-1,
-// K-1b Q2 sans réponse : défaut (c) en base). Rendu dans la section « Contrats récurrents » des réglages de
+// Texte de la mention de régularisation de fin d'année d'une facture d'échéance (lot (k), K-1b-3 ; paramètre de K-1b-1 ;
+// défaut en base : texte (a') de l'avis de l'expert-comptable sur #821, retenu par Nelson le 13-12-2026, K-1b Q2, lot
+// CR-S1). Rendu dans la section « Contrats récurrents » des réglages de
 // l'administration (choix 11 de la passation), dans son propre formulaire, qui n'envoie que ce texte (PUT /api/parametres ;
 // choix C13, à confirmer). Le serveur contrôle le texte (1 à 300 caractères, seul repère {prix annuel}, une fois au plus)
 // et journalise le changement ; l'écran affiche son refus tel quel. Aucun texte n'est proposé : l'aperçu remplace le repère

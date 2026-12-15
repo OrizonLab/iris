@@ -11,6 +11,7 @@ import { estTauxTvaFrancais, REFUS_TAUX_TVA } from '../../commun/tva';
 import { FactureRattachementRefuse, factureInclude, formatMontantFacture, ventilationTvaDerivee } from '../factures/metier';
 import { facturesVisibles, pieceVisible } from '../factures/droits';
 import { uniteLigneEcheance } from '../factures/lignesTva';
+import { optionDebitsEmission as optionDebitsEmissionDe } from '../factures/copiesEmission';
 import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
 import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, calculerEcheancier } from './echeancier';
 import {
@@ -39,7 +40,11 @@ export const REFUS_DEJA_FACTUREE = 'Cette échéance a déjà une facture (broui
 export const REFUS_CONTRAT_FACTURE = 'Ce contrat a une facture d’échéance : il ne se modifie plus.';
 export const REFUS_ANNULATION_FACTUREE = 'Ce contrat a une facture d’échéance non annulée : annulez-la d’abord par un avoir.';
 export const REFUS_ESCOMPTE = 'Les mentions légales en vigueur ne portent pas de conditions d’escompte : l’administration doit en publier une version qui les indique (écran Mentions & CGV) avant d’émettre une facture d’échéance.';
-export const REFUS_DEBITS_OUI = 'La société a opté pour le paiement de la TVA d’après les débits : l’émission des factures d’échéance attend le choix du texte de cette mention.';
+// Option pour les débits « Oui » (K-1b Q5, réponse C de Nelson du 13-12-2026 : « Q5: C ») : plus de refus ; la facture
+// d'échéance copie le réglage, la mention s'écrit dans les mentions légales versionnées, et l'aperçu le rappelle sans
+// bloquer (texte de l'option C : « l'aperçu rappelle de vérifier les mentions légales quand il vaut « oui » » ; texte du
+// rappel : recommandation RC-A de l'avis de l'expert-comptable sur #918, qui nomme la mention ; choix par défaut, à confirmer).
+export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 export const REFUS_DEBITS_NON_RENSEIGNE = 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.';
 const REFUS_MENTIONS_ABSENTES = 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.';
 const REFUS_DATES = 'Les dates doivent être valides au format JJ-MM-AAAA.';
@@ -214,11 +219,12 @@ export async function refusClotureLigneFacturee(tx: Prisma.TransactionClient, li
 // échéancier hors limites) laisse le brouillon en brouillon et ne consomme aucun numéro. Dans l'ordre :
 // 1. concordance V-1, comme à la création ;
 // 2. conditions d'escompte (K-1b Q8, sans réponse A) : la version des mentions attachée par l'émission doit en porter ;
-// 3. option pour les débits (K-1b Q1 A et Q5, sans réponse) : « Non » seul admis, copié ; « Oui » et non renseigné refusés ;
+// 3. option pour les débits : non renseignée, refusée (K-1b Q1 A) ; « Oui » ou « Non », copiée (K-1b Q5 C, CR-S1 : la
+//    mention de l'option « Oui » est portée par les mentions légales ; plus de refus) ;
 // 4. copie du texte de régularisation (paramètre en vigueur, repère compris) si une ligne est régularisée.
 // Le contrat est déjà lu sous verrou partagé (refuserOrigineAnnulee), la société aussi (verrou partagé pris en tête de
 // l'émission, FE-2a-2). Rend les copies à écrire avec le passage à EMISE ; rien pour une autre pièce, dont l'option pour les
-// débits est copiée sans refus par factures/copiesEmission.ts (« NON » ici comme là pour une facture d'échéance).
+// débits est copiée sans refus par factures/copiesEmission.ts (même valeur ici et là, « OUI » ou « NON »).
 export async function controlerEtFigerEcheance(
   tx: Prisma.TransactionClient,
   facture: { id: string; type: string; origine: string; contratRecurrentId: string | null },
@@ -233,11 +239,11 @@ export async function controlerEtFigerEcheance(
   if (!mentions.escompte?.trim()) return refuser(409, REFUS_ESCOMPTE);
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { optionDebits: true } });
   if (societe?.optionDebits === null || societe?.optionDebits === undefined) return refuser(409, REFUS_DEBITS_NON_RENSEIGNE);
-  if (societe.optionDebits) return refuser(409, REFUS_DEBITS_OUI);
+  const optionDebitsEmission = optionDebitsEmissionDe(societe.optionDebits);
   const regularisee = (await tx.echeanceFacturee.count({ where: { factureId: facture.id, regularisation: true } })) > 0;
-  if (!regularisee) return { optionDebitsEmission: 'NON', mentionRegularisation: null };
+  if (!regularisee) return { optionDebitsEmission, mentionRegularisation: null };
   const parametres = await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true } });
-  return { optionDebitsEmission: 'NON', mentionRegularisation: parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT };
+  return { optionDebitsEmission, mentionRegularisation: parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT };
 }
 
 // --- Routes ---
@@ -250,8 +256,9 @@ const repondreRefus = (res: Response, error: unknown): boolean => {
 const lireJour = (valeur: unknown): string | null => dateIsoStricte(valeur)?.slice(0, 10) ?? null;
 const REFUS_PERIODE_INVALIDE = 'Le début de l’échéance doit être une date valide au format JJ-MM-AAAA.';
 
-// Alertes de l'aperçu, sans refus : ce que la création ou l'émission refuserait. L'alerte d'escompte dit seulement si le
-// texte manque, sans le rendre (l'assistante technique ne lit pas les mentions légales ; choix 2, à confirmer).
+// Alertes de l'aperçu, sans refus : ce que la création ou l'émission refuserait, plus le rappel des mentions de l'option
+// pour les débits « Oui » (code RAPPEL_MENTION_DEBITS, qui ne bloque rien : K-1b Q5 C). L'alerte d'escompte dit seulement si
+// le texte manque, sans le rendre (l'assistante technique ne lit pas les mentions légales ; choix 2, à confirmer).
 async function alertesApercu(tx: Prisma.TransactionClient, periode: PeriodeEcheancier, aujourdhui: string, ecart: string | null, dejaFacturee: boolean) {
   const alertes: { code: string; message: string }[] = [];
   if (dejaFacturee) alertes.push({ code: 'DEJA_FACTUREE', message: REFUS_DEJA_FACTUREE });
@@ -262,7 +269,7 @@ async function alertesApercu(tx: Prisma.TransactionClient, periode: PeriodeEchea
   else if (!mentions.escompte?.trim()) alertes.push({ code: 'ESCOMPTE_ABSENT', message: REFUS_ESCOMPTE });
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { optionDebits: true } });
   if (societe?.optionDebits === null || societe?.optionDebits === undefined) alertes.push({ code: 'OPTION_DEBITS_NON_RENSEIGNEE', message: REFUS_DEBITS_NON_RENSEIGNE });
-  else if (societe.optionDebits) alertes.push({ code: 'OPTION_DEBITS_OUI', message: REFUS_DEBITS_OUI });
+  else if (societe.optionDebits) alertes.push({ code: 'RAPPEL_MENTION_DEBITS', message: RAPPEL_MENTION_DEBITS });
   return alertes;
 }
 
@@ -377,29 +384,40 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
 
 // Mentions du brouillon d'une facture d'échéance (K-1b-1, inchangé par FE-2c-1) : période couverte, date de la prestation,
 // date de la facture et échéance de paiement, toutes obligatoires, contrôlées sur l'état obtenu après la modification ;
-// avertissements sans refus : période qui s'écarte de l'échéancier (choix 10), date de la prestation différente du dernier
-// jour couvert (choix 16). Appelée par PATCH /api/factures/:id/brouillon (factures/routesBrouillon.ts), sous le verrou de la
+// refus d'une période hors de l'échéancier ou qui ne contient pas les jours facturés de chaque ligne (QN-1 A, lot CR-S1) ;
+// avertissements sans refus : période plus courte que celle de l'échéancier (choix 10), date de la prestation différente du
+// dernier jour couvert (choix 16). Appelée par PATCH /api/factures/:id/brouillon (factures/routesBrouillon.ts), sous le verrou de la
 // facture, que l'émission prend aussi ; les montants, les lignes, l'échéance et le lien au contrat ne s'y modifient pas.
 export const REFUS_PERIODE_INVERSEE = 'La période couverte commence au plus tard le jour où elle finit.';
 export const refusDateHorsPeriode = (debut: string, fin: string) => `La date de la prestation doit tomber dans la période couverte (du ${jourFr(debut)} au ${jourFr(fin)}).`;
+// QN-1 A (réponse de Nelson du 13-12-2026, « QN-1: A » ; lot « contrats récurrents, suites », CR-S1) : la période couverte
+// d'une facture d'échéance reste dans celle de l'échéancier et contient les jours facturés de chaque ligne ; refus sinon
+// (textes : choix par défaut, à confirmer). Ils remplacent, pour ces deux cas, le rappel permanent de C (état d'avant).
+export const refusPeriodeHorsEcheancier = (debut: string, fin: string) => `La période couverte doit rester dans celle de l’échéancier (du ${jourFr(debut)} au ${jourFr(fin)}).`;
+export const refusPeriodeSansLignes = (debut: string, fin: string) => `La période couverte doit contenir les jours facturés de chaque ligne (du ${jourFr(debut)} au ${jourFr(fin)}).`;
 export type DatesBrouillonEcheance = Record<'periodeDebut' | 'periodeFin' | 'datePrestation' | 'dateEmission' | 'dateEcheance', string>;
 export async function controlerDatesBrouillonEcheance(
   tx: Prisma.TransactionClient,
-  echeances: { periodeDebut: Date; periodeFin: Date; dateFacturationPrevue: Date; fin: Date }[],
+  echeances: { periodeDebut: Date; periodeFin: Date; dateFacturationPrevue: Date; debut: Date; fin: Date }[],
   apres: DatesBrouillonEcheance,
 ): Promise<{ code: string; message: string }[]> {
   const [echeance] = echeances;
   const prevue = jour(echeance.dateFacturationPrevue);
   if (apres.periodeDebut > apres.periodeFin) return refuser(400, REFUS_PERIODE_INVERSEE);
+  const debutEcheancier = jour(echeance.periodeDebut), finEcheancier = jour(echeance.periodeFin);
+  if (apres.periodeDebut < debutEcheancier || apres.periodeFin > finEcheancier) return refuser(400, refusPeriodeHorsEcheancier(debutEcheancier, finEcheancier));
+  const premierJourFacture = echeances.map((e) => jour(e.debut)).reduce((a, b) => (b < a ? b : a));
+  const dernierJourFacture = echeances.map((e) => jour(e.fin)).reduce((a, b) => (b > a ? b : a));
+  if (apres.periodeDebut > premierJourFacture || apres.periodeFin < dernierJourFacture) return refuser(400, refusPeriodeSansLignes(premierJourFacture, dernierJourFacture));
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
   if (dateEmissionEstFuture(apres.dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
   if (apres.dateEmission < prevue) return refuser(400, refusAvantDatePrevue(prevue));
   if (apres.dateEcheance < apres.dateEmission) return refuser(400, REFUS_ECHEANCE_AVANT_EMISSION);
   if (apres.datePrestation < apres.periodeDebut || apres.datePrestation > apres.periodeFin) return refuser(400, refusDateHorsPeriode(apres.periodeDebut, apres.periodeFin));
   const avertissements: { code: string; message: string }[] = [];
-  const debutEcheancier = jour(echeance.periodeDebut), finEcheancier = jour(echeance.periodeFin);
+  // Écart permis par QN-1 A (période raccourcie, entre les jours facturés et l'échéancier) : avertissement, sans refus.
   if (apres.periodeDebut !== debutEcheancier || apres.periodeFin !== finEcheancier) {
-    avertissements.push({ code: 'PERIODE_ECART_ECHEANCIER', message: `La période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}) s’écarte de celle de l’échéancier (du ${jourFr(debutEcheancier)} au ${jourFr(finEcheancier)}).` });
+    avertissements.push({ code: 'PERIODE_ECART_ECHEANCIER', message: `La période couverte (du ${jourFr(apres.periodeDebut)} au ${jourFr(apres.periodeFin)}) est plus courte que celle de l’échéancier (du ${jourFr(debutEcheancier)} au ${jourFr(finEcheancier)}).` });
   }
   const couvert = dernierJourCouvert(echeances.map((e) => ({ fin: jour(e.fin) })));
   if (apres.datePrestation !== couvert) {
