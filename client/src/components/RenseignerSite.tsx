@@ -8,8 +8,8 @@ import { apiFetch } from '../api';
 // émise »), le même dialogue corrige un site déjà renseigné (« Corriger le site ») : site actuel affiché, autres sites du
 // client, motif obligatoire, refus du serveur dès qu'une facture émise et non annulée a copié le site (une facture annulée
 // par son avoir total ne compte plus depuis le lot V-2/R, réponse de Nelson du 15-12-2026, « Oui, après annulation »).
-// Ouvert depuis la liste des
-// interventions (encadrement du SAV) et celle des contrats de maintenance (gestion des contrats). Un refus du serveur
+// Ouvert depuis la liste des interventions (encadrement du SAV) et celle des contrats de maintenance (gestion des
+// contrats). Un refus du serveur
 // s'affiche dans le dialogue, qui reste ouvert. Textes : choix d'affichage par défaut, à confirmer.
 // ---------------------------------------------------------------------------
 type Site = { id: string; nom: string; ville: string };

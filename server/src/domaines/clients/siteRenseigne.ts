@@ -88,9 +88,12 @@ export async function siteCopieParPieceEmise(
 }
 
 // Textes du refus (lot V-2/R ; B1 et N5 du contrôle de cohérence du cadrage ; choix par défaut, à confirmer). Le contrat nomme
-// en plus le cas de la variante C6 (N-A de #909).
+// en plus le cas de la variante C6 : une échéance de tout contrat récurrent auquel il a été rattaché un jour, qui a pu copier
+// le site d'un autre contrat de maintenance, rattaché avant ou après lui (texte de la note N-2 de l'avis de l'expert-comptable
+// sur #914, qui remplace N-A de l'avis sur #908) ; il avertit qu'une échéance émise de nouveau copie le site du contrat alors
+// rattaché (point 1 de la 7.1).
 const SUITE_REFUS_SITE_COPIE = ' : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
 export const REFUS_SITE_COPIE = `Une facture émise et non annulée a déjà copié ce site comme lieu${SUITE_REFUS_SITE_COPIE}`;
-export const REFUS_SITE_COPIE_CONTRAT = `Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un contrat de maintenance rattaché avant lui au même contrat récurrent${SUITE_REFUS_SITE_COPIE}`;
+export const REFUS_SITE_COPIE_CONTRAT = 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total. Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
 export const REFUS_MEME_SITE = 'Choisissez un autre site que le site actuel.';
 export const REFUS_MOTIF_CORRECTION = 'Indiquez le motif de la correction du site (3 à 500 caractères, sans caractère de contrôle).';

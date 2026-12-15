@@ -78,7 +78,9 @@ const MSG = {
   // site réécrits par le lot V-2/R (B1 et N5 du contrôle du cadrage, 0c29808) : celui de l'intervention, et celui du contrat,
   // qui nomme en plus le cas de la variante C6.
   siteCopie: 'Une facture émise et non annulée a déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
-  siteCopieContrat: 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un contrat de maintenance rattaché avant lui au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
+  // Refus du contrat corrigé par l'audit droits et sécurité de #914 (note N-2 de l'avis de l'expert-comptable sur #914) : le
+  // contrat de maintenance dont l'échéance a copié le site peut avoir été rattaché avant ou après lui.
+  siteCopieContrat: 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total. Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
   memeSite: 'Choisissez un autre site que le site actuel.',
   motifCorrection: 'Indiquez le motif de la correction du site (3 à 500 caractères, sans caractère de contrôle).',
   conflitRattachement: 'Conflit concurrent : le rattachement du contrat a changé ; rechargez la liste et réessayez.',
@@ -1509,6 +1511,29 @@ if (!process.env.TEST_DATABASE_URL) {
           await annuler(e.id, c.garage);
           await corrige('contrat', m1.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'M1 : échéance annulée' });
           await corrige('contrat', m3.id, c.facturation, c.travaux, { code: 'AT', motif: MOTIF_R, quoi: 'M3 : échéance annulée' });
+        });
+
+        // Audit droits et sécurité de #914 (C1) : variante C6, cas du contrat de maintenance rattaché APRÈS. R rattaché à M1
+        // (garage), détaché sans échéance, puis rattaché à M3 (site de facturation) ; l'échéance émise copie le site de M3, et
+        // jamais celui de M1. M1, rattaché autrefois à R, est refusé (409) au texte du contrat, qui ne dit plus « rattaché avant
+        // lui » ; M3 aussi. L'échéance annulée par son avoir total, M1 se corrige. Lectures écartées : un refus qui ne viserait que
+        // les contrats rattachés avant celui dont l'échéance a copié le site ; un refus qui dirait que le site de M1 a été copié.
+        test('V-2/R : échéance qui a copié le site d’un contrat de maintenance rattaché après lui au même contrat récurrent : 409 au refus propre au contrat, qui ne le dit pas « rattaché avant lui » ; l’échéance annulée par son avoir total, le contrat se corrige', async () => {
+          const r = await recurrent(c.part.client);
+          const m1 = await contrat(c.part.client, { siteId: c.garage.id });
+          await rattacher(r, m1);
+          await detacher(r);
+          const m3 = await contrat(c.part.client, { siteId: c.facturation.id });
+          await rattacher(r, m3);
+          const e = await b.facturer(r.id, '2025-03-01');
+          await o.emise(e.id);
+          assert.deepEqual(await o.lieu(e.id), o.lieuDuSite(c.facturation), 'témoin : l’échéance copie le site de M3, rattaché après M1');
+          assert.deepEqual((await journal('contrat', m1.id)).map((x) => x.action).filter((a) => a.endsWith('CONTRAT_RECURRENT')).sort(), ['DETACHEMENT_CONTRAT_RECURRENT', 'RATTACHEMENT_CONTRAT_RECURRENT'], 'témoin : M1 rattaché puis détaché avant M3');
+          assert.ok(!MSG.siteCopieContrat.includes('avant lui'), 'le refus ne restreint pas le cas aux contrats rattachés avant');
+          await refuse('contrat', m1.id, corpsCorrection(c.travaux.id, MOTIF_R), 'SA', 409, MSG.siteCopieContrat, 'M1 : échéance qui a copié le site de M3, rattaché après lui');
+          await refuse('contrat', m3.id, corpsCorrection(c.travaux.id, MOTIF_R), 'AT', 409, MSG.siteCopieContrat, 'M3 : échéance qui a copié son site');
+          await annuler(e.id, c.facturation);
+          await corrige('contrat', m1.id, c.garage, c.travaux, { motif: MOTIF_R, quoi: 'M1 : échéance annulée' });
         });
       });
     });
