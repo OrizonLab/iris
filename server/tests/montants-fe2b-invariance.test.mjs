@@ -397,6 +397,10 @@ if (!process.env.TEST_DATABASE_URL) {
           await emissionSansCasRefusee(f.id, 'temps passé X1 sans');
           return { id: f.id, brouillon, emise: null };
         }
+        // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : main d'œuvre (PRESTATION) et fourniture
+        // (ARTICLE) mêlées ; la catégorie d'opération est choisie avant l'émission, sans effet sur les montants (relus ensuite).
+        await b.ok(b.modifierBrouillon(f.id, { categorieOperation: 'M' }));
+        assert.deepEqual(await montants(f.id, { ecritures: false }), brouillon, 'le choix de la catégorie ne change aucun montant');
         await b.emise(f.id);
         return { id: f.id, brouillon, emise: await montants(f.id) };
       };

@@ -1,10 +1,12 @@
 // Lot FE-2c-2, écrans de l'en-tête de la facture : règles d'affichage et de saisie du client (client/src/lib/enTeteFacture.ts).
 // Cadrage FE-2c-2 v2 du 13-12-2026, § 2 (périmètre 1 bis, 2 et 3), § 4 (critères 2 à 4, 7 et 8) et § 5 (tests unitaires) ;
-// choix d'affichage MC-23 à MC-29 et MC-10 maintenu (choix par défaut, à confirmer).
+// choix d'affichage MC-23 à MC-29 (choix par défaut, à confirmer) ; MC-10 levé par le lot RI-2/C.
 // - Catégorie d'opération : réponse de Nelson du 13-12-2026, « Qf-3:A » (option A : « la déduction devient une simple
 //   proposition, et l'on peut choisir B, S ou M sur tout brouillon ») ; avis de l'expert-comptable sur #876, RF-1a : « FE-2c-2
 //   doit montrer, avant toute émission à l'écran, la proposition, le choix et un choix devenu contraire aux lignes ».
-// - Lignes mêlées sans choix : « à choisir », sans refus (MC-10 maintenu ; Q1 A du 06-12-2026).
+// - Lignes mêlées sans choix : « à choisir ». Depuis le lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif »,
+//   exception à Q1 A ; N6 du contrôle du cadrage), l'émission est refusée tant qu'aucune catégorie n'est enregistrée, et le
+//   rappel le dit (MC-10 levé).
 // - Dates : mêmes contrôles et mêmes messages que le serveur, avant l'envoi ; brouillon d'échéance : dates dans « Mentions de
 //   l’échéance » (MC-26). Aide de la date : note (b) de l'avis sur #876 (§ 220, « date de la dernière intervention », MC-27).
 //
@@ -172,7 +174,7 @@ test('écart : seulement pour un choix fait qui diffère d’une proposition ; n
   for (const [libelle, natures, choix, ecart] of cas) assert.equal(etatCategorie(natures, choix).ecart, ecart, libelle);
 });
 
-// MC-10 maintenu, MC-25 : « à choisir » = aucune proposition ET aucun choix. Lectures écartées : « à choisir » dès que les
+// MC-25 (RI-2/C : l'émission en est refusée) : « à choisir » = aucune proposition ET aucun choix. Lectures écartées : « à choisir » dès que les
 // lignes sont mêlées, même avec un choix ; « à choisir » quand une proposition existe sans choix.
 test('« à choisir » : lignes mêlées (ou aucune ligne) sans choix seulement ; un choix ou une proposition le retire', () => {
   assert.equal(etatCategorie(['ARTICLE', 'PRESTATION'], null).aChoisir, true);
@@ -192,10 +194,11 @@ test('état de la catégorie : proposition, choix, retenue ; un choix vide ou in
   }
 });
 
-// Cadrage, § 2.2 : textes exacts des rappels et de l'option « Proposition d’après les lignes », apostrophe typographique.
+// Cadrage, § 2.2 : textes exacts des rappels et de l'option « Proposition d’après les lignes », apostrophe typographique. « À choisir » :
+// texte du lot RI-2/C (N6 du contrôle du cadrage, choix par défaut, à confirmer), qui dit le refus d'après la catégorie enregistrée.
 test('textes du panneau : rappel d’écart, « À choisir », option de la proposition, aide de la date et renvoi aux mentions de l’échéance', () => {
   assert.equal(RAPPEL_ECART, 'La catégorie choisie s’écarte de la proposition d’après les lignes : elle sera retenue à l’émission.');
-  assert.equal(RAPPEL_A_CHOISIR, 'À choisir : sans choix, la facture sera émise sans catégorie d’opération.');
+  assert.equal(RAPPEL_A_CHOISIR, 'À choisir : l’émission sera refusée tant qu’aucune catégorie d’opération n’est enregistrée sur ce brouillon.');
   assert.equal(OPTION_PROPOSITION, 'Proposition d’après les lignes');
   assert.equal(SUFFIXE_ECART, ' — s’écarte de la proposition d’après les lignes');
   assert.equal(AIDE_DATE_PRESTATION, 'Pour des travaux sur plusieurs jours, la date de la dernière intervention. Obligatoire pour émettre la facture d’un client particulier.');

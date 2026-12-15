@@ -965,6 +965,9 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(await b.sequence(o.annee()), sequence, 'temps passé, cas retiré : aucun numéro consommé');
       await b.ok(o.patch(f.id, zeros[0].id, { casTvaZeroId: a.id }));
       await b.ok(o.patch(f.id, zeros[1].id, { casTvaZeroId: a.id }));
+      // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : main d'œuvre (PRESTATION) et fournitures (ARTICLE)
+      // mêlées ; la catégorie d'opération est choisie avant l'émission (les refus ci-dessus, contrôlés avant elle, sont inchangés).
+      await b.ok(b.modifierBrouillon(f.id, { categorieOperation: 'M' }));
       await emiseALaSuite(f.id, sequence, 'temps passé corrigé');
       assert.deepEqual(await montantsDe(f.id), avant, 'montants du temps passé inchangés');
     });

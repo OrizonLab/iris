@@ -7,7 +7,8 @@
 //   serveur (categorieDeduite) ; elle n'est toujours ni stockée ni renvoyée par l'API (MC-13 ; MC-24, choix par défaut, à
 //   confirmer). Avis de l'expert-comptable sur #876, RF-1a : « FE-2c-2 doit montrer, avant toute émission à l'écran, la
 //   proposition, le choix et un choix devenu contraire aux lignes » (MC-25 et MC-29, choix d'affichage par défaut, à
-//   confirmer). Lignes mêlées sans choix : « à choisir », sans refus (MC-10 maintenu, choix par défaut, à confirmer ; Q1 A).
+//   confirmer). Lignes mêlées (ou aucune ligne) sans choix : « à choisir », et l'émission est refusée, pour tout client (lot
+//   RI-2/C, réponse de Nelson du 15-12-2026, « Refus toujours actif » ; l'émission sans catégorie, admise jusque-là, prend fin).
 // - Dates : mêmes contrôles et mêmes messages que le serveur, avant l'envoi (format et date inexistante, bornes par paire,
 //   période inversée, date hors période) ; brouillon d'échéance : les dates restent dans « Mentions de l’échéance » (MC-26).
 import { planningDayToIso } from './contractPlanningDate';
@@ -43,11 +44,13 @@ export function libelleCategorieOperation(code: string | null | undefined): stri
 export type EtatCategorie = {
   proposition: 'B' | 'S' | null;
   choix: CategorieOperation | null;
-  // Ce que l'émission retiendra : le choix, sinon la proposition, sinon rien (categorieALEmission, enTete.ts).
+  // Ce que l'émission retiendra : le choix, sinon la proposition (categorieALEmission, enTete.ts) ; sans l'un ni l'autre,
+  // l'émission est refusée (lot RI-2/C).
   retenue: CategorieOperation | null;
   // Choix fait et différent d'une proposition (RF-1a : « un choix devenu contraire aux lignes »).
   ecart: boolean;
-  // Lignes mêlées (ou aucune ligne) sans choix : l'émission ne portera aucune catégorie (MC-10, sans refus).
+  // Lignes mêlées (ou aucune ligne) sans choix : l'émission sera refusée, pour tout client (lot RI-2/C, réponse de Nelson du
+  // 15-12-2026, « Refus toujours actif » ; l'émission sans catégorie, admise jusque-là, prend fin).
   aChoisir: boolean;
 };
 export function etatCategorie(natures: readonly string[], choix: string | null | undefined): EtatCategorie {
@@ -64,7 +67,8 @@ export function etatCategorie(natures: readonly string[], choix: string | null |
 export const naturesDesLignes = (lignes: readonly { nature?: string | null }[]) => lignes.map((ligne) => ligne.nature ?? '');
 
 export const RAPPEL_ECART = 'La catégorie choisie s’écarte de la proposition d’après les lignes : elle sera retenue à l’émission.';
-export const RAPPEL_A_CHOISIR = 'À choisir : sans choix, la facture sera émise sans catégorie d’opération.';
+// Affiché d'après la catégorie enregistrée sur le brouillon, et non la saisie en cours (N6 du contrôle du cadrage de RI-2/C).
+export const RAPPEL_A_CHOISIR = 'À choisir : l’émission sera refusée tant qu’aucune catégorie d’opération n’est enregistrée sur ce brouillon.';
 // Aide de la catégorie : imprimée sur la facture et recopiée sur ses avoirs depuis le lot « PDF des factures et des avoirs »
 // (exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux »). Texte : choix d'affichage par défaut, à confirmer.
 export const AIDE_CATEGORIE = 'La catégorie d’opération ne change aucun montant ; elle est imprimée sur la facture et sur ses avoirs.';

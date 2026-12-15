@@ -239,7 +239,8 @@ export function desLignes(rangs: number[]): string {
 // français et qui la complète. Sur un brouillon, une donnée dont l'émission est déjà refusée ailleurs est marquée
 // (refusEmission) : identité de la société (CHAMPS_IDENTITE_OBLIGATOIRES), identité du client (exigerIdentiteClient, SIREN
 // de FE-2d-2), version publiée des mentions légales, ligne à 0 % sans cas (FE-2d-1), option pour les débits et escompte
-// d'une facture d'échéance (controlerEtFigerEcheance) ; la liste ne duplique aucun refus. Statuts tirés de l'avis du
+// d'une facture d'échéance (controlerEtFigerEcheance), catégorie d'opération (lot RI-2/C, refus toujours actif de
+// ./controleFactureElectronique.ts) ; la liste ne duplique aucun refus. Statuts tirés de l'avis du
 // 14-12-2026 sur le cadrage : BT-72, BG-14, BG-15, BT-86 et le bloc BG-16 ne sont jamais des manques, sauf pour une ligne K
 // (R-C) ; BT-48 selon R-B ; BG-23 selon R-D.
 export function donneesObligatoiresManquantes(m: ModeleCanonique): Manque[] {
@@ -256,7 +257,7 @@ export function donneesObligatoiresManquantes(m: ModeleCanonique): Manque[] {
   // En-tête
   if (!brouillon && !m.numero) ajouter('BT-1', 'numéro de la pièce', A_COMPLETER.BROUILLON);
   const categorieOperation = m.cadre ? m.cadre[0] : null;
-  if (!categorieOperation) ajouter('BT-23', 'catégorie d’opération', A_COMPLETER.BROUILLON);
+  if (!categorieOperation) ajouter('BT-23', 'catégorie d’opération', A_COMPLETER.BROUILLON, true);
   // EX-15 : un manque si la catégorie vaut S, M ou est inconnue, jamais pour B (avis, P-9).
   if (optionDebits !== 'OUI' && optionDebits !== 'NON' && categorieOperation !== 'B') ajouter('BT-8', 'option pour les débits', A_COMPLETER.SOCIETE, echeance);
   // Notes (EX-17)
@@ -329,6 +330,12 @@ export function ri1Manquant(m: ModeleCanonique): boolean {
   const ae = m.lignes.some((l) => l.categorie === 'AE');
   if (!k && !(ae && m.contexte.typeClient === TYPE_CLIENT_B2B_UE)) return false;
   return donneesObligatoiresManquantes(m).some((x) => x.bt === 'BT-48');
+}
+
+// Catégorie d'opération (BT-23) absente de la pièce telle qu'elle serait figée (lot RI-2/C) : sur un brouillon, ni choix ni
+// proposition d'après les lignes (categorieALEmission, ./enTete.ts) ; sur une pièce émise, la copie.
+export function categorieManquante(m: ModeleCanonique): boolean {
+  return !m.cadre;
 }
 
 // --- Écarts du format (lot FE-2d-3b), refusés avec les manques quand le contrôle de la société est activé ---

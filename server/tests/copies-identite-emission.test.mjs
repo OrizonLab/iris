@@ -317,8 +317,11 @@ if (!TEST_DATABASE_URL) {
       clientId, dateEmission: jour(), dateEcheance: jour(), ...origine, lignes,
     }, auth), 201);
     const emettre = (id, auth = sa()) => appeler('post', `/api/factures/${id}/emettre`, {}, auth);
+    // `options.categorie` : catégorie d'opération choisie sur le brouillon (PATCH …/brouillon) avant l'émission (lot RI-2/C,
+    // décision de Nelson du 15-12-2026, « Refus toujours actif » : des natures mêlées ne s'émettent qu'avec elle).
     const emise = async (clientId, options = {}) => {
       const b = await brouillon(clientId, options);
+      if (options.categorie) await ok(appeler('patch', `/api/factures/${b.id}/brouillon`, { categorieOperation: options.categorie }, options.auth ?? sa()));
       const res = await ok(emettre(b.id, options.auth ?? sa()));
       assert.equal(res.statut, 'EMISE', JSON.stringify(res));
       return res;
@@ -991,7 +994,7 @@ if (!TEST_DATABASE_URL) {
           ['TVA:10', '10.00', 'VE', '445711', '0.00', '0.11'], ['TVA:20', '20.00', 'VE', '445710', '0.00', '20.67']],
         lignes: LIGNES_ATTENDUES,
       };
-      const a = await emise(client.id, { lignes: LIGNES });
+      const a = await emise(client.id, { lignes: LIGNES, categorie: 'M' });
       assert.deepEqual(await montants(a.id), FACTURE, 'facture A');
       const AVOIR_003 = [{ designation: 'TEST FE-2a-2 avoir réglage', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 0.03, tauxTva: 20 }];
       const p1 = await ok(avoirPartiel(a.id, AVOIR_003), 201);
@@ -1007,7 +1010,7 @@ if (!TEST_DATABASE_URL) {
         lignes: [['PRESTATION', '1.000', '0.03', '20.00', '0.03', '0.04']],
       }, 'second avoir partiel : TVA par différence des bases cumulées');
       assert.deepEqual(await montants(a.id), FACTURE, 'facture A inchangée par ses avoirs');
-      const b = await emise(client.id, { lignes: LIGNES });
+      const b = await emise(client.id, { lignes: LIGNES, categorie: 'M' });
       assert.deepEqual(await montants(b.id), FACTURE, 'facture B');
       const { avoir } = await ok(annuler(b.id));
       assert.deepEqual(await montants(avoir.id), {

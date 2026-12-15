@@ -78,8 +78,10 @@ export async function datesPreremplies(
 // l'avis : des pièces posées ou un équipement loué sont des prestations de services). Proposition, d'après la
 // correspondance de la fiche, à valider par le cabinet (Q-05) : toutes les lignes PRESTATION → S, toutes ARTICLE → B. Sur un
 // brouillon, la colonne porte le choix, admis sur tout brouillon (PATCH …/brouillon) ; la proposition n'est ni stockée ni
-// renvoyée (MC-13, choix par défaut, à confirmer). À l'émission : le choix s'il existe, sinon la proposition, sinon rien pour
-// des natures mêlées sans choix (Q1 A ; FE-2d le signalera). La catégorie ne pèse sur aucun montant ni aucune écriture.
+// renvoyée (MC-13, choix par défaut, à confirmer). À l'émission : le choix s'il existe, sinon la proposition ; sans l'un ni
+// l'autre (natures mêlées sans choix, ou aucune ligne), l'émission est refusée avant le numéro, pour tout client (lot RI-2/C,
+// réserve RI-2/C de l'avis de l'expert-comptable sur #906 ; réponse de Nelson du 15-12-2026, carte « Refus toujours actif » ;
+// ./controleFactureElectronique.ts). La catégorie ne pèse sur aucun montant ni aucune écriture.
 export const CATEGORIES_OPERATION = ['B', 'S', 'M'] as const;
 export type CategorieOperation = typeof CATEGORIES_OPERATION[number];
 export const LIBELLES_CATEGORIE: Record<CategorieOperation, string> = {
@@ -316,8 +318,8 @@ export function lieuDesTravauxImprime(piece: PieceLieu): string[] {
 // un petit lot suivant » : exception à Q12 A de FE-2. Réponse de l'expert à Q-24 (#809, § 2.4) : le site d'une prestation de
 // services n'est pas une adresse de livraison, d'où la seule catégorie B ou M. Règle fiscale gardée dans le code (règle
 // permanente 1). Depuis les seules copies figées de la pièce, un avoir recopiant celles de sa facture d'origine :
-// - catégorie d'opération copiée B ou M ; sans catégorie, rien (choix par défaut C5, à confirmer : la catégorie manquante est
-//   déjà une mention manquante, RI-2) ;
+// - catégorie d'opération copiée B ou M ; sans catégorie, rien (choix par défaut C5, sans objet depuis le lot RI-2/C, qui
+//   refuse d'émettre une facture sans catégorie ; seul l'avoir d'une pièce émise avant ce lot peut encore en manquer) ;
 // - lieu copié (BG-15, Q11 A) : celui d'un client autre qu'un particulier n'est copié que si le site de l'affaire n'est pas
 //   le site de facturation (decisionLieu) ; celui d'un particulier l'est toujours (QC2 A), d'où la comparaison ci-dessous ;
 // - lieu structuré différent de l'adresse du site de facturation copiée (clientSite*), champ à champ, casse comprise, espaces

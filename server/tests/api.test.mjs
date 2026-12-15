@@ -14199,6 +14199,10 @@ if (!TEST_DATABASE_URL) {
         ],
       });
       assert.equal(brouillon.status, 201, JSON.stringify(brouillon.body));
+      // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : natures mêlées, la catégorie d'opération est
+      // choisie sur le brouillon avant l'émission (sans effet sur les montants ni sur la dernière entrée du journal).
+      const choixCategorie = await request(app).patch(`/api/factures/${brouillon.body.id}/brouillon`).set('Authorization', `Bearer ${session}`).send({ categorieOperation: 'M' });
+      assert.equal(choixCategorie.status, 200, JSON.stringify(choixCategorie.body));
       const emission = await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`);
       assert.equal(emission.status, 200, JSON.stringify(emission.body));
       const annulation = await request(app).post(`/api/factures/${emission.body.id}/annuler`).set('Authorization', `Bearer ${session}`);
@@ -14244,6 +14248,10 @@ if (!TEST_DATABASE_URL) {
         ],
       });
       assert.equal(brouillon.status, 201, JSON.stringify(brouillon.body));
+      // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : natures mêlées, la catégorie d'opération est
+      // choisie sur le brouillon avant l'émission (sans effet sur les montants ni sur la dernière entrée du journal).
+      const choixCategorie = await request(app).patch(`/api/factures/${brouillon.body.id}/brouillon`).set('Authorization', `Bearer ${session}`).send({ categorieOperation: 'M' });
+      assert.equal(choixCategorie.status, 200, JSON.stringify(choixCategorie.body));
       const emission = await request(app).post(`/api/factures/${brouillon.body.id}/emettre`).set('Authorization', `Bearer ${session}`);
       assert.equal(emission.status, 200, JSON.stringify(emission.body));
       const compteTva = await prisma.compteComptable.findUnique({ where: { code: '445710' } });
@@ -25390,6 +25398,12 @@ if (!TEST_DATABASE_URL) {
       const jour = await aujourdhui();
       return envoyer('post', `/api/interventions/${id}/facture-temps-passe`, auth, { dateEmission: jour, dateEcheance: jour, ...corps });
     };
+    // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : la facture au temps passé mêle main d'œuvre
+    // (PRESTATION) et fourniture (ARTICLE) ; sa catégorie d'opération est choisie sur le brouillon avant l'émission.
+    const choisirCategorie = async (id, auth = admin) => {
+      const res = await envoyer('patch', `/api/factures/${id}/brouillon`, auth, { categorieOperation: 'M' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    };
     const ligneTempsPasse = (mo = mainOeuvre) => ({ tempsPasse: true, designation: 'TEST Main d’œuvre au temps passé', quantite: 1, tarifTempsPasse: 'HORS_CONTRAT', catalogueFamille: 'prestations', catalogueId: mo.id });
     const interventionTempsPasse = async (objet, lignes = [ligneTempsPasse(), { designation: 'TEST Fourniture', nature: 'FOURNITURE', quantite: 1, prixUnitaireHt: 10, tauxTva: 20 }]) => {
       const devis = await envoyer('post', '/api/devis', admin, { clientId: client.id, objet: `TEST Audit FTP ${objet} ${suffixe}`, auTempsPasse: true, lignes });
@@ -25514,6 +25528,7 @@ if (!TEST_DATABASE_URL) {
       await heure(intervention.id, 1);
       const premiere = await creerFacture(intervention.id, { totalHtAttendu: 55.5 });
       assert.equal(premiere.status, 201, JSON.stringify(premiere.body));
+      await choisirCategorie(premiere.body.id);
       const emise = await request(app).post(`/api/factures/${premiere.body.id}/emettre`).set(admin);
       assert.equal(emise.status, 200, JSON.stringify(emise.body));
       assert.deepEqual([emise.body.statut, emise.body.tempsPasse, emise.body.totalHt], ['EMISE', true, 55.5]);
@@ -25531,6 +25546,7 @@ if (!TEST_DATABASE_URL) {
       const seconde = await creerFacture(intervention.id, { totalHtAttendu: 55.5 });
       assert.equal(seconde.status, 201, JSON.stringify(seconde.body));
       assert.equal(seconde.body.tempsPasse, true);
+      await choisirCategorie(seconde.body.id);
       assert.equal((await request(app).post(`/api/factures/${seconde.body.id}/emettre`).set(admin)).status, 200);
       // Un avoir partiel corrige la facture sans l'annuler : elle reste la facture vivante de l'intervention.
       const partiel = await envoyer('post', `/api/factures/${seconde.body.id}/avoirs`, admin, { lignes: [{ designation: 'TEST Geste commercial', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 5, tauxTva: 20 }] });
@@ -25658,6 +25674,7 @@ if (!TEST_DATABASE_URL) {
       await heure(intervention.id, 1);
       const creee = await creerFacture(intervention.id, { totalHtAttendu: 55.5 });
       assert.equal(creee.status, 201, JSON.stringify(creee.body));
+      await choisirCategorie(creee.body.id);
       const emise = await request(app).post(`/api/factures/${creee.body.id}/emettre`).set(admin);
       assert.equal(emise.status, 200, JSON.stringify(emise.body));
       const partiel = await envoyer('post', `/api/factures/${creee.body.id}/avoirs`, admin, { lignes: [{ designation: 'TEST Geste commercial', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 5, tauxTva: 20 }] });
@@ -25703,6 +25720,7 @@ if (!TEST_DATABASE_URL) {
       await heure(intervention.id, 1);
       const creee = await creerFacture(intervention.id, { totalHtAttendu: 55.5 });
       assert.equal(creee.status, 201, JSON.stringify(creee.body));
+      await choisirCategorie(creee.body.id);
       const emise = await request(app).post(`/api/factures/${creee.body.id}/emettre`).set(admin);
       assert.equal(emise.status, 200, JSON.stringify(emise.body));
       assert.deepEqual([emise.body.totalHt, emise.body.totalTtc], [55.5, 66.6]);
@@ -30958,6 +30976,17 @@ if (!TEST_DATABASE_URL) {
       return res.body;
     };
     const factureEmise = async (authCreation, motif, lignes, authEmission = authCreation) => emettre((await brouillonCree(authCreation, motif, lignes)).id, authEmission);
+    // Lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif ») : un brouillon de natures mêlées ne s'émet qu'avec
+    // sa catégorie d'opération, choisie ici par le compte qui l'émet (PATCH …/brouillon) ; les montants n'en dépendent pas.
+    const choisirCategorie = async (id, auth, categorieOperation = 'M') => {
+      const res = await envoyer('patch', `/api/factures/${id}/brouillon`, auth, { categorieOperation });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    };
+    const factureEmiseMelee = async (auth, motif, lignes) => {
+      const cree = await brouillonCree(auth, motif, lignes);
+      await choisirCategorie(cree.id, auth);
+      return emettre(cree.id, auth);
+    };
     const enBase = (id) => prisma.facture.findUniqueOrThrow({ where: { id }, include: { lignes: { orderBy: { ordre: 'asc' } }, ventilationTva: { orderBy: { tauxTva: 'asc' } }, journal: { orderBy: { createdAt: 'asc' } }, ecrituresComptables: true } });
     const sequence = async (annee) => (await prisma.sequenceFacture.findUnique({ where: { annee } }))?.dernierNumero ?? 0;
     // Règle de visibilité du cadrage, réécrite ici sans l'application : une pièce créée par un compte assistante technique, ou un
@@ -31022,6 +31051,9 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([relu.creeParType, relu.createdById, relu.origine, relu.chantierId], [ROLE_AT, comptes.assistante.id, 'CHANTIER', affaire.id]);
       assert.deepEqual(relu.journal.map((j) => [j.action, j.acteurId, j.detail]), [['CREATION_BROUILLON', comptes.assistante.id, 'Origine CHANTIER']]);
 
+      // Lot RI-2/C : natures mêlées, la catégorie d'opération est posée en SQL sur le brouillon (voie neutre : le journal exact
+      // ci-dessous ne compte que la création et l'émission ; le choix par l'API est éprouvé par ri2c-categorie-refus.test.mjs).
+      assert.equal(await prisma.$executeRaw`UPDATE "Facture" SET "categorieOperation" = 'M' WHERE "id" = ${cree.body.id} AND "statut" = 'BROUILLON'`, 1);
       // Émise par elle : numéro, montants inchangés, écritures équilibrées au TTC, TVA par taux ; journal d'émission à son nom.
       const emise = await emettre(cree.body.id, assistante);
       assert.match(emise.numero, /^[A-Z0-9-]*\d{4}-\d{4,}$/);
@@ -31129,7 +31161,8 @@ if (!TEST_DATABASE_URL) {
         }
         assert.match((await lire(`/api/interventions/${intervention.id}/facture-temps-passe`, jeton('admin'))).body.error, /déjà une facture \(brouillon\) : la facture au temps passé est unique/);
 
-        // Émise par elle, relue au PDF (lu par elle).
+        // Émise par elle, relue au PDF (lu par elle) ; catégorie choisie par elle d'abord (RI-2/C : main d'œuvre et fourniture).
+        await choisirCategorie(creee.body.id, assistante);
         const emise = await emettre(creee.body.id, assistante);
         assert.deepEqual([emise.statut, emise.totalTtc], ['EMISE', 78.98]);
         const texte = await texteDuPdf(await lire(`/api/factures/${creee.body.id}/document.pdf`, assistante));
@@ -31154,6 +31187,7 @@ if (!TEST_DATABASE_URL) {
         const factureAdmin = await envoyer('post', `/api/interventions/${autre.intervention.id}/facture-temps-passe`, jeton('admin'), { dateEmission: jour, dateEcheance: jour, totalHtAttendu: apercuAutre.body.totalHt });
         assert.equal(factureAdmin.status, 201, JSON.stringify(factureAdmin.body));
         assert.equal(factureAdmin.body.creeParType, 'ADMIN');
+        await choisirCategorie(factureAdmin.body.id, jeton('admin'));
         const numeroAdmin = (await emettre(factureAdmin.body.id, jeton('admin'))).numero;
         const avant = await etatFactures();
         for (const cible of [autre.intervention.id, autre.suite.id]) {
@@ -31231,7 +31265,7 @@ if (!TEST_DATABASE_URL) {
     test('montants : avoir partiel du directeur sur sa facture (22,19 € TTC) : montant des avoirs 22,19 € et reste dû 59,38 € lus par elle comme par l’administration ; avoir total du super administrateur ; type du créateur de chaque avoir figé (DIRECTEUR, SUPERADMIN) ; avoirs lus par elle (liste, PDF, journal, envois) et envoyés par elle par la messagerie, à son nom (AT-4)', async () => {
       const assistante = jeton('assistante');
       const lignes = [ligne('pose de la centrale', 0.5, 36.97, 20), ligne('fourniture des détecteurs', 1, 10.10, 5.5, 'ARTICLE'), ligne('mise en service', 2.25, 14.10, 20), ligne('fourniture des sirènes', 1, 10.10, 5.5, 'ARTICLE')];
-      const facture = await factureEmise(assistante, 'avoir partiel', lignes);
+      const facture = await factureEmiseMelee(assistante, 'avoir partiel', lignes);
       assert.equal(facture.totalTtc, 81.57);
       const avoir = await envoyer('post', `/api/factures/${facture.id}/avoirs`, jeton('directeur'), { lignes: [ligne('reprise de la pose', 0.5, 36.97, 20)] });
       assert.equal(avoir.status, 201, JSON.stringify(avoir.body));
@@ -31315,7 +31349,7 @@ if (!TEST_DATABASE_URL) {
     test('montants : règlements de sa facture en lecture : parts de 20,01 € et 15,55 € (contre-passée), identiques pour elle et pour l’administration, sans la facture de l’administration ni le total du règlement ; montant réglé 20,01 € et reste dû 39,37 € égaux ; journal de contre-passation sans le total de 1 015,55 € pour elle, avec pour l’administration', async () => {
       const assistante = jeton('assistante');
       const lignes = [ligne('pose de la centrale', 0.5, 36.97, 20), ligne('fourniture des détecteurs', 1, 10.10, 5.5, 'ARTICLE'), ligne('mise en service', 2.25, 14.10, 20), ligne('fourniture des sirènes', 1, 10.10, 5.5, 'ARTICLE')];
-      const fa = await factureEmise(assistante, 'réglée en partie', lignes);
+      const fa = await factureEmiseMelee(assistante, 'réglée en partie', lignes);
       const avoirFa = await envoyer('post', `/api/factures/${fa.id}/avoirs`, jeton('admin'), { lignes: [ligne('reprise de la pose', 0.5, 36.97, 20)] });
       assert.equal(avoirFa.status, 201, JSON.stringify(avoirFa.body));
       const fb = await factureEmise(jeton('admin'), 'de l’administration, réglée avec la sienne', [ligne('remplacement de la centrale', 1, 1000, 20)]);

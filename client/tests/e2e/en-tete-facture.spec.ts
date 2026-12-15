@@ -11,8 +11,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // - Catégorie d'opération : réponse de Nelson du 13-12-2026, « Qf-3:A » (option A : « la déduction devient une simple
 //   proposition, et l'on peut choisir B, S ou M sur tout brouillon ») ; avis de l'expert-comptable sur #876, RF-1a : « FE-2c-2
 //   doit montrer, avant toute émission à l'écran, la proposition, le choix et un choix devenu contraire aux lignes ».
-// - Lignes mêlées sans choix : « à choisir », sans refus de l'émission (MC-10 maintenu, choix par défaut, à confirmer ; Q1 A du
-//   06-12-2026 : aucun refus pour une autre donnée manquante).
+// - Lignes mêlées sans choix : « à choisir ». Depuis le lot RI-2/C (décision de Nelson du 15-12-2026, « Refus toujours actif »,
+//   exception à Q1 A, qui lève MC-10), l'émission en est refusée tant qu'aucune catégorie n'est enregistrée ; le rappel le dit,
+//   d'après la catégorie enregistrée (N6 du contrôle du cadrage RI-2/C).
 // - Choix d'affichage par défaut, à confirmer, éprouvés tels quels : MC-23 (panneau sur toute pièce, lecture seule hors
 //   brouillon de facture), MC-24 (proposition calculée à l'écran), MC-25 (« Proposition d’après les lignes » vaut absence de
 //   choix ; rappels), MC-27 (aide de la date, note (b) de l'avis sur #876), MC-29 (catégorie sur la ligne du brouillon).
@@ -38,7 +39,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Textes du cadrage (§ 2.2, § 4), apostrophe typographique.
 const OPTIONS_CATEGORIE = ['Proposition d’après les lignes', 'Livraison de biens', 'Prestation de services', 'Livraison de biens et prestation de services'];
 const RAPPEL_ECART = 'La catégorie choisie s’écarte de la proposition d’après les lignes : elle sera retenue à l’émission.';
-const RAPPEL_A_CHOISIR = 'À choisir : sans choix, la facture sera émise sans catégorie d’opération.';
+// RI-2/C (N6 du contrôle du cadrage, choix par défaut, à confirmer).
+const RAPPEL_A_CHOISIR = 'À choisir : l’émission sera refusée tant qu’aucune catégorie d’opération n’est enregistrée sur ce brouillon.';
 const AIDE_CATEGORIE = 'La catégorie d’opération ne change aucun montant ; elle est imprimée sur la facture et sur ses avoirs.';
 const AIDE_DATE_PRESTATION = 'Pour des travaux sur plusieurs jours, la date de la dernière intervention. Obligatoire pour émettre la facture d’un client particulier.';
 const ENREGISTRE = 'En-tête enregistré.';
@@ -50,6 +52,9 @@ const REFUS_PERIODE_INVERSEE = 'La période couverte commence au plus tard le jo
 const horsPeriode = (debut: string, fin: string) => `La date de la prestation doit tomber dans la période couverte (du ${debut} au ${fin}).`;
 const REFUS_REFERENCE_LONGUE = 'La référence du bon de commande compte au plus 100 caractères.';
 const SEUL_UN_BROUILLON = 'Seul un brouillon se modifie.';
+// Lot RI-2/C (server/src/domaines/factures/controleFactureElectronique.ts, texte N2 du contrôle du cadrage, choix par défaut, à
+// confirmer) : refus d'émettre une facture sans catégorie d'opération.
+const REFUS_CATEGORIE = 'Mention obligatoire manquante : catégorie d’opération (BT-23), que les lignes ne permettent pas de proposer : choisissez-la sur le brouillon (livraison de biens, prestation de services, ou livraison de biens et prestation de services) avant d’émettre.';
 // FE-2d-1 (cadrage v2, § 2.4) : signal du lieu des travaux, un texte par cause (server/src/domaines/factures/enTete.ts) ; celui
 // de l'intervention constatait le manque, aucune route ne changeant alors le site d'une intervention existante ; depuis le lot
 // QL-1, c'est celui de l'avis de l'expert-comptable sur #884 (N-28 ; cadrage QL-1, section 7, choix par défaut, à confirmer).
@@ -334,12 +339,16 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
   });
 
   // Critères 3 et 6, joués par une assistante technique (type de compte qui gère ses factures : requireGestionFactures, son
-  // périmètre par pieceVisible ; route inchangée). Lignes mêlées sans choix : « à choisir » (MC-10), sans refus de l'émission
-  // (Q1 A). Lectures écartées : un refus de l'émission faute de catégorie ; une catégorie déduite à l'émission pour des lignes
-  // mêlées ; une comparaison des textes JJ-MM-AAAA à l'écran (le 02-01-2025 précède le 01-02-2025, le 25-01-2025 tombe dans la
-  // période, mais leurs textes se comparent à l'inverse : l'écran refuserait à tort) ; des dates relues au fuseau du navigateur
-  // (Los Angeles, UTC−8 : la veille), et non telles qu'écrites.
-  test('lignes mêlées sans choix : la ligne et le panneau disent « à choisir » ; l’assistante technique enregistre la période, la date et la référence de son brouillon et l’émet sans refus ; émise, la catégorie se lit « Non renseignée », le reste aux dates exactes, sans champ ni bouton', async ({ connexion, request, session, creerClient }) => {
+  // périmètre par pieceVisible ; route inchangée). Lignes mêlées sans choix : « à choisir ». Depuis le lot RI-2/C (décision de
+  // Nelson du 15-12-2026, « Refus toujours actif », exception à Q1 A ; critère « E2E : l'émission refusée affiche le texte, puis
+  // émission après choix » du cadrage RI-2/C), l'émission est refusée tant qu'aucune catégorie n'est enregistrée, et le rappel
+  // suit la catégorie enregistrée, et non la liste avant l'enregistrement (N6 du contrôle du cadrage). Inversé par RI-2/C :
+  // avant le lot, la pièce s'émettait sans catégorie (MC-10). Lectures écartées : une émission sans catégorie ; un refus qui
+  // laisserait la pièce émise ou numérotée ; le rappel retiré dès le choix dans la liste, avant l'enregistrement ; une catégorie
+  // déduite à l'émission pour des lignes mêlées ; une comparaison des textes JJ-MM-AAAA à l'écran (le 02-01-2025 précède le
+  // 01-02-2025, le 25-01-2025 tombe dans la période, mais leurs textes se comparent à l'inverse : l'écran refuserait à tort) ;
+  // des dates relues au fuseau du navigateur (Los Angeles, UTC−8 : la veille), et non telles qu'écrites.
+  test('lignes mêlées sans choix : la ligne et le panneau disent « à choisir » ; l’assistante technique enregistre la période, la date et la référence de son brouillon ; « Émettre » est refusé au texte exact et la facture reste brouillon ; le rappel reste tant que la catégorie n’est pas enregistrée ; enregistrée, il disparaît et l’émission réussit ; émise, la catégorie se lit « Livraison de biens et prestation de services », le reste aux dates exactes, sans champ ni bouton', async ({ connexion, request, session, creerClient }) => {
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
     const suffixe = suffixeUnique();
@@ -359,15 +368,16 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     await expect(panneau.getByText('Proposition d’après les lignes : Aucune : les lignes mêlent prestations et articles', { exact: true })).toBeVisible();
     await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toBeVisible();
     await expect(panneau.getByText(RAPPEL_ECART, { exact: true })).toHaveCount(0);
-    // Un choix retire « à choisir », sans rappel d'écart (aucune proposition) ; revenu à la proposition, « à choisir » revient.
+    // N6 : un choix dans la liste, non enregistré, laisse le rappel (l'émission serait encore refusée), sans rappel d'écart
+    // (aucune proposition) ; revenu à la proposition, le rappel reste.
     const categorie = listeCategorie(panneau);
     await categorie.selectOption({ label: 'Livraison de biens et prestation de services' });
-    await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toHaveCount(0);
+    await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toBeVisible();
     await expect(panneau.getByText(RAPPEL_ECART, { exact: true })).toHaveCount(0);
     await categorie.selectOption({ label: 'Proposition d’après les lignes' });
     await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toBeVisible();
 
-    // Période, date et référence, sans choix de catégorie.
+    // Période, date et référence, sans choix de catégorie : le rappel reste.
     const reference = `Commande AT ${suffixe}`;
     await saisirDates(panneau, '02-01-2025', '01-02-2025', '25-01-2025');
     await champ(panneau, 'Référence du bon de commande').fill(reference);
@@ -379,23 +389,51 @@ test.describe('en-tête de la facture : écrans (FE-2c-2)', () => {
     await expect(champ(panneau, 'Fin de la période couverte')).toHaveValue('01-02-2025');
     await expect(champ(panneau, 'Date de la prestation')).toHaveValue('25-01-2025');
     await expect(boutonEnregistrer(panneau)).toBeDisabled();
+    await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toBeVisible();
     await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Catégorie d’opération : à choisir']);
     await signalFeSousOrigine(ligne);
-    expect(enTeteLu(await lirePiece(a, brouillon.id))).toEqual({ statut: 'BROUILLON', categorieOperation: null, referenceAchat: reference, periodeDebut: '2025-01-02', periodeFin: '2025-02-01', datePrestation: '2025-01-25' });
+    const enregistre = { statut: 'BROUILLON', categorieOperation: null, referenceAchat: reference, periodeDebut: '2025-01-02', periodeFin: '2025-02-01', datePrestation: '2025-01-25' };
+    expect(enTeteLu(await lirePiece(a, brouillon.id))).toEqual(enregistre);
 
-    // L'émission n'est pas refusée faute de catégorie ; émise, aucune catégorie n'est retenue.
+    // « Émettre » sans catégorie : refus du serveur affiché tel quel, en tête de page ; la facture reste brouillon, sans numéro.
+    const refus = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${brouillon.id}/emettre` && r.request().method() === 'POST');
+    await ligne.getByRole('button', { name: 'Émettre', exact: true }).click();
+    const reponseRefus = await refus;
+    expect(reponseRefus.status(), await reponseRefus.text()).toBe(409);
+    expect((await reponseRefus.json() as { error: string }).error).toBe(REFUS_CATEGORIE);
+    await expect(page.getByRole('alert')).toHaveText(REFUS_CATEGORIE);
+    await expect(ligne).toHaveCount(1);
+    await expect(ligne.getByRole('button', { name: 'Émettre', exact: true })).toBeVisible();
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Catégorie d’opération : à choisir']);
+    const refusee = await lirePiece(a, brouillon.id);
+    expect(enTeteLu(refusee)).toEqual(enregistre);
+    expect(refusee.numero).toBeNull();
+    // Le rappel reste tant que la catégorie n'est pas enregistrée (N6), même choisie dans la liste.
+    await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toBeVisible();
+    await categorie.selectOption({ label: 'Livraison de biens et prestation de services' });
+    await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toBeVisible();
+
+    // Catégorie enregistrée : le rappel disparaît, la ligne dit le choix ; l'émission réussit et retient le choix.
+    const reponseChoix = await enregistrer(panneau, brouillon.id);
+    expect(reponseChoix.status(), await reponseChoix.text()).toBe(200);
+    expect(patchs).toEqual([{ periodeDebut: '02-01-2025', periodeFin: '01-02-2025', datePrestation: '25-01-2025', referenceAchat: reference }, { categorieOperation: 'M' }]);
+    await expect(panneau.getByRole('status')).toHaveText(ENREGISTRE);
+    await expect(panneau.getByText(RAPPEL_A_CHOISIR, { exact: true })).toHaveCount(0);
+    await expect(panneau.getByText(RAPPEL_ECART, { exact: true })).toHaveCount(0);
+    await expect(sousOrigineSansSignalFe(ligne)).toHaveText(['Catégorie d’opération : Livraison de biens et prestation de services (choix)']);
+    expect(enTeteLu(await lirePiece(a, brouillon.id))).toEqual({ ...enregistre, categorieOperation: 'M' });
     const emise = await emettreDepuisLaListe(page, ligne, brouillon.id);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    expect(emise.categorieOperation).toBeNull();
+    expect(emise.categorieOperation).toBe('M');
     await expect(panneau.getByRole('heading', { level: 2 })).toHaveText(`En-tête de la facture ${emise.numero}`);
     await sansSaisie(panneau);
     expect(await lectureSeule(panneau)).toEqual([
-      ['Catégorie d’opération', 'Non renseignée'],
+      ['Catégorie d’opération', 'Livraison de biens et prestation de services'],
       ['Référence du bon de commande', reference],
       ['Période couverte', 'du 02-01-2025 au 01-02-2025'],
       ['Date de la prestation', '25-01-2025'],
     ]);
-    expect(enTeteLu(await lirePiece(a, brouillon.id))).toEqual({ statut: 'EMISE', categorieOperation: null, referenceAchat: reference, periodeDebut: '2025-01-02', periodeFin: '2025-02-01', datePrestation: '2025-01-25' });
+    expect(enTeteLu(await lirePiece(a, brouillon.id))).toEqual({ ...enregistre, statut: 'EMISE', categorieOperation: 'M' });
   });
 
   // Critère 4 (contrôles avant l'envoi, compteur de requêtes PATCH), et cadrage § 2.2 : le serveur reste juge (son refus

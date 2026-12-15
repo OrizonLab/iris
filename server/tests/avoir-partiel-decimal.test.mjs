@@ -287,7 +287,14 @@ if (!TEST_DATABASE_URL) {
       clientId: client.id, dateEmission: jour().fr, dateEcheance: jour().fr, origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST décimal ${motif} ${suffixe()}`,
       lignes: lignes.map((l) => (Number(l.tauxTva) === 0 ? { ...l, casTvaZeroId: casEssai.id } : l)),
     }, auth), 201);
-    const factureEmise = async (auth, motif, lignes) => ok(appeler('post', `/factures/${(await brouillon(auth, motif, lignes)).id}/emettre`, {}, auth));
+    // `categorie` : catégorie d'opération posée en SQL sur le brouillon avant l'émission (lot RI-2/C, décision de Nelson du
+    // 15-12-2026, « Refus toujours actif » : des natures mêlées ne s'émettent qu'avec elle). Voie neutre : le journal exact de la
+    // série ne compte que la création, l'émission et le règlement ; le choix par l'API est éprouvé par ri2c-categorie-refus.test.mjs.
+    const factureEmise = async (auth, motif, lignes, { categorie = null } = {}) => {
+      const cree = await brouillon(auth, motif, lignes);
+      if (categorie) assert.equal(await prisma.$executeRaw`UPDATE "Facture" SET "categorieOperation" = ${categorie} WHERE "id" = ${cree.id} AND "statut" = 'BROUILLON'`, 1);
+      return ok(appeler('post', `/factures/${cree.id}/emettre`, {}, auth));
+    };
     const avoir = (id, lignes, auth) => appeler('post', `/factures/${id}/avoirs`, { lignes }, auth);
     const avoirCree = (id, lignes, auth) => ok(avoir(id, lignes, auth), 201);
     // Soldes d'une pièce dans la liste non paginée d'un lecteur : [statut, montantAvoirs, montantRegle, resteDu].
@@ -521,7 +528,7 @@ if (!TEST_DATABASE_URL) {
     // la place aux autres). Chaque avoir est comparé au témoin à sa création ; chaque refus est prouvé par l'empreinte de la base et la
     // séquence ; puis tout est relu en base. Lectures écartées : voir le jeu de montants et le témoin.
     const serie = async ({ auteurFacture, auteurs, refusPar, motif }) => {
-      const facture = await factureEmise(par(auteurFacture), motif, LIGNES_SERIE);
+      const facture = await factureEmise(par(auteurFacture), motif, LIGNES_SERIE, { categorie: 'M' });
       assert.deepEqual([facture.creeParType, ...totaux(facture)], [ROLE[auteurFacture], ...F_SERIE.totaux], 'facture F');
       assert.deepEqual(ventilation(facture), F_SERIE.ventilation, 'facture F : ventilation');
       const temoin = temoinSerie();

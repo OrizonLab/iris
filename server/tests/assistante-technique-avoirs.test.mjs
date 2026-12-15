@@ -350,7 +350,14 @@ if (!TEST_DATABASE_URL) {
       ...(origine ?? { origine: 'HORS_AFFAIRE', motifHorsAffaire: `TEST AT-4 ${motif} ${suffixe()}` }),
     }, auth), 201);
     const emettre = (id, auth) => ok(appeler('post', `/factures/${id}/emettre`, {}, auth));
-    const factureEmise = async (authCreation, motif, lignes, { authEmission = authCreation, ...options } = {}) => emettre((await brouillon(authCreation, motif, lignes, options)).id, authEmission);
+    // `categorie` : catégorie d'opération posée en SQL sur le brouillon avant l'émission (lot RI-2/C, décision de Nelson du
+    // 15-12-2026, « Refus toujours actif » : des natures mêlées ne s'émettent qu'avec elle). Voie neutre : les journaux exacts de
+    // ce fichier ne comptent que la création et l'émission ; le choix par l'API est éprouvé par ri2c-categorie-refus.test.mjs.
+    const factureEmise = async (authCreation, motif, lignes, { authEmission = authCreation, categorie = null, ...options } = {}) => {
+      const cree = await brouillon(authCreation, motif, lignes, options);
+      if (categorie) assert.equal(await prisma.$executeRaw`UPDATE "Facture" SET "categorieOperation" = ${categorie} WHERE "id" = ${cree.id} AND "statut" = 'BROUILLON'`, 1);
+      return emettre(cree.id, authEmission);
+    };
     const avoir = (id, lignes, auth) => appeler('post', `/factures/${id}/avoirs`, { lignes }, auth);
     const avoirCree = (id, lignes, auth) => ok(avoir(id, lignes, auth), 201);
     const annuler = (id, auth) => appeler('post', `/factures/${id}/annuler`, {}, auth);
@@ -370,7 +377,7 @@ if (!TEST_DATABASE_URL) {
     // Scénario des avoirs entre auteurs (montants ci-dessus) : F créée et émise par `auteurF`, A1 par l'administration, A2 par
     // `auteurA2`, A3 par l'administration.
     const scenarioEntreAuteurs = async (auteurF, auteurA2, motif) => {
-      const facture = await factureEmise(auteurF, motif, LIGNES_F);
+      const facture = await factureEmise(auteurF, motif, LIGNES_F, { categorie: 'M' });
       const a1 = await avoirCree(facture.id, A1.lignes, par('AD'));
       const a2 = await avoirCree(facture.id, A2.lignes, auteurA2);
       const a3 = await avoirCree(facture.id, A3.lignes, par('AD'));
@@ -635,7 +642,7 @@ if (!TEST_DATABASE_URL) {
     // comprise (23,80 € et non 23,81 €, la TVA ligne par ligne), écritures inversées (lecture écartée : recopiées sans inversion).
     test('montants : annulation par elle de sa facture, puis d’une facture de son poste émise par l’administration : avoir total aux montants de la facture (248,33 €, ventilation 23,80 € et 5,50 €), écritures inversées relues en base, PDF ; facture annulée, journal à son nom, numéros consécutifs', async () => {
       for (const [cas, emetteur] of [['émise par elle', par('AT')], ['émise par l’administration', par('AD')]]) {
-        const facture = await factureEmise(par('AT'), `annulation, ${cas}`, LIGNES_F, { authEmission: emetteur });
+        const facture = await factureEmise(par('AT'), `annulation, ${cas}`, LIGNES_F, { authEmission: emetteur, categorie: 'M' });
         assert.equal(facture.creeParType, ROLE_AT, cas);
         const avant = await sequenceAvoirs();
         const res = await annuler(facture.id, par('AT'));
