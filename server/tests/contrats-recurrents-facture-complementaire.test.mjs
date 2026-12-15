@@ -37,7 +37,7 @@
 import assert from 'node:assert/strict';
 import test, { describe, mock } from 'node:test';
 import {
-  ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, RAPPEL_FACTURE_COMPLEMENTAIRE, REFUS, TEXTES, banc, centimes, exact, fr,
+  ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, MENTION_REGULARISATION_DEFAUT, RAPPEL_FACTURE_COMPLEMENTAIRE, REFUS, TEXTES, banc, centimes, exact, fr,
 } from './aides/facture-echeance.mjs';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
@@ -656,6 +656,22 @@ if (!process.env.TEST_DATABASE_URL) {
         const p = await periodeDe(contrat.id, T2, b.par(code));
         assert.deepEqual([p.facture, p.factures], [lisible(origine), [lisible(origine), lisible(complement, null)]], `${code} : tout`);
       }
+      // Facture de l'administration réglée (règlement saisi par l'administration) : l'assistante, qui ne lit ni la pièce ni ses
+      // règlements (404), la voit toujours « EMISE » dans `factures`, à l'échéancier comme à l'aperçu ; l'administration lit
+      // « REGLEE ». Écarte le statut brut rendu hors du périmètre (il dirait que l'administration a été payée).
+      const { totalTtc } = await b.facture(origine.id);
+      await b.ok(b.appeler('post', '/reglements', {
+        clientId: b.client.id, dateReglement: fr(b.jour), montant: totalTtc, moyen: 'VIREMENT', affectations: [{ factureId: origine.id, montant: totalTtc }],
+      }, b.par('AD')), 201);
+      assert.equal((await b.facture(origine.id)).statut, 'REGLEE');
+      for (const code of ASSISTANTES) {
+        await b.refuse(() => b.appeler('get', `/factures/${origine.id}/reglements`, undefined, b.par(code)), 404, REFUS.factureIntrouvable, `${code} : règlements de la pièce de l’administration`);
+        const p = await periodeDe(contrat.id, T2, b.par(code));
+        const apercu = await b.ok(b.apercu(contrat.id, T2, b.par(code)));
+        assert.deepEqual([p.factures[0], apercu.factures[0]], [masquee, masquee], `${code} : facture réglée de l’administration rendue « EMISE »`);
+        assert.ok(!JSON.stringify([p, apercu]).includes('REGLEE'), `${code} : aucun statut « REGLEE » hors du périmètre`);
+      }
+      for (const code of ADMINISTRATION) assert.equal((await periodeDe(contrat.id, T2, b.par(code))).factures[0].statut, 'REGLEE', `${code} : statut réel`);
     });
 
     // Droits des deux routes pour une facture complémentaire (inchangés, session seule) : les sept autres types reçoivent le 403
@@ -752,6 +768,122 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(reponses.find((r) => r.status === 409).body.error, REFUS.dejaFacturee);
         assert.equal(await vivantesDeL3(L3), 1);
       }
+    });
+    // ==================================================================================================================
+    // Tests ajoutés par l'audit des montants de #924 (premier passage, 15-12-2026).
+    // ==================================================================================================================
+
+    // C3 et point 4 du cadrage (« période couverte du premier au dernier jour facturé de ses lignes ») : L3, ajoutée au
+    // 10-04-2025, est close au 20-05-2025 avant sa facture complémentaire. Part de L3 du 10-04 au 20-05 : 45,55 × (21/30 +
+    // 20/31) = 45,55 × 1 251/930 = 61,2721… → 61,27 € HT ; TVA 20 % 12,254 → 12,25 € ; TTC 73,52 €. Période couverte préremplie
+    // du 10-04 au 20-05 et date de la prestation au 20-05 (dernier jour couvert par ses lignes), dans l'aperçu comme sur le
+    // brouillon créé ; sur le brouillon, une fin au 31-05 (entre les jours facturés et l'échéancier) porte l'avertissement, une
+    // fin au 20-05 non. Lectures écartées : période couverte jusqu'à la fin de la période de l'échéancier (« du 10-04 au 30-06 »
+    // lu comme « jusqu'à la fin du trimestre ») ; date de la prestation à la fin de la période (30-06), hors de la période
+    // couverte ; L3 comptée jusqu'à la fin du trimestre (122,99) ; avertissement supprimé sur le seul premier jour facturé.
+    test('audit #924 : facture complémentaire d’une ligne close dans la période (10-04 au 20-05-2025) ; période couverte et date de la prestation au dernier jour facturé de ses lignes, 61,27 € HT', async () => {
+      const contrat = await contratExemple('close', { lignes: [ligne('TEST CR-S3 close L1', '100')] });
+      await facturerEtEmettre(contrat.id, T2);
+      const L3 = await ajouterL3(contrat.id, 'close');
+      await b.ok(b.cloturerLigne(contrat.id, L3.id, '20-05-2025'));
+      assert.equal(exact.abonnement({ prix: '45.55', debut: '2025-04-10', fin: '2025-05-20' }).ht, 6127n, 'témoin exact');
+      const apercu = await b.ok(b.apercu(contrat.id, T2));
+      assert.deepEqual([apercu.complementaire, apercu.dateAuPlusTot, apercu.mentions], [true, '2025-04-10', { periodeDebut: '2025-04-10', periodeFin: '2025-05-20', datePrestation: '2025-05-20' }]);
+      assert.deepEqual(apercu.lignes.map((l) => [l.ligneId, l.debut, l.fin, centimes(l.montantHt)]), [[L3.id, '2025-04-10', '2025-05-20', 6127n]]);
+      assert.deepEqual([centimes(apercu.totalHt), centimes(apercu.totalTva), centimes(apercu.totalTtc)], [6127n, exact.tva(6127n, '20'), 7352n]);
+      const creee = await b.ok(b.creer(contrat.id, T2, { totalHtAttendu: 61.27 }), 201);
+      const f = await b.facture(creee.id);
+      assert.deepEqual([f.periodeDebut, f.periodeFin, f.datePrestation, f.totalHt, f.totalTva, f.totalTtc], ['2025-04-10', '2025-05-20', '2025-05-20', '61.27', '12.25', '73.52']);
+      assert.deepEqual((await b.echeancesDeFacture(creee.id)).map((e) => [e.periodeFin, e.dateFacturationPrevue, e.debut, e.fin, e.montantHt]), [['2025-06-30', '2025-04-10', '2025-04-10', '2025-05-20', '61.27']]);
+      assert.deepEqual((await b.ok(b.modifierBrouillon(creee.id, { periodeFin: '31-05-2025' }))).avertissements, [ecartPeriode('10-04-2025', '31-05-2025', '01-04-2025', '30-06-2025')], 'fin au 31-05 : avertissement');
+      assert.deepEqual((await b.ok(b.modifierBrouillon(creee.id, { periodeFin: '20-05-2025' }))).avertissements, [], 'fin au 20-05, jours facturés : aucun avertissement');
+    });
+
+    // N8 du contrôle du cadrage, vérifiée : une facture complémentaire peut porter la régularisation de fin d'année quand elle
+    // refacture une ligne de la période après l'avoir total de la facture qui la portait (une ligne ajoutée n'en porte jamais :
+    // elle ne couvre pas l'année civile entière). Contrat de maintenance trimestriel à échoir : L1 à prix annuel de 1 000,01 € HT
+    // (trimestres 250,00 €, 4e trimestre régularisé 1 000,01 − 750,00 = 250,01 €), L2 de 100,00 € HT par mois. 4e trimestre 2025
+    // facturé et émis (L1, L2) ; L3 de 45,55 € HT par mois ajoutée au 10-10-2025 : 45,55 × (22/31 + 2) = 123,4258… → 123,43 €,
+    // facture complémentaire émise ; avoir total de la première. L1 et L2 se refacturent par une facture complémentaire : L1 à
+    // 250,01 € régularisée (prix annuel copié, 1 000,01 €), L2 à 300,00 € ; 550,01 € HT, TVA 110,00 €, TTC 660,01 € ; la mention
+    // de régularisation est copiée à l'émission et imprimée. Lectures écartées : une facture complémentaire sans régularisation
+    // (250,00 € ou mention absente, lecture de N8 dans le corps de #924) ; une refacturation au trimestre ordinaire.
+    test('audit #924 : facture complémentaire qui refacture, après l’avoir total de la première facture, une ligne régularisée en fin d’année (250,01 €, mention copiée et imprimée)', async () => {
+      const T4 = '2025-10-01';
+      const contrat = await b.creerContrat({ ...TRIMESTRIEL({ type: 'MAINTENANCE' }), lignes: [
+        ligne('TEST CR-S3 régularisation L1', '1000,01', { periodePrix: 'AN' }), ligne('TEST CR-S3 régularisation L2', '100'),
+      ] });
+      const [L1, L2] = contrat.lignes;
+      const premiere = await facturerEtEmettre(contrat.id, T4);
+      assert.deepEqual((await b.echeancesDeFacture(premiere.id)).map((e) => [e.contratRecurrentLigneId, e.montantHt, e.regularisation]).sort(), [[L1.id, '250.01', true], [L2.id, '300.00', false]].sort());
+      const L3 = await ajouterL3(contrat.id, 'régularisation', { dateDebut: '10-10-2025' });
+      assert.equal(exact.abonnement({ prix: '45.55', debut: '2025-10-10', fin: '2025-12-31' }).ht, 12343n, 'témoin exact');
+      const complement = await facturerEtEmettre(contrat.id, T4);
+      assert.deepEqual((await b.echeancesDeFacture(complement.id)).map((e) => [e.contratRecurrentLigneId, e.montantHt, e.regularisation]), [[L3.id, '123.43', false]]);
+      await b.ok(b.avoirTotal(premiere.id));
+      const apercu = await b.ok(b.apercu(contrat.id, T4));
+      assert.deepEqual([apercu.complementaire, apercu.dateAuPlusTot, apercu.mentions], [true, T4, { periodeDebut: T4, periodeFin: '2025-12-31', datePrestation: '2025-12-31' }]);
+      assert.deepEqual(apercu.lignes.map((l) => [l.ligneId, centimes(l.montantHt), l.regularisation, l.prixAnnuelHt]), [[L1.id, 25001n, true, 1000.01], [L2.id, 30000n, false, null]]);
+      const refaite = await facturerEtEmettre(contrat.id, T4);
+      assert.deepEqual((await b.journalEnBase(refaite.id)).filter((j) => j.action === 'CREATION_BROUILLON').map((j) => j.detail), [detailCreation(contrat.libelle, '01-10-2025', '31-12-2025', true)]);
+      assert.deepEqual((await b.echeancesDeFacture(refaite.id)).map((e) => [e.contratRecurrentLigneId, e.montantHt, e.regularisation, e.prixAnnuelHt]).sort(), [[L1.id, '250.01', true, '1000.01'], [L2.id, '300.00', false, null]].sort());
+      const f = await b.facture(refaite.id);
+      assert.deepEqual([f.totalHt, f.totalTva, f.totalTtc, f.mentionRegularisation], ['550.01', '110.00', '660.01', MENTION_REGULARISATION_DEFAUT]);
+      const pdf = await b.pdf(refaite.id);
+      assert.ok(pdf.includes(TEXTES.regularisation('1 000,01 €')), `PDF : mention de régularisation absente : ${pdf}`);
+    });
+
+    // B1 du contrôle du cadrage, période toute figée (branche réécrite par le lot) : son total et ses lignes sont ceux de ses
+    // échéances figées, même si le contrat a changé depuis (dérive simulée en SQL, déclencheur `ligne_contrat_recurrent_figee`
+    // désactivé le temps d'une transaction, comme le test « B1, période en partie facturée »). Trimestriel sans remise, L1 de
+    // 100,00 € HT par mois ; 2e trimestre facturé en brouillon (300,00 € HT). Dérive : prix de L1 porté à 120,00 € (recalculé :
+    // 360,00 €). Échéancier : écart de concordance signalé ; période « Brouillon », figée, 300,00 € HT, L1 à 300,00 €. Lecture
+    // écartée : le total ou la ligne de l'échéancier recalculé (360,00 €). Contrat rétabli : plus d'écart.
+    test('audit #924 : période toute figée, total et ligne aux montants de leur échéance (300,00 €) malgré un contrat changé en SQL (360,00 € recalculés)', async () => {
+      const contrat = await contratExemple('figée dérive', { lignes: [ligne('TEST CR-S3 figée dérive L1', '100')] });
+      const [L1] = contrat.lignes;
+      await b.facturer(contrat.id, T2);
+      const deriver = async (prix) => {
+        const connexion = await b.pool.connect();
+        try {
+          await connexion.query('BEGIN');
+          await connexion.query('ALTER TABLE "ContratRecurrentLigne" DISABLE TRIGGER ligne_contrat_recurrent_figee');
+          await connexion.query('UPDATE "ContratRecurrentLigne" SET "prixUnitaireHt" = $1 WHERE "id" = $2', [prix, L1.id]);
+          await connexion.query('ALTER TABLE "ContratRecurrentLigne" ENABLE TRIGGER ligne_contrat_recurrent_figee');
+          await connexion.query('COMMIT');
+        } catch (erreur) {
+          await connexion.query('ROLLBACK');
+          throw erreur;
+        } finally { connexion.release(); }
+      };
+      await deriver('120.00');
+      try {
+        const echeancier = await b.echeancier(contrat.id);
+        assert.match(echeancier.ecartConcordance ?? '', /^Les montants déjà facturés de ce contrat ne concordent plus avec son échéancier \(ligne « TEST CR-S3 figée dérive L1 », période commençant le 01-04-2025\) : /);
+        const p = echeancier.periodes.find((x) => x.debut === T2);
+        assert.deepEqual([p.statutFacturation, p.montantsFiges, p.montantsFigesEnPartie, centimes(p.totalHt), lignesVues(p)],
+          ['BROUILLON', true, false, 30000n, [[L1.id, T2, '2025-06-30', 30000n, 'BROUILLON', true]]]);
+        assert.equal(centimes(echeancier.periodes.find((x) => x.debut === T3).totalHt), 36000n, 'témoin : le trimestre suivant, calculé, suit le prix changé');
+      } finally {
+        await deriver('100.00');
+      }
+      assert.equal((await b.echeancier(contrat.id)).ecartConcordance, null, 'contrat rétabli : plus d’écart');
+    });
+    // T de l'audit des montants de #924 (non bloquant) : B1, période toute figée dont la première facture vivante n'est pas la
+    // plus ancienne date prévue. Avoir total de la facture d'origine (L1, L2 ; date prévue 01-04), la facture complémentaire de L3
+    // (date au plus tôt 10-04) restant vivante ; L1 et L2 refacturées par une facture complémentaire (date au plus tôt 01-04).
+    // La période, toute figée, porte la date prévue la plus ancienne de ses échéances vivantes (01-04), et non celle de sa
+    // première facture vivante (10-04) ni la plus tardive. Total : 412,50 + 122,99 = 535,49 € HT.
+    test('audit #924 (T) : période toute figée après l’avoir de la facture d’origine et sa refacturation ; date prévue la plus ancienne (01-04-2025), et non celle de la première facture vivante (10-04-2025)', async () => {
+      const contrat = await contratExemple('date prévue figée');
+      const t2 = await facturerEtEmettre(contrat.id, T2);
+      await ajouterL3(contrat.id, 'date prévue figée');
+      const complement = await facturerEtEmettre(contrat.id, T2);
+      await b.ok(b.avoirTotal(t2.id));
+      const refaite = await b.facturer(contrat.id, T2);
+      const p = await periodeDe(contrat.id, T2);
+      assert.deepEqual([p.debut, p.fin, p.dateFacturationPrevue, p.statutFacturation, p.montantsFiges, centimes(p.totalHt), p.factures],
+        [T2, '2025-06-30', T2, 'BROUILLON', true, 53549n, [lisible(complement), lisible(refaite, null)]]);
     });
   });
 }

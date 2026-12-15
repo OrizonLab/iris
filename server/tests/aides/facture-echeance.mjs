@@ -127,7 +127,7 @@ export const REFUS = {
 // défaut, à confirmer, relevé dans contratsRecurrents/facturation.ts).
 // Lot CR-S3 (K-1b Q3 A ; point 7 du cadrage, texte C6, à confirmer) : rappel sans refus de l'aperçu d'une facture
 // complémentaire, code FACTURE_COMPLEMENTAIRE.
-export const RAPPEL_FACTURE_COMPLEMENTAIRE = 'Cette échéance a déjà une facture : celle-ci la complète, pour les seules lignes qui n’y figurent pas.';
+export const RAPPEL_FACTURE_COMPLEMENTAIRE = 'Cette échéance a déjà une facture : celle-ci facture à part les seules lignes qui n’y figurent pas.';
 export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 
 // Textes imprimés (§ 3.2.3 et § 3.2.5). Défaut de la mention de régularisation : texte (a') de l'avis de l'expert-comptable sur

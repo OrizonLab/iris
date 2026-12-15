@@ -41,7 +41,7 @@ export const REFUS_PERIODE_ABSENTE = 'Échéance introuvable dans l’échéanci
 // période ont déjà une facture non annulée ni abandonnée (texte : choix C6, à confirmer).
 export const REFUS_DEJA_FACTUREE = 'Toutes les lignes de cette échéance ont déjà une facture (brouillon ou émise).';
 // Facture complémentaire (K-1b Q3 A, lot CR-S3 ; textes : choix C6, à confirmer).
-export const RAPPEL_FACTURE_COMPLEMENTAIRE = 'Cette échéance a déjà une facture : celle-ci la complète, pour les seules lignes qui n’y figurent pas.';
+export const RAPPEL_FACTURE_COMPLEMENTAIRE = 'Cette échéance a déjà une facture : celle-ci facture à part les seules lignes qui n’y figurent pas.';
 export const refusAvantDateComplement = (date: string) => `La facture complémentaire de cette échéance est datée au plus tôt du ${jourFr(date)} (premier jour facturé de ses lignes).`;
 export const refusAjoutLigne = (borne: string) => `Le contrat est facturé pour la période qui commence le ${jourFr(borne)} : une ligne nouvelle commence au plus tôt ce jour-là ; sa part de cette période se facture par une facture complémentaire.`;
 export const REFUS_CONTRAT_FACTURE = 'Ce contrat a une facture d’échéance : il ne se modifie plus.';
@@ -153,10 +153,15 @@ async function facturesDuContrat(tx: Prisma.TransactionClient, contratId: string
 }
 type FactureDuContrat = Awaited<ReturnType<typeof facturesDuContrat>>[number];
 const factureLisible = (f: FactureDuContrat | null) => (f && f.visible ? { id: f.id, numero: f.numero, statut: f.statut } : null);
-// Factures vivantes d'une période (non annulées ni abandonnées), dans l'ordre de leur création : identifiant et numéro
-// dans le périmètre du lecteur seulement, le statut toujours (choix par défaut 2, étendu par CR-S3, B4).
+// Factures vivantes d'une période (non annulées ni abandonnées), dans l'ordre de leur création : identifiant, numéro et
+// statut dans le périmètre du lecteur ; hors de lui, identifiant et numéro nuls, statut réduit à « BROUILLON » ou « EMISE »
+// (une facture réglée y est rendue « EMISE » : son règlement reste hors de la lecture de l'assistante technique, qui ne voit
+// ni la pièce ni ses règlements ; choix par défaut 2, étendu par CR-S3, B4 ; réduction du statut : la plus restrictive, à
+// confirmer).
 const facturesLisibles = (vivantes: FactureDuContrat[]) =>
-  vivantes.map((f) => (f.visible ? { id: f.id, numero: f.numero, statut: f.statut } : { id: null, numero: null, statut: f.statut }));
+  vivantes.map((f) => (f.visible
+    ? { id: f.id, numero: f.numero, statut: f.statut }
+    : { id: null, numero: null, statut: f.statut === 'BROUILLON' ? 'BROUILLON' : 'EMISE' }));
 
 // État d'une période de l'échéancier calculé selon la règle « une ligne et une période, une seule facture » (K-1b Q3 A, lot
 // CR-S3) : ses factures vivantes, sa facturation (facturationDePeriode), les lignes encore sans facture, et si la facture

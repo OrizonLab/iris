@@ -30,7 +30,8 @@ export function peutPreparer(statut: string | null | undefined, contratAnnule: b
 
 // Facture non annulée d'une période, rendue seulement dans le périmètre du lecteur (sinon null ; choix par défaut 2).
 export type FactureDeLEcheance = { id: string; numero: string | null; statut: string };
-// Factures vivantes d'une période (lot CR-S3) : identifiant et numéro nuls hors du périmètre du lecteur, statut toujours.
+// Factures vivantes d'une période (lot CR-S3) : identifiant et numéro nuls hors du périmètre du lecteur, statut toujours,
+// réduit hors de lui à « BROUILLON » ou « EMISE » (une facture réglée n'y est pas distinguée).
 export type FactureDeLaPeriode = { id: string | null; numero: string | null; statut: string };
 
 // --- Aperçu (GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture) ---
