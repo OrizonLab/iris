@@ -823,6 +823,7 @@ AD | GET /api/factures/a-regler | — | défaut | clés .factures[].client | act
 AD | GET /api/factures/a-regler | — | défaut | éléments .factures[] | facture-at-emise, facture-emise, « <numéro> » ×2
 AD | GET /api/factures/chronologie | — | défaut | clés . | derniereDateEmission
 AD | GET /api/factures/export-comptable.csv | — | défaut | réponse | 200 text/csv
+AD | GET /api/factures/reglages-paiement | — | défaut | clés . | delaiPaiementJours, seuilEcheancePaiementJours
 AD | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 AD | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 AD | GET /api/heures | — | défaut | clés [] | archivedAt, archivedById, chantier, chantierId, commentaire, createdAt, createdById, date, id, intervenant, intervenantId, motifArchivage, nbrHeures, tauxHoraireApplique, updatedAt, updatedById
@@ -1188,7 +1189,7 @@ AD | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mention
 AD | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 AD | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 AD | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 AD | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 AD | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
@@ -1979,6 +1980,7 @@ AD-COM | GET /api/factures/a-regler | — | défaut | clés .factures[].client |
 AD-COM | GET /api/factures/a-regler | — | défaut | éléments .factures[] | facture-at-emise, facture-emise, « <numéro> » ×2
 AD-COM | GET /api/factures/chronologie | — | défaut | clés . | derniereDateEmission
 AD-COM | GET /api/factures/export-comptable.csv | — | défaut | réponse | 200 text/csv
+AD-COM | GET /api/factures/reglages-paiement | — | défaut | clés . | delaiPaiementJours, seuilEcheancePaiementJours
 AD-COM | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 AD-COM | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 AD-COM | GET /api/heures | — | défaut | clés [] | archivedAt, archivedById, chantier, chantierId, commentaire, createdAt, createdById, date, id, intervenant, intervenantId, motifArchivage, nbrHeures, tauxHoraireApplique, updatedAt, updatedById
@@ -2344,7 +2346,7 @@ AD-COM | GET /api/mentions-legales | — | défaut | éléments [] | « TEST men
 AD-COM | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 AD-COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 AD-COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD-COM | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 AD-COM | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 AD-COM | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
@@ -2998,6 +3000,7 @@ AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | clés .fac
 AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | clés .facture.client | id, raisonSociale
 AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | éléments .interventionsLiees[] | (aucun)
 AT | GET /api/factures/chronologie | — | défaut | clés . | derniereDateEmission
+AT | GET /api/factures/reglages-paiement | — | défaut | clés . | delaiPaiementJours, seuilEcheancePaiementJours
 AT | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 AT | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 AT | GET /api/heures | — | défaut | clés [] | archivedAt, archivedById, chantier, chantierId, commentaire, createdAt, createdById, date, id, intervenant, intervenantId, motifArchivage, nbrHeures, updatedAt, updatedById
@@ -5206,6 +5209,7 @@ DIR | GET /api/factures/a-regler | — | défaut | clés .factures[].client | ac
 DIR | GET /api/factures/a-regler | — | défaut | éléments .factures[] | facture-at-emise, facture-emise, « <numéro> » ×2
 DIR | GET /api/factures/chronologie | — | défaut | clés . | derniereDateEmission
 DIR | GET /api/factures/export-comptable.csv | — | défaut | réponse | 200 text/csv
+DIR | GET /api/factures/reglages-paiement | — | défaut | clés . | delaiPaiementJours, seuilEcheancePaiementJours
 DIR | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 DIR | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 DIR | GET /api/heures | — | défaut | clés [] | archivedAt, archivedById, chantier, chantierId, commentaire, createdAt, createdById, date, id, intervenant, intervenantId, motifArchivage, nbrHeures, tauxHoraireApplique, updatedAt, updatedById
@@ -5571,7 +5575,7 @@ DIR | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mentio
 DIR | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 DIR | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 DIR | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 DIR | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 DIR | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 DIR | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
@@ -6659,6 +6663,7 @@ SA | GET /api/factures/a-regler | — | défaut | clés .factures[].client | act
 SA | GET /api/factures/a-regler | — | défaut | éléments .factures[] | facture-at-emise, facture-emise, « <numéro> » ×2
 SA | GET /api/factures/chronologie | — | défaut | clés . | derniereDateEmission
 SA | GET /api/factures/export-comptable.csv | — | défaut | réponse | 200 text/csv
+SA | GET /api/factures/reglages-paiement | — | défaut | clés . | delaiPaiementJours, seuilEcheancePaiementJours
 SA | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 SA | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 SA | GET /api/heures | — | défaut | clés [] | archivedAt, archivedById, chantier, chantierId, commentaire, createdAt, createdById, date, id, intervenant, intervenantId, motifArchivage, nbrHeures, tauxHoraireApplique, updatedAt, updatedById
@@ -7024,7 +7029,7 @@ SA | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mention
 SA | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 SA | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 SA | GET /api/modules | — | planningActif=non | valeurs | planningActif=oui ; planningActifGlobal=non
-SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 SA | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 SA | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 SA | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine

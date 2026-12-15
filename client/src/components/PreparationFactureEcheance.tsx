@@ -197,7 +197,7 @@ export default function PreparationFactureEcheance({ contratId, periode, onFerme
           </div>
         </div>
         <p className="text-sm text-amber-800 m-0">Une fois créé, le brouillon fige le contrat, qui ne se modifie plus ; un brouillon créé par erreur s’abandonne depuis l’écran Factures, avec un motif.</p>
-        <button type="submit" className="btn btn-primary" disabled={envoi || chargement || alertes.creation.length > 0}>Créer le brouillon</button>
+        <button type="submit" className="btn btn-primary" disabled={envoi || chargement || alertes.creation.length > 0 || (!reglages && !erreurReglages)}>Créer le brouillon</button>
       </form>}
       {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
     </section>

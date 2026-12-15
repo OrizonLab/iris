@@ -175,6 +175,10 @@ export default function Factures() {
         interventions: interventionsData, contrats: contratsData, societe: societeData,
         chronologie: chronologieData, reglagesPaiement: reglagesPaiementData,
       } = Object.fromEntries(entrees);
+      // Réglages de paiement illisibles : traités comme un échec de la lecture (« Actualisez la liste »), sans repli sur un
+      // délai inventé.
+      const reglagesLus = lireReglagesPaiement(reglagesPaiementData);
+      if (!reglagesLus) throw new Error('Réglages de l’échéance de paiement illisibles : actualisez la liste.');
       if (pageDemandee > 1 && facturesData.total <= (pageDemandee - 1) * taillePage) {
         changerPage(Math.max(1, Math.ceil(facturesData.total / taillePage)));
         return;
@@ -195,7 +199,7 @@ export default function Factures() {
       setContrats(Array.isArray(contratsData) ? contratsData : []);
       setFuseauHoraire(societeData?.fuseauHoraire || 'Europe/Paris');
       setDerniereDateEmission(chronologieData.derniereDateEmission);
-      setReglagesPaiement(lireReglagesPaiement(reglagesPaiementData));
+      setReglagesPaiement(reglagesLus);
     } catch (e) {
       if (requete === requeteListe.current) {
         setChargement(false);

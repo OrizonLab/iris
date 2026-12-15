@@ -48,6 +48,12 @@ const VAD = { validationAvantDroit: true };
 export const ROUTES_SESSION = {
   // --- Factures, comptabilité, règlements (administration) ---
   'GET /api/factures/chronologie': L(),
+  // Réglages de l'échéance de paiement (lot « paramètres de facturation » ; réponses de Nelson du 13-12-2026, RC-17 et QN-4 ;
+  // choix par défaut C3 du cadrage, à confirmer) : délai de paiement par défaut et seuil d'avertissement, lus sans paramètre
+  // sous requireGestionFactures (l'administration et l'assistante technique, qui crée des factures et ne lit pas
+  // GET /api/parametres), session seulement ; deux clés seulement. Déclarée avant /:id. Ses droits et sa réponse sont éprouvés
+  // par parametres-echeance-paiement.test.mjs.
+  'GET /api/factures/reglages-paiement': L(),
   // Repère « déjà facturée » (AT-4 : l'administration et l'assistante technique) : sans paramètre de requête fixe, la route
   // répond 400 « Origine invalide. » à qui passe sa garde ; ses réponses sont éprouvées par assistante-technique-avoirs.test.mjs.
   'GET /api/factures/deja-facturee': L(),

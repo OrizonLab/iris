@@ -94,6 +94,15 @@ const RAPPEL_PERIODE_PLUS_COURTE = 'La période couverte est plus courte que cel
 const TEXTE_AVOIR_PARTIEL = 'Un avoir partiel ne libère pas l’échéance : elle reste facturée et ne pourra pas être refacturée ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.';
 const SUITE_ECHEANCE = ' ; l’échéance reste facturée';
 const AVERTISSEMENT_Q7 = 'Ce contrat est facturé par les échéances du contrat récurrent.';
+// Lot « paramètres de facturation » (RC-17, réponse de Nelson du 13-12-2026 : « 30jours par defaut mais reste parametrable » ;
+// choix C4 du cadrage) : l'échéance de paiement de l'aperçu est préremplie à la date de la facture plus le délai de paiement par
+// défaut, 30 jours à l'installation (valeur que parametres-facturation.spec.ts rétablit), et non plus au jour même.
+const DELAI_PAIEMENT_INSTALLATION = 30;
+const plusJours = (jour: string, n: number) => {
+  const [j, m, a] = jour.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1, j + n));
+  return `${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${d.getUTCFullYear()}`;
+};
 
 type Client = { id: string; raisonSociale: string };
 type Compte = { id: string; name: string };
@@ -387,9 +396,10 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await expect(alertesCreation(panneau)).toHaveCount(0);
       await expect(alertesEmission(panneau).locator('p')).toHaveText(TITRE_ALERTES_EMISSION);
       await expect(alertesEmission(panneau).locator('li')).toHaveText([REFUS_DEBITS_NON_RENSEIGNE]);
-      // Dates préremplies au jour de la société (choix 7), avertissement avant la création (C9).
+      // Dates préremplies au jour de la société (choix 7), l'échéance de paiement à ce jour plus le délai de paiement par défaut
+      // (lot « paramètres de facturation », RC-17), avertissement avant la création (C9).
       await expect(panneau.getByRole('textbox', { name: 'Date de la facture', exact: true })).toHaveValue(dateDuJour());
-      await expect(panneau.getByRole('textbox', { name: 'Échéance de paiement', exact: true })).toHaveValue(dateDuJour());
+      await expect(panneau.getByRole('textbox', { name: 'Échéance de paiement', exact: true })).toHaveValue(plusJours(dateDuJour(), DELAI_PAIEMENT_INSTALLATION));
       await expect(panneau.getByText(AVERTISSEMENT_CREATION, { exact: true })).toBeVisible();
       await expect(panneau.getByRole('button', { name: 'Créer le brouillon', exact: true })).toBeEnabled();
       const textePanneau = await panneau.evaluate((e) => (e as HTMLElement).innerText);
@@ -400,7 +410,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       await panneau.getByRole('button', { name: 'Créer le brouillon', exact: true }).click();
       const reponseCreation = await creation;
       expect(reponseCreation.status(), await reponseCreation.text()).toBe(201);
-      expect(reponseCreation.request().postDataJSON()).toEqual({ dateEmission: dateDuJour(), dateEcheance: dateDuJour(), totalHtAttendu: 291 });
+      expect(reponseCreation.request().postDataJSON()).toEqual({ dateEmission: dateDuJour(), dateEcheance: plusJours(dateDuJour(), DELAI_PAIEMENT_INSTALLATION), totalHtAttendu: 291 });
       const brouillon = await reponseCreation.json() as Facture;
       expect([brouillon.numero, brouillon.statut, brouillon.totalHt, brouillon.totalTva, brouillon.totalTtc]).toEqual([null, 'BROUILLON', 291, 58.2, 349.2]);
       await expect(panneau.getByRole('status').filter({ hasText: SUCCES_BROUILLON })).toContainText(SUCCES_BROUILLON);
@@ -439,7 +449,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const mentions = panneauMentions(page);
       await expect(mentions.getByRole('heading', { name: 'Mentions de l’échéance' })).toBeVisible();
       await expect(mentions.getByText('Période de l’échéancier : du 01-01-2025 au 31-03-2025', { exact: true })).toBeVisible();
-      const valeurs = [['Début de la période couverte', '01-01-2025'], ['Fin de la période couverte', '31-03-2025'], ['Date de la prestation', '31-03-2025'], ['Date de la facture', dateDuJour()], ['Échéance de paiement', dateDuJour()]];
+      const valeurs = [['Début de la période couverte', '01-01-2025'], ['Fin de la période couverte', '31-03-2025'], ['Date de la prestation', '31-03-2025'], ['Date de la facture', dateDuJour()], ['Échéance de paiement', plusJours(dateDuJour(), DELAI_PAIEMENT_INSTALLATION)]];
       for (const [libelle, valeur] of valeurs) await expect(champMention(mentions, libelle), libelle).toHaveValue(valeur);
       await expect(mentions.getByRole('button', { name: 'Enregistrer les mentions' })).toBeDisabled();
       await expect(mentions.getByText(RAPPEL_PERIODE_PLUS_COURTE)).toHaveCount(0);
