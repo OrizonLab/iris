@@ -13,11 +13,15 @@
 //  - avis de l'expert-comptable du 06-12-2026, QK-R1 : « La période figure sur chaque ligne. Une date unique […] est le dernier
 //    jour couvert par la ligne » ; garde-fou « refusée ou signalée » : refus retenu (choix 15, à confirmer) ; date préremplie au
 //    plus tardif des `fin` des lignes (choix 16, lecture retenue de K-1b Q4 A) ; QK-R2 : sous-ligne quantité × prix unitaire,
-//    base, remise et net, en montants (choix 4) ; QK-R3 : K-1b Q2 reposée, défaut sans réponse (c) « Régularisation de fin d'année
-//    (prix annuel : {prix annuel} HT) » (choix 17) ;
-//  - K-1b Q1 et Q5 sans réponse (§ 3.2.6) : réglage vide → refus (Q1 A) ; « Oui » → refus tant que Q5 n'est pas répondue ; « Non »
-//    → copie `NON` ; K-1b Q8 sans réponse (option A) : émission refusée tant que la version active publiée des mentions légales n'a
-//    pas de texte d'escompte ;
+//    base, remise et net, en montants (choix 4) ; QK-R3 : K-1b Q2, défaut (a') « Régularisation de fin d'année : cette échéance
+//    porte l'écart d'arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l'année. » (« Q2: a' » de Nelson
+//    du 13-12-2026, lot CR-S1 ; il remplace le défaut sans réponse (c), choix 17) ;
+//  - K-1b Q1 (§ 3.2.6) : réglage vide → refus (Q1 A) ; K-1b Q5, réponse C de Nelson du 13-12-2026 (lot CR-S1) : « Oui » → copie
+//    `OUI`, plus de refus (la mention s'écrit dans les mentions légales) ; « Non » → copie `NON` ; K-1b Q8 sans réponse (option A) :
+//    émission refusée tant que la version active publiée des mentions légales n'a pas de texte d'escompte ;
+//  - QN-1 A (réponse de Nelson du 13-12-2026, lot CR-S1) : la période couverte reste dans celle de l'échéancier et contient les
+//    jours facturés de chaque ligne ; les tests qui la raccourcissaient passent sur des lignes qui ne couvrent pas tout le
+//    trimestre (les refus eux-mêmes sont éprouvés par contrats-recurrents-suites-crs1.test.mjs) ;
 //  - NC-2 (#811) : `mentionRegularisation` est journalisé sous `PARAMETRES`, gardé dix ans sans code nouveau (§ 3.2.7).
 //
 // Chaque refus est prouvé sans écriture (empreinte de toute la base) et, à l'émission, sans numéro consommé. Les factures émises
@@ -67,29 +71,40 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Critère 5 et choix 10 : la période, la date de la prestation, la date de la facture et l'échéance de paiement se modifient sur
     // le brouillon ; chaque changement s'écrit au journal de la facture (`MODIFICATION_BROUILLON_ECHEANCE`, avant → après, dates en
-    // JJ-MM-AAAA, sans montant) ; une période qui s'écarte de l'échéancier et une date de prestation qui diffère du dernier jour
-    // couvert sont admises avec un avertissement, au journal. Les montants, les lignes, `echeanceDebut` et le lien à l'échéance ne
-    // changent pas. Écarte : une modification non journalisée ; un avertissement manquant ; des montants recalculés sur la période
+    // JJ-MM-AAAA, sans montant) ; une période plus courte que celle de l'échéancier et une date de prestation qui diffère du dernier
+    // jour couvert sont admises avec un avertissement, au journal. Les montants, les lignes, `echeanceDebut` et le lien à l'échéance
+    // ne changent pas. Écarte : une modification non journalisée ; un avertissement manquant ; des montants recalculés sur la période
     // saisie (mutant : période raccourcie → montant au prorata) ; `echeanceDebut` suivant la période saisie.
+    // Depuis QN-1 A (réponse de Nelson du 13-12-2026 ; lot CR-S1), la période ne se raccourcit plus en deçà des jours facturés : la
+    // ligne de ce brouillon court du 15-04-2025 au 15-06-2025 dans le trimestre du 01-04 au 30-06, si bien que la période du 02-04
+    // au 29-06 reste admise (un écart permis), avec l'avertissement au texte « … est plus courte que celle de l'échéancier … » ; la
+    // date de la prestation passe au 14-06, la veille du dernier jour couvert (15-06). Une seconde ligne, qui commence le 01-07-2025,
+    // garde la période de l'échéancier entière (sans elle, le trimestre serait tronqué au dernier jour facturé). Les montants du
+    // journal sont relus sur la facture elle-même.
     test('brouillon : période, date de la prestation et dates modifiées, journalisées avant → après sans montant, avec les avertissements ; montants, lignes et échéance inchangés', async () => {
-      const { facture } = await brouillonTrimestre();
+      const contrat = await b.creerContrat({ ...ABO(3, '3'), lignes: [ligne(`TEST Abo partiel ${b.suffixe()}`, '100', { dateDebut: '15-04-2025' }), ligne(`TEST Abo suivant ${b.suffixe()}`, '100', { dateDebut: '01-07-2025' })] });
+      await b.ok(b.cloturerLigne(contrat.id, contrat.lignes[0].id, '15-06-2025'));
+      const facture = await b.facturer(contrat.id, '2025-04-01');
       const lignesAvant = await b.lignesFacture(facture.id);
       const echeancesAvant = await b.echeancesDeFacture(facture.id);
       const avant = await b.facture(facture.id);
-      const res = await b.ok(b.modifierBrouillon(facture.id, { periodeDebut: '02-04-2025', periodeFin: '29-06-2025', datePrestation: '15-06-2025', dateEmission: '01-12-2025', dateEcheance: '31-12-2025' }));
+      assert.deepEqual([avant.periodeDebut, avant.periodeFin, avant.datePrestation], ['2025-04-01', '2025-06-30', '2025-06-15'], 'brouillon prérempli : période de l’échéancier, dernier jour couvert');
+      const res = await b.ok(b.modifierBrouillon(facture.id, { periodeDebut: '02-04-2025', periodeFin: '29-06-2025', datePrestation: '14-06-2025', dateEmission: '01-12-2025', dateEcheance: '31-12-2025' }));
       const apres = await b.facture(facture.id);
-      assert.deepEqual([apres.periodeDebut, apres.periodeFin, apres.datePrestation, apres.dateEmission, apres.dateEcheance], ['2025-04-02', '2025-06-29', '2025-06-15', '2025-12-01', '2025-12-31']);
+      assert.deepEqual([apres.periodeDebut, apres.periodeFin, apres.datePrestation, apres.dateEmission, apres.dateEcheance], ['2025-04-02', '2025-06-29', '2025-06-14', '2025-12-01', '2025-12-31']);
       assert.deepEqual([apres.echeanceDebut, apres.totalHt, apres.totalTva, apres.totalTtc, apres.statut], [avant.echeanceDebut, avant.totalHt, avant.totalTva, avant.totalTtc, 'BROUILLON'], 'échéance et montants inchangés');
       assert.deepEqual(await b.lignesFacture(facture.id), lignesAvant, 'lignes inchangées');
       assert.deepEqual(await b.echeancesDeFacture(facture.id), echeancesAvant, 'échéances facturées inchangées');
-      assert.ok(Array.isArray(res.avertissements) && res.avertissements.length === 2, `deux avertissements (période, date de la prestation) : ${JSON.stringify(res.avertissements)}`);
+      assert.deepEqual(res.avertissements, [
+        { code: 'PERIODE_ECART_ECHEANCIER', message: 'La période couverte (du 02-04-2025 au 29-06-2025) est plus courte que celle de l’échéancier (du 01-04-2025 au 30-06-2025).' },
+        { code: 'DATE_PRESTATION_ECART', message: 'La date de la prestation (14-06-2025) diffère du dernier jour couvert par les lignes (15-06-2025).' },
+      ], 'deux avertissements (période plus courte, date de la prestation), textes exacts');
       const textes = res.avertissements.map((a) => a.message);
-      assert.ok(textes.some((t) => t.includes('01-04-2025') && t.includes('30-06-2025') && t.includes('02-04-2025') && t.includes('29-06-2025')), `avertissement de la période : ${textes}`);
-      assert.ok(textes.some((t) => t.includes('15-06-2025') && t.includes('30-06-2025')), `avertissement de la date de la prestation (dernier jour couvert, 30-06-2025) : ${textes}`);
       const journal = (await b.journalEnBase(facture.id)).filter((j) => j.action === 'MODIFICATION_BROUILLON_ECHEANCE');
       assert.equal(journal.length, 1, 'une entrée de journal');
-      for (const morceau of ['01-04-2025', '02-04-2025', '30-06-2025', '29-06-2025', '15-06-2025', '→']) assert.ok(journal[0].detail.includes(morceau), `journal : « ${morceau} » absent de ${journal[0].detail}`);
-      assert.doesNotMatch(journal[0].detail, /€|291,00|58,20|349,20/, 'le journal ne porte aucun montant');
+      for (const morceau of ['01-04-2025', '02-04-2025', '30-06-2025', '29-06-2025', '15-06-2025', '14-06-2025', '→']) assert.ok(journal[0].detail.includes(morceau), `journal : « ${morceau} » absent de ${journal[0].detail}`);
+      const montantFr = (texte) => texte.replace('.', ',');
+      assert.doesNotMatch(journal[0].detail, new RegExp(`€|${[avant.totalHt, avant.totalTva, avant.totalTtc].map(montantFr).join('|')}`), 'le journal ne porte aucun montant');
       for (const texte of textes) assert.ok(journal[0].detail.includes(texte), `avertissement « ${texte} » au journal`);
     });
 
@@ -98,6 +113,11 @@ if (!process.env.TEST_DATABASE_URL) {
     // période déplacée sans la date, ou date seule), chacun en 400, sans écriture. Écarte : une date hors période admise (garde-fou
     // retiré de l'API, mutant de la v4.1) ; une vérification sur l'ancienne période seulement ; une date de la facture antérieure à
     // la date prévue admise (« > » au lieu de « >= »).
+    // Depuis QN-1 A (lot CR-S1), la période raccourcie du 01-04 au 31-05 d'un trimestre entièrement facturé est refusée d'abord
+    // parce qu'elle ne contient plus les jours facturés de la ligne (ordre : période inversée, hors de l'échéancier, sans les jours
+    // facturés, puis les contrôles existants) ; la date de la prestation laissée hors d'une période déplacée s'éprouve sur une ligne
+    // close le 15-06-2025 (une seconde ligne, du 01-07-2025, garde le trimestre entier), dont la période se raccourcit au 20-06
+    // alors que la date de la prestation a été portée au 25-06.
     test('brouillon : dates invalides, période inversée, date future ou avant la date prévue, échéance de paiement antérieure, date de la prestation hors période (seule ou après un déplacement de la période) refusées en 400, sans écriture', async () => {
       const { facture } = await brouillonTrimestre();
       const demain = fr(new Date(Date.parse(`${b.jour}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
@@ -110,7 +130,7 @@ if (!process.env.TEST_DATABASE_URL) {
         [{ dateEcheance: '31-03-2025' }, REFUS.echeanceAvantEmission, 'échéance de paiement avant la date de la facture'],
         [{ datePrestation: '01-07-2025' }, REFUS.datePrestationHorsPeriode('01-04-2025', '30-06-2025'), 'date de la prestation le lendemain de la période'],
         [{ datePrestation: '31-03-2025' }, REFUS.datePrestationHorsPeriode('01-04-2025', '30-06-2025'), 'date de la prestation la veille de la période'],
-        [{ periodeDebut: '01-04-2025', periodeFin: '31-05-2025' }, REFUS.datePrestationHorsPeriode('01-04-2025', '31-05-2025'), 'période raccourcie, date de la prestation (30-06) laissée hors'],
+        [{ periodeDebut: '01-04-2025', periodeFin: '31-05-2025' }, REFUS.periodeSansLignes('01-04-2025', '30-06-2025'), 'période raccourcie sous les jours facturés, date de la prestation (30-06) laissée hors : le refus QN-1 passe d’abord'],
       ]) {
         const res = await b.refuse(() => b.modifierBrouillon(facture.id, corps), 400, message, quoi);
         assert.ok(res.body.error, `${quoi} : un message`);
@@ -118,6 +138,12 @@ if (!process.env.TEST_DATABASE_URL) {
       // Bornes admises : la date de la prestation le premier et le dernier jour de la période.
       await b.ok(b.modifierBrouillon(facture.id, { datePrestation: '01-04-2025' }));
       await b.ok(b.modifierBrouillon(facture.id, { datePrestation: '30-06-2025' }));
+      // Date de la prestation laissée hors d'une période déplacée (écart permis par QN-1 A : la ligne s'arrête le 15-06-2025).
+      const partiel = await b.creerContrat({ ...ABO(3, '3'), lignes: [ligne(`TEST Abo clos ${b.suffixe()}`, '100'), ligne(`TEST Abo suivant ${b.suffixe()}`, '100', { dateDebut: '01-07-2025' })] });
+      await b.ok(b.cloturerLigne(partiel.id, partiel.lignes[0].id, '15-06-2025'));
+      const fp = await b.facturer(partiel.id, '2025-04-01');
+      await b.ok(b.modifierBrouillon(fp.id, { datePrestation: '25-06-2025' }));
+      await b.refuse(() => b.modifierBrouillon(fp.id, { periodeFin: '20-06-2025' }), 400, REFUS.datePrestationHorsPeriode('01-04-2025', '20-06-2025'), 'période raccourcie au 20-06, date de la prestation (25-06) laissée hors');
     });
 
     // Garde-fou QK-R1 en base (choix 15) : une date de la prestation hors de la période est refusée par la base, en SQL direct, sur
@@ -228,14 +254,14 @@ if (!process.env.TEST_DATABASE_URL) {
     // Paramètre de la mention de régularisation (critères 7 et 15 ; § 3.2.3 et § 3.2.7 ; NC-2).
     // ------------------------------------------------------------------------------------------------------------------
 
-    // § 3.2.3 : `Parametres.mentionRegularisation`, texte non vide avec une valeur par défaut en base (option c de K-1b Q2 reposée,
-    // forme proposée par Claude Code), rendu par GET /api/parametres. PUT /api/parametres (administration) : jeton répété, autre
+    // § 3.2.3 : `Parametres.mentionRegularisation`, texte non vide avec une valeur par défaut en base (texte (a') de K-1b Q2, « Q2: a' »
+    // de Nelson du 13-12-2026, lot CR-S1 ; option c avant), rendu par GET /api/parametres. PUT /api/parametres (administration) : jeton répété, autre
     // accolade, texte vide ou de plus de 300 caractères refusés en 400, sans écriture ni journal ; 300 caractères admis ; un texte
     // sans jeton admis. Chaque changement écrit une entrée `REGLAGES`/`PARAMETRES` au journal d'administration (critère 15, NC-2 :
     // conservée dix ans sans code nouveau), avant → après. L'assistante technique, qui ne règle pas les paramètres, reçoit 403.
     // Écarte : un défaut vide ou différent ; un jeton répété admis ; une accolade quelconque admise ; un changement non journalisé
     // ou journalisé sous un autre type (non protégé par la conservation des référentiels).
-    test('paramètre mentionRegularisation : défaut sans réponse, refus 400 (jeton répété, autre accolade, vide, plus de 300 caractères, caractère de contrôle ou de mise en forme invisible), 300 caractères admis, journal REGLAGES/PARAMETRES avant → après', async () => {
+    test('paramètre mentionRegularisation : défaut (a’), refus 400 (jeton répété, autre accolade, vide, plus de 300 caractères, caractère de contrôle ou de mise en forme invisible), 300 caractères admis, journal REGLAGES/PARAMETRES avant → après', async () => {
       const lu = await b.ok(b.appeler('get', '/parametres'));
       assert.equal(lu.mentionRegularisation, MENTION_REGULARISATION_DEFAUT);
       assert.equal(await parametreEnBase(), MENTION_REGULARISATION_DEFAUT);
@@ -358,18 +384,27 @@ if (!process.env.TEST_DATABASE_URL) {
     // Option pour les débits (§ 3.2.6 ; v3, § 3.3 ; K-1b Q1 et Q5 sans réponse).
     // ------------------------------------------------------------------------------------------------------------------
 
-    // Les trois états du réglage : « Non » → émission admise, copie `NON`, aucune mention ; « Oui » → refus 409 (Q5 sans réponse) ;
-    // non renseigné → refus 409 (Q1, option A). Un refus laisse le brouillon et ne consomme aucun numéro. La copie est figée : un
-    // changement ultérieur du réglage ne change ni la facture ni son PDF. Une facture d'une autre origine s'émet sans refus sous
-    // « Oui » ou réglage vide, et copie depuis FE-2a-2 l'état du réglage (`OUI`, `NON_RENSEIGNE` ; cadrage FE-2a-2 v3 du
-    // 12-12-2026, critère 5, et instruction nominative au `redacteur-tests` : ce test verrouillait l'absence de copie, l. 371).
-    // Écarte : une règle d'exigibilité ; une copie lue à l'impression ; un refus étendu aux autres origines ; un réglage vide
-    // traité comme « Non » (Q1 C) ou admis avec avertissement (Q1 B) ; une autre origine restée sans copie (avant FE-2a-2).
-    test('option pour les débits : « Oui » et non renseigné refusés 409 sans numéro ; « Non » copié NON et figé ; autre origine émise sans refus, réglage copié (FE-2a-2)', async () => {
+    // Les trois états du réglage : « Non » → émission admise, copie `NON`, aucune mention ; « Oui » → émission admise, copie `OUI`
+    // (K-1b Q5, réponse C de Nelson du 13-12-2026, « Q5: C » ; lot CR-S1 : la mention de l'option s'écrit dans les mentions légales
+    // versionnées, Iris n'imprime rien de plus) ; non renseigné → refus 409 (Q1, option A). Un refus laisse le brouillon et ne
+    // consomme aucun numéro. La copie est figée : un changement ultérieur du réglage ne change ni la facture ni son PDF. Une facture
+    // d'une autre origine s'émet sans refus sous « Oui » ou réglage vide, et copie depuis FE-2a-2 l'état du réglage (`OUI`,
+    // `NON_RENSEIGNE` ; cadrage FE-2a-2 v3 du 12-12-2026, critère 5, et instruction nominative au `redacteur-tests` : ce test
+    // verrouillait l'absence de copie, l. 371). Test inversé par le lot CR-S1 : il attendait le refus de « Oui » (Q5 sans réponse).
+    // Écarte : « Oui » encore refusé ; « Oui » copié `NON` ; une copie lue à l'impression ; un refus étendu aux autres origines ;
+    // un réglage vide traité comme « Non » (Q1 C) ou admis avec avertissement (Q1 B) ; une autre origine restée sans copie (avant
+    // FE-2a-2) ; une mention des débits ajoutée par Iris au PDF.
+    test('option pour les débits : « Oui » admis, copié OUI et figé ; non renseigné refusé 409 sans numéro ; « Non » copié NON et figé ; autre origine émise sans refus, réglage copié (FE-2a-2)', async () => {
       const { facture } = await brouillonTrimestre();
+      const { facture: factureOui } = await brouillonTrimestre();
       try {
         await b.reglerDebits(true);
-        await emissionRefusee(facture.id, REFUS.debitsOui, 'réglage « Oui »');
+        const emiseOui = await b.emise(factureOui.id);
+        assert.equal(emiseOui.statut, 'EMISE', 'réglage « Oui » : la facture d’échéance s’émet (K-1b Q5 C)');
+        assert.ok((await b.facture(factureOui.id)).numero, 'réglage « Oui » : un numéro attribué');
+        assert.equal((await b.facture(factureOui.id)).optionDebitsEmission, 'OUI', 'réglage « Oui » : copié OUI');
+        const pdfOui = await b.pdf(factureOui.id);
+        assert.doesNotMatch(pdfOui, /débits/i, 'réglage « Oui » : Iris n’imprime aucune mention propre des débits (elle s’écrit dans les mentions légales)');
         const horsAffaireOui = await b.factureHorsAffaire();
         await b.emise(horsAffaireOui.id);
         assert.equal((await b.facture(horsAffaireOui.id)).optionDebitsEmission, 'OUI', 'autre origine : réglage « Oui » copié sans refus (FE-2a-2, critère 5)');
@@ -386,6 +421,9 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.reglerDebits(true);
         assert.equal((await b.facture(facture.id)).optionDebitsEmission, 'NON', 'copie figée');
         assert.equal(await b.pdf(facture.id), pdf, 'PDF inchangé');
+        await b.reglerDebits(null);
+        assert.equal((await b.facture(factureOui.id)).optionDebitsEmission, 'OUI', 'copie « Oui » figée après le réglage vidé');
+        assert.equal(await b.pdf(factureOui.id), pdfOui, 'PDF de la facture « Oui » inchangé');
       } finally {
         await b.reglerDebits(false);
       }
@@ -396,11 +434,11 @@ if (!process.env.TEST_DATABASE_URL) {
     // controlerEtFigerEcheance, pour que l'identité, le paiement et l'option portent sur le même état ; l'ordre des refus actuels
     // ne change pas » ; note N5 du contrôle de cohérence en mode 1). Une transaction de test tient la société (FOR UPDATE) et y
     // passe l'option à « Oui » ; l'émission d'un brouillon d'échéance, lancée alors, attend ce verrou ; la transaction validée,
-    // l'émission lit « Oui » et est refusée 409 (K-1b Q5), sans numéro. Seule la facture d'échéance lit l'option avant l'identité
-    // figée : copies-identite-emission.test.mjs prouve l'attente pour les autres origines. Écarte le verrou pris après le
-    // contrôle de l'option (mutant joué : l'émission lirait « Non », l'état validé d'avant, puis serait émise `NON` sous une
-    // identité copiée après le passage à « Oui »).
-    test('FE-2a-2 § 3.3 : l’émission d’une facture d’échéance attend le verrou de la société avant de contrôler l’option pour les débits ; « Oui » validé pendant l’attente la fait refuser 409, sans numéro', async () => {
+    // l'émission lit « Oui » et la copie `OUI` (K-1b Q5 C, lot CR-S1 : « Oui » n'est plus refusé ; ce test, qui attendait le refus
+    // 409, est inversé). Seule la facture d'échéance lit l'option avant l'identité figée : copies-identite-emission.test.mjs prouve
+    // l'attente pour les autres origines. Écarte le verrou pris après le contrôle de l'option (l'émission lirait « Non », l'état
+    // validé d'avant, et serait émise `NON` sous une identité copiée après le passage à « Oui »).
+    test('FE-2a-2 § 3.3 : l’émission d’une facture d’échéance attend le verrou de la société avant de lire l’option pour les débits ; « Oui » validé pendant l’attente est copié OUI', async () => {
       const { facture } = await brouillonTrimestre();
       try {
         await b.reglerDebits(false);
@@ -420,10 +458,10 @@ if (!process.env.TEST_DATABASE_URL) {
         }
         const res = await reponse;
         assert.ok(attend, 'l’émission attend le verrou de la société');
-        assert.deepEqual([res.status, res.body.error], [409, REFUS.debitsOui], JSON.stringify(res.body));
+        assert.equal(res.status, 200, JSON.stringify(res.body));
         const f = await b.facture(facture.id);
-        assert.deepEqual([f.statut, f.optionDebitsEmission, f.numero], ['BROUILLON', null, null], 'le brouillon reste brouillon, sans copie');
-        assert.equal(await b.sequence(annee()), sequence, 'aucun numéro consommé');
+        assert.deepEqual([f.statut, f.optionDebitsEmission], ['EMISE', 'OUI'], 'émise, avec l’option validée pendant l’attente');
+        assert.equal(await b.sequence(annee()), sequence + 1, 'un numéro consommé');
       } finally {
         await b.reglerDebits(false);
       }

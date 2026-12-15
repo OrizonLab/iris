@@ -199,7 +199,8 @@ const CAS = {
 const REGULARISES = {
   // 3. Maintenance à 1 000 € par an, au mois, 2025 entière : janvier 1 000 / 12 = 83,333… → 83,33 € (TVA 16,67 €, TTC 100,00 €) ;
   // décembre 1 000,00 − 11 × 83,33 = 83,37 €, régularisé (TVA 16,674 → 16,67 €, TTC 100,04 €), mention « Régularisation de fin
-  // d'année (prix annuel : 1 000,00 € HT) » (critère 7, texte sans réponse K-1b Q2 c). Écarte un décembre sans régularisation
+  // d'année : cette échéance porte l'écart d'arrondi entre le prix annuel de 1 000,00 € HT et les autres échéances de l'année. »
+  // (critère 7 ; texte (a'), K-1b Q2, « Q2: a' » de Nelson du 13-12-2026, lot CR-S1, au lieu de (c)). Écarte un décembre sans régularisation
   // (83,33 €, un total annuel de 999,96 €) et une mention sans le prix annuel.
   maintenance1000: {
     contrat: MAINT(1), ligne: an('Maint 3', '1000'), prixAnnuel: 100000n,
@@ -442,7 +443,8 @@ if (!process.env.TEST_DATABASE_URL) {
       // « option 1 » de Nelson du 13-12-2026).
       assert.ok(texte.includes('Désignation Qté PU HT net TVA Total HT'), `PDF du cas F : en-tête « PU HT net » (QN-2) absent de ${texte}`);
       for (const attendu of [
-        'Abo F20 du 01-04-2025 au 1 291,00 € 20 % 291,00 € 30-06-2025', 'Abo F10 du 01-04-2025 au 1 74,35 € 10 % 74,35 € 30-06-2025',
+        // Quantité imprimée « 1 période » (FE-2b Q4 A, réponse de Nelson du 13-12-2026 ; lot CR-S1 : la ligne naît avec cette unité).
+        'Abo F20 du 01-04-2025 au 1 période 291,00 € 20 % 291,00 € 30-06-2025', 'Abo F10 du 01-04-2025 au 1 période 74,35 € 10 % 74,35 € 30-06-2025',
         TEXTES.baseRemiseNet('300,00 €', '9,00 €', '291,00 €'), TEXTES.baseRemiseNet('76,65 €', '2,30 €', '74,35 €'),
         TEXTES.periodeCouverte('01-04-2025', '30-06-2025'), TEXTES.datePrestation('30-06-2025'),
         'TVA 10 % sur 74,35 € : 7,44 €', 'TVA 20 % sur 291,00 € : 58,20 €', 'Total HT : 365,35 €', 'Total TTC : 430,99 €',
@@ -924,7 +926,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // recopie les lignes (désignation avec la période) et les totaux de la facture, sans sous-ligne ni mention de régularisation
     // (l'avoir ne porte pas d'échéance, § 3.2.3) ; depuis FE-2c-1 (cadrage FE-2c, § 2.6, AVO-2 ; Q12 A), il recopie et imprime la
     // période couverte et la date de la prestation de sa facture (du 01-12-2025 au 31-12-2025, date au 31-12-2025) ; la facture annulée garde son document, mention comprise. Depuis FE-2a-2, l'avoir recopie l'option pour
-    // les débits de sa facture d'origine, ici `NON` (seule valeur admise à l'émission d'une facture d'échéance, K-1b Q1 et Q5) :
+    // les débits de sa facture d'origine, ici `NON` (réglage « Non » ; depuis K-1b Q5 C, lot CR-S1, « Oui » s'émet aussi, copié
+    // `OUI`, et contrats-recurrents-suites-crs1.test.mjs prouve sa recopie sur l'avoir). Lot CR-S1 (FE-2b Q4 A) : la ligne de
+    // l'avoir recopie l'unité « période » de sa facture et l'imprime après la quantité (« 1 période ») :
     // cadrage FE-2a-2 v3 du 12-12-2026, § 3.5 et critère 7 (question Q2, option A), et instruction nominative au
     // `redacteur-tests` (ce test verrouillait l'option nulle, l. 927). Écarte : un avoir sans option (avant FE-2a-2) ; l'option
     // du jour plutôt que celle de l'origine (Q2 B, réglage inchangé ici : copies-identite-emission.test.mjs les départage).
@@ -939,7 +943,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const texte = await b.pdf(avoir.id);
       // Désignation repliée à 31 caractères depuis le lot « PDF des factures et des avoirs » : la fin de la période passe sous les
       // montants de la ligne (texte aplati) ; en-tête « PU HT » : l'avoir ne porte aucune copie d'échéance remisée (QN-2).
-      for (const attendu of ['Désignation Qté PU HT TVA Total HT', 'Mnt AV du 01-12-2025 au 1 83,37 € 20 % 83,37 € 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
+      for (const attendu of ['Désignation Qté PU HT TVA Total HT', 'Mnt AV du 01-12-2025 au 1 période 83,37 € 20 % 83,37 € 31-12-2025', 'Total HT : 83,37 €', 'Total TTC : 100,04 €']) {
         assert.ok(texte.includes(aplatir(attendu)), `PDF de l’avoir : « ${attendu} » absent de ${texte}`);
       }
       // Correctif NC-A (cadrage v2, § Périmètre 1 et 4) : l'avoir cite la facture d'échéance par son numéro et sa date d'émission,

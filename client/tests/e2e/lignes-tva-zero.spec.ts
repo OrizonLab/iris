@@ -7,8 +7,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Lot FE-2b-2, écrans de l'unité et du cas de TVA à 0 % des lignes de facture (cadrage FE-2b-2 v2, § 2 et § 8.2, scénarios 1
 // à 8 ; contrat commun du lot, § 2 ; décisions D1 à D14 du cadrage). Le serveur est celui de FE-2b-1 (#859) ; les écrans
 // affichent ses refus tels quels. Réponses de Nelson du 13-12-2026 : FE-2b Q1 A (au plus un cas par facture ; déjà appliquée) ;
-// Q3 A et Q4 A, lots prévus, jusqu'auxquels restent appliquées Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance
-// vide à la création) ;
+// Q3 A et Q4 A, lots prévus, jusqu'auxquels restaient appliquées Q3 B (unité non imprimée) et Q4 B (unité d'une ligne d'échéance
+// vide à la création) ; Q4 A est appliquée depuis le lot CR-S1 (unité « période » dès la création d'une ligne d'échéance,
+// scénario 6 inversé) ;
 // choix par défaut du cadrage, à confirmer : MB-1 à MB-10 (dont MB-3, « code d’unité », MB-6, panneau sur toute pièce, MB-8,
 // phrase de l'avoir, MB-9, champs de TVA des seules lignes à 0 %). FE-2b Q2 : réponse A de Nelson du 13-12-2026 (« Q2:A ») ;
 // correctif FE-2b Q2 A (cadrage v2 du 13-12-2026) : le mélange, à 0 %, de lignes avec et sans cas est refusé à la création et
@@ -528,7 +529,7 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       const apercu = await at.lire<{ totalHt: number }>(`/contrats-recurrents/${contrat.id}/echeances/2025-01-01/apercu-facture`);
       const echeance = await at.envoyer<Piece>('post', `/contrats-recurrents/${contrat.id}/echeances/2025-01-01/facture`, { dateEmission: dateDuJour(), dateEcheance: dateDuJour(), totalHtAttendu: apercu.totalHt }, 201);
       brouillonIds.push(echeance.id);
-      expect([echeance.creeParType, echeance.lignes.map((l) => [l.tauxTva, l.unite, l.casTvaZeroId])]).toEqual(['ASSISTANTE_TECHNIQUE', [[0, null, null]]]);
+      expect([echeance.creeParType, echeance.lignes.map((l) => [l.tauxTva, l.unite, l.casTvaZeroId])]).toEqual(['ASSISTANTE_TECHNIQUE', [[0, 'période', null]]]);
 
       const page = await connexion(assistante);
       // Ni l'entrée de menu, ni la page : l'accès direct ramène au tableau de bord (C1 du contrôle).
@@ -559,9 +560,10 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       expect((await lirePiece(a, brouillon.id)).lignes.map((l) => [l.unite, l.casTvaZeroId, l.uniteCode, l.tvaCategorie, l.tvaMention])).toEqual([[unite, ae.id, null, null, null]]);
       await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
 
-      // 6. Le brouillon d'échéance qu'elle a créé : unité vide à la création (Q4 B), seul le cas change.
+      // 6. Le brouillon d'échéance qu'elle a créé : unité « période » dès la création (FE-2b Q4, réponse A de Nelson du
+      // 13-12-2026, appliquée par le lot CR-S1 ; test inversé, il attendait l'unité vide de Q4 B), seul le cas change.
       panneau = await ouvrirPanneau(await ligneDe(page, clientContrat.raisonSociale, 'Brouillon'), 'la facture');
-      await expect(panneau.getByRole('textbox', { name: 'Unité de la ligne 1', exact: true })).toHaveValue('');
+      await expect(panneau.getByRole('textbox', { name: 'Unité de la ligne 1', exact: true })).toHaveValue('période');
       await panneau.getByRole('combobox', { name: 'Cas de TVA à 0 % de la ligne 1', exact: true }).selectOption({ label: optionCas(ae, 'Autoliquidation (AE)') });
       modification = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/factures/${echeance.id}/lignes/${echeance.lignes[0].id}` && r.request().method() === 'PATCH');
       await panneau.getByRole('button', { name: 'Enregistrer la ligne 1', exact: true }).click();
@@ -569,7 +571,7 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       expect(reponse.status(), await reponse.text()).toBe(200);
       expect(reponse.request().postDataJSON()).toEqual({ casTvaZeroId: ae.id });
       await expect(panneau.getByRole('status')).toHaveText('Ligne 1 enregistrée.');
-      expect((await lirePiece(a, echeance.id)).lignes.map((l) => [l.unite, l.casTvaZeroId])).toEqual([[null, ae.id]]);
+      expect((await lirePiece(a, echeance.id)).lignes.map((l) => [l.unite, l.casTvaZeroId])).toEqual([['période', ae.id]]);
     } finally {
       await remettreEnEtat(a, casIds, brouillonIds, codeIds);
     }

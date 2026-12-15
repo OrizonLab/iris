@@ -414,6 +414,10 @@ if (!TEST_DATABASE_URL) {
     // une entrée sans motif, avec un « avant » non nul, ou dont l'« après » ne serait pas la ligne rendue ; le contrat
     // réécrit (sa version) ; une autre table écrite ; un total ou un montant dérivé dans la réponse. Correctif du 05-12-2026 :
     // contrat de maintenance trimestriel, seul type où une ligne « par an » reste admise ; prix de période saisi vide.
+    // Lot CR-S1 (RC-6 A, réponse de Nelson du 13-12-2026 : quantité entière seulement sur une ligne de maintenance à prix
+    // mensuel) : les quantités décimales de AD (0.001) et de AD-COM (999 999 999,999) passent sur un prix annuel, où elles
+    // restent admises, et AT saisit 3 au lieu de 1.5 sur son prix mensuel (sa ligne éprouve le prix au point, la TVA en
+    // chaîne et l'unité) ; contrats-recurrents-suites-crs1.test.mjs éprouve le refus.
     test('ajout d’une ligne par chaque compte admis : 201, ligne à son nom, valeurs exactement telles que saisies (relues en décimal), ordre = dernier + 1, entrée AJOUT_LIGNE (avant vide, après = la ligne, motif sans ses espaces) ; seuls la ligne et le journal écrits', async () => {
       const client = await creerClient('ajout');
       const contrat = await creerRecurrent(client.id, { type: 'MAINTENANCE' });
@@ -423,18 +427,18 @@ if (!TEST_DATABASE_URL) {
         { saisie: { quantite: '2,125', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', nature: 'PRESTATION', unite: '  visite  ', dateDebut: '15-01-2027' },
           api: { quantite: 2.125, prixUnitaireHt: 1234.56, periodePrix: 'AN', tauxTva: 5.5, nature: 'PRESTATION', unite: 'visite', dateDebut: '2027-01-15T00:00:00.000Z' },
           base: { quantite: '2.125', prix: '1234.56', tva: '5.50', base: 'AN' } },
-        { saisie: { quantite: 0.001, prixUnitaireHt: 0, periodePrix: 'MOIS', tauxTva: 0, nature: 'ARTICLE', dateDebut: '2027-02-28' },
-          api: { quantite: 0.001, prixUnitaireHt: 0, periodePrix: 'MOIS', tauxTva: 0, nature: 'ARTICLE', unite: null, dateDebut: '2027-02-28T00:00:00.000Z' },
-          base: { quantite: '0.001', prix: '0.00', tva: '0.00', base: 'MOIS' } },
-        { saisie: { quantite: '999999999.999', prixUnitaireHt: '9999999999.99', periodePrix: 'MOIS', tauxTva: '20', nature: 'PRESTATION', unite: null, dateDebut: '01-06-2031' },
-          api: { quantite: 999999999.999, prixUnitaireHt: 9999999999.99, periodePrix: 'MOIS', tauxTva: 20, nature: 'PRESTATION', unite: null, dateDebut: '2031-06-01T00:00:00.000Z' },
-          base: { quantite: '999999999.999', prix: '9999999999.99', tva: '20.00', base: 'MOIS' } },
+        { saisie: { quantite: 0.001, prixUnitaireHt: 0, periodePrix: 'AN', tauxTva: 0, nature: 'ARTICLE', dateDebut: '2027-02-28' },
+          api: { quantite: 0.001, prixUnitaireHt: 0, periodePrix: 'AN', tauxTva: 0, nature: 'ARTICLE', unite: null, dateDebut: '2027-02-28T00:00:00.000Z' },
+          base: { quantite: '0.001', prix: '0.00', tva: '0.00', base: 'AN' } },
+        { saisie: { quantite: '999999999.999', prixUnitaireHt: '9999999999.99', periodePrix: 'AN', tauxTva: '20', nature: 'PRESTATION', unite: null, dateDebut: '01-06-2031' },
+          api: { quantite: 999999999.999, prixUnitaireHt: 9999999999.99, periodePrix: 'AN', tauxTva: 20, nature: 'PRESTATION', unite: null, dateDebut: '2031-06-01T00:00:00.000Z' },
+          base: { quantite: '999999999.999', prix: '9999999999.99', tva: '20.00', base: 'AN' } },
         { saisie: { quantite: '12', prixUnitaireHt: '0,10', periodePrix: 'AN', tauxTva: 10, nature: 'ARTICLE', unite: '', dateDebut: '29-02-2028' },
           api: { quantite: 12, prixUnitaireHt: 0.1, periodePrix: 'AN', tauxTva: 10, nature: 'ARTICLE', unite: null, dateDebut: '2028-02-29T00:00:00.000Z' },
           base: { quantite: '12.000', prix: '0.10', tva: '10.00', base: 'AN' } },
-        { saisie: { quantite: '1.5', prixUnitaireHt: '89.90', periodePrix: 'MOIS', tauxTva: '20', nature: 'PRESTATION', unite: e40, dateDebut: '01-02-2027' },
-          api: { quantite: 1.5, prixUnitaireHt: 89.9, periodePrix: 'MOIS', tauxTva: 20, nature: 'PRESTATION', unite: e40, dateDebut: '2027-02-01T00:00:00.000Z' },
-          base: { quantite: '1.500', prix: '89.90', tva: '20.00', base: 'MOIS' } },
+        { saisie: { quantite: '3', prixUnitaireHt: '89.90', periodePrix: 'MOIS', tauxTva: '20', nature: 'PRESTATION', unite: e40, dateDebut: '01-02-2027' },
+          api: { quantite: 3, prixUnitaireHt: 89.9, periodePrix: 'MOIS', tauxTva: 20, nature: 'PRESTATION', unite: e40, dateDebut: '2027-02-01T00:00:00.000Z' },
+          base: { quantite: '3.000', prix: '89.90', tva: '20.00', base: 'MOIS' } },
       ];
       const admis = ADMIS();
       for (let i = 0; i < admis.length; i += 1) {
@@ -657,16 +661,18 @@ if (!TEST_DATABASE_URL) {
     // lignes absentes de l'entrée CREATION, ou une entrée AJOUT_LIGNE par ligne ; une ligne au nom d'un autre compte ; une
     // valeur convertie (prix annuel 600 € gardé à 600, non 50 par mois ; quantité 0,5 gardée) ; une référence non copiée.
     // Correctif du 05-12-2026 : contrats de maintenance (une ligne « par an » est refusée sur un abonnement) ; la réponse porte
-    // les quatre chiffres affichés de chaque ligne, que l'entrée CREATION ne recopie pas.
+    // les quatre chiffres affichés de chaque ligne, que l'entrée CREATION ne recopie pas. Lot CR-S1 (RC-6 A) : les deux lignes
+    // à prix mensuel de ces contrats de maintenance passent de 0,5 à 2 (quantité entière exigée) ; la quantité 0,5 reste
+    // éprouvée sur les lignes à prix annuel.
     test('création d’un contrat avec ses lignes par chaque compte admis : 201, fiche rendue avec les lignes dans l’ordre envoyé (0, 1, 2), valeurs telles que saisies, une seule entrée CREATION dont l’après porte les lignes ; contrat, lignes et journal seuls écrits', async () => {
       const client = await creerClient('création avec lignes');
       const prestation = await creerFiche('prestations');
       const article = await creerFiche('articles');
       const libre = (designation, extra = {}) => ({ designation, nature: 'PRESTATION', quantite: '0,5', prixUnitaireHt: '600', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-01-2027', ...extra });
       const listes = [
-        [libre('TEST Abonnement annuel'), { ...libre('TEST Prestation du catalogue'), periodePrix: 'MOIS', prixUnitaireHt: '35,40', catalogueFamille: 'prestations', catalogueId: prestation.id }, { ...libre('TEST Article du catalogue'), nature: 'ARTICLE', quantite: '3', prixUnitaireHt: '12,99', tauxTva: '5.5', unite: 'pièce', dateDebut: '01-03-2027', catalogueFamille: 'articles', catalogueId: article.id }],
+        [libre('TEST Abonnement annuel'), { ...libre('TEST Prestation du catalogue'), quantite: '2', periodePrix: 'MOIS', prixUnitaireHt: '35,40', catalogueFamille: 'prestations', catalogueId: prestation.id }, { ...libre('TEST Article du catalogue'), nature: 'ARTICLE', quantite: '3', prixUnitaireHt: '12,99', tauxTva: '5.5', unite: 'pièce', dateDebut: '01-03-2027', catalogueFamille: 'articles', catalogueId: article.id }],
         [libre('TEST Ligne unique de l’administrateur')],
-        [libre('TEST Première ligne'), libre('TEST Seconde ligne', { periodePrix: 'MOIS', tauxTva: 0 })],
+        [libre('TEST Première ligne'), libre('TEST Seconde ligne', { quantite: '2', periodePrix: 'MOIS', tauxTva: 0 })],
         [libre('TEST Ligne du directeur', { quantite: 1 })],
         [libre('TEST Ligne de l’assistante', { dateDebut: '2027-06-01' }), libre('TEST Autre ligne de l’assistante', { nature: 'ARTICLE', tauxTva: '10' })],
       ];
@@ -696,7 +702,7 @@ if (!TEST_DATABASE_URL) {
       // Valeurs exactes de la première liste, relues en texte décimal : un prix annuel n'est ni converti ni divisé.
       const premier = await prisma.contratRecurrent.findFirstOrThrow({ where: { lignes: { some: { designation: 'TEST Abonnement annuel' } } }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
       assert.deepEqual(await decimauxEnBase(premier.lignes[0].id), { quantite: '0.500', prix: '600.00', tva: '20.00', base: 'AN' }, 'prix annuel gardé à 600, non 50 par mois');
-      assert.deepEqual(await decimauxEnBase(premier.lignes[1].id), { quantite: '0.500', prix: '35.40', tva: '20.00', base: 'MOIS' });
+      assert.deepEqual(await decimauxEnBase(premier.lignes[1].id), { quantite: '2.000', prix: '35.40', tva: '20.00', base: 'MOIS' });
       assert.deepEqual(await decimauxEnBase(premier.lignes[2].id), { quantite: '3.000', prix: '12.99', tva: '5.50', base: 'AN' });
     });
 

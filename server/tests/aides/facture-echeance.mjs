@@ -18,7 +18,8 @@
 //    fichier du correctif NC-A, qui date ses factures de J-3 et les émet avant toute autre facture de sa base) ;
 //  - client complet au sens de FE-1c (raison sociale, SIREN, site de facturation), société complète, paramétrage comptable
 //    complet (comptes 411, 706, 707, TVA à 20 % et à 10 %), mentions légales publiées avec un texte d'escompte (K-1b Q8,
-//    sans réponse : option A) ; réglage des débits à « Non » (K-1b Q1 et Q5, sans réponse), sauf dans les tests des débits.
+//    sans réponse : option A) ; réglage des débits à « Non » (K-1b Q1 A ; depuis K-1b Q5 C, lot CR-S1, « Oui » s'émet aussi
+//    et se copie `OUI`), sauf dans les tests des débits.
 import assert from 'node:assert/strict';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { after, before } from 'node:test';
@@ -82,10 +83,15 @@ export const REFUS = {
   // § 3.2.4, modification du brouillon.
   seulBrouillon: 'Seul un brouillon se modifie.',
   datePrestationHorsPeriode: (debutFr, finFr) => `La date de la prestation doit tomber dans la période couverte (du ${debutFr} au ${finFr}).`,
+  // QN-1 A (réponse de Nelson du 13-12-2026, « QN-1: A » ; lot CR-S1) : la période couverte d'un brouillon d'échéance reste dans
+  // celle de l'échéancier et contient les jours facturés de chaque ligne (textes : choix par défaut, à confirmer, relevés dans
+  // contratsRecurrents/facturation.ts).
+  periodeHorsEcheancier: (debutFr, finFr) => `La période couverte doit rester dans celle de l’échéancier (du ${debutFr} au ${finFr}).`,
+  periodeSansLignes: (debutFr, finFr) => `La période couverte doit contenir les jours facturés de chaque ligne (du ${debutFr} au ${finFr}).`,
+  periodeInversee: 'La période couverte commence au plus tard le jour où elle finit.',
   // § 3.2.4, émission, point 3 (K-1b Q8, sans réponse : A).
   escompte: 'Les mentions légales en vigueur ne portent pas de conditions d’escompte : l’administration doit en publier une version qui les indique (écran Mentions & CGV) avant d’émettre une facture d’échéance.',
-  // § 3.2.6 (K-1b Q1 et Q5, sans réponse).
-  debitsOui: 'La société a opté pour le paiement de la TVA d’après les débits : l’émission des factures d’échéance attend le choix du texte de cette mention.',
+  // § 3.2.6 (K-1b Q1 A ; le refus de « Oui » est retiré par K-1b Q5 C, lot CR-S1 : voir RAPPEL_MENTION_DEBITS, plus bas).
   debitsNonRenseigne: 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.',
   // Émission existante (factures/routes.ts).
   chronologie: (limiteFr) => `La numérotation est chronologique : la dernière facture émise porte la date du ${limiteFr}. Ce brouillon ne peut plus être numéroté.`,
@@ -103,9 +109,18 @@ export const REFUS = {
   annulationZero: 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.',
 };
 
-// Textes imprimés (§ 3.2.3 et § 3.2.5). Le défaut sans réponse à K-1b Q2 reposée (option c) : « Régularisation de fin d'année
-// (prix annuel : {prix annuel} HT) », le jeton remplacé par formatMontantFacture(prixAnnuelHt).
-export const MENTION_REGULARISATION_DEFAUT = 'Régularisation de fin d’année (prix annuel : {prix annuel} HT)';
+// Option pour les débits « Oui » (K-1b Q5, réponse C de Nelson du 13-12-2026, « Q5: C » ; B1 du contrôle du cadrage CR-S1) :
+// l'émission n'est plus refusée ; l'aperçu porte ce rappel, sans refus, sous le code RAPPEL_MENTION_DEBITS (texte : choix par
+// défaut, à confirmer, relevé dans contratsRecurrents/facturation.ts).
+export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent cette mention.';
+
+// Textes imprimés (§ 3.2.3 et § 3.2.5). Défaut de la mention de régularisation : texte (a') de l'avis de l'expert-comptable sur
+// #821, retenu par Nelson le 13-12-2026 (K-1b Q2, « Q2: a' » ; lot CR-S1), à la place de (c), « Régularisation de fin d'année
+// (prix annuel : {prix annuel} HT) », livré sans réponse ; le jeton est remplacé par formatMontantFacture(prixAnnuelHt).
+export const MENTION_REGULARISATION_DEFAUT = 'Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l’année.';
+// Unité de la ligne d'une facture d'échéance (FE-2b Q4, réponse A de Nelson du 13-12-2026 ; lot CR-S1) : texte fixe dès la
+// création, imprimé après la quantité (« 1 période »).
+export const UNITE_LIGNE_ECHEANCE = 'période';
 export const TEXTES = {
   periodeCouverte: (debutFr, finFr) => `Période couverte : du ${debutFr} au ${finFr}`,
   datePrestation: (jourFr) => `Date de la prestation : ${jourFr}`,

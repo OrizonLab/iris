@@ -94,9 +94,17 @@ if (!process.env.TEST_DATABASE_URL) {
     // § 8.2 : période de l'échéancier, une seule entrée même pour une facture de deux lignes (deux échéances facturées, N5 :
     // « Il y a une ligne par ligne de facture : prendre la première ») ; trimestre remisé (3 %) du 01-07-2025 au 30-09-2025.
     // Écarte une liste d'une entrée par ligne de facture (deux fois la même période) et une période tirée de la facture
-    // (modifiable) au lieu de l'échéancier : la période couverte du brouillon est déplacée avant la lecture.
+    // (modifiable) au lieu de l'échéancier : la période couverte du brouillon est déplacée avant la lecture. Depuis QN-1 A
+    // (réponse de Nelson du 13-12-2026 ; lot CR-S1), la période couverte contient les jours facturés de chaque ligne : les deux
+    // lignes commencent le 02-07-2025 et sont closes le 29-09-2025, pour que la période raccourcie du 02-07 au 29-09 reste admise
+    // (elle était refusée avec deux lignes couvrant tout le trimestre) ; une troisième ligne, qui commence le 01-10-2025, garde le
+    // trimestre de l'échéancier entier (sans elle, il serait tronqué au 29-09, dernier jour facturé).
     test('facture d’échéance de deux lignes : une seule période de l’échéancier, celle de l’échéance, même après le déplacement de la période couverte du brouillon', async () => {
-      const contrat = await b.creerContrat({ ...ABO(3, '3'), lignes: [ligne(`TEST Abo A ${b.suffixe()}`, '100'), ligne(`TEST Abo B ${b.suffixe()}`, '25,55')] });
+      const contrat = await b.creerContrat({ ...ABO(3, '3'), lignes: [
+        ligne(`TEST Abo A ${b.suffixe()}`, '100', { dateDebut: '02-07-2025' }), ligne(`TEST Abo B ${b.suffixe()}`, '25,55', { dateDebut: '02-07-2025' }),
+        ligne(`TEST Abo C ${b.suffixe()}`, '10', { dateDebut: '01-10-2025' }),
+      ] });
+      for (const l of contrat.lignes.slice(0, 2)) await b.ok(b.cloturerLigne(contrat.id, l.id, '29-09-2025'));
       const facture = await b.facturer(contrat.id, '2025-07-01');
       assert.equal((await b.echeancesDeFacture(facture.id)).length, 2, 'deux échéances facturées, une par ligne');
       await b.ok(b.modifierBrouillon(facture.id, { periodeDebut: '02-07-2025', periodeFin: '29-09-2025', datePrestation: '29-09-2025' }));

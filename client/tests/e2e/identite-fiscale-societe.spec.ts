@@ -22,6 +22,9 @@ const REFUS_IBAN = 'L’IBAN de la société est mal formé ou sa clé est fauss
 // IdentiteFiscaleSociete.tsx.
 const AIDE_IBAN = 'Contrôlé par sa clé. Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.';
 const AIDE_BIC = '8 ou 11 caractères. Lu ici par l’administration seule. Copié sur chaque facture émise quand le moyen attendu est le virement, il se lit avec la facture.';
+// Aides de l'option pour les débits (lot CR-S1 : K-1b Q5 C et QN-3 de Nelson du 13-12-2026), textes de IdentiteFiscaleSociete.tsx.
+const AIDE_DEBITS = 'À renseigner pour émettre une facture d’échéance d’un contrat récurrent ; avec « Oui », écrivez la mention de cette option dans les mentions légales.';
+const AIDE_DATE_EFFET_DEBITS = 'L’option prend effet le premier jour du mois qui suit son exercice (BOI-TVA-BASE-20-50-10 § 50).';
 const VIDES = {
   siren: '', categorieEntreprise: null, dateObligation: null, optionDebits: null, adresseReceptionStatuts: '', adresseReceptionFactures: '',
   iban: '', bic: '', moyenPaiementAttendu: null,
@@ -68,6 +71,14 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
       await expect(categorie.locator('option')).toHaveText(['Non renseigné', 'Grande entreprise', 'Entreprise de taille intermédiaire (ETI)', 'PME', 'Micro-entreprise']);
       const debits = fiscal.getByLabel('Option pour les débits');
       await expect(debits.locator('option')).toHaveText(['Non renseigné', 'Oui', 'Non']);
+      // Aides du réglage, lues comme description du champ (aria-describedby) : K-1b Q5, réponse C de Nelson du 13-12-2026 (avec
+      // « Oui », la mention de l'option s'écrit dans les mentions légales, l'émission n'est plus refusée), et QN-3, réponse
+      // « recommandée » de Nelson du 13-12-2026 (date d'effet, qui ne dit que sa source) ; lot CR-S1. L'ancienne aide (« leur
+      // émission attend le choix du texte de la mention ») a disparu.
+      await expect(debits).toHaveAccessibleDescription(`${AIDE_DEBITS} ${AIDE_DATE_EFFET_DEBITS}`);
+      await expect(fiscal.getByText(AIDE_DEBITS, { exact: true })).toBeVisible();
+      await expect(fiscal.getByText(AIDE_DATE_EFFET_DEBITS, { exact: true })).toBeVisible();
+      await expect(fiscal.getByText(/attend le choix du texte de la mention/)).toHaveCount(0);
       const moyen = fiscal.getByLabel('Moyen de paiement attendu');
       await expect(moyen.locator('option')).toHaveText(['Non renseigné', 'Virement', 'Chèque', 'Carte', 'Prélèvement', 'Espèces']);
       for (const liste of [categorie, debits, moyen]) await expect(liste).toHaveValue('');

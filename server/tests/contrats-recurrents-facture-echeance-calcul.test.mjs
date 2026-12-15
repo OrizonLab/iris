@@ -14,7 +14,8 @@
 //  - K-1b Q3, option C, borne corrigée de la v4 : la fin du bloc civil de la dernière période facturée ;
 //  - QK-R1 (avis de l'expert-comptable du 06-12-2026) : « La période figure sur chaque ligne » ; date préremplie au dernier jour
 //    couvert par les lignes, le plus tardif (choix 16) ;
-//  - K-1b Q2 reposée, sans réponse, option (c) : texte par défaut et repère {prix annuel}, une fois au plus (§ 3.2.3) ;
+//  - K-1b Q2 : texte par défaut (a') de l'avis de l'expert-comptable sur #821, retenu par Nelson le 13-12-2026 (« Q2: a' » ; lot
+//    CR-S1), à la place de (c), livré sans réponse ; repère {prix annuel}, une fois au plus (§ 3.2.3) ;
 //  - QK-R2 (choix 4, complété) : sous-ligne « quantité × prix unitaire », puis « base, remise, net », en montants.
 //
 // Fonctions compilées importées directement (`dist/src/…`), comme contrats-recurrents-echeancier-calcul.test.mjs.
@@ -29,7 +30,8 @@ const {
 } = calculJs.default ?? calculJs;
 const { calculerEcheancier, blocCivil } = echeancierJs.default ?? echeancierJs;
 
-const MENTION_DEFAUT = 'Régularisation de fin d’année (prix annuel : {prix annuel} HT)';
+// Texte (a') (K-1b Q2, « Q2: a' », lot CR-S1), apostrophes typographiques comme l'avis.
+const MENTION_DEFAUT = 'Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de {prix annuel} HT et les autres échéances de l’année.';
 const REFUS_REPERE = 'Le texte de la mention de régularisation n’admet que le repère {prix annuel}, une fois au plus.';
 const espaces = (texte) => String(texte).replace(/\s/g, ' ');
 // Valeur Decimal de Prisma (toFixed), telle que la base la rend.
@@ -209,8 +211,9 @@ describe('Lot K-1b-1 : facture d’une échéance — fonctions pures (concordan
   // --------------------------------------------------------------------------------------------------------------------
   // Repère {prix annuel} de la mention de régularisation (§ 3.2.3).
   // --------------------------------------------------------------------------------------------------------------------
-  // Défaut sans réponse (option c) ; repère une fois au plus, aucune autre accolade ; de 1 à 300 caractères, sans caractère de
-  // contrôle. Écarte : un repère répété admis, une accolade quelconque admise, une limite de 300 décalée d'un caractère.
+  // Défaut (a') (K-1b Q2, lot CR-S1 ; écarte le texte (c) d'avant) ; repère une fois au plus, aucune autre accolade ; de 1 à 300
+  // caractères, sans caractère de contrôle. Écarte : un repère répété admis, une accolade quelconque admise, une limite de 300
+  // décalée d'un caractère.
   test('mention de régularisation : défaut, repère une fois au plus, aucune autre accolade, 1 à 300 caractères sans caractère de contrôle', () => {
     assert.equal(MENTION_REGULARISATION_PAR_DEFAUT, MENTION_DEFAUT);
     assert.deepEqual(lireMentionRegularisation(MENTION_DEFAUT), { texte: MENTION_DEFAUT });
@@ -228,10 +231,10 @@ describe('Lot K-1b-1 : facture d’une échéance — fonctions pures (concordan
   });
 
   // Impression (§ 3.2.3) : le repère remplacé par le prix annuel au format de la facture, « 1 000,00 € » ; un texte sans repère
-  // imprimé tel quel.
+  // imprimé tel quel. Texte (a') depuis le lot CR-S1 (K-1b Q2).
   test('mention imprimée : repère remplacé par le prix annuel au format français, texte sans repère tel quel', () => {
-    assert.equal(espaces(mentionRegularisationImprimee(MENTION_DEFAUT, decimal('1000.00'))), 'Régularisation de fin d’année (prix annuel : 1 000,00 € HT)');
-    assert.equal(espaces(mentionRegularisationImprimee(MENTION_DEFAUT, decimal('0.11'))), 'Régularisation de fin d’année (prix annuel : 0,11 € HT)');
+    assert.equal(espaces(mentionRegularisationImprimee(MENTION_DEFAUT, decimal('1000.00'))), 'Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de 1 000,00 € HT et les autres échéances de l’année.');
+    assert.equal(espaces(mentionRegularisationImprimee(MENTION_DEFAUT, decimal('0.11'))), 'Régularisation de fin d’année : cette échéance porte l’écart d’arrondi entre le prix annuel de 0,11 € HT et les autres échéances de l’année.');
     assert.equal(mentionRegularisationImprimee('Régularisation de fin d’année', decimal('1000.00')), 'Régularisation de fin d’année');
     assert.equal(espaces(mentionRegularisationImprimee('Écart de fin d’année sur {prix annuel}', decimal('1000.01'))), 'Écart de fin d’année sur 1 000,01 €');
   });

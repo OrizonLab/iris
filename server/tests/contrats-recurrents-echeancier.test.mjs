@@ -297,18 +297,21 @@ if (!TEST_DATABASE_URL) {
     //    17/365, et décembre 86,78 €, rattrapage) ; une régularisation appliquée à une année incomplète (décembre autre que
     //    83,33 €, drapeau levé) ; un prorata sur 30 jours (47,22 €) ;
     //  - Licences, 7 × 10 € par mois à 10 % : mars 38,39 € ; écarte B (7 × 5,48 € = 38,36 €) et le prorata sur 30 jours (39,67 €) ;
-    //  - Option, 1,5 × 45,50 € par mois à 5,5 %, du 16-04-2027 au 30-04-2027 : 34,13 € (34,125 €, moitié vers le haut) ; écarte
-    //    l'arrondi au pair et la troncature (34,12 €), une quantité entière (45,50 € ou 22,75 €), une ligne gardée hors d'avril.
+    //  - Option, 3 × 22,75 € par mois à 5,5 %, du 16-04-2027 au 30-04-2027 : 34,13 € (68,25 × 15/30 = 34,125 €, moitié vers le
+    //    haut) ; écarte l'arrondi au pair et la troncature (34,12 €), la quantité ignorée (11,38 €), le mois entier sans prorata
+    //    (68,25 €), une ligne gardée hors d'avril. Lot CR-S1 (RC-6 A, réponse de Nelson du 13-12-2026 : quantité entière seulement
+    //    sur une ligne de maintenance à prix mensuel) : la ligne valait 1,5 × 45,50 €, désormais refusée sur ce contrat de
+    //    maintenance ; la donnée change, le montant attendu (34,13 €) et le demi-centime qu'il éprouve restent.
     // Totaux : somme des lignes de la période (mars 84,09 € ; avril 187,46 € ; mai à décembre 153,33 €).
     // Écarte aussi : des clés de TVA ou de TTC (HT seulement, K-1b) ; des dates en ISO avec l'heure ; des montants en texte ; une
     // remise sur un contrat de maintenance (base et montant égaux, remise nulle, sur chaque ligne).
-    test('échéancier d’un contrat à trois lignes (prix annuel, 7 licences, quantité 1,5) : montants HT exacts de chaque ligne et total de chaque période, clés exactes, dates seules, aucun montant de TVA ni TTC', async () => {
+    test('échéancier d’un contrat à trois lignes (prix annuel, 7 licences, 3 options au demi-centime) : montants HT exacts de chaque ligne et total de chaque période, clés exactes, dates seules, aucun montant de TVA ni TTC', async () => {
       await sousHorloge(INSTANT_1ER_JUIN_2027, async () => {
         const client = await creerClient('montants');
         const contrat = await creerRecurrent(client.id, { type: 'MAINTENANCE' }, [
           corpsLigne({ designation: 'Entretien', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-03-2027' }),
           corpsLigne({ designation: 'Licences', quantite: '7', prixUnitaireHt: '10', periodePrix: 'MOIS', tauxTva: '10', dateDebut: '15-03-2027' }),
-          corpsLigne({ designation: 'Option', quantite: '1,5', prixUnitaireHt: '45,50', periodePrix: 'MOIS', tauxTva: '5,5', dateDebut: '16-04-2027' }),
+          corpsLigne({ designation: 'Option', quantite: '3', prixUnitaireHt: '22,75', periodePrix: 'MOIS', tauxTva: '5,5', dateDebut: '16-04-2027' }),
         ]);
         await fermerLigne(contrat.id, contrat.lignes[0].id, '31-12-2027');
         await fermerLigne(contrat.id, contrat.lignes[1].id, '31-12-2027');
