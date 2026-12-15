@@ -419,6 +419,14 @@ test.describe('paramètres de facturation : délai de paiement par défaut et se
       await expect(champEcheance(page)).toBeDisabled();
       await expect(champEcheance(page)).toHaveValue('');
       await page.unroute(chemin);
+      // 2 bis. Réponse 200 illisible (délai en texte) : traitée comme un échec de la lecture (C7), jamais un délai inventé ;
+      //        écarte un repli sur 30 jours ou sur la date de la facture quand lireReglagesPaiement rend null.
+      await page.route(chemin, (route) => route.fulfill({ status: 200, json: { delaiPaiementJours: '45', seuilEcheancePaiementJours: 1 } }));
+      await page.getByRole('button', { name: 'Actualiser', exact: true }).click();
+      await expect(page.getByText('Réglages de l’échéance de paiement illisibles : actualisez la liste.', { exact: true }).first()).toBeVisible();
+      await expect(champEcheance(page)).toBeDisabled();
+      await expect(champEcheance(page)).toHaveValue('');
+      await page.unroute(chemin);
       // 3. Réseau rétabli : Actualiser lit les réglages, les dates s'activent, l'échéance est à J + 45.
       await page.getByRole('button', { name: 'Actualiser', exact: true }).click();
       await expect(champEmission(page)).toBeEnabled();
@@ -447,6 +455,13 @@ test.describe('paramètres de facturation : délai de paiement par défaut et se
       const panneauCoupure = await preparer(pageContrat, rangEcheance(pageContrat, T1));
       await expect(panneauCoupure.getByRole('alert').filter({ hasText: ECHEC_REGLAGES_PREPARATION })).toHaveText(ECHEC_REGLAGES_PREPARATION);
       await expect(champPanneau(panneauCoupure, 'Échéance de paiement')).toHaveValue('');
+      // Réponse 200 illisible (délai décimal) : même message, échéance vide (C7).
+      await pageContrat.unroute(chemin);
+      await pageContrat.route(chemin, (route) => route.fulfill({ status: 200, json: { delaiPaiementJours: 30.5, seuilEcheancePaiementJours: null } }));
+      await ouvrirFiche(pageContrat, contrat.id);
+      const panneauIllisible = await preparer(pageContrat, rangEcheance(pageContrat, T1));
+      await expect(panneauIllisible.getByRole('alert').filter({ hasText: ECHEC_REGLAGES_PREPARATION })).toHaveText(ECHEC_REGLAGES_PREPARATION);
+      await expect(champPanneau(panneauIllisible, 'Échéance de paiement')).toHaveValue('');
 
       // 5. Mentions d'un brouillon d'échéance à J + 45 (seuil réglé à 1 jour) : la liste se charge (réglages lisibles), puis la
       //    lecture des réglages par le panneau des mentions échoue : aucun avertissement.

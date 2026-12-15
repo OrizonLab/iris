@@ -114,6 +114,7 @@ Les variables préfixées `VITE_` sont intégrées dans le JavaScript du navigat
 | `E2E_DATABASE_URL` | seulement E2E locaux | PostgreSQL jetable Playwright |
 | `E2E_BASE_URL` | non | URL frontend E2E, défaut `http://127.0.0.1:5199` |
 | `E2E_API_PORT` | non | port API E2E, défaut `3001` |
+| `TZ` | non | fuseau du processus des tests unitaires du client : `npm run test:unit` l'impose à `Pacific/Gambier`, et `client/tests/echeancePaiement.test.ts` le change le temps d'un test (calculs de date sous d'autres fuseaux), puis le rétablit ; non lu par l'application, qui suit le fuseau de la société |
 | `CI` | non localement | fourni par GitHub Actions; modifie le reporter et l’isolation Playwright |
 | `RELEVE_DATABASE_URL` | seulement comparaison du rendu | PostgreSQL jetable de l'outil de comparaison du rendu |
 | `RELEVE_API_PORT`, `RELEVE_PORT_CLIENT` | non | ports de cet outil, défauts `3401` et `5401` |

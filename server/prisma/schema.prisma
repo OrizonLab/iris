@@ -477,7 +477,7 @@ model Parametres {
   // Délai de paiement par défaut, en jours civils après la date de la facture : l'écran préremplit l'échéance de paiement
   // d'une nouvelle facture (facture ordinaire, au temps passé, d'échéance d'un contrat récurrent) à la date de la facture
   // plus ce délai ; 30 jours à l'installation (valeur décidée par Nelson : « 30jours par defaut mais reste parametrable »),
-  // toujours renseigné, de 0 (paiement à réception) à 365 (borne technique ; CHECK en base, choix par défaut, à confirmer).
+  // toujours renseigné, de 0 (paiement le jour de la facture, comptant) à 365 (borne technique ; CHECK en base, choix par défaut, à confirmer).
   // Seuil d'avertissement : au-delà de ce nombre de jours entre la date de la facture et l'échéance de paiement, l'écran
   // avertit sans rien refuser ; vide à l'installation (aucun avertissement, aucune valeur inventée), de 0 à 365 (CHECK).
   // Réglés par un administrateur (PUT /api/parametres), journalisés ; lus aussi par l'assistante technique

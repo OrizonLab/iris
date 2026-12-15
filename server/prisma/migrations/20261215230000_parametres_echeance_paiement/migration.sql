@@ -2,7 +2,7 @@
 -- parametrable » ; QN-4 « avertissement parametrable », précision « A », seuil vide à l'installation).
 
 -- Délai de paiement par défaut, en jours civils après la date de la facture : préremplit l'échéance de paiement d'une
--- nouvelle facture (30 jours, valeur décidée par Nelson ; de 0, paiement à réception, à 365, borne technique, choix par
+-- nouvelle facture (30 jours, valeur décidée par Nelson ; de 0, paiement le jour de la facture (comptant), à 365, borne technique, choix par
 -- défaut, à confirmer). Toujours renseigné.
 ALTER TABLE "Parametres" ADD COLUMN "delaiPaiementJours" INTEGER NOT NULL DEFAULT 30;
 ALTER TABLE "Parametres" ADD CONSTRAINT "Parametres_delaiPaiementJours_check"

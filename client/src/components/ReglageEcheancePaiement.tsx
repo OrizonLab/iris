@@ -44,7 +44,7 @@ export function ReglageEcheancePaiement({ delaiPaiementJours, seuilEcheancePaiem
   return <section aria-labelledby="titre-echeance-paiement" className="card mb-4">
     <h2 id="titre-echeance-paiement" className="mb-2 text-primary-dark">Échéance de paiement des factures</h2>
     <div className="text-sm text-muted mb-4 space-y-1">
-      <p className="m-0">Le délai de paiement par défaut préremplit l’échéance de paiement d’une nouvelle facture, à la date de la facture plus ce délai ; il doit correspondre aux conditions de paiement de vos CGV (Mentions &amp; CGV). Sans effet sur les factures existantes.</p>
+      <p className="m-0">Le délai de paiement par défaut préremplit l’échéance de paiement d’une nouvelle facture, à la date de la facture plus ce délai (jours comptés à partir de la date de la facture) ; il doit correspondre aux conditions de paiement de vos CGV (Mentions &amp; CGV), délai et point de départ compris. Sans effet sur les factures existantes.</p>
       <p className="m-0">Au-delà du seuil d’avertissement, l’écran le signale sans rien refuser ; vide, aucun avertissement. À régler après relecture des délais légaux (article L441-10 du Code de commerce) avec votre cabinet comptable.</p>
     </div>
     {erreur && <p role="alert" className="text-red-600 mb-2">{erreur}</p>}

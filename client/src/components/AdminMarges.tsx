@@ -143,7 +143,7 @@ export function AdminMarges({ isSuper, estDirecteur, parametres, setParametres, 
           {/* Échéance de paiement des factures (lot « paramètres de facturation ») : délai par défaut et seuil d'avertissement,
               dans leur propre formulaire, qui n'envoie que ces deux réglages. */}
           {parametres && <ReglageEcheancePaiement
-            delaiPaiementJours={parametres.delaiPaiementJours ?? 30}
+            delaiPaiementJours={parametres.delaiPaiementJours}
             seuilEcheancePaiementJours={parametres.seuilEcheancePaiementJours ?? null}
             onEnregistre={(reglages) => setParametres((actuels: any) => ({ ...actuels, ...reglages }))}
           />}
