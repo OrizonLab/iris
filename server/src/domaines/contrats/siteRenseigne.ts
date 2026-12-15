@@ -16,7 +16,8 @@ import { REFUS_CONTRAT_ANNULE, journaliserContrat, motifContratValide, verrouill
 //   à la création), le site se renseigne ; avec un site, il se corrige (lot V-2) : motif saisi obligatoire
 //   (motifContratValide), autre site que l'actuel, refus dès qu'une pièce émise et non annulée a copié le site
 //   (siteCopieParPieceEmise : factures du contrat, échéances de tout contrat récurrent auquel il a été rattaché ; une facture
-//   annulée et son avoir d'annulation ne comptent plus depuis le lot V-2/R). Le contrat clos se corrige comme il
+//   annulée et son avoir d'annulation ne comptent plus depuis le lot V-2/R, ni une facture émise à 0,00 € depuis le lot
+//   V-2/R0). Le contrat clos se corrige comme il
 //   se renseigne (choix par défaut C8 de V-2, à confirmer). Le contrat clos est admis par exception à la modification de sa couverture (« Un contrat clos ne
 //   peut plus être modifié. ») : l'option QL-2 vise la facturation d'un contrat récurrent clos, qui imprime le lieu tiré
 //   du contrat de maintenance rattaché (QL-1) ;
