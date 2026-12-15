@@ -30,6 +30,16 @@
 //    aucune copie ni aucune mention figée ne change (invariance, N11 du contrôle : montants relus en base, écrits en dur, et
 //    chaque lecture d'un PDF prouvée sans écriture par l'empreinte de toute la base).
 //
+// Lot RI-3 (cadrage du 15-12-2026, main 759c561) : réserve RI-3 de l'avis de l'expert-comptable sur #904 (commentaire
+// 7718234162 ; FAQ DGFiP Q 3.4) et réponse de Nelson du 15-12-2026 à la carte « Imprimer l'adresse de livraison des biens
+// quand elle diffère de celle de facturation ? » : « Oui, dans un petit lot suivant ». « Adresse de livraison : <lieu copié> »
+// sur une pièce de catégorie copiée B ou M qui porte un lieu copié, pour tout type de client, facture et avoir ; un lieu
+// structuré égal au site de facturation copié (champ à champ, espaces de bord ignorés, absent égal à vide) ne s'imprime pas ;
+// un lieu en texte (chantier d'un particulier) s'imprime toujours. Choix par défaut du cadrage, à confirmer : C1 (les deux
+// lignes pour un particulier), C2 (juste après « Lieu des travaux »), C3 (libellé), C4 (avoir), C5 (rien sans catégorie), C6
+// (texte sans comparaison), C7 (comparaison ; un site distinct de même adresse : rien). Ses tests portent « RI-3 » dans leur
+// titre. Aucun montant.
+//
 // Montants (pour l'auditeur-montants : un test manquant qui touche un montant est une remarque C). Chaque attendu est écrit en
 // dur ; les lectures qu'il écarte sont écrites à côté. Les exemples E1 à E5 sont ceux de l'avis sur #824 (§ 3, tableau) :
 //  - E1 : facture 1 000,00 / 200,00, avoir 333,33 / 66,67 → 666,67 / 133,33 (écarte l'avoir seul, 333,33 / 66,67 ; la facture
@@ -55,7 +65,7 @@ import test, { before, describe } from 'node:test';
 import { PDFParse } from 'pdf-parse';
 import { ADMINISTRATION, AUTRES_TYPES, REFUS, ROUTES, banc, fr } from './aides/facture-echeance.mjs';
 import { outilsFe2b, ligneSaisie, normal } from './aides/lignes-tva-zero.mjs';
-import { outilsFe2c } from './aides/en-tete-facture.mjs';
+import { LIEU_NUL, outilsFe2c } from './aides/en-tete-facture.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
 
 const TITRE = 'Lot « PDF des factures et des avoirs » : unité, PU HT net, avoir sans échéance, totaux après réduction (AVO-1), identité du client (RI-1 / RI-2), format français (#818)';
@@ -250,6 +260,87 @@ describe('Lot « PDF des factures et des avoirs » : fonctions pures (sans base)
     assert.deepEqual(categorieImprimee({ categorieOperation: 'M' }), ['Catégorie d’opération : Livraison de biens et prestation de services']);
     assert.deepEqual(categorieImprimee({ categorieOperation: null }), []);
     assert.deepEqual(categorieImprimee({}), []);
+  });
+
+  // RI-3 (cadrage, périmètre 1 ; C5, C6, C7) : adresseLivraisonImprimee depuis les seules copies de la pièce. Lieu structuré
+  // belge, différent du site de facturation : une ligne, mise en forme de « Lieu des travaux » (adresse, complément, code
+  // postal et ville, pays sauf la France). Lectures écartées : une ligne pour la catégorie S ou sans catégorie (C5) ; une
+  // condition sur les lignes de nature ARTICLE, sur le type du client ou sur l'origine (la fonction ne lit que la catégorie
+  // copiée et les copies) ; « France » imprimé ; le code du pays (« BE ») au lieu de son libellé.
+  test('RI-3 : adresse de livraison pour une catégorie B ou M qui porte un lieu copié, pour tout client ; rien en S, sans catégorie ni sans lieu', async () => {
+    const { adresseLivraisonImprimee } = await import('../dist/src/domaines/factures/enTete.js');
+    const site = { clientSiteAdresse: '3 rue des Factures', clientSiteComplementAdresse: null, clientSiteCodePostal: '14000', clientSiteVille: 'Caen', clientSiteCodePays: 'FR' };
+    const lieuBe = { lieuExecutionAdresse: '12 rue du Chantier', lieuExecutionComplementAdresse: 'Bâtiment B', lieuExecutionCodePostal: '1000', lieuExecutionVille: 'Bruxelles', lieuExecutionCodePays: 'BE', lieuExecutionTexte: null };
+    const attendue = ['Adresse de livraison : 12 rue du Chantier, Bâtiment B, 1000 Bruxelles, Belgique'];
+    for (const categorieOperation of ['B', 'M']) {
+      for (const clientTypeClient of ['B2B_FRANCE', 'PARTICULIER', 'B2B_UE', 'ENTITE_PUBLIQUE', null]) {
+        for (const origine of ['INTERVENTION', 'CONTRAT', 'CONTRAT_RECURRENT', 'CHANTIER']) {
+          assert.deepEqual(adresseLivraisonImprimee({ ...site, ...lieuBe, categorieOperation, clientTypeClient, origine }), attendue, `${categorieOperation}, ${clientTypeClient}, ${origine}`);
+        }
+      }
+    }
+    for (const categorieOperation of ['S', null, undefined, '', 'b']) {
+      assert.deepEqual(adresseLivraisonImprimee({ ...site, ...lieuBe, categorieOperation }), [], `catégorie ${categorieOperation} : rien`);
+    }
+    // Lieu en France : pas de pays ; sans complément : pas de morceau vide.
+    assert.deepEqual(adresseLivraisonImprimee({ ...site, categorieOperation: 'B', lieuExecutionAdresse: '8 allée des Travaux', lieuExecutionComplementAdresse: null, lieuExecutionCodePostal: '50000', lieuExecutionVille: 'Saint-Lô', lieuExecutionCodePays: 'FR' }),
+      ['Adresse de livraison : 8 allée des Travaux, 50000 Saint-Lô'], 'lieu en France');
+    assert.deepEqual(adresseLivraisonImprimee({ ...site, categorieOperation: 'B' }), [], 'aucun lieu copié');
+    assert.deepEqual(adresseLivraisonImprimee({ ...site, categorieOperation: 'M', lieuExecutionAdresse: null, lieuExecutionTexte: null }), [], 'lieu nul');
+  });
+
+  // RI-3, C7 (cadrage, périmètre 1 : « comparaison champ à champ, espaces de bord ignorés, absent ≡ vide ») : un lieu
+  // structuré égal à l'adresse du site de facturation copiée ne s'imprime pas ; un seul champ différent suffit à l'imprimer,
+  // pour chacun des cinq champs (écarte une comparaison sur l'adresse seule, ou sur adresse, code postal et ville sans le
+  // complément ni le pays). Espaces de bord : égal (écarte une comparaison brute). Absent égal à vide : null, undefined, '' et
+  // des espaces se valent (écarte null ≠ ''). Pays seul différent (même rue en Belgique) : ligne, avec « Belgique ». Site de
+  // facturation non copié (tous champs nuls) : le lieu diffère, il s'imprime. Casse : le code la compte (commentaire
+  // d'adresseLivraisonImprimee, « casse comprise », choix par défaut C7, à confirmer ; le cadrage écrit « casse à préciser »).
+  test('RI-3 : lieu structuré comparé champ à champ au site de facturation copié (espaces de bord ignorés, absent égal à vide) ; un seul champ différent l’imprime (C7)', async () => {
+    const { adresseLivraisonImprimee } = await import('../dist/src/domaines/factures/enTete.js');
+    const site = { clientSiteAdresse: '3 rue des Factures', clientSiteComplementAdresse: 'Porte 2', clientSiteCodePostal: '14000', clientSiteVille: 'Caen', clientSiteCodePays: 'FR' };
+    const lieu = { lieuExecutionAdresse: '3 rue des Factures', lieuExecutionComplementAdresse: 'Porte 2', lieuExecutionCodePostal: '14000', lieuExecutionVille: 'Caen', lieuExecutionCodePays: 'FR' };
+    const piece = (extra = {}) => ({ categorieOperation: 'B', ...site, ...lieu, ...extra });
+    assert.deepEqual(adresseLivraisonImprimee(piece()), [], 'lieu égal au site de facturation');
+    assert.deepEqual(adresseLivraisonImprimee(piece({ categorieOperation: 'M' })), [], 'M, lieu égal au site de facturation');
+    // Espaces de bord, des deux côtés.
+    assert.deepEqual(adresseLivraisonImprimee(piece({ lieuExecutionAdresse: '  3 rue des Factures ', clientSiteVille: ' Caen  ', lieuExecutionComplementAdresse: 'Porte 2\t' })), [], 'espaces de bord ignorés');
+    // Absent égal à vide : chaque paire (null, undefined, '', espaces), dans les deux sens, sur le complément.
+    for (const [x, y] of [[null, ''], ['', null], [undefined, ''], [null, '   '], ['  ', undefined], [null, null], [undefined, undefined]]) {
+      const p = piece({ lieuExecutionComplementAdresse: x, clientSiteComplementAdresse: y });
+      if (x === undefined) delete p.lieuExecutionComplementAdresse;
+      if (y === undefined) delete p.clientSiteComplementAdresse;
+      assert.deepEqual(adresseLivraisonImprimee(p), [], `complément ${JSON.stringify(x)} et ${JSON.stringify(y)} : égaux`);
+    }
+    // Un seul champ différent : la ligne, avec le lieu copié (et non le site de facturation).
+    const differences = [
+      ['lieuExecutionAdresse', '5 rue des Factures', 'Adresse de livraison : 5 rue des Factures, Porte 2, 14000 Caen'],
+      ['lieuExecutionComplementAdresse', 'Porte 3', 'Adresse de livraison : 3 rue des Factures, Porte 3, 14000 Caen'],
+      ['lieuExecutionComplementAdresse', null, 'Adresse de livraison : 3 rue des Factures, 14000 Caen'],
+      ['lieuExecutionCodePostal', '14100', 'Adresse de livraison : 3 rue des Factures, Porte 2, 14100 Caen'],
+      ['lieuExecutionVille', 'Lisieux', 'Adresse de livraison : 3 rue des Factures, Porte 2, 14000 Lisieux'],
+      ['lieuExecutionCodePays', 'BE', 'Adresse de livraison : 3 rue des Factures, Porte 2, 14000 Caen, Belgique'],
+    ];
+    for (const [champ, valeur, attendue] of differences) {
+      assert.deepEqual(adresseLivraisonImprimee(piece({ [champ]: valeur })), [attendue], `${champ} différent`);
+    }
+    assert.deepEqual(adresseLivraisonImprimee(piece({ clientSiteComplementAdresse: null })), ['Adresse de livraison : 3 rue des Factures, Porte 2, 14000 Caen'], 'complément du seul lieu');
+    assert.deepEqual(adresseLivraisonImprimee({ categorieOperation: 'B', ...lieu }), ['Adresse de livraison : 3 rue des Factures, Porte 2, 14000 Caen'], 'site de facturation non copié');
+    assert.deepEqual(adresseLivraisonImprimee(piece({ lieuExecutionAdresse: '3 Rue des Factures' })), ['Adresse de livraison : 3 Rue des Factures, Porte 2, 14000 Caen'], 'casse comprise (C7, à confirmer)');
+  });
+
+  // RI-3, C6 : un lieu en texte (adresse d'un chantier d'un particulier) s'imprime sans comparaison, même s'il reprend
+  // l'adresse du site de facturation ; ses retours à la ligne deviennent « , » (même mise en forme que « Lieu des travaux »).
+  // Écarte une comparaison du texte à l'adresse structurée, et un texte imprimé avec ses retours à la ligne.
+  test('RI-3 : lieu en texte d’un chantier imprimé sans comparaison, même égal à l’adresse de facturation (C6)', async () => {
+    const { adresseLivraisonImprimee, lieuDesTravauxImprime } = await import('../dist/src/domaines/factures/enTete.js');
+    const site = { clientSiteAdresse: '3 rue des Factures', clientSiteComplementAdresse: null, clientSiteCodePostal: '14000', clientSiteVille: 'Caen', clientSiteCodePays: 'FR' };
+    const piece = { ...site, categorieOperation: 'M', clientTypeClient: 'PARTICULIER', origine: 'CHANTIER', lieuExecutionAdresse: null, lieuExecutionTexte: '3 rue des Factures\r\n  14000 Caen' };
+    assert.deepEqual(adresseLivraisonImprimee(piece), ['Adresse de livraison : 3 rue des Factures, 14000 Caen']);
+    // C1 : même adresse que « Lieu des travaux ».
+    assert.deepEqual(lieuDesTravauxImprime(piece), ['Lieu des travaux : 3 rue des Factures, 14000 Caen']);
+    assert.deepEqual(adresseLivraisonImprimee({ ...piece, categorieOperation: 'S' }), [], 'texte, catégorie S : rien');
+    assert.deepEqual(adresseLivraisonImprimee({ ...piece, lieuExecutionTexte: ' \n ' }), [], 'texte vide : rien');
   });
 });
 
@@ -713,6 +804,218 @@ if (!process.env.TEST_DATABASE_URL) {
         const texte = await pdf(id, quoi);
         assert.equal(occurrences(texte.lignes, (l) => /SIREN|TVA intracommunautaire|Catégorie d’opération/u.test(l)), 0, `${quoi} : ni identité ni catégorie\n${texte.texte}`);
       }
+    });
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Adresse de livraison des biens (RI-3)
+    // -----------------------------------------------------------------------------------------------------------------
+    // Clients propres à chaque test (un test change des sites après l'émission). Sites types de aides/en-tete-facture.mjs :
+    // facturation « 3 rue des Factures, 14000 Caen », travaux en Belgique (avec complément), travaux en France (avec complément).
+    const LIVRAISON = 'Adresse de livraison';
+    const LIEU_BE = '12 rue du Chantier, Bâtiment B, 1000 Bruxelles, Belgique';
+    const LIEU_FR = '8 allée des Travaux, Porte 2, 50000 Saint-Lô';
+    const CATEGORIE = { B: 'Catégorie d’opération : Livraison de biens', S: 'Catégorie d’opération : Prestation de services', M: 'Catégorie d’opération : Livraison de biens et prestation de services' };
+    const livraisons = (texte) => texte.lignes.filter((l) => l.startsWith(LIVRAISON));
+    // Client professionnel sans type (« B2B France ») : site de facturation, site de travaux en Belgique, site « jumeau » (même
+    // adresse que le site de facturation, autre identifiant).
+    const proRi3 = async () => {
+      const { client, sites: [facturation, be, jumeau] } = await fe2c.client({ libelle: 'RI-3 pro', sites: [fe2c.SITE_FACTURATION, fe2c.SITE_TRAVAUX_BE, { ...fe2c.SITE_FACTURATION, nom: 'TEST Jumeau RI-3', estSiteFacturation: false }] });
+      return { client, facturation, be, jumeau };
+    };
+    const particulierRi3 = async () => {
+      const { client, sites: [facturation, travaux] } = await fe2c.client({ particulier: true, libelle: 'RI-3 particulier', sites: [fe2c.SITE_FACTURATION, fe2c.SITE_TRAVAUX_FR] });
+      return { client, facturation, travaux };
+    };
+    // Facture d'une intervention du client sur le site donné, champs du brouillon posés (catégorie, date de la prestation), émise.
+    const factureIntervention = async (client, siteId, lignes, champs = null) => {
+      const intervention = await fe2c.intervention(client, { siteId });
+      const f = await fe2c.brouillon({ client, affaire: { origine: 'INTERVENTION', id: intervention.id }, lignes });
+      if (champs) await b.ok(b.modifierBrouillon(f.id, champs));
+      return b.emise(f.id);
+    };
+    // Copies lues en base : catégorie, type du client, site de facturation et lieu d'exécution.
+    const copiesRi3 = async (id) => {
+      const [f] = (await b.sql.query(`SELECT "origine", "categorieOperation", "clientTypeClient", "clientSiteAdresse", "clientSiteComplementAdresse", "clientSiteCodePostal",
+        "clientSiteVille", "clientSiteCodePays" FROM "Facture" WHERE "id" = $1`, [id])).rows;
+      return { ...f, lieu: await fe2c.lieu(id) };
+    };
+    const siteCopie = (site) => ({ clientSiteAdresse: site.adresse, clientSiteComplementAdresse: site.complementAdresse ?? null, clientSiteCodePostal: site.codePostal, clientSiteVille: site.ville, clientSiteCodePays: site.codePays });
+    const verifierCopies = async (id, attendu, quoi) => {
+      const c = await copiesRi3(id);
+      for (const [cle, valeur] of Object.entries(attendu)) {
+        if (cle === 'site') assert.deepEqual(Object.fromEntries(Object.keys(siteCopie(valeur)).map((k) => [k, c[k]])), siteCopie(valeur), `${quoi} : site de facturation copié`);
+        else assert.deepEqual(c[cle], valeur, `${quoi} : copie ${cle}`);
+      }
+    };
+    // Les n lignes du texte à partir de la catégorie (bloc des mentions, en séquence).
+    const mentionsDepuisCategorie = (texte, categorie, n, quoi) => {
+      const rang = texte.lignes.indexOf(CATEGORIE[categorie]);
+      assert.ok(rang > 0, `${quoi} : « ${CATEGORIE[categorie]} » absente\n${texte.texte}`);
+      return texte.lignes.slice(rang, rang + n);
+    };
+
+    // Critère 1 du cadrage (nominal) ; C2 (place), C3 (libellé), C4 (avoir). Facture d'articles (catégorie B proposée et
+    // copiée) d'un client « B2B France », intervention sur son site belge : lieu copié (decisionLieu) et site de facturation
+    // copié ; « Adresse de livraison : <site belge> » une fois, juste après la catégorie (aucune autre mention sur cette facture),
+    // sans « Lieu des travaux » (Q12 A : pour un particulier seulement). Avoir total : même ligne, à la même place. Avoir partiel
+    // d'une prestation (sa ligne proposerait S ; un avoir ne crédite qu'une nature de sa facture d'origine, d'où une seconde
+    // facture d'un article et d'une prestation, B choisie) : la catégorie B recopiée de la facture l'imprime. Copie figée : le site belge
+    // déplacé à Lisieux et le site de facturation mis à l'adresse belge après l'émission ne changent ni la facture ni l'avoir
+    // (écarte une lecture des sites vivants, qui imprimerait Lisieux, ou tairait la ligne, le lieu égalant alors le site de
+    // facturation vivant). Lectures écartées aussi : la ligne réservée au particulier ; une ligne lue de la nature des lignes de
+    // l'avoir ; le code du pays.
+    test('RI-3 : facture B d’un client « B2B France » sur un autre site que le site de facturation : « Adresse de livraison » juste après la catégorie ; avoirs total et partiel aussi ; sites changés après l’émission sans effet (C2, C3, C4)', async () => {
+      const pro = await proRi3();
+      const f = await factureIntervention(pro.client, pro.be.id, [fe2c.ligne('ARTICLE')]);
+      const f2 = await factureIntervention(pro.client, pro.be.id, [fe2c.ligne('ARTICLE'), L(`TEST RI-3 prestation ${b.suffixe()}`, 1, 10, 20)], { categorieOperation: 'B' });
+      for (const id of [f.id, f2.id]) await verifierCopies(id, { origine: 'INTERVENTION', categorieOperation: 'B', clientTypeClient: 'B2B_FRANCE', site: pro.facturation, lieu: fe2c.lieuDuSite(pro.be) }, 'facture B');
+      const texte = await pdf(f.id, 'facture B RI-3');
+      assert.deepEqual(mentionsDepuisCategorie(texte, 'B', 2, 'facture B'), [CATEGORIE.B, `${LIVRAISON} : ${LIEU_BE}`], `juste après la catégorie\n${texte.texte}`);
+      assert.deepEqual(livraisons(texte), [`${LIVRAISON} : ${LIEU_BE}`], 'une seule ligne');
+      assert.ok(!texte.plat.includes('Lieu des travaux'), `aucune « Lieu des travaux » pour un professionnel\n${texte.texte}`);
+
+      const { avoir: total } = await b.ok(b.avoirTotal(f.id));
+      await verifierCopies(total.id, { categorieOperation: 'B', site: pro.facturation, lieu: fe2c.lieuDuSite(pro.be) }, 'avoir total');
+      const texteTotal = await pdf(total.id, 'avoir total RI-3');
+      assert.deepEqual(mentionsDepuisCategorie(texteTotal, 'B', 2, 'avoir total'), [CATEGORIE.B, `${LIVRAISON} : ${LIEU_BE}`], `avoir total\n${texteTotal.texte}`);
+      assert.deepEqual(livraisons(texteTotal), [`${LIVRAISON} : ${LIEU_BE}`], 'avoir total : une seule ligne');
+      // La facture annulée par l'avoir (« FACTURE ANNULÉE ») garde sa ligne ; son texte sert de référence après les sites changés.
+      const texteAnnulee = await pdf(f.id, 'facture B annulée');
+      assert.deepEqual(livraisons(texteAnnulee), [`${LIVRAISON} : ${LIEU_BE}`], 'facture annulée : une seule ligne');
+
+      const partiel = await avoirPartiel(f2.id, [L(`TEST RI-3 avoir prestation ${b.suffixe()}`, 1, 5, 20)]);
+      await verifierCopies(partiel.id, { categorieOperation: 'B', site: pro.facturation, lieu: fe2c.lieuDuSite(pro.be) }, 'avoir partiel');
+      const textePartiel = await pdf(partiel.id, 'avoir partiel RI-3');
+      assert.deepEqual(mentionsDepuisCategorie(textePartiel, 'B', 2, 'avoir partiel'), [CATEGORIE.B, `${LIVRAISON} : ${LIEU_BE}`], `avoir partiel\n${textePartiel.texte}`);
+
+      await fe2c.modifierSite(pro.client.id, pro.be.id, { adresse: '1 rue Après', codePostal: '14100', ville: 'Lisieux' });
+      await fe2c.modifierSite(pro.client.id, pro.facturation.id, { adresse: pro.be.adresse, complementAdresse: pro.be.complementAdresse, codePostal: pro.be.codePostal, ville: pro.be.ville, codePays: pro.be.codePays });
+      const vivant = await b.prisma.clientSite.findUniqueOrThrow({ where: { id: pro.facturation.id } });
+      assert.deepEqual([vivant.adresse, vivant.codePays], [pro.be.adresse, 'BE'], 'témoin : le site de facturation porte l’adresse belge');
+      assert.equal((await pdf(f.id, 'facture B après les sites changés')).texte, texteAnnulee.texte, 'facture : copies figées');
+      assert.equal((await pdf(total.id, 'avoir total après les sites changés')).texte, texteTotal.texte, 'avoir total : copies figées');
+      assert.equal((await pdf(partiel.id, 'avoir partiel après les sites changés')).texte, textePartiel.texte, 'avoir partiel : copies figées');
+    });
+
+    // Critère 2 : la même facture en catégorie S n'imprime pas l'adresse, que S soit choisie sur des articles ou proposée par des
+    // prestations ; le lieu est pourtant copié. Avoir total de la facture choisie S : rien. Écarte une condition sur la nature
+    // ARTICLE des lignes, et une ligne pour tout lieu copié.
+    test('RI-3 : facture d’un client « B2B France » sur un autre site en catégorie S (choisie sur des articles, ou proposée) : lieu copié, aucune « Adresse de livraison », avoir compris', async () => {
+      const pro = await proRi3();
+      const choisie = await factureIntervention(pro.client, pro.be.id, [fe2c.ligne('ARTICLE')], { categorieOperation: 'S' });
+      const proposee = await factureIntervention(pro.client, pro.be.id, [fe2c.ligne('PRESTATION')]);
+      const { avoir } = await b.ok(b.avoirTotal(choisie.id));
+      for (const [quoi, id] of [['S choisie', choisie.id], ['S proposée', proposee.id], ['avoir de S choisie', avoir.id]]) {
+        await verifierCopies(id, { categorieOperation: 'S', lieu: fe2c.lieuDuSite(pro.be) }, quoi);
+        const texte = await pdf(id, quoi);
+        assert.ok(texte.lignes.includes(CATEGORIE.S), `${quoi} : catégorie S imprimée\n${texte.texte}`);
+        assert.ok(!texte.plat.includes(LIVRAISON), `${quoi} : aucune adresse de livraison\n${texte.texte}`);
+      }
+    });
+
+    // Critère 3 ; C1 et C2 : particulier, intervention sur son site de travaux (autre que le site de facturation), catégorie M
+    // choisie : « Lieu des travaux : X » puis, à la ligne suivante, « Adresse de livraison : X », même adresse, sans « France »
+    // (lignes exactes), après la date de la prestation. Écarte une seule ligne pour le particulier, l'ordre inverse, et une adresse de livraison
+    // placée ailleurs que juste après le lieu des travaux.
+    test('RI-3 : facture M d’un particulier sur un autre site que son site de facturation : « Lieu des travaux : X » puis « Adresse de livraison : X » (C1, C2)', async () => {
+      const part = await particulierRi3();
+      const f = await factureIntervention(part.client, part.travaux.id, [fe2c.ligne('PRESTATION'), fe2c.ligne('ARTICLE')], { categorieOperation: 'M', datePrestation: '15-03-2025' });
+      await verifierCopies(f.id, { categorieOperation: 'M', clientTypeClient: 'PARTICULIER', site: part.facturation, lieu: fe2c.lieuDuSite(part.travaux) }, 'facture M du particulier');
+      const texte = await pdf(f.id, 'facture M du particulier');
+      assert.deepEqual(mentionsDepuisCategorie(texte, 'M', 4, 'facture M'), [CATEGORIE.M, 'Date de la prestation : 15-03-2025', `Lieu des travaux : ${LIEU_FR}`, `${LIVRAISON} : ${LIEU_FR}`], texte.texte);
+      assert.deepEqual(livraisons(texte), [`${LIVRAISON} : ${LIEU_FR}`]);
+    });
+
+    // Critère 4 ; C7 : particulier, intervention sur son site de facturation, catégorie B : le lieu est copié (QC2 A) et égal au
+    // site de facturation copié : « Lieu des travaux » seul. Copie figée : le site de facturation déplacé après l'émission ne
+    // fait pas apparaître la ligne (écarte une comparaison au site vivant, qui différerait alors du lieu copié).
+    test('RI-3 : facture B d’un particulier dont le lieu est son site de facturation : « Lieu des travaux » seul, même après le site de facturation changé (C7)', async () => {
+      const part = await particulierRi3();
+      const f = await factureIntervention(part.client, part.facturation.id, [fe2c.ligne('ARTICLE')], { datePrestation: '15-03-2025' });
+      await verifierCopies(f.id, { categorieOperation: 'B', clientTypeClient: 'PARTICULIER', site: part.facturation, lieu: fe2c.lieuDuSite(part.facturation) }, 'facture B sur le site de facturation');
+      const texte = await pdf(f.id, 'facture B du particulier sur son site de facturation');
+      assert.deepEqual(mentionsDepuisCategorie(texte, 'B', 3, 'facture B'), [CATEGORIE.B, 'Date de la prestation : 15-03-2025', 'Lieu des travaux : 3 rue des Factures, 14000 Caen'], texte.texte);
+      assert.ok(!texte.plat.includes(LIVRAISON), `aucune adresse de livraison\n${texte.texte}`);
+      await fe2c.modifierSite(part.client.id, part.facturation.id, { adresse: '1 rue Nouvelle', codePostal: '14100', ville: 'Lisieux' });
+      assert.equal((await pdf(f.id, 'après le site de facturation changé')).texte, texte.texte, 'copies figées : toujours sans adresse de livraison');
+    });
+
+    // Critère 5 ; C1, C6 : chantier d'un particulier (lieu copié en texte). Catégorie B (articles) sur un chantier dont l'adresse
+    // reprend celle du site de facturation, et catégorie M choisie sur un chantier ailleurs : les deux lignes, la même adresse
+    // sur une ligne. Écarte une comparaison du texte à l'adresse de facturation (qui tairait la première), et un texte imprimé
+    // avec son retour à la ligne.
+    test('RI-3 : chantier d’un particulier en B ou en M : « Lieu des travaux » puis « Adresse de livraison », même si l’adresse du chantier reprend celle de facturation (C1, C6)', async () => {
+      const part = await particulierRi3();
+      const surChantier = async (adresse, lignes, champs = null) => {
+        const chantier = await fe2c.chantier(part.client, { dateFin: '2025-02-28', adresse });
+        const f = await fe2c.brouillon({ client: part.client, affaire: { origine: 'CHANTIER', id: chantier.id }, lignes });
+        if (champs) await b.ok(b.modifierBrouillon(f.id, champs));
+        return b.emise(f.id);
+      };
+      const cas = [
+        ['B', await surChantier('3 rue des Factures\n14000 Caen', [fe2c.ligne('ARTICLE')]), '3 rue des Factures\n14000 Caen', '3 rue des Factures, 14000 Caen'],
+        ['M', await surChantier('5 impasse des Lilas\n14000 Caen', [fe2c.ligne('PRESTATION')], { categorieOperation: 'M' }), '5 impasse des Lilas\n14000 Caen', '5 impasse des Lilas, 14000 Caen'],
+      ];
+      for (const [categorie, f, texteCopie, imprime] of cas) {
+        await verifierCopies(f.id, { origine: 'CHANTIER', categorieOperation: categorie, site: part.facturation, lieu: { ...LIEU_NUL, lieuExecutionTexte: texteCopie } }, `chantier ${categorie}`);
+        const texte = await pdf(f.id, `chantier ${categorie}`);
+        const rang = texte.lignes.indexOf(`Lieu des travaux : ${imprime}`);
+        assert.ok(rang > 0, `chantier ${categorie} : « Lieu des travaux » absent\n${texte.texte}`);
+        assert.equal(texte.lignes[rang + 1], `${LIVRAISON} : ${imprime}`, `chantier ${categorie} : adresse de livraison à la ligne suivante\n${texte.texte}`);
+        assert.equal(livraisons(texte).length, 1, `chantier ${categorie} : une seule ligne`);
+      }
+    });
+
+    // C5 et critère 5 (hors affaire) : facture d'un client « B2B France » sur son site belge, natures mêlées sans choix
+    // (catégorie non copiée, état atteignable aujourd'hui, contrôle FE-2d-3b désactivé par défaut) : lieu copié, ni catégorie ni
+    // adresse de livraison. Facture hors affaire d'articles (B) : aucun lieu copié, la catégorie seule. Écarte une ligne déduite
+    // des lignes de nature ARTICLE sans catégorie, et une ligne lue d'un autre lieu que le lieu copié (site de facturation).
+    test('RI-3 : aucune « Adresse de livraison » sans catégorie (natures mêlées sans choix, lieu copié) ni sans lieu copié (facture B hors affaire) (C5)', async () => {
+      const pro = await proRi3();
+      const sansCategorie = await factureIntervention(pro.client, pro.be.id, [fe2c.ligne('PRESTATION'), fe2c.ligne('ARTICLE')]);
+      await verifierCopies(sansCategorie.id, { categorieOperation: null, lieu: fe2c.lieuDuSite(pro.be) }, 'sans catégorie');
+      const texteSans = await pdf(sansCategorie.id, 'sans catégorie');
+      assert.ok(!texteSans.plat.includes(LIVRAISON) && !texteSans.plat.includes('Catégorie d’opération'), `ni adresse de livraison ni catégorie\n${texteSans.texte}`);
+      const hors = await fe2c.brouillon({ client: pro.client, lignes: [fe2c.ligne('ARTICLE')] });
+      await b.emise(hors.id);
+      await verifierCopies(hors.id, { origine: 'HORS_AFFAIRE', categorieOperation: 'B', site: pro.facturation, lieu: LIEU_NUL }, 'hors affaire B');
+      const texteHors = await pdf(hors.id, 'hors affaire B');
+      assert.ok(texteHors.lignes.includes(CATEGORIE.B), texteHors.texte);
+      assert.ok(!texteHors.plat.includes(LIVRAISON), `hors affaire : aucune adresse de livraison\n${texteHors.texte}`);
+    });
+
+    // C7 (dernier alinéa) : client « B2B France », intervention sur un site distinct du site de facturation par son identifiant
+    // mais de même adresse : le lieu est copié (decisionLieu compare les identifiants), égal au site de facturation copié :
+    // aucune ligne. Copie figée : le site jumeau déplacé après l'émission ne la fait pas apparaître. Écarte une condition sur
+    // l'identifiant du site, et une lecture du site vivant.
+    test('RI-3 : client « B2B France », site distinct de même adresse que le site de facturation : lieu copié, aucune « Adresse de livraison », même après le site déplacé (C7)', async () => {
+      const pro = await proRi3();
+      assert.notEqual(pro.jumeau.id, pro.facturation.id, 'témoin : deux sites');
+      const f = await factureIntervention(pro.client, pro.jumeau.id, [fe2c.ligne('ARTICLE')]);
+      await verifierCopies(f.id, { categorieOperation: 'B', site: pro.facturation, lieu: fe2c.lieuDuSite(pro.jumeau) }, 'site jumeau');
+      const texte = await pdf(f.id, 'site jumeau');
+      assert.ok(texte.lignes.includes(CATEGORIE.B), texte.texte);
+      assert.ok(!texte.plat.includes(LIVRAISON), `aucune adresse de livraison\n${texte.texte}`);
+      await fe2c.modifierSite(pro.client.id, pro.jumeau.id, { adresse: '1 rue Ailleurs', codePostal: '14100', ville: 'Lisieux' });
+      assert.equal((await pdf(f.id, 'site jumeau déplacé')).texte, texte.texte, 'copies figées');
+    });
+
+    // Critère 5 (échéance) : contrat récurrent de type maintenance d'un client « B2B France », contrat de maintenance rattaché
+    // sur le site belge (lot QL-1 : son site est le lieu de l'échéance), catégorie M choisie sur le brouillon d'échéance : la
+    // ligne, une fois, après la catégorie et les mentions de la période. Écarte une ligne limitée aux origines intervention et
+    // chantier.
+    test('RI-3 : facture d’échéance M d’un contrat récurrent dont le contrat de maintenance rattaché est sur un autre site : « Adresse de livraison » imprimée', async () => {
+      const pro = await proRi3();
+      const contrat = await b.creerContrat({ client: pro.client, type: 'MAINTENANCE', lignes: [b.ligne({ designation: `TEST RI-3 échéance ${b.suffixe()}` })] });
+      const maintenance = await fe2c.contrat(pro.client, { siteId: pro.be.id });
+      await b.ok(b.appeler('post', `/contrats-recurrents/${contrat.id}/rattachement`, { contratMaintenanceId: maintenance.id, motif: 'TEST RI-3 rattachement du contrat de maintenance' }));
+      const f = await b.facturer(contrat.id, '2025-04-01');
+      await b.ok(b.modifierBrouillon(f.id, { categorieOperation: 'M' }));
+      await b.emise(f.id);
+      await verifierCopies(f.id, { origine: 'CONTRAT_RECURRENT', categorieOperation: 'M', site: pro.facturation, lieu: fe2c.lieuDuSite(pro.be) }, 'échéance M');
+      const texte = await pdf(f.id, 'échéance M');
+      assert.deepEqual(livraisons(texte), [`${LIVRAISON} : ${LIEU_BE}`], texte.texte);
+      assert.ok(texte.lignes.indexOf(`${LIVRAISON} : ${LIEU_BE}`) > texte.lignes.indexOf(CATEGORIE.M) && texte.lignes.indexOf(CATEGORIE.M) > 0, `après la catégorie\n${texte.texte}`);
     });
   });
 }

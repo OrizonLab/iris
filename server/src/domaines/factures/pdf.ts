@@ -5,7 +5,7 @@ import { comparerReperes } from '../reglements/lectureFacture';
 import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../contratsRecurrents/facturationCalcul';
 import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee, tauxImprime } from './lignesTva';
 import type { TotauxApresReduction } from './apresReduction';
-import { categorieImprimee, identiteClientImprimee, indemniteImprimee, lieuDesTravauxImprime, referenceAchatImprimee } from './enTete';
+import { adresseLivraisonImprimee, categorieImprimee, identiteClientImprimee, indemniteImprimee, lieuDesTravauxImprime, referenceAchatImprimee } from './enTete';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -61,7 +61,8 @@ export function lignesReglementsImprimes(reglements: ReglementsImprimes): string
 // mention copiée du cas de TVA à 0 %, une fois sous « TVA 0 % sur … » ou sous chaque ligne qui la porte.
 // Lot « PDF des factures et des avoirs » : quantité suivie de son unité (FE-2b Q3 A), colonnes alignées sur le PDF du devis,
 // en-tête « PU HT net » sur une pièce qui porte une ligne remisée (QN-2 option 1), avoir sans « Échéance » (RC-10 a) et,
-// sur un avoir, les totaux dus après la réduction (AVO-1, RC-11 ; ./apresReduction.ts). Le PDF est rendu à chaque demande :
+// sur un avoir, les totaux dus après la réduction (AVO-1, RC-11 ; ./apresReduction.ts). Lot RI-3 : adresse de livraison des
+// biens dans le bloc des mentions (./enTete.ts, adresseLivraisonImprimee). Le PDF est rendu à chaque demande :
 // le nouveau rendu vaut pour toute réimpression, sans changer aucun montant ni aucune copie figée (réponse de Nelson du
 // 15-12-2026, « Oui aux deux », à la question « Changer le PDF des factures : mentions du client et virgule, pièces émises
 // comprises ? »).
@@ -146,8 +147,10 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     pdf.moveDown();
   }
   // Catégorie d'opération (RI-2), référence du bon de commande (FE-2c-1b, « QF-1: A », MC-15), période, date de la prestation
-  // (Q12 A, toute pièce depuis FE-2c-1) et, pour des travaux chez un particulier, lieu des travaux (QC2 A, NC-3 ; ./enTete.ts).
-  const mentionsEcheance = [...categorieImprimee(facture), ...referenceAchatImprimee(facture), ...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture)];
+  // (Q12 A, toute pièce depuis FE-2c-1), pour des travaux chez un particulier, lieu des travaux (QC2 A, NC-3) et, sur une pièce
+  // de biens (catégorie B ou M) dont le lieu copié diffère de l'adresse de facturation, adresse de livraison (lot RI-3, choix
+  // d'affichage C2 : juste après le lieu des travaux ; ./enTete.ts).
+  const mentionsEcheance = [...categorieImprimee(facture), ...referenceAchatImprimee(facture), ...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture), ...adresseLivraisonImprimee(facture)];
   if (mentionsEcheance.length) {
     for (const texte of mentionsEcheance) ligne(texte, { taille: 10 });
     pdf.moveDown();
