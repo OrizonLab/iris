@@ -16,8 +16,9 @@
 //  - AVO-1 avec RC-11 (réponse de Nelson du 13-12-2026 : « les calculer comme difference des mintant figés » ; avis de
 //    l'expert-comptable sur #824, commentaire 7644875654, exemples E1 à E5) : sur le PDF d'un avoir, après ses totaux, le bloc
 //    « Total hors taxes et TVA dus après application de la réduction » (mots du § 260 du BOI-TVA-DECLA-30-20-20-20), par taux de
-//    la facture d'origine (même à 0,00 €), facture moins les avoirs émis jusqu'à l'avoir imprimé compris, dans l'ordre (date de
-//    l'avoir, instant d'émission, identifiant), en centimes entiers. Libellés distincts de ceux des totaux de la pièce (N4 du
+//    la facture d'origine (même à 0,00 €), facture moins les avoirs émis jusqu'à l'avoir imprimé compris, dans l'ordre d'émission
+//    (instant d'émission, puis identifiant ; la date de l'avoir seulement sans instant : audit des montants de #904, R1), en
+//    centimes entiers. Libellés distincts de ceux des totaux de la pièce (N4 du
 //    contrôle) : « Taux τ % : X € HT, TVA Y € » et « Total après réduction : X € HT, TVA Y € » (choix d'affichage du code, à
 //    confirmer ; le cadrage v1, § 2.5, écrivait la forme des totaux, que N4 écarte) ; la mention d'un cas de TVA à 0 % n'y est pas
 //    répétée ;
@@ -110,13 +111,14 @@ function ligneDe(pdf, designation, quoi) {
 describe('Lot « PDF des factures et des avoirs » : fonctions pures (sans base)', () => {
   // AVO-1, RC-11 (cadrage § 2.5) : totauxApresReduction rend null si l'avoir imprimé manque à la liste lue (aucun bloc plutôt
   // qu'un reste faux) ; sinon, par taux de la facture d'origine (taux croissant), facture moins les avoirs retenus. Ordre
-  // (comparerReperes) : date de l'avoir, puis instant d'émission (nul compté comme le plus tôt), puis identifiant. Pour l'avoir
-  // A (id « b », 10-12, 10 h) sont retenus : B (date plus tôt, instant plus tard), C (même date, instant plus tôt), E (même date
-  // et instant, identifiant « a0 » < « b »), F (même date, instant nul), et A ; D (même date et instant, « d » > « b ») ne l'est
-  // pas. HT retenu 10,00 + 1,00 + 0,10 + 5,00 + 0,03 = 16,13 → reste 83,87 ; TVA 2,00 + 0,20 + 0,02 + 1,00 + 0,01 = 3,23 →
-  // reste 16,77. Lectures écartées : l'instant seul (B exclu : 84,87), l'identifiant seul (B, E, A : 84,00), un instant nul
-  // rangé le dernier (F exclu : 83,90), tous les avoirs (83,86), sans l'avoir imprimé (93,87), l'avoir seul (90,00).
-  test('totaux après réduction : null sans l’avoir imprimé ; ordre date, instant (nul le plus tôt), identifiant ; centimes exacts (AVO-1, RC-11)', async () => {
+  // d'émission (audit des montants de #904, R1) : instant d'émission, puis identifiant ; la date de l'avoir (minuit UTC) pour un
+  // avoir sans instant. Pour l'avoir A (id « b », 10-12, 10 h) sont retenus : C (instant plus tôt), E (même instant,
+  // identifiant « a0 » < « b »), F (sans instant : sa date, 10-12 à minuit), et A ; ni B (daté du 09-12, mais émis plus tard, à
+  // 12 h : état d'un changement de fuseau), ni D (même instant, « d » > « b »). HT retenu 10,00 + 0,10 + 5,00 + 0,03 = 15,13 →
+  // reste 84,87 ; TVA 2,00 + 0,02 + 1,00 + 0,01 = 3,03 → reste 16,97. Lectures écartées : la date d'abord, comme le bloc
+  // « Règlements et avoirs » (B retenu : 83,87), l'identifiant seul (B, E, A : 84,00), un avoir sans instant rangé le dernier
+  // (F exclu : 84,90), tous les avoirs (83,86), sans l'avoir imprimé (94,87), l'avoir seul (90,00).
+  test('totaux après réduction : null sans l’avoir imprimé ; ordre d’émission (instant, identifiant ; la date sans instant) ; centimes exacts (AVO-1, RC-11)', async () => {
     const { totauxApresReduction } = await import('../dist/src/domaines/factures/apresReduction.js');
     const origine = { lignes: [], ventilationTva: [{ tauxTva: 20, totalHt: 100, totalTva: 20, totalTtc: 120 }] };
     const avoir = (id, date, instant, ht, tva) => ({ id, dateEmission: new Date(`${date}T00:00:00.000Z`), emisLe: instant ? new Date(instant) : null, lignes: [], ventilationTva: [{ tauxTva: 20, totalHt: ht, totalTva: tva, totalTtc: ht + tva }] });
@@ -130,11 +132,11 @@ describe('Lot « PDF des factures et des avoirs » : fonctions pures (sans base)
     ];
     assert.equal(totauxApresReduction(origine, avoirs, 'absent'), null, 'avoir imprimé absent de la liste : null');
     assert.equal(totauxApresReduction(origine, [], 'b'), null, 'liste vide : null');
-    assert.deepEqual(totauxApresReduction(origine, avoirs, 'b'), { parTaux: [{ tauxTva: 20, totalHtCentimes: 8387n, totalTvaCentimes: 1677n }], totalHtCentimes: 8387n, totalTvaCentimes: 1677n });
-    // Le premier de l'ordre (F : 10-12, instant nul, et non B, daté du 09-12) : seul B le précède.
-    assert.deepEqual(totauxApresReduction(origine, avoirs, 'a'), { parTaux: [{ tauxTva: 20, totalHtCentimes: 9900n, totalTvaCentimes: 1980n }], totalHtCentimes: 9900n, totalTvaCentimes: 1980n });
-    assert.deepEqual(totauxApresReduction(origine, avoirs, 'z').parTaux, [{ tauxTva: 20, totalHtCentimes: 9897n, totalTvaCentimes: 1979n }], 'F : après B seul');
-    assert.deepEqual(totauxApresReduction(origine, avoirs, 'd').parTaux, [{ tauxTva: 20, totalHtCentimes: 8386n, totalTvaCentimes: 1677n }], 'D : le dernier, tous les avoirs');
+    assert.deepEqual(totauxApresReduction(origine, avoirs, 'b'), { parTaux: [{ tauxTva: 20, totalHtCentimes: 8487n, totalTvaCentimes: 1697n }], totalHtCentimes: 8487n, totalTvaCentimes: 1697n });
+    // B, daté du 09-12 mais émis le dernier (12 h) : tous les avoirs le précèdent (et non lui seul, 99,00 / 19,80, ordre par date).
+    assert.deepEqual(totauxApresReduction(origine, avoirs, 'a'), { parTaux: [{ tauxTva: 20, totalHtCentimes: 8386n, totalTvaCentimes: 1677n }], totalHtCentimes: 8386n, totalTvaCentimes: 1677n });
+    assert.deepEqual(totauxApresReduction(origine, avoirs, 'z').parTaux, [{ tauxTva: 20, totalHtCentimes: 9997n, totalTvaCentimes: 1999n }], 'F : le premier, seul (et non après B, 98,97)');
+    assert.deepEqual(totauxApresReduction(origine, avoirs, 'd').parTaux, [{ tauxTva: 20, totalHtCentimes: 8486n, totalTvaCentimes: 1697n }], 'D : après F, C, E et A, sans B');
     // L'ordre de la liste lue ne compte pas : la même liste inversée donne le même reste.
     assert.deepEqual(totauxApresReduction(origine, [...avoirs].reverse(), 'b'), totauxApresReduction(origine, avoirs, 'b'), 'liste inversée');
   });
@@ -526,6 +528,27 @@ if (!process.env.TEST_DATABASE_URL) {
       const apresSecond = await pdf(a1.id, 'avoir 1 E4, réimprimé');
       assert.deepEqual(blocApresReduction(apresSecond, 'E4 avoir 1 réimprimé').bloc, blocA1);
       assert.equal(apresSecond.texte, avantSecond.texte);
+    });
+
+    // Audit des montants de #904, R1 : ordre d'émission, et non ordre des dates. Après un changement du fuseau de la société
+    // (PUT /api/company, de « Europe/Paris » à « Pacific/Tahiti » entre deux avoirs, reproduit par l'API par l'audit), l'avoir 2,
+    // émis après l'avoir 1, porte une date antérieure. État construit en SQL (date de l'avoir 2 reculée d'un jour, en mode
+    // réplica) pour ne pas dépendre de l'heure du test : il n'existe pas de fuseau français qui donne deux jours différents entre
+    // 10 h et 12 h UTC. Facture 100,00 € à 20 % ; avoir 1 de 30,00 € → 70,00 / 14,00 ; avoir 2 de 20,00 € → 50,00 / 10,00
+    // (écarte 80,00 / 16,00 : l'avoir 1, émis avant, oublié) ; avoir 1 réimprimé : 70,00 / 14,00 (écarte 50,00 / 10,00).
+    test('avoir émis après un autre mais daté plus tôt (changement de fuseau) : il déduit l’avoir émis avant lui, qui garde sa réimpression (AVO-1, RC-11, R1 de l’audit)', async () => {
+      const s = b.suffixe();
+      const f = await emise([L(`TEST R1 ordre ${s}`, 1, 100, 20)]);
+      const a1 = await avoirPartiel(f.id, [L(`TEST R1 a1 ${s}`, 1, 30, 20)]);
+      const avant = await pdf(a1.id, 'avoir 1 R1');
+      assert.deepEqual(blocApresReduction(avant, 'R1 avoir 1').bloc, ['Taux 20 % : 70,00 € HT, TVA 14,00 €', 'Total après réduction : 70,00 € HT, TVA 14,00 €']);
+      const a2 = await avoirPartiel(f.id, [L(`TEST R1 a2 ${s}`, 1, 20, 20)]);
+      await fe2c.sqlReplica([['UPDATE "Facture" SET "dateEmission" = "dateEmission" - interval \'1 day\' WHERE "id" = $1', [a2.id]]]);
+      const [r1, r2] = [await b.facture(a1.id), await b.facture(a2.id)];
+      assert.ok(new Date(r2.dateEmission) < new Date(r1.dateEmission), 'témoin : l’avoir 2 est daté avant l’avoir 1');
+      const texteA2 = await pdf(a2.id, 'avoir 2 R1');
+      assert.deepEqual(blocApresReduction(texteA2, 'R1 avoir 2').bloc, ['Taux 20 % : 50,00 € HT, TVA 10,00 €', 'Total après réduction : 50,00 € HT, TVA 10,00 €'], 'écarte 80,00 / 16,00 (avoir 1 oublié)');
+      assert.equal((await pdf(a1.id, 'avoir 1 R1, réimprimé')).texte, avant.texte, 'écarte 50,00 / 10,00 (avoir 2, émis plus tard, déduit)');
     });
 
     // E5 : avoir total d'une facture à deux taux : chaque taux à 0,00 €, total à 0,00 € (et non 1 050,00 / 205,00, ni un bloc tu).
