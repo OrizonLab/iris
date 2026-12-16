@@ -69,15 +69,19 @@ const CONTRAINTES_FE1A = ['CompanySettings_categorieEntreprise_check', 'CompanyS
 // Contrainte posée par le lot FE-2a-1 (migration 20261206090000_pays_codes, appliquée à la base de ce fichier, migrée jusqu'au
 // bout), éprouvée par pays-codes.test.mjs.
 const CONTRAINTES_FE2A1 = ['CompanySettings_codePays_check'];
+// Contrainte posée par le lot « Régime de TVA de la société » (migration 20261216030000_regime_tva_societe ; réponse de Nelson du
+// 13-12-2026 à FE-1 Q2, « A »), éprouvée par identite-fiscale-societe.test.mjs.
+const CONTRAINTES_REGIME_TVA = ['CompanySettings_regimeTva_check'];
 // Colonnes de CompanySettings après FE-1a : FE-1b n'en ajoute ni n'en retire aucune. Le lot FE-2a-1 (réponse Q13 A de Nelson du
 // 06-12-2026) y remplace `pays` par `codePays`. Le lot FE-2d-3b (migration 20261214160000_controle_facture_electronique, appliquée
 // à la base de ce fichier, migrée jusqu'au bout) y ajoute le réglage `controleFactureElectronique`, éprouvé par
-// controle-fe2d3b.test.mjs.
+// controle-fe2d3b.test.mjs. Le lot « Régime de TVA de la société » (migration 20261216030000_regime_tva_societe) y ajoute
+// `regimeTva`, éprouvé par identite-fiscale-societe.test.mjs.
 const COLONNES_SOCIETE = [
   'id', 'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal', 'ville', 'codePays', 'telephone', 'email',
   'siteWeb', 'logoUrl', 'logoDocumentId', 'couleurPrimaire', 'couleurSecondaire', 'prefixeFacture', 'prefixeAvoir', 'piedFacture',
   'fuseauHoraire', 'createdAt', 'updatedAt', 'siren', 'categorieEntreprise', 'dateObligation', 'optionDebits',
-  'adresseReceptionStatuts', 'adresseReceptionFactures', 'iban', 'bic', 'moyenPaiementAttendu', 'controleFactureElectronique',
+  'adresseReceptionStatuts', 'adresseReceptionFactures', 'iban', 'bic', 'moyenPaiementAttendu', 'controleFactureElectronique', 'regimeTva',
 ];
 
 // Messages exacts. Les trois premiers sont ceux du cadrage (règle 4, « Exemples de messages ») ; le refus d'un caractère est celui
@@ -392,7 +396,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([colonne.is_nullable, colonne.column_default], ['YES', null], `colonne ${nom} facultative, sans valeur par défaut`);
       }
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND contype = 'c' ORDER BY conname`).map((c) => c.conname);
-      assert.deepEqual(contraintes, [...CONTRAINTES_FE1A, ...CONTRAINTES_FE2A1, ...Object.values(CONTRAINTES)].sort());
+      assert.deepEqual(contraintes, [...CONTRAINTES_FE1A, ...CONTRAINTES_FE2A1, ...CONTRAINTES_REGIME_TVA, ...Object.values(CONTRAINTES)].sort());
       // Aucune contrainte nouvelle ailleurs : ni sur les factures, ni sur les séquences (l'unicité « numéro, année, SIREN », CO-02,
       // relève de FE-2 ; l'index global Facture_numero_key reste).
       for (const table of ['Facture', 'SequenceFacture', 'SequenceAvoir']) {

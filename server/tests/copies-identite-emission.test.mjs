@@ -62,8 +62,11 @@ const COLONNES_IDENTITE = ['siren', 'codePays', 'adresseReceptionStatuts'];
 // Colonne de société de FE-2d-3b (20261214160000_controle_facture_electronique, cadrage FE-2d-3b du 14-12-2026, section 3,
 // point 1 : réglage « désactivé par défaut » ; règle 4, aucune reprise) : ajoutée NOT NULL avec la valeur par défaut false,
 // elle est écartée de l'empreinte d'après la migration et vérifiée à false sur la société d'avant (aucune reprise à true).
+// Colonne de société du lot « Régime de TVA de la société » (20261216030000_regime_tva_societe ; réponse de Nelson du 13-12-2026
+// à FE-1 Q2, « A » : « sans valeur par défaut » ; règle 4, aucune reprise) : ajoutée nullable sans valeur par défaut, écartée de
+// l'empreinte d'après la migration et vérifiée NULL sur la société d'avant.
 const COLONNES_POSTERIEURES = {
-  CompanySettings: ['controleFactureElectronique'],
+  CompanySettings: ['controleFactureElectronique', 'regimeTva'],
   FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'],
   Facture: ['categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal',
     'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte'],
@@ -423,6 +426,7 @@ if (!TEST_DATABASE_URL) {
             + (await db.query(`SELECT count(*)::int AS n FROM "IdentiteEmetteur" WHERE ${COLONNES_IDENTITE.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n
             + (await db.query(`SELECT count(*)::int AS n FROM "FactureLigne" WHERE ${COLONNES_POSTERIEURES.FactureLigne.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n,
           controleSociete: (await db.query(`SELECT "controleFactureElectronique" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
+          regimeSociete: (await db.query(`SELECT "regimeTva" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
         };
       } finally {
         await db.end().catch(() => {});
@@ -526,6 +530,9 @@ if (!TEST_DATABASE_URL) {
       // FE-2d-3b : la société d'avant porte le réglage désactivé, valeur par défaut de la colonne (aucune reprise à true).
       assert.deepEqual(etatApresMigration.controleSociete, [false], 'réglage du contrôle désactivé sur la société d’avant (FE-2d-3b)');
       assert.deepEqual((await colonnes('CompanySettings')).controleFactureElectronique, ['boolean', 'NO', 'false'], 'CompanySettings.controleFactureElectronique');
+      // Régime de TVA (FE-1 Q2 A) : la société d'avant n'en reçoit aucun (aucune valeur par défaut, aucune reprise).
+      assert.deepEqual(etatApresMigration.regimeSociete, [null], 'aucun régime de TVA posé sur la société d’avant');
+      assert.deepEqual((await colonnes('CompanySettings')).regimeTva, ['text', 'YES', null], 'CompanySettings.regimeTva');
       // Contraintes du lot, sous leur nom.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conname IN ('IdentiteEmetteur_codePays_check', 'Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_obligatoires_check') ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, ['Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_codePays_check', 'IdentiteEmetteur_obligatoires_check']);

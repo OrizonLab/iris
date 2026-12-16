@@ -4,7 +4,7 @@
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
 import { jourFrancais } from './dateFormatting';
-import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu } from './identiteFiscale';
+import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleRegimeTva } from './identiteFiscale';
 import { libellePays } from './pays';
 import { libelleCategorie } from './categoriesTva';
 
@@ -119,6 +119,7 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   fuseauHoraire: 'Fuseau horaire',
   siren: 'SIREN',
   categorieEntreprise: 'Catégorie d’entreprise',
+  regimeTva: 'Régime de TVA',
   dateObligation: 'Date d’obligation d’émission électronique',
   optionDebits: 'Option pour les débits',
   adresseReceptionStatuts: 'Adresse de réception des statuts (BT-34)',
@@ -164,6 +165,7 @@ export function lisible(valeur: unknown, champ?: string): string {
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (champ === 'modeEnvoi' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_MODE_ENVOI, valeur) ? LIBELLES_MODE_ENVOI[valeur] : valeur;
   if (champ === 'categorieEntreprise' && typeof valeur === 'string') return libelleCategorieEntreprise(valeur);
+  if (champ === 'regimeTva' && typeof valeur === 'string') return libelleRegimeTva(valeur);
   if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
   if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);

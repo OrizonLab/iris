@@ -11,6 +11,13 @@ import { test, expect } from './fixtures';
 // depuis le registre : « il copie aussi le SIREN ». Textes conservés : l'aide « Raison sociale, SIRET, adresse, code postal et
 // ville sont exigés pour émettre une facture » et la région « Logo des documents » (documents-emetteur.spec.ts:52-56).
 //
+// Lot « Régime de TVA de la société » (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » : liste fermée, sans valeur par défaut,
+// « Simplifié » retiré par la réserve R-932-1 de l'avis de l'expert-comptable sur #932 ; cadrage du lot, « Écran » : « liste « Régime de TVA » dans le bloc d'identité fiscale de la page Société,
+// choix « Non renseigné » et les quatre libellés ; libellé du champ et des valeurs au journal d'administration » ; critères « Un
+// super administrateur choisit « Franchise en base » : enregistré, relu, journalisé (avant : vide, après : Franchise en base) ;
+// « Non renseigné » remet NULL » et « Un administrateur et un directeur voient la valeur sans pouvoir la changer (403 côté API,
+// liste désactivée à l'écran) »).
+//
 // La base E2E est partagée par tous les parcours, qui posent un SIRET sans SIREN (fixtures.ts) : chaque parcours rend à la
 // société son SIRET et vide les champs nouveaux, même en cas d'échec, pour qu'aucun SIREN laissé ne fasse refuser leur SIRET.
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
@@ -27,8 +34,13 @@ const AIDE_DEBITS = 'À renseigner pour émettre une facture d’échéance d’
 const AIDE_DATE_EFFET_DEBITS = 'L’option s’applique aux opérations réalisées à compter du premier jour du mois qui suit celui où elle a été exercée (BOI-TVA-BASE-20-50-10 § 50).';
 const VIDES = {
   siren: '', categorieEntreprise: null, dateObligation: null, optionDebits: null, adresseReceptionStatuts: '', adresseReceptionFactures: '',
-  iban: '', bic: '', moyenPaiementAttendu: null,
+  iban: '', bic: '', moyenPaiementAttendu: null, regimeTva: null,
 };
+// Libellés de la liste du régime de TVA (question FE-1 Q2 du 05-12-2026), dans l'ordre de la question, après « Non renseigné » ;
+// « Simplifié » retiré (réserve R-932-1 de l'avis de l'expert-comptable sur #932 : régime supprimé au 01-01-2027).
+const OPTIONS_REGIME = ['Non renseigné', 'Réel normal mensuel', 'Réel normal trimestriel', 'Franchise en base'];
+// Aide de la liste (texte proposé par l'avis de l'expert-comptable sur #932, « depuis » lu « à compter du » avant le 01-01-2027).
+const AIDE_REGIME = 'Régime d’imposition à la TVA déclaré à l’administration. Une entreprise au « mini-réel » choisit le réel normal. Le régime simplifié d’imposition à la TVA est supprimé à compter du 01-01-2027 (loi n° 2025-127 du 14 février 2025, art. 38). À communiquer aussi à la plateforme agréée, comme tout changement de régime.';
 
 type Societe = Record<string, unknown> & { siret: string | null };
 
@@ -84,8 +96,11 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
       for (const liste of [categorie, debits, moyen]) await expect(liste).toHaveValue('');
       const date = fiscal.getByLabel('Date d’obligation d’émission électronique');
       await expect(date).toHaveAttribute('placeholder', 'JJ-MM-AAAA');
-      // Le régime de TVA attend sa liste de valeurs (Q2) : aucun champ.
-      await expect(fiscal.getByText(/régime de TVA/i)).toHaveCount(0);
+      // Le régime de TVA (FE-1 Q2 A) : liste « Non renseigné » et les trois libellés, sans valeur par défaut, avec son aide.
+      const regime = fiscal.getByLabel('Régime de TVA');
+      await expect(regime.locator('option')).toHaveText(OPTIONS_REGIME);
+      await expect(regime).toHaveAccessibleDescription(AIDE_REGIME);
+      await expect(regime).toHaveValue('');
 
       // Saisie mise en forme (espaces, minuscules) : le serveur la normalise. Option à « Non », distincte de « Non renseigné ».
       await fiscal.getByLabel('SIREN').fill('845 845 845');
@@ -215,6 +230,80 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
       await expect(page.getByText('Fiche préremplie depuis le registre. Vérifiez puis enregistrez.')).toBeVisible();
       await expect(section(page).getByLabel('SIREN')).toHaveValue('912912912');
       expect((await lireSociete(request, session.token)).siren).toBeNull();
+    });
+  });
+
+  // Critère « Un super administrateur choisit « Franchise en base » : enregistré, relu, journalisé (avant : vide, après : Franchise
+  // en base) ; « Non renseigné » remet NULL ». Lectures écartées : un libellé envoyé au lieu du code (refusé par le serveur) ; une
+  // valeur non relue après rechargement ; un journal qui afficherait la clé « regimeTva » ou le code FRANCHISE_EN_BASE au lieu de
+  // leurs libellés, ou « Non renseigné » au lieu du tiret ; « Non renseigné » envoyé en chaîne vide ou omis (régime gardé).
+  test('le super administrateur choisit le régime de TVA « Franchise en base », le relit après rechargement, le lit au journal d’administration, puis le remet à « Non renseigné »', async ({ allerSurPageAdmin, request, session }) => {
+    await avecSociete(request, session.token, async () => {
+      const page = await allerSurPageAdmin('/societe');
+      const regime = section(page).getByLabel('Régime de TVA');
+      await expect(regime).toBeEnabled();
+      await expect(regime).toHaveValue('');
+      await regime.selectOption({ label: 'Franchise en base' });
+      const enregistrement = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/company');
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+      const envoi = await enregistrement;
+      expect(envoi.status()).toBe(200);
+      expect(envoi.request().postDataJSON().regimeTva).toBe('FRANCHISE_EN_BASE');
+      await expect(page.getByText('Identité de la société enregistrée.')).toBeVisible();
+
+      await page.reload({ waitUntil: 'networkidle' });
+      const relu = section(page).getByLabel('Régime de TVA');
+      await expect(relu.locator('option:checked')).toHaveText('Franchise en base');
+      await expect(relu).toHaveValue('FRANCHISE_EN_BASE');
+      expect((await lireSociete(request, session.token)).regimeTva).toBe('FRANCHISE_EN_BASE');
+
+      // Journal d'administration : dernière entrée « Société », avant vide, après Franchise en base.
+      const journal = await request.get(`${api}/journal-administration?type=SOCIETE`, { headers: { Authorization: `Bearer ${session.token}` } });
+      expect(journal.ok(), await journal.text()).toBeTruthy();
+      const [derniere] = (await journal.json() as { entrees: Array<{ avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }> }).entrees;
+      expect([derniere?.avant, derniere?.apres]).toEqual([{ regimeTva: null }, { regimeTva: 'FRANCHISE_EN_BASE' }]);
+      await page.goto('/admin', { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'Journal', exact: true }).click();
+      const ligne = page.getByRole('table', { name: 'Entrées du journal' }).locator('tbody tr').first();
+      await expect(ligne.locator('td').nth(5)).toHaveText('Régime de TVA : —');
+      await expect(ligne.locator('td').nth(6)).toHaveText('Régime de TVA : Franchise en base');
+      await expect(ligne.locator('td').first()).toHaveText(/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}$/);
+
+      // « Non renseigné » remet le régime à NULL.
+      await page.goto('/societe', { waitUntil: 'networkidle' });
+      await section(page).getByLabel('Régime de TVA').selectOption({ label: 'Non renseigné' });
+      const remise = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/company');
+      await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+      expect((await remise).request().postDataJSON().regimeTva).toBeNull();
+      await expect(page.getByText('Identité de la société enregistrée.')).toBeVisible();
+      expect((await lireSociete(request, session.token)).regimeTva).toBeNull();
+    });
+  });
+
+  // Critère « Un administrateur et un directeur voient la valeur sans pouvoir la changer (403 côté API, liste désactivée à
+  // l'écran) » ; cadrage, « Serveur » : mêmes droits que le reste de la fiche. Le refus de l'API est prouvé par
+  // identite-fiscale-societe.test.mjs ; ici, l'écran. Lectures écartées : une liste modifiable hors du super administrateur ; une
+  // valeur non lue (liste sur « Non renseigné ») ; un bouton d'enregistrement offert.
+  test('un administrateur et un directeur voient le régime de TVA « Franchise en base » dans une liste désactivée, sans pouvoir l’enregistrer', async ({ connexion, request, session }) => {
+    const suffixe = Date.now();
+    const comptes: Array<{ id: string }> = [];
+    for (const [role, nom] of [['ADMIN', 'Administrateur'], ['DIRECTEUR', 'Directeur']] as const) {
+      const creation = await request.post(`${api}/users`, { headers: { Authorization: `Bearer ${session.token}` }, data: { email: `regime.${role.toLowerCase()}.${suffixe}@iris.test`, name: `${nom} régime ${suffixe}`, role } });
+      expect(creation.ok(), await creation.text()).toBeTruthy();
+      comptes.push(await creation.json() as { id: string });
+    }
+    await avecSociete(request, session.token, async () => {
+      await ecrireSociete(request, session.token, { regimeTva: 'FRANCHISE_EN_BASE' });
+      for (const compte of comptes) {
+        const page = await connexion(compte);
+        await page.goto('/societe', { waitUntil: 'networkidle' });
+        const regime = section(page).getByLabel('Régime de TVA');
+        await expect(regime.locator('option')).toHaveText(OPTIONS_REGIME);
+        await expect(regime.locator('option:checked')).toHaveText('Franchise en base');
+        await expect(regime).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Enregistrer' })).toHaveCount(0);
+        await expect(page.getByText('Seul un super administrateur peut modifier ces informations.')).toBeVisible();
+      }
     });
   });
 });
