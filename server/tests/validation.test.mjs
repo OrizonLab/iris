@@ -1653,7 +1653,8 @@ describe('Budgets et heures prévues de la conversion d’un devis : colonne non
 });
 
 // Lot FE-1a, identité fiscale de la société (cadrage FE-1, version 2 du 05-12-2026, section 2, « FE-1a », et section 3,
-// « Contrôles de format » ; Q2 sans réponse : pas de régime de TVA). Q4 A (réponse de Nelson du 13-12-2026), livrée par le lot
+// « Contrôles de format » ; Q2 sans réponse au cadrage : pas de régime de TVA, livré depuis par son lot, réponse « A » de Nelson du
+// 13-12-2026). Q4 A (réponse de Nelson du 13-12-2026), livrée par le lot
 // FE-2d-2 (cadrage v2, § 2.3) : IBAN (ISO 13616 et clé MOD 97-10), BIC (ISO 9362) et TVA française rapprochée du SIREN de la
 // société, qui remplacent « la fiche à la lettre ». Validateurs et contrôle
 // « Prêt à facturer » appelés directement, depuis leurs modules compilés (dist/index.js ne les exporte pas). Le comportement
@@ -1798,23 +1799,62 @@ describe('Identité fiscale de la société (FE-1a)', async () => {
   });
 
   // Critère 6 et choix 9 : « Il liste les champs manquants parmi les dix de la fiche (ligne 451) » ; une option à « non » (false)
-  // est renseignée, seul null vaut « non renseignée ». Écarte un contrôle par valeur vraie, et un régime de TVA réclamé (Q2).
-  test('le contrôle IDENTITE_FISCALE liste les neuf champs manquants dans l’ordre de la fiche ; une option à non est renseignée', () => {
+  // est renseignée, seul null vaut « non renseignée ». Écarte un contrôle par valeur vraie. Lot « Régime de TVA de la société »
+  // (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » ; cadrage, « Prêt à facturer » : le contrôle « nomme le régime de TVA parmi
+  // les données manquantes pour le connecteur (FE-4), comme la catégorie d'entreprise », choix par défaut, à confirmer) : dix
+  // champs, le régime après la date d'obligation, dans l'ordre de la fiche FE-1 (« catégorie d'entreprise et date d'obligation,
+  // régime de TVA, adresse électronique de réception des statuts »). Écarte un régime oublié (société prête sans lui), rangé
+  // ailleurs, ou renseigné par un texte blanc ; la phrase « n'est pas encore demandé » restée dans le détail.
+  test('le contrôle IDENTITE_FISCALE liste les dix champs manquants dans l’ordre de la fiche, régime de TVA compris ; une option à non est renseignée', () => {
     const complet = {
-      siren: '845845845', optionDebits: false, categorieEntreprise: 'GE', dateObligation: new Date('2027-09-05T00:00:00.000Z'),
+      siren: '845845845', optionDebits: false, categorieEntreprise: 'GE', dateObligation: new Date('2027-09-05T00:00:00.000Z'), regimeTva: 'SIMPLIFIE',
       adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES', iban: 'FR76', bic: 'AGRI', moyenPaiementAttendu: 'CHEQUE',
     };
     assert.deepEqual(controles.champsIdentiteFiscaleManquants(complet), []);
     assert.deepEqual(controles.societePretePourConnecteur(complet), { pret: true, manquants: [] });
     assert.deepEqual(controles.champsIdentiteFiscaleManquants({}), [
-      'SIREN', 'option pour les débits', 'catégorie d’entreprise', 'date d’obligation d’émission électronique', 'adresse de réception des statuts (BT-34)',
+      'SIREN', 'option pour les débits', 'catégorie d’entreprise', 'date d’obligation d’émission électronique', 'régime de TVA', 'adresse de réception des statuts (BT-34)',
       'adresse de réception des factures', 'IBAN', 'BIC', 'moyen de paiement attendu',
     ]);
+    assert.deepEqual(controles.CHAMPS_IDENTITE_FISCALE.map(([cle]) => cle), [
+      'siren', 'optionDebits', 'categorieEntreprise', 'dateObligation', 'regimeTva', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'iban', 'bic', 'moyenPaiementAttendu',
+    ]);
     assert.deepEqual(controles.champsIdentiteFiscaleManquants({ ...complet, optionDebits: null, siren: '  ', iban: '' }), ['SIREN', 'option pour les débits', 'IBAN']);
+    for (const regimeTva of [null, undefined, '', '   ']) {
+      assert.deepEqual(controles.champsIdentiteFiscaleManquants({ ...complet, regimeTva }), ['régime de TVA'], `régime ${JSON.stringify(regimeTva)}`);
+      assert.deepEqual(controles.societePretePourConnecteur({ ...complet, regimeTva }), { pret: false, manquants: ['régime de TVA'] });
+    }
+    for (const regimeTva of fiscal.REGIMES_TVA) assert.deepEqual(controles.champsIdentiteFiscaleManquants({ ...complet, regimeTva }), [], regimeTva);
     const controle = controles.controleIdentiteFiscale({ ...complet, bic: null });
     assert.deepEqual([controle.cle, controle.bloquant, controle.pret, controle.libelle], ['IDENTITE_FISCALE', false, false, 'Identité fiscale (facturation électronique)']);
-    assert.match(controle.detail.split('. ')[0], /: BIC$/);
+    assert.equal(controle.detail, 'À renseigner avant l’activation de la facturation électronique, sans bloquer l’émission : BIC.');
     assert.deepEqual([controles.controleIdentiteFiscale(complet).pret, controles.controleIdentiteFiscale(null).pret], [true, false]);
+    // Textes du détail : le régime de TVA nommé, sans la phrase d'avant le lot.
+    const sansRegime = controles.controleIdentiteFiscale({ ...complet, regimeTva: null });
+    assert.deepEqual([sansRegime.bloquant, sansRegime.pret], [false, false]);
+    assert.equal(sansRegime.detail, 'À renseigner avant l’activation de la facturation électronique, sans bloquer l’émission : régime de TVA.');
+    assert.equal(controles.controleIdentiteFiscale(complet).detail, 'SIREN, option pour les débits, catégorie, date d’obligation, régime de TVA, adresses de réception, IBAN, BIC et moyen de paiement sont renseignés.');
+    for (const societe of [complet, {}, null]) assert.ok(!controles.controleIdentiteFiscale(societe).detail.includes('n’est pas encore demandé'), JSON.stringify(societe));
+  });
+
+  // Lot « Régime de TVA de la société » (question FE-1 Q2 du 05-12-2026 : « A (recommandée) : ces quatre valeurs en liste fermée,
+  // sans valeur par défaut » ; réponse de Nelson du 13-12-2026, « A » ; cadrage, « Serveur » : liste REGIMES_TVA, refus
+  // REFUS_REGIME_TVA au texte cité, lecture par valeurDeListe comme categorieEntreprise). Lectures écartées : une liste à trois ou
+  // cinq codes, ou dans un autre ordre ; un code entouré d'espaces refusé (valeurDeListe le rogne) ; un texte blanc gardé ou
+  // refusé ; une minuscule, un libellé ou un code d'une autre liste (catégorie MICRO) admis ; une valeur non textuelle convertie ;
+  // un champ absent lu (il n'est pas modifié) ; le message d'un autre champ.
+  test('companySettingsPayload lit le régime de TVA dans la liste fermée des quatre codes, ramène un texte blanc à null et refuse le reste au message exact', () => {
+    assert.deepEqual([...fiscal.REGIMES_TVA], ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'SIMPLIFIE', 'FRANCHISE_EN_BASE']);
+    assert.equal(fiscal.REFUS_REGIME_TVA, 'Régime de TVA inconnu : choisissez réel normal mensuel, réel normal trimestriel, simplifié ou franchise en base, ou laissez-le non renseigné.');
+    for (const regimeTva of fiscal.REGIMES_TVA) {
+      assert.deepEqual(companySettingsPayload({ regimeTva }), { regimeTva }, regimeTva);
+      assert.deepEqual(companySettingsPayload({ regimeTva: `  ${regimeTva} ` }), { regimeTva }, `${regimeTva} entouré d’espaces`);
+    }
+    for (const vide of [null, '', '   ']) assert.deepEqual(companySettingsPayload({ regimeTva: vide }), { regimeTva: null }, JSON.stringify(vide));
+    assert.equal(Object.hasOwn(companySettingsPayload({ telephone: '02' }), 'regimeTva'), false, 'champ absent, non lu');
+    for (const regimeTva of ['FRANCHISE', 'franchise_en_base', 'Franchise en base', 'Simplifié', 'REEL_SIMPLIFIE', 'MICRO', 1, 0, true, false, [], ['SIMPLIFIE'], {}]) {
+      assert.throws(() => companySettingsPayload({ regimeTva }), refus(fiscal.REFUS_REGIME_TVA), JSON.stringify(regimeTva));
+    }
   });
 });
 

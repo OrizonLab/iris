@@ -1,14 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CATEGORIES_ENTREPRISE, MOYENS_PAIEMENT_ATTENDUS, NON_RENSEIGNE, OPTIONS_DEBITS, avecCoordonneesBancaires, corpsIdentiteFiscale,
-  libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleOptionDebits, saisieIdentiteFiscale,
+  CATEGORIES_ENTREPRISE, MOYENS_PAIEMENT_ATTENDUS, NON_RENSEIGNE, OPTIONS_DEBITS, REGIMES_TVA, avecCoordonneesBancaires, corpsIdentiteFiscale,
+  libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleOptionDebits, libelleRegimeTva, saisieIdentiteFiscale,
 } from '../src/lib/identiteFiscale.ts';
 
 // Lot FE-1a, identité fiscale de la société, écran Société (cadrage FE-1, version 2 du 05-12-2026, « FE-1a », « Écrans » :
 // « Listes avec « Non renseigné » pour la catégorie (« Grande entreprise », « Entreprise de taille intermédiaire (ETI) », « PME »,
 // « Micro-entreprise »), le régime, l'option pour les débits et le moyen de paiement. Date en JJ-MM-AAAA, libellée « Date
-// d'obligation d'émission électronique » » ; choix par défaut 2, 3 et 9, à confirmer). Le régime de TVA attend Q2 : absent.
+// d'obligation d'émission électronique » » ; choix par défaut 2, 3 et 9, à confirmer). Le régime de TVA, qui attendait Q2, vient
+// de son lot (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » : liste fermée de quatre valeurs, sans valeur par défaut ; cadrage
+// du lot, « Écran » : « liste « Régime de TVA » [...], choix « Non renseigné » et les quatre libellés »).
 // test:unit tourne sous TZ=Pacific/Gambier (UTC−9) : une date seule relue par un fuseau y reculerait d'un jour.
 
 test('catégories, option pour les débits et moyens de paiement : codes du serveur, libellés français du cadrage', () => {
@@ -36,18 +38,18 @@ test('la réponse de GET /api/company devient la saisie : date seule en JJ-MM-AA
   const saisie = saisieIdentiteFiscale({
     siren: '845845845', categorieEntreprise: 'PME', dateObligation: '2027-09-05T00:00:00.000Z', optionDebits: false,
     adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: null, iban: 'FR7630006000011234567890189', bic: null, moyenPaiementAttendu: 'VIREMENT',
-    controleFactureElectronique: true,
+    controleFactureElectronique: true, regimeTva: 'SIMPLIFIE',
   });
   // Lectures écartées : 04-09-2027 (date relue au fuseau UTC−9) ; 09-05-2027 (mois et jour inversés) ; option à non lue vide.
   assert.deepEqual(saisie, {
     siren: '845845845', categorieEntreprise: 'PME', dateObligation: '05-09-2027', optionDebits: 'non',
     adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '', iban: 'FR7630006000011234567890189', bic: '', moyenPaiementAttendu: 'VIREMENT',
-    controleFactureElectronique: true,
+    controleFactureElectronique: true, regimeTva: 'SIMPLIFIE',
   });
   assert.equal(saisieIdentiteFiscale({ optionDebits: true }).optionDebits, 'oui');
   assert.deepEqual(saisieIdentiteFiscale({}), {
     siren: '', categorieEntreprise: '', dateObligation: '', optionDebits: '', adresseReceptionStatuts: '', adresseReceptionFactures: '', iban: '', bic: '', moyenPaiementAttendu: '',
-    controleFactureElectronique: false,
+    controleFactureElectronique: false, regimeTva: '',
   });
 });
 
@@ -69,13 +71,14 @@ test('la saisie devient le corps de PUT /api/company : listes et date vides à n
   const saisie = {
     siren: '845 845 845', categorieEntreprise: '', dateObligation: ' 05-09-2027 ', optionDebits: 'non' as const,
     adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '', iban: 'fr76 3000', bic: 'agri', moyenPaiementAttendu: '',
-    controleFactureElectronique: false,
+    controleFactureElectronique: false, regimeTva: '',
   };
   // Les textes partent tels que saisis : le serveur les normalise et seul il juge les formats. Le réglage du contrôle de la facture
   // électronique (lot FE-2d-3b) part toujours, en booléen, décoché compris : le serveur refuse toute autre valeur (400).
   assert.deepEqual(corpsIdentiteFiscale(saisie, true), {
     siren: '845 845 845', categorieEntreprise: null, dateObligation: '05-09-2027', optionDebits: false,
-    adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '', moyenPaiementAttendu: null, controleFactureElectronique: false, iban: 'fr76 3000', bic: 'agri',
+    adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '', moyenPaiementAttendu: null, controleFactureElectronique: false, regimeTva: null,
+    iban: 'fr76 3000', bic: 'agri',
   });
   assert.equal(corpsIdentiteFiscale({ ...saisie, controleFactureElectronique: true }, false).controleFactureElectronique, true);
   assert.equal(corpsIdentiteFiscale(saisie, false).controleFactureElectronique, false, 'décoché : false envoyé, et non null ni absent');
@@ -87,8 +90,43 @@ test('la saisie devient le corps de PUT /api/company : listes et date vides à n
     [corpsIdentiteFiscale({ ...saisie, optionDebits: 'oui' }, false).optionDebits, corpsIdentiteFiscale({ ...saisie, optionDebits: '' }, false).optionDebits, corpsIdentiteFiscale({ ...saisie, dateObligation: '  ' }, false).dateObligation],
     [true, null, null],
   );
-  // Aucun régime de TVA n'est envoyé (Q2 sans réponse).
-  assert.equal(Object.keys(corpsIdentiteFiscale(saisie, true)).some((cle) => /regime/i.test(cle)), false);
+  // Régime de TVA (FE-1 Q2 A) : « Non renseigné » part null, un code part tel quel, avec ou sans l'IBAN et le BIC lus.
+  assert.equal(Object.hasOwn(corpsIdentiteFiscale(saisie, false), 'regimeTva'), true);
+  assert.equal(corpsIdentiteFiscale(saisie, false).regimeTva, null);
+  assert.equal(corpsIdentiteFiscale({ ...saisie, regimeTva: 'FRANCHISE_EN_BASE' }, false).regimeTva, 'FRANCHISE_EN_BASE');
+});
+
+// Lot « Régime de TVA de la société » (question FE-1 Q2 du 05-12-2026 : « « Réel normal mensuel », « Réel normal trimestriel »,
+// « Simplifié », « Franchise en base » [...] A (recommandée) : ces quatre valeurs en liste fermée, sans valeur par défaut » ;
+// réponse de Nelson du 13-12-2026, « A » ; cadrage, « Migration » : codes REEL_NORMAL_MENSUEL, REEL_NORMAL_TRIMESTRIEL, SIMPLIFIE,
+// FRANCHISE_EN_BASE ; « Écran » : choix « Non renseigné » et les quatre libellés). Lectures écartées : un code ou un libellé
+// différent de la question ; un ordre autre que celui de la question ; une valeur par défaut (un régime choisi sans saisie) ; un
+// code affiché brut ; une valeur vide affichée autrement que « Non renseigné ».
+test('régimes de TVA : les quatre codes du serveur sous les libellés de la question FE-1 Q2, « Non renseigné » pour une valeur vide', () => {
+  assert.deepEqual(REGIMES_TVA.map((r) => [r.valeur, r.libelle]), [
+    ['REEL_NORMAL_MENSUEL', 'Réel normal mensuel'], ['REEL_NORMAL_TRIMESTRIEL', 'Réel normal trimestriel'], ['SIMPLIFIE', 'Simplifié'], ['FRANCHISE_EN_BASE', 'Franchise en base'],
+  ]);
+  assert.deepEqual(REGIMES_TVA.map((r) => libelleRegimeTva(r.valeur)), ['Réel normal mensuel', 'Réel normal trimestriel', 'Simplifié', 'Franchise en base']);
+  for (const vide of [null, undefined, '']) assert.equal(libelleRegimeTva(vide), 'Non renseigné', JSON.stringify(vide));
+  // Un code inconnu (valeur retirée de la liste par une petite PR, option A) reste lisible tel quel.
+  assert.equal(libelleRegimeTva('MINI_REEL'), 'MINI_REEL');
+});
+
+// Saisie et corps du régime (cadrage, « Écran » : liste « Régime de TVA », choix « Non renseigné » et les quatre libellés ;
+// « Serveur » : « Non renseigné » vaut NULL). Lectures écartées : un code transformé à l'aller ou au retour (libellé envoyé au
+// serveur, qui le refuserait) ; « Non renseigné » envoyé en chaîne vide ou omis (le serveur garderait l'ancien régime) ; un
+// régime absent de la réponse lu autrement que « Non renseigné ».
+test('régime de TVA : chaque code fait l’aller-retour entre GET /api/company, la saisie et le corps de PUT /api/company ; « Non renseigné » part null', () => {
+  for (const { valeur } of REGIMES_TVA) {
+    const saisie = saisieIdentiteFiscale({ regimeTva: valeur });
+    assert.equal(saisie.regimeTva, valeur, `saisie ${valeur}`);
+    assert.equal(corpsIdentiteFiscale(saisie, true).regimeTva, valeur, `corps ${valeur}`);
+  }
+  for (const lu of [{ regimeTva: null }, {}]) {
+    const saisie = saisieIdentiteFiscale(lu);
+    assert.equal(saisie.regimeTva, '', JSON.stringify(lu));
+    assert.equal(corpsIdentiteFiscale(saisie, true).regimeTva, null, JSON.stringify(lu));
+  }
 });
 
 test('l’IBAN et le BIC sont tenus pour lus dès que leur clé est dans la réponse, même vide', () => {

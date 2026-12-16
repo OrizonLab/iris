@@ -9,8 +9,12 @@
 // moyen de paiement attendu. » Lecture de N-01, confirmée par Nelson le 05-12-2026 : catégorie, régime de TVA et option pour
 // les débits sont des réglages de chaque installation, sans valeur par défaut.
 //
-// Questions sans réponse, et ce que le code livre en attendant (cadrage, section 4) :
-//  - Q2 (liste des régimes de TVA) : « FE-1 se livre sans ce seul champ » ; `regimeTva` n'existe pas ;
+// Questions sans réponse au cadrage, et ce que le code livre depuis (cadrage, section 4) :
+//  - Q2 (liste des régimes de TVA) : « FE-1 se livre sans ce seul champ ». Réponse de Nelson du 13-12-2026, « A » (historique,
+//    « Champ « régime de TVA » de la société, liste fermée de quatre valeurs, sans valeur par défaut. Les valeurs sont à confirmer
+//    par le cabinet (Q-10). »), livrée par le lot « Régime de TVA de la société » (migration 20261216030000_regime_tva_societe) :
+//    `regimeTva`, codes REEL_NORMAL_MENSUEL, REEL_NORMAL_TRIMESTRIEL, SIMPLIFIE et FRANCHISE_EN_BASE, éprouvé dans la section
+//    « Régime de TVA (FE-1 Q2 A) » de ce fichier ;
 //  - Q4 (contrôles que la fiche ne demande pas) : réponse A de Nelson du 13-12-2026, « ajouter 1 à 4 », livrée par le lot
 //    FE-2d-2 (cadrage v2, § 2.3 et critère 4) : IBAN au format ISO 13616 avec sa clé MOD 97-10, BIC au format ISO 9362, TVA
 //    française dont les 9 derniers chiffres sont le SIREN de la société (sans SIREN, la TVA n'est pas rapprochée, comme le
@@ -33,7 +37,7 @@
 // créée par copie du modèle migré (aides/base-modele.mjs), servie à l'application montée en mémoire, puis supprimée. Sans
 // TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
@@ -61,7 +65,14 @@ const COLONNES_AVANT_FE2A1 = [...COLONNES_AVANT.filter((colonne) => colonne !== 
 // Lot FE-2d-3b (migration 20261214160000_controle_facture_electronique ; FE-2 Q1 A de Nelson du 06-12-2026) : la société reçoit
 // le réglage `controleFactureElectronique`, booléen NOT NULL faux par défaut, postérieur à FE-1a ; controle-fe2d3b.test.mjs en
 // éprouve le type, la valeur par défaut, les droits et le journal.
-const COLONNES_APRES_FE1A = ['controleFactureElectronique'];
+// Lot « Régime de TVA de la société » (migration 20261216030000_regime_tva_societe ; réponse de Nelson du 13-12-2026 à FE-1 Q2,
+// « A ») : la société reçoit `regimeTva`, texte facultatif sans valeur par défaut, postérieur à FE-1a ; éprouvé plus bas.
+const COLONNES_APRES_FE1A = ['controleFactureElectronique', 'regimeTva'];
+const MIGRATION_REGIME = '20261216030000_regime_tva_societe';
+// Cadrage du lot, « Migration » : « contrainte CompanySettings_regimeTva_check : NULL ou l'un des codes REEL_NORMAL_MENSUEL,
+// REEL_NORMAL_TRIMESTRIEL, SIMPLIFIE, FRANCHISE_EN_BASE » ; « Serveur » : refus REFUS_REGIME_TVA, au texte cité par le cadrage.
+const REGIMES = ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'SIMPLIFIE', 'FRANCHISE_EN_BASE'];
+const REFUS_REGIME_TVA = 'Régime de TVA inconnu : choisissez réel normal mensuel, réel normal trimestriel, simplifié ou franchise en base, ou laissez-le non renseigné.';
 // Colonnes de IdentiteEmetteur à 94b049f : la copie des champs nouveaux sur la pièce relevait de FE-2 (cadrage, « Hors périmètre » :
 // « Copie sur IdentiteEmetteur et sur la facture : FE-2 »). Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.1 ; migration
 // 20261212130000_copies_identite_emission) : l'identité figée reçoit le SIREN, le code pays et l'adresse de réception des statuts ;
@@ -72,8 +83,11 @@ const COLONNES_IDENTITE_EMETTEUR = [
 ];
 // Champs nouveaux lus par tout compte connecté et par la clé company:read (cadrage, « Lecture » : « Les champs nouveaux suivent
 // ces lignes : SIREN, catégorie, date d'obligation, régime, option pour les débits, adresses, moyen de paiement »), et les deux
-// seuls réservés à l'administration (« Seuls l'IBAN et le BIC sont réservés à l'administration »).
-const CHAMPS_PUBLICS = ['siren', 'categorieEntreprise', 'dateObligation', 'optionDebits', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'moyenPaiementAttendu'];
+// seuls réservés à l'administration (« Seuls l'IBAN et le BIC sont réservés à l'administration »). Le régime de TVA y entre avec
+// son lot (cadrage du lot, « Serveur » : « lecture comme l'identité de la société (tout compte connecté et clé company:read,
+// comme categorieEntreprise ; seuls l'IBAN et le BIC sont réservés) ») : chaque test de ce fichier qui parcourt les champs
+// nouveaux (lecture par chaque compte et par la clé, journal, saisie vide, refus sans écriture) le couvre donc aussi.
+const CHAMPS_PUBLICS = ['siren', 'categorieEntreprise', 'dateObligation', 'optionDebits', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'moyenPaiementAttendu', 'regimeTva'];
 const CHAMPS_ADMINISTRATION = ['iban', 'bic'];
 const CHAMPS_NOUVEAUX = [...CHAMPS_PUBLICS, ...CHAMPS_ADMINISTRATION];
 const CATEGORIES = ['GE', 'ETI', 'PME', 'MICRO'];
@@ -103,7 +117,7 @@ const IDENTITE = { raisonSociale: 'TEST Émetteur FE-1a', siret: SIRET_A, adress
 const SAISIE = {
   siren: SIREN_A, categorieEntreprise: 'PME', dateObligation: DATE_SAISIE, optionDebits: true,
   adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES',
-  iban: IBAN_1, bic: BIC_1, moyenPaiementAttendu: 'VIREMENT',
+  iban: IBAN_1, bic: BIC_1, moyenPaiementAttendu: 'VIREMENT', regimeTva: 'REEL_NORMAL_TRIMESTRIEL',
 };
 // Ce que la base garde de SAISIE (date en AAAA-MM-JJ, lue par to_char).
 const EN_BASE = { ...SAISIE, dateObligation: DATE_STOCKEE };
@@ -125,12 +139,15 @@ const NOMME = {
 const REFUS_ECRITURE = 'Accès réservé au super administrateur';
 // Libellé du contrôle de « Prêt à facturer » (cadrage, « Prêt à facturer » : « Contrôle IDENTITE_FISCALE, non bloquant, libellé
 // « Identité fiscale (facturation électronique) ». Il liste les champs manquants parmi les dix de la fiche (ligne 451) »), et
-// le nom de chaque champ dans son détail. Dix champs à la fiche, neuf ici : le régime de TVA attend Q2.
+// le nom de chaque champ dans son détail. Dix champs à la fiche ; le régime de TVA, qui attendait Q2, y entre avec son lot (cadrage
+// du lot, « Prêt à facturer » : « le contrôle non bloquant IDENTITE_FISCALE [...] nomme le régime de TVA parmi les données
+// manquantes pour le connecteur (FE-4), comme la catégorie d'entreprise », choix par défaut, à confirmer).
 const LIBELLE_IDENTITE_FISCALE = 'Identité fiscale (facturation électronique)';
 const NOMS_PRET_A_FACTURER = {
   siren: /SIREN/,
   categorieEntreprise: /cat[ée]gorie/i,
   dateObligation: /date\s*d.obligation/i,
+  regimeTva: /r[ée]gime\s*de\s*TVA/i,
   optionDebits: /d[ée]bits/i,
   adresseReceptionStatuts: /statuts/i,
   adresseReceptionFactures: /r[ée]ception\s*des\s*factures/i,
@@ -231,7 +248,7 @@ if (!TEST_DATABASE_URL) {
     const ligneSociete = async () => {
       const [ligne] = await prisma.$queryRawUnsafe(`SELECT "raisonSociale", "siret", "tvaIntra", "telephone", "siren", "categorieEntreprise",
         to_char("dateObligation", 'YYYY-MM-DD') AS "dateObligation", "optionDebits", "adresseReceptionStatuts", "adresseReceptionFactures",
-        "iban", "bic", "moyenPaiementAttendu" FROM "CompanySettings" WHERE "id" = 'singleton'`);
+        "iban", "bic", "moyenPaiementAttendu", "regimeTva" FROM "CompanySettings" WHERE "id" = 'singleton'`);
       return ligne;
     };
     const champsNouveauxEnBase = async () => {
@@ -389,16 +406,18 @@ if (!TEST_DATABASE_URL) {
     // ------------------------------------------------------------------------------------------------------------------
 
     // Cadrage : « une migration ; colonnes nouvelles de CompanySettings, facultatives, sans valeur par défaut », et Q2 sans
-    // réponse : « FE-1 se livre sans ce seul champ ». Écarte un `regimeTva` livré avant la réponse, une colonne de code pays
-    // parmi celles du lot (Q5, hors FE-1a : elle vient du lot FE-2a-1, qui retire `pays`), une valeur par défaut inventée
-    // (fiche, ligne 451 : « aucune valeur par défaut ») et une colonne retirée.
-    test('la migration du lot ajoute à la société les neuf colonnes de la fiche, facultatives et sans valeur par défaut, sans régime de TVA ; le code pays vient du lot FE-2a-1', async () => {
+    // réponse : « FE-1 se livre sans ce seul champ ». Écarte une colonne de code pays parmi celles du lot (Q5, hors FE-1a : elle
+    // vient du lot FE-2a-1, qui retire `pays`), une valeur par défaut inventée (fiche, ligne 451 : « aucune valeur par défaut »)
+    // et une colonne retirée. Le régime de TVA vient de son lot (FE-1 Q2 A, réponse de Nelson du 13-12-2026), postérieur : la
+    // liste des colonnes gagne `regimeTva`, et elle seule ; les neuf colonnes de FE-1a restent celles de la fiche sans le régime.
+    test('la migration du lot ajoute à la société les neuf colonnes de la fiche, facultatives et sans valeur par défaut, sans régime de TVA, venu de son lot (FE-1 Q2 A) ; le code pays vient du lot FE-2a-1', async () => {
       const [migration] = await prisma.$queryRaw`SELECT "migration_name", "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = ${MIGRATION}`;
       assert.ok(migration, `migration ${MIGRATION} appliquée`);
       assert.ok(migration.finished_at && !migration.rolled_back_at, `migration ${MIGRATION} terminée`);
       const colonnes = await prisma.$queryRaw`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'CompanySettings' ORDER BY column_name`;
       const parNom = Object.fromEntries(colonnes.map((c) => [c.column_name, c]));
-      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT_FE2A1, ...Object.keys(COLONNES_NOUVELLES), ...COLONNES_APRES_FE1A].sort(), 'colonnes de CompanySettings : celles d’avant (pays remplacé par codePays au lot FE-2a-1), les neuf du lot et le réglage de FE-2d-3b, rien d’autre');
+      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT_FE2A1, ...Object.keys(COLONNES_NOUVELLES), ...COLONNES_APRES_FE1A].sort(), 'colonnes de CompanySettings : celles d’avant (pays remplacé par codePays au lot FE-2a-1), les neuf du lot, le réglage de FE-2d-3b et le régime de TVA (FE-1 Q2 A), rien d’autre');
+      assert.ok(!Object.hasOwn(COLONNES_NOUVELLES, 'regimeTva'), 'le régime de TVA n’est pas une colonne de la migration de FE-1a');
       for (const [nom, type] of Object.entries(COLONNES_NOUVELLES)) {
         assert.deepEqual([parNom[nom].data_type, parNom[nom].is_nullable, parNom[nom].column_default], [type, 'YES', null], `colonne ${nom}`);
       }
@@ -415,11 +434,13 @@ if (!TEST_DATABASE_URL) {
       // Les deux seules contraintes CHECK de la société posées par le lot (aucune avant lui) : ni le SIRET, ni l'IBAN, ni le BIC,
       // ni le moyen de paiement, ni les adresses de réception n'en ont. Le lot FE-1b (migration 20261205210000_prefixes_numerotation)
       // en ajoute trois sur les préfixes de facture et d'avoir, éprouvées par prefixes-numerotation.test.mjs ; le lot FE-2a-1
-      // (migration 20261206090000_pays_codes) une sur le code pays, éprouvée par pays-codes.test.mjs.
+      // (migration 20261206090000_pays_codes) une sur le code pays, éprouvée par pays-codes.test.mjs ; le lot du régime de TVA
+      // (migration 20261216030000_regime_tva_societe) une sur le régime, éprouvée dans la section « Régime de TVA » ci-dessous.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND contype = 'c' ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, [
         'CompanySettings_categorieEntreprise_check', 'CompanySettings_codePays_check', 'CompanySettings_prefixeAvoir_check',
-        'CompanySettings_prefixeFacture_check', 'CompanySettings_prefixes_differents_check', 'CompanySettings_siren_check',
+        'CompanySettings_prefixeFacture_check', 'CompanySettings_prefixes_differents_check', 'CompanySettings_regimeTva_check',
+        'CompanySettings_siren_check',
       ]);
       const contrainteSiren = { conname: 'CompanySettings_siren_check' };
       const contrainteCategorie = { conname: 'CompanySettings_categorieEntreprise_check' };
@@ -525,7 +546,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await champsNouveauxEnBase(), EN_BASE);
       const corps = await ok(enregistrer({
         siren: '', categorieEntreprise: '', dateObligation: null, optionDebits: null, adresseReceptionStatuts: '   ', adresseReceptionFactures: '',
-        iban: '', bic: '  ', moyenPaiementAttendu: '', siret: '', tvaIntra: '',
+        iban: '', bic: '  ', moyenPaiementAttendu: '', siret: '', tvaIntra: '', regimeTva: '   ',
       }));
       assert.deepEqual(await champsNouveauxEnBase(), VIDES);
       const ligne = await ligneSociete();
@@ -968,7 +989,7 @@ if (!TEST_DATABASE_URL) {
       const misEnForme = await entreesDe(() => enregistrer({
         siren: '845 845 845', siret: '845 845 845 00017', tvaIntra: 'fr27 845845845', iban: 'fr76 3000 6000 0112 3456 7890 189', bic: 'agri frpp 882',
         dateObligation: DATE_SAISIE, optionDebits: true, categorieEntreprise: 'PME', moyenPaiementAttendu: 'VIREMENT',
-        adresseReceptionStatuts: ' 845845845_STATUTS ', adresseReceptionFactures: ' 845845845_FACTURES ',
+        adresseReceptionStatuts: ' 845845845_STATUTS ', adresseReceptionFactures: ' 845845845_FACTURES ', regimeTva: ' REEL_NORMAL_TRIMESTRIEL ',
       }));
       assert.deepEqual([misEnForme.res.status, misEnForme.entrees.length], [200, 0], 'envoi mis en forme');
       assert.deepEqual(await champsNouveauxEnBase(), EN_BASE);
@@ -1006,25 +1027,36 @@ if (!TEST_DATABASE_URL) {
       assert.equal(controles.length, 1, `un seul contrôle IDENTITE_FISCALE : ${JSON.stringify(reponse.controles.map((c) => c.cle))}`);
       return controles[0];
     };
-    // Liste des manquants : la première phrase du détail (« À renseigner [...] : SIREN, option pour les débits, [...]. ») ; la
-    // phrase suivante rappelle que le régime de TVA n'est pas encore demandé (Q2).
+    // Liste des manquants : la phrase du détail (« À renseigner [...] : SIREN, option pour les débits, [...]. »). Avant le lot du
+    // régime de TVA, une seconde phrase rappelait qu'il n'était pas encore demandé (Q2) ; le lot la retire.
     const listeDesManquants = (controle) => controle.detail.split('. ')[0];
     const manquantsCites = (controle) => Object.keys(NOMS_PRET_A_FACTURER).filter((champ) => NOMS_PRET_A_FACTURER[champ].test(listeDesManquants(controle)));
+    // Textes du détail (controlesIdentiteFiscale.ts), libellés de CHAMPS_IDENTITE_FISCALE dans l'ordre de la fiche FE-1 (« option
+    // pour les débits, catégorie d'entreprise et date d'obligation, régime de TVA, adresse électronique de réception des statuts
+    // (BT-34) et de réception des factures, IBAN et BIC, moyen de paiement attendu »), et la phrase que le lot du régime retire.
+    const DEBUT_DETAIL = 'À renseigner avant l’activation de la facturation électronique, sans bloquer l’émission : ';
+    const LIBELLES_FICHE = [
+      'SIREN', 'option pour les débits', 'catégorie d’entreprise', 'date d’obligation d’émission électronique', 'régime de TVA',
+      'adresse de réception des statuts (BT-34)', 'adresse de réception des factures', 'IBAN', 'BIC', 'moyen de paiement attendu',
+    ];
+    const DETAIL_PRET = 'SIREN, option pour les débits, catégorie, date d’obligation, régime de TVA, adresses de réception, IBAN, BIC et moyen de paiement sont renseignés.';
+    const PHRASE_RETIREE = 'Le régime de TVA, dont la liste de valeurs reste à décider, n’est pas encore demandé.';
 
     // Critère 6 : « « Prêt à facturer » liste les champs manquants dans un contrôle non bloquant. pret ne change pas. » Cadrage :
     // « Contrôle IDENTITE_FISCALE, non bloquant, libellé « Identité fiscale (facturation électronique) ». Il liste les champs
     // manquants parmi les dix de la fiche (ligne 451) » ; garde-fou général (section 13, choix 3) : « Données nouvelles exigées
-    // seulement à l'activation du connecteur ». Écarte un contrôle bloquant (pret à false), et `pret` calculé sur tous les
-    // contrôles.
-    test('« Prêt à facturer » liste les neuf champs manquants dans un contrôle IDENTITE_FISCALE non bloquant, sans changer pret', async () => {
+    // seulement à l'activation du connecteur ». Cadrage du lot du régime de TVA, « Prêt à facturer » : le contrôle « nomme le
+    // régime de TVA parmi les données manquantes pour le connecteur (FE-4), comme la catégorie d'entreprise » (choix par défaut, à
+    // confirmer). Écarte un contrôle bloquant (pret à false), `pret` calculé sur tous les contrôles, un régime de TVA oublié par la
+    // liste ou rangé hors de l'ordre de la fiche (après le moyen de paiement), et la phrase « n'est pas encore demandé » restée.
+    test('« Prêt à facturer » liste les dix champs manquants, régime de TVA compris dans l’ordre de la fiche, dans un contrôle IDENTITE_FISCALE non bloquant, sans changer pret', async () => {
       await remettre();
       const reponse = await pretAFacturer();
       const controle = controleIdentiteFiscale(reponse);
       assert.deepEqual([controle.bloquant, controle.pret, controle.libelle], [false, false, LIBELLE_IDENTITE_FISCALE]);
       assert.deepEqual(manquantsCites(controle), Object.keys(NOMS_PRET_A_FACTURER), `détail : ${controle.detail}`);
-      // Le régime de TVA n'existe pas (Q2) : il n'est pas réclamé parmi les manquants.
-      assert.match(controle.detail, /^À renseigner/);
-      assert.doesNotMatch(listeDesManquants(controle), /r[ée]gime/i);
+      assert.equal(controle.detail, `${DEBUT_DETAIL}${LIBELLES_FICHE.join(', ')}.`);
+      assert.ok(!controle.detail.includes(PHRASE_RETIREE), 'la phrase « n’est pas encore demandé » est retirée');
       // pret : les seuls contrôles bloquants, tous prêts ici.
       assert.ok(reponse.controles.filter((c) => c.bloquant).every((c) => c.pret), JSON.stringify(reponse.controles));
       assert.equal(reponse.pret, true, 'pret ne dépend pas du contrôle non bloquant');
@@ -1034,26 +1066,42 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Critère 6 et choix 9 : une option pour les débits à « non » (false) est renseignée. Écarte un contrôle par valeur vraie
-    // (`!valeur`), qui réclamerait une option à non ; et un détail qui citerait aussi les champs renseignés.
+    // (`!valeur`), qui réclamerait une option à non ; et un détail qui citerait aussi les champs renseignés. Le régime de TVA non
+    // renseigné est cité (lot du régime de TVA).
     test('« Prêt à facturer » ne cite que les champs encore manquants ; une option pour les débits à non est renseignée', async () => {
       await remettre();
       await ok(enregistrer({ siren: SIREN_A, categorieEntreprise: 'MICRO', optionDebits: false, iban: IBAN_1 }));
       const controle = controleIdentiteFiscale(await pretAFacturer());
       assert.deepEqual([controle.bloquant, controle.pret], [false, false]);
-      assert.deepEqual(manquantsCites(controle), ['dateObligation', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'bic', 'moyenPaiementAttendu'], `détail : ${controle.detail}`);
+      assert.deepEqual(manquantsCites(controle), ['dateObligation', 'regimeTva', 'adresseReceptionStatuts', 'adresseReceptionFactures', 'bic', 'moyenPaiementAttendu'], `détail : ${controle.detail}`);
     });
 
-    // Critère 6 : les neuf champs renseignés, le contrôle est prêt. Les dix champs de la fiche (ligne 451) ne comptent ni la TVA ni
-    // le SIRET : une TVA vide ne le rend pas manquant. Écarte une TVA réclamée par ce contrôle, et un régime de TVA réclamé
-    // (contrôle jamais prêt sans réponse à Q2).
-    test('« Prêt à facturer » : les neuf champs renseignés, le contrôle IDENTITE_FISCALE est prêt, sans la TVA', async () => {
+    // Critère 6 : les dix champs renseignés, le contrôle est prêt. Les dix champs de la fiche (ligne 451) ne comptent ni la TVA ni
+    // le SIRET : une TVA vide ne le rend pas manquant. Cadrage du lot du régime de TVA, critère « « Prêt à facturer » nomme le
+    // régime de TVA tant qu'il n'est pas renseigné, sans bloquer ». Écarte une TVA réclamée par ce contrôle ; un régime de TVA
+    // que le contrôle ne demanderait pas (prêt avec les neuf autres champs seuls, comme avant le lot) ; un régime compté
+    // renseigné pour un seul code ; un régime manquant qui rendrait `pret` faux ; un régime remis à « non renseigné » encore
+    // compté ; le texte « prêt » d'avant le lot, sans le régime et avec la phrase « n'est pas encore demandé ».
+    test('« Prêt à facturer » : les neuf autres champs renseignés, le contrôle nomme le seul régime de TVA sans bloquer ; les dix renseignés, il est prêt, sans la TVA', async () => {
       await remettre();
-      await ok(enregistrer({ ...SAISIE, optionDebits: false }));
-      assert.equal((await ligneSociete()).tvaIntra, null);
-      const reponse = await pretAFacturer();
-      const controle = controleIdentiteFiscale(reponse);
-      assert.deepEqual([controle.bloquant, controle.pret, controle.libelle], [false, true, LIBELLE_IDENTITE_FISCALE]);
-      assert.equal(reponse.pret, true);
+      await ok(enregistrer({ ...SAISIE, optionDebits: false, regimeTva: null }));
+      assert.deepEqual([(await ligneSociete()).tvaIntra, (await ligneSociete()).regimeTva], [null, null]);
+      const sansRegime = await pretAFacturer();
+      const manquant = controleIdentiteFiscale(sansRegime);
+      assert.deepEqual([manquant.bloquant, manquant.pret, manquant.libelle], [false, false, LIBELLE_IDENTITE_FISCALE]);
+      assert.equal(manquant.detail, `${DEBUT_DETAIL}régime de TVA.`);
+      assert.equal(sansRegime.pret, true, 'le régime de TVA manquant ne bloque pas');
+      for (const regimeTva of REGIMES) {
+        await ok(enregistrer({ regimeTva }));
+        const reponse = await pretAFacturer();
+        const controle = controleIdentiteFiscale(reponse);
+        assert.deepEqual([controle.bloquant, controle.pret, controle.libelle], [false, true, LIBELLE_IDENTITE_FISCALE], regimeTva);
+        assert.equal(controle.detail, DETAIL_PRET, regimeTva);
+        assert.equal(reponse.pret, true, regimeTva);
+      }
+      // Remis à « Non renseigné », il est de nouveau nommé.
+      await ok(enregistrer({ regimeTva: '' }));
+      assert.equal(controleIdentiteFiscale(await pretAFacturer()).detail, `${DEBUT_DETAIL}régime de TVA.`);
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -1070,6 +1118,10 @@ if (!TEST_DATABASE_URL) {
       await remettre();
       const colonnes = (await prisma.$queryRaw`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'IdentiteEmetteur'`).map((c) => c.column_name).sort();
       assert.deepEqual(colonnes, [...COLONNES_IDENTITE_EMETTEUR].sort(), 'identité figée : colonnes de FE-2a-2 comprises');
+      // Lot du régime de TVA, « Hors périmètre » : « Tout usage du régime » (e-reporting, mention de la franchise en base, refus
+      // d'une facture avec TVA) attend une décision : ni l'identité figée (liste exacte ci-dessus) ni la facture n'en portent copie.
+      const colonnesFacture = (await prisma.$queryRaw`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'Facture'`).map((c) => c.column_name);
+      assert.ok(colonnesFacture.length > 20 && !colonnesFacture.some((c) => /r[eé]gime/i.test(c)), `aucune copie du régime sur la facture : ${colonnesFacture.join(', ')}`);
       const sequenceAvant = (await prisma.sequenceFacture.findUnique({ where: { annee: jour().annee } }))?.dernierNumero ?? 0;
       const premiere = await emettre();
       assert.equal(premiere.statut, 'EMISE', JSON.stringify(premiere));
@@ -1092,6 +1144,191 @@ if (!TEST_DATABASE_URL) {
       const identiteSeconde = secondeEnBase.identiteEmetteur;
       assert.deepEqual([identiteSeconde.siren, identiteSeconde.codePays, identiteSeconde.adresseReceptionStatuts], [SIREN_A, 'FR', SAISIE.adresseReceptionStatuts], 'identité figée, champs renseignés');
       assert.deepEqual([secondeEnBase.optionDebitsEmission, secondeEnBase.paiementMoyenAttendu, secondeEnBase.paiementIban, secondeEnBase.paiementBic], ['OUI', 'VIREMENT', IBAN_1, BIC_1], 'facture, champs renseignés');
+      await remettre();
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Régime de TVA (FE-1 Q2 A) : cadrage du lot « Régime de TVA de la société »
+    // ------------------------------------------------------------------------------------------------------------------
+    // Question FE-1 Q2 du 05-12-2026 : « A (recommandée) : ces quatre valeurs en liste fermée, sans valeur par défaut, à confirmer
+    // par le cabinet (Q-10). » Réponse de Nelson du 13-12-2026 : « A ». Cadrage : colonne `regimeTva` nullable sans défaut,
+    // contrainte CompanySettings_regimeTva_check ; lecture par valeurDeListe, comme categorieEntreprise ; mêmes droits que le reste
+    // de la fiche (écriture par le super administrateur, lecture par tout compte connecté et la clé company:read) ; journal
+    // SOCIETE gardé dix ans ; « Prêt à facturer » nomme le régime manquant (section « Critère 6 », plus haut). Critères
+    // observables : « Un super administrateur choisit « Franchise en base » : enregistré, relu, journalisé (avant : vide, après :
+    // Franchise en base) ; « Non renseigné » remet NULL » ; « Un code hors liste est refusé en 400 au message exact, sans rien
+    // écrire ; la base refuse un code hors liste en SQL direct (23514) » ; « Un administrateur et un directeur voient la valeur
+    // sans pouvoir la changer (403 côté API [...]) ».
+
+    // Cadrage, « Migration » : « colonne CompanySettings."regimeTva" TEXT nullable, sans valeur par défaut ; contrainte
+    // CompanySettings_regimeTva_check : NULL ou l'un des codes [...] ». Aucune donnée historique (règle 4) : la société existante
+    // garde NULL. Lectures écartées : une valeur par défaut inventée (« sans valeur par défaut ») ; une colonne NOT NULL ; une
+    // contrainte absente (seule l'API garderait la liste) ; une contrainte qui admettrait un cinquième code, le libellé, la
+    // minuscule, la chaîne vide ou un code entouré d'espaces (la normalisation est celle de l'API, pas de la base).
+    test('régime de TVA : la migration ajoute une colonne texte facultative sans valeur par défaut, et la base n’admet que NULL et les quatre codes, sous le nom de sa contrainte', async () => {
+      const [migration] = await prisma.$queryRaw`SELECT "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = ${MIGRATION_REGIME}`;
+      assert.ok(migration?.finished_at && !migration.rolled_back_at, `migration ${MIGRATION_REGIME} appliquée`);
+      const [colonne] = await prisma.$queryRaw`SELECT data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'CompanySettings' AND column_name = 'regimeTva'`;
+      assert.deepEqual([colonne?.data_type, colonne?.is_nullable, colonne?.column_default], ['text', 'YES', null], 'colonne regimeTva');
+      // Codes admis par la contrainte, relus dans sa définition : exactement les quatre de la liste, ni plus ni moins.
+      const [{ definition }] = await prisma.$queryRaw`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND conname = 'CompanySettings_regimeTva_check'`;
+      assert.match(definition, /"regimeTva" IS NULL/, definition);
+      assert.deepEqual([...definition.matchAll(/'([^']*)'/g)].map((m) => m[1]).sort(), [...REGIMES].sort(), definition);
+      await remettre();
+      assert.equal((await ligneSociete()).regimeTva, null, 'la société existante n’a pas de régime (aucune valeur par défaut)');
+      const maj = `UPDATE "CompanySettings" SET "regimeTva" = $1 WHERE "id" = 'singleton'`;
+      for (const valeur of ['FRANCHISE', 'franchise_en_base', 'Franchise en base', 'REEL_SIMPLIFIE', 'MINI_REEL', 'MICRO', '', ' SIMPLIFIE', 'SIMPLIFIE ']) {
+        await refuseeParLaBase(maj, valeur, 'CompanySettings_regimeTva_check', `régime ${JSON.stringify(valeur)} écrit en base`);
+      }
+      // Témoins : les quatre codes et NULL sont admis par la base.
+      for (const valeur of [...REGIMES, null]) {
+        assert.equal(await prisma.$executeRawUnsafe(maj, valeur), 1, `régime ${valeur}`);
+        assert.equal((await ligneSociete()).regimeTva, valeur);
+      }
+      await remettre();
+    });
+
+    // Critère « Un super administrateur choisit « Franchise en base » : enregistré, relu » ; cadrage, « Serveur » : « lecture comme
+    // l'identité de la société (tout compte connecté et clé company:read, comme categorieEntreprise ; seuls l'IBAN et le BIC sont
+    // réservés) ». Lectures écartées : un code de la liste refusé ou enregistré sous un autre code (liste mal recopiée, ou celle des
+    // catégories) ; un régime réservé à l'administration comme l'IBAN (absent pour les autres comptes ou la clé) ; un régime oublié
+    // par la lecture de la clé (`/api/v1/company`).
+    test('régime de TVA : le super administrateur enregistre chacun des quatre codes, relu par la réponse, la base, chaque compte connecté et la clé company:read', async () => {
+      await remettre();
+      for (const regimeTva of REGIMES) {
+        const corps = await ok(enregistrer({ regimeTva }));
+        assert.equal(corps.regimeTva, regimeTva, `réponse, ${regimeTva}`);
+        assert.equal((await ligneSociete()).regimeTva, regimeTva, `base, ${regimeTva}`);
+        for (const cle of ['SA', ...ADMINISTRATION, ...AUTRES_TYPES.map(([c]) => c)]) {
+          const lu = await ok(lire(par(cle)));
+          assert.deepEqual([cle, lu.regimeTva], [cle, regimeTva], `GET /api/company par ${cle}`);
+        }
+        for (const nom of ['lecture', 'lectureFinances']) {
+          const res = await request(app).get('/api/v1/company').set(cles[nom]);
+          assert.equal(res.status, 200, `clé ${nom} : ${JSON.stringify(res.body)}`);
+          assert.equal(res.body.regimeTva, regimeTva, `GET /api/v1/company par la clé ${nom}, ${regimeTva}`);
+        }
+      }
+      await remettre();
+    });
+
+    // Critère « « Non renseigné » remet NULL » ; cadrage, « Serveur » : lecture par valeurDeListe, comme categorieEntreprise (null
+    // ou texte blanc valent « non renseigné ») ; un champ absent du corps n'est pas lu. Lectures écartées : une chaîne vide gardée
+    // telle quelle (refusée par la contrainte : 500) ou refusée en 400 ; des espaces refusés ; un champ absent qui remettrait le
+    // régime à NULL ; un retour à NULL non journalisé, ou journalisé quand rien ne change.
+    test('régime de TVA : « Non renseigné » (null, chaîne vide ou espaces) remet NULL et le journalise ; un corps sans le champ le laisse tel quel', async () => {
+      for (const vide of [null, '', '   ', ' \t ']) {
+        await remettre({ regimeTva: 'FRANCHISE_EN_BASE' });
+        const { res, entrees } = await entreesDe(() => enregistrer({ regimeTva: vide }));
+        assert.equal(res.status, 200, `${JSON.stringify(vide)} : ${JSON.stringify(res.body)}`);
+        assert.equal(res.body.regimeTva, null, `réponse, ${JSON.stringify(vide)}`);
+        assert.equal((await ligneSociete()).regimeTva, null, `base, ${JSON.stringify(vide)}`);
+        assert.deepEqual(entrees.map((e) => [e.type, e.action, e.avant, e.apres]), [['SOCIETE', 'MODIFICATION', { regimeTva: 'FRANCHISE_EN_BASE' }, { regimeTva: null }]], JSON.stringify(vide));
+      }
+      // Déjà non renseigné : un nouvel envoi vide n'écrit rien au journal.
+      const encoreVide = await entreesDe(() => enregistrer({ regimeTva: '' }));
+      assert.deepEqual([encoreVide.res.status, encoreVide.entrees.length], [200, 0]);
+      // Un corps sans le champ ne le touche pas.
+      await remettre({ regimeTva: 'SIMPLIFIE' });
+      await ok(enregistrer({ telephone: '02 31 48 48 48' }));
+      assert.deepEqual([(await ligneSociete()).telephone, (await ligneSociete()).regimeTva], ['02 31 48 48 48', 'SIMPLIFIE']);
+      await remettre();
+    });
+
+    // Critère « Un code hors liste est refusé en 400 au message exact, sans rien écrire » ; cadrage, « Serveur » : refus
+    // REFUS_REGIME_TVA, au texte cité. Chaque refus porte aussi un changement valide (raison sociale) qui n'est pas écrit (empreinte
+    // de toute la base), sur une société qui a déjà un régime (un refus ne le remet pas à NULL). Lectures écartées : liste ouverte ;
+    // libellé pris pour le code (« Franchise en base », « Simplifié ») ; comparaison insensible à la casse (minuscules) ; code
+    // voisin (« REEL_SIMPLIFIE », « REEL_NORMAL », « FRANCHISE ») ; liste des catégories prise pour celle des régimes (« MICRO »,
+    // « PME ») ; valeur non textuelle convertie (nombre, booléen, tableau qui porte un code, objet) ; message d'un autre champ.
+    test('régime de TVA : un code hors liste, en minuscules, un libellé ou une valeur qui n’est pas un texte sont refusés en 400 au message exact, sans rien écrire', async () => {
+      await remettre({ regimeTva: 'SIMPLIFIE' });
+      const refuses = [
+        'FRANCHISE', 'franchise_en_base', 'Simplifié', 'Franchise en base', 'Réel normal mensuel', 'REEL_SIMPLIFIE', 'REEL_NORMAL', 'MINI_REEL',
+        'AUTRE', 'MICRO', 'PME', 1, 0, true, false, {}, [], ['SIMPLIFIE'], { valeur: 'SIMPLIFIE' },
+      ];
+      for (const regimeTva of refuses) await saisieRefusee({ regimeTva }, REFUS_REGIME_TVA, `régime ${JSON.stringify(regimeTva)}`);
+      // Avec toute la fiche valide dans la même requête : rien n'est écrit, pas même les autres champs.
+      await saisieRefusee({ ...SAISIE, regimeTva: 'franchise en base' }, REFUS_REGIME_TVA, 'fiche complète, régime refusé');
+      assert.equal((await ligneSociete()).regimeTva, 'SIMPLIFIE', 'le régime enregistré reste');
+      await remettre();
+    });
+
+    // Critère « Un administrateur et un directeur voient la valeur sans pouvoir la changer (403 côté API [...]) » ; cadrage,
+    // « Serveur » : « Mêmes droits que le reste de la fiche : écriture par PUT /api/company (super administrateur) ». Lectures
+    // écartées : une écriture du seul régime ouverte à l'administration (requireAdmin au lieu de requireSuperAdmin) ; un 403 qui
+    // écrirait quand même ; une écriture par clé d'intégration, par la route de session ou par une route /api/v1.
+    test('régime de TVA : l’administrateur, le directeur et chacun des autres comptes reçoivent 403, une clé d’intégration n’écrit rien, et le régime reste tel quel', async () => {
+      await remettre({ regimeTva: 'SIMPLIFIE' });
+      const corps = { regimeTva: 'FRANCHISE_EN_BASE' };
+      for (const cle of [...ADMINISTRATION, ...AUTRES_TYPES.map(([c]) => c)]) {
+        await refuse(() => enregistrer(corps, par(cle)), 403, REFUS_ECRITURE, `PUT /api/company du régime par ${cle}`);
+      }
+      await refuse(() => enregistrer(corps, null), 401, 'Authentification requise', 'PUT /api/company du régime sans session');
+      for (const nom of ['lecture', 'lectureFinances']) {
+        await refuse(() => enregistrer(corps, cles[nom]), 401, 'Session expirée ou invalide', `PUT /api/company du régime par la clé ${nom}`);
+        await refuse(() => request(app).put('/api/v1/company').set(cles[nom]).send(corps), 404, [], `PUT /api/v1/company du régime par la clé ${nom}`);
+      }
+      // L'administrateur et le directeur lisent la valeur qu'ils ne peuvent pas changer.
+      for (const cle of ['AD', 'DIR']) assert.equal((await ok(lire(par(cle)))).regimeTva, 'SIMPLIFIE', cle);
+      assert.equal((await ligneSociete()).regimeTva, 'SIMPLIFIE');
+      await remettre();
+    });
+
+    // Critère « journalisé (avant : vide, après : Franchise en base) » ; cadrage, « Serveur » : « Journal d'administration existant
+    // (type SOCIETE, gardé dix ans) : le champ y entre comme les autres de la fiche » ; critère 5 de FE-1a : « Un envoi identique
+    // n'écrit rien ». Conservation : modèle du test de l'exercice comptable (exercice-comptable.test.mjs), une copie de l'entrée à
+    // 91 jours survit à la purge de la lecture du journal et à une suppression directe, un témoin d'un type non protégé (MODULES)
+    // est purgé. Lectures écartées : un régime oublié par le journal ; un avant ou un après inexact (code en libellé, NULL omis) ;
+    // une entrée pour un envoi identique, ou qui ne diffère que par des espaces ; une entrée sous un autre type que SOCIETE (non
+    // gardée dix ans) ; une entrée réservée au super administrateur, que l'administrateur et le directeur ne liraient pas.
+    test('régime de TVA : chaque changement s’inscrit au journal SOCIETE/MODIFICATION avec l’avant et l’après exacts, un envoi identique n’écrit rien, et l’entrée, lue par l’administration, est gardée dix ans', async () => {
+      await remettre();
+      const premier = await entreesDe(() => enregistrer({ regimeTva: 'FRANCHISE_EN_BASE' }));
+      assert.equal(premier.res.status, 200, JSON.stringify(premier.res.body));
+      assert.equal(premier.entrees.length, 1, 'une seule entrée');
+      const [entree] = premier.entrees;
+      assert.deepEqual([entree.domaine, entree.type, entree.action, entree.auteurId, entree.auteurSuperAdmin, entree.reserveSuperAdmin, entree.concerneSuperAdmin],
+        ['REGLAGES', 'SOCIETE', 'MODIFICATION', secours.id, true, false, false]);
+      assert.deepEqual([entree.avant, entree.apres], [{ regimeTva: null }, { regimeTva: 'FRANCHISE_EN_BASE' }]);
+      for (const envoi of ['FRANCHISE_EN_BASE', '  FRANCHISE_EN_BASE ']) {
+        const identique = await entreesDe(() => enregistrer({ regimeTva: envoi }));
+        assert.deepEqual([identique.res.status, identique.entrees.length], [200, 0], `envoi identique ${JSON.stringify(envoi)}`);
+      }
+      const changement = await entreesDe(() => enregistrer({ regimeTva: 'REEL_NORMAL_MENSUEL' }));
+      assert.deepEqual(changement.entrees.map((e) => [e.avant, e.apres]), [[{ regimeTva: 'FRANCHISE_EN_BASE' }, { regimeTva: 'REEL_NORMAL_MENSUEL' }]]);
+      // Lu par l'administration ; fermé aux autres comptes.
+      for (const cle of ADMINISTRATION) {
+        const journal = await ok(appeler('get', '/journal-administration?type=SOCIETE', null, par(cle)));
+        const lue = journal.entrees.find((e) => e.id === entree.id);
+        assert.ok(lue, `${cle} lit l’entrée du régime`);
+        assert.deepEqual([lue.avant, lue.apres], [{ regimeTva: null }, { regimeTva: 'FRANCHISE_EN_BASE' }], cle);
+      }
+      assert.equal((await appeler('get', '/journal-administration?type=SOCIETE', null, par('CT'))).status, 403);
+      // Gardée dix ans : type protégé, copie à 91 jours (au-delà de la durée réglée, 90 jours au plus) gardée, témoin purgé.
+      const constantesJournal = await import('../dist/src/commun/journal-administration.js');
+      assert.ok(constantesJournal.TYPES_JOURNAL_REFERENTIELS_FACTURATION.includes(entree.type), 'type protégé dix ans');
+      assert.equal(constantesJournal.CONSERVATION_REFERENTIELS_ANS, 10);
+      const ancienne = new Date(Date.now() - 91 * 24 * 3600 * 1000);
+      const copie = (type) => ({
+        id: randomUUID(), domaine: 'REGLAGES', type, action: entree.action, avant: entree.avant, apres: entree.apres,
+        auteurNom: `TEST Régime conservation ${type} ${suffixe()}`, createdAt: ancienne,
+      });
+      const gardee = copie(entree.type);
+      const purgee = copie('MODULES');
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('ALTER TABLE "JournalAdministration" DISABLE TRIGGER "journal_administration_horodatage"');
+        await tx.journalAdministration.createMany({ data: [gardee, purgee] });
+        await tx.$executeRawUnsafe('ALTER TABLE "JournalAdministration" ENABLE TRIGGER "journal_administration_horodatage"');
+      });
+      const vieillies = await prisma.journalAdministration.findMany({ where: { id: { in: [gardee.id, purgee.id] } }, select: { createdAt: true } });
+      assert.deepEqual(vieillies.map((e) => e.createdAt.getTime()), [ancienne.getTime(), ancienne.getTime()], 'entrées insérées à 91 jours');
+      const conservation = (await prisma.$queryRaw`SELECT COALESCE((SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'), 90) AS jours`)[0].jours;
+      assert.ok(conservation <= 90, `durée réglée : ${conservation} jours`);
+      await ok(appeler('get', '/journal-administration'));
+      const restent = new Set((await prisma.journalAdministration.findMany({ where: { id: { in: [gardee.id, purgee.id] } }, select: { id: true } })).map((e) => e.id));
+      assert.deepEqual([restent.has(gardee.id), restent.has(purgee.id)], [true, false], 'l’entrée du régime reste, le témoin d’un autre type est purgé');
+      await assert.rejects(prisma.$executeRaw`DELETE FROM "JournalAdministration" WHERE "id" = ${gardee.id}`, /dix ans/, 'la base refuse de supprimer l’entrée du régime avant dix ans');
       await remettre();
     });
   });

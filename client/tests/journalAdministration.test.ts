@@ -238,3 +238,21 @@ test('le réglage du contrôle de la facture électronique avant le numéro se l
   assert.equal(lisible(true, 'controleFactureElectronique'), 'oui');
   assert.equal(lisible(false, 'controleFactureElectronique'), 'non');
 });
+
+// Lot « Régime de TVA de la société » (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » ; cadrage, « Écran » : « libellé du champ
+// et des valeurs au journal d'administration (client/src/lib/journalAdministration.ts) » ; critère « journalisé (avant : vide,
+// après : Franchise en base) »). Le changement, journalisé par PUT /api/company sous le type SOCIETE, se lit « Régime de TVA » et
+// par le libellé de chaque code. Lectures écartées : la clé technique « regimeTva » affichée faute de libellé ; un code affiché
+// brut ; une valeur vide affichée « Non renseigné » au lieu du tiret du journal ; un code d'un autre champ traduit comme un régime.
+test('au journal, le régime de TVA se lit « Régime de TVA » et par le libellé de son code, « — » quand il est vide', () => {
+  assert.equal(CHAMPS_JOURNAL.regimeTva, 'Régime de TVA');
+  assert.deepEqual(
+    ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'SIMPLIFIE', 'FRANCHISE_EN_BASE'].map((code) => lisible(code, 'regimeTva')),
+    ['Réel normal mensuel', 'Réel normal trimestriel', 'Simplifié', 'Franchise en base'],
+  );
+  for (const vide of [null, undefined, '']) assert.equal(lisible(vide, 'regimeTva'), '—', JSON.stringify(vide));
+  assert.equal(`${CHAMPS_JOURNAL.regimeTva} : ${lisible(null, 'regimeTva')} → ${lisible('FRANCHISE_EN_BASE', 'regimeTva')}`, 'Régime de TVA : — → Franchise en base');
+  // Un code inconnu reste tel quel ; hors de son champ, un code de régime n'est pas traduit.
+  assert.equal(lisible('MINI_REEL', 'regimeTva'), 'MINI_REEL');
+  assert.equal(lisible('SIMPLIFIE', 'nom'), 'SIMPLIFIE');
+});
