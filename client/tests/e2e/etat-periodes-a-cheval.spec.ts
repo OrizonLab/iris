@@ -116,7 +116,7 @@ test.describe('État des périodes à cheval sur la clôture (page Société)', 
       await expect(etat.getByRole('heading', { name: TITRE_SOUS_BLOC })).toBeVisible();
       // Phrase d'aide (cadrage, point 8, et N9) : ce que l'état liste, qu'il ne calcule ni le produit constaté d'avance ni la facture
       // à établir, que les échéances non encore facturées n'y figurent pas, et qu'il faut l'extraire après avoir émis les factures.
-      for (const fragment of ['factures d’échéance des contrats récurrents', 'ni produit constaté d’avance ni facture à établir', 'pas encore facturées n’y figurent pas', 'après avoir émis les factures des périodes jusqu’à la clôture']) {
+      for (const fragment of ['factures d’échéance des contrats récurrents', 'ni produit constaté d’avance ni facture à établir', 'pas encore facturées n’y figurent pas', 'période à terme échu en cours à la clôture', 'après avoir émis les factures datées au plus tard de la clôture']) {
         await expect(etat.getByText(fragment)).toBeVisible();
       }
       // Seule la clôture de l'exercice en cours est proposée, en JJ-MM-AAAA ; l'exercice à venir ne l'est pas.

@@ -133,6 +133,10 @@ describe('Lot 6 (E5 A) : état des périodes à cheval sur la clôture — fonct
     // Début le jour de la clôture : ce jour-là est « jusqu’à la clôture ».
     assert.deepEqual(m.partsDeLaCloture('2024-06-30', '2024-07-31', '2024-06-30'), { avant: ['2024-06-30', '2024-06-30'], apres: ['2024-07-01', '2024-07-31'] });
     assert.deepEqual(m.partsDeLaCloture('2024-06-30', '2024-06-30', '2024-06-30'), { avant: ['2024-06-30', '2024-06-30'], apres: null });
+    // Entièrement avant, fin avant la clôture (facture en retard de plus d'un mois) : la partie jusqu'à la clôture finit avec les
+    // jours couverts (écarte [début, clôture], exact pour une ligne qui chevauche la clôture, faux ici : 61 jours au lieu de 31).
+    assert.deepEqual(m.partsDeLaCloture('2024-05-01', '2024-05-31', '2024-06-30'), { avant: ['2024-05-01', '2024-05-31'], apres: null });
+    assert.deepEqual(m.partsDeLaCloture('2024-02-10', '2024-02-20', '2024-06-30'), { avant: ['2024-02-10', '2024-02-20'], apres: null });
     // Fin le lendemain de la clôture : un jour après.
     assert.deepEqual(m.partsDeLaCloture('2024-06-01', '2024-07-01', '2024-06-30'), { avant: ['2024-06-01', '2024-06-30'], apres: ['2024-07-01', '2024-07-01'] });
     // Lendemain d'une clôture au 31-12, au 28-02 d'une année bissextile ou non, au 30-11.
@@ -366,9 +370,10 @@ if (!process.env.TEST_DATABASE_URL) {
     const contrat = (client, { type = 'ABONNEMENT', periodicite, terme = 'A_ECHOIR', tauxRemise = null, debut, libelle, lignes }) => b.ok(b.appeler('post', '/contrats-recurrents', {
       clientId: client.id, type, libelle, dateDebut: debut, periodiciteFacturationMois: periodicite, terme, dureeEngagementMois: null, tauxRemise, lignes,
     }), 201);
-    // Facture de la période (début AAAA-MM-JJ), datée du jour donné, émise sauf demande contraire ; relue en base.
-    const facturer = async (contratCree, periode, jour, { emettre = true } = {}) => {
-      const brouillon = await b.facturer(contratCree.id, periode, { dateEmission: fr(jour), dateEcheance: fr(jour) });
+    // Facture de la période (début AAAA-MM-JJ), datée du jour donné, émise sauf demande contraire ; relue en base. Échéance de
+    // paiement : le jour de la facture, ou celle donnée (date de la pièce = dateEmission, et non dateEcheance).
+    const facturer = async (contratCree, periode, jour, { emettre = true, echeance = jour } = {}) => {
+      const brouillon = await b.facturer(contratCree.id, periode, { dateEmission: fr(jour), dateEcheance: fr(echeance) });
       if (emettre) await b.emise(brouillon.id);
       return { ...(await b.facture(brouillon.id)), echeances: await b.echeancesDeFacture(brouillon.id), lignes: await b.lignesFacture(brouillon.id) };
     };
@@ -402,6 +407,9 @@ if (!process.env.TEST_DATABASE_URL) {
       p.mensuel = await contrat(k.alpha, { periodicite: 1, debut: '01-06-2024', libelle: `TEST E5 Contrat mensuel ${s}`, lignes: [ligneContrat(`TEST E5 Abonnement mensuel ${s}`, 50, { dateDebut: '01-06-2024' })] });
       // P5 : abonnement mensuel, juin facturé en retard le 05-07-2024 ; désignation qui commence par « = » (formule).
       p.retard = await contrat(k.alpha, { periodicite: 1, debut: '01-06-2024', libelle: `TEST E5 Contrat facturé en retard ${s}`, lignes: [ligneContrat(`=1+2 TEST E5 formule ${s}`, 40, { dateDebut: '01-06-2024' })] });
+      // P5b : abonnement mensuel dès le 01-05-2024, 70,00 €/mois : mai facturé en retard le 05-07-2024 (jours entièrement avant la
+      // clôture, qui finissent avant elle).
+      p.mai = await contrat(k.alpha, { periodicite: 1, debut: '01-05-2024', libelle: `TEST E5 Mai facturé en retard ${s}`, lignes: [ligneContrat(`TEST E5 Mai facturé en retard ${s}`, 70, { dateDebut: '01-05-2024' })] });
       // P6 : abonnement mensuel qui commence le jour de la clôture (30-06-2024), 60,00 €/mois : juin = 1 jour = 2,00 €, facturé
       // après la clôture.
       p.jourCloture = await contrat(k.beta, { periodicite: 1, debut: '30-06-2024', libelle: `TEST E5 Contrat du 30-06 ${s}`, lignes: [ligneContrat(`TEST E5 Démarrage le 30-06 ${s}`, 60, { dateDebut: '30-06-2024' })] });
@@ -441,12 +449,14 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.ok(b.appeler('post', `/factures/${f.abandon.id}/abandon`, { motif: 'TEST E5 abandon du brouillon' }));
       f.abandon = { ...(await b.facture(f.abandon.id)), echeances: await b.echeancesDeFacture(f.abandon.id) };
       f.juin = await facturer(p.mensuel, '2024-06-01', '2024-06-01');
-      f.maintDateCloture = await facturer(p.maintDateCloture, '2024-03-01', '2024-06-30');
-      f.juinLe30 = await facturer(p.juinLe30, '2024-06-01', '2024-06-30');
+      // Échéance de paiement après la clôture : la date de la pièce reste celle de la facture (30-06-2024).
+      f.maintDateCloture = await facturer(p.maintDateCloture, '2024-03-01', '2024-06-30', { echeance: '2024-07-30' });
+      f.juinLe30 = await facturer(p.juinLe30, '2024-06-01', '2024-06-30', { echeance: '2024-07-30' });
       f.unJour = await facturer(p.unJour, '2024-06-30', '2024-06-30');
       f.juillet = await facturer(p.mensuel, '2024-07-01', '2024-07-01');
       f.jourCloture = await facturer(p.jourCloture, '2024-06-30', '2024-07-01');
       f.retard = await facturer(p.retard, '2024-06-01', '2024-07-05');
+      f.mai = await facturer(p.mai, '2024-05-01', '2024-07-05');
       f.maintEchu = await facturer(p.maintEchu, '2024-02-15', '2024-12-31');
       f.trimestre = await facturer(p.trimestre, '2025-10-01', '2025-12-31');
 
@@ -482,6 +492,10 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(ech(f.juin), [['2024-06-01', '2024-06-30', '50.00', '0.00', false, false]]);
       assert.deepEqual(ech(f.juillet), [['2024-07-01', '2024-07-31', '50.00', '0.00', false, false]]);
       assert.deepEqual(ech(f.retard), [['2024-06-01', '2024-06-30', '40.00', '0.00', false, false]]);
+      assert.deepEqual(ech(f.mai), [['2024-05-01', '2024-05-31', '70.00', '0.00', false, false]]);
+      // Échéance de paiement après la clôture, date de la facture le jour de la clôture.
+      assert.deepEqual([f.maintDateCloture.dateEmission, f.maintDateCloture.dateEcheance], [C, '2024-07-30']);
+      assert.deepEqual([f.juinLe30.dateEmission, f.juinLe30.dateEcheance], [C, '2024-07-30']);
       assert.deepEqual(ech(f.jourCloture), [['2024-06-30', '2024-06-30', '2.00', '0.00', false, false]]);
       assert.deepEqual(ech(f.maintDateCloture), [['2024-03-01', '2024-12-31', '500.00', '0.00', false, false]]);
       assert.deepEqual(ech(f.juinLe30), [['2024-06-01', '2024-06-30', '45.00', '0.00', false, false]]);
@@ -497,13 +511,13 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(f.annule.statut, 'ANNULEE');
       assert.equal(f.horsContrat.origine, 'HORS_AFFAIRE');
       assert.deepEqual([f.horsContrat.periodeDebut, f.horsContrat.periodeFin], ['2024-01-01', '2024-12-31']);
-      for (const [cle, jour] of [['annuel', '2024-01-01'], ['remise', '2024-01-01'], ['annule', '2024-01-01'], ['differe', '2024-01-01'], ['juin', '2024-06-01'], ['maintDateCloture', C], ['juinLe30', C], ['unJour', C], ['juillet', '2024-07-01'], ['jourCloture', '2024-07-01'], ['retard', '2024-07-05'], ['maintEchu', '2024-12-31'], ['trimestre', '2025-12-31']]) {
+      for (const [cle, jour] of [['annuel', '2024-01-01'], ['remise', '2024-01-01'], ['annule', '2024-01-01'], ['differe', '2024-01-01'], ['juin', '2024-06-01'], ['maintDateCloture', C], ['juinLe30', C], ['unJour', C], ['juillet', '2024-07-01'], ['jourCloture', '2024-07-01'], ['retard', '2024-07-05'], ['mai', '2024-07-05'], ['maintEchu', '2024-12-31'], ['trimestre', '2025-12-31']]) {
         assert.equal(f[cle].dateEmission, jour, `date de la facture ${cle}`);
         assert.equal(f[cle].type, 'FACTURE');
       }
       // Numéros croissants dans l'ordre des dates (et, au même jour, dans l'ordre de l'émission) : l'ordre attendu des lignes
       // en dépend.
-      const ordreFactures = ['annuel', 'remise', 'annule', 'differe', 'juin', 'maintDateCloture', 'unJour', 'jourCloture', 'retard', 'maintEchu'].map((cle) => f[cle].numero);
+      const ordreFactures = ['annuel', 'remise', 'annule', 'differe', 'juin', 'maintDateCloture', 'unJour', 'jourCloture', 'retard', 'mai', 'maintEchu'].map((cle) => f[cle].numero);
       assert.deepEqual([...ordreFactures].sort(), ordreFactures);
       for (const [cle, jour] of [['avantSurListee', '2024-03-15'], ['juinAvant', '2024-06-20'], ['juinLe30', C], ['juinLe30Facture', C], ['juinApres', '2024-07-01'], ['unJour', '2024-07-01'], ['juillet', '2024-07-02'], ['horsContrat', '2024-07-05'], ['annulation', '2024-07-10'], ['apresSurListee', '2024-07-15']]) {
         assert.equal(a[cle].dateEmission, jour, `date de l’avoir ${cle}`);
@@ -614,11 +628,19 @@ if (!process.env.TEST_DATABASE_URL) {
         ligneEcheance({ nature: NATURE_B, contrat: p.retard.libelle, type: 'Abonnement', client: k.alpha.raisonSociale, piece: f.retard.numero, date: '2024-07-05',
           designation: `'${f.retard.lignes[0].designation}`, debut: '2024-06-01', fin: '2024-06-30', joursAvant: 30, joursApres: 0, fractionAvant: '1 mois', fractionApres: '0', montant: '40,00', taux: '20' }),
       ]);
+      // Jours entièrement avant la clôture et qui finissent avant elle : 31 / 0 jours, « 1 mois » / « 0 » (écarte 61 jours et
+      // « 2 mois », partie jusqu'à la clôture comptée du début des jours couverts à la clôture) ; 70,00.
+      assert.deepEqual(lignesDe(lu, f.mai.numero), [
+        ligneEcheance({ nature: NATURE_B, contrat: p.mai.libelle, type: 'Abonnement', client: k.alpha.raisonSociale, piece: f.mai.numero, date: '2024-07-05',
+          designation: f.mai.lignes[0].designation, debut: '2024-05-01', fin: '2024-05-31', joursAvant: 31, joursApres: 0, fractionAvant: '1 mois', fractionApres: '0', montant: '70,00', taux: '20' }),
+      ]);
     });
 
     test('bornes : fin des jours couverts le jour de la clôture et facture au plus tard ce jour-là : absente ; début le jour de la clôture et facture après : présente, 1 jour, « 1/30 » ; facture datée du jour de la clôture : (a) si ses jours débordent, absente sinon', async () => {
       const lu = await lireEtatJuin();
       // Juin facturé le 01-06 (fin = clôture, facture avant) et juin facturé le 30-06 (fin et facture le jour de la clôture) : absents.
+      // Juin facturé le 30-06 a une échéance de paiement au 30-07-2024 : la date de la pièce est la date de la facture (écarte
+      // dateEcheance, qui en ferait une ligne « Facturé après la clôture »).
       assert.deepEqual(lignesDe(lu, f.juin.numero), [], 'juin facturé le 01-06-2024');
       assert.deepEqual(lignesDe(lu, f.juinLe30.numero), [], 'juin facturé le 30-06-2024');
       assert.deepEqual(lignesDe(lu, f.unJour.numero), [], 'le 30-06 seul facturé le 30-06-2024');
@@ -627,7 +649,8 @@ if (!process.env.TEST_DATABASE_URL) {
         ligneEcheance({ nature: NATURE_B, contrat: p.jourCloture.libelle, type: 'Abonnement', client: k.beta.raisonSociale, piece: f.jourCloture.numero, date: '2024-07-01',
           designation: f.jourCloture.lignes[0].designation, debut: '2024-06-30', fin: '2024-06-30', joursAvant: 1, joursApres: 0, fractionAvant: '1/30', fractionApres: '0', montant: '2,00', taux: '20' }),
       ]);
-      // Facture datée du jour de la clôture, jours qui la débordent : (a), 122 / 184 jours, « 4 mois » / « 6 mois », 500,00.
+      // Facture datée du jour de la clôture, jours qui la débordent : (a), 122 / 184 jours, « 4 mois » / « 6 mois », 500,00 ; échéance
+      // de paiement au 30-07-2024, sans effet sur la nature ni sur la date de la pièce.
       assert.deepEqual(lignesDe(lu, f.maintDateCloture.numero), [
         ligneEcheance({ nature: NATURE_A, contrat: p.maintDateCloture.libelle, type: 'Maintenance', client: k.beta.raisonSociale, piece: f.maintDateCloture.numero, date: C,
           designation: f.maintDateCloture.lignes[0].designation, debut: '2024-03-01', fin: '2024-12-31', joursAvant: 122, joursApres: 184, fractionAvant: '4 mois', fractionApres: '6 mois', montant: '500,00', taux: '20' }),
@@ -646,7 +669,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(lignesDe(lu, f.trimestre.numero), [], 'trimestre de 2025, hors de la clôture du 30-06-2024');
       // Les factures de ce fichier qui ont une échéance dans l'état : celles-ci seulement.
       const pieces = [...new Set(lu.lignes.filter((l) => l[COL.nature] !== NATURE_AVOIR).map((l) => l[COL.piece]))].sort();
-      assert.deepEqual(pieces, ['annuel', 'remise', 'annule', 'differe', 'maintDateCloture', 'jourCloture', 'retard', 'maintEchu'].map((cle) => f[cle].numero).sort());
+      assert.deepEqual(pieces, ['annuel', 'remise', 'annule', 'differe', 'maintDateCloture', 'jourCloture', 'retard', 'mai', 'maintEchu'].map((cle) => f[cle].numero).sort());
     });
 
     // Cadrage, point 3 (lignes annulées listées) et point 5, B2 : « numéro de l'avoir d'annulation d'une ligne annulée ».
@@ -713,6 +736,7 @@ if (!process.env.TEST_DATABASE_URL) {
         ['01-07-2024', a.unJour.numero, a.unJour.lignes[0].designation],
         ['01-07-2024', f.jourCloture.numero, f.jourCloture.lignes[0].designation],
         ['05-07-2024', f.retard.numero, `'${f.retard.lignes[0].designation}`],
+        ['05-07-2024', f.mai.numero, f.mai.lignes[0].designation],
         ['10-07-2024', a.annulation.numero, a.annulation.lignes[0].designation],
         ['15-07-2024', a.apresSurListee.numero, a.apresSurListee.lignes[0].designation],
         ['31-12-2024', f.maintEchu.numero, f.maintEchu.lignes[0].designation],
@@ -770,6 +794,26 @@ if (!process.env.TEST_DATABASE_URL) {
         const lu = await lireEtat('30-06-2024', { auth: b.par(code), nomAttendu: 'etat-periodes-a-cheval-30-06-2024.csv' });
         assert.equal(lu.texte, reference.texte, code);
       }
+    });
+
+    // T1 de l'audit des droits de #930 (mutant D6 survivant) : une erreur de lecture répond 500 au message générique du cadrage,
+    // sans rien révéler de la base (table, colonne, requête, message de Prisma) ni rien écrire. La table des échéances facturées est
+    // renommée le temps d'un appel, sur la base propre au fichier, puis rétablie.
+    test('erreur de lecture : 500 « Lecture de l’état des périodes à cheval impossible. », sans détail technique ni écriture', async () => {
+      await poserExercices(EXERCICES_JUIN);
+      await b.sql.query('ALTER TABLE "EcheanceFacturee" RENAME TO "EcheanceFacturee_t1_audit"');
+      let res;
+      try {
+        res = await etat('30-06-2024');
+      } finally {
+        await b.sql.query('ALTER TABLE "EcheanceFacturee_t1_audit" RENAME TO "EcheanceFacturee"');
+      }
+      assert.equal(res.status, 500, res.text);
+      assert.deepEqual(res.body, { error: 'Lecture de l’état des périodes à cheval impossible.' });
+      assert.ok(!/EcheanceFacturee|prisma|SELECT|does not exist|relation/i.test(res.text), res.text);
+      assert.notEqual(res.headers['content-type'], 'text/csv; charset=utf-8');
+      // La table rétablie, la route relit le même fichier qu'avant (et n'a rien écrit : lireEtat compare l'empreinte de la base).
+      await lireEtat('30-06-2024', { nomAttendu: 'etat-periodes-a-cheval-30-06-2024.csv' });
     });
   });
 }

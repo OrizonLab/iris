@@ -17,7 +17,8 @@ export const MESSAGE_ETAT_IMPOSSIBLE = 'Téléchargement de l’état impossible
 export const AIDE_ETAT_PERIODES =
   'Pour une clôture, liste les lignes des factures d’échéance des contrats récurrents dont les jours couverts et la date de la facture sont de part et d’autre de la clôture, avec les avoirs de ces factures et ceux émis après la clôture sur des périodes antérieures. '
   + 'Iris ne calcule ni produit constaté d’avance ni facture à établir : la méthode se choisit avec votre cabinet. '
-  + 'Les échéances pas encore facturées n’y figurent pas : téléchargez l’état après avoir émis les factures des périodes jusqu’à la clôture.';
+  + 'Les échéances pas encore facturées n’y figurent pas, notamment la période à terme échu en cours à la clôture, qui ne se facture qu’à sa fin : relevez-les dans l’échéancier des contrats. '
+  + 'Téléchargez l’état après avoir émis les factures datées au plus tard de la clôture.';
 
 const EtatPeriodesACheval = ({ etat }: { etat: EtatExercices }) => {
   const id = useId();
