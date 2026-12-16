@@ -1,7 +1,9 @@
 import type { Prisma } from '@prisma/client';
+import type { AuthRequest } from '../../http/auth';
 import { DEVIS_A_ENVOYER, refusEnvoi, texteEnvoiDevis } from '../documents/envois';
 import { clientDuDevisActif, refusClientDesactive, verrouillerDevis } from './metier';
 import { lireDevisPdf, rendreFichierDevisPdf } from './productionPdf';
+import { journaliserStatutDevis } from './journal';
 
 // Envoi du devis (lot 6a-3 ; Microsoft 365 depuis le lot 6b-1b, cf. documents/envois.ts et
 // documents/envoiMicrosoft365.ts), commun aux deux canaux. Route dans ./routes.ts (envoyerDevis).
@@ -26,18 +28,20 @@ export async function preparerEnvoiDevis(tx: Prisma.TransactionClient, id: strin
 // envoi par Microsoft 365 (V1 du cadrage du lot 6b). Un brouillon n'est jamais signé ni converti (la
 // signature le fait passer « accepté ») : son passage à « envoyé » est celui du bouton « Marquer
 // envoyé » (TRANSITIONS_DEVIS). La réponse porte le statut du devis après l'envoi, que l'écran affiche.
-async function statutDevisApresEnvoi(tx: Prisma.TransactionClient, id: string) {
+// Le passage à « envoyé » s'écrit au journal du cycle de vie du devis (./journal.ts), au nom du compte qui envoie, dans
+// cette même transaction : par Microsoft 365, après l'acceptation du courriel (un échec du journal le dit « non noté »).
+async function statutDevisApresEnvoi(tx: Prisma.TransactionClient, id: string, req: AuthRequest) {
   await verrouillerDevis(tx, id);
   const { statut } = await tx.devis.findUniqueOrThrow({ where: { id }, select: { statut: true } });
-  const statutDevis = statut === 'BROUILLON'
-    ? (await tx.devis.update({ where: { id }, data: { statut: 'ENVOYE' }, select: { statut: true } })).statut
-    : statut;
+  if (statut !== 'BROUILLON') return { statutDevis: statut };
+  await journaliserStatutDevis(tx, req, id, statut, 'ENVOYE');
+  const { statut: statutDevis } = await tx.devis.update({ where: { id }, data: { statut: 'ENVOYE' }, select: { statut: true } });
   return { statutDevis };
 }
 
-export const envoiDevis = (id: string) => ({
+export const envoiDevis = (id: string, req: AuthRequest) => ({
   preparer: (tx: Prisma.TransactionClient) => preparerEnvoiDevis(tx, id),
   lirePdf: (tx: Prisma.TransactionClient) => lireDevisPdf(tx, id),
   rendrePdf: rendreFichierDevisPdf,
-  completer: (tx: Prisma.TransactionClient) => statutDevisApresEnvoi(tx, id),
+  completer: (tx: Prisma.TransactionClient) => statutDevisApresEnvoi(tx, id, req),
 });

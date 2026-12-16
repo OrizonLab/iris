@@ -306,7 +306,7 @@ Correspondance des **clés d'intégration** (portée toujours « toute l'entrepr
 | `catalogue:read`, `catalogue:write` | `catalogue.consulter`, `catalogue.gerer` |
 | `equipements:read`, `equipements:write` | `parc.consulter`, `parc.gerer` |
 | `devis:read` | `devis.consulter` |
-| `devis:write` | `devis.modifier`, `devis.convertir`, sans `devis.signer` ni `devis.ouvrirChantier` |
+| `devis:write` | `devis.modifier`, `devis.convertir`, sans `devis.signer` ni `devis.ouvrirChantier`, ni le changement de statut d'un devis (journal du cycle de vie d'un devis, réponse de Nelson du 13-12-2026 ; choix par défaut, à confirmer : [`MODELE-DROITS-COMPTES.md`](MODELE-DROITS-COMPTES.md), bloc « Journal du cycle de vie d'un devis ») |
 | `company:read` | lecture de l'identité de la société, sans l'IBAN ni le BIC (dérogation du lot FE-1a, section 3.1 ; choix par défaut, à confirmer) |
 | `chantiers:read` | `chantiers.consulter`, `saisies.consulter`, `montants.voir`, et **`mainOeuvre.voir`** (passation, section 4 : à retirer aux clés, à appliquer) |
 | `chantiers:write`, `chantiers:archive` | aucune route ne les utilise |
@@ -455,7 +455,7 @@ Aucune donnée réelle n'existe (règle 4) : la migration des comptes se limite 
 | Le rôle et le statut actif sont relus en base à chaque requête. | Un retrait de droit prend effet tout de suite. |
 | Les permissions s'appliquent côté serveur ; l'écran ne fait qu'afficher. | Une règle d'écran n'est pas une sécurité. |
 | Un module désactivé ferme ses routes à tous, sauf au super administrateur ; les créneaux d'une intervention restent lisibles par les routes SAV (choix par défaut de #272, à confirmer). | Réglage de la société, distinct des droits. |
-| Une clé d'intégration ne signe pas de devis et n'accède ni aux comptes ni aux droits. | La signature engage une personne. |
+| Une clé d'intégration ne signe pas de devis, n'en change pas le statut (depuis le journal du cycle de vie d'un devis, choix par défaut, à confirmer) et n'accède ni aux comptes ni aux droits. | La signature engage une personne ; le journal exige un compte auteur. |
 
 ### 8.2 Exceptions actuelles : permission ou invariant
 

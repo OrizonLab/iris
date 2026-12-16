@@ -5,6 +5,7 @@ import { verrouillerIntervention } from '../interventions/comptesRendus';
 import { journaliserContrat, verrouillerContratMaintenance } from '../contrats/metier';
 import { journaliserChangementChantier } from '../chantiers/metier';
 import { DevisConflitError, DevisIntrouvableError, DevisSaisieError, devisInclude, verrouillerDevis } from './metier';
+import { journaliserStatutDevis } from './journal';
 
 // --- Annulation d'un devis, en cascade sur ce qu'il a créé (lot 4 suite) ---
 // Décisions de Nelson des 22 et 23-10-2026 : « Oui un devis converti en chantier s’annule avec
@@ -174,6 +175,8 @@ export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisI
     await journaliserContrat(tx, req, 'ANNULATION', maj, contrat, motifCible);
     contratAnnule = contrat.id;
   }
+  // Journal du cycle de vie du devis (./journal.ts), avec le motif de l'annulation.
+  await journaliserStatutDevis(tx, req, devis.id, devis.statut, 'ANNULE', motif);
   const maj = await tx.devis.update({
     where: { id: devis.id },
     data: { statut: 'ANNULE', annuleLe: maintenant, annuleParId: auteur.id, motifAnnulation: motif },

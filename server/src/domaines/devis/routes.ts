@@ -41,6 +41,7 @@ import { envoyerDocument, propositionMicrosoft365 } from '../documents/envoiMicr
 import { produirePdf, repondrePdf } from '../documents/productionPdf';
 import { lireDevisPdf, rendreFichierDevisPdf } from './productionPdf';
 import { envoiDevis } from './envois';
+import { REFUS_CLE_STATUT_DEVIS, estCleIntegration, journaliserStatutDevis, lireJournalDevis } from './journal';
 
 function devisErreur(res: express.Response, error: unknown) {
   if (error instanceof DevisIntrouvableError) return res.status(404).json({ error: error.message });
@@ -185,9 +186,10 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
     const { raisonSociale, siteFacturation } = await exigerIdentiteClient(tx, devis.clientId, 'd’enregistrer la signature d’un devis');
     // Le fuseau, qui date le devis imprimé, est lu sous le verrou partagé de la société pris ci-dessus.
     const { fuseauHoraire } = await tx.companySettings.findUniqueOrThrow({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
-    await tx.devis.update({ where: { id: devis.id }, data: { statut: 'ACCEPTE' } });
     const auteur = (req as AuthRequest).user;
     if (!auteur) throw new DevisConflitError('Une session humaine active est obligatoire pour signer un devis.');
+    await journaliserStatutDevis(tx, req as AuthRequest, devis.id, devis.statut, 'ACCEPTE');
+    await tx.devis.update({ where: { id: devis.id }, data: { statut: 'ACCEPTE' } });
     return tx.devisSignature.create({
       data: { devisId: devis.id, enregistreParId: auteur.id, signataire, empreinte, identiteEmetteurId, clientRaisonSociale: raisonSociale, clientAdresse: formaterAdresseFacturation(siteFacturation), fuseauHoraire: fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT },
       select: { id: true, signataire: true, empreinte: true, signeLe: true, enregistreParId: true },
@@ -223,7 +225,7 @@ const lireEnvoisDevis: express.RequestHandler = async (req, res) => { try {
 // télécharge le PDF avant cet appel), ou fait par Microsoft 365 (lot 6b-1b). Un brouillon passe
 // « envoyé » (décision de Nelson du 23-10-2026, lot 6a-3 bis) ; un refus n'écrit rien, statut compris.
 const envoyerDevis: express.RequestHandler = async (req, res) => { try {
-  repondreEnvoi(res, await envoyerDocument(req as AuthRequest, lireDemandeEnvoi(req.body), envoiDevis(paramId(req))));
+  repondreEnvoi(res, await envoyerDocument(req as AuthRequest, lireDemandeEnvoi(req.body), envoiDevis(paramId(req), req as AuthRequest)));
 } catch (error) { devisErreur(res, error); } };
 
 // Cycle de vie d'un devis. `ANNULE` ne figure dans aucune liste de destinations : on n'y
@@ -254,6 +256,8 @@ function refusStatutFige(devis: { statut: string; conversions: { cibleType: stri
   return null;
 }
 const changerStatutDevis: express.RequestHandler = async (req, res) => { try {
+  // Journal du cycle de vie (./journal.ts) : une clé d'intégration est refusée avant toute validation.
+  if (estCleIntegration(req)) return void res.status(403).json({ error: REFUS_CLE_STATUT_DEVIS });
   const statut = String((req.body ?? {}).statut || '');
   // Sous le verrou du devis : un changement de statut concurrent d'une conversion attend sa fin
   // et lit alors le chantier ouvert (statut figé), au lieu d'écraser le statut d'un devis converti.
@@ -271,6 +275,7 @@ const changerStatutDevis: express.RequestHandler = async (req, res) => { try {
     if (statut === 'EN_ATTENTE_ACOMPTE' && devis.acompteRecuLe) throw new DevisSaisieError('L’acompte de ce devis a déjà été constaté.');
     if (statut === 'ACCEPTE' && devis.statut === 'EN_ATTENTE_ACOMPTE' && !devis.acompteRecuLe) throw new DevisSaisieError('L’acompte de ce devis n’a pas encore été constaté.');
     if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('son statut ne peut pas changer'));
+    await journaliserStatutDevis(tx, req as AuthRequest, devis.id, devis.statut, statut);
     return tx.devis.update({ where: { id: devis.id }, data: { statut }, include: devisInclude });
   });
   if (!maj) return void res.status(404).json({ error: 'Devis introuvable.' });
@@ -534,6 +539,9 @@ export function enregistrerRoutesDevis(app: Express): void {
   // la lecture avec le droit de lecture des devis, l'enregistrement avec le droit de les écrire.
   app.get('/api/devis/:id/envois', requireAuth, requirePermission('devis:read'), lireEnvoisDevis);
   app.post('/api/devis/:id/envois', requireAuth, requirePermission('devis:write'), envoyerDevis);
+  // Journal du cycle de vie d'un devis (./journal.ts) : en session seulement, avec le droit de lecture des devis, comme le
+  // journal de ses envois ; même nom que les lectures des autres parents du journal commun.
+  app.get('/api/devis/:id/journal-saisies', requireAuth, requirePermission('devis:read'), lireJournalDevis);
 
   routeMixte('put', '/devis/:id/statut', 'devis:write', changerStatutDevis, [requirePermission('devis:write')]);
 
@@ -596,6 +604,8 @@ export function enregistrerRoutesDevis(app: Express): void {
       const reference = String((req.body ?? {}).reference ?? '').trim();
       if (!reference) throw new DevisSaisieError('La référence du règlement est requise.');
 
+      // Journal du cycle de vie (./journal.ts) : seulement si le constat change le statut (attente d'acompte → accepté).
+      await journaliserStatutDevis(tx, req as AuthRequest, devis.id, devis.statut, devis.statut === 'EN_ATTENTE_ACOMPTE' ? 'ACCEPTE' : devis.statut);
       return tx.devis.update({
         where: { id: devis.id },
         data: {
