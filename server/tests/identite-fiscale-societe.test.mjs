@@ -13,7 +13,8 @@
 //  - Q2 (liste des régimes de TVA) : « FE-1 se livre sans ce seul champ ». Réponse de Nelson du 13-12-2026, « A » (historique,
 //    « Champ « régime de TVA » de la société, liste fermée de quatre valeurs, sans valeur par défaut. Les valeurs sont à confirmer
 //    par le cabinet (Q-10). »), livrée par le lot « Régime de TVA de la société » (migration 20261216030000_regime_tva_societe) :
-//    `regimeTva`, codes REEL_NORMAL_MENSUEL, REEL_NORMAL_TRIMESTRIEL, SIMPLIFIE et FRANCHISE_EN_BASE, éprouvé dans la section
+//    `regimeTva`, codes REEL_NORMAL_MENSUEL, REEL_NORMAL_TRIMESTRIEL et FRANCHISE_EN_BASE (SIMPLIFIE retiré avant la fusion :
+//    régime supprimé au 01-01-2027, réserve R-932-1 de l'avis de l'expert-comptable sur #932), éprouvé dans la section
 //    « Régime de TVA (FE-1 Q2 A) » de ce fichier ;
 //  - Q4 (contrôles que la fiche ne demande pas) : réponse A de Nelson du 13-12-2026, « ajouter 1 à 4 », livrée par le lot
 //    FE-2d-2 (cadrage v2, § 2.3 et critère 4) : IBAN au format ISO 13616 avec sa clé MOD 97-10, BIC au format ISO 9362, TVA
@@ -71,8 +72,10 @@ const COLONNES_APRES_FE1A = ['controleFactureElectronique', 'regimeTva'];
 const MIGRATION_REGIME = '20261216030000_regime_tva_societe';
 // Cadrage du lot, « Migration » : « contrainte CompanySettings_regimeTva_check : NULL ou l'un des codes REEL_NORMAL_MENSUEL,
 // REEL_NORMAL_TRIMESTRIEL, SIMPLIFIE, FRANCHISE_EN_BASE » ; « Serveur » : refus REFUS_REGIME_TVA, au texte cité par le cadrage.
-const REGIMES = ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'SIMPLIFIE', 'FRANCHISE_EN_BASE'];
-const REFUS_REGIME_TVA = 'Régime de TVA inconnu : choisissez réel normal mensuel, réel normal trimestriel, simplifié ou franchise en base, ou laissez-le non renseigné.';
+// SIMPLIFIE est retiré avant la fusion (réserve R-932-1 de l'avis de l'expert-comptable sur #932 : régime simplifié supprimé au
+// 01-01-2027 ; option A de Nelson, « Une valeur ajoutée ou retirée passe par une petite PR ») : il est désormais refusé.
+const REGIMES = ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'FRANCHISE_EN_BASE'];
+const REFUS_REGIME_TVA = 'Régime de TVA inconnu : choisissez réel normal mensuel, réel normal trimestriel ou franchise en base, ou laissez-le non renseigné.';
 // Colonnes de IdentiteEmetteur à 94b049f : la copie des champs nouveaux sur la pièce relevait de FE-2 (cadrage, « Hors périmètre » :
 // « Copie sur IdentiteEmetteur et sur la facture : FE-2 »). Lot FE-2a-2 (cadrage v3 du 12-12-2026, § 3.1 ; migration
 // 20261212130000_copies_identite_emission) : l'identité figée reçoit le SIREN, le code pays et l'adresse de réception des statuts ;
@@ -1163,24 +1166,24 @@ if (!TEST_DATABASE_URL) {
     // Cadrage, « Migration » : « colonne CompanySettings."regimeTva" TEXT nullable, sans valeur par défaut ; contrainte
     // CompanySettings_regimeTva_check : NULL ou l'un des codes [...] ». Aucune donnée historique (règle 4) : la société existante
     // garde NULL. Lectures écartées : une valeur par défaut inventée (« sans valeur par défaut ») ; une colonne NOT NULL ; une
-    // contrainte absente (seule l'API garderait la liste) ; une contrainte qui admettrait un cinquième code, le libellé, la
+    // contrainte absente (seule l'API garderait la liste) ; une contrainte qui admettrait un quatrième code (SIMPLIFIE), le libellé, la
     // minuscule, la chaîne vide ou un code entouré d'espaces (la normalisation est celle de l'API, pas de la base).
-    test('régime de TVA : la migration ajoute une colonne texte facultative sans valeur par défaut, et la base n’admet que NULL et les quatre codes, sous le nom de sa contrainte', async () => {
+    test('régime de TVA : la migration ajoute une colonne texte facultative sans valeur par défaut, et la base n’admet que NULL et les trois codes, sous le nom de sa contrainte', async () => {
       const [migration] = await prisma.$queryRaw`SELECT "finished_at", "rolled_back_at" FROM "_prisma_migrations" WHERE "migration_name" = ${MIGRATION_REGIME}`;
       assert.ok(migration?.finished_at && !migration.rolled_back_at, `migration ${MIGRATION_REGIME} appliquée`);
       const [colonne] = await prisma.$queryRaw`SELECT data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'CompanySettings' AND column_name = 'regimeTva'`;
       assert.deepEqual([colonne?.data_type, colonne?.is_nullable, colonne?.column_default], ['text', 'YES', null], 'colonne regimeTva');
-      // Codes admis par la contrainte, relus dans sa définition : exactement les quatre de la liste, ni plus ni moins.
+      // Codes admis par la contrainte, relus dans sa définition : exactement les trois de la liste, ni plus ni moins (SIMPLIFIE retiré).
       const [{ definition }] = await prisma.$queryRaw`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND conname = 'CompanySettings_regimeTva_check'`;
       assert.match(definition, /"regimeTva" IS NULL/, definition);
       assert.deepEqual([...definition.matchAll(/'([^']*)'/g)].map((m) => m[1]).sort(), [...REGIMES].sort(), definition);
       await remettre();
       assert.equal((await ligneSociete()).regimeTva, null, 'la société existante n’a pas de régime (aucune valeur par défaut)');
       const maj = `UPDATE "CompanySettings" SET "regimeTva" = $1 WHERE "id" = 'singleton'`;
-      for (const valeur of ['FRANCHISE', 'franchise_en_base', 'Franchise en base', 'REEL_SIMPLIFIE', 'MINI_REEL', 'MICRO', '', ' SIMPLIFIE', 'SIMPLIFIE ']) {
+      for (const valeur of ['SIMPLIFIE', 'FRANCHISE', 'franchise_en_base', 'Franchise en base', 'REEL_SIMPLIFIE', 'MINI_REEL', 'MICRO', '', ' SIMPLIFIE', 'SIMPLIFIE ']) {
         await refuseeParLaBase(maj, valeur, 'CompanySettings_regimeTva_check', `régime ${JSON.stringify(valeur)} écrit en base`);
       }
-      // Témoins : les quatre codes et NULL sont admis par la base.
+      // Témoins : les trois codes et NULL sont admis par la base.
       for (const valeur of [...REGIMES, null]) {
         assert.equal(await prisma.$executeRawUnsafe(maj, valeur), 1, `régime ${valeur}`);
         assert.equal((await ligneSociete()).regimeTva, valeur);
@@ -1193,7 +1196,7 @@ if (!TEST_DATABASE_URL) {
     // réservés) ». Lectures écartées : un code de la liste refusé ou enregistré sous un autre code (liste mal recopiée, ou celle des
     // catégories) ; un régime réservé à l'administration comme l'IBAN (absent pour les autres comptes ou la clé) ; un régime oublié
     // par la lecture de la clé (`/api/v1/company`).
-    test('régime de TVA : le super administrateur enregistre chacun des quatre codes, relu par la réponse, la base, chaque compte connecté et la clé company:read', async () => {
+    test('régime de TVA : le super administrateur enregistre chacun des trois codes, relu par la réponse, la base, chaque compte connecté et la clé company:read', async () => {
       await remettre();
       for (const regimeTva of REGIMES) {
         const corps = await ok(enregistrer({ regimeTva }));
@@ -1229,9 +1232,9 @@ if (!TEST_DATABASE_URL) {
       const encoreVide = await entreesDe(() => enregistrer({ regimeTva: '' }));
       assert.deepEqual([encoreVide.res.status, encoreVide.entrees.length], [200, 0]);
       // Un corps sans le champ ne le touche pas.
-      await remettre({ regimeTva: 'SIMPLIFIE' });
+      await remettre({ regimeTva: 'REEL_NORMAL_TRIMESTRIEL' });
       await ok(enregistrer({ telephone: '02 31 48 48 48' }));
-      assert.deepEqual([(await ligneSociete()).telephone, (await ligneSociete()).regimeTva], ['02 31 48 48 48', 'SIMPLIFIE']);
+      assert.deepEqual([(await ligneSociete()).telephone, (await ligneSociete()).regimeTva], ['02 31 48 48 48', 'REEL_NORMAL_TRIMESTRIEL']);
       await remettre();
     });
 
@@ -1242,15 +1245,15 @@ if (!TEST_DATABASE_URL) {
     // voisin (« REEL_SIMPLIFIE », « REEL_NORMAL », « FRANCHISE ») ; liste des catégories prise pour celle des régimes (« MICRO »,
     // « PME ») ; valeur non textuelle convertie (nombre, booléen, tableau qui porte un code, objet) ; message d'un autre champ.
     test('régime de TVA : un code hors liste, en minuscules, un libellé ou une valeur qui n’est pas un texte sont refusés en 400 au message exact, sans rien écrire', async () => {
-      await remettre({ regimeTva: 'SIMPLIFIE' });
+      await remettre({ regimeTva: 'REEL_NORMAL_TRIMESTRIEL' });
       const refuses = [
-        'FRANCHISE', 'franchise_en_base', 'Simplifié', 'Franchise en base', 'Réel normal mensuel', 'REEL_SIMPLIFIE', 'REEL_NORMAL', 'MINI_REEL',
+        'SIMPLIFIE', 'FRANCHISE', 'franchise_en_base', 'Simplifié', 'Franchise en base', 'Réel normal mensuel', 'REEL_SIMPLIFIE', 'REEL_NORMAL', 'MINI_REEL',
         'AUTRE', 'MICRO', 'PME', 1, 0, true, false, {}, [], ['SIMPLIFIE'], { valeur: 'SIMPLIFIE' },
       ];
       for (const regimeTva of refuses) await saisieRefusee({ regimeTva }, REFUS_REGIME_TVA, `régime ${JSON.stringify(regimeTva)}`);
       // Avec toute la fiche valide dans la même requête : rien n'est écrit, pas même les autres champs.
       await saisieRefusee({ ...SAISIE, regimeTva: 'franchise en base' }, REFUS_REGIME_TVA, 'fiche complète, régime refusé');
-      assert.equal((await ligneSociete()).regimeTva, 'SIMPLIFIE', 'le régime enregistré reste');
+      assert.equal((await ligneSociete()).regimeTva, 'REEL_NORMAL_TRIMESTRIEL', 'le régime enregistré reste');
       await remettre();
     });
 
@@ -1259,7 +1262,7 @@ if (!TEST_DATABASE_URL) {
     // écartées : une écriture du seul régime ouverte à l'administration (requireAdmin au lieu de requireSuperAdmin) ; un 403 qui
     // écrirait quand même ; une écriture par clé d'intégration, par la route de session ou par une route /api/v1.
     test('régime de TVA : l’administrateur, le directeur et chacun des autres comptes reçoivent 403, une clé d’intégration n’écrit rien, et le régime reste tel quel', async () => {
-      await remettre({ regimeTva: 'SIMPLIFIE' });
+      await remettre({ regimeTva: 'REEL_NORMAL_TRIMESTRIEL' });
       const corps = { regimeTva: 'FRANCHISE_EN_BASE' };
       for (const cle of [...ADMINISTRATION, ...AUTRES_TYPES.map(([c]) => c)]) {
         await refuse(() => enregistrer(corps, par(cle)), 403, REFUS_ECRITURE, `PUT /api/company du régime par ${cle}`);
@@ -1270,8 +1273,8 @@ if (!TEST_DATABASE_URL) {
         await refuse(() => request(app).put('/api/v1/company').set(cles[nom]).send(corps), 404, [], `PUT /api/v1/company du régime par la clé ${nom}`);
       }
       // L'administrateur et le directeur lisent la valeur qu'ils ne peuvent pas changer.
-      for (const cle of ['AD', 'DIR']) assert.equal((await ok(lire(par(cle)))).regimeTva, 'SIMPLIFIE', cle);
-      assert.equal((await ligneSociete()).regimeTva, 'SIMPLIFIE');
+      for (const cle of ['AD', 'DIR']) assert.equal((await ok(lire(par(cle)))).regimeTva, 'REEL_NORMAL_TRIMESTRIEL', cle);
+      assert.equal((await ligneSociete()).regimeTva, 'REEL_NORMAL_TRIMESTRIEL');
       await remettre();
     });
 

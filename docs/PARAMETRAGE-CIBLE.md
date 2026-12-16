@@ -121,7 +121,7 @@ Réponses citées mot pour mot dans l'[historique](HISTORIQUE-DECISIONS.md#répo
 | Pourcentage d'augmentation automatique des abonnements | 0 % : aucune augmentation ; ne vaut pas pour les financements ; aucun indice de révision | NK-16 | lot (k) |
 | Couleurs principales de l'interface | charte par défaut d'Iris | charte graphique | hors pilote |
 | Plateforme agréée | aucune imposée ; plusieurs au choix, celle choisie et paramétrée par la société étant celle que valide son cabinet comptable | facturation électronique | FE-3, FE-4 |
-| Régime de TVA de la société | aucune valeur par défaut ; liste fermée de quatre valeurs, à confirmer par le cabinet (Q-10) ; **implémenté** le 16-12-2026 (réponse FE-1 Q2 A), non validé pour mise en service | FE-1 Q2 | « régime de TVA » |
+| Régime de TVA de la société | aucune valeur par défaut ; liste fermée de trois valeurs (régime simplifié retiré, supprimé au 01-01-2027 : réserve R-932-1 de l'avis de l'`expert-comptable` sur #932), à confirmer par le cabinet (Q-10) ; **implémenté** le 16-12-2026 (réponse FE-1 Q2 A), non validé pour mise en service | FE-1 Q2 | « régime de TVA » |
 | Durées de conservation de la signature dessinée et des données personnelles du journal | durée légale par défaut, paramétrable ; valeurs à sourcer par l'`expert-comptable`, puis à confirmer par le cabinet | réponse « conservation legal par defaut » | prévu |
 
 La date de clôture de l'exercice reste saisie par le super administrateur à l'installation (aucune valeur par défaut dans le code) : la société pilote la fixe au 31-12, selon Nelson.

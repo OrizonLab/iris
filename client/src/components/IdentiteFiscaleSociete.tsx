@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Landmark } from 'lucide-react';
 import {
-  CATEGORIES_ENTREPRISE, MOYENS_PAIEMENT_ATTENDUS, NON_RENSEIGNE, OPTIONS_DEBITS, REGIMES_TVA, type SaisieIdentiteFiscale,
+  CATEGORIES_ENTREPRISE, MOYENS_PAIEMENT_ATTENDUS, NON_RENSEIGNE, OPTIONS_DEBITS, REGIMES_TVA, AIDE_REGIME_TVA, type SaisieIdentiteFiscale,
 } from '../lib/identiteFiscale';
 
 /**
@@ -87,10 +87,11 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
 
         <div className="form-group min-w-0">
           <label className="form-label" htmlFor={`${id}-regime`}>Régime de TVA</label>
-          <select id={`${id}-regime`} value={valeurs.regimeTva} disabled={!modifiable} onChange={(e) => maj('regimeTva', e.target.value)} className="form-input">
+          <select id={`${id}-regime`} value={valeurs.regimeTva} disabled={!modifiable} aria-describedby={`${id}-regime-aide`} onChange={(e) => maj('regimeTva', e.target.value)} className="form-input">
             <option value="">{NON_RENSEIGNE}</option>
             {REGIMES_TVA.map((regime) => <option key={regime.valeur} value={regime.valeur}>{regime.libelle}</option>)}
           </select>
+          <p id={`${id}-regime-aide`} className="mt-1 text-xs text-gray-500">{AIDE_REGIME_TVA}</p>
         </div>
 
         <div className="form-group min-w-0">

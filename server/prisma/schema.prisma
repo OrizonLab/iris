@@ -560,7 +560,8 @@ model CompanySettings {
   // Contrôles et lecture : src/domaines/administration/identiteFiscale.ts. L'IBAN et le BIC de cette fiche ne sont lus que
   // par l'administration, jamais par une clé d'intégration ; leur copie figée sur une facture (Facture.paiementIban et
   // paiementBic, FE-2a-2) se lit avec les droits de la facture. Régime de TVA (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A ») :
-  // liste fermée de quatre codes, sans valeur par défaut (CompanySettings_regimeTva_check ; migration 20261216030000).
+  // liste fermée de trois codes, sans valeur par défaut, le régime simplifié retiré (supprimé au 01-01-2027, réserve R-932-1)
+  // (CompanySettings_regimeTva_check ; migration 20261216030000).
   siren                    String?
   categorieEntreprise      String?
   dateObligation           DateTime? @db.Date

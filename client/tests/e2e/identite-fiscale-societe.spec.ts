@@ -11,8 +11,8 @@ import { test, expect } from './fixtures';
 // depuis le registre : « il copie aussi le SIREN ». Textes conservés : l'aide « Raison sociale, SIRET, adresse, code postal et
 // ville sont exigés pour émettre une facture » et la région « Logo des documents » (documents-emetteur.spec.ts:52-56).
 //
-// Lot « Régime de TVA de la société » (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » : liste fermée de quatre valeurs, sans
-// valeur par défaut ; cadrage du lot, « Écran » : « liste « Régime de TVA » dans le bloc d'identité fiscale de la page Société,
+// Lot « Régime de TVA de la société » (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » : liste fermée, sans valeur par défaut,
+// « Simplifié » retiré par la réserve R-932-1 de l'avis de l'expert-comptable sur #932 ; cadrage du lot, « Écran » : « liste « Régime de TVA » dans le bloc d'identité fiscale de la page Société,
 // choix « Non renseigné » et les quatre libellés ; libellé du champ et des valeurs au journal d'administration » ; critères « Un
 // super administrateur choisit « Franchise en base » : enregistré, relu, journalisé (avant : vide, après : Franchise en base) ;
 // « Non renseigné » remet NULL » et « Un administrateur et un directeur voient la valeur sans pouvoir la changer (403 côté API,
@@ -36,8 +36,11 @@ const VIDES = {
   siren: '', categorieEntreprise: null, dateObligation: null, optionDebits: null, adresseReceptionStatuts: '', adresseReceptionFactures: '',
   iban: '', bic: '', moyenPaiementAttendu: null, regimeTva: null,
 };
-// Libellés de la liste du régime de TVA (question FE-1 Q2 du 05-12-2026), dans l'ordre de la question, après « Non renseigné ».
-const OPTIONS_REGIME = ['Non renseigné', 'Réel normal mensuel', 'Réel normal trimestriel', 'Simplifié', 'Franchise en base'];
+// Libellés de la liste du régime de TVA (question FE-1 Q2 du 05-12-2026), dans l'ordre de la question, après « Non renseigné » ;
+// « Simplifié » retiré (réserve R-932-1 de l'avis de l'expert-comptable sur #932 : régime supprimé au 01-01-2027).
+const OPTIONS_REGIME = ['Non renseigné', 'Réel normal mensuel', 'Réel normal trimestriel', 'Franchise en base'];
+// Aide de la liste (texte proposé par l'avis de l'expert-comptable sur #932, « depuis » lu « à compter du » avant le 01-01-2027).
+const AIDE_REGIME = 'Régime d’imposition à la TVA déclaré à l’administration. Une entreprise au « mini-réel » choisit le réel normal. Le régime simplifié d’imposition à la TVA est supprimé à compter du 01-01-2027 (loi n° 2025-127 du 14 février 2025, art. 38). À communiquer aussi à la plateforme agréée, comme tout changement de régime.';
 
 type Societe = Record<string, unknown> & { siret: string | null };
 
@@ -93,9 +96,10 @@ test.describe('Identité fiscale de la société (FE-1a)', () => {
       for (const liste of [categorie, debits, moyen]) await expect(liste).toHaveValue('');
       const date = fiscal.getByLabel('Date d’obligation d’émission électronique');
       await expect(date).toHaveAttribute('placeholder', 'JJ-MM-AAAA');
-      // Le régime de TVA (FE-1 Q2 A) : liste « Non renseigné » et les quatre libellés, sans valeur par défaut.
+      // Le régime de TVA (FE-1 Q2 A) : liste « Non renseigné » et les trois libellés, sans valeur par défaut, avec son aide.
       const regime = fiscal.getByLabel('Régime de TVA');
       await expect(regime.locator('option')).toHaveText(OPTIONS_REGIME);
+      await expect(regime).toHaveAccessibleDescription(AIDE_REGIME);
       await expect(regime).toHaveValue('');
 
       // Saisie mise en forme (espaces, minuscules) : le serveur la normalise. Option à « Non », distincte de « Non renseigné ».

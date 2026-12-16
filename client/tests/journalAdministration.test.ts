@@ -247,12 +247,12 @@ test('le réglage du contrôle de la facture électronique avant le numéro se l
 test('au journal, le régime de TVA se lit « Régime de TVA » et par le libellé de son code, « — » quand il est vide', () => {
   assert.equal(CHAMPS_JOURNAL.regimeTva, 'Régime de TVA');
   assert.deepEqual(
-    ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'SIMPLIFIE', 'FRANCHISE_EN_BASE'].map((code) => lisible(code, 'regimeTva')),
-    ['Réel normal mensuel', 'Réel normal trimestriel', 'Simplifié', 'Franchise en base'],
+    ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'FRANCHISE_EN_BASE'].map((code) => lisible(code, 'regimeTva')),
+    ['Réel normal mensuel', 'Réel normal trimestriel', 'Franchise en base'],
   );
   for (const vide of [null, undefined, '']) assert.equal(lisible(vide, 'regimeTva'), '—', JSON.stringify(vide));
   assert.equal(`${CHAMPS_JOURNAL.regimeTva} : ${lisible(null, 'regimeTva')} → ${lisible('FRANCHISE_EN_BASE', 'regimeTva')}`, 'Régime de TVA : — → Franchise en base');
   // Un code inconnu reste tel quel ; hors de son champ, un code de régime n'est pas traduit.
   assert.equal(lisible('MINI_REEL', 'regimeTva'), 'MINI_REEL');
-  assert.equal(lisible('SIMPLIFIE', 'nom'), 'SIMPLIFIE');
+  assert.equal(lisible('REEL_NORMAL_MENSUEL', 'nom'), 'REEL_NORMAL_MENSUEL');
 });

@@ -9,8 +9,8 @@ import {
 // « Listes avec « Non renseigné » pour la catégorie (« Grande entreprise », « Entreprise de taille intermédiaire (ETI) », « PME »,
 // « Micro-entreprise »), le régime, l'option pour les débits et le moyen de paiement. Date en JJ-MM-AAAA, libellée « Date
 // d'obligation d'émission électronique » » ; choix par défaut 2, 3 et 9, à confirmer). Le régime de TVA, qui attendait Q2, vient
-// de son lot (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » : liste fermée de quatre valeurs, sans valeur par défaut ; cadrage
-// du lot, « Écran » : « liste « Régime de TVA » [...], choix « Non renseigné » et les quatre libellés »).
+// de son lot (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » : liste fermée, sans valeur par défaut ; cadrage du lot, « Écran » :
+// « liste « Régime de TVA » [...], choix « Non renseigné » et les quatre libellés », « Simplifié » retiré, réserve R-932-1).
 // test:unit tourne sous TZ=Pacific/Gambier (UTC−9) : une date seule relue par un fuseau y reculerait d'un jour.
 
 test('catégories, option pour les débits et moyens de paiement : codes du serveur, libellés français du cadrage', () => {
@@ -38,13 +38,13 @@ test('la réponse de GET /api/company devient la saisie : date seule en JJ-MM-AA
   const saisie = saisieIdentiteFiscale({
     siren: '845845845', categorieEntreprise: 'PME', dateObligation: '2027-09-05T00:00:00.000Z', optionDebits: false,
     adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: null, iban: 'FR7630006000011234567890189', bic: null, moyenPaiementAttendu: 'VIREMENT',
-    controleFactureElectronique: true, regimeTva: 'SIMPLIFIE',
+    controleFactureElectronique: true, regimeTva: 'REEL_NORMAL_TRIMESTRIEL',
   });
   // Lectures écartées : 04-09-2027 (date relue au fuseau UTC−9) ; 09-05-2027 (mois et jour inversés) ; option à non lue vide.
   assert.deepEqual(saisie, {
     siren: '845845845', categorieEntreprise: 'PME', dateObligation: '05-09-2027', optionDebits: 'non',
     adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '', iban: 'FR7630006000011234567890189', bic: '', moyenPaiementAttendu: 'VIREMENT',
-    controleFactureElectronique: true, regimeTva: 'SIMPLIFIE',
+    controleFactureElectronique: true, regimeTva: 'REEL_NORMAL_TRIMESTRIEL',
   });
   assert.equal(saisieIdentiteFiscale({ optionDebits: true }).optionDebits, 'oui');
   assert.deepEqual(saisieIdentiteFiscale({}), {
@@ -98,18 +98,20 @@ test('la saisie devient le corps de PUT /api/company : listes et date vides à n
 
 // Lot « Régime de TVA de la société » (question FE-1 Q2 du 05-12-2026 : « « Réel normal mensuel », « Réel normal trimestriel »,
 // « Simplifié », « Franchise en base » [...] A (recommandée) : ces quatre valeurs en liste fermée, sans valeur par défaut » ;
-// réponse de Nelson du 13-12-2026, « A » ; cadrage, « Migration » : codes REEL_NORMAL_MENSUEL, REEL_NORMAL_TRIMESTRIEL, SIMPLIFIE,
-// FRANCHISE_EN_BASE ; « Écran » : choix « Non renseigné » et les quatre libellés). Lectures écartées : un code ou un libellé
+// réponse de Nelson du 13-12-2026, « A » ; cadrage, « Migration » : codes REEL_NORMAL_MENSUEL, REEL_NORMAL_TRIMESTRIEL,
+// FRANCHISE_EN_BASE ; « Écran » : choix « Non renseigné » et les libellés ; « Simplifié » retiré avant la fusion, réserve R-932-1 de
+// l'avis de l'expert-comptable sur #932 : régime supprimé au 01-01-2027). Lectures écartées : un code ou un libellé
 // différent de la question ; un ordre autre que celui de la question ; une valeur par défaut (un régime choisi sans saisie) ; un
 // code affiché brut ; une valeur vide affichée autrement que « Non renseigné ».
-test('régimes de TVA : les quatre codes du serveur sous les libellés de la question FE-1 Q2, « Non renseigné » pour une valeur vide', () => {
+test('régimes de TVA : les trois codes du serveur sous les libellés de la question FE-1 Q2, « Non renseigné » pour une valeur vide', () => {
   assert.deepEqual(REGIMES_TVA.map((r) => [r.valeur, r.libelle]), [
-    ['REEL_NORMAL_MENSUEL', 'Réel normal mensuel'], ['REEL_NORMAL_TRIMESTRIEL', 'Réel normal trimestriel'], ['SIMPLIFIE', 'Simplifié'], ['FRANCHISE_EN_BASE', 'Franchise en base'],
+    ['REEL_NORMAL_MENSUEL', 'Réel normal mensuel'], ['REEL_NORMAL_TRIMESTRIEL', 'Réel normal trimestriel'], ['FRANCHISE_EN_BASE', 'Franchise en base'],
   ]);
-  assert.deepEqual(REGIMES_TVA.map((r) => libelleRegimeTva(r.valeur)), ['Réel normal mensuel', 'Réel normal trimestriel', 'Simplifié', 'Franchise en base']);
+  assert.deepEqual(REGIMES_TVA.map((r) => libelleRegimeTva(r.valeur)), ['Réel normal mensuel', 'Réel normal trimestriel', 'Franchise en base']);
   for (const vide of [null, undefined, '']) assert.equal(libelleRegimeTva(vide), 'Non renseigné', JSON.stringify(vide));
   // Un code inconnu (valeur retirée de la liste par une petite PR, option A) reste lisible tel quel.
   assert.equal(libelleRegimeTva('MINI_REEL'), 'MINI_REEL');
+  assert.equal(libelleRegimeTva('SIMPLIFIE'), 'SIMPLIFIE');
 });
 
 // Saisie et corps du régime (cadrage, « Écran » : liste « Régime de TVA », choix « Non renseigné » et les quatre libellés ;

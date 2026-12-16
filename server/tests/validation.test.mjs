@@ -1807,7 +1807,7 @@ describe('Identité fiscale de la société (FE-1a)', async () => {
   // ailleurs, ou renseigné par un texte blanc ; la phrase « n'est pas encore demandé » restée dans le détail.
   test('le contrôle IDENTITE_FISCALE liste les dix champs manquants dans l’ordre de la fiche, régime de TVA compris ; une option à non est renseignée', () => {
     const complet = {
-      siren: '845845845', optionDebits: false, categorieEntreprise: 'GE', dateObligation: new Date('2027-09-05T00:00:00.000Z'), regimeTva: 'SIMPLIFIE',
+      siren: '845845845', optionDebits: false, categorieEntreprise: 'GE', dateObligation: new Date('2027-09-05T00:00:00.000Z'), regimeTva: 'REEL_NORMAL_MENSUEL',
       adresseReceptionStatuts: '845845845_STATUTS', adresseReceptionFactures: '845845845_FACTURES', iban: 'FR76', bic: 'AGRI', moyenPaiementAttendu: 'CHEQUE',
     };
     assert.deepEqual(controles.champsIdentiteFiscaleManquants(complet), []);
@@ -1839,20 +1839,21 @@ describe('Identité fiscale de la société (FE-1a)', async () => {
 
   // Lot « Régime de TVA de la société » (question FE-1 Q2 du 05-12-2026 : « A (recommandée) : ces quatre valeurs en liste fermée,
   // sans valeur par défaut » ; réponse de Nelson du 13-12-2026, « A » ; cadrage, « Serveur » : liste REGIMES_TVA, refus
-  // REFUS_REGIME_TVA au texte cité, lecture par valeurDeListe comme categorieEntreprise). Lectures écartées : une liste à trois ou
-  // cinq codes, ou dans un autre ordre ; un code entouré d'espaces refusé (valeurDeListe le rogne) ; un texte blanc gardé ou
+  // REFUS_REGIME_TVA au texte cité, lecture par valeurDeListe comme categorieEntreprise ; SIMPLIFIE retiré avant la fusion, réserve
+  // R-932-1 de l'avis de l'expert-comptable sur #932 : régime supprimé au 01-01-2027). Lectures écartées : une liste à deux ou
+  // quatre codes (SIMPLIFIE gardé), ou dans un autre ordre ; un code entouré d'espaces refusé (valeurDeListe le rogne) ; un texte blanc gardé ou
   // refusé ; une minuscule, un libellé ou un code d'une autre liste (catégorie MICRO) admis ; une valeur non textuelle convertie ;
   // un champ absent lu (il n'est pas modifié) ; le message d'un autre champ.
-  test('companySettingsPayload lit le régime de TVA dans la liste fermée des quatre codes, ramène un texte blanc à null et refuse le reste au message exact', () => {
-    assert.deepEqual([...fiscal.REGIMES_TVA], ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'SIMPLIFIE', 'FRANCHISE_EN_BASE']);
-    assert.equal(fiscal.REFUS_REGIME_TVA, 'Régime de TVA inconnu : choisissez réel normal mensuel, réel normal trimestriel, simplifié ou franchise en base, ou laissez-le non renseigné.');
+  test('companySettingsPayload lit le régime de TVA dans la liste fermée des trois codes, ramène un texte blanc à null et refuse le reste au message exact', () => {
+    assert.deepEqual([...fiscal.REGIMES_TVA], ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'FRANCHISE_EN_BASE']);
+    assert.equal(fiscal.REFUS_REGIME_TVA, 'Régime de TVA inconnu : choisissez réel normal mensuel, réel normal trimestriel ou franchise en base, ou laissez-le non renseigné.');
     for (const regimeTva of fiscal.REGIMES_TVA) {
       assert.deepEqual(companySettingsPayload({ regimeTva }), { regimeTva }, regimeTva);
       assert.deepEqual(companySettingsPayload({ regimeTva: `  ${regimeTva} ` }), { regimeTva }, `${regimeTva} entouré d’espaces`);
     }
     for (const vide of [null, '', '   ']) assert.deepEqual(companySettingsPayload({ regimeTva: vide }), { regimeTva: null }, JSON.stringify(vide));
     assert.equal(Object.hasOwn(companySettingsPayload({ telephone: '02' }), 'regimeTva'), false, 'champ absent, non lu');
-    for (const regimeTva of ['FRANCHISE', 'franchise_en_base', 'Franchise en base', 'Simplifié', 'REEL_SIMPLIFIE', 'MICRO', 1, 0, true, false, [], ['SIMPLIFIE'], {}]) {
+    for (const regimeTva of ['SIMPLIFIE', 'FRANCHISE', 'franchise_en_base', 'Franchise en base', 'Simplifié', 'REEL_SIMPLIFIE', 'MICRO', 1, 0, true, false, [], ['SIMPLIFIE'], {}]) {
       assert.throws(() => companySettingsPayload({ regimeTva }), refus(fiscal.REFUS_REGIME_TVA), JSON.stringify(regimeTva));
     }
   });

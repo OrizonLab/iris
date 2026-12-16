@@ -972,7 +972,7 @@ Cette exigence est critique pour les invariants d'Iris : numérotation continue 
 - **À valider.**
   - Fréquence des paiements.
   - Délai propre au régime simplifié (« entre le 25 et le 30 » selon une source).
-  - Suppression annoncée du régime simplifié au 01-01-2027 (une seule source).
+  - Suppression annoncée du régime simplifié au 01-01-2027 (une seule source). *Suite, 16-12-2026 : confirmée par l'avis de l'`expert-comptable` sur #932, d'après deux sources officielles lues (BOI-RES-TVA-000253, version du 07-10-2026, point 2.4, qui cite la loi n° 2025-127 du 14-02-2025, art. 38 ; actualité de la DGFiP du 22-09-2026) ; le texte de l'article 38 n'a pas été relu. Iris ne propose plus « Simplifié » comme régime de TVA de la société.*
   - Voir Q-10.
 
 #### EX-42 : Rattrapages et encaissements non lettrés
