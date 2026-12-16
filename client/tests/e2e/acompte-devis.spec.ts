@@ -268,7 +268,8 @@ test('conversions proposées selon la cible : un devis signé à l’acompte att
   await expect(a.constater).toBeVisible();
   await expect(a.chantier).toHaveCount(0);
   const w = boutons(ligneAttente);
-  await expect(ligneAttente).toContainText('v1 · EN_ATTENTE_ACOMPTE');
+  // Journal du cycle de vie d'un devis (B2 du contrôle) : la liste affiche le libellé du statut (« v1 · Envoyé »), et non plus son code.
+  await expect(ligneAttente).toContainText('v1 · En attente d’acompte');
   await expect(w.intervention).toBeVisible();
   await expect(w.contrat).toBeVisible();
   await expect(w.chantier).toHaveCount(0);
@@ -281,7 +282,7 @@ test('conversions proposées selon la cible : un devis signé à l’acompte att
   expect((await creationIntervention).status()).toBe(201);
   await expect(formulaireIntervention).toHaveCount(0);
   await expect(ligneAttente).toContainText('Intervention issue de ce devis');
-  await expect(ligneAttente).toContainText('v1 · EN_ATTENTE_ACOMPTE');
+  await expect(ligneAttente).toContainText('v1 · En attente d’acompte');
   await expect(w.intervention).toHaveCount(0);
   await expect(w.contrat).toBeVisible();
   await expect(w.chantier).toHaveCount(0);
@@ -318,7 +319,7 @@ test('conversions proposées selon la cible : un devis signé à l’acompte att
   // Le devis en attente d'acompte, constaté, repasse accepté et propose son chantier.
   reponses.push(dateDuJour(), '240,00', `VIR-ACOMPTE-ATTENTE-${suffixe}`);
   await w.constater.click();
-  await expect(ligneAttente).toContainText('v1 · ACCEPTE');
+  await expect(ligneAttente).toContainText('v1 · Accepté');
   await expect(w.chantier).toBeVisible();
 });
 

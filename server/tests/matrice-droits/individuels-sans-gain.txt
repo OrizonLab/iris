@@ -218,6 +218,7 @@ CT | clients:write | GET /api/me | — | défaut | valeurs . | permissions : + c
 CT | company:read | GET /api/me | — | défaut | valeurs . | permissions : + company:read
 CT | devis:read | GET /api/devis/:id/document.pdf | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 CT | devis:read | GET /api/devis/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
+CT | devis:read | GET /api/devis/:id/journal-saisies | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 CT | devis:read | GET /api/devis/a-convertir | — | défaut | entrée | 403 « Permission requise : devis:read » → 403 « Permission requise : devis:write »
 CT | devis:read | GET /api/me | — | défaut | valeurs . | permissions : + devis:read
 CT | devis:write | GET /api/me | — | défaut | valeurs . | permissions : + devis:write
@@ -235,6 +236,7 @@ CT | devis:write | POST /api/devis/:id/revisions | inexistant | défaut | entré
 CT | devis:write | PUT /api/devis/:id/statut | inexistant | défaut | entrée | 403 « Permission requise : devis:write » → 404 « Devis introuvable. »
 CT | droit devis | GET /api/devis/:id/document.pdf | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 CT | droit devis | GET /api/devis/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
+CT | droit devis | GET /api/devis/:id/journal-saisies | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 CT | droit devis | GET /api/me | — | défaut | valeurs . | permissions : + devis:read, + devis:write
 CT | droit devis | PATCH /api/devis/:id | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:write » → 400 validation-avant-droit
 CT | droit devis | PATCH /api/devis/:id | devis-converti | défaut | entrée | 403 « Permission requise : devis:write » → 400 validation-avant-droit
@@ -357,6 +359,7 @@ RESP | clients:write | GET /api/me | — | défaut | valeurs . | permissions : +
 RESP | company:read | GET /api/me | — | défaut | valeurs . | permissions : + company:read
 RESP | devis:read | GET /api/devis/:id/document.pdf | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 RESP | devis:read | GET /api/devis/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
+RESP | devis:read | GET /api/devis/:id/journal-saisies | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 RESP | devis:read | GET /api/devis/a-convertir | — | défaut | entrée | 403 « Permission requise : devis:read » → 403 « Permission requise : devis:write »
 RESP | devis:read | GET /api/me | — | défaut | valeurs . | permissions : + devis:read
 RESP | devis:write | GET /api/me | — | défaut | valeurs . | permissions : + devis:write
@@ -376,6 +379,7 @@ RESP | droit devis | GET /api/clients/:id | inexistant | défaut | entrée | 403
 RESP | droit devis | GET /api/clients/:id/chantiers | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Client introuvable. »
 RESP | droit devis | GET /api/devis/:id/document.pdf | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 RESP | droit devis | GET /api/devis/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
+RESP | droit devis | GET /api/devis/:id/journal-saisies | inexistant | défaut | entrée | 403 « Permission requise : devis:read » → 404 « Devis introuvable. »
 RESP | droit devis | GET /api/interventions/:id/envois | curative-creee-ct-branche | défaut | entrée | 403 « Permission requise : clients:read » → 409 « Aucun compte rendu à envoyer. »
 RESP | droit devis | GET /api/interventions/:id/envois | curative-sans-chantier-branche | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »
 RESP | droit devis | GET /api/interventions/:id/envois | inexistant | défaut | entrée | 403 « Permission requise : clients:read » → 404 « Intervention introuvable. »

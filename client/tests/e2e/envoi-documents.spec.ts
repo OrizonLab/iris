@@ -90,7 +90,8 @@ test('devis : destinataire proposé et modifiable, PDF téléchargé, envoi list
 
   const page = await allerSurPageAdmin('/devis');
   const ligne = page.locator('li', { hasText: devis.objet });
-  await expect(ligne).toContainText('v1 · BROUILLON');
+  // Journal du cycle de vie d'un devis (B2 du contrôle) : la liste affiche le libellé du statut (« v1 · Envoyé »), et non plus son code.
+  await expect(ligne).toContainText('v1 · Brouillon');
   await expect(ligne.getByRole('button', { name: 'Repasser en brouillon' })).toHaveCount(0);
   await page.getByRole('button', { name: `Envoyer le devis ${devis.numero} version 1`, exact: true }).click();
   const dialogue = page.getByRole('dialog', { name: `Envoyer le devis ${devis.numero} version 1` });
@@ -109,7 +110,7 @@ test('devis : destinataire proposé et modifiable, PDF téléchargé, envoi list
   const liste = dialogue.getByRole('region', { name: 'Envois' }).getByRole('listitem');
   await expect(liste).toHaveText([`Envoi préparé le ${dateHeure(premier.createdAt, fuseauHoraire || 'Europe/Paris')} à ${principal} par ${auteur}`]);
   // Le brouillon est passé « envoyé » : la liste l'affiche, le dialogue restant ouvert.
-  await expect(ligne).toContainText('v1 · ENVOYE');
+  await expect(ligne).toContainText('v1 · Envoyé');
   expect(await statutDevis(request, session.token, devis.id)).toBe('ENVOYE');
   await expect(ligne.getByRole('button', { name: 'Marquer envoyé' })).toHaveCount(0);
   await expect(dialogue).toBeVisible();
@@ -126,7 +127,7 @@ test('devis : destinataire proposé et modifiable, PDF téléchargé, envoi list
 
   // Un second envoi d'un devis déjà envoyé ne change pas son statut.
   expect(await statutDevis(request, session.token, devis.id)).toBe('ENVOYE');
-  await expect(ligne).toContainText('v1 · ENVOYE');
+  await expect(ligne).toContainText('v1 · Envoyé');
   // Le journal se relit à la réouverture du dialogue.
   await dialogue.getByRole('button', { name: 'Fermer' }).click();
   await expect(dialogue).toHaveCount(0);
@@ -137,7 +138,7 @@ test('devis : destinataire proposé et modifiable, PDF téléchargé, envoi list
   // Le courriel n'est finalement pas parti : « Repasser en brouillon » ramène le devis en brouillon,
   // relu par l'API, et le journal des envois reste entier.
   await ligne.getByRole('button', { name: 'Repasser en brouillon' }).click();
-  await expect(ligne).toContainText('v1 · BROUILLON');
+  await expect(ligne).toContainText('v1 · Brouillon');
   expect(await statutDevis(request, session.token, devis.id)).toBe('BROUILLON');
   await expect(ligne.getByRole('button', { name: 'Repasser en brouillon' })).toHaveCount(0);
   await expect(ligne.getByRole('button', { name: 'Marquer envoyé' })).toBeVisible();
@@ -227,7 +228,7 @@ test('refus : identité incomplète à l’ouverture comme à la préparation, P
   expect(await envoisDe(request, session.token, `devis/${devis.id}`)).toEqual([]);
   // Rien n'est enregistré, statut compris : le devis reste brouillon (lot 6a-3 bis).
   expect(await statutDevis(request, session.token, devis.id)).toBe('BROUILLON');
-  await expect(page.locator('li', { hasText: devis.objet })).toContainText('v1 · BROUILLON');
+  await expect(page.locator('li', { hasText: devis.objet })).toContainText('v1 · Brouillon');
 });
 
 test('à 375 px : dialogue d’envoi d’un devis et d’une facture sans défilement horizontal', async ({ allerSurPageAdmin, creerClient, request, session }) => {
@@ -258,12 +259,12 @@ test('à 375 px : dialogue d’envoi d’un devis et d’une facture sans défil
   await sansDebordement(page, 375, [dialogue, lien, dialogue.getByRole('button', { name: 'Préparer l’envoi' }), dialogue.getByRole('button', { name: 'Fermer' }), dialogue.getByRole('region', { name: 'Envois' }).getByRole('listitem').first()]);
   // Le devis est passé « envoyé » : « Repasser en brouillon » tient dans sa ligne, et le ramène.
   const ligneDevis = page.locator('li', { hasText: devis.objet });
-  await expect(ligneDevis).toContainText('v1 · ENVOYE');
+  await expect(ligneDevis).toContainText('v1 · Envoyé');
   const repasser = ligneDevis.getByRole('button', { name: 'Repasser en brouillon' });
   await repasser.scrollIntoViewIfNeeded();
   await sansDebordement(page, 375, [ligneDevis, repasser, ligneDevis.getByRole('button', { name: 'Refuser' })]);
   await repasser.click();
-  await expect(ligneDevis).toContainText('v1 · BROUILLON');
+  await expect(ligneDevis).toContainText('v1 · Brouillon');
   expect(await statutDevis(request, session.token, devis.id)).toBe('BROUILLON');
   await sansDebordement(page, 375, [ligneDevis.getByRole('button', { name: 'Marquer envoyé' })]);
 

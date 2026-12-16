@@ -329,7 +329,8 @@ test('Microsoft 365 proposé : boutons et textes, touche Entrée sans effet, fen
   const page = await allerSurPageAdmin('/devis');
   const envois = await simulerEnvois(page);
   const ligne = page.locator('li', { hasText: devis.objet });
-  await expect(ligne).toContainText('v1 · BROUILLON');
+  // Journal du cycle de vie d'un devis (B2 du contrôle) : la liste affiche le libellé du statut (« v1 · Envoyé »), et non plus son code.
+  await expect(ligne).toContainText('v1 · Brouillon');
   await page.getByRole('button', { name: `Envoyer le devis ${devis.numero} version 1`, exact: true }).click();
   const dialogue = page.getByRole('dialog', { name: `Envoyer le devis ${devis.numero} version 1` });
   const microsoft365 = dialogue.getByTestId('envoyer-microsoft-365');
@@ -403,7 +404,7 @@ test('Microsoft 365 proposé : boutons et textes, touche Entrée sans effet, fen
   await expect(dialogue.getByRole('region', { name: 'Envois', exact: true }).getByRole('listitem')).toHaveText([
     `Envoyé par Microsoft 365 le ${dateHeure(INSTANT_ENVOI, fuseauHoraire || 'Europe/Paris')} à ${principal}, depuis ${expediteur}, par ${compte.name}`,
   ]);
-  await expect(ligne).toContainText('v1 · ENVOYE');
+  await expect(ligne).toContainText('v1 · Envoyé');
   expect(envois.postes.every((poste) => poste.canal === 'MICROSOFT_365')).toBe(true);
   expect(telechargements).toBe(0);
 
@@ -487,7 +488,7 @@ test('Microsoft 365 proposé : issue inconnue, cas (b) et cas (c) gardent l’en
   await expect(microsoft365).toBeDisabled();
   await expect(preparer).toBeDisabled();
   await expect(fermer).toBeEnabled();
-  await expect(ligne).toContainText('v1 · BROUILLON');
+  await expect(ligne).toContainText('v1 · Brouillon');
   await expect(dialogue.getByRole('region', { name: 'Envois', exact: true })).toContainText('Aucun envoi préparé pour ce document.');
   await refermer();
 

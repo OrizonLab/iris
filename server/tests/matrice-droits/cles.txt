@@ -618,10 +618,10 @@ CLE devis:write | PUT /api/v1/clients/:clientId/sites/:id | site-client-actif | 
 CLE devis:write | PUT /api/v1/clients/:id | client-actif | défaut | 403 « Scope requis : clients:write »
 CLE devis:write | PUT /api/v1/clients/:id | client-desactive | défaut | 403 « Scope requis : clients:write »
 CLE devis:write | PUT /api/v1/clients/:id | inexistant | défaut | 403 « Scope requis : clients:write »
-CLE devis:write | PUT /api/v1/devis/:id/statut | devis-brouillon | défaut | 400
-CLE devis:write | PUT /api/v1/devis/:id/statut | devis-converti | défaut | 400
-CLE devis:write | PUT /api/v1/devis/:id/statut | devis-signe | défaut | 400
-CLE devis:write | PUT /api/v1/devis/:id/statut | inexistant | défaut | 404 « Devis introuvable. »
+CLE devis:write | PUT /api/v1/devis/:id/statut | devis-brouillon | défaut | 403 « Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session. »
+CLE devis:write | PUT /api/v1/devis/:id/statut | devis-converti | défaut | 403 « Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session. »
+CLE devis:write | PUT /api/v1/devis/:id/statut | devis-signe | défaut | 403 « Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session. »
+CLE devis:write | PUT /api/v1/devis/:id/statut | inexistant | défaut | 403 « Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session. »
 CLE equipements:read | DELETE /api/v1/catalogue/:family/:id | inexistant | défaut | 403 « Scope requis : catalogue:write »
 CLE equipements:read | DELETE /api/v1/clients/:id | inexistant | défaut | 403 « Scope requis : clients:write »
 CLE equipements:read | GET /api/v1/achats | — | défaut | 403 « Scope requis : chantiers:read »
@@ -1067,6 +1067,7 @@ CLE-TOUS-SCOPES | GET /api/correspondances-unites | — | défaut | 401 « Sessi
 CLE-TOUS-SCOPES | GET /api/devis | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/devis/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/devis/a-convertir | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/devis/catalogue | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Session expirée ou invalide »

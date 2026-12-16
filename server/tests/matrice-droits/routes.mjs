@@ -326,6 +326,10 @@ export const ROUTES_SESSION = {
   'GET /api/devis/:id/document.pdf': L('devis'),
   'GET /api/devis/:id/envois': L('devis'),
   'POST /api/devis/:id/envois': A('devis'),
+  // Journal du cycle de vie d'un devis (réponse de Nelson du 13-12-2026, lecture retenue : les changements de statut sont
+  // journalisés) : lu en session avec le droit de lecture des devis, comme le journal de ses envois, sans porte /api/v1. Ses
+  // réponses sont éprouvées par journal-devis.test.mjs.
+  'GET /api/devis/:id/journal-saisies': L('devis'),
   'PUT /api/devis/:id/statut': A('devis'),
   'POST /api/devis/:id/convertir': A('devis', VAD),
   'GET /api/devis/a-convertir': L(),

@@ -241,6 +241,11 @@ if (!TEST_DATABASE_URL) {
     ]);
     // Une conversion garde le lien vers le devis : elle part avant le devis et sa fiche client.
     await prisma.devisConversion.deleteMany({ where: { devis: { client: { raisonSociale: { startsWith: 'TEST ' } } } } });
+    // Journal du cycle de vie d'un devis (réponse de Nelson du 13-12-2026) : les changements de statut des devis de test
+    // s'écrivent au journal des saisies, sous le parent `devisId`, sans clé étrangère vers le devis ; ils partent avant lui,
+    // pour ne pas rester orphelins d'une exécution à l'autre sur une base conservée, ni retenir leurs auteurs.
+    const devisIds = (await prisma.devis.findMany({ where: { client: { raisonSociale: { startsWith: 'TEST ' } } }, select: { id: true } })).map((devis) => devis.id);
+    await purgerJournalSaisie({ devisId: { in: devisIds } });
     // Les devis dépendent du client ; ils doivent être retirés avant la fiche client.
     await prisma.devis.deleteMany({ where: { client: { raisonSociale: { startsWith: 'TEST ' } } } });
     // Le parc dépend à la fois du client/site et du catalogue : il part donc en premier.
@@ -4554,6 +4559,13 @@ if (!TEST_DATABASE_URL) {
     // porteur du droit devis par son type de compte, et une clé devis:write sur /api/v1 (création, modification, révision).
     const REFUS_CLIENT_DESACTIVE = { error: 'Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche.' };
     const EMAIL_COMMERCIAL_438 = 'devis438.commercial@iris.test';
+    // Depuis le lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026), un compte qui change le statut
+    // d'un devis (statut, signature, envoi d'un brouillon, constat de l'acompte, annulation) en est l'auteur au journal des
+    // saisies, dont la clé vers le compte est RESTRICT : ses entrées partent avant lui (base jetable seulement).
+    const supprimerComptes438 = async (emails) => {
+      await purgerJournalSaisie({ auteur: { email: { in: emails } } });
+      await prisma.user.deleteMany({ where: { email: { in: emails } } });
+    };
     const numerosAffaire = async () => (await prisma.sequenceAffaire.findMany({ orderBy: { annee: 'asc' } })).map((s) => `${s.annee}:${s.dernierNumero}`).join(',');
     const totalNumerosAffaire = async () => (await prisma.sequenceAffaire.aggregate({ _sum: { dernierNumero: true } }))._sum.dernierNumero ?? 0;
     const lignes438 = (quantite = 1) => [{ designation: 'TEST Pose 438', nature: 'MAIN_OEUVRE', quantite, prixUnitaireHt: 100, tauxTva: 20 }];
@@ -4627,7 +4639,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal(apres.status, 201, JSON.stringify(apres.body));
         assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: apres.body.id } })).clientId, c.clients['désactivé']);
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -4667,7 +4679,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal(quitteDesactive.status, 200, JSON.stringify(quitteDesactive.body));
         assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: garde.id } })).clientId, c.clients.actif);
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -4690,7 +4702,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([revision.body.version, revision.body.numero, revision.body.dossierId], [2, signe.numero, signe.dossierId]);
         assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: revision.body.id } })).clientId, c.clients['signé']);
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -4710,10 +4722,16 @@ if (!TEST_DATABASE_URL) {
     const REFUS_SIGNATURE = refusDevisDesactive('il ne peut pas être signé');
     const REFUS_ENVOI = refusDevisDesactive('il ne peut pas être envoyé');
     const REFUS_STATUT = refusDevisDesactive('son statut ne peut pas changer');
+    // Lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026 ; choix par défaut, le plus restrictif, à
+    // confirmer) : une clé d'intégration ne change plus le statut d'un devis, refusée en 403 avant toute validation, client
+    // désactivé ou non (devis/journal.ts, REFUS_CLE_STATUT_DEVIS).
+    const REFUS_CLE_STATUT = { error: 'Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session.' };
     const etatAction = async (devisId) => {
       const devis = await prisma.devis.findUniqueOrThrow({ where: { id: devisId }, include: { lignes: { orderBy: { ordre: 'asc' } }, signature: true, conversions: true, envois: true } });
       return JSON.stringify({
         devis, numeros: await numerosAffaire(),
+        // Journal du cycle de vie du devis : un refus n'y écrit rien.
+        journal: await prisma.journalSaisieChantier.findMany({ where: { devisId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
         chantiers: await prisma.chantier.count({ where: { clientId: devis.clientId } }),
         interventions: await prisma.intervention.count({ where: { clientId: devis.clientId } }),
       });
@@ -4766,7 +4784,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal(await prisma.devisConversion.count({ where: { devisId: devis.id, cibleType: 'CHANTIER' } }), 1);
         assert.equal((await aConvertir(c.auth, 'administration')).includes(devis.id), false, 'converti : hors de « à convertir »');
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -4800,11 +4818,14 @@ if (!TEST_DATABASE_URL) {
         const relu = await prisma.devis.findUniqueOrThrow({ where: { id: envoye.id }, include: { signature: true } });
         assert.deepEqual([relu.statut, relu.signature?.signataire], ['ACCEPTE', 'TEST Signataire 438 après réactivation']);
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
-    test('client désactivé (#438, 04-12-2026) : le statut ne change plus (409), ni brouillon → envoyé, ni envoyé → refusé ou brouillon, ni accepté → en attente d’acompte, à l’administration, à un commercial et à une clé devis:write ; une transition interdite garde son refus ; réactivé, chaque transition reprend', async () => {
+    // Depuis le lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026), la clé devis:write est refusée en
+    // 403 avant toute validation (ni le client désactivé ni la transition ne sont lus pour elle), et le reste après la
+    // réactivation ; le brouillon passe alors « envoyé » par l'administration, en session.
+    test('client désactivé (#438, 04-12-2026) : le statut ne change plus (409), ni brouillon → envoyé, ni envoyé → refusé ou brouillon, ni accepté → en attente d’acompte, à l’administration et à un commercial ; une clé devis:write reçoit 403 avant tout (journal des devis) ; une transition interdite garde son refus ; réactivé, chaque transition reprend en session, la clé restant refusée', async () => {
       const c = await contexte438(['statut']);
       try {
         const brouillon = await c.creerDevis('statut', 'TEST Devis 438 statut brouillon');
@@ -4817,17 +4838,19 @@ if (!TEST_DATABASE_URL) {
         await c.desactiver('statut');
         const changer = (chemin, id, enTete, statut) => () => request(app).put(`${chemin}/${id}/statut`).set(enTete).send({ statut });
         for (const [qui, chemin, enTete] of c.porteurs) {
+          const parCle = chemin === '/api/v1/devis';
           for (const [quoi, id, statut] of [
             ['brouillon → envoyé', brouillon.id, 'ENVOYE'],
             ['envoyé → refusé', envoye.id, 'REFUSE'],
             ['envoyé → brouillon', envoye.id, 'BROUILLON'],
             ['accepté → en attente d’acompte', avecAcompte.body.id, 'EN_ATTENTE_ACOMPTE'],
-          ]) await refusSansEcriture(id, changer(chemin, id, enTete, statut), 409, REFUS_STATUT, `${qui}, ${quoi}`);
-          await refusSansEcriture(brouillon.id, changer(chemin, brouillon.id, enTete, 'ACCEPTE'), 400, { error: 'Transition BROUILLON → ACCEPTE interdite.' }, `${qui}, transition interdite`);
+          ]) await refusSansEcriture(id, changer(chemin, id, enTete, statut), parCle ? 403 : 409, parCle ? REFUS_CLE_STATUT : REFUS_STATUT, `${qui}, ${quoi}`);
+          await refusSansEcriture(brouillon.id, changer(chemin, brouillon.id, enTete, 'ACCEPTE'), parCle ? 403 : 400, parCle ? REFUS_CLE_STATUT : { error: 'Transition BROUILLON → ACCEPTE interdite.' }, `${qui}, transition interdite`);
         }
         await c.reactiver('statut');
+        await refusSansEcriture(brouillon.id, changer('/api/v1/devis', brouillon.id, c.cleApi, 'ENVOYE'), 403, REFUS_CLE_STATUT, 'clé devis:write, client réactivé, brouillon → envoyé');
         for (const [quoi, chemin, enTete, id, statut] of [
-          ['brouillon → envoyé, clé', '/api/v1/devis', c.cleApi, brouillon.id, 'ENVOYE'],
+          ['brouillon → envoyé, administration', '/api/devis', c.auth, brouillon.id, 'ENVOYE'],
           ['envoyé → refusé, commercial', '/api/devis', c.jetonCommercial, envoye.id, 'REFUSE'],
           ['accepté → en attente d’acompte, administration', '/api/devis', c.auth, avecAcompte.body.id, 'EN_ATTENTE_ACOMPTE'],
         ]) {
@@ -4836,7 +4859,7 @@ if (!TEST_DATABASE_URL) {
           assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id } })).statut, statut, quoi);
         }
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -4874,7 +4897,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: brouillon.id } })).statut, 'ENVOYE');
         assert.deepEqual((await prisma.envoiDocument.findMany({ where: { devisId: brouillon.id } })).map((e) => [e.canal, e.destinataire]), [['MESSAGERIE', 'client438@iris.test']]);
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -4968,7 +4991,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([chantier.body.clientId, chantier.body.numeroDevis], [c.clients.acompte, debloque.numero]);
         assert.deepEqual((await prisma.devisConversion.findMany({ where: { devisId: debloque.id } })).map((v) => [v.cibleType, v.cibleId]), [['CHANTIER', chantier.body.id]]);
       } finally {
-        await prisma.user.deleteMany({ where: { email: { in: [EMAIL_COMMERCIAL_438, ...Object.values(EMAILS_ADMINISTRATION_ACOMPTE)] } } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438, ...Object.values(EMAILS_ADMINISTRATION_ACOMPTE)]);
       }
     });
 
@@ -5011,14 +5034,14 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(await conversions(), [['INTERVENTION', 1], ['CHANTIER', 2]]);
         assert.equal((await prisma.intervention.findUniqueOrThrow({ where: { id: intervention.body.id } })).chantierId, chantier.body.id, 'l’intervention du devis est rattachée au chantier ouvert');
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
     // Témoins du lot : la réponse 1 ne lève que le refus du client désactivé. Les refus de la constatation (état, saisie,
     // droits) restent, joués pour un client désactivé ; la signature, l'envoi, le changement de statut et la conversion
     // restent refusés (réponse A du 04-12-2026, que la réponse 2 ne change pas) ; l'annulation reste permise (réponse 2).
-    test('client désactivé (#438 ; réponses 1 et 2 de Nelson du 05-12-2026) : la constatation garde ses refus (devis annulé, sans acompte exigé, déjà constaté, date, montant et référence invalides : 400 ; commercial : 403 ; clé : 401), chacun sans écriture ; la signature, l’envoi, le changement de statut et la conversion en chantier restent refusés (409) ; l’annulation reste permise, sans réactiver le client', async () => {
+    test('client désactivé (#438 ; réponses 1 et 2 de Nelson du 05-12-2026) : la constatation garde ses refus (devis annulé, sans acompte exigé, déjà constaté, date, montant et référence invalides : 400 ; commercial : 403 ; clé : 401), chacun sans écriture ; la signature, l’envoi, le changement de statut (403 pour une clé depuis le journal des devis) et la conversion en chantier restent refusés (409) ; l’annulation reste permise, sans réactiver le client', async () => {
       const nom = 'témoins acompte';
       const c = await contexte438([nom]);
       try {
@@ -5058,8 +5081,10 @@ if (!TEST_DATABASE_URL) {
         await refusSansEcriture(envoye.id, () => request(app).post(`/api/devis/${envoye.id}/signature`).set(c.auth).send({ signataire: 'TEST Signataire 438', confirme: true }), 409, REFUS_SIGNATURE, 'signature');
         await refusSansEcriture(brouillon.id, () => request(app).post(`/api/devis/${brouillon.id}/envois`).set(c.auth).send({ destinataire: 'client438@iris.test', canal: 'MESSAGERIE' }), 409, REFUS_ENVOI, 'envoi');
         for (const [qui, chemin, enTete] of c.porteurs) {
-          await refusSansEcriture(brouillon.id, () => request(app).put(`${chemin}/${brouillon.id}/statut`).set(enTete).send({ statut: 'ENVOYE' }), 409, REFUS_STATUT, `${qui}, brouillon → envoyé`);
-          await refusSansEcriture(accepte.id, () => request(app).put(`${chemin}/${accepte.id}/statut`).set(enTete).send({ statut: 'EN_ATTENTE_ACOMPTE' }), 409, REFUS_STATUT, `${qui}, accepté → en attente d’acompte`);
+          // La clé devis:write : 403 du journal des devis, avant le refus du client désactivé.
+          const [statutRefus, corpsRefus] = chemin === '/api/v1/devis' ? [403, REFUS_CLE_STATUT] : [409, REFUS_STATUT];
+          await refusSansEcriture(brouillon.id, () => request(app).put(`${chemin}/${brouillon.id}/statut`).set(enTete).send({ statut: 'ENVOYE' }), statutRefus, corpsRefus, `${qui}, brouillon → envoyé`);
+          await refusSansEcriture(accepte.id, () => request(app).put(`${chemin}/${accepte.id}/statut`).set(enTete).send({ statut: 'EN_ATTENTE_ACOMPTE' }), statutRefus, corpsRefus, `${qui}, accepté → en attente d’acompte`);
           await refusSansEcriture(sansAcompte.id, () => request(app).post(`${chemin}/${sansAcompte.id}/convertir`).set(enTete).send({ cible: 'CHANTIER' }), 409, REFUS_CONVERSION_CHANTIER, `${qui}, conversion en chantier`);
         }
         assert.equal(await ficheClient438(c.clients[nom]), fiche, 'aucun refus n’a touché la fiche du client');
@@ -5069,7 +5094,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(await acompteRelu438(enAttente.id), ['ACCEPTE', '2026-12-01T00:00:00.000Z', '37.45', 'TEST-VIR-438-TEMOIN', await idSecours438()]);
         assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: c.clients[nom] } })).actif, false);
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -5115,7 +5140,7 @@ if (!TEST_DATABASE_URL) {
         }
         assert.equal(await ficheClient438(c.clients[nom]), fiche, 'fiche du client inchangée, toujours désactivée');
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
 
@@ -5136,7 +5161,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.body.id } })).statut, 'ANNULE');
         assert.equal((await prisma.client.findUniqueOrThrow({ where: { id: c.clients.annulation } })).actif, false, 'l’annulation ne réactive pas le client');
       } finally {
-        await prisma.user.deleteMany({ where: { email: EMAIL_COMMERCIAL_438 } });
+        await supprimerComptes438([EMAIL_COMMERCIAL_438]);
       }
     });
   });
@@ -6113,21 +6138,24 @@ if (!TEST_DATABASE_URL) {
         }
       });
 
-      // Sous verrou, un devis inexistant répond toujours 404 au statut (par les deux portes) et à
-      // l'acompte, avant toute validation du corps.
-      test('le statut et l’acompte d’un devis inexistant répondent 404', async () => {
+      // Sous verrou, un devis inexistant répond toujours 404 au statut en session et à l'acompte, avant
+      // toute validation du corps. Par la porte /api/v1, depuis le lot « Journal du cycle de vie d'un
+      // devis » (réponse de Nelson du 13-12-2026 ; choix par défaut, le plus restrictif, à confirmer), la
+      // clé est refusée en 403 avant toute validation et avant toute lecture du devis, inconnu compris.
+      test('le statut et l’acompte d’un devis inexistant répondent 404 en session ; par clé, le statut répond 403 (journal des devis) avant toute lecture', async () => {
         const cle = await request(app).post('/api/admin/api-keys').set(admin()).send({ nom: 'TEST agent statut devis', scopes: ['devis:write'] });
         assert.equal(cle.status, 201, JSON.stringify(cle.body));
         const reponses = [
           // Statut invalide : le 404 passe avant la vérification de la transition.
           await request(app).put('/api/devis/devis-inexistant/statut').set(admin()).send({ statut: 'INCONNU' }),
-          await request(app).put('/api/v1/devis/devis-inexistant/statut').set('Authorization', `Bearer ${cle.body.apiKey}`).send({ statut: 'INCONNU' }),
           await request(app).post('/api/devis/devis-inexistant/acompte').set(admin()).send({}),
         ];
         for (const reponse of reponses) {
           assert.equal(reponse.status, 404, JSON.stringify(reponse.body));
           assert.equal(reponse.body.error, 'Devis introuvable.');
         }
+        const parCle = await request(app).put('/api/v1/devis/devis-inexistant/statut').set('Authorization', `Bearer ${cle.body.apiKey}`).send({ statut: 'INCONNU' });
+        assert.deepEqual([parCle.status, parCle.body], [403, { error: 'Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session.' }]);
       });
 
       test('une référence d’affaire déjà portée par un chantier n’en ouvre pas un second', async () => {
@@ -17829,7 +17857,10 @@ if (!TEST_DATABASE_URL) {
 
     // Audit n° 9 : les réponses des écritures (signature, statut, acompte, annulation) gardent elles
     // aussi la signature d'avant ce lot. Une clé « devis:write », à qui l'adresse d'un client est
-    // fermée, ne la lit pas dans la réponse d'un changement de statut.
+    // fermée, ne la lit pas dans la réponse d'un changement de statut. Depuis le lot « Journal du
+    // cycle de vie d'un devis » (réponse de Nelson du 13-12-2026 ; N2 du contrôle du cadrage), la clé
+    // ne change plus le statut : son refus (403) ne rend ni la signature ni l'adresse, et n'écrit rien ;
+    // le passage en attente d'acompte se fait en session, dont la réponse garde la signature d'avant.
     test('API JSON : les réponses des écritures n’exposent pas les copies de la signature', async () => {
       const client = await creerClient(`TEST Client copies des écritures ${Date.now()}`);
       const devis = await creerDevis(client.id, 'TEST Copies non exposées en écriture', undefined, { acompteExige: true, tauxAcompte: 30 });
@@ -17840,13 +17871,16 @@ if (!TEST_DATABASE_URL) {
       const cle = await request(app).post('/api/admin/api-keys').set(admin()).send({ nom: 'TEST clé copies écritures', scopes: ['devis:write'] });
       assert.equal(cle.status, 201, JSON.stringify(cle.body));
       try {
-        const statut = await request(app).put(`/api/v1/devis/${devis.id}/statut`).set({ Authorization: `Bearer ${cle.body.apiKey}` }).send({ statut: 'EN_ATTENTE_ACOMPTE' });
-        assert.equal(statut.status, 200, JSON.stringify(statut.body));
-        assert.deepEqual(Object.keys(statut.body.signature).sort(), champs, JSON.stringify(statut.body.signature));
-        assert.ok(!JSON.stringify(statut.body).includes('5 rue du Client'), 'adresse de facturation lue par une clé « devis:write »');
+        const refus = await request(app).put(`/api/v1/devis/${devis.id}/statut`).set({ Authorization: `Bearer ${cle.body.apiKey}` }).send({ statut: 'EN_ATTENTE_ACOMPTE' });
+        assert.deepEqual([refus.status, refus.body], [403, { error: 'Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session.' }]);
+        assert.ok(!JSON.stringify(refus.body).includes('5 rue du Client'), 'adresse de facturation lue par une clé « devis:write »');
+        assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: devis.id } })).statut, 'ACCEPTE', 'le refus de la clé n’écrit rien');
       } finally {
         await prisma.apiAccessKey.deleteMany({ where: { nom: 'TEST clé copies écritures' } });
       }
+      const statut = await request(app).put(`/api/devis/${devis.id}/statut`).set(admin()).send({ statut: 'EN_ATTENTE_ACOMPTE' });
+      assert.equal(statut.status, 200, JSON.stringify(statut.body));
+      assert.deepEqual(Object.keys(statut.body.signature).sort(), champs, JSON.stringify(statut.body.signature));
       const acompte = await request(app).post(`/api/devis/${devis.id}/acompte`).set(admin()).send({ recuLe: '2026-01-15', montant: '36', reference: 'TEST acompte des copies' });
       assert.equal(acompte.status, 200, JSON.stringify(acompte.body));
       assert.deepEqual(Object.keys(acompte.body.signature).sort(), champs, JSON.stringify(acompte.body.signature));
@@ -19513,12 +19547,14 @@ if (!TEST_DATABASE_URL) {
       session = (await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN })).body.token;
       const secours = await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' } });
       adminId = secours.id; adminNom = secours.name;
+      await purgerJournalSaisie({ auteur: { email: { in: EMAILS } } });
       await prisma.user.deleteMany({ where: { email: { in: EMAILS } } });
       await assurerFacturation();
       await definirSociete(SOCIETE);
     });
 
     after(async () => {
+      await purgerJournalSaisie({ auteur: { email: { in: EMAILS } } });
       await prisma.user.deleteMany({ where: { email: { in: EMAILS } } });
     });
 
@@ -19773,6 +19809,9 @@ if (!TEST_DATABASE_URL) {
         assert.equal((await envoyer(`factures/${facture.id}`, 'client@envoi.test')).status, 201);
       } finally {
         await prisma.apiAccessKey.deleteMany({ where: { nom: 'TEST clé envoi' } });
+        // Lot « Journal du cycle de vie d'un devis » : l'envoi d'un brouillon par le commercial l'a fait passer « envoyé »,
+        // entrée au journal des saisies à son nom (clé RESTRICT vers le compte) : elle part avant lui (base jetable).
+        await purgerJournalSaisie({ auteur: { email: { in: EMAILS } } });
         await prisma.user.deleteMany({ where: { email: { in: EMAILS } } });
       }
     });

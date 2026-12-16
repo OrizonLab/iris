@@ -33,7 +33,8 @@
 //    constaté, pas et minimum du temps passé) changée ou posée avant l'instantané, pour qu'une lecture inverse de la
 //    copie se distingue ;
 //  - §6, journal : « aucune entrée » pour chaque écriture par clé, enregistré tel quel (conversion en chantier « à
-//    appliquer », passation section 4 ; devis : question « Journal du cycle de vie d'un devis ») ; une entrée qu'écrirait
+//    appliquer », passation section 4 ; devis : le changement de statut, seul journalisé, refusé à une clé depuis le lot
+//    « Journal du cycle de vie d'un devis ») ; une entrée qu'écrirait
 //    une clé serait lue par SA, AD et le compte refusé de sa route (outils de D1a-5c) ;
 //  - dernière utilisation d'une clé : notée pour la seule clé admise par la porte, jamais pour un refus de la porte ;
 //    contrôlée à part, hors de la ligne (« écrit (…) » ne nomme pas ApiAccessKey quand seule elle change).
@@ -688,8 +689,11 @@ if (!TEST_DATABASE_URL) {
       for (const [cible, code] of [['devis-brouillon', 200], ['devis-signe', 409], ['devis-converti', 409], [INEXISTANT, 404]]) {
         ajouterDeuxCles('devis:write', 'PATCH /api/v1/devis/:id', cible, 'défaut, corps ligne libre', v1(`/devis/${devis(cible)}`), corpsDevis(lignesLibres), { code, montant: code === 200 ? { genre: 'devis', devis: devis(cible), attendu: devisAttendu(ligneCreee(null, null)) } : null });
       }
-      // Statut : envoi d'un brouillon (montants inchangés) ; refus selon l'état.
-      for (const [cible, code] of [['devis-prix-achat', 200], ['devis-brouillon', 200], ['devis-signe', 400], ['devis-converti', 400], [INEXISTANT, 404]]) {
+      // Statut : depuis le lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026 ; choix par défaut, le
+      // plus restrictif, à confirmer), une clé ne change plus le statut d'un devis : 403 au message exact, avant toute
+      // validation, sur chaque cible (brouillon, signé, converti, inexistant), sans rien écrire. Avant le lot : 200 pour un
+      // brouillon, 400 selon l'état, 404 pour un devis inconnu.
+      for (const [cible, code] of [['devis-prix-achat', 403], ['devis-brouillon', 403], ['devis-signe', 403], ['devis-converti', 403], [INEXISTANT, 403]]) {
         ajouterDeuxCles('devis:write', 'PUT /api/v1/devis/:id/statut', cible, 'défaut, corps statut=ENVOYE', v1(`/devis/${devis(cible)}/statut`), () => ({ statut: 'ENVOYE' }), { code });
       }
       // Conversion (G2) : en chantier, montants relus (devis-signe-prix-achat et devis-signe du jeu) ; en intervention ou en
@@ -983,6 +987,9 @@ if (!TEST_DATABASE_URL) {
         // Journal des clients (réponse 3 de Nelson du 05-12-2026) : refus exact de la désactivation par clé, sur la fiche active
         // et sur la fiche déjà désactivée (deux cas, une seule clé : la route n'est pas d'un groupe à montant).
         'désactivation d’une fiche client par clé': [/^DELETE \/api\/v1\/clients\/:id$/, /^défaut$/, '403 « Une clé d’intégration ne désactive ni ne réactive une fiche client : le journal des clients exige un compte auteur. Réservé à la gestion des clients, en session. » inchangé ; aucune entrée'],
+        // Journal du cycle de vie d'un devis (réponse de Nelson du 13-12-2026) : refus exact du changement de statut par clé,
+        // sur chaque cible (cinq cas, avec et sans finances:read).
+        'changement de statut d’un devis par clé': [/^PUT \/api\/v1\/devis\/:id\/statut$/, /^défaut, corps statut=ENVOYE$/, '403 « Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session. » inchangé ; aucune entrée'],
       };
       for (const [quoi, [route, contexte, debut, cible]] of Object.entries(REFUS)) {
         const vises = cas.filter((c) => route.test(c.route) && contexte.test(c.contexte) && (!cible || c.cible === cible));

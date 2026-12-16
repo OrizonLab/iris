@@ -149,6 +149,10 @@ const PARENTS_SAISIE = [
   // Journal des clients (réponse 3 de Nelson du 05-12-2026) : désactivation et réactivation d'une fiche, lues par les comptes
   // qui gèrent les clients (requireGestionClients : administration et assistante technique ; 403 pour le conducteur).
   ['clientId', 'clients', 'CT'],
+  // Journal du cycle de vie d'un devis (réponse de Nelson du 13-12-2026 ; B3 du contrôle de cohérence du cadrage) : chaque
+  // changement de statut, lu avec le droit de lecture des devis (requirePermission('devis:read')) ; le conducteur, qui ne
+  // le porte pas par défaut, est refusé (403).
+  ['devisId', 'devis', 'CT'],
 ];
 const etatIdentique = (ligne, champs) => (res) => elementsDe(res.body).some((e) => e?.id === ligne.id && champs.every(([champ, egal]) => egal(e[champ], ligne[champ])));
 const memeBooleen = (a, b) => !!a === !!b;
@@ -166,7 +170,7 @@ export const TABLES_DE_JOURNAL = {
       { route: 'GET /api/journal-administration/export.csv', chemin: '/api/journal-administration/export.csv', refuse: null, administrationSeule: true, finCsv: finDeLigneCsv(l) },
     ],
   },
-  // Journal des saisies : chantier, intervention, contrat ou fiche client, selon le parent renseigné (un seul à la fois).
+  // Journal des saisies : chantier, intervention, contrat, fiche client ou devis, selon le parent renseigné (un seul à la fois).
   JournalSaisieChantier: {
     auteur: 'auteurId', ajoutSeul: true,
     nature: (l) => l.cible, action: (l) => l.action,

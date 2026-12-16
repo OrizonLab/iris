@@ -13,10 +13,11 @@ ALTER TABLE "JournalSaisieChantier" ADD CONSTRAINT "JournalSaisieChantier_parent
   CHECK ((("chantierId" IS NOT NULL)::int + ("interventionId" IS NOT NULL)::int + ("contratMaintenanceId" IS NOT NULL)::int + ("contratRecurrentId" IS NOT NULL)::int + ("clientId" IS NOT NULL)::int + ("devisId" IS NOT NULL)::int) = 1);
 
 -- Une entrée d'un devis porte sa cible propre et son identifiant, et seulement un changement de statut effectif : statut
--- avant et après renseignés et différents ; un motif, quand il y en a un, n'est pas vide (annulation).
+-- avant et après renseignés et différents (COALESCE : une colonne vide ou sans la clé `statut` ne passe pas pour une
+-- condition inconnue, que PostgreSQL tiendrait pour respectée) ; un motif, quand il y en a un, n'est pas vide (annulation).
 ALTER TABLE "JournalSaisieChantier" ADD CONSTRAINT "JournalSaisieChantier_devis_check"
   CHECK (("devisId" IS NULL AND "cible" <> 'DEVIS')
     OR ("devisId" IS NOT NULL AND "cible" = 'DEVIS' AND "cibleId" = "devisId" AND "action" = 'CHANGEMENT_STATUT'
-      AND jsonb_typeof("avant" -> 'statut') = 'string' AND jsonb_typeof("apres" -> 'statut') = 'string'
+      AND COALESCE(jsonb_typeof("avant" -> 'statut') = 'string', false) AND COALESCE(jsonb_typeof("apres" -> 'statut') = 'string', false)
       AND ("avant" ->> 'statut') <> ("apres" ->> 'statut')
       AND ("motif" IS NULL OR btrim("motif") <> '')));
