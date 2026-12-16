@@ -125,6 +125,7 @@ AC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès
 AC | GET /api/commerciaux | — | défaut | 200
 AC | GET /api/company | — | défaut | 200
 AC | GET /api/company/exercices | — | défaut | 200
+AC | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AC | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -974,6 +975,7 @@ AD | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client
 AD | GET /api/commerciaux | — | défaut | 200
 AD | GET /api/company | — | défaut | 200
 AD | GET /api/company/exercices | — | défaut | 200
+AD | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 400
 AD | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AD | GET /api/comptabilite | — | défaut | 200
 AD | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -1823,6 +1825,7 @@ AD-COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Cl
 AD-COM | GET /api/commerciaux | — | défaut | 200
 AD-COM | GET /api/company | — | défaut | 200
 AD-COM | GET /api/company/exercices | — | défaut | 200
+AD-COM | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 400
 AD-COM | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AD-COM | GET /api/comptabilite | — | défaut | 200
 AD-COM | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -2582,6 +2585,7 @@ ANONYME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « A
 ANONYME | GET /api/commerciaux | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company/exercices | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company/logo | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/comptabilite | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Authentification requise »
@@ -2899,6 +2903,7 @@ AT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client
 AT | GET /api/commerciaux | — | défaut | 200
 AT | GET /api/company | — | défaut | 200
 AT | GET /api/company/exercices | — | défaut | 200
+AT | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 AT | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -3748,6 +3753,7 @@ COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accè
 COM | GET /api/commerciaux | — | défaut | 200
 COM | GET /api/company | — | défaut | 200
 COM | GET /api/company/exercices | — | défaut | 200
+COM | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 COM | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -4597,6 +4603,7 @@ CPT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accè
 CPT | GET /api/commerciaux | — | défaut | 200
 CPT | GET /api/company | — | défaut | 200
 CPT | GET /api/company/exercices | — | défaut | 200
+CPT | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CPT | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -5446,6 +5453,7 @@ CPT-FINANCE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 
 CPT-FINANCE | GET /api/commerciaux | — | défaut | 200
 CPT-FINANCE | GET /api/company | — | défaut | 200
 CPT-FINANCE | GET /api/company/exercices | — | défaut | 200
+CPT-FINANCE | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CPT-FINANCE | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -6295,6 +6303,7 @@ CT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès
 CT | GET /api/commerciaux | — | défaut | 200
 CT | GET /api/company | — | défaut | 200
 CT | GET /api/company/exercices | — | défaut | 200
+CT | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CT | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -7144,6 +7153,7 @@ CT-N1 | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Acc
 CT-N1 | GET /api/commerciaux | — | défaut | 200
 CT-N1 | GET /api/company | — | défaut | 200
 CT-N1 | GET /api/company/exercices | — | défaut | 200
+CT-N1 | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 CT-N1 | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -7993,6 +8003,7 @@ DC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès
 DC | GET /api/commerciaux | — | défaut | 200
 DC | GET /api/company | — | défaut | 200
 DC | GET /api/company/exercices | — | défaut | 200
+DC | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 DC | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -8752,6 +8763,7 @@ DESACTIVE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 CO
 DESACTIVE | GET /api/commerciaux | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company/exercices | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company/logo | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/comptabilite | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9069,6 +9081,7 @@ DIR | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Clien
 DIR | GET /api/commerciaux | — | défaut | 200
 DIR | GET /api/company | — | défaut | 200
 DIR | GET /api/company/exercices | — | défaut | 200
+DIR | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 400
 DIR | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 DIR | GET /api/comptabilite | — | défaut | 200
 DIR | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -9828,6 +9841,7 @@ JETON-INVALIDE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 4
 JETON-INVALIDE | GET /api/commerciaux | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company/logo | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/comptabilite | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10149,6 +10163,7 @@ RESP | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Acc�
 RESP | GET /api/commerciaux | — | défaut | 200
 RESP | GET /api/company | — | défaut | 200
 RESP | GET /api/company/exercices | — | défaut | 200
+RESP | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 RESP | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -10998,6 +11013,7 @@ RESP-SANS-BRANCHE | GET /api/clients/:id/journal-saisies | inexistant | défaut 
 RESP-SANS-BRANCHE | GET /api/commerciaux | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company/exercices | — | défaut | 200
+RESP-SANS-BRANCHE | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 RESP-SANS-BRANCHE | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -11847,6 +11863,7 @@ SA | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client
 SA | GET /api/commerciaux | — | défaut | 200
 SA | GET /api/company | — | défaut | 200
 SA | GET /api/company/exercices | — | défaut | 200
+SA | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 400
 SA | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 SA | GET /api/comptabilite | — | défaut | 200
 SA | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 200
@@ -12606,6 +12623,7 @@ SUPPRIME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « 
 SUPPRIME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/comptabilite | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12833,6 +12851,7 @@ SYSTEME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « C
 SYSTEME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company/logo | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/comptabilite | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/comptabilite/comptes/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13150,6 +13169,7 @@ TECH | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Acc�
 TECH | GET /api/commerciaux | — | défaut | 200
 TECH | GET /api/company | — | défaut | 200
 TECH | GET /api/company/exercices | — | défaut | 200
+TECH | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 TECH | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
@@ -13999,6 +14019,7 @@ TECH-SANS-FICHE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 
 TECH-SANS-FICHE | GET /api/commerciaux | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company/exercices | — | défaut | 200
+TECH-SANS-FICHE | GET /api/company/exercices/etat-periodes-a-cheval.csv | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/company/logo | — | défaut | 404 « Aucun logo enregistré. »
 TECH-SANS-FICHE | GET /api/comptabilite | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/comptabilite/comptes/:id/journal | compte-comptable-clients | défaut | 403 « Accès réservé aux administrateurs »
