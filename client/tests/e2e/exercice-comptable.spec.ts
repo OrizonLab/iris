@@ -258,11 +258,19 @@ test.describe('Exercice comptable de la société', () => {
       comptes.push(await creation.json() as { id: string });
     }
     await sansExercice(request, session.token, async () => {
-      const verifierLectureSeule = async (exercice: Locator) => {
+      const verifierLectureSeule = async (exercice: Locator, renseigne: boolean) => {
         await expect(exercice.getByText('Seul un super administrateur peut saisir ou modifier l’exercice comptable.', { exact: true })).toBeVisible();
         await expect(exercice.getByRole('textbox')).toHaveCount(0);
         await expect(exercice.getByRole('radio')).toHaveCount(0);
-        await expect(exercice.getByRole('button')).toHaveCount(0);
+        // Lot 6, « État des périodes à cheval sur la clôture » (E5 A, cadrage point 8) : une fois l'exercice renseigné, le bloc porte
+        // le sous-bloc de l'état, dont la liste des clôtures et le bouton de téléchargement ne modifient rien. Ce sont alors le seul
+        // bouton et la seule liste du bloc ; sans exercice, ni sous-bloc, ni bouton, ni liste.
+        const etat = exercice.getByTestId('etat-periodes-a-cheval');
+        await expect(etat).toHaveCount(renseigne ? 1 : 0);
+        await expect(exercice.getByRole('button')).toHaveCount(renseigne ? 1 : 0);
+        await expect(etat.getByRole('button', { name: 'Télécharger l’état (CSV)', exact: true })).toHaveCount(renseigne ? 1 : 0);
+        await expect(exercice.getByRole('combobox')).toHaveCount(renseigne ? 1 : 0);
+        await expect(etat.getByRole('combobox', { name: 'Clôture', exact: true })).toHaveCount(renseigne ? 1 : 0);
       };
       for (const compte of comptes) {
         const page = await connexion(compte);
@@ -270,7 +278,7 @@ test.describe('Exercice comptable de la société', () => {
         const exercice = bloc(page);
         await expect(exercice.getByText('Date de clôture de l’exercice : non renseignée', { exact: true })).toBeVisible();
         await expect(exercice.getByText('Tant que les dates de l’exercice ne sont pas renseignées, Iris ne suppose aucune date.', { exact: true })).toBeVisible();
-        await verifierLectureSeule(exercice);
+        await verifierLectureSeule(exercice, false);
       }
       const T = await aujourdhuiSociete(request, session.token);
       const { debut, cloture } = exerciceAutourDe(T, 12);
@@ -282,7 +290,7 @@ test.describe('Exercice comptable de la société', () => {
         const exercice = bloc(page);
         await expect(exercice.getByText(`Exercice en cours : du ${fr(debut)} au ${fr(cloture)}`, { exact: true })).toBeVisible();
         await expect(exercice.getByText(`Exercice suivant : du ${fr(ajouterJours(cloture, 1))} au ${fr(`${annee(cloture) + 1}${cloture.slice(4)}`)}`, { exact: true })).toBeVisible();
-        await verifierLectureSeule(exercice);
+        await verifierLectureSeule(exercice, true);
       }
     });
   });

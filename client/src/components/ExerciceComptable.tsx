@@ -8,6 +8,7 @@ import {
   libelleStatutExercice, periodeExercice, regleFevrier, LIBELLE_DERNIER_JOUR_FEVRIER, LIBELLE_VINGT_HUIT_FEVRIER,
   type ChoixFevrier, type EtatExercices, type ExerciceLu,
 } from '../lib/exercices';
+import EtatPeriodesACheval from './EtatPeriodesACheval';
 
 /**
  * Bloc « Exercice comptable » de la page Société (lot « Date de clôture de l'exercice », demande de Nelson du
@@ -16,7 +17,8 @@ import {
  * comptes) ; l'administrateur et le directeur voient le bloc en lecture seule, comme le reste de la page.
  * Une durée autre que douze mois se confirme (message du serveur, puis nouvel envoi avec `confirmerDuree`). Après une
  * clôture passée, le début de l'exercice en cours est figé et les dates ne s'effacent plus : l'écran ne propose alors
- * que la clôture. Aucun traitement d'Iris ne lit encore ces dates.
+ * que la clôture. Seul l'état des périodes à cheval sur la clôture (./EtatPeriodesACheval.tsx, lot 6, E5 A) lit ces dates ;
+ * comme le reste du bloc, il est visible des comptes d'administration en lecture seule.
  */
 const MESSAGE_CHARGEMENT = 'Chargement de l’exercice comptable impossible.';
 const MESSAGE_ENREGISTREMENT = 'Enregistrement de l’exercice impossible.';
@@ -254,6 +256,8 @@ const ExerciceComptable = ({ modifiable }: { modifiable: boolean }) => {
       )}
 
       {!modifiable && <p className="text-sm text-gray-500">Seul un super administrateur peut saisir ou modifier l’exercice comptable.</p>}
+
+      {etat.renseigne && <EtatPeriodesACheval etat={etat} />}
     </section>
   );
 };

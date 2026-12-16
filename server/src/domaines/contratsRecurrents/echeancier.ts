@@ -165,7 +165,8 @@ export function dernierJourFacture(contrat: ContratPourEcheancier, lignes: Pick<
 }
 
 // Fraction exacte d'un prix mensuel pour [debut, fin] : somme, mois par mois, des jours couverts sur les jours du mois.
-function fractionMensuelle(debut: string, fin: string): [bigint, bigint] {
+// Exportée pour le test qui la compare au texte de l'état des périodes à cheval (administration/etatPeriodesACheval.ts).
+export function fractionMensuelle(debut: string, fin: string): [bigint, bigint] {
   let numerateur = 0n;
   let denominateur = 1n;
   let curseur = debut;

@@ -434,8 +434,9 @@ if (!TEST_DATABASE_URL) {
       // aucune route /api/v1), plus l'abandon d'un brouillon de facture d'échéance (lot CR-S2 : session seulement, aucune route
       // /api/v1), plus GET /api/factures/reglages-paiement (lot « paramètres de facturation », RC-17 et QN-4 : délai de paiement
       // par défaut et seuil d'avertissement lus par l'administration et l'assistante technique, session seulement, aucune route
-      // /api/v1).
-      assert.equal(routesSession.length, 227, 'routes de session de la table de D1a-1');
+      // /api/v1), plus GET /api/company/exercices/etat-periodes-a-cheval.csv (lot 6, E5 A : état des périodes à cheval sur la
+      // clôture, administration seule, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 228, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

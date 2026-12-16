@@ -342,6 +342,11 @@ export const ROUTES_SESSION = {
   // administrateur (requireSuperAdmin avant le gestionnaire). La saisie à corps vide répond 400 (clôture absente) sans rien
   // écrire : (a). L'effacement n'a ni corps ni paramètre : (c) ; sans exercice saisi, il n'écrit rien.
   'GET /api/company/exercices': L(),
+  // État des périodes à cheval sur la clôture (lot 6, E5 A ; RC-3 de l'avis de l'expert-comptable sur #846) : lecture seule, droits
+  // de l'export comptable (requireAdmin : administration seule). Sans paramètre de requête fixe : la route répond 400 (date de
+  // clôture absente) à qui passe sa garde, ce qui suffit à la matrice des entrées ; son contenu, ses refus 400 et 409 et ses droits
+  // par type de compte sont éprouvés par etat-periodes-a-cheval.test.mjs.
+  'GET /api/company/exercices/etat-periodes-a-cheval.csv': L(),
   'PUT /api/company/exercice-en-cours': A(),
   'DELETE /api/company/exercices': C3(),
   'GET /api/parametres/remuneration': L(),

@@ -111,3 +111,19 @@ export function exerciceSuivant(etat: EtatExercices): ExerciceLu | null {
 export function exercicesClos(etat: EtatExercices): ExerciceLu[] {
   return etat.exercices.filter((exercice) => exercice.statut === 'CLOS').reverse();
 }
+
+/**
+ * Clôtures proposées pour l'état des périodes à cheval sur la clôture (lot 6, E5 A) : celles des exercices clos et de
+ * l'exercice en cours, la plus récente d'abord, en AAAA-MM-JJ (le serveur refuse toute autre date).
+ */
+export function cloturesPourEtat(etat: EtatExercices): string[] {
+  return etat.exercices
+    .filter((exercice) => exercice.statut === 'CLOS' || exercice.statut === 'EN_COURS')
+    .map((exercice) => exercice.cloture.slice(0, 10))
+    .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+}
+
+/** Nom du fichier de l'état, comme celui que donne le serveur : etat-periodes-a-cheval-JJ-MM-AAAA.csv. */
+export function nomFichierEtatPeriodes(cloture: string): string {
+  return `etat-periodes-a-cheval-${jourFrancais(cloture)}.csv`;
+}

@@ -13,7 +13,7 @@
 //
 // Les jours sont des chaînes AAAA-MM-JJ (jour civil, sans heure) ; la base garde des dates seules, à minuit UTC.
 //
-// Aucun consommateur dans ce lot : rien d'Iris ne lit encore les exercices.
+// Consommateur : l'état des périodes à cheval sur la clôture (./etatPeriodesACheval.ts, lot 6, E5 A).
 
 export type Jour = string;
 
