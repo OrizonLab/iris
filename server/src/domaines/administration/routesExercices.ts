@@ -1,20 +1,26 @@
 import type { Express } from 'express';
 import { prisma, transactionVerifiee } from '../../db';
 import { type AuthRequest, requireAuth } from '../../http/auth';
-import { requireSuperAdmin } from '../../http/gardes';
+import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
 import { aujourdHuiEntreprise, dateIsoStricte, FUSEAU_HORAIRE_PAR_DEFAUT } from '../../commun/dates';
 import { getCompanySettings } from './metier';
 import {
   ConfirmationDureeRequise, ConflitExercice, REFUS_EXERCICE, SaisieExerciceInvalide, cloturePassee, controlerSaisieExercice,
-  exerciceDe, libelleExercice, listeExercices, statutExercice, type Exercice, type Jour, type LigneExercice,
+  exerciceDe, jourFrancais, libelleExercice, listeExercices, statutExercice, type Exercice, type Jour, type LigneExercice,
 } from './exercices';
+import { contenuEtat, lireDonneesEtat } from './etatPeriodesACheval';
 
 // Routes des exercices comptables (lot « Date de clôture de l'exercice ») : en session seulement, sans route /api/v1 (la clé
-// company:read ne couvre que l'identité de la société). Lecture ouverte à tout compte connecté, comme l'identité de la société ;
-// écriture réservée au super administrateur, comme la fiche de la société (permission cible societe.modifier,
-// docs/MODELE-DROITS-CIBLE.md). Chaque écriture se fait sous le verrou de CompanySettings, qui sérialise deux saisies simultanées,
+// company:read ne couvre que l'identité de la société). Lecture des dates ouverte à tout compte connecté, comme l'identité de la
+// société ; écriture réservée au super administrateur, comme la fiche de la société (permission cible societe.modifier,
+// docs/MODELE-DROITS-CIBLE.md). L'état des périodes à cheval sur une clôture (./etatPeriodesACheval.ts) a les droits de l'export
+// comptable : administration seule (requireAdmin ; permission cible comptabilite.exporter). Chaque écriture se fait sous le verrou de CompanySettings, qui sérialise deux saisies simultanées,
 // et se journalise dans la même transaction (domaine REGLAGES, type SOCIETE, gardé dix ans : NC-2).
+
+export const REFUS_CLOTURE_ETAT_INVALIDE = 'La date de clôture de l’état est absente ou invalide (JJ-MM-AAAA).';
+export const REFUS_ETAT_SANS_EXERCICE = 'Renseignez d’abord la date de clôture de l’exercice.';
+export const REFUS_CLOTURE_ETAT_INCONNUE = 'Cette date n’est pas la clôture d’un exercice clos ou en cours.';
 
 const REFUS_CHEVAUCHEMENT = 'Les dates de l’exercice viennent d’être modifiées par ailleurs : rechargez la page et recommencez.';
 
@@ -84,6 +90,27 @@ export function enregistrerRoutesExercices(app: Express): void {
       res.json(etatExercices(await lireLignes(prisma), aujourdhui));
     } catch {
       res.status(500).json({ error: 'Lecture des exercices impossible.' });
+    }
+  });
+
+  // État des périodes à cheval sur la clôture (lot 6, E5 A ; RC-3 de l'avis sur #846) : lecture seule, sans journal, comme
+  // l'export comptable. La date est la clôture d'un exercice, saisi ou déduit, clos ou en cours.
+  app.get('/api/company/exercices/etat-periodes-a-cheval.csv', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const cloture = lireJour(req.query.cloture);
+      if (!cloture) return res.status(400).json({ error: REFUS_CLOTURE_ETAT_INVALIDE });
+      const societe = await getCompanySettings();
+      const aujourdhui = aujourdHuiEntreprise(societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
+      const lignes = await lireLignes(prisma);
+      if (!lignes.length) return res.status(409).json({ error: REFUS_ETAT_SANS_EXERCICE });
+      const connue = listeExercices(lignes, aujourdhui).some((exercice) => exercice.cloture === cloture && statutExercice(exercice, aujourdhui) !== 'A_VENIR');
+      if (!connue) return res.status(400).json({ error: REFUS_CLOTURE_ETAT_INCONNUE });
+      const { echeances, avoirs } = await lireDonneesEtat(prisma, cloture);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="etat-periodes-a-cheval-${jourFrancais(cloture)}.csv"`);
+      res.send(contenuEtat(echeances, avoirs, cloture));
+    } catch {
+      res.status(500).json({ error: 'Lecture de l’état des périodes à cheval impossible.' });
     }
   });
 
