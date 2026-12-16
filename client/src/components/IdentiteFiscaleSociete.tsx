@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Landmark } from 'lucide-react';
 import {
-  CATEGORIES_ENTREPRISE, MOYENS_PAIEMENT_ATTENDUS, NON_RENSEIGNE, OPTIONS_DEBITS, type SaisieIdentiteFiscale,
+  CATEGORIES_ENTREPRISE, MOYENS_PAIEMENT_ATTENDUS, NON_RENSEIGNE, OPTIONS_DEBITS, REGIMES_TVA, type SaisieIdentiteFiscale,
 } from '../lib/identiteFiscale';
 
 /**
@@ -83,6 +83,14 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
             className="form-input"
           />
           <p id={`${id}-date-aide`} className="mt-1 text-xs text-gray-500">Au format JJ-MM-AAAA ; à saisir, elle n’est pas déduite de la catégorie.</p>
+        </div>
+
+        <div className="form-group min-w-0">
+          <label className="form-label" htmlFor={`${id}-regime`}>Régime de TVA</label>
+          <select id={`${id}-regime`} value={valeurs.regimeTva} disabled={!modifiable} onChange={(e) => maj('regimeTva', e.target.value)} className="form-input">
+            <option value="">{NON_RENSEIGNE}</option>
+            {REGIMES_TVA.map((regime) => <option key={regime.valeur} value={regime.valeur}>{regime.libelle}</option>)}
+          </select>
         </div>
 
         <div className="form-group min-w-0">

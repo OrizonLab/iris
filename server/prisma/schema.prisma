@@ -559,7 +559,8 @@ model CompanySettings {
   // l'installation, tous facultatifs et sans valeur par défaut, exigés seulement à l'activation du connecteur (FE-4).
   // Contrôles et lecture : src/domaines/administration/identiteFiscale.ts. L'IBAN et le BIC de cette fiche ne sont lus que
   // par l'administration, jamais par une clé d'intégration ; leur copie figée sur une facture (Facture.paiementIban et
-  // paiementBic, FE-2a-2) se lit avec les droits de la facture. Le régime de TVA attend sa liste de valeurs (question Q2).
+  // paiementBic, FE-2a-2) se lit avec les droits de la facture. Régime de TVA (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A ») :
+  // liste fermée de quatre codes, sans valeur par défaut (CompanySettings_regimeTva_check ; migration 20261216030000).
   siren                    String?
   categorieEntreprise      String?
   dateObligation           DateTime? @db.Date
@@ -569,6 +570,7 @@ model CompanySettings {
   iban                     String?
   bic                      String?
   moyenPaiementAttendu     String?
+  regimeTva                String?
   // Lot FE-2d-3b (FE-2 Q1 A) : contrôle de la facture électronique avant le numéro ; désactivé par défaut, journalisé.
   controleFactureElectronique Boolean @default(false)
   createdAt         DateTime @default(now())

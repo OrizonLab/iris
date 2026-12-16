@@ -14,6 +14,15 @@ export const CATEGORIES_ENTREPRISE = [
   { valeur: 'MICRO', libelle: 'Micro-entreprise' },
 ] as const;
 
+// Régimes de TVA de la société (réponse de Nelson du 13-12-2026 à FE-1 Q2, « A » : liste fermée de quatre valeurs, sans valeur
+// par défaut, à confirmer par le cabinet, Q-10) : codes enregistrés et libellés de la question.
+export const REGIMES_TVA = [
+  { valeur: 'REEL_NORMAL_MENSUEL', libelle: 'Réel normal mensuel' },
+  { valeur: 'REEL_NORMAL_TRIMESTRIEL', libelle: 'Réel normal trimestriel' },
+  { valeur: 'SIMPLIFIE', libelle: 'Simplifié' },
+  { valeur: 'FRANCHISE_EN_BASE', libelle: 'Franchise en base' },
+] as const;
+
 // Option pour les débits : trois états, enregistrés null, true ou false.
 export const OPTIONS_DEBITS = [
   { valeur: 'oui', libelle: 'Oui' },
@@ -27,6 +36,12 @@ export const MOYENS_PAIEMENT_ATTENDUS = MOYENS_REGLEMENT;
 export function libelleCategorieEntreprise(code: string | null | undefined): string {
   if (!code) return NON_RENSEIGNE;
   return CATEGORIES_ENTREPRISE.find((categorie) => categorie.valeur === code)?.libelle ?? code;
+}
+
+// Libellé d'un régime de TVA ; un code inconnu reste tel quel, une valeur vide vaut « Non renseigné ».
+export function libelleRegimeTva(code: string | null | undefined): string {
+  if (!code) return NON_RENSEIGNE;
+  return REGIMES_TVA.find((regime) => regime.valeur === code)?.libelle ?? code;
 }
 
 export function libelleOptionDebits(valeur: boolean | null | undefined): string {
@@ -44,14 +59,14 @@ export function libelleMoyenPaiementAttendu(code: string | null | undefined): st
 export type IdentiteFiscaleLue = {
   siren?: string | null; categorieEntreprise?: string | null; dateObligation?: string | null; optionDebits?: boolean | null;
   adresseReceptionStatuts?: string | null; adresseReceptionFactures?: string | null; iban?: string | null; bic?: string | null;
-  moyenPaiementAttendu?: string | null; controleFactureElectronique?: boolean;
+  moyenPaiementAttendu?: string | null; controleFactureElectronique?: boolean; regimeTva?: string | null;
 };
 
 // Saisie du formulaire : des chaînes, la date en JJ-MM-AAAA, l'option pour les débits en « oui », « non » ou vide.
 export type SaisieIdentiteFiscale = {
   siren: string; categorieEntreprise: string; dateObligation: string; optionDebits: '' | 'oui' | 'non';
   adresseReceptionStatuts: string; adresseReceptionFactures: string; iban: string; bic: string; moyenPaiementAttendu: string;
-  controleFactureElectronique: boolean;
+  controleFactureElectronique: boolean; regimeTva: string;
 };
 
 export const avecCoordonneesBancaires = (societe: object) => 'iban' in societe || 'bic' in societe;
@@ -69,6 +84,7 @@ export function saisieIdentiteFiscale(societe: IdentiteFiscaleLue): SaisieIdenti
     bic: societe.bic ?? '',
     moyenPaiementAttendu: societe.moyenPaiementAttendu ?? '',
     controleFactureElectronique: societe.controleFactureElectronique === true,
+    regimeTva: societe.regimeTva ?? '',
   };
 }
 
@@ -85,6 +101,7 @@ export function corpsIdentiteFiscale(saisie: SaisieIdentiteFiscale, coordonneesB
     adresseReceptionFactures: saisie.adresseReceptionFactures,
     moyenPaiementAttendu: saisie.moyenPaiementAttendu || null,
     controleFactureElectronique: saisie.controleFactureElectronique,
+    regimeTva: saisie.regimeTva || null,
   };
   if (coordonneesBancaires) {
     corps.iban = saisie.iban;

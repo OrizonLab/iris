@@ -5,13 +5,13 @@ import { TYPES_CLIENT_SIREN_EXIGE } from '../clients/metier';
 // Données de la société que la fiche FE-1 (docs/FACTURATION-ELECTRONIQUE-CIBLE.md, « Paramètres ») veut saisies, sans
 // valeur par défaut, avant l'activation du connecteur de facturation électronique (FE-4). Jusque-là, Iris se comporte
 // comme aujourd'hui (section 13, choix par défaut 3) : le contrôle est non bloquant, et l'émission d'une facture ne les
-// exige pas. Le régime de TVA, que la fiche nomme aussi, s'ajoutera à la liste avec son champ, quand sa liste de valeurs
-// sera décidée (question Q2) : neuf champs sur les dix de la fiche sont contrôlés aujourd'hui.
+// exige pas. Les dix champs de la fiche sont contrôlés, dont le régime de TVA depuis son lot (réponse Q2 A de Nelson du
+// 13-12-2026).
 
 type IdentiteFiscaleLue = {
   siren?: string | null; categorieEntreprise?: string | null; dateObligation?: Date | string | null; optionDebits?: boolean | null;
   adresseReceptionStatuts?: string | null; adresseReceptionFactures?: string | null; iban?: string | null; bic?: string | null;
-  moyenPaiementAttendu?: string | null;
+  moyenPaiementAttendu?: string | null; regimeTva?: string | null;
 };
 
 // Champs et libellés, dans l'ordre de la fiche.
@@ -20,6 +20,7 @@ export const CHAMPS_IDENTITE_FISCALE = [
   ['optionDebits', 'option pour les débits'],
   ['categorieEntreprise', 'catégorie d’entreprise'],
   ['dateObligation', 'date d’obligation d’émission électronique'],
+  ['regimeTva', 'régime de TVA'],
   ['adresseReceptionStatuts', 'adresse de réception des statuts (BT-34)'],
   ['adresseReceptionFactures', 'adresse de réception des factures'],
   ['iban', 'IBAN'],
@@ -41,7 +42,7 @@ export function champsIdentiteFiscaleManquants(societe: IdentiteFiscaleLue | nul
 
 // Contrôle que l'activation du connecteur (FE-4) reprendra : la société est prête quand chaque champ de la fiche est
 // renseigné. Critère de la fiche, « une société sans SIREN ne peut pas activer le connecteur » : partiel dans FE-1, qui ne
-// livre que ce contrôle ; FE-4 y ajoutera le régime de TVA avec son champ (question Q2).
+// livre que ce contrôle.
 export function societePretePourConnecteur(societe: IdentiteFiscaleLue | null | undefined): { pret: boolean; manquants: string[] } {
   const manquants = champsIdentiteFiscaleManquants(societe);
   return { pret: manquants.length === 0, manquants };
@@ -57,8 +58,8 @@ export function controleIdentiteFiscale(societe: IdentiteFiscaleLue | null | und
     pret,
     libelle: 'Identité fiscale (facturation électronique)',
     detail: pret
-      ? 'SIREN, option pour les débits, catégorie, date d’obligation, adresses de réception, IBAN, BIC et moyen de paiement sont renseignés. Le régime de TVA, dont la liste de valeurs reste à décider, n’est pas encore demandé.'
-      : `À renseigner avant l’activation de la facturation électronique, sans bloquer l’émission : ${manquants.join(', ')}. Le régime de TVA, dont la liste de valeurs reste à décider, n’est pas encore demandé.`,
+      ? 'SIREN, option pour les débits, catégorie, date d’obligation, régime de TVA, adresses de réception, IBAN, BIC et moyen de paiement sont renseignés.'
+      : `À renseigner avant l’activation de la facturation électronique, sans bloquer l’émission : ${manquants.join(', ')}.`,
     route: '/societe',
   };
 }

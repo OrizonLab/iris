@@ -9,7 +9,8 @@ import { PREFIXES_TVA_INTRACOMMUNAUTAIRE, REFUS_CODE_PAYS, libellePays } from '.
 // (FE-4), et « Prêt à facturer » les signale sans bloquer (factures/controlesIdentiteFiscale.ts). Depuis le lot FE-2d-2
 // (réponse Q4 A de Nelson du 13-12-2026, points 1 à 3) : IBAN contrôlé par son format et sa clé (ISO 13616), BIC par son
 // format (ISO 9362), TVA française rapprochée du SIREN. Ni clé de Luhn, ni clé de TVA française (Q4 A ne les demande pas). Le
-// régime de TVA attend son lot (réponse Q2 A, section 2 de la passation) : il n'est pas lu.
+// régime de TVA (réponse Q2 A de Nelson du 13-12-2026) est une liste fermée de quatre codes, sans valeur par défaut ; aucun
+// traitement ne le lit encore (périodicité de l'e-reporting : FE-8, après la question Q-10 au cabinet).
 
 // Code pays de la société (lot FE-2a-1, BT-40 ; réponses Q2 A et Q13 A de Nelson du 06-12-2026) : code ISO 3166-1 alpha-2 de
 // la liste des sites (../clients/pays), seule source du pays de la société. Un code hors liste est refusé avec le message des
@@ -28,6 +29,7 @@ export const REFUS_IBAN_SOCIETE = 'L’IBAN de la société est mal formé ou sa
 export const REFUS_BIC_SOCIETE = 'Le BIC de la société est mal formé : 8 ou 11 caractères, soit 4 lettres ou chiffres de l’établissement, 2 lettres du pays, 2 lettres ou chiffres de la localisation, puis, s’il y a lieu, 3 lettres ou chiffres de l’agence.';
 export const REFUS_TVA_SOCIETE = 'Le numéro de TVA intracommunautaire de la société est mal formé : code d’un État membre de l’Union européenne (FR, BE, DE…) suivi de 2 à 12 chiffres ou lettres ; pour la France, FR, une clé de 2 caractères puis les 9 chiffres du SIREN.';
 export const REFUS_CATEGORIE_ENTREPRISE = 'Catégorie d’entreprise inconnue : choisissez grande entreprise (GE), entreprise de taille intermédiaire (ETI), PME ou micro-entreprise (MICRO), ou laissez-la non renseignée.';
+export const REFUS_REGIME_TVA = 'Régime de TVA inconnu : choisissez réel normal mensuel, réel normal trimestriel, simplifié ou franchise en base, ou laissez-le non renseigné.';
 export const REFUS_DATE_OBLIGATION = 'La date d’obligation d’émission électronique doit être valide au format JJ-MM-AAAA, ou vide.';
 export const REFUS_OPTION_DEBITS = 'L’option pour les débits se règle par oui, non ou non renseignée.';
 export const REFUS_CONTROLE_FACTURE_ELECTRONIQUE = 'Le contrôle de la facture électronique avant le numéro se règle par oui ou non.';
@@ -38,6 +40,11 @@ export const REFUS_MOYEN_PAIEMENT_ATTENDU = `Moyen de paiement attendu inconnu :
 // Catégories d'entreprise (texte de N-01, « catégorie (GE, ETI, PME, micro) », lecture confirmée par Nelson le 05-12-2026 ;
 // liste fermée, choix par défaut 3 du cadrage, à confirmer). La base la garde aussi (CompanySettings_categorieEntreprise_check).
 export const CATEGORIES_ENTREPRISE = ['GE', 'ETI', 'PME', 'MICRO'] as const;
+
+// Régimes de TVA de la société (question FE-1 Q2 du 05-12-2026, liste du tableau de l'exigence EX-41 ; réponse de Nelson du
+// 13-12-2026, « A » : liste fermée, sans valeur par défaut, à confirmer par le cabinet, Q-10). Règle fiscale gardée dans le code
+// (règle permanente 1) ; une valeur ajoutée ou retirée passe par une petite PR, avec la contrainte CompanySettings_regimeTva_check.
+export const REGIMES_TVA = ['REEL_NORMAL_MENSUEL', 'REEL_NORMAL_TRIMESTRIEL', 'SIMPLIFIE', 'FRANCHISE_EN_BASE'] as const;
 
 // Préfixes des numéros de TVA intracommunautaire : définis dans ../clients/pays (module sans import), avec les États membres
 // qui en sont dérivés (lot FE-2d-2) ; réexportés ici pour les appelants existants.
@@ -175,6 +182,7 @@ export function identiteFiscalePayload(body: Record<string, unknown>): Record<st
   if (body.codePays !== undefined) data.codePays = lireCodePaysSociete(body.codePays);
   if (body.categorieEntreprise !== undefined) data.categorieEntreprise = valeurDeListe(body.categorieEntreprise, CATEGORIES_ENTREPRISE, REFUS_CATEGORIE_ENTREPRISE);
   if (body.dateObligation !== undefined) data.dateObligation = lireDateObligation(body.dateObligation);
+  if (body.regimeTva !== undefined) data.regimeTva = valeurDeListe(body.regimeTva, REGIMES_TVA, REFUS_REGIME_TVA);
   if (body.optionDebits !== undefined) data.optionDebits = lireOptionDebits(body.optionDebits);
   if (body.controleFactureElectronique !== undefined) data.controleFactureElectronique = lireControleFactureElectronique(body.controleFactureElectronique);
   for (const champ of ['adresseReceptionStatuts', 'adresseReceptionFactures'] as const) {
