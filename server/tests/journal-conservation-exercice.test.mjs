@@ -1,7 +1,19 @@
 // Lot « Conservation du journal des référentiels de facturation depuis la clôture de l'exercice » (E6 (2) ; réserve R4 de
-// l'avis de l'expert-comptable sur #811, issue #815), sur une base PostgreSQL jetable propre au fichier.
+// l'avis de l'expert-comptable sur #811, issue #815), puis petit lot « Conservation : la date la plus tardive » (option (d) de
+// l'erratum E-1), sur une base PostgreSQL jetable propre au fichier.
 //
-// Sources appliquées :
+// Règle en vigueur depuis le petit lot (d) (migration 20261217200000_journal_conservation_date_plus_tardive) :
+// - avis de l'expert-comptable du 17-12-2026 sur #942, section 4, erratum E-1, option (d) : « la suppression n'est possible que
+//   le lendemain de la plus tardive de deux dates, le 31-12 de l'année civile de l'entrée plus dix ans, ou la clôture de son
+//   exercice plus dix ans. Le repli sans exercice connu reste le même. » ;
+// - réponse de Nelson du 17-12-2026 à 14:08:27 UTC à la carte « Allonger la conservation du journal pour couvrir aussi la lecture
+//   « année civile » ? » : « Oui, la date la plus tardive » ;
+// - cadrage du petit lot, périmètre 1 (même signature, GREATEST(31-12 de l'année civile de l'entrée, clôture de son exercice) plus
+//   dix ans, repli inchangé) et choix par défaut, à confirmer, C2 : « année civile de l'entrée » lue au fuseau de la société, comme
+//   la date civile de l'entrée sous (c). Les lectures (b), 31-12 de l'année plus dix ans, et (c), clôture de l'exercice plus dix
+//   ans, sont donc retenues ensemble : chacune, seule, est écartée par un attendu ci-dessous, comme la plus précoce des deux.
+//
+// Sources du lot E6 (2), dont le repli, l'exercice de l'entrée, la règle de février et le fuseau restent en vigueur :
 // - avis de l'expert-comptable du 12-12-2026 sur #846, point 3 (RC-6), option (c) : « dix ans depuis la clôture de l'exercice
 //   qui contient l'entrée, comptés en jours civils au fuseau de la société, soit une suppression au plus tôt le lendemain du
 //   jour anniversaire de cette clôture » ; repli : « quand l'exercice de l'entrée n'est pas connu (paramètre vide, ou entrée
@@ -21,11 +33,12 @@
 // Ce qui est éprouvé ici, et non dans api.test.mjs (base partagée, où une ligne ExerciceComptable rendrait l'exercice connu pour
 // tous les fichiers) : (a) cloture_exercice_du_jour comparée, jour par jour, à exerciceDe compilé (dist), et
 // cloture_exercice_suivante à clotureSuivante ; (b) conservation_dix_ans_echue avec « maintenant » explicite (exemples de
-// l'avis, jour anniversaire et lendemain, fuseau, B2) ; (c) purge réelle par ses quatre chemins (démarrage, lecture, export,
-// réduction de la durée) et suppression directe, à l'horloge réelle, d'entrées protégées vieillies dont l'exercice, écrit en
-// SQL, est connu. Les timestamps sont écrits en SQL depuis des chaînes (jour, heure, fuseau), jamais depuis des `Date`.
+// l'erratum E-1 et de la section 5.3 de l'avis du 12-12-2026, jour de fin et lendemain, clôture au 31-12, 29-02, fuseau, B2,
+// année civile lue au fuseau de la société) ; (c) purge réelle par ses quatre chemins (démarrage, lecture, export, réduction de
+// la durée) et suppression directe, à l'horloge réelle, d'entrées protégées vieillies dont l'exercice, écrit en SQL, est connu.
+// Les timestamps sont écrits en SQL depuis des chaînes (jour, heure, fuseau), jamais depuis des `Date`.
 //
-// Fichier à base propre (aides/base-modele.mjs) : il écrit des exercices de 2016 et suivants, change le fuseau de la société et
+// Fichier à base propre (aides/base-modele.mjs) : il écrit des exercices de 2015 et suivants, change le fuseau de la société et
 // laisse des entrées protégées insupprimables, ce que les fichiers qui tournent en parallèle ne doivent pas voir. Il ne suppose
 // l'ordre d'aucun autre fichier. Sans TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
@@ -34,13 +47,15 @@ import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
 
-const TITRE = 'Journal des paramètres et des droits : une entrée d’un référentiel de facturation se garde dix ans après la clôture de l’exercice qui la contient, au fuseau de la société, et jamais tant que cet exercice n’est pas connu';
+const TITRE = 'Journal des paramètres et des droits : une entrée d’un référentiel de facturation se garde dix ans depuis la plus tardive de deux dates, le 31-12 de son année civile ou la clôture de l’exercice qui la contient, au fuseau de la société, et jamais tant que cet exercice n’est pas connu';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 const MIGRATION = '20261217140000_journal_conservation_exercice';
+const MIGRATION_DATE_PLUS_TARDIVE = '20261217200000_journal_conservation_date_plus_tardive';
 const PARIS = 'Europe/Paris';
 
-// Messages de la fonction du déclencheur, au mot près (cadrage, périmètre 1).
-const MESSAGE_EXERCICE = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de dix ans après la clôture de l\'exercice qui la contient, une fois cet exercice connu';
+// Messages de la fonction du déclencheur, au mot près (cadrage d'E6 (2), périmètre 1 ; message de la migration du petit lot (d),
+// qui nomme les deux dates). Lecture écartée : l'ancien message, qui ne nommait que la clôture de l'exercice.
+const MESSAGE_EXERCICE = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'exercice qui la contient, une fois cet exercice connu';
 const MESSAGE_DUREE = 'Journal des paramètres et des droits : une entrée ne se supprime qu\'au-delà de la durée de conservation';
 // Types protégés (TYPES_JOURNAL_REFERENTIELS_FACTURATION) et un type de chaque domaine parmi les autres.
 const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
@@ -189,8 +204,12 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([r.a, r.v], [plusAns(anniversaire, 10), plusAns(veille, 10)], 'témoin plusAns conforme à PostgreSQL');
       return { anniversaire, veille };
     };
-    // Exercice saisi de cent jours qui se clôt à `cloture`.
-    const exerciceClosLe = (cloture) => [ajouterJours(cloture, -99), cloture, regleAdmise(cloture)];
+    // Règle (d) à l'horloge réelle : seul le terme de la clôture borne exactement le jour courant D (le 31-12 d'une année plus dix
+    // ans ne vaut D − 1 que le 01-01). Les entrées dont l'échéance se joue à la clôture sont donc écrites dans l'année civile qui
+    // précède celle de la clôture (31-12 de cette année plus dix ans < D) : l'exercice saisi commence 99 jours avant le 31-12 de
+    // l'année d'avant et se clôt à `cloture` (465 jours au plus, sous la borne de 24 mois de ExerciceComptable_dates_check).
+    const finAnneePrecedente = (cloture) => `${Number(cloture.slice(0, 4)) - 1}-12-31`;
+    const exerciceAcheval = (cloture) => [ajouterJours(finAnneePrecedente(cloture), -99), cloture, regleAdmise(cloture)];
 
     // --- Chemins de la purge (purgerJournalAdministration) ---
     const CHEMINS = {
@@ -264,9 +283,13 @@ if (!TEST_DATABASE_URL) {
     // qu'en années ; une purge qui ne lirait pas la fonction de la base (elle divergerait du déclencheur, qui annulerait toute la
     // purge, C3) ; un préfiltre sans le jour de marge (une entrée échue d'une clôture au 29-02 serait laissée par la purge : seule
     // l'horloge réelle d'un 01-03 le montrerait, d'où ce contrat écrit) ou à onze ans.
+    // Petit lot (d), cadrage, périmètre 1 et 2 : même signature, une seule durée de dix ans, et le préfiltre de la purge inchangé
+    // (ce qui est échu sous (d) l'est sous (c), dont l'échéance n'est jamais plus tardive).
     test('les fonctions de la base sont en plpgsql, STABLE, sans SECURITY DEFINER ni réglage propre ; « maintenant » vaut par défaut l’horloge de la base ; la purge lit la même fonction, après un préfiltre de dix ans moins un jour', async () => {
-      const { rows: [migration] } = await sql.query('SELECT "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL AS ok FROM "_prisma_migrations" WHERE "migration_name" = $1', [MIGRATION]);
-      assert.equal(migration?.ok, true, `migration ${MIGRATION} appliquée`);
+      for (const nomMigration of [MIGRATION, MIGRATION_DATE_PLUS_TARDIVE]) {
+        const { rows: [migration] } = await sql.query('SELECT "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL AS ok FROM "_prisma_migrations" WHERE "migration_name" = $1', [nomMigration]);
+        assert.equal(migration?.ok, true, `migration ${nomMigration} appliquée`);
+      }
       const { rows } = await sql.query(`SELECT p.proname::text AS nom, pg_get_function_identity_arguments(p.oid) AS arguments, pg_get_function_result(p.oid) AS resultat,
           l.lanname::text AS langage, p.provolatile::text AS volatilite, p.prosecdef AS "securityDefiner", p.proconfig AS reglages, p.pronargdefaults::int AS defauts,
           pg_get_expr(p.proargdefaults, 0) AS "valeursParDefaut", p.prosrc AS corps
@@ -380,69 +403,168 @@ if (!TEST_DATABASE_URL) {
     // (b) Dix ans échus : « maintenant » explicite
     // ------------------------------------------------------------------------------------------------------------------
 
-    // Avis, section 5.3 (exercice clos le 30-06) et option (c) : fin du délai à la clôture de l'exercice de l'entrée plus dix ans,
-    // « la suppression n'est possible qu'à partir du lendemain de la date indiquée ». Entrées à midi, heure de Paris ; « maintenant »
-    // à 23 h 59 min 59 s le jour de fin (faux) et à minuit le lendemain (vrai), heure de Paris. Lectures écartées, chacune par une
-    // ligne : (a) date de l'entrée + dix ans (15-03-2027 serait supprimable le 16-03-2037, 01-07-2027 le 02-07-2037, 15-12-2027 le
-    // 16-12-2037, 29-02-2028 le 01-03-2038 : faux attendu ces jours-là) ; (b) 31-12 de l'année + dix ans (01-07-2027 et 15-12-2027
-    // supprimables le 01-01-2038 : faux attendu ; 15-03-2027 et 30-06-2027 gardés jusqu'au 31-12-2037 : vrai attendu le
-    // 01-07-2037) ; le jour anniversaire tenu pour échu (`>=`) ; onze ans ; un jour courant lu en UTC (minuit à Paris est 22 h UTC
-    // la veille en été : le lendemain serait encore faux) ; CURRENT_DATE au lieu de « maintenant » (tout serait faux avant 2037).
-    test('exemples de l’avis, exercice clos le 30-06 : une entrée se garde jusqu’au jour anniversaire de la clôture de son exercice plus dix ans, et se supprime à partir du lendemain, heure de Paris', async () => {
+    // Erratum E-1 de l'avis du 17-12-2026, option (d), et réponse de Nelson du 17-12-2026 (« Oui, la date la plus tardive ») ;
+    // exemples de l'avis pour un exercice clos le 30-06 (cadrage du petit lot, périmètre 4) : entrées du 01-01, du 15-03 et du
+    // 30-06-2027, fin du délai le 31-12-2037 ; entrées du 01-07 et du 15-12-2027, fin du délai le 30-06-2038 ; « la suppression
+    // n'est possible que le lendemain ». Entrées à midi, heure de Paris ; « maintenant » à 23 h 59 min 59 s le jour de fin (faux) et
+    // à minuit le lendemain (vrai), heure de Paris. Lectures écartées, chacune par au moins une ligne :
+    //  - (c) seule, clôture de l'exercice plus dix ans, la règle d'avant ce lot : 01-01, 15-03 et 30-06-2027 supprimables dès le
+    //    01-07-2037, 29-02-2028 dès le 01-07-2038 (faux attendu ces jours-là) ;
+    //  - (b) seule, 31-12 de l'année plus dix ans : 01-07 et 15-12-2027 supprimables dès le 01-01-2038 (faux attendu) ;
+    //  - (a), date de l'entrée plus dix ans : 01-01-2027 le 02-01-2037, 15-03-2027 le 16-03-2037, 01-07-2027 le 02-07-2037,
+    //    15-12-2027 le 16-12-2037, 29-02-2028 le 01-03-2038 (faux attendu) ;
+    //  - la plus précoce des deux dates (LEAST au lieu de GREATEST) : 15-03-2027 le 01-07-2037, 01-07-2027 le 01-01-2038 (faux) ;
+    //  - le 31-12 de l'année de la clôture au lieu de celle de l'entrée : 01-07-2027 gardé jusqu'au 31-12-2038 (vrai attendu le
+    //    01-07-2038) ; le 01-01 de l'année suivante au lieu du 31-12 : 15-03-2027 gardé le 01-01-2038 (vrai attendu) ;
+    //  - le jour de fin tenu pour échu (`>=`) ; onze ans ; un jour courant lu en UTC (minuit à Paris est 23 h UTC la veille en
+    //    hiver et 22 h UTC en été : le lendemain serait encore faux) ; CURRENT_DATE au lieu de « maintenant ».
+    test('exemples de l’avis (erratum E-1, option (d)), exercice clos le 30-06 : les entrées du 01-01, du 15-03 et du 30-06-2027 se suppriment à partir du 01-01-2038 et non le 31-12-2037, celles du 01-07 et du 15-12-2027 à partir du 01-07-2038, heure de Paris', async () => {
       await poserFuseau(PARIS);
       await poserExercices([['2026-07-01', '2027-06-30']]);
       const p = (jourHeure) => `${jourHeure} ${PARIS}`;
       await verifierCas([
-        // 15-03-2027 (12 h, heure d'hiver) : fin 30-06-2037.
-        ['2027-03-15 11:00:00', p('2037-06-30 23:59:59'), false, '15-03-2027, jour anniversaire'],
-        ['2027-03-15 11:00:00', p('2037-07-01 00:00:00'), true, '15-03-2027, lendemain'],
+        // 01-01-2027 (12 h, heure d'hiver) : exercice clos le 30-06-2027 ; fin max(31-12-2027, 30-06-2027) + dix ans = 31-12-2037.
+        ['2027-01-01 11:00:00', p('2037-01-02 00:00:00'), false, '01-01-2027, lendemain de la lecture (a)'],
+        ['2027-01-01 11:00:00', p('2037-07-01 00:00:00'), false, '01-01-2027, lendemain de la lecture (c)'],
+        ['2027-01-01 11:00:00', p('2037-12-31 23:59:59'), false, '01-01-2027, 31-12-2037, jour de fin'],
+        ['2027-01-01 11:00:00', p('2038-01-01 00:00:00'), true, '01-01-2027, 01-01-2038, lendemain'],
+        // 15-03-2027 : fin 31-12-2037.
         ['2027-03-15 11:00:00', p('2037-03-16 00:00:00'), false, '15-03-2027, lendemain de la lecture (a)'],
-        // 30-06-2027 (12 h, heure d'été) : fin 30-06-2037 ; dernier jour de l'exercice.
-        ['2027-06-30 10:00:00', p('2037-06-30 23:59:59'), false, '30-06-2027, jour anniversaire'],
-        ['2027-06-30 10:00:00', p('2037-07-01 00:00:00'), true, '30-06-2027, lendemain (la lecture (b) garderait jusqu’au 31-12-2037)'],
-        // 01-07-2027 : exercice déduit, fin 30-06-2038.
+        ['2027-03-15 11:00:00', p('2037-07-01 00:00:00'), false, '15-03-2027, lendemain de la lecture (c) ou de la plus précoce des deux dates'],
+        ['2027-03-15 11:00:00', p('2037-12-31 23:59:59'), false, '15-03-2027, 31-12-2037, jour de fin'],
+        ['2027-03-15 11:00:00', p('2038-01-01 00:00:00'), true, '15-03-2027, 01-01-2038, lendemain'],
+        // 30-06-2027 (12 h, heure d'été), dernier jour de l'exercice : fin 31-12-2037.
+        ['2027-06-30 10:00:00', p('2037-07-01 00:00:00'), false, '30-06-2027, lendemain de la lecture (c)'],
+        ['2027-06-30 10:00:00', p('2037-12-31 23:59:59'), false, '30-06-2027, 31-12-2037, jour de fin'],
+        ['2027-06-30 10:00:00', p('2038-01-01 00:00:00'), true, '30-06-2027, 01-01-2038, lendemain'],
+        // 01-07-2027 : exercice déduit, clos le 30-06-2028 ; fin max(31-12-2027, 30-06-2028) + dix ans = 30-06-2038.
         ['2027-07-01 10:00:00', p('2037-07-02 00:00:00'), false, '01-07-2027, lendemain de la lecture (a)'],
-        ['2027-07-01 10:00:00', p('2038-01-01 00:00:00'), false, '01-07-2027, lendemain de la lecture (b)'],
-        ['2027-07-01 10:00:00', p('2038-06-30 23:59:59'), false, '01-07-2027, jour anniversaire'],
-        ['2027-07-01 10:00:00', p('2038-07-01 00:00:00'), true, '01-07-2027, lendemain'],
+        ['2027-07-01 10:00:00', p('2038-01-01 00:00:00'), false, '01-07-2027, lendemain de la lecture (b) ou de la plus précoce des deux dates'],
+        ['2027-07-01 10:00:00', p('2038-06-30 23:59:59'), false, '01-07-2027, 30-06-2038, jour de fin'],
+        ['2027-07-01 10:00:00', p('2038-07-01 00:00:00'), true, '01-07-2027, 01-07-2038, lendemain (le 31-12 de l’année de la clôture garderait jusqu’au 31-12-2038)'],
         // 15-12-2027 : fin 30-06-2038.
         ['2027-12-15 11:00:00', p('2037-12-16 00:00:00'), false, '15-12-2027, lendemain de la lecture (a)'],
         ['2027-12-15 11:00:00', p('2038-01-01 00:00:00'), false, '15-12-2027, lendemain de la lecture (b)'],
-        ['2027-12-15 11:00:00', p('2038-06-30 23:59:59'), false, '15-12-2027, jour anniversaire'],
-        ['2027-12-15 11:00:00', p('2038-07-01 00:00:00'), true, '15-12-2027, lendemain'],
-        // 29-02-2028 : fin 30-06-2038.
+        ['2027-12-15 11:00:00', p('2038-06-30 23:59:59'), false, '15-12-2027, 30-06-2038, jour de fin'],
+        ['2027-12-15 11:00:00', p('2038-07-01 00:00:00'), true, '15-12-2027, 01-07-2038, lendemain'],
+        // 29-02-2028 : exercice clos le 30-06-2028 ; fin max(31-12-2028, 30-06-2028) + dix ans = 31-12-2038.
         ['2028-02-29 11:00:00', p('2038-03-01 00:00:00'), false, '29-02-2028, lendemain de la lecture (a)'],
-        ['2028-02-29 11:00:00', p('2038-06-30 23:59:59'), false, '29-02-2028, jour anniversaire'],
-        ['2028-02-29 11:00:00', p('2038-07-01 00:00:00'), true, '29-02-2028, lendemain'],
+        ['2028-02-29 11:00:00', p('2038-07-01 00:00:00'), false, '29-02-2028, lendemain de la lecture (c)'],
+        ['2028-02-29 11:00:00', p('2038-12-31 23:59:59'), false, '29-02-2028, 31-12-2038, jour de fin'],
+        ['2028-02-29 11:00:00', p('2039-01-01 00:00:00'), true, '29-02-2028, 01-01-2039, lendemain'],
         // Bien avant, bien après.
         ['2027-03-15 11:00:00', p('2030-01-01 12:00:00'), false, '15-03-2027, trois ans après'],
         ['2027-03-15 11:00:00', p('2050-01-01 12:00:00'), true, '15-03-2027, vingt-trois ans après'],
-        // Lendemain en UTC, pas encore à Paris (22 h 30 UTC le 30-06 = 00 h 30 à Paris le 01-07) et l'inverse.
-        ['2027-03-15 11:00:00', '2037-06-30 22:30:00+00', true, '15-03-2027, 00 h 30 à Paris le lendemain, 22 h 30 UTC le jour anniversaire'],
-        ['2027-03-15 11:00:00', '2037-06-30 21:59:59+00', false, '15-03-2027, 23 h 59 à Paris le jour anniversaire'],
-      ], 'exemples de la section 5.3 de l’avis');
+        // Lendemain à Paris, pas encore en UTC, et l'inverse : en hiver (23 h UTC le 31-12 = minuit à Paris le 01-01) et en été
+        // (22 h UTC le 30-06 = minuit à Paris le 01-07).
+        ['2027-03-15 11:00:00', '2037-12-31 23:30:00+00', true, '15-03-2027, 00 h 30 à Paris le 01-01-2038, 23 h 30 UTC le jour de fin'],
+        ['2027-03-15 11:00:00', '2037-12-31 22:59:59+00', false, '15-03-2027, 23 h 59 min 59 s à Paris le 31-12-2037'],
+        ['2027-07-01 10:00:00', '2038-06-30 22:30:00+00', true, '01-07-2027, 00 h 30 à Paris le 01-07-2038, 22 h 30 UTC le jour de fin'],
+        ['2027-07-01 10:00:00', '2038-06-30 21:59:59+00', false, '01-07-2027, 23 h 59 min 59 s à Paris le 30-06-2038'],
+      ], 'exemples de l’erratum E-1 de l’avis');
+    });
+
+    // Cadrage du petit lot, périmètre 4 : « clôture au 31-12 inchangée » : les deux dates coïncident, et la règle (d) rend ce que
+    // rendait (c). Et un premier exercice saisi de dix-huit mois (01-07-2026 au 31-12-2027) : pour une entrée de 2026, la clôture
+    // est la plus tardive. Lectures écartées : (b) seule (l'entrée du 15-09-2026 serait supprimable le 01-01-2037) ; un jour de
+    // fin tenu pour échu ; onze ans ; le 01-01 de l'année suivante au lieu du 31-12 (le lendemain serait encore faux).
+    test('clôture au 31-12 : une entrée se supprime le lendemain du 31-12 de son année plus dix ans, comme avant ; pour un premier exercice de dix-huit mois, le lendemain de sa clôture plus dix ans, même pour une entrée de l’année précédente', async () => {
+      await poserFuseau(PARIS);
+      const p = (jourHeure) => `${jourHeure} ${PARIS}`;
+      await poserExercices([['2026-01-01', '2026-12-31']]);
+      await verifierCas([
+        ['2026-01-01 11:00:00', p('2036-12-31 23:59:59'), false, '01-01-2026, 31-12-2036, jour de fin'],
+        ['2026-01-01 11:00:00', p('2037-01-01 00:00:00'), true, '01-01-2026, 01-01-2037, lendemain'],
+        ['2026-03-15 11:00:00', p('2036-12-31 23:59:59'), false, '15-03-2026, 31-12-2036, jour de fin'],
+        ['2026-03-15 11:00:00', p('2037-01-01 00:00:00'), true, '15-03-2026, 01-01-2037, lendemain'],
+        ['2026-12-31 11:00:00', p('2036-12-31 23:59:59'), false, '31-12-2026, jour de la clôture, 31-12-2036'],
+        ['2026-12-31 11:00:00', p('2037-01-01 00:00:00'), true, '31-12-2026, jour de la clôture, 01-01-2037'],
+        ['2027-03-15 11:00:00', p('2037-12-31 23:59:59'), false, '15-03-2027, exercice déduit clos le 31-12-2027, 31-12-2037'],
+        ['2027-03-15 11:00:00', p('2038-01-01 00:00:00'), true, '15-03-2027, exercice déduit clos le 31-12-2027, 01-01-2038'],
+      ], 'clôture au 31-12');
+      await poserExercices([['2026-07-01', '2027-12-31']]);
+      await verifierCas([
+        ['2026-09-15 10:00:00', p('2037-01-01 00:00:00'), false, '15-09-2026, lendemain de la lecture (b)'],
+        ['2026-09-15 10:00:00', p('2037-12-31 23:59:59'), false, '15-09-2026, 31-12-2037, jour de fin'],
+        ['2026-09-15 10:00:00', p('2038-01-01 00:00:00'), true, '15-09-2026, 01-01-2038, lendemain'],
+        ['2027-03-15 11:00:00', p('2037-12-31 23:59:59'), false, '15-03-2027, 31-12-2037, jour de fin'],
+        ['2027-03-15 11:00:00', p('2038-01-01 00:00:00'), true, '15-03-2027, 01-01-2038, lendemain'],
+      ], 'premier exercice de dix-huit mois');
+    });
+
+    // Choix C2 du cadrage du petit lot (« année civile de l'entrée » lue au fuseau de la société), le sens dangereux : une entrée
+    // faite à 00 h 30, heure de Paris, le 01-01-2028 (23 h 30 UTC le 31-12-2027), dans un exercice clos le 30-06-2028, est de 2028 :
+    // fin max(31-12-2028, 30-06-2028) + dix ans = 31-12-2038, supprimable à partir du 01-01-2039 seulement. Lue en UTC, son année
+    // serait 2027 : fin max(31-12-2027, 30-06-2028) + dix ans = 30-06-2038, supprimable dès le 01-07-2038, six mois trop tôt.
+    // Bornes exactes de minuit à Paris le 01-01-2028 (22 h 59 min 59 s et 23 h UTC). Le résultat ne dépend pas du fuseau de la
+    // session PostgreSQL (UTC, Kiritimati à UTC+14, Los Angeles). Lectures écartées : l'année lue sur le timestamp UTC
+    // (`extract(year FROM cree)`), la date entière lue en UTC (même effet), (c) seule (01-07-2038 vrai), un jour courant lu en UTC.
+    test('année civile au fuseau de la société (C2) : l’entrée faite à 00 h 30, heure de Paris, le 01-01-2028 (31-12-2027 en UTC), d’un exercice clos le 30-06-2028, ne se supprime pas avant le 01-01-2039, et celle de 23 h 59 min 59 s le 31-12-2027 à partir du 01-07-2038, quel que soit le fuseau de la session', async () => {
+      await poserFuseau(PARIS);
+      const p = (jourHeure) => `${jourHeure} ${PARIS}`;
+      const cas = [
+        ['2027-12-31 23:30:00', p('2038-07-01 00:00:00'), false, '00 h 30 le 01-01-2028 à Paris, 01-07-2038 (l’année UTC, 2027, la rendrait supprimable)'],
+        ['2027-12-31 23:30:00', p('2038-12-31 23:59:59'), false, '00 h 30 le 01-01-2028 à Paris, 31-12-2038, jour de fin'],
+        ['2027-12-31 23:30:00', p('2039-01-01 00:00:00'), true, '00 h 30 le 01-01-2028 à Paris, 01-01-2039, lendemain'],
+        ['2027-12-31 23:00:00', p('2038-07-01 00:00:00'), false, 'minuit le 01-01-2028 à Paris, 01-07-2038'],
+        ['2027-12-31 23:00:00', p('2039-01-01 00:00:00'), true, 'minuit le 01-01-2028 à Paris, 01-01-2039'],
+        ['2027-12-31 22:59:59', p('2038-06-30 23:59:59'), false, '23 h 59 min 59 s le 31-12-2027 à Paris, 30-06-2038, jour de fin'],
+        ['2027-12-31 22:59:59', p('2038-07-01 00:00:00'), true, '23 h 59 min 59 s le 31-12-2027 à Paris, 01-07-2038, lendemain'],
+        ['2027-12-31 22:30:00', p('2038-06-30 23:59:59'), false, '23 h 30 le 31-12-2027 à Paris, jour de fin'],
+        ['2027-12-31 22:30:00', p('2038-07-01 00:00:00'), true, '23 h 30 le 31-12-2027 à Paris, lendemain'],
+      ];
+      await poserExercices([['2027-07-01', '2028-06-30']]);
+      const { rows: [temoin] } = await sql.query('SELECT to_char(\'2027-12-31 23:30:00\'::timestamp, \'YYYY\') AS utc, to_char((\'2027-12-31 23:30:00\'::timestamp AT TIME ZONE \'UTC\') AT TIME ZONE $1, \'YYYY-MM-DD HH24:MI\') AS paris', [PARIS]);
+      assert.deepEqual([temoin.utc, temoin.paris], ['2027', '2028-01-01 00:30'], 'l’entrée est de 2027 en UTC et du 01-01-2028 à Paris');
+      try {
+        for (const fuseauSession of ['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles']) {
+          await sql.query(`SET TIME ZONE '${fuseauSession}'`);
+          await verifierCas(cas, `année civile au fuseau de la société, session ${fuseauSession}`);
+        }
+      } finally {
+        await sql.query('SET TIME ZONE \'UTC\'');
+      }
     });
 
     // C2 : `date + interval '10 years'` ; une clôture au 29-02 donne le 28-02 (exemple (a) de l'avis : 29-02-2028 → 28-02-2038).
-    // Lectures écartées : dix fois 365 jours ou 3 653 jours (le 01-03-2038 serait encore faux : 29-02-2028 + 3 653 jours =
-    // 01-03-2038) ; un « 29-02-2038 » inexistant (make_date lèverait une erreur) ; une clôture déduite au 29-02 tenue pour le 28-02.
-    test('une clôture au 29-02 plus dix ans tombe le 28-02 : l’entrée se garde jusqu’au 28-02 et se supprime à partir du 01-03, que la clôture soit saisie ou déduite', async () => {
+    // Sous la règle (d), la clôture au 29-02-2028 ne borne le délai que pour les entrées de 2027 (31-12-2027 < 29-02-2028) ; pour
+    // celles de 2028, le 31-12-2028 est le plus tardif. Lectures écartées : dix fois 365 jours ou 3 653 jours (le 01-03-2038 serait
+    // encore faux : 29-02-2028 + 3 653 jours = 01-03-2038) ; un « 29-02-2038 » inexistant (make_date lèverait une erreur) ; une
+    // clôture déduite au 29-02 tenue pour le 28-02 ; (c) seule (les entrées de 2028, et celle du 28-02-2027, seraient supprimables
+    // dès le lendemain de leur clôture plus dix ans : faux attendu) ; (b) seule (l'entrée du 15-06-2027 le serait dès le 01-01-2038,
+    // celle du 15-06-2026 dès le 01-01-2037 : faux attendu le 28-02 qui suit).
+    test('une clôture au 29-02 plus dix ans tombe le 28-02 : l’entrée de l’année précédente se garde jusqu’au 28-02 et se supprime à partir du 01-03, que la clôture soit saisie ou déduite ; l’entrée de l’année de la clôture se garde jusqu’au 31-12 de son année plus dix ans', async () => {
       await poserFuseau(PARIS);
       const p = (jourHeure) => `${jourHeure} ${PARIS}`;
       await poserExercices([['2027-03-01', '2028-02-29', true]]);
       await verifierCas([
-        ['2027-06-15 10:00:00', p('2038-02-28 23:59:59'), false, 'clôture saisie au 29-02-2028, 28-02-2038'],
-        ['2027-06-15 10:00:00', p('2038-03-01 00:00:00'), true, 'clôture saisie au 29-02-2028, 01-03-2038'],
-        ['2028-02-29 22:59:59', p('2038-03-01 00:00:00'), true, 'dernière seconde du 29-02-2028 à Paris, 01-03-2038'],
+        // 15-06-2027 : fin max(31-12-2027, 29-02-2028) + dix ans = 28-02-2038.
+        ['2027-06-15 10:00:00', p('2038-02-28 23:59:59'), false, 'clôture saisie au 29-02-2028, entrée de 2027, 28-02-2038'],
+        ['2027-06-15 10:00:00', p('2038-03-01 00:00:00'), true, 'clôture saisie au 29-02-2028, entrée de 2027, 01-03-2038'],
+        // Dernière seconde du 29-02-2028 à Paris : fin max(31-12-2028, 29-02-2028) + dix ans = 31-12-2038.
+        ['2028-02-29 22:59:59', p('2038-03-01 00:00:00'), false, 'dernière seconde du 29-02-2028 à Paris, 01-03-2038 (lecture (c))'],
+        ['2028-02-29 22:59:59', p('2038-12-31 23:59:59'), false, 'dernière seconde du 29-02-2028 à Paris, 31-12-2038, jour de fin'],
+        ['2028-02-29 22:59:59', p('2039-01-01 00:00:00'), true, 'dernière seconde du 29-02-2028 à Paris, 01-01-2039, lendemain'],
+        // Minuit à Paris le 01-03-2028 : exercice suivant, clos le 28-02-2029 ; fin max(31-12-2028, 28-02-2029) + dix ans = 28-02-2039.
         ['2028-02-29 23:00:00', p('2039-02-28 23:59:59'), false, 'minuit à Paris le 01-03-2028 : exercice suivant, clos le 28-02-2029'],
         ['2028-02-29 23:00:00', p('2039-03-01 00:00:00'), true, 'exercice suivant, clos le 28-02-2029, lendemain de son anniversaire'],
       ], 'clôture saisie au 29-02');
       await poserExercices([['2026-03-01', '2027-02-28', true]]);
       await verifierCas([
-        ['2028-01-10 11:00:00', p('2038-02-28 23:59:59'), false, 'clôture déduite au 29-02-2028, 28-02-2038'],
-        ['2028-01-10 11:00:00', p('2038-03-01 00:00:00'), true, 'clôture déduite au 29-02-2028, 01-03-2038'],
-        ['2027-02-28 11:00:00', p('2037-03-01 00:00:00'), true, 'clôture saisie au 28-02-2027, 01-03-2037'],
-        ['2027-02-28 11:00:00', p('2037-02-28 23:59:59'), false, 'clôture saisie au 28-02-2027, 28-02-2037'],
+        // Exercice déduit du 01-03-2027 au 29-02-2028 : 15-06-2027, fin 28-02-2038.
+        ['2027-06-15 10:00:00', p('2038-02-28 23:59:59'), false, 'clôture déduite au 29-02-2028, entrée de 2027, 28-02-2038'],
+        ['2027-06-15 10:00:00', p('2038-03-01 00:00:00'), true, 'clôture déduite au 29-02-2028, entrée de 2027, 01-03-2038'],
+        // 10-01-2028, même exercice : fin max(31-12-2028, 29-02-2028) + dix ans = 31-12-2038.
+        ['2028-01-10 11:00:00', p('2038-03-01 00:00:00'), false, 'clôture déduite au 29-02-2028, entrée de 2028, 01-03-2038 (lecture (c))'],
+        ['2028-01-10 11:00:00', p('2038-12-31 23:59:59'), false, 'clôture déduite au 29-02-2028, entrée de 2028, 31-12-2038'],
+        ['2028-01-10 11:00:00', p('2039-01-01 00:00:00'), true, 'clôture déduite au 29-02-2028, entrée de 2028, 01-01-2039'],
+        // Exercice saisi clos le 28-02-2027 : 15-06-2026, fin max(31-12-2026, 28-02-2027) + dix ans = 28-02-2037.
+        ['2026-06-15 10:00:00', p('2037-02-28 23:59:59'), false, 'clôture saisie au 28-02-2027, entrée de 2026, 28-02-2037'],
+        ['2026-06-15 10:00:00', p('2037-03-01 00:00:00'), true, 'clôture saisie au 28-02-2027, entrée de 2026, 01-03-2037'],
+        // 28-02-2027, jour de cette clôture : fin max(31-12-2027, 28-02-2027) + dix ans = 31-12-2037.
+        ['2027-02-28 11:00:00', p('2037-03-01 00:00:00'), false, 'clôture saisie au 28-02-2027, entrée du jour de clôture, 01-03-2037 (lecture (c))'],
+        ['2027-02-28 11:00:00', p('2037-12-31 23:59:59'), false, 'clôture saisie au 28-02-2027, entrée du jour de clôture, 31-12-2037'],
+        ['2027-02-28 11:00:00', p('2038-01-01 00:00:00'), true, 'clôture saisie au 28-02-2027, entrée du jour de clôture, 01-01-2038'],
       ], 'clôture déduite au 29-02');
     });
 
@@ -451,8 +573,11 @@ if (!TEST_DATABASE_URL) {
     // à Paris, heure d'été, pour une clôture au 30-06) relève de l'exercice suivant : supprimable un an plus tard que l'exercice
     // clos. Et le critère du cadrage : l'entrée de 23 h 30 à Paris le jour de la clôture relève de l'exercice clos. Bornes exactes
     // de minuit à Paris (22 h 59 min 59 s et 23 h UTC en hiver ; 21 h 59 min 59 s et 22 h UTC en été). Le résultat ne dépend pas du
-    // fuseau de la session PostgreSQL (UTC, Kiritimati à UTC+14, Los Angeles). Lectures écartées : `"createdAt"::date`, la date
-    // UTC (l'entrée de 00 h 30 serait supprimable un an trop tôt) ; un seul `AT TIME ZONE fuseau` sur le timestamp sans fuseau,
+    // fuseau de la session PostgreSQL (UTC, Kiritimati à UTC+14, Los Angeles). Règle (d) : pour la clôture au 30-06-2027, l'entrée
+    // de l'exercice clos se garde jusqu'au 31-12-2027 plus dix ans (31-12 plus tardif), celle de l'exercice suivant jusqu'au
+    // 30-06-2038 ; la date UTC rattacherait l'entrée de 00 h 30 le 01-07-2027 à l'exercice clos, supprimable dès le 01-01-2038, six
+    // mois trop tôt (faux attendu le 15-01-2038). Lectures écartées : `"createdAt"::date`, la date UTC (l'entrée de 00 h 30 serait
+    // supprimable un an trop tôt pour la clôture au 31-12, six mois pour celle au 30-06) ; un seul `AT TIME ZONE fuseau` sur le timestamp sans fuseau,
     // qui le lit comme une heure de Paris et décale à l'envers ; `(cree AT TIME ZONE 'UTC')::date`, qui dépend du fuseau de la
     // session ; un jour courant lu au fuseau de la session ou en UTC.
     test('fuseau (B2) : l’entrée faite à 00 h 30 ou 01 h 30, heure de Paris, le premier jour de l’exercice suivant relève de cet exercice, et celle de 23 h 30 le jour de la clôture de l’exercice clos, quel que soit le fuseau de la session', async () => {
@@ -471,15 +596,18 @@ if (!TEST_DATABASE_URL) {
         ['2026-12-31 22:30:00', '2036-12-31 23:00:00+00', true, '23 h 30 le 31-12-2026 à Paris, minuit à Paris le lendemain (23 h UTC le jour anniversaire)'],
       ];
       const ete = [
-        // Clôture au 30-06-2027 ; exercice suivant déduit, clos le 30-06-2028.
-        ['2027-06-30 22:30:00', '2037-07-15 12:00:00+00', false, '00 h 30 le 01-07-2027 à Paris, mi-juillet 2037'],
-        ['2027-06-30 23:30:00', '2037-07-15 12:00:00+00', false, '01 h 30 le 01-07-2027 à Paris, mi-juillet 2037'],
-        ['2027-06-30 23:30:00', p('2038-06-30 23:59:59'), false, '01 h 30 le 01-07-2027 à Paris, jour anniversaire de la clôture de 2028'],
+        // Clôture au 30-06-2027 ; exercice suivant déduit, clos le 30-06-2028. Fin du délai : 31-12-2037 pour l'exercice clos
+        // (31-12-2027 plus tardif que sa clôture), 30-06-2038 pour l'exercice suivant.
+        ['2027-06-30 22:30:00', '2038-01-15 12:00:00+00', false, '00 h 30 le 01-07-2027 à Paris, mi-janvier 2038 (la date UTC la rattacherait à l’exercice clos)'],
+        ['2027-06-30 23:30:00', '2038-01-15 12:00:00+00', false, '01 h 30 le 01-07-2027 à Paris, mi-janvier 2038'],
+        ['2027-06-30 23:30:00', p('2038-06-30 23:59:59'), false, '01 h 30 le 01-07-2027 à Paris, jour de fin de l’exercice suivant'],
         ['2027-06-30 23:30:00', p('2038-07-01 00:00:00'), true, '01 h 30 le 01-07-2027 à Paris, lendemain'],
-        ['2027-06-30 22:00:00', p('2038-06-30 23:59:59'), false, 'minuit le 01-07-2027 à Paris'],
-        ['2027-06-30 21:59:59', p('2037-07-01 00:00:00'), true, '23 h 59 min 59 s le 30-06-2027 à Paris'],
-        ['2027-06-30 21:30:00', p('2037-06-30 23:59:59'), false, '23 h 30 le 30-06-2027 à Paris, jour anniversaire'],
-        ['2027-06-30 21:30:00', p('2037-07-01 00:00:00'), true, '23 h 30 le 30-06-2027 à Paris, lendemain'],
+        ['2027-06-30 22:00:00', p('2038-01-01 00:00:00'), false, 'minuit le 01-07-2027 à Paris, 01-01-2038'],
+        ['2027-06-30 22:00:00', p('2038-06-30 23:59:59'), false, 'minuit le 01-07-2027 à Paris, 30-06-2038'],
+        ['2027-06-30 21:59:59', p('2037-12-31 23:59:59'), false, '23 h 59 min 59 s le 30-06-2027 à Paris, 31-12-2037, jour de fin'],
+        ['2027-06-30 21:59:59', p('2038-01-01 00:00:00'), true, '23 h 59 min 59 s le 30-06-2027 à Paris, 01-01-2038, lendemain'],
+        ['2027-06-30 21:30:00', p('2037-12-31 23:59:59'), false, '23 h 30 le 30-06-2027 à Paris, jour de fin'],
+        ['2027-06-30 21:30:00', p('2038-01-01 00:00:00'), true, '23 h 30 le 30-06-2027 à Paris, lendemain'],
       ];
       try {
         for (const fuseauSession of ['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles']) {
@@ -498,9 +626,11 @@ if (!TEST_DATABASE_URL) {
     // ligne manque (FUSEAU_HORAIRE_PAR_DEFAUT) ; un fuseau invalide rend faux (aucune suppression), sans erreur. Les bornes de
     // minuit à Paris (UTC+1 en hiver, UTC+2 en été) fixent le décalage lu. Lectures écartées : un fuseau vide lu comme UTC ou comme
     // le fuseau de la session (l'entrée de 23 h UTC le 31-12 relèverait de 2026) ; le fuseau de la société ignoré (UTC et Tahiti
-    // donneraient les résultats de Paris) ; un jour courant lu en UTC (à Tahiti, UTC−10, 09 h 59 UTC le 01-07 est encore le 30-06 :
-    // l'entrée serait supprimable un jour trop tôt) ; un fuseau invalide qui ferait échouer la fonction, donc la purge et la
-    // lecture du journal, ou qui vaudrait UTC ou Paris.
+    // donneraient les résultats de Paris) ; un jour courant lu en UTC (à Tahiti, UTC−10, 09 h 59 UTC le 01-07 ou le 01-01 est encore
+    // la veille : l'entrée serait supprimable un jour trop tôt) ; l'année civile de l'entrée lue en UTC et non au fuseau de la
+    // société (C2 du petit lot (d) : à Tahiti, 09 h 59 min 59 s UTC le 01-01-2027 est encore le 31-12-2026, entrée de 2026 gardée
+    // jusqu'au 30-06-2037 seulement ; lue en UTC, elle serait de 2027, gardée jusqu'au 31-12-2037) ; un fuseau invalide qui ferait
+    // échouer la fonction, donc la purge et la lecture du journal, ou qui vaudrait UTC ou Paris (inchangé par le petit lot (d)).
     test('fuseau de la société : vide, nul, fait d’espaces ou sans ligne de réglages, il vaut Europe/Paris ; UTC et Tahiti déplacent les jours ; un fuseau invalide ne rend jamais une entrée supprimable', async () => {
       const p = (jourHeure) => `${jourHeure} ${PARIS}`;
       await poserExercices([['2026-01-01', '2026-12-31']]);
@@ -532,14 +662,24 @@ if (!TEST_DATABASE_URL) {
         ['2026-12-31 23:30:00', '2036-12-31 23:59:59+00', false, 'fuseau UTC : jour anniversaire'],
         ['2026-12-31 22:30:00', '2036-12-31 23:30:00+00', false, 'fuseau UTC : 00 h 30 à Paris le 01-01-2037, encore le 31-12 en UTC'],
       ], 'fuseau UTC');
-      // Tahiti (UTC−10, sans heure d'été) : le jour courant y retarde sur UTC.
+      // Tahiti (UTC−10, sans heure d'été) : le jour courant y retarde sur UTC. Exercice clos le 30-06-2027 : entrée de 2026, fin
+      // 30-06-2037 (clôture plus tardive) ; entrée de 2027 du même exercice, fin 31-12-2037 ; exercice suivant, fin 30-06-2038.
       await poserFuseau('Pacific/Tahiti');
       await poserExercices([['2026-07-01', '2027-06-30']]);
       await verifierCas([
-        ['2027-03-15 22:00:00', '2037-07-01 09:59:59+00', false, 'Tahiti : 23 h 59 min 59 s le 30-06-2037, jour anniversaire (déjà le 01-07 en UTC)'],
-        ['2027-03-15 22:00:00', '2037-07-01 10:00:00+00', true, 'Tahiti : minuit le 01-07-2037'],
-        ['2027-07-01 09:59:59', '2037-07-01 10:00:00+00', true, 'Tahiti : 23 h 59 min 59 s le 30-06-2027, exercice clos le 30-06-2027'],
-        ['2027-07-01 10:00:00', '2037-07-01 10:00:00+00', false, 'Tahiti : minuit le 01-07-2027, exercice suivant'],
+        ['2026-12-15 22:00:00', '2037-07-01 09:59:59+00', false, 'Tahiti : entrée du 15-12-2026, 23 h 59 min 59 s le 30-06-2037, jour de fin (déjà le 01-07 en UTC)'],
+        ['2026-12-15 22:00:00', '2037-07-01 10:00:00+00', true, 'Tahiti : entrée du 15-12-2026, minuit le 01-07-2037'],
+        ['2027-03-15 22:00:00', '2037-07-01 10:00:00+00', false, 'Tahiti : entrée du 15-03-2027, minuit le 01-07-2037 (lecture (c))'],
+        ['2027-03-15 22:00:00', '2038-01-01 09:59:59+00', false, 'Tahiti : entrée du 15-03-2027, 23 h 59 min 59 s le 31-12-2037, jour de fin (déjà le 01-01 en UTC)'],
+        ['2027-03-15 22:00:00', '2038-01-01 10:00:00+00', true, 'Tahiti : entrée du 15-03-2027, minuit le 01-01-2038'],
+        ['2027-07-01 09:59:59', '2038-01-01 10:00:00+00', true, 'Tahiti : 23 h 59 min 59 s le 30-06-2027, exercice clos le 30-06-2027, minuit le 01-01-2038'],
+        ['2027-07-01 10:00:00', '2038-01-01 10:00:00+00', false, 'Tahiti : minuit le 01-07-2027, exercice suivant, minuit le 01-01-2038'],
+        ['2027-07-01 10:00:00', '2038-07-01 09:59:59+00', false, 'Tahiti : minuit le 01-07-2027, exercice suivant, 23 h 59 min 59 s le 30-06-2038'],
+        ['2027-07-01 10:00:00', '2038-07-01 10:00:00+00', true, 'Tahiti : minuit le 01-07-2027, exercice suivant, minuit le 01-07-2038'],
+        // Année civile lue à Tahiti (C2) : 09 h 59 min 59 s UTC le 01-01-2027 est le 31-12-2026 à Tahiti, 10 h UTC le 01-01-2027.
+        ['2027-01-01 09:59:59', '2037-07-01 10:00:00+00', true, 'Tahiti : 23 h 59 min 59 s le 31-12-2026, entrée de 2026, minuit le 01-07-2037 (l’année UTC, 2027, la garderait)'],
+        ['2027-01-01 10:00:00', '2037-07-01 10:00:00+00', false, 'Tahiti : minuit le 01-01-2027, entrée de 2027, minuit le 01-07-2037'],
+        ['2027-01-01 10:00:00', '2038-01-01 10:00:00+00', true, 'Tahiti : minuit le 01-01-2027, entrée de 2027, minuit le 01-01-2038'],
       ], 'fuseau Pacific/Tahiti');
       // Fuseau invalide : jamais supprimable, sans erreur.
       await poserExercices([['2026-01-01', '2026-12-31']]);
@@ -555,36 +695,52 @@ if (!TEST_DATABASE_URL) {
 
     // C4 : chacun des douze fuseaux que l'application admet pour la société (FUSEAUX_HORAIRES_FRANCAIS de commun/dates.ts,
     // fuseauHoraireEntrepriseValide), d'UTC−4 à UTC+11, Marquises à UTC−9 h 30 comprises. Minuit au fuseau, le lendemain de la
-    // clôture, calculé par PostgreSQL depuis un littéral, et contrôlé par jourCivilEntreprise (le jour civil que montre
-    // l'application, calculé par Intl) : la dernière seconde du jour de clôture relève de l'exercice clos, minuit de l'exercice
-    // suivant ; le jour courant se lit au même fuseau. Lectures écartées : la date UTC de l'entrée (pour un fuseau à l'est d'UTC,
-    // minuit le lendemain de la clôture est encore le jour de la clôture en UTC : l'entrée serait supprimable un an trop tôt ;
-    // à l'ouest, la dernière seconde du jour de clôture est déjà le lendemain en UTC) ; le jour courant en UTC (à l'ouest,
-    // 23 h 59 min 59 s le jour anniversaire est déjà le lendemain en UTC : supprimable un jour trop tôt) ; un fuseau de la société
-    // lu autrement par la base que par l'application.
-    test('chacun des douze fuseaux admis pour la société : la dernière seconde du jour de clôture relève de l’exercice clos et minuit le lendemain de l’exercice suivant, au jour civil que montre l’application, et le jour courant se lit au même fuseau', async () => {
+    // clôture (01-07-2027) et le premier jour de l'année civile suivante (01-01-2028), calculé par PostgreSQL depuis un littéral, et
+    // contrôlé par jourCivilEntreprise (le jour civil que montre l'application, calculé par Intl) : la dernière seconde du jour de
+    // clôture relève de l'exercice clos, minuit de l'exercice suivant ; la dernière seconde du 31-12-2027 relève de l'année 2027,
+    // minuit de 2028 (C2 du petit lot (d)) ; le jour courant se lit au même fuseau. Règle (d), exercice clos le 30-06-2027 : fin
+    // 31-12-2037 pour la dernière seconde du 30-06-2027 ; 30-06-2038 pour minuit le 01-07-2027 et pour la dernière seconde du
+    // 31-12-2027 ; 31-12-2038 pour minuit le 01-01-2028. Lectures écartées : la date UTC de l'entrée (pour un fuseau à l'est
+    // d'UTC, minuit le lendemain de la clôture est encore le jour de la clôture en UTC : l'entrée serait supprimable six mois trop
+    // tôt ; à l'ouest, la dernière seconde du jour de clôture est déjà le lendemain en UTC) ; l'année lue en UTC (à l'est, minuit le
+    // 01-01-2028 est encore 2027 en UTC : supprimable dès le 01-07-2038 ; à l'ouest, la dernière seconde du 31-12-2027 est déjà 2028
+    // en UTC) ; le jour courant en UTC (à l'ouest, 23 h 59 min 59 s le jour de fin est déjà le lendemain en UTC : supprimable un jour
+    // trop tôt) ; un fuseau de la société lu autrement par la base que par l'application ; (c) seule et (b) seule.
+    test('chacun des douze fuseaux admis pour la société : la dernière seconde du jour de clôture relève de l’exercice clos et minuit le lendemain de l’exercice suivant, la dernière seconde du 31-12 de son année et minuit le 01-01 de l’année suivante, au jour civil que montre l’application, et le jour courant se lit au même fuseau', async () => {
       const FUSEAUX = [
         'Europe/Paris', 'America/Guadeloupe', 'America/Martinique', 'America/Cayenne', 'America/Miquelon', 'Indian/Mayotte', 'Indian/Reunion',
         'Pacific/Noumea', 'Pacific/Wallis', 'Pacific/Tahiti', 'Pacific/Marquesas', 'Pacific/Gambier',
       ];
       for (const fuseau of FUSEAUX) assert.equal(serveur.fuseauHoraireEntrepriseValide(fuseau), true, `${fuseau} admis par l’application`);
       await poserExercices([['2026-07-01', '2027-06-30']]);
+      // Minuit au fuseau un jour donné, et la seconde qui précède, en UTC (texte).
+      const bornesMinuit = async (jour, fuseau) => (await sql.query(`SELECT to_char(($1::timestamp AT TIME ZONE $2) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS minuit,
+          to_char((($1::timestamp AT TIME ZONE $2) - interval '1 second') AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS veille`, [`${jour} 00:00:00`, fuseau])).rows[0];
       try {
         for (const fuseau of FUSEAUX) {
           await poserFuseau(fuseau);
-          const { rows: [b] } = await sql.query(`SELECT to_char(('2027-07-01 00:00:00'::timestamp AT TIME ZONE $1) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS minuit,
-              to_char((('2027-07-01 00:00:00'::timestamp AT TIME ZONE $1) - interval '1 second') AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS veille`, [fuseau]);
+          const b = await bornesMinuit('2027-07-01', fuseau);
+          const an = await bornesMinuit('2028-01-01', fuseau);
           // Témoin de l'application (Intl), sur les instants UTC lus en texte.
-          assert.equal(serveur.jourCivilEntreprise(new Date(`${b.minuit.replace(' ', 'T')}Z`), fuseau), '2027-07-01', `${fuseau} : minuit (${b.minuit} UTC) est le 01-07-2027 pour l’application`);
-          assert.equal(serveur.jourCivilEntreprise(new Date(`${b.veille.replace(' ', 'T')}Z`), fuseau), '2027-06-30', `${fuseau} : ${b.veille} UTC est le 30-06-2027 pour l’application`);
+          const jourAppli = (instant) => serveur.jourCivilEntreprise(new Date(`${instant.replace(' ', 'T')}Z`), fuseau);
+          assert.equal(jourAppli(b.minuit), '2027-07-01', `${fuseau} : minuit (${b.minuit} UTC) est le 01-07-2027 pour l’application`);
+          assert.equal(jourAppli(b.veille), '2027-06-30', `${fuseau} : ${b.veille} UTC est le 30-06-2027 pour l’application`);
+          assert.equal(jourAppli(an.minuit), '2028-01-01', `${fuseau} : minuit (${an.minuit} UTC) est le 01-01-2028 pour l’application`);
+          assert.equal(jourAppli(an.veille), '2027-12-31', `${fuseau} : ${an.veille} UTC est le 31-12-2027 pour l’application`);
           assert.notEqual(b.minuit.slice(11), '00:00:00', `${fuseau} : minuit local diffère de minuit UTC, sans quoi le cas ne prouverait rien`);
+          assert.ok(an.minuit.slice(0, 4) === '2027' || an.veille.slice(0, 4) === '2028', `${fuseau} : minuit le 01-01-2028 est de 2027 en UTC (à l’est), ou la seconde qui le précède de 2028 (à l’ouest), sans quoi le cas de l’année ne prouverait rien`);
           const f = (jourHeure) => `${jourHeure} ${fuseau}`;
           await verifierCas([
-            [b.veille, f('2037-06-30 23:59:59'), false, 'dernière seconde du jour de clôture, jour anniversaire'],
-            [b.veille, f('2037-07-01 00:00:00'), true, 'dernière seconde du jour de clôture, lendemain'],
-            [b.minuit, f('2037-07-01 00:00:00'), false, 'minuit le lendemain de la clôture, exercice suivant'],
-            [b.minuit, f('2038-06-30 23:59:59'), false, 'minuit le lendemain de la clôture, jour anniversaire de l’exercice suivant'],
-            [b.minuit, f('2038-07-01 00:00:00'), true, 'minuit le lendemain de la clôture, lendemain de l’anniversaire de l’exercice suivant'],
+            [b.veille, f('2037-12-31 23:59:59'), false, 'dernière seconde du jour de clôture, 31-12-2037, jour de fin'],
+            [b.veille, f('2038-01-01 00:00:00'), true, 'dernière seconde du jour de clôture, 01-01-2038, lendemain'],
+            [b.minuit, f('2038-01-01 00:00:00'), false, 'minuit le lendemain de la clôture, exercice suivant, 01-01-2038'],
+            [b.minuit, f('2038-06-30 23:59:59'), false, 'minuit le lendemain de la clôture, jour de fin de l’exercice suivant'],
+            [b.minuit, f('2038-07-01 00:00:00'), true, 'minuit le lendemain de la clôture, lendemain du jour de fin de l’exercice suivant'],
+            [an.veille, f('2038-06-30 23:59:59'), false, 'dernière seconde du 31-12-2027, jour de fin'],
+            [an.veille, f('2038-07-01 00:00:00'), true, 'dernière seconde du 31-12-2027, 01-07-2038, lendemain'],
+            [an.minuit, f('2038-07-01 00:00:00'), false, 'minuit le 01-01-2028, entrée de 2028, 01-07-2038'],
+            [an.minuit, f('2038-12-31 23:59:59'), false, 'minuit le 01-01-2028, 31-12-2038, jour de fin'],
+            [an.minuit, f('2039-01-01 00:00:00'), true, 'minuit le 01-01-2028, 01-01-2039, lendemain'],
           ], `fuseau ${fuseau}`);
         }
       } finally {
@@ -594,7 +750,10 @@ if (!TEST_DATABASE_URL) {
 
     // C1 et repli de l'avis : « quand l'exercice de l'entrée n'est pas connu (paramètre vide, ou entrée antérieure au premier
     // exercice connu) : aucune purge des types protégés » ; variante « veille du début du premier exercice » non retenue (C1).
-    // Le premier jour du premier exercice, compté à Paris, le rend connu (00 h 30 à Paris le 01-07-2026 = 22 h 30 UTC le 30-06).
+    // Repli inchangé par le petit lot (d) (erratum E-1 : « Le repli sans exercice connu reste le même ») : le 31-12 de l'année de
+    // l'entrée ne la rend jamais supprimable sans exercice (l'entrée de 2015 ou de 2026, en 2100). Le premier jour du premier
+    // exercice, compté à Paris, le rend connu (00 h 30 à Paris le 01-07-2026 = 22 h 30 UTC le 30-06) : fin max(31-12-2026,
+    // 30-06-2027) + dix ans = 30-06-2037. Lecture écartée de plus : (b) seule sans exercice (l'entrée de 2026 supprimable en 2100).
     // Lectures écartées : une entrée sans exercice tenue pour échue (dix ans depuis createdAt, l'ancienne règle) ; la variante
     // (l'entrée du 30-06-2026 deviendrait supprimable le 01-07-2036) ; la date UTC (l'entrée de 00 h 30 à Paris le 01-07-2026
     // serait tenue pour antérieure au premier exercice, et jamais supprimée) ; une entrée nulle tenue pour échue.
@@ -623,79 +782,116 @@ if (!TEST_DATABASE_URL) {
     // (c) Horloge réelle : purge et suppression directe
     // ------------------------------------------------------------------------------------------------------------------
 
-    // Critères observables 1, 2, 4 et 5 du cadrage, et B2, à l'horloge réelle de la base, par chacun des quatre chemins de la purge
-    // (démarrage, lecture, export, réduction de la durée à 1 jour). Aujourd'hui D (Paris) : un exercice clos la « veille » (clôture
-    // + dix ans = D − 1, ou avant pour un 29-02) est échu ; un exercice clos à l'« anniversaire » (clôture + dix ans = D, ou après)
-    // ne l'est pas. Lectures écartées : le jour anniversaire tenu pour échu (`>=`) ; la purge à dix ans depuis createdAt (l'entrée
-    // de la veille de l'exercice suivant, de 00 h 30 à Paris, serait supprimée, comme celles de l'anniversaire, plus vieilles que
-    // dix ans) ; la date UTC de l'entrée (l'entrée de 00 h 30 à Paris le lendemain de la clôture, 23 h 30 ou 22 h 30 UTC le jour de
-    // la clôture, serait supprimée un an trop tôt) ; un exercice inconnu tenu pour échu (l'entrée antérieure au premier exercice
-    // serait supprimée) ; un préfiltre qui écarterait la dernière seconde de l'exercice échu ; la purge des types protégés qui
-    // échouerait et annulerait toute la purge (les entrées des autres types resteraient) ; les autres types gardés.
+    // Critères observables 1, 2, 4 et 5 du cadrage d'E6 (2), B2, et règle (d) du petit lot (erratum E-1 ; réponse de Nelson du
+    // 17-12-2026), à l'horloge réelle de la base, par chacun des quatre chemins de la purge (démarrage, lecture, export, réduction de
+    // la durée à 1 jour). Aujourd'hui D (Paris) : une clôture à la « veille » (clôture + dix ans = D − 1, ou avant pour un 29-02)
+    // est échue ; une clôture à l'« anniversaire » (clôture + dix ans = D, ou après) ne l'est pas. Sous (d), seule la clôture borne
+    // exactement D (le 31-12 d'une année plus dix ans ne vaut D − 1 que le 01-01) : les entrées dont l'échéance se joue à la clôture
+    // sont écrites dans l'année civile qui précède celle de la clôture (exerciceAcheval), dont le 31-12 plus dix ans est passé.
+    //
+    // Deux entrées dépendent du jour (simulation hors dépôt de chaque jour de 2027 à 2030, sans écart) : l'entrée du jour de la
+    // clôture échue, et celle de 00 h 30, heure de Paris, le 01-01 de l'année de cette clôture (23 h 30 UTC le 31-12 de l'année
+    // d'avant). Toutes deux sont de l'année de la clôture échue : gardées tant que le 31-12 de cette année plus dix ans n'est pas
+    // passé, soit tous les jours sauf le 01-01 (la clôture échue est alors un 31-12, et elles le sont aussi). Le 01-01, (c) et (d)
+    // coïncident à l'horloge réelle pour toute entrée dont l'exercice est connu : aucun cas ne peut les départager ce jour-là ; les
+    // cas à « maintenant » explicite, plus haut, les départagent tous les jours.
+    //
+    // Lectures écartées : (c) seule, la règle d'avant ce lot (l'entrée du jour de la clôture échue, et celle de 00 h 30 le 01-01,
+    // seraient supprimées, sauf le 01-01) ; (b) seule, 31-12 de l'année plus dix ans (les entrées de l'année précédente d'un
+    // exercice clos à l'anniversaire seraient supprimées) ; l'année civile lue en UTC (l'entrée de 00 h 30 le 01-01, de l'année
+    // précédente en UTC, serait supprimée, sauf le 01-01) ; le jour anniversaire tenu pour échu (`>=`) ; la purge à dix ans depuis
+    // createdAt (les entrées du lendemain de la clôture échue, de l'anniversaire, et celle d'avant le premier exercice, plus vieilles
+    // que dix ans, seraient supprimées) ; la date UTC de l'entrée (l'entrée de 00 h 30 à Paris le lendemain de la clôture, 23 h 30 ou
+    // 22 h 30 UTC le jour de la clôture, serait supprimée un an trop tôt) ; un exercice inconnu tenu pour échu (l'entrée antérieure
+    // au premier exercice serait supprimée) ; un préfiltre qui écarterait la dernière seconde de l'année précédente ; la purge des
+    // types protégés qui échouerait et annulerait toute la purge (les entrées des autres types resteraient) ; les autres types gardés.
     for (const chemin of Object.keys(CHEMINS)) {
-      test(`purge au ${chemin === 'démarrage' ? 'démarrage' : chemin === 'lecture' ? 'moment de la lecture' : chemin === 'export' ? 'moment de l’export' : 'moment de la réduction de la durée à 1 jour'} : une entrée protégée dont l’exercice est clos depuis plus de dix ans, jour anniversaire passé, est supprimée ; le jour anniversaire, après le premier exercice ou à 00 h 30 le lendemain de la clôture, elle reste, et sa suppression directe est refusée`, async () => {
+      test(`purge au ${chemin === 'démarrage' ? 'démarrage' : chemin === 'lecture' ? 'moment de la lecture' : chemin === 'export' ? 'moment de l’export' : 'moment de la réduction de la durée à 1 jour'} : une entrée protégée dont le 31-12 de l’année et la clôture de l’exercice sont passés de plus de dix ans est supprimée ; celle dont le 31-12 de l’année plus dix ans n’est pas passé, le jour anniversaire de la clôture, avant le premier exercice ou à 00 h 30 le lendemain de la clôture reste, et sa suppression directe est refusée`, async () => {
         await poserFuseau(PARIS);
         const jour = await jourParis();
         const { anniversaire, veille } = await bornesDuJour(jour);
+        const precedente = finAnneePrecedente(veille);
+        const annee = veille.slice(0, 4);
+        // Le 31-12 de l'année de la clôture échue plus dix ans est-il encore à venir ? Oui sauf le 01-01 (clôture échue au 31-12).
+        const anneeEnCours = veille.slice(5) !== '12-31';
+        assert.equal(plusAns(`${annee}-12-31`, 10) >= jour, anneeEnCours, `31-12-${annee} plus dix ans, au ${jour}`);
 
-        // Exercice échu : clos la veille, au sens des dix ans.
-        await poserExercices([exerciceClosLe(veille)]);
+        // Exercice échu : clos la veille, au sens des dix ans, commencé dans l'année civile précédente.
+        await poserExercices([exerciceAcheval(veille)]);
         const echues = PROTEGES.flatMap((type) => [
-          entree(type, ajouterJours(veille, -50), '12:00:00', `${chemin} exercice échu, milieu`),
-          entree(type, veille, '23:59:59', `${chemin} exercice échu, dernière seconde`),
+          entree(type, ajouterJours(precedente, -50), '12:00:00', `${chemin} exercice échu, année précédente, milieu`),
+          entree(type, precedente, '23:59:59', `${chemin} exercice échu, dernière seconde de l’année précédente`),
         ]);
         const gardees = PROTEGES.flatMap((type) => [
           entree(type, ajouterJours(veille, 1), '00:30:00', `${chemin} lendemain de la clôture échue, 00 h 30`),
-          entree(type, ajouterJours(veille, -100), '12:00:00', `${chemin} veille du premier exercice`),
+          entree(type, ajouterJours(precedente, -100), '12:00:00', `${chemin} veille du premier exercice`),
         ]);
-        const autres = AUTRES.map((type) => entree(type, ajouterJours(veille, -50), '12:00:00', `${chemin} autre type`));
-        await vieillir([...echues, ...gardees, ...autres]);
-        // Témoin B2 : l'entrée de 00 h 30 à Paris porte en UTC la date du jour de la clôture échue.
-        const { rows: dates } = await sql.query('SELECT DISTINCT to_char("createdAt", \'YYYY-MM-DD\') AS d FROM "JournalAdministration" WHERE "id" = ANY($1::text[])', [gardees.filter((e) => e.heure === '00:30:00').map((e) => e.id)]);
-        assert.deepEqual(dates.map((r) => r.d), [veille], 'l’entrée de 00 h 30 à Paris est datée en UTC du jour de la clôture');
+        const deLAnnee = PROTEGES.flatMap((type) => [
+          entree(type, veille, '12:00:00', `${chemin} exercice échu, jour de la clôture`),
+          entree(type, `${annee}-01-01`, '00:30:00', `${chemin} exercice échu, 00 h 30 le 01-01 de l’année de la clôture`),
+        ]);
+        const autres = AUTRES.map((type) => entree(type, ajouterJours(precedente, -50), '12:00:00', `${chemin} autre type`));
+        await vieillir([...echues, ...gardees, ...deLAnnee, ...autres]);
+        // Témoin B2 : l'entrée de 00 h 30 à Paris le lendemain de la clôture porte en UTC la date du jour de la clôture échue.
+        const datesUtc = async (entrees) => (await sql.query('SELECT DISTINCT to_char("createdAt", \'YYYY-MM-DD\') AS d FROM "JournalAdministration" WHERE "id" = ANY($1::text[])', [entrees.map((e) => e.id)])).rows.map((r) => r.d);
+        assert.deepEqual(await datesUtc(gardees.filter((e) => e.heure === '00:30:00')), [veille], 'l’entrée de 00 h 30 à Paris est datée en UTC du jour de la clôture');
+        // Témoin C2 : l'entrée de 00 h 30 à Paris le 01-01 porte en UTC le 31-12 de l'année précédente.
+        assert.deepEqual(await datesUtc(deLAnnee.filter((e) => e.heure === '00:30:00')), [precedente], 'l’entrée de 00 h 30 le 01-01 à Paris est de l’année précédente en UTC');
         await CHEMINS[chemin]();
-        await verifierPurge(`${chemin}, exercice échu`, gardees, [...echues, ...autres]);
-        for (const e of gardees) await suppressionRefusee(e, MESSAGE_EXERCICE, `${chemin} : suppression directe de « ${nom(e)} »`);
+        const restent = anneeEnCours ? [...gardees, ...deLAnnee] : gardees;
+        await verifierPurge(`${chemin}, exercice échu`, restent, [...echues, ...autres, ...(anneeEnCours ? [] : deLAnnee)]);
+        for (const e of restent) await suppressionRefusee(e, MESSAGE_EXERCICE, `${chemin} : suppression directe de « ${nom(e)} »`);
 
-        // Exercice non échu : clos le jour anniversaire, au sens des dix ans.
-        await poserExercices([exerciceClosLe(anniversaire)]);
+        // Exercice non échu : clos le jour anniversaire, au sens des dix ans, commencé dans l'année civile précédente.
+        await poserExercices([exerciceAcheval(anniversaire)]);
+        const precedenteAnniversaire = finAnneePrecedente(anniversaire);
         const anniversaires = PROTEGES.flatMap((type) => [
-          entree(type, ajouterJours(anniversaire, -50), '12:00:00', `${chemin} jour anniversaire, milieu`),
+          entree(type, ajouterJours(precedenteAnniversaire, -50), '12:00:00', `${chemin} jour anniversaire, année précédente, milieu`),
+          entree(type, precedenteAnniversaire, '23:59:59', `${chemin} jour anniversaire, dernière seconde de l’année précédente`),
           entree(type, anniversaire, '23:59:59', `${chemin} jour anniversaire, dernière seconde`),
         ]);
         await vieillir(anniversaires);
         await CHEMINS[chemin]();
-        await verifierPurge(`${chemin}, jour anniversaire`, [...anniversaires, ...gardees], []);
+        await verifierPurge(`${chemin}, jour anniversaire`, [...anniversaires, ...restent], []);
         for (const e of anniversaires) await suppressionRefusee(e, MESSAGE_EXERCICE, `${chemin} : suppression directe de « ${nom(e)} »`);
       });
     }
 
-    // Critère 4 du cadrage et C3 : la base elle-même, sans passer par la purge. Lectures écartées : un déclencheur qui compterait
-    // encore dix ans depuis createdAt (l'entrée sans exercice, de plus de dix ans, se supprimerait ; celle de l'exercice échu aussi,
-    // mais pas pour la bonne raison) ; un déclencheur plus strict que la purge (l'entrée échue refusée : la purge échouerait,
-    // C3) ; le contrôle de la durée réglée perdu ou placé après (l'entrée récente recevrait le message de l'exercice) ; un fuseau
-    // invalide qui rendrait l'entrée supprimable ou ferait échouer la purge (les autres types resteraient).
-    test('suppression directe : la base supprime une entrée protégée dont l’exercice est échu, et refuse, avec le message de l’exercice, celle dont l’exercice n’est pas connu ou dont le fuseau est invalide ; une entrée récente garde le message de la durée réglée', async () => {
+    // Critère 4 du cadrage d'E6 (2) et C3, et règle (d) : la base elle-même, sans passer par la purge. Lectures écartées : un
+    // déclencheur qui compterait encore dix ans depuis createdAt (l'entrée sans exercice, de plus de dix ans, se supprimerait ;
+    // celle de l'exercice échu aussi, mais pas pour la bonne raison) ; un déclencheur plus strict que la purge (l'entrée échue
+    // refusée : la purge échouerait, C3) ; un déclencheur resté à (c) (l'entrée du jour de la clôture échue se supprimerait, sauf le
+    // 01-01, où (c) et (d) coïncident) ; le contrôle de la durée réglée perdu ou placé après (l'entrée récente recevrait le message
+    // de l'exercice) ; un fuseau invalide qui rendrait l'entrée supprimable ou ferait échouer la purge (les autres types resteraient).
+    test('suppression directe : la base supprime une entrée protégée dont le 31-12 de l’année et la clôture de l’exercice sont passés de plus de dix ans, et refuse, avec le message des deux dates, celle de l’année de la clôture tant que son 31-12 plus dix ans n’est pas passé, celle dont l’exercice n’est pas connu ou dont le fuseau est invalide ; une entrée récente garde le message de la durée réglée', async () => {
       await poserFuseau(PARIS);
       const jour = await jourParis();
       const { veille } = await bornesDuJour(jour);
-      const anciennes = PROTEGES.map((type) => entree(type, ajouterJours(veille, -50), '12:00:00', 'directe exercice échu'));
-      await vieillir(anciennes);
+      const precedente = finAnneePrecedente(veille);
+      const anneeEnCours = veille.slice(5) !== '12-31';
+      const anciennes = PROTEGES.map((type) => entree(type, ajouterJours(precedente, -50), '12:00:00', 'directe exercice échu'));
+      const deLAnnee = PROTEGES.map((type) => entree(type, veille, '12:00:00', 'directe jour de la clôture échue'));
+      await vieillir([...anciennes, ...deLAnnee]);
 
       // Sans exercice : refusée, même à plus de dix ans.
       await poserExercices([]);
       for (const e of anciennes) await suppressionRefusee(e, MESSAGE_EXERCICE, `sans exercice : « ${nom(e)} »`);
       // Fuseau invalide, exercice échu : refusée ; la purge passe, sans supprimer ces entrées, et supprime les autres types.
-      await poserExercices([exerciceClosLe(veille)]);
+      await poserExercices([exerciceAcheval(veille)]);
       await poserFuseau('Mars/Olympus');
-      const autres = AUTRES.map((type) => entree(type, ajouterJours(veille, -50), '12:00:00', 'directe fuseau invalide autre type'));
+      const autres = AUTRES.map((type) => entree(type, ajouterJours(precedente, -50), '12:00:00', 'directe fuseau invalide autre type'));
       await vieillir(autres);
       for (const e of anciennes) await suppressionRefusee(e, MESSAGE_EXERCICE, `fuseau invalide : « ${nom(e)} »`);
       await serveur.initDb();
-      await verifierPurge('fuseau invalide, purge au démarrage', anciennes, autres);
-      // Fuseau rétabli : chaque entrée se supprime.
+      await verifierPurge('fuseau invalide, purge au démarrage', [...anciennes, ...deLAnnee], autres);
+      // Fuseau rétabli : chaque entrée de l'année précédente se supprime ; celle du jour de la clôture échue, de l'année de cette
+      // clôture, reste refusée tant que le 31-12 de cette année plus dix ans n'est pas passé (tous les jours sauf le 01-01).
       await poserFuseau(PARIS);
       for (const e of anciennes) await suppressionAdmise(e, `exercice échu : « ${nom(e)} »`);
+      for (const e of deLAnnee) {
+        if (anneeEnCours) await suppressionRefusee(e, MESSAGE_EXERCICE, `jour de la clôture échue, 31-12 de son année plus dix ans à venir : « ${nom(e)} »`);
+        else await suppressionAdmise(e, `jour de la clôture échue au 31-12, le 01-01 : « ${nom(e)} »`);
+      }
 
       // Entrée récente, écrite horodatage forcé actif : la durée réglée passe la première, message inchangé.
       const recente = { id: randomUUID(), type: 'SOCIETE', auteurNom: `TEST conservation ${suffixe} récente SOCIETE` };
