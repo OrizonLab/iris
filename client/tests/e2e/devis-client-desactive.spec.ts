@@ -45,7 +45,9 @@ test('devis d’un client désactivé depuis : la modification qui garde le clie
   // Modification qui garde le client désactivé : le formulaire le présente, l'enregistrement passe (200), client gardé.
   await ligne(brouillon.objet).getByRole('button', { name: 'Modifier', exact: true }).click();
   await expect(select).toHaveValue(client.id);
-  await expect(select.locator(`option[value="${client.id}"]`)).toHaveText(client.raisonSociale);
+  // Lot « Sélecteur de clients commun » (#139, choix C4, par défaut, à confirmer) : le client désactivé gardé en
+  // modification est suffixé « (client désactivé) », comme sur la fiche chantier.
+  await expect(select.locator(`option[value="${client.id}"]`)).toHaveText(`${client.raisonSociale} (client désactivé)`);
   const objetModifie = `E2E Devis brouillon modifié client désactivé ${suffixe}`;
   await page.getByRole('textbox', { name: 'Objet' }).fill(objetModifie);
   const edition = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/devis/${brouillon.id}`);

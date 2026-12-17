@@ -796,9 +796,12 @@ test.describe('Facturation — parcours utilisateur', () => {
     // Ses six autres lectures sont terminées avant que la plus récente ne parte : seule sa liste, retenue,
     // reste en attente, et son traitement précède l'échec de la plus récente. Sinon, une lecture lente le
     // repousserait après les vérifications, et une baisse du drapeau sur réponse dépassée passerait.
+    // Lot « Sélecteur de clients commun » (#139, cadrage, périmètre 4) : la page ne charge plus `/clients` (le sélecteur du
+    // formulaire charge sa liste lui-même) ; les six autres lectures sont désormais les chantiers, les interventions, les
+    // contrats, la société, la chronologie et les réglages de paiement.
     const lecturesDepassees: Request[] = [];
     const noterLecture = (requete: Request) => {
-      if (/^\/api\/(clients|chantiers|interventions|contrats-maintenance|company|factures\/chronologie)$/.test(new URL(requete.url()).pathname)) lecturesDepassees.push(requete);
+      if (/^\/api\/(chantiers|interventions|contrats-maintenance|company|factures\/chronologie|factures\/reglages-paiement)$/.test(new URL(requete.url()).pathname)) lecturesDepassees.push(requete);
     };
     page.on('request', noterLecture);
     const relectureDepassee = relectureDemandee();
