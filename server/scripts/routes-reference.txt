@@ -275,6 +275,8 @@ GET /api/company/exercices requireAuth#a7a161b93d66 > <anonymous>#ba131843bc3b
 GET /api/company/exercices/etat-periodes-a-cheval.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#3f2d6ca15db7
 PUT /api/company/exercice-en-cours requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#de6cd2b6164e
 DELETE /api/company/exercices requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#e0ca90bfa28c
+GET /api/company/exercices/archives-catalogue requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#7ff67fc272a6
+GET /api/company/exercices/archive-catalogue.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#6bbdfd28eaa8
 GET /api/company/logo requireAuth#a7a161b93d66 > <anonymous>#8234217eaf1c
 PUT /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#ff41154d07ab
 DELETE /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#a0ed659f0e66

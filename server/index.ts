@@ -40,6 +40,7 @@ import { clientPayload, contactPayload, sitePayload } from './src/domaines/clien
 import { enregistrerRoutesClients } from './src/domaines/clients/routes';
 import { catalogueFamily, cataloguePayload, catalogueExtraPayload } from './src/domaines/catalogue/metier';
 import { enregistrerRoutesCatalogue } from './src/domaines/catalogue/routes';
+import { enregistrerRoutesArchiveCatalogue } from './src/domaines/catalogue/archive';
 import { devisPayload } from './src/domaines/devis/metier';
 import { enregistrerRoutesDevis } from './src/domaines/devis/routes';
 import { voitRentabilite } from './src/domaines/chantiers/droits';
@@ -160,6 +161,7 @@ enregistrerRoutesSociete(app);
 
 // --- Exercices comptables de la société (src/domaines/administration/routesExercices.ts) ---
 enregistrerRoutesExercices(app);
+enregistrerRoutesArchiveCatalogue(app);
 
 // --- Logo des documents (src/domaines/documents/routes.ts) ---
 enregistrerRoutesLogoDocuments(app);
