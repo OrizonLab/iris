@@ -185,7 +185,7 @@ curl -H "Authorization: Bearer iris_xxxxxxxx" https://<instance>/api/v1/achats
 curl -H "Authorization: Bearer iris_xxxxxxxx" https://<instance>/api/v1/heures
 ```
 
-`GET /api/v1/clients` (comme `GET /api/clients`) renvoie au plus 200 clients, triés par raison sociale, avec leur
+`GET /api/v1/clients` (comme `GET /api/clients`) renvoie au plus 200 clients actifs (les désactivés seulement avec `actif=false`), triés par raison sociale, avec leur
 détail (contacts, sites) ; `q` filtre par nom commercial, raison sociale ou SIREN. Avec `vue=selecteur`
 (par exemple `/api/v1/clients?q=dupont&vue=selecteur`), la réponse est allégée : `{ "clients": [{ "id", "raisonSociale" }] }`,
 mêmes clients, même ordre et même limite, sous le même scope (lot « sélecteur de clients commun », 17-12-2026 ;
