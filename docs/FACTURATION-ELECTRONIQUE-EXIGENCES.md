@@ -967,12 +967,12 @@ Cette exigence est critique pour les invariants d'Iris : numérotation continue 
 - **Sources.**
   - S17 (art. 242 nonies O et P) et S18 (BOFiP du 30-09-2026) : **non vérifiées**.
   - S3 §3.2.42.1 : vérifiée, mais partielle.
-- **Vérification.** **Non vérifiée** dans le détail.
+- **Vérification.** **Non vérifiée** dans le détail. *Suite, 17-12-2026 (note 7.2 de l'avis de l'`expert-comptable` sur #932) : le délai « 10 jours » n'est exact que pour le réel normal (franchise : « entre le 25 et la fin du mois suivant ») ; la vérification peut devenir « vérifiée sur la doctrine (BOFiP du 30-09-2026), texte réglementaire non relu » ; S17 rattache la périodicité à l'annexe II, art. 242 nonies O et P, et à l'annexe IV, art. 41 septies M et P. À reprendre au cadrage de FE-8.*
 - **Classement.** Obligatoire, selon la taille (01-09-2026 ou 01-09-2027).
 - **À valider.**
   - Fréquence des paiements.
   - Délai propre au régime simplifié (« entre le 25 et le 30 » selon une source).
-  - Suppression annoncée du régime simplifié au 01-01-2027 (une seule source). *Suite, 16-12-2026 : confirmée par l'avis de l'`expert-comptable` sur #932, d'après deux sources officielles lues (BOI-RES-TVA-000253, version du 07-10-2026, point 2.4, qui cite la loi n° 2025-127 du 14-02-2025, art. 38 ; actualité de la DGFiP du 22-09-2026) ; le texte de l'article 38 n'a pas été relu. Iris ne propose plus « Simplifié » comme régime de TVA de la société.*
+  - Suppression annoncée du régime simplifié au 01-01-2027 (une seule source). *Suite, 16-12-2026 : confirmée par l'avis de l'`expert-comptable` sur #932, d'après deux sources officielles lues (BOI-RES-TVA-000253, version du 07-10-2026, point 2.4, qui cite la loi n° 2025-127 du 14-02-2025, art. 38 ; actualité de la DGFiP du 22-09-2026) ; le texte de l'article 38 n'a pas été relu. Iris ne propose pas « Simplifié » comme régime de TVA de la société.*
   - Voir Q-10.
 
 #### EX-42 : Rattrapages et encaissements non lettrés
