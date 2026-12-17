@@ -209,8 +209,8 @@ GET /api/admin/api-scopes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14
 POST /api/admin/api-keys requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#de382866ae08
 POST /api/admin/api-keys/:id/revoke requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#0c6dc67a0c39
 GET /api/v1/company <anonymous>{scope="company:read"}#4aeb6d464b38 > <anonymous>#e06d10275abf
-GET /api/clients requireAuth#a7a161b93d66 > <anonymous>{permission="clients:read"}#c4dc4769916b > listerClients#8abe06b78bbb
-GET /api/v1/clients <anonymous>{scope="clients:read"}#4aeb6d464b38 > listerClients#8abe06b78bbb
+GET /api/clients requireAuth#a7a161b93d66 > <anonymous>{permission="clients:read"}#c4dc4769916b > listerClients#77ffb09f4a29
+GET /api/v1/clients <anonymous>{scope="clients:read"}#4aeb6d464b38 > listerClients#77ffb09f4a29
 POST /api/clients requireAuth#a7a161b93d66 > requireGestionClients#9b368f067c52 > creerClient#5aada8a95b61
 POST /api/v1/clients <anonymous>{scope="clients:write"}#4aeb6d464b38 > creerClient#5aada8a95b61
 GET /api/clients/:id requireAuth#a7a161b93d66 > <anonymous>{permission="clients:read"}#c4dc4769916b > lireClient#0dfd25537b4b

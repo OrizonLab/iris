@@ -76,12 +76,13 @@ const listerClients: express.RequestHandler = async (req, res) => {
   const q = String(req.query.q ?? '').trim();
   const actif = req.query.actif === 'false' && !clientsActifsSeulement(req) ? false : true;
   try {
-    const clients = await prisma.client.findMany({
-      where: { actif, ...clientRecherche(q) },
-      orderBy: { raisonSociale: 'asc' },
-      take: 200,
-      include: clientDetailInclude,
-    });
+    const requete = { where: { actif, ...clientRecherche(q) }, orderBy: { raisonSociale: 'asc' as const }, take: 200 };
+    // Réponse allégée des sélecteurs de client (`vue=selecteur`, lot « sélecteur de clients commun ») :
+    // l'identifiant et la raison sociale seuls, mêmes clients, même ordre et même limite que la réponse
+    // complète, sous le même droit. Sans `vue` (ou avec une autre valeur), la réponse est inchangée.
+    const clients = req.query.vue === 'selecteur'
+      ? await prisma.client.findMany({ ...requete, select: { id: true, raisonSociale: true } })
+      : await prisma.client.findMany({ ...requete, include: clientDetailInclude });
     res.json({ clients });
   } catch (error) {
     clientApiError(res, error);

@@ -185,6 +185,12 @@ curl -H "Authorization: Bearer iris_xxxxxxxx" https://<instance>/api/v1/achats
 curl -H "Authorization: Bearer iris_xxxxxxxx" https://<instance>/api/v1/heures
 ```
 
+`GET /api/v1/clients` (comme `GET /api/clients`) renvoie au plus 200 clients, triés par raison sociale, avec leur
+détail (contacts, sites) ; `q` filtre par nom commercial, raison sociale ou SIREN. Avec `vue=selecteur`
+(par exemple `/api/v1/clients?q=dupont&vue=selecteur`), la réponse est allégée : `{ "clients": [{ "id", "raisonSociale" }] }`,
+mêmes clients, même ordre et même limite, sous le même scope (lot « sélecteur de clients commun », 17-12-2026 ;
+choix par défaut, à confirmer). Toute autre valeur de `vue` est ignorée.
+
 Vingt-sept des 28 routes `/api/v1/…` sont servies par **exactement les mêmes handlers** que l'interface
 (cf. `routeMixte` dans `server/src/http/routes-mixtes.ts`) ; seule `GET /api/v1/company` a son propre gestionnaire.
 Un agent ne dispose donc d'aucun chemin plus permissif qu'un humain : mêmes validations, mêmes messages d'erreur,

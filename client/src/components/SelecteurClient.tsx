@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../api';
+import { cheminClientsSelecteur } from '../lib/clientsSelecteur';
 
 export type ClientResume = { id: string; raisonSociale: string };
 export type ClientActuel = ClientResume & { actif?: boolean };
@@ -23,7 +24,8 @@ type Props = {
  * Choix d'un client actif, y compris au-delà des 200 premiers (#111) : la liste initiale montre
  * les 200 premiers par raison sociale, et une recherche serveur (`GET /api/clients?q=`) retrouve
  * les autres. Les réponses périmées sont ignorées. Modifier la recherche désélectionne le client :
- * le formulaire ne garde jamais un client qui n'est plus proposé.
+ * le formulaire ne garde jamais un client qui n'est plus proposé. La recherche est un état interne :
+ * un formulaire qui passe d'un enregistrement à un autre remonte le sélecteur (`key`) pour la vider.
  */
 export function SelecteurClient({ id, name, label, valeur, onChange, required, clientActuel }: Props) {
   const [initiaux, setInitiaux] = useState<ClientResume[]>([]);
@@ -39,7 +41,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
     let actif = true;
     void (async () => {
       try {
-        const response = await apiFetch('/clients');
+        const response = await apiFetch(cheminClientsSelecteur());
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error || 'Chargement des clients impossible.');
         if (actif) setInitiaux(Array.isArray(data) ? data : (data.clients || []));
@@ -58,7 +60,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
     const numero = requete.current;
     const minuteur = window.setTimeout(async () => {
       try {
-        const response = await apiFetch(`/clients?q=${encodeURIComponent(q)}`);
+        const response = await apiFetch(cheminClientsSelecteur(q));
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error || 'Recherche impossible.');
         if (numero === requete.current) setResultats(data.clients || []);
