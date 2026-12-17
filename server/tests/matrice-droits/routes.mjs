@@ -351,6 +351,13 @@ export const ROUTES_SESSION = {
   // clôture absente) à qui passe sa garde, ce qui suffit à la matrice des entrées ; son contenu, ses refus 400 et 409 et ses droits
   // par type de compte sont éprouvés par etat-periodes-a-cheval.test.mjs.
   'GET /api/company/exercices/etat-periodes-a-cheval.csv': L(),
+  // Archive datée du catalogue (QC5 A, réponse de Nelson du 06-12-2026 ; E6 (1), réponse « E6: ok » du 13-12-2026) : liste des
+  // archives et fichier d'une archive, en session, administration seule (requireAdmin, comme l'état des périodes à cheval), aucune
+  // route /api/v1. La liste prend d'abord les archives échues : la base de la matrice n'a aucun exercice, elle n'écrit donc rien et
+  // répond 200 à qui passe sa garde. Le fichier, sans paramètre de requête fixe, répond 400 (date de clôture absente). Contenu, prise
+  // des archives, refus 400 et 404 et droits par type de compte : archive-catalogue.test.mjs.
+  'GET /api/company/exercices/archives-catalogue': L(),
+  'GET /api/company/exercices/archive-catalogue.csv': L(),
   'PUT /api/company/exercice-en-cours': A(),
   'DELETE /api/company/exercices': C3(),
   'GET /api/parametres/remuneration': L(),

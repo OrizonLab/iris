@@ -37,6 +37,6 @@ export function nomFichierArchiveCatalogue(cloture: string): string {
 
 /** Libellé d'une archive dans la liste : clôture et nombre de fiches (la date de prise figure dans le fichier). */
 export function libelleArchiveCatalogue(archive: ArchiveCatalogueLue): string {
-  const fiches = archive.nombreLignes === 1 ? '1 fiche' : `${archive.nombreLignes} fiches`;
+  const fiches = archive.nombreLignes <= 1 ? `${archive.nombreLignes} fiche` : `${archive.nombreLignes} fiches`;
   return `Clôture du ${jourFrancais(archive.cloture)} (${fiches})`;
 }

@@ -632,6 +632,8 @@ AD | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AD | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 AD | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 AD | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
+AD | GET /api/company/exercices/archives-catalogue | — | défaut | clés . | archives
+AD | GET /api/company/exercices/archives-catalogue | — | défaut | éléments .archives[] | (aucun)
 AD | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 AD | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 AD | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
@@ -1798,6 +1800,8 @@ AD-COM | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AD-COM | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 AD-COM | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 AD-COM | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
+AD-COM | GET /api/company/exercices/archives-catalogue | — | défaut | clés . | archives
+AD-COM | GET /api/company/exercices/archives-catalogue | — | défaut | éléments .archives[] | (aucun)
 AD-COM | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 AD-COM | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 AD-COM | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
@@ -5081,6 +5085,8 @@ DIR | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 DIR | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 DIR | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 DIR | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
+DIR | GET /api/company/exercices/archives-catalogue | — | défaut | clés . | archives
+DIR | GET /api/company/exercices/archives-catalogue | — | défaut | éléments .archives[] | (aucun)
 DIR | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 DIR | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 DIR | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
@@ -6544,6 +6550,8 @@ SA | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 SA | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 SA | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 SA | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
+SA | GET /api/company/exercices/archives-catalogue | — | défaut | clés . | archives
+SA | GET /api/company/exercices/archives-catalogue | — | défaut | éléments .archives[] | (aucun)
 SA | GET /api/company/logo | — | défaut | réponse | 200 image/jpeg, contenu identique au logo posé
 SA | GET /api/comptabilite | — | défaut | clés . | comptes, regles, reglesTva
 SA | GET /api/comptabilite | — | défaut | clés .comptes[] | actif, code, createdAt, id, libelle, nature, updatedAt
