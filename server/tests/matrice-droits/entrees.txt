@@ -162,6 +162,10 @@ AC | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 AC | GET /api/devis/:id/envois | devis-converti | défaut | 200
 AC | GET /api/devis/:id/envois | devis-signe | défaut | 200
 AC | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+AC | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+AC | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+AC | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+AC | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AC | GET /api/devis/a-convertir | — | défaut | 200
 AC | GET /api/devis/catalogue | — | défaut | 200
 AC | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -1012,6 +1016,10 @@ AD | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 AD | GET /api/devis/:id/envois | devis-converti | défaut | 200
 AD | GET /api/devis/:id/envois | devis-signe | défaut | 200
 AD | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+AD | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+AD | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+AD | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+AD | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AD | GET /api/devis/a-convertir | — | défaut | 200
 AD | GET /api/devis/catalogue | — | défaut | 200
 AD | GET /api/facturation/prete-a-facturer | — | défaut | 200
@@ -1862,6 +1870,10 @@ AD-COM | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 AD-COM | GET /api/devis/:id/envois | devis-converti | défaut | 200
 AD-COM | GET /api/devis/:id/envois | devis-signe | défaut | 200
 AD-COM | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+AD-COM | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+AD-COM | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+AD-COM | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+AD-COM | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AD-COM | GET /api/devis/a-convertir | — | défaut | 200
 AD-COM | GET /api/devis/catalogue | — | défaut | 200
 AD-COM | GET /api/facturation/prete-a-facturer | — | défaut | 200
@@ -2607,6 +2619,7 @@ ANONYME | GET /api/correspondances-unites | — | défaut | 401 « Authentificat
 ANONYME | GET /api/devis | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Authentification requise »
+ANONYME | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/a-convertir | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/catalogue | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Authentification requise »
@@ -2940,6 +2953,10 @@ AT | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 AT | GET /api/devis/:id/envois | devis-converti | défaut | 200
 AT | GET /api/devis/:id/envois | devis-signe | défaut | 200
 AT | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+AT | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+AT | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+AT | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+AT | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AT | GET /api/devis/a-convertir | — | défaut | 200
 AT | GET /api/devis/catalogue | — | défaut | 200
 AT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -3790,6 +3807,10 @@ COM | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 COM | GET /api/devis/:id/envois | devis-converti | défaut | 200
 COM | GET /api/devis/:id/envois | devis-signe | défaut | 200
 COM | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+COM | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+COM | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+COM | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+COM | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 COM | GET /api/devis/a-convertir | — | défaut | 200
 COM | GET /api/devis/catalogue | — | défaut | 200
 COM | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -4640,6 +4661,10 @@ CPT | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 CPT | GET /api/devis/:id/envois | devis-converti | défaut | 200
 CPT | GET /api/devis/:id/envois | devis-signe | défaut | 200
 CPT | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+CPT | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+CPT | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+CPT | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+CPT | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 CPT | GET /api/devis/a-convertir | — | défaut | 200
 CPT | GET /api/devis/catalogue | — | défaut | 200
 CPT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -5490,6 +5515,10 @@ CPT-FINANCE | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/envois | devis-converti | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/envois | devis-signe | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+CPT-FINANCE | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+CPT-FINANCE | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+CPT-FINANCE | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+CPT-FINANCE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 CPT-FINANCE | GET /api/devis/a-convertir | — | défaut | 200
 CPT-FINANCE | GET /api/devis/catalogue | — | défaut | 200
 CPT-FINANCE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -6340,6 +6369,10 @@ CT | GET /api/devis/:id/envois | devis-brouillon | défaut | 403 « Permission r
 CT | GET /api/devis/:id/envois | devis-converti | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/envois | devis-signe | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/envois | inexistant | défaut | 403 « Permission requise : devis:read »
+CT | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 403 « Permission requise : devis:read »
+CT | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 403 « Permission requise : devis:read »
+CT | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permission requise : devis:read »
+CT | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 CT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -7190,6 +7223,10 @@ CT-N1 | GET /api/devis/:id/envois | devis-brouillon | défaut | 403 « Permissio
 CT-N1 | GET /api/devis/:id/envois | devis-converti | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/envois | devis-signe | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/:id/envois | inexistant | défaut | 403 « Permission requise : devis:read »
+CT-N1 | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 403 « Permission requise : devis:read »
+CT-N1 | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 403 « Permission requise : devis:read »
+CT-N1 | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permission requise : devis:read »
+CT-N1 | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 CT-N1 | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -8040,6 +8077,10 @@ DC | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 DC | GET /api/devis/:id/envois | devis-converti | défaut | 200
 DC | GET /api/devis/:id/envois | devis-signe | défaut | 200
 DC | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+DC | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+DC | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+DC | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+DC | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 DC | GET /api/devis/a-convertir | — | défaut | 200
 DC | GET /api/devis/catalogue | — | défaut | 200
 DC | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -8785,6 +8826,7 @@ DESACTIVE | GET /api/correspondances-unites | — | défaut | 401 COMPTE_DESACTI
 DESACTIVE | GET /api/devis | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/a-convertir | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/catalogue | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/facturation/prete-a-facturer | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9118,6 +9160,10 @@ DIR | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 DIR | GET /api/devis/:id/envois | devis-converti | défaut | 200
 DIR | GET /api/devis/:id/envois | devis-signe | défaut | 200
 DIR | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+DIR | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+DIR | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+DIR | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+DIR | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 DIR | GET /api/devis/a-convertir | — | défaut | 200
 DIR | GET /api/devis/catalogue | — | défaut | 200
 DIR | GET /api/facturation/prete-a-facturer | — | défaut | 200
@@ -9863,6 +9909,7 @@ JETON-INVALIDE | GET /api/correspondances-unites | — | défaut | 401 « Sessio
 JETON-INVALIDE | GET /api/devis | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/a-convertir | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/catalogue | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Session expirée ou invalide »
@@ -10200,6 +10247,10 @@ RESP | GET /api/devis/:id/envois | devis-brouillon | défaut | 403 « Permission
 RESP | GET /api/devis/:id/envois | devis-converti | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/envois | devis-signe | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/:id/envois | inexistant | défaut | 403 « Permission requise : devis:read »
+RESP | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 403 « Permission requise : devis:read »
+RESP | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 403 « Permission requise : devis:read »
+RESP | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permission requise : devis:read »
+RESP | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 RESP | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -11050,6 +11101,10 @@ RESP-SANS-BRANCHE | GET /api/devis/:id/envois | devis-brouillon | défaut | 403 
 RESP-SANS-BRANCHE | GET /api/devis/:id/envois | devis-converti | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/envois | devis-signe | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/:id/envois | inexistant | défaut | 403 « Permission requise : devis:read »
+RESP-SANS-BRANCHE | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 403 « Permission requise : devis:read »
+RESP-SANS-BRANCHE | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 403 « Permission requise : devis:read »
+RESP-SANS-BRANCHE | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permission requise : devis:read »
+RESP-SANS-BRANCHE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -11900,6 +11955,10 @@ SA | GET /api/devis/:id/envois | devis-brouillon | défaut | 200
 SA | GET /api/devis/:id/envois | devis-converti | défaut | 200
 SA | GET /api/devis/:id/envois | devis-signe | défaut | 200
 SA | GET /api/devis/:id/envois | inexistant | défaut | 404 « Devis introuvable. »
+SA | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 200
+SA | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 200
+SA | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
+SA | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 SA | GET /api/devis/a-convertir | — | défaut | 200
 SA | GET /api/devis/catalogue | — | défaut | 200
 SA | GET /api/facturation/prete-a-facturer | — | défaut | 200
@@ -12645,6 +12704,7 @@ SUPPRIME | GET /api/correspondances-unites | — | défaut | 401 « Compte intro
 SUPPRIME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/a-convertir | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/catalogue | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12873,6 +12933,7 @@ SYSTEME | GET /api/correspondances-unites | — | défaut | 401 « Compte introu
 SYSTEME | GET /api/devis | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/a-convertir | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/catalogue | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13206,6 +13267,10 @@ TECH | GET /api/devis/:id/envois | devis-brouillon | défaut | 403 « Permission
 TECH | GET /api/devis/:id/envois | devis-converti | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/envois | devis-signe | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/:id/envois | inexistant | défaut | 403 « Permission requise : devis:read »
+TECH | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 403 « Permission requise : devis:read »
+TECH | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 403 « Permission requise : devis:read »
+TECH | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permission requise : devis:read »
+TECH | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 TECH | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -14056,6 +14121,10 @@ TECH-SANS-FICHE | GET /api/devis/:id/envois | devis-brouillon | défaut | 403 «
 TECH-SANS-FICHE | GET /api/devis/:id/envois | devis-converti | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/envois | devis-signe | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/:id/envois | inexistant | défaut | 403 « Permission requise : devis:read »
+TECH-SANS-FICHE | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | 403 « Permission requise : devis:read »
+TECH-SANS-FICHE | GET /api/devis/:id/journal-saisies | devis-converti | défaut | 403 « Permission requise : devis:read »
+TECH-SANS-FICHE | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permission requise : devis:read »
+TECH-SANS-FICHE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »

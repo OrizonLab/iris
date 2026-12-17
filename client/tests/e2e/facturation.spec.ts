@@ -1582,7 +1582,8 @@ test.describe('Facturation — parcours utilisateur', () => {
 
     const page = await allerSurPageAdmin('/devis');
     const ligne = page.locator('li', { hasText: objet });
-    await expect(ligne).toContainText('ENVOYE');
+    // Journal du cycle de vie d'un devis (B2 du contrôle) : la liste affiche le libellé du statut (« v1 · Envoyé »), et non plus son code.
+    await expect(ligne).toContainText('v1 · Envoyé');
     await expect(ligne.getByRole('button', { name: 'Accepter' })).toHaveCount(0);
     await expect(ligne.getByRole('button', { name: 'Faire signer le client' })).toBeVisible();
   });

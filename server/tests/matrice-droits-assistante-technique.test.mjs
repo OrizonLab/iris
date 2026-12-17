@@ -126,6 +126,9 @@ const ROUTES_COMME_AD_AT2A = [
   'GET /api/devis', 'POST /api/devis', 'PATCH /api/devis/:id', 'POST /api/devis/:id/revisions', 'POST /api/devis/:id/signature', 'GET /api/devis/:id/document.pdf',
   'GET /api/devis/:id/envois', 'POST /api/devis/:id/envois', 'PUT /api/devis/:id/statut', 'POST /api/devis/:id/convertir', 'GET /api/devis/a-convertir',
   'POST /api/devis/:id/duplication', 'GET /api/devis/catalogue',
+  // Journal du cycle de vie d'un devis (réponse de Nelson du 13-12-2026) : lu avec le droit de lecture des devis, comme
+  // GET /api/devis/:id/envois.
+  'GET /api/devis/:id/journal-saisies',
   'POST /api/clients', 'PUT /api/clients/:id', 'DELETE /api/clients/:id', 'POST /api/clients/:clientId/contacts', 'PUT /api/clients/:clientId/contacts/:id',
   'POST /api/clients/:clientId/sites', 'PUT /api/clients/:clientId/sites/:id', 'GET /api/clients/:clientId/equipements',
   'GET /api/contrats-maintenance', 'GET /api/contrats-maintenance/generation-visites', 'POST /api/contrats-maintenance/generation-visites',

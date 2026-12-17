@@ -435,8 +435,9 @@ if (!TEST_DATABASE_URL) {
       // /api/v1), plus GET /api/factures/reglages-paiement (lot « paramètres de facturation », RC-17 et QN-4 : délai de paiement
       // par défaut et seuil d'avertissement lus par l'administration et l'assistante technique, session seulement, aucune route
       // /api/v1), plus GET /api/company/exercices/etat-periodes-a-cheval.csv (lot 6, E5 A : état des périodes à cheval sur la
-      // clôture, administration seule, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 228, 'routes de session de la table de D1a-1');
+      // clôture, administration seule, session seulement, aucune route /api/v1), plus GET /api/devis/:id/journal-saisies (journal
+      // du cycle de vie d'un devis, réponse de Nelson du 13-12-2026 : lu avec devis:read, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 229, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

@@ -141,6 +141,9 @@ const REFUS = {
   sessionSeule: 'Une intervention ou un contrat ne se crée depuis un devis que dans une session de l’application.',
   // Contrat (rang 1) puis intervention (rang 2) : les conversions sont nommées dans leur ordre.
   deuxConversions: 'Ce devis a déjà créé son contrat et son intervention : une affaire se convertit au plus deux fois.',
+  // Lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026 ; choix par défaut, le plus restrictif, à
+  // confirmer) : une clé d'intégration ne change plus le statut d'un devis, refusée avant toute validation.
+  cleStatut: 'Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session.',
   // #570 : refus de la case, mot pour mot (cadrage v2, périmètre 1, « Message proposé »), et refus existants qui
   // l'encadrent dans l'ordre des contrôles.
   acompteExige: '« acompteExige » doit valoir true ou false.',
@@ -1338,16 +1341,23 @@ if (!TEST_DATABASE_URL) {
     // dans la liste « à convertir » et ouvre son chantier en seconde conversion. Lectures écartées : le retour en attente
     // admis après la constatation (l'impasse redevient atteignable) ; le refus appliqué à tout devis exigé, constaté ou non,
     // qui retirerait « Attendre l’acompte ».
-    test('#578 : « Attendre l’acompte » reste admis sans acompte constaté (200) ; constaté, le devis repasse accepté et n’y retourne plus (400, sans écriture), en session par chaque compte qui écrit les devis et par clé ; resté accepté, il crée son intervention et ouvre son chantier', async () => {
+    // Depuis le lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026), la clé ne change plus le statut :
+    // elle reçoit 403 à chaque étape (attente, retour à « accepté », avant et après la constatation), sans écriture ; le
+    // parcours se joue en session (SA, AT).
+    test('#578 : « Attendre l’acompte » reste admis sans acompte constaté (200) ; constaté, le devis repasse accepté et n’y retourne plus (400, sans écriture), en session par chaque compte qui écrit les devis ; la clé reçoit 403 à chaque étape (journal des devis) ; resté accepté, il crée son intervention et ouvre son chantier', async () => {
       let devis = null;
-      for (const [porte, auth, qui] of [[PORTES.session, SA(), 'session SA'], [PORTES.session, comptes.AT.auth, 'session AT'], [PORTES.cle, cles.devis, 'clé']]) {
+      const parCle = (id, valeur) => appeler('put', `${PORTES.cle}/${id}/statut`, { statut: valeur }, cles.devis);
+      for (const [porte, auth, qui] of [[PORTES.session, SA(), 'session SA'], [PORTES.session, comptes.AT.auth, 'session AT']]) {
         devis = await devisSigneAvecAcompte();
+        await refuse(() => parCle(devis.id, 'EN_ATTENTE_ACOMPTE'), 403, REFUS.cleStatut, `${qui} : clé, « Attendre l’acompte »`);
         const statut = (valeur) => appeler('put', `${porte}/${devis.id}/statut`, { statut: valeur }, auth);
         assert.equal((await ok(statut('EN_ATTENTE_ACOMPTE'))).statut, 'EN_ATTENTE_ACOMPTE', `${qui} : « Attendre l’acompte » sans acompte constaté`);
         assert.deepEqual(await etatDevis(devis.id), { statut: 'EN_ATTENTE_ACOMPTE', acompteExige: true, tauxAcompte: '40', acompteConstate: false, conversions: [] }, `${qui} : en base`);
         await refuse(() => statut('ACCEPTE'), 400, REFUS.acompteNonConstate, `${qui} : retour à « accepté » sans acompte constaté`);
+        await refuse(() => parCle(devis.id, 'ACCEPTE'), 403, REFUS.cleStatut, `${qui} : clé, retour à « accepté »`);
         assert.equal((await ok(constater(devis.id))).statut, 'ACCEPTE', `${qui} : la constatation repasse le devis accepté`);
         await refuse(() => statut('EN_ATTENTE_ACOMPTE'), 400, REFUS.acompteDejaConstate, `${qui} : retour en attente après la constatation`);
+        await refuse(() => parCle(devis.id, 'EN_ATTENTE_ACOMPTE'), 403, REFUS.cleStatut, `${qui} : clé, retour en attente après la constatation`);
       }
       for (const [compte, auth] of ECRIVENT()) {
         await refuse(() => changerStatut(devis.id, 'EN_ATTENTE_ACOMPTE', auth), 400, REFUS.acompteDejaConstate, `${compte}, retour en attente après la constatation`);
@@ -1365,7 +1375,8 @@ if (!TEST_DATABASE_URL) {
     // « accepté » sans acompte exigé mais à l'acompte constaté, « Ce devis n’exige pas d’acompte. » : état inatteignable par
     // les routes (la constatation exige un acompte, et un devis signé fige son acompte), posé en base sur un devis non signé
     // (fixture théorique). En session et par clé, sans écriture. Lecture écartée : le nouveau refus placé avant les autres.
-    test('#578 : le refus « acompte déjà constaté » vient après le statut figé, la transition et « Ce devis n’exige pas d’acompte. », en session et par clé, sans écriture', async () => {
+    // Depuis le lot « Journal du cycle de vie d'un devis », la clé reçoit 403 avant toute validation, sur chacun de ces devis.
+    test('#578 : le refus « acompte déjà constaté » vient après le statut figé, la transition et « Ce devis n’exige pas d’acompte. », en session, sans écriture ; par clé, 403 avant tout (journal des devis)', async () => {
       const chantierOuvert = await devisSigneAvecAcompte();
       await ok(constater(chantierOuvert.id));
       await converti(chantierOuvert, 'CHANTIER', SA(), 1, 'chantier du devis constaté');
@@ -1378,10 +1389,11 @@ if (!TEST_DATABASE_URL) {
       await prisma.devis.update({ where: { id: theorique.id }, data: { statut: 'ACCEPTE', acompteRecuLe: new Date(), acompteMontant: '96', acompteReference: `TEST-THEORIQUE-${suffixe()}` } });
       for (const [porte, auth, qui] of [[PORTES.session, SA(), 'session'], [PORTES.cle, cles.devis, 'clé']]) {
         const attendre = (id) => appeler('put', `${porte}/${id}/statut`, { statut: 'EN_ATTENTE_ACOMPTE' }, auth);
-        await refuse(() => attendre(chantierOuvert.id), 400, REFUS.chantierOuvert, `${qui}, chantier ouvert`);
-        await refuse(() => attendre(interventionCreee.id), 400, REFUS.statutFige, `${qui}, intervention créée`);
-        await refuse(() => attendre(brouillon.id), 400, REFUS.transitionBrouillonAttente, `${qui}, brouillon constaté`);
-        await refuse(() => attendre(theorique.id), 400, REFUS.nExigePas, `${qui}, accepté sans acompte exigé, constaté (fixture théorique)`);
+        const parCle = porte === PORTES.cle;
+        await refuse(() => attendre(chantierOuvert.id), parCle ? 403 : 400, parCle ? REFUS.cleStatut : REFUS.chantierOuvert, `${qui}, chantier ouvert`);
+        await refuse(() => attendre(interventionCreee.id), parCle ? 403 : 400, parCle ? REFUS.cleStatut : REFUS.statutFige, `${qui}, intervention créée`);
+        await refuse(() => attendre(brouillon.id), parCle ? 403 : 400, parCle ? REFUS.cleStatut : REFUS.transitionBrouillonAttente, `${qui}, brouillon constaté`);
+        await refuse(() => attendre(theorique.id), parCle ? 403 : 400, parCle ? REFUS.cleStatut : REFUS.nExigePas, `${qui}, accepté sans acompte exigé, constaté (fixture théorique)`);
       }
     });
 

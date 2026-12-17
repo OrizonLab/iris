@@ -158,6 +158,11 @@ if (!TEST_DATABASE_URL) {
       action: 'CHANGEMENT_STATUT', auteurId: auteur.id, auteurNom: auteur.name, avant, apres, motif,
     });
     const iso = (date) => (date ? date.toISOString() : null);
+    // Lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026) : l'annulation écrit aussi, au journal des
+    // saisies, l'entrée du devis (parent `devisId`, cible DEVIS, CHANGEMENT_STATUT, statut avant et après), au motif saisi
+    // (sans les espaces qui l'entourent) et non au motif composé des journaux du chantier, des interventions et du contrat.
+    const entreeDuDevis = (e) => ({ devisId: e.devisId, chantierId: e.chantierId, cible: e.cible, cibleId: e.cibleId, action: e.action, auteurId: e.auteurId, auteurNom: e.auteurNom, avant: e.avant, apres: e.apres, motif: e.motif });
+    const attendueDuDevis = (devisId, auteur, avant, motif = MOTIF) => ({ devisId, chantierId: null, cible: 'DEVIS', cibleId: devisId, action: 'CHANGEMENT_STATUT', auteurId: auteur.id, auteurNom: auteur.name, avant: { statut: avant }, apres: { statut: 'ANNULE' }, motif });
     // Motif attendu, écrit à la main (numéro relu sur le devis créé, version en chiffre) : « Annulation du devis <numéro>
     // (version <v>) : <motif> » (cadrage v2, N2).
     const motifDe = (devis, version, motif = MOTIF) => `Annulation du devis ${devis.numero} (version ${version}) : ${motif}`;
@@ -339,7 +344,9 @@ if (!TEST_DATABASE_URL) {
           const motif = `${MOTIF} (${compte})`;
           const { res, tables, nouvelles, duChantier, relu } = await annulationAdmise(() => annuler(devis.id, `   ${motif}  `, auth), quoi, chantierId);
           assert.deepEqual(tables, ['Chantier', 'Devis', 'JournalSaisieChantier'], `${quoi} : seuls le devis, le chantier et son journal sont écrits`);
-          assert.equal(nouvelles.length, 1, `${quoi} : une seule entrée nouvelle, toutes cibles comprises`);
+          // Deux entrées nouvelles depuis le journal du cycle de vie d'un devis : celle du chantier et celle du devis.
+          assert.equal(nouvelles.length, 2, `${quoi} : deux entrées nouvelles, toutes cibles comprises (chantier et devis)`);
+          assert.deepEqual(nouvelles.filter((e) => e.devisId !== null).map(entreeDuDevis), [attendueDuDevis(devis.id, auteur, 'ACCEPTE', motif)], `${quoi} : entrée du devis, au motif saisi`);
           assert.deepEqual(duChantier.map(contenu), [attendue(chantierId, auteur, { statut: 'EN_COURS', dateFin: iso(dateFin) }, { statut: 'ANNULE', dateFin: iso(dateFin) }, `Annulation du devis ${devis.numero} (version 1) : ${motif}`)], quoi);
           assert.notEqual(duChantier[0].auteurId, comptes.CT.id, `${quoi} : l’auteur n’est pas le titulaire`);
           if (dateFin) assert.equal(duChantier[0].apres.dateFin, '2026-10-15T00:00:00.000Z', `${quoi} : date de fin en chaîne ISO`);
@@ -423,8 +430,10 @@ if (!TEST_DATABASE_URL) {
         const annulees = [interventionId, suite?.id, visite?.id].filter(Boolean).sort();
         assert.deepEqual([...res.body.interventionsAnnulees].sort(), annulees, `${quoi} : interventions annulées`);
         assert.equal(res.body.contratAnnule, contratId, quoi);
-        const autres = nouvelles.filter((e) => e.chantierId !== chantierId);
-        assert.equal(nouvelles.length, 1 + annulees.length + (contratId ? 1 : 0), `${quoi} : entrées nouvelles, toutes cibles`);
+        // Journal du cycle de vie d'un devis : l'entrée du devis s'ajoute, une seule, au motif saisi.
+        assert.deepEqual(nouvelles.filter((e) => e.devisId !== null).map(entreeDuDevis), [attendueDuDevis(devis.id, secours, 'ACCEPTE')], `${quoi} : entrée du devis`);
+        const autres = nouvelles.filter((e) => e.chantierId !== chantierId && e.devisId === null);
+        assert.equal(nouvelles.length, 1 + annulees.length + (contratId ? 1 : 0) + 1, `${quoi} : entrées nouvelles, toutes cibles (devis compris)`);
         assert.deepEqual(autres.map((e) => [e.chantierId, e.cible, e.cibleId, e.action, e.motif, e.auteurId]).sort((a, b) => `${a[1]}${a[2]}`.localeCompare(`${b[1]}${b[2]}`)), [
           ...(contratId ? [[null, 'CONTRAT', contratId, 'ANNULATION', motif, secours.id]] : []),
           ...annulees.map((id) => [null, 'INTERVENTION', id, 'CHANGEMENT_STATUT', motif, secours.id]),
@@ -445,8 +454,10 @@ if (!TEST_DATABASE_URL) {
       for (const [quoi, etat] of [['brouillon', 'BROUILLON'], ['envoyé', 'ENVOYE'], ['signé, non converti', 'ACCEPTE']]) {
         const devis = await creerDevis(`sans chantier, ${quoi}`, { etat });
         const { tables, nouvelles, res } = await annulationAdmise(() => annuler(devis.id), quoi);
-        assert.deepEqual(tables, ['Devis'], `${quoi} : seul le devis est écrit`);
-        assert.deepEqual([nouvelles.length, res.body.chantierArchive, await statutDevis(devis.id)], [0, null, 'ANNULE'], quoi);
+        // Depuis le journal du cycle de vie d'un devis : le devis et sa seule entrée, aucune au journal d'un chantier.
+        assert.deepEqual(tables, ['Devis', 'JournalSaisieChantier'], `${quoi} : seuls le devis et son entrée sont écrits`);
+        assert.deepEqual(nouvelles.map(entreeDuDevis), [attendueDuDevis(devis.id, secours, etat)], `${quoi} : la seule entrée nouvelle est celle du devis`);
+        assert.deepEqual([res.body.chantierArchive, await statutDevis(devis.id)], [null, 'ANNULE'], quoi);
       }
       for (const [quoi, conversions] of [['intervention seule', ['INTERVENTION']], ['contrat seul', ['CONTRAT']], ['contrat et intervention', ['CONTRAT', 'INTERVENTION']]]) {
         const { devis, contratId, interventionId } = await affaire(`sans chantier, ${quoi}`, { conversions });
@@ -454,7 +465,8 @@ if (!TEST_DATABASE_URL) {
         assert.equal(res.body.chantierArchive, null, quoi);
         assert.deepEqual(nouvelles.map((e) => [e.chantierId, e.cible, e.motif]).sort(), [
           ...(contratId ? [[null, 'CONTRAT', motifDe(devis, 1)]] : []), ...(interventionId ? [[null, 'INTERVENTION', motifDe(devis, 1)]] : []),
-        ].sort(), `${quoi} : journaux de l’intervention et du contrat seulement`);
+          [null, 'DEVIS', MOTIF],
+        ].sort(), `${quoi} : journaux de l’intervention, du contrat et du devis seulement`);
       }
       assert.deepEqual(await entreesDeChantier(), avant, 'aucune entrée de cible CHANTIER, ni au journal d’un chantier');
       assert.deepEqual([(await ligne(temoin.chantierId)).statut, (await journal(temoin.chantierId)).length], ['EN_COURS', 0], 'témoin : chantier existant intact');
@@ -669,22 +681,29 @@ if (!TEST_DATABASE_URL) {
 
     // Cadrage v2, N8 à N10 : « un administrateur qui a annulé une affaire ouverte seulement en chantier devient non
     // supprimable, 409, seulement désactivable ». Avant le lot, rien ne le rendait auteur de données tracées (ni journal
-    // d'intervention, ni journal de contrat). Témoin : un administrateur qui n'a annulé qu'un devis non converti se
-    // supprime (200). Écarte une annulation sans entrée (la suppression passerait) et une entrée au nom du titulaire.
-    test('suppression d’un administrateur qui n’a annulé qu’une affaire ouverte en chantier : refusée (409 « auteur de données tracées »), sans rien écrire ; il se désactive ; témoin : un administrateur qui n’a annulé qu’un devis non converti se supprime', async () => {
+    // d'intervention, ni journal de contrat). Écarte une annulation sans entrée (la suppression passerait) et une entrée au
+    // nom du titulaire. Depuis le lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026 ; N12 du
+    // contrôle du cadrage : conséquence voulue), un administrateur qui n'a annulé qu'un devis non converti est lui aussi
+    // auteur de données tracées (l'entrée du devis) : 409, puis désactivation. Témoin : un administrateur qui n'a rien écrit
+    // se supprime (200).
+    test('suppression d’un administrateur qui n’a annulé qu’une affaire ouverte en chantier, ou qu’un devis non converti (journal des devis) : refusée (409 « auteur de données tracées »), sans rien écrire ; il se désactive ; témoin : un administrateur qui n’a rien écrit se supprime', async () => {
       const auteur = await creerCompte('ADMIN', 'AD-AUTEUR');
+      const auteurDevis = await creerCompte('ADMIN', 'AD-AUTEUR-DEVIS');
       const temoin = await creerCompte('ADMIN', 'AD-TEMOIN');
       const { devis, chantierId } = await affaire('suppression de l’auteur');
       await annulationAdmise(() => annuler(devis.id, MOTIF, auteur.auth), 'annulation par l’auteur', chantierId);
-      const nonConverti = await creerDevis('suppression du témoin');
-      await annulationAdmise(() => annuler(nonConverti.id, MOTIF, temoin.auth), 'annulation par le témoin');
-      assert.equal(await prisma.journalSaisieChantier.count({ where: { auteurId: auteur.id } }), 1);
+      const nonConverti = await creerDevis('suppression de l’auteur du devis');
+      await annulationAdmise(() => annuler(nonConverti.id, MOTIF, auteurDevis.auth), 'annulation par l’auteur du devis');
+      assert.deepEqual((await prisma.journalSaisieChantier.findMany({ where: { auteurId: auteur.id } })).map((e) => e.cible).sort(), ['CHANTIER', 'DEVIS'], 'l’auteur de l’affaire : entrées du chantier et du devis');
+      assert.deepEqual((await prisma.journalSaisieChantier.findMany({ where: { auteurId: auteurDevis.id } })).map(entreeDuDevis), [attendueDuDevis(nonConverti.id, auteurDevis, 'ACCEPTE')], 'l’auteur du devis non converti : la seule entrée du devis');
       assert.equal(await prisma.journalSaisieChantier.count({ where: { auteurId: temoin.id } }), 0);
       assert.deepEqual((await journal(chantierId)).map((e) => [e.cible, e.action, e.auteurId]), [['CHANTIER', 'CHANGEMENT_STATUT', auteur.id]], 'l’entrée est au nom de l’administrateur qui annule, et non du titulaire');
-      await sansEcriture(() => appeler('delete', `/users/${auteur.id}`), 409, REFUS.auteurTrace, 'suppression de l’administrateur qui a annulé l’affaire');
-      assert.ok(await prisma.user.findUnique({ where: { id: auteur.id } }));
-      await ok(appeler('patch', `/users/${auteur.id}/actif`, { actif: false }));
-      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: auteur.id } })).actif, false, 'désactivé');
+      for (const [quoi, compte] of [['l’administrateur qui a annulé l’affaire', auteur], ['l’administrateur qui a annulé un devis non converti', auteurDevis]]) {
+        await sansEcriture(() => appeler('delete', `/users/${compte.id}`), 409, REFUS.auteurTrace, `suppression de ${quoi}`);
+        assert.ok(await prisma.user.findUnique({ where: { id: compte.id } }));
+        await ok(appeler('patch', `/users/${compte.id}/actif`, { actif: false }));
+        assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: compte.id } })).actif, false, `${quoi} : désactivé`);
+      }
       await ok(appeler('delete', `/users/${temoin.id}`));
       assert.equal(await prisma.user.findUnique({ where: { id: temoin.id } }), null, 'témoin supprimé');
       assert.equal(await statutDevis(nonConverti.id), 'ANNULE');

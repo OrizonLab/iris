@@ -424,6 +424,12 @@ if (!TEST_DATABASE_URL) {
       await api(SA, 'POST', `/api/devis/${devisIntervention.id}/signature`, { signataire: 'TEST Signataire matrice', confirme: true }, 201);
       await api(SA, 'POST', `/api/devis/${devisIntervention.id}/convertir`, { cible: 'INTERVENTION' }, 201);
       CIBLES_PROPRES['devis-converti-intervention'] = { ids: { id: devisIntervention.id } };
+      // Journal du cycle de vie d'un devis (réponse de Nelson du 13-12-2026) : devis dont l'acompte est attendu, créé,
+      // envoyé et signé, comme la cible du même nom de la matrice des modifications (« Attendre l'acompte » l'y journalise).
+      const devisAcompte = await api(SA, 'POST', '/api/devis', { clientId: d.clientActif, objet: 'TEST Devis à acompte de la matrice des journaux', acompteExige: true, lignes: [LIGNE_DEVIS('TEST Ligne du devis à acompte')] }, 201);
+      await api(SA, 'PUT', `/api/devis/${devisAcompte.id}/statut`, { statut: 'ENVOYE' });
+      await api(SA, 'POST', `/api/devis/${devisAcompte.id}/signature`, { signataire: 'TEST Signataire matrice', confirme: true }, 201);
+      CIBLES_PROPRES['devis-acompte-attendu'] = { ids: { id: devisAcompte.id } };
       // Facture d'une échéance (sous-lot K-1b-1 ; cadrage v4.1, § 3.2, « action nouvelle du journal d'une facture ») : abonnement
       // mensuel à échoir de client-actif, commencé le premier jour du mois qui précède celui du jeu ; le brouillon de ce mois,
       // créé par SA avec le total de son aperçu. La modification jouée ramène sa date de la prestation au 15 du mois
@@ -781,6 +787,16 @@ if (!TEST_DATABASE_URL) {
       ajouter('AT', 'POST /api/devis/:id/convertir', 'devis-signe', 'défaut, corps cible=INTERVENTION', () => ({ cible: 'INTERVENTION' }));
       ajouter('AT', 'POST /api/devis/:id/convertir', 'devis-converti-intervention', 'défaut, corps cible=CHANTIER', () => ({ cible: 'CHANTIER' }), { source: 'nouvelle' });
       for (const compte of [SA, 'AD', 'DIR', 'COM']) ajouter(compte, 'POST /api/devis/:id/envois', 'devis-brouillon', 'défaut, corps destinataire, messagerie', () => ({ destinataire: DESTINATAIRE }));
+      // Journal du cycle de vie d'un devis (réponse de Nelson du 13-12-2026) : « Marquer envoyé », « Attendre l'acompte », la
+      // signature et l'annulation (motif) écrivent chacun une entrée CHANGEMENT_STATUT au journal des saisies (parent devisId,
+      // cible DEVIS), au nom de leur auteur ; lue avec le droit de lecture des devis, refusée au conducteur (403). Mêmes corps
+      // et cibles que la matrice des modifications ; l'annulation est réservée à l'administration.
+      for (const compte of [SA, 'AD', 'DIR', 'COM']) {
+        ajouter(compte, 'PUT /api/devis/:id/statut', 'devis-brouillon', 'défaut, corps statut=ENVOYE', () => ({ statut: 'ENVOYE' }));
+        ajouter(compte, 'PUT /api/devis/:id/statut', 'devis-acompte-attendu', 'défaut, corps statut=EN_ATTENTE_ACOMPTE', () => ({ statut: 'EN_ATTENTE_ACOMPTE' }));
+        ajouter(compte, 'POST /api/devis/:id/signature', 'devis-brouillon', 'défaut, corps signataire et confirmation', () => ({ signataire: 'TEST Signataire matrice', confirme: true }));
+      }
+      for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'POST /api/devis/:id/annulation', 'devis-brouillon', 'défaut, corps motif', () => ({ motif: motif('annulation du devis') }));
 
       // Facture : l'entrée de l'émission, jouée en 5a, lue ici (cadrage §2.1).
       for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'POST /api/factures/:id/emettre', 'facture-brouillon', 'défaut', corpsVide);

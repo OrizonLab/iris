@@ -77,7 +77,8 @@ test('deux conversions depuis l’écran Devis, puis annulation du devis avec ce
   // 2. Annulation : la question dit ce qui sera annulé avec le devis.
   await page.goto('/devis', { waitUntil: 'networkidle' });
   await bouton(objetChantier, 'Annuler').click();
-  await expect(ligne(objetChantier)).toContainText('ANNULE');
+  // Journal du cycle de vie d'un devis (B2 du contrôle) : la liste affiche le libellé du statut (« v1 · Envoyé »), et non plus son code.
+  await expect(ligne(objetChantier)).toContainText('v1 · Annulé');
   expect(questions).toEqual(['L’annulation de ce devis annule aussi son chantier, son contrat de maintenance et les visites non réalisées de ce contrat.\nMotif de l’annulation de ce devis ?']);
   await expect(ligne(objetChantier)).toContainText('Chantier annulé avec le devis');
   await expect(ligne(objetChantier)).toContainText('Contrat de maintenance annulé avec le devis');

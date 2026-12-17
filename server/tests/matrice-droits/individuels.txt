@@ -22,6 +22,12 @@ CT | devis:read | GET /api/devis/:id/envois | devis-converti | défaut | entrée
 CT | devis:read | GET /api/devis/:id/envois | devis-converti | défaut | éléments .envois[] | + (aucun)
 CT | devis:read | GET /api/devis/:id/envois | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
 CT | devis:read | GET /api/devis/:id/envois | devis-signe | défaut | éléments .envois[] | + (aucun)
+CT | devis:read | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:read » → 200
+CT | devis:read | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | éléments [] | + (aucun)
+CT | devis:read | GET /api/devis/:id/journal-saisies | devis-converti | défaut | entrée | 403 « Permission requise : devis:read » → 200
+CT | devis:read | GET /api/devis/:id/journal-saisies | devis-converti | défaut | éléments [] | + CHANGEMENT_STATUT ×2
+CT | devis:read | GET /api/devis/:id/journal-saisies | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
+CT | devis:read | GET /api/devis/:id/journal-saisies | devis-signe | défaut | éléments [] | + CHANGEMENT_STATUT ×2
 CT | devis:write | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 CT | devis:write | GET /api/devis/catalogue | — | défaut | montants | + prixAchatHt=absent
 CT | devis:write | GET /api/devis/catalogue | — | défaut | éléments [] | + main-oeuvre-matrice, modele-equipement, prestation-catalogue
@@ -48,6 +54,12 @@ CT | droit devis | GET /api/devis/:id/envois | devis-converti | défaut | entré
 CT | droit devis | GET /api/devis/:id/envois | devis-converti | défaut | éléments .envois[] | + (aucun)
 CT | droit devis | GET /api/devis/:id/envois | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
 CT | droit devis | GET /api/devis/:id/envois | devis-signe | défaut | éléments .envois[] | + (aucun)
+CT | droit devis | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:read » → 200
+CT | droit devis | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | éléments [] | + (aucun)
+CT | droit devis | GET /api/devis/:id/journal-saisies | devis-converti | défaut | entrée | 403 « Permission requise : devis:read » → 200
+CT | droit devis | GET /api/devis/:id/journal-saisies | devis-converti | défaut | éléments [] | + CHANGEMENT_STATUT ×2
+CT | droit devis | GET /api/devis/:id/journal-saisies | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
+CT | droit devis | GET /api/devis/:id/journal-saisies | devis-signe | défaut | éléments [] | + CHANGEMENT_STATUT ×2
 CT | droit devis | GET /api/devis/a-convertir | — | défaut | entrée | 403 « Permission requise : devis:read » → 200
 CT | droit devis | GET /api/devis/a-convertir | — | défaut | éléments [] | + devis-intervention, devis-intervention-ct, devis-signe
 CT | droit devis | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
@@ -90,6 +102,12 @@ RESP | devis:read | GET /api/devis/:id/envois | devis-converti | défaut | entr�
 RESP | devis:read | GET /api/devis/:id/envois | devis-converti | défaut | éléments .envois[] | + (aucun)
 RESP | devis:read | GET /api/devis/:id/envois | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
 RESP | devis:read | GET /api/devis/:id/envois | devis-signe | défaut | éléments .envois[] | + (aucun)
+RESP | devis:read | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:read » → 200
+RESP | devis:read | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | éléments [] | + (aucun)
+RESP | devis:read | GET /api/devis/:id/journal-saisies | devis-converti | défaut | entrée | 403 « Permission requise : devis:read » → 200
+RESP | devis:read | GET /api/devis/:id/journal-saisies | devis-converti | défaut | éléments [] | + CHANGEMENT_STATUT ×2
+RESP | devis:read | GET /api/devis/:id/journal-saisies | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
+RESP | devis:read | GET /api/devis/:id/journal-saisies | devis-signe | défaut | éléments [] | + CHANGEMENT_STATUT ×2
 RESP | devis:write | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 RESP | devis:write | GET /api/devis/catalogue | — | défaut | montants | + prixAchatHt=absent
 RESP | devis:write | GET /api/devis/catalogue | — | défaut | éléments [] | + main-oeuvre-matrice, modele-equipement, prestation-catalogue
@@ -128,6 +146,12 @@ RESP | droit devis | GET /api/devis/:id/envois | devis-converti | défaut | entr
 RESP | droit devis | GET /api/devis/:id/envois | devis-converti | défaut | éléments .envois[] | + (aucun)
 RESP | droit devis | GET /api/devis/:id/envois | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
 RESP | droit devis | GET /api/devis/:id/envois | devis-signe | défaut | éléments .envois[] | + (aucun)
+RESP | droit devis | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:read » → 200
+RESP | droit devis | GET /api/devis/:id/journal-saisies | devis-brouillon | défaut | éléments [] | + (aucun)
+RESP | droit devis | GET /api/devis/:id/journal-saisies | devis-converti | défaut | entrée | 403 « Permission requise : devis:read » → 200
+RESP | droit devis | GET /api/devis/:id/journal-saisies | devis-converti | défaut | éléments [] | + CHANGEMENT_STATUT ×2
+RESP | droit devis | GET /api/devis/:id/journal-saisies | devis-signe | défaut | entrée | 403 « Permission requise : devis:read » → 200
+RESP | droit devis | GET /api/devis/:id/journal-saisies | devis-signe | défaut | éléments [] | + CHANGEMENT_STATUT ×2
 RESP | droit devis | GET /api/devis/a-convertir | — | défaut | entrée | 403 « Permission requise : devis:read » → 200
 RESP | droit devis | GET /api/devis/a-convertir | — | défaut | éléments [] | + devis-intervention, devis-intervention-ct, devis-signe
 RESP | droit devis | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200

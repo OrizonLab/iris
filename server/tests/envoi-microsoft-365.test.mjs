@@ -371,6 +371,10 @@ if (!TEST_DATABASE_URL) {
       return res;
     };
     const ligneEnvoi = async (id) => (await prisma.$queryRaw`SELECT * FROM "EnvoiDocument" WHERE "id" = ${id}`)[0];
+    // Journal du cycle de vie d'un devis (lot « Journal du cycle de vie d'un devis ») : ses entrées, et leur contenu hors
+    // identifiant et horodatage (posé par la base).
+    const journalDevis = (devisId) => prisma.journalSaisieChantier.findMany({ where: { devisId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    const entreeDevis = (e) => ({ devisId: e.devisId, cible: e.cible, cibleId: e.cibleId, action: e.action, auteurId: e.auteurId, auteurNom: e.auteurNom, avant: e.avant, apres: e.apres, motif: e.motif });
     const sansJetonDans = (res, contexte) => {
       const texte = `${JSON.stringify(res.body ?? null)}\n${res.text ?? ''}\n${JSON.stringify(res.headers ?? {})}`;
       for (const jeton of jetonsEmis) assert.ok(!texte.includes(jeton), `${contexte} : le jeton Microsoft est rendu`);
@@ -399,10 +403,14 @@ if (!TEST_DATABASE_URL) {
     // la route « PDF » hors CreationDate et /ID ; ligne du journal (canal, expéditeur, empreinte égale au SHA-256 du PDF
     // reçu, texte, auteur, horodatage de la base, identifiant égal à x-iris-envoi) ; seule cette ligne est écrite,
     // avec, pour un devis brouillon, son passage « envoyé » ; le jeton n'est jamais rendu ; la lecture rend l'envoi.
+    // Depuis le lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026), ce passage « envoyé » s'écrit
+    // aussi au journal des saisies (`tablesModifiees` porte alors JournalSaisieChantier) : une seule entrée, au nom du compte
+    // qui envoie, de « brouillon » à « envoyé », sans motif ; un devis déjà envoyé ou signé n'en écrit aucune.
     const envoiAccepte = async ({ nature, id, destinataire, saisi = destinataire, objet, corps, compte = secours, auth = admin(), jeton, adresse = compte.email, statutDevis, pdfAttendu, tablesModifiees = [], champsEnPlus, contexte }) => {
       const pdf = pdfAttendu ?? await lirePdf(nature, id);
       graph.reinitialiser();
       const [{ debut }] = await prisma.$queryRaw`SELECT now() AS debut`;
+      const journalDevisAvant = nature === 'devis' ? new Set((await journalDevis(id)).map((e) => e.id)) : new Set();
       const avant = await etatBase();
       const res = await envoyer(nature, id, saisi, { auth, jeton, ...(champsEnPlus ? { corps: { destinataire: saisi, canal: 'MICROSOFT_365', ...champsEnPlus } } : {}) });
       assert.equal(res.status, 201, `${contexte} : ${res.status} ${JSON.stringify(res.body)}`);
@@ -412,6 +420,13 @@ if (!TEST_DATABASE_URL) {
         assert.equal(apres[table], avant[table], `${contexte} : ${table} modifiée par l’envoi`);
       }
       assert.equal(Number(apres.EnvoiDocument.split(':')[0]), Number(avant.EnvoiDocument.split(':')[0]) + 1, `${contexte} : une ligne au journal`);
+      if (nature === 'devis') {
+        const nouvelles = (await journalDevis(id)).filter((e) => !journalDevisAvant.has(e.id)).map(entreeDevis);
+        const attendues = tablesModifiees.includes('JournalSaisieChantier')
+          ? [{ devisId: id, cible: 'DEVIS', cibleId: id, action: 'CHANGEMENT_STATUT', auteurId: compte.id, auteurNom: compte.name, avant: { statut: 'BROUILLON' }, apres: { statut: 'ENVOYE' }, motif: null }]
+          : [];
+        assert.deepEqual(nouvelles, attendues, `${contexte} : journal du cycle de vie du devis`);
+      }
 
       // Graph : /me, puis sendMail, rien d'autre.
       const requetes = graph.requetes();
@@ -683,7 +698,7 @@ if (!TEST_DATABASE_URL) {
       const devis = await creerDevis(f.client.id, `TEST Devis envoyé par Microsoft 365 ${s}`);
       const { res } = await envoiAccepte({
         nature: 'devis', id: devis.id, destinataire: 'client@client-6b1b.test', saisi: '  client@client-6b1b.test\n', ...TEXTES.devis(devis, SOCIETE.raisonSociale),
-        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis'], contexte: 'devis brouillon',
+        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis', 'JournalSaisieChantier'], contexte: 'devis brouillon',
       });
       assert.equal(res.body.statutDevis, 'ENVOYE');
       assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: devis.id } })).statut, 'ENVOYE');
@@ -1398,6 +1413,36 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // Lot « Journal du cycle de vie d'un devis » (cadrage, point 3 de l'écriture, et N6 du contrôle de cohérence du cadrage) :
+    // par Microsoft 365, l'entrée « brouillon → envoyé » s'écrit dans la seconde transaction, après l'acceptation du courriel
+    // par Graph. Son échec (déclencheur temporaire, posé dans la base jetable de ce fichier, qui refuse l'entrée de ce seul
+    // devis) tombe dans le cas (c) : 500 exact qui dit que le courriel est parti mais n'est pas noté, aucune ligne d'envoi,
+    // aucune entrée, le devis resté brouillon (sans la trace, pas de changement de statut, #181). Témoin : le déclencheur
+    // retiré, le même devis part et son entrée s'écrit. Écarte : une entrée écrite hors de la seconde transaction, ou un
+    // passage « envoyé » validé sans elle ; un échec du journal des devis rendu comme un refus avant l'envoi (409, 400).
+    test('journal des devis impossible après le courriel (cas (c)) : 500 « non noté », ni ligne d’envoi ni entrée, devis resté brouillon ; témoin sans déclencheur : envoi noté et entrée « brouillon → envoyé »', async () => {
+      const devis = await creerDevis(f.client.id, `TEST Devis au journal des devis impossible ${suffixe()}`);
+      await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION test_6b1b_echec_journal_devis() RETURNS trigger AS $$ BEGIN
+        IF NEW."devisId" = '${devis.id}' THEN RAISE EXCEPTION 'TEST échec forcé du journal des devis'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
+      await prisma.$executeRawUnsafe('CREATE TRIGGER test_6b1b_echec_journal_devis BEFORE INSERT ON "JournalSaisieChantier" FOR EACH ROW EXECUTE FUNCTION test_6b1b_echec_journal_devis()');
+      try {
+        await refus(() => envoyer('devis', devis.id, 'client@client-6b1b.test', { jeton: nouveauJeton(secours.email) }), 500, M365.NON_NOTE, 'devis : journal des devis impossible', { me: true, envois: 1 });
+        const [envoi] = graph.requetes('envoi');
+        assert.equal(envoi.json?.message?.toRecipients?.[0]?.emailAddress?.address, 'client@client-6b1b.test', 'le courriel est bien parti');
+        const identifiant = envoi.json?.message?.internetMessageHeaders?.find((entete) => entete.name === 'x-iris-envoi')?.value;
+        assert.ok(identifiant, 'en-tête x-iris-envoi');
+        assert.equal(await prisma.envoiDocument.count({ where: { OR: [{ id: identifiant }, { devisId: devis.id }] } }), 0, 'rien n’est noté');
+        assert.deepEqual([(await prisma.devis.findUniqueOrThrow({ where: { id: devis.id } })).statut, (await journalDevis(devis.id)).length], ['BROUILLON', 0], 'devis resté brouillon, aucune entrée');
+      } finally {
+        await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS test_6b1b_echec_journal_devis ON "JournalSaisieChantier"');
+        await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS test_6b1b_echec_journal_devis()');
+      }
+      await envoiAccepte({
+        nature: 'devis', id: devis.id, destinataire: 'client@client-6b1b.test', ...TEXTES.devis(devis, SOCIETE.raisonSociale),
+        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis', 'JournalSaisieChantier'], contexte: 'témoin, journal des devis rétabli',
+      });
+    });
+
     // Cadrage, V1 : « Pour un devis, elle prend verrouillerDevis et relit son statut. Seul un devis encore BROUILLON passe
     // ENVOYE […]. Un devis annulé ou signé entre-temps garde son statut. La réponse porte le statutDevis relu » ; « Elle
     // n'applique pas de nouveau les refus : le courriel est parti, le journal doit le dire, même si le document a été
@@ -1680,7 +1725,7 @@ if (!TEST_DATABASE_URL) {
       const devis = await creerDevis(f.client.id, `TEST Devis des déclencheurs ${suffixe()}`);
       const { res } = await envoiAccepte({
         nature: 'devis', id: devis.id, destinataire: 'client@client-6b1b.test', ...TEXTES.devis(devis, SOCIETE.raisonSociale),
-        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis'], contexte: 'ligne des déclencheurs',
+        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis', 'JournalSaisieChantier'], contexte: 'ligne des déclencheurs',
       });
       const id = res.body.envoi.id;
       const ligne = await ligneEnvoi(id);
@@ -1919,7 +1964,7 @@ if (!TEST_DATABASE_URL) {
       await ok(appeler('put', `/clients/${client.id}`, { actif: true }));
       await envoiAccepte({
         nature: 'devis', id: brouillon.id, destinataire: 'client@client-6b1b.test', ...TEXTES.devis(brouillon, SOCIETE.raisonSociale),
-        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis'], contexte: 'brouillon, client réactivé',
+        jeton: nouveauJeton(secours.email), statutDevis: 'ENVOYE', tablesModifiees: ['Devis', 'JournalSaisieChantier'], contexte: 'brouillon, client réactivé',
       });
     });
 
