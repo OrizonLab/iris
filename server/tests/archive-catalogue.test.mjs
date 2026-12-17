@@ -6,6 +6,11 @@
 //    avis de l'expert-comptable sur #811 (présenter les tarifs de chaque année archivée, BOI-BIC-DECLA-30-10-20-40 § 490) ;
 //  - E6 (1), réponse de Nelson du 13-12-2026 (« E6: ok ») : archive à la clôture de l'exercice, instantané pris à la fin du jour
 //    de clôture, aucune archive tant que la date n'est pas renseignée ;
+//  - petit lot « Conservation : la date la plus tardive » (option (d) de l'erratum E-1 de l'avis de l'expert-comptable du
+//    17-12-2026 sur #942 ; réponse de Nelson du 17-12-2026, « Oui, la date la plus tardive » ; cadrage du petit lot, périmètre 2 :
+//    la suppression d'une archive suit la nouvelle règle de conservation_dix_ans_echue sans autre changement, seul le message du
+//    déclencheur change) : dix ans depuis la plus tardive du 31-12 de l'année civile du jour de la prise et de la clôture de
+//    l'exercice qui contient ce jour, au fuseau de la société ;
 //  - cadrage du lot, corrigé après le contrôle de cohérence : périmètre 1 (table immuable : modification et vidage refusés,
 //    suppression refusée tant que conservation_dix_ans_echue("priseLe") est faux, jamais avec un fuseau invalide, aucune purge),
 //    2 (contenu), 3 (prise par la base avant toute instruction d'écriture du catalogue, à la consultation et au démarrage ; chaque
@@ -46,9 +51,11 @@ const ROUTE_LISTE = '/company/exercices/archives-catalogue';
 const ROUTE_FICHIER = '/company/exercices/archive-catalogue.csv';
 const PARIS = 'Europe/Paris';
 
-// Messages des déclencheurs de la table, au mot près (migration 20261217160000_archive_catalogue).
+// Messages des déclencheurs de la table, au mot près (migration 20261217160000_archive_catalogue ; message de la suppression
+// redéfini par la migration 20261217200000_journal_conservation_date_plus_tardive, qui nomme les deux dates). Lecture écartée :
+// l'ancien message, qui ne nommait que la clôture de l'exercice.
 const MESSAGE_MODIFICATION = 'Archive du catalogue immuable : modification interdite';
-const MESSAGE_SUPPRESSION = 'Archive du catalogue : une archive ne se supprime qu\'au-delà de dix ans après la clôture de l\'exercice qui contient le jour de sa prise, une fois cet exercice connu';
+const MESSAGE_SUPPRESSION = 'Archive du catalogue : une archive ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de l\'année de sa prise ou la clôture de l\'exercice qui contient le jour de sa prise, une fois cet exercice connu';
 const MESSAGE_VIDAGE = 'Archive du catalogue : vidage interdit';
 // Réponses des routes (cadrage, périmètre 6 ; textes de src/domaines/catalogue/archive.ts).
 const REFUS = {
@@ -119,6 +126,11 @@ const regleAdmise = (cloture) => {
 };
 // Exercice saisi de cent jours qui se clôt à `cloture`.
 const exerciceClosLe = (cloture) => [ajouterJours(cloture, -99), cloture, regleAdmise(cloture)];
+// Règle (d) de conservation_dix_ans_echue (petit lot « Conservation : la date la plus tardive ») : une prise de l'année civile qui
+// précède celle de la clôture a son 31-12 plus dix ans déjà passé, si bien que seule la clôture borne son délai. Exercice saisi
+// commencé 99 jours avant le 31-12 de l'année d'avant, clos à `cloture` (465 jours au plus, sous la borne de 24 mois).
+const finAnneePrecedente = (cloture) => `${Number(cloture.slice(0, 4)) - 1}-12-31`;
+const exerciceAcheval = (cloture) => [ajouterJours(finAnneePrecedente(cloture), -99), cloture, regleAdmise(cloture)];
 // Une seule clôture passée : hier (l'exercice suivant, déduit, se clôt dans un an).
 const clotureHier = (J) => ({ cloture: ajouterJours(J, -1), exercices: [exerciceClosLe(ajouterJours(J, -1))] });
 // Deux clôtures passées : C1 saisie (hors de février), il y a quatre cents jours environ, et C2 = C1 + un an, déduite (entre 34 et
@@ -542,23 +554,40 @@ if (!process.env.TEST_DATABASE_URL) {
     // ------------------------------------------------------------------------------------------------------------------
 
     // Cadrage, périmètre 1 et C6 : « toute modification refusée ; vidage (TRUNCATE) refusé ; suppression refusée tant que
-    // conservation_dix_ans_echue("priseLe") (#942) est faux, soit dix ans après la clôture de l'exercice qui contient le jour de la
-    // prise, et jamais avec un fuseau invalide ; aucune purge automatique » ; critère observable « Archive non modifiable, non
-    // supprimable avant dix ans ». Archives écrites en SQL (une prise vieille de dix ans ne se simule pas autrement). Bornes du jour
-    // J : `veille` est la clôture la plus récente dont les dix ans sont échus (veille + 10 ans < J), `anniversaire` le lendemain
-    // (anniversaire + 10 ans = J, non échu). Lectures écartées :
-    //  - dix ans depuis la date de la prise : la prise de l'exercice clos à `anniversaire`, faite 50 jours avant la clôture, aurait
-    //    ses dix ans échus depuis 50 jours ;
+    // conservation_dix_ans_echue("priseLe") (#942) est faux, et jamais avec un fuseau invalide ; aucune purge automatique » ;
+    // critère observable « Archive non modifiable, non supprimable avant dix ans ». Depuis le petit lot « Conservation : la date la
+    // plus tardive » (option (d) de l'erratum E-1 ; réponse de Nelson du 17-12-2026 ; cadrage du petit lot, périmètre 2), la
+    // fonction compte dix ans depuis la plus tardive du 31-12 de l'année civile du jour de la prise et de la clôture de l'exercice
+    // qui le contient, au fuseau de la société (C2). Archives écrites en SQL (une prise vieille de dix ans ne se simule pas
+    // autrement). Bornes du jour J : `veille` est la clôture la plus récente dont les dix ans sont échus (veille + 10 ans < J),
+    // `anniversaire` le lendemain (anniversaire + 10 ans = J, non échu). Seule la clôture borne exactement J : les prises dont
+    // l'échéance se joue à la clôture sont faites dans l'année civile qui précède celle de la clôture (exerciceAcheval).
+    //
+    // Deux prises dépendent du jour : celle du jour de la clôture échue, et celle de 00 h 30, heure de Paris, le 01-01 de l'année de
+    // cette clôture (23 h 30 UTC le 31-12 de l'année d'avant). Toutes deux sont de l'année de la clôture échue : non supprimables tant
+    // que le 31-12 de cette année plus dix ans n'est pas passé, soit tous les jours sauf le 01-01 (la clôture échue est alors un
+    // 31-12, et elles sont supprimables) ; le 01-01, (c) et (d) coïncident à l'horloge réelle (la fonction elle-même est éprouvée
+    // à « maintenant » explicite par journal-conservation-exercice.test.mjs). Lectures écartées :
+    //  - dix ans depuis la date de la prise : la prise de l'exercice clos à `anniversaire`, faite dans l'année d'avant, aurait ses dix
+    //    ans échus ;
     //  - dix ans depuis la colonne `cloture` : la ligne de l'exercice clos à `veille` porte une clôture d'hier (non échue), et la
     //    ligne prise aujourd'hui une clôture de dix ans (échue) ;
+    //  - (c) seule, la règle d'avant ce petit lot : la prise du jour de la clôture échue, et celle de 00 h 30 le 01-01, seraient
+    //    supprimables (sauf le 01-01) ; (b) seule, 31-12 de l'année plus dix ans : les prises de l'année d'avant d'un exercice clos à
+    //    `anniversaire` seraient supprimables ; l'année lue en UTC : la prise de 00 h 30 le 01-01 serait supprimable (sauf le 01-01) ;
     //  - un exercice inconnu (prise avant le premier exercice) tenu pour échu ; un fuseau invalide qui laisserait supprimer.
-    test('figement : modification et vidage refusés ; suppression refusée avant le lendemain du dixième anniversaire de la clôture de l’exercice du jour de la prise, admise ensuite, jamais pour un exercice inconnu ni avec un fuseau invalide ; aucune purge au démarrage', async () => {
+    test('figement : modification et vidage refusés ; suppression refusée avant le lendemain du dixième anniversaire de la plus tardive du 31-12 de l’année de la prise et de la clôture de l’exercice du jour de la prise, admise ensuite, jamais pour un exercice inconnu ni avec un fuseau invalide ; aucune purge au démarrage', async () => {
       const J = await jourParis();
       let anniversaire = plusAns(J, -10);
       if (plusAns(anniversaire, 10) < J) anniversaire = ajouterJours(anniversaire, 1);
       const veille = ajouterJours(anniversaire, -1);
       const { rows: [bornes] } = await b.sql.query('SELECT ($1::date + interval \'10 years\')::date::text AS a, ($2::date + interval \'10 years\')::date::text AS v', [anniversaire, veille]);
       assert.ok(bornes.a >= J && bornes.v < J, `bornes du ${J} : ${veille} échue (${bornes.v}), ${anniversaire} non échue (${bornes.a})`);
+      const precedente = finAnneePrecedente(veille);
+      const annee = veille.slice(0, 4);
+      // Le 31-12 de l'année de la clôture échue plus dix ans est-il encore à venir ? Oui sauf le 01-01 (clôture échue au 31-12).
+      const anneeEnCours = veille.slice(5) !== '12-31';
+      assert.equal(plusAns(`${annee}-12-31`, 10) >= J, anneeEnCours, `31-12-${annee} plus dix ans, au ${J}`);
       const insererArchive = async (cloture, jour, heure = '12:00:00') => (await b.sql.query(
         `INSERT INTO "ArchiveCatalogue" ("cloture", "priseLe", "format", "lignes") VALUES ($1::date, (($2::date + $3::time) AT TIME ZONE '${PARIS}') AT TIME ZONE 'UTC', 1, $4::jsonb) RETURNING "id"`,
         [cloture, jour, heure, JSON.stringify(LIGNES)],
@@ -575,12 +604,22 @@ if (!process.env.TEST_DATABASE_URL) {
         await refusee('DELETE FROM "ArchiveCatalogue" WHERE "id" = $1', [id], MESSAGE_SUPPRESSION, quoi);
         assert.ok(await presente(id), `${quoi} : archive toujours là`);
       };
+      const suppressionAdmise = async (id, quoi) => {
+        const res = await b.sql.query('DELETE FROM "ArchiveCatalogue" WHERE "id" = $1', [id]).catch((erreur) => assert.fail(`${quoi} : suppression refusée : ${erreur.message}`));
+        assert.equal(res.rowCount, 1, `${quoi} : une archive supprimée`);
+        assert.ok(!(await presente(id)), `${quoi} : supprimée`);
+      };
 
-      // Exercice clos à `veille` (dix ans échus).
-      await depart({ exercices: [exerciceClosLe(veille)] });
-      const echue = await insererArchive(ajouterJours(J, -1), ajouterJours(veille, -50));
-      const inconnue = await insererArchive(ajouterJours(J, -2), ajouterJours(veille, -200));
+      // Exercice clos à `veille` (dix ans échus), commencé dans l'année civile précédente.
+      await depart({ exercices: [exerciceAcheval(veille)] });
+      const echue = await insererArchive(ajouterJours(J, -1), ajouterJours(precedente, -50));
+      const finAnnee = await insererArchive(ajouterJours(J, -3), precedente, '23:59:59');
+      const inconnue = await insererArchive(ajouterJours(J, -2), ajouterJours(precedente, -200));
       const recente = await insererArchive(ajouterJours(veille, -1), J, '10:00:00');
+      const jourCloture = await insererArchive(ajouterJours(J, -4), veille);
+      const nouvelAn = await insererArchive(ajouterJours(J, -5), `${annee}-01-01`, '00:30:00');
+      // Témoin C2 : la prise de 00 h 30 à Paris le 01-01 porte en UTC le 31-12 de l'année précédente.
+      assert.equal((await b.sql.query('SELECT to_char("priseLe", \'YYYY-MM-DD\') AS d FROM "ArchiveCatalogue" WHERE "id" = $1', [nouvelAn])).rows[0].d, precedente, 'prise de 00 h 30 le 01-01 à Paris datée en UTC de l’année précédente');
       const avant = await ligneDe(echue);
       // Modification refusée, même d'une archive dont les dix ans sont échus, quelle que soit la colonne.
       for (const [colonne, valeur] of [['lignes', '\'[]\'::jsonb'], ['priseLe', 'CURRENT_TIMESTAMP'], ['cloture', '\'2000-12-31\'::date'], ['format', '2']]) {
@@ -589,26 +628,41 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await ligneDe(echue), avant, 'archive inchangée');
       // Vidage refusé.
       await refusee('TRUNCATE "ArchiveCatalogue"', [], MESSAGE_VIDAGE, 'vidage');
-      assert.equal((await archives()).length, 3, 'aucune archive vidée');
+      assert.equal((await archives()).length, 6, 'aucune archive vidée');
       // Aucune purge automatique : ni le démarrage ni la consultation ne suppriment une archive échue.
       await serveur.initDb();
       await b.ok(b.appeler('get', ROUTE_LISTE));
       assert.ok(await presente(echue), 'archive échue gardée par le démarrage et la consultation');
+      assert.ok(await presente(finAnnee), 'archive échue de la dernière seconde de l’année gardée par le démarrage et la consultation');
       // Exercice inconnu (prise avant le premier exercice) et prise d'aujourd'hui : refusées.
       await suppressionRefusee(inconnue, 'prise avant le premier exercice');
       await suppressionRefusee(recente, 'prise d’aujourd’hui (colonne cloture de dix ans)');
+      // Prises de l'année de la clôture échue : refusées tant que le 31-12 de cette année plus dix ans n'est pas passé.
+      if (anneeEnCours) {
+        await suppressionRefusee(jourCloture, `prise du jour de la clôture échue (${veille}), 31-12-${annee} plus dix ans à venir`);
+        await suppressionRefusee(nouvelAn, `prise de 00 h 30 le 01-01-${annee} à Paris (31-12 de l’année précédente en UTC), 31-12-${annee} plus dix ans à venir`);
+      } else {
+        await suppressionAdmise(jourCloture, `prise du jour de la clôture échue au 31-12, le 01-01`);
+        await suppressionAdmise(nouvelAn, `prise de 00 h 30 le 01-01 de l’année de la clôture échue au 31-12, le 01-01`);
+      }
       // Fuseau invalide : jamais, même échue ; fuseau rétabli : admise.
       await poserFuseau('Mars/Olympus');
       await suppressionRefusee(echue, 'fuseau invalide');
+      await suppressionRefusee(finAnnee, 'fuseau invalide, dernière seconde de l’année précédente');
       await poserFuseau(PARIS);
-      const supprimee = await b.sql.query('DELETE FROM "ArchiveCatalogue" WHERE "id" = $1', [echue]);
-      assert.equal(supprimee.rowCount, 1, 'archive de l’exercice clos à la veille du dixième anniversaire supprimée');
-      assert.ok(!(await presente(echue)));
+      await suppressionAdmise(echue, 'archive prise dans l’année précédant la clôture à la veille du dixième anniversaire');
+      await suppressionAdmise(finAnnee, 'archive prise à la dernière seconde de l’année précédant la clôture à la veille du dixième anniversaire');
 
-      // Exercice clos à `anniversaire` (dixième anniversaire aujourd'hui, non échu) : prise 50 jours avant la clôture, refusée.
-      await depart({ exercices: [exerciceClosLe(anniversaire)] });
-      const nonEchue = await insererArchive(ajouterJours(J, -1), ajouterJours(anniversaire, -50));
-      await suppressionRefusee(nonEchue, 'exercice clos il y a dix ans jour pour jour');
+      // Exercice clos à `anniversaire` (dixième anniversaire aujourd'hui, non échu) : prises dans l'année d'avant (dont le 31-12
+      // plus dix ans est passé : seule la clôture les protège) et 50 jours avant la clôture, refusées.
+      await depart({ exercices: [exerciceAcheval(anniversaire)] });
+      const precedenteAnniversaire = finAnneePrecedente(anniversaire);
+      const nonEchue = await insererArchive(ajouterJours(J, -1), ajouterJours(precedenteAnniversaire, -50));
+      const nonEchueFinAnnee = await insererArchive(ajouterJours(J, -2), precedenteAnniversaire, '23:59:59');
+      const nonEchueJour = await insererArchive(ajouterJours(J, -3), ajouterJours(anniversaire, -50));
+      await suppressionRefusee(nonEchue, 'exercice clos il y a dix ans jour pour jour, prise dans l’année d’avant');
+      await suppressionRefusee(nonEchueFinAnnee, 'exercice clos il y a dix ans jour pour jour, prise à la dernière seconde de l’année d’avant');
+      await suppressionRefusee(nonEchueJour, 'exercice clos il y a dix ans jour pour jour, prise 50 jours avant la clôture');
     });
 
     // Audit des droits et de la sécurité de #944, remarque R1 : une archive supprimée une fois ses dix ans échus (suppression que

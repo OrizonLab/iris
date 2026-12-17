@@ -419,9 +419,10 @@ model Parametres {
   // cabinet juridique ; à défaut, réglable, de 90 jours au plus (CHECK 1 à 90 en base). Réglée
   // par un super administrateur, et journalisée. Elle ne vaut que pour les entrées non protégées :
   // les types qui tracent un référentiel de facturation (TYPES_JOURNAL_REFERENTIELS_FACTURATION)
-  // sont gardés dix ans depuis la clôture de l'exercice qui contient l'entrée, jamais supprimés tant
-  // que cet exercice n'est pas connu (NC-2, réponse de Nelson « QC3 : A » du 06-12-2026 ; E6 (2),
-  // réponse « E6: ok » du 13-12-2026 ; LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la
+  // sont gardés dix ans depuis le 31-12 de l'année de l'entrée ou, si elle est plus tardive, depuis la
+  // clôture de l'exercice qui la contient, jamais supprimés tant que cet exercice n'est pas connu (NC-2,
+  // réponse de Nelson « QC3 : A » du 06-12-2026 ; E6 (2), réponse « E6: ok » du 13-12-2026, et réponse
+  // du 17-12-2026 « Oui, la date la plus tardive » ; LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la
   // loi n° 2026-534 du 25-06-2026).
   journalConservationJours Int    @default(90)
   // Génération automatique des visites de maintenance (lot pilote 5) : chaque jour, la visite de
@@ -502,8 +503,9 @@ model Parametres {
 // d'intégration). En ajout seul : un trigger refuse toute modification, et toute suppression
 // d'une entrée plus récente que la durée de conservation (Parametres.journalConservationJours)
 // ou, pour un type qui trace un référentiel de facturation, tant que ses dix ans ne sont pas échus :
-// dix ans depuis la clôture de l'exercice qui contient l'entrée, en jours civils au fuseau de la
-// société, jamais si cet exercice n'est pas connu (NC-2 ; E6 (2), R4 de #815 ; LPF art. L102 B, I,
+// dix ans depuis le 31-12 de l'année de l'entrée ou, si elle est plus tardive, depuis la clôture de
+// l'exercice qui la contient, en jours civils au fuseau de la société, jamais si cet exercice n'est
+// pas connu (NC-2 ; E6 (2), R4 de #815 ; réponse du 17-12-2026 ; LPF art. L102 B, I,
 // al. 1, rédaction issue de l'art. 36 de la loi n° 2026-534 du 25-06-2026).
 // L'auteur n'a pas de clé étrangère : la suppression d'un compte ne bloque ni n'efface son
 // historique, dont le nom est figé (auteurNom).
@@ -606,7 +608,8 @@ model ExerciceComptable {
 // articles, équipements, actifs ou non : référence, désignation, unité, taux de TVA, prix de vente, état actif). Prise par la
 // fonction SQL archiver_catalogue_echu() (migration 20261217160000_archive_catalogue), appelée par la base avant toute écriture
 // du catalogue, à la consultation des archives et au démarrage. Immuable en base : modification et vidage refusés, suppression
-// refusée tant que conservation_dix_ans_echue("priseLe") est faux (#942). `lignes` : tableau JSON au format `format` (1 : clés
+// refusée tant que conservation_dix_ans_echue("priseLe") est faux (#942, règle de la migration
+// 20261217200000_journal_conservation_date_plus_tardive). `lignes` : tableau JSON au format `format` (1 : clés
 // famille, reference, designation, unite, tauxTva, prixVenteHt, prixHeureSousContratHt, prixJourHorsContratHt,
 // prixJourSousContratHt, prixDemiJourneeHorsContratHt, prixDemiJourneeSousContratHt, heuresParJour, actif ; décimales en texte).
 // Lecture : src/domaines/catalogue/archive.ts.

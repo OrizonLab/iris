@@ -36270,6 +36270,13 @@ if (!TEST_DATABASE_URL) {
   // tout ce qui demande un exercice (comparaison à exerciceDe, jour anniversaire et lendemain, fuseau, purge d'une entrée
   // échue) est éprouvé par journal-conservation-exercice.test.mjs, sur une base propre.
   //
+  // Petit lot « Conservation : la date la plus tardive » (option (d) de l'erratum E-1 de l'avis de l'expert-comptable du
+  // 17-12-2026 sur #942 ; réponse de Nelson du 17-12-2026 à 14:08:27 UTC, « Oui, la date la plus tardive » ; migration
+  // 20261217200000_journal_conservation_date_plus_tardive) : les dix ans comptent désormais depuis la plus tardive de deux dates,
+  // le 31-12 de l'année civile de l'entrée et la clôture de l'exercice qui la contient (dates civiles au fuseau de la société) ;
+  // repli inchangé. Ce bloc n'en voit que le message du déclencheur, qui nomme les deux dates, et le repli, inchangé ; la règle
+  // elle-même est éprouvée par journal-conservation-exercice.test.mjs.
+  //
   // Entrées vieillies : horodatage forcé (journal_administration_horodatage) désactivé, insertion et réactivation dans UNE
   // transaction (le verrou de l'ALTER TABLE tient jusqu'à la validation : aucune écriture d'un autre fichier de tests, qui
   // tourne en parallèle, n'échappe à l'horodatage). Âges relatifs à l'instant du test, jamais une date fixe. L'ancienne borne
@@ -36281,7 +36288,7 @@ if (!TEST_DATABASE_URL) {
   // plus jeune que la borne serait supprimée) ; purge réglée appliquée à tous les types (l'entrée de 91 jours serait purgée) ;
   // les autres types gardés (leur entrée de 91 jours resterait). Les entrées protégées vieillies ne se suppriment plus de la
   // base conservée : les assertions portent sur les entrées de ce bloc, par identifiant, jamais sur un total de la table.
-  describe('NC-2 et E6 (2) : journal des paramètres et des droits, les types qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal) gardés dix ans après la clôture de l’exercice qui contient l’entrée, et jamais supprimés sans exercice connu ; la durée réglée ne vaut que pour les autres types', () => {
+  describe('NC-2 et E6 (2) : journal des paramètres et des droits, les types qui tracent un référentiel de facturation (identité de la société, paramètres, mains d’œuvre, conservation du journal) gardés dix ans depuis la plus tardive de deux dates, le 31-12 de l’année de l’entrée ou la clôture de l’exercice qui la contient, et jamais supprimés sans exercice connu ; la durée réglée ne vaut que pour les autres types', () => {
     const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
     const PREFIXE = `nc2.${suffixe}.`;
     // Classement de chaque type du journal, écrit ici en clair (cadrage v2, section 2) : un type ajouté plus tard à
@@ -36296,10 +36303,11 @@ if (!TEST_DATABASE_URL) {
     const JOUR_MS = 86_400_000;
     const HEURE_MS = 3_600_000;
     // Messages de la fonction de la base, au mot près : les deux d'avant NC-2, puis celui des référentiels de facturation (cadrage
-    // d'E6 (2), périmètre 1). Lectures écartées : le message qui annoncerait encore six ans, ou dix ans sans point de départ.
+    // d'E6 (2), périmètre 1 ; redéfini par la migration du petit lot (d), qui nomme les deux dates). Lectures écartées : le message
+    // qui annoncerait encore six ans, ou dix ans sans point de départ, ou la seule clôture de l'exercice (message d'E6 (2)).
     const MESSAGE_IMMUABLE = 'Journal des paramètres et des droits immuable : modification interdite';
     const MESSAGE_DUREE = 'Journal des paramètres et des droits : une entrée ne se supprime qu\'au-delà de la durée de conservation';
-    const MESSAGE_EXERCICE = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de dix ans après la clôture de l\'exercice qui la contient, une fois cet exercice connu';
+    const MESSAGE_EXERCICE = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'exercice qui la contient, une fois cet exercice connu';
     const REFUS_DUREE_PUT = 'La durée de conservation est un nombre entier de jours, de 1 à 90.';
     let sa = {};
     let constantes = null;
@@ -36448,10 +36456,10 @@ if (!TEST_DATABASE_URL) {
       const durees = [...echue.corps.matchAll(/make_interval\(\s*years\s*=>\s*(\d+)\s*\)/g)].map((m) => Number(m[1]));
       assert.deepEqual(durees, [CONSERVATION_REFERENTIELS_ANS], 'une seule durée en années dans conservation_dix_ans_echue, celle du code');
       assert.deepEqual(durees, [10], 'durée de la fonction de la base : dix ans');
-      // Ordre des contrôles (contrat, section 1) : modification, durée réglée, puis dix ans depuis la clôture de l'exercice ;
-      // plus aucun message de six ans.
+      // Ordre des contrôles (contrat, section 1) : modification, durée réglée, puis dix ans depuis la plus tardive du 31-12 de
+      // l'année et de la clôture de l'exercice (petit lot (d)) ; plus aucun message de six ans.
       assert.ok(!fonction.corps.includes('six ans'), `aucun message de six ans dans la fonction :\n${fonction.corps}`);
-      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de dix ans après la clôture de l\'\'exercice qui la contient, une fois cet exercice connu'].map((texte) => fonction.corps.indexOf(texte));
+      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'\'exercice qui la contient, une fois cet exercice connu'].map((texte) => fonction.corps.indexOf(texte));
       assert.ok(rangs.every((rang) => rang >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2], `trois contrôles, dans l’ordre : ${rangs.join(', ')}`);
 
       // Le filtre « Type » de la consultation lit la liste déplacée : chaque type y reste accepté, un type inconnu refusé.
@@ -36529,7 +36537,8 @@ if (!TEST_DATABASE_URL) {
         // Le changement de durée est journalisé (type CONSERVATION_JOURNAL, protégé), et cette entrée récente reste.
         const trace = await prisma.journalAdministration.findMany({ where: { type: 'CONSERVATION_JOURNAL', createdAt: { gte: debut } } });
         assert.deepEqual(trace.map((e) => e.apres), [{ journalConservationJours: 1 }], 'une entrée « Conservation du journal », gardée');
-        // La lecture annonce la durée réglée, et les types protégés à part, gardés dix ans (après la clôture de l'exercice).
+        // La lecture annonce la durée réglée, et les types protégés à part, gardés dix ans (depuis la plus tardive du 31-12 de leur
+        // année et de la clôture de l'exercice, petit lot (d)).
         const lecture = await request(app).get('/api/journal-administration').query({ type: 'CONSERVATION_JOURNAL' }).set(auth('AD'));
         assert.equal(lecture.status, 200, JSON.stringify(lecture.body));
         assert.deepEqual([lecture.body.conservationJours, lecture.body.conservationReferentielsAns, lecture.body.typesReferentielsFacturation], [1, 10, PROTEGES]);
@@ -36619,7 +36628,7 @@ if (!TEST_DATABASE_URL) {
     // réglage de la durée reste réservé au super administrateur (403 sans écriture pour l'administrateur et le directeur).
     // Lecture écartée : six ans, l'ancienne durée, annoncés à l'écran (qui lit cette valeur, sans repli écrit en dur). E6 (2),
     // choix C5 du cadrage : la réponse ne change pas (conservationReferentielsAns vaut toujours 10) ; seul le texte de l'écran
-    // nomme le point de départ, la clôture de l'exercice.
+    // nomme le point de départ, depuis le petit lot (d) le 31-12 de l'année ou, si elle est plus tardive, la clôture de l'exercice.
     test('la consultation du journal annonce la règle des dix ans à chaque compte qui la lit : conservationReferentielsAns vaut 10 et typesReferentielsFacturation liste les quatre types protégés ; un conducteur reste refusé ; la durée réglée reste réservée au super administrateur (critère 5)', async () => {
       const conservation = (await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours;
       for (const cle of ['SA', 'AD', 'DIR']) {

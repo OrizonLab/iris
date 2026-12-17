@@ -23,22 +23,34 @@ import { LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteReductionConserv
 // clôture de l'exercice qui les contient, et l'en-tête qu'elles ne sont pas supprimées tant que cet exercice n'est pas connu
 // (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier
 // exercice ; libellé : choix par défaut, à confirmer, N9 du contrôle du cadrage).
+//
+// Petit lot « Conservation : la date la plus tardive » (option (d) de l'erratum E-1 de l'avis de l'expert-comptable du 17-12-2026
+// sur #942 ; réponse de Nelson du 17-12-2026, « Oui, la date la plus tardive » ; cadrage du petit lot, périmètre 3, et choix par
+// défaut, à confirmer, C1) : le point de départ devient « dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive,
+// depuis la clôture de l'exercice qui les contient (obligation fiscale) », texte du cadrage écrit ici avec l'apostrophe
+// typographique de l'écran ; l'avertissement du réglage reprend le même point de départ. Le repli sans exercice connu ne change
+// pas. Lectures écartées : l'ancien point de départ, « après la clôture de l'exercice qui les contient », qui ne nomme que la
+// clôture ; le 31-12 seul.
 
 const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
+// Point de départ des dix ans, au mot près (cadrage du petit lot (d), C1).
+const DEPART = 'comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient';
 const SANS_EXERCICE = 'tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.';
 const phrase = (jours: number, noms: string, duree: string) =>
-  `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées ${duree} après la clôture de l’exercice qui les contient (obligation fiscale) ; ${SANS_EXERCICE}`;
+  `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées ${duree} ${DEPART} (obligation fiscale) ; ${SANS_EXERCICE}`;
 
 // Lectures écartées : les libellés du filtre tels quels (« Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %,
 // codes d’unité) », « Mains d’œuvre (prix de vente) », majuscule initiale) ; une liste écrite en dur, indépendante des types
 // reçus ; la durée en chiffres (« 10 ans ») ; six ans, l'ancienne durée, écrits en dur (la durée reçue est reprise : sept ans pour 7) ;
 // E6 (2) : dix ans sans point de départ (l'ancienne phrase, « conservées dix ans (obligation fiscale). »), ou sans le repli quand
-// l'exercice n'est pas connu.
-test('l’en-tête du journal annonce la durée réglée et les quatre types protégés, nommés dans l’ordre reçu de l’API, conservés dix ans après la clôture de l’exercice qui les contient (obligation fiscale), et jamais supprimés tant que cet exercice n’est pas connu', () => {
+// l'exercice n'est pas connu. Petit lot (d) : « conservées dix ans après la clôture de l’exercice qui les contient », la phrase
+// d'E6 (2), qui ne nomme pas le 31-12 de l'année.
+test('l’en-tête du journal annonce la durée réglée et les quatre types protégés, nommés dans l’ordre reçu de l’API, conservés dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale), et jamais supprimés tant que cet exercice n’est pas connu', () => {
   assert.equal(
     texteConservationJournal(60, PROTEGES, 10),
-    'Les entrées sont conservées 60 jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées dix ans après la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.',
+    'Les entrées sont conservées 60 jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.',
   );
+  assert.ok(!texteConservationJournal(60, PROTEGES, 10).includes('après la clôture'), 'plus de point de départ à la seule clôture de l’exercice');
   assert.equal(texteConservationJournal(90, PROTEGES, 10), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'dix ans'), 'durée réglée reprise telle quelle');
   assert.equal(texteConservationJournal(90, PROTEGES, 7), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'sept ans'), 'durée des types protégés reprise de l’API');
   // Ordre reçu, et seuls les types reçus.
@@ -74,14 +86,16 @@ test('un type protégé que la phrase ne connaît pas se nomme par son libellé 
 // faire valider par le cabinet juridique. » La durée est celle que rend l'API (conservationReferentielsAns), écrite en lettres
 // comme dans l'en-tête. Lectures écartées : une durée écrite en dur dans l'avertissement (« dix ans » pour 7 ou pour 1, ou six
 // ans, l'ancienne durée) ; la durée en chiffres ; « un ans ».
-// E6 (2) : la durée se compte depuis la clôture de l'exercice qui contient l'entrée. Lecture écartée : l'ancien texte, « restent
-// conservées dix ans. », sans point de départ.
+// E6 (2) : la durée se compte depuis la clôture de l'exercice qui contient l'entrée ; depuis le petit lot (d), depuis le 31-12 de
+// l'année de l'entrée ou, si elle est plus tardive, depuis cette clôture (même point de départ que l'en-tête). Lectures écartées :
+// l'ancien texte, « restent conservées dix ans. », sans point de départ ; celui d'E6 (2), « après la clôture de l’exercice qui les
+// contient », qui ne nomme pas le 31-12.
 const reduction = (duree: string) =>
-  `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} après la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
-test('l’avertissement du réglage dit que la réduction ne supprime que les autres entrées, celles des référentiels de facturation restant conservées la durée rendue par l’API après la clôture de l’exercice qui les contient : dix ans pour 10, sept ans pour 7', () => {
+  `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} ${DEPART}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+test('l’avertissement du réglage dit que la réduction ne supprime que les autres entrées, celles des référentiels de facturation restant conservées la durée rendue par l’API comptée depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient : dix ans pour 10, sept ans pour 7', () => {
   assert.equal(
     texteReductionConservation(10),
-    'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées dix ans après la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
+    'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
   );
   assert.equal(texteReductionConservation(7), reduction('sept ans'), 'durée reprise de l’API, et non écrite en dur');
   assert.equal(texteReductionConservation(1), reduction('un an'), '« an » au singulier pour un');

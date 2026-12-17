@@ -20,8 +20,13 @@ function jetonPour(userId: string) {
 // E6 (2) (avis de l'expert-comptable du 12-12-2026 sur #846, point 3, option (c) ; réponse de Nelson « E6: ok » du 13-12-2026 ;
 // cadrage du lot, périmètre 3) : la durée se compte depuis la clôture de l'exercice qui contient l'entrée, et l'en-tête dit
 // qu'une entrée n'est pas supprimée tant que cet exercice n'est pas connu. Lecture écartée : dix ans sans point de départ.
-const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} après la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.`;
-const reduction = (duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} après la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+// Petit lot « Conservation : la date la plus tardive » (option (d) de l'erratum E-1 ; réponse de Nelson du 17-12-2026, « Oui, la
+// date la plus tardive » ; cadrage du petit lot, périmètre 3, choix par défaut, à confirmer, C1) : les dix ans se comptent
+// « depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l'exercice qui les contient », dans l'en-tête et
+// dans l'avertissement du réglage. Lecture écartée : « après la clôture de l’exercice qui les contient », la phrase d'E6 (2).
+const DEPART = 'comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient';
+const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} ${DEPART} (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.`;
+const reduction = (duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} ${DEPART}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
 
 // Lot (a), décision de Nelson du 13-10-2026 : Administration > Journal indique qui a changé quoi,
 // avant et après, filtrable et exportable en CSV ; un simple administrateur n'y voit pas
@@ -110,7 +115,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
   }
 });
 
-test('le super administrateur voit l’historique des clés d’intégration et règle la conservation des entrées autres que celles des référentiels de facturation, gardées dix ans après la clôture de l’exercice qui les contient (NC-2, E6 (2))', async ({ allerSurPageAdmin, request, session }) => {
+test('le super administrateur voit l’historique des clés d’intégration et règle la conservation des entrées autres que celles des référentiels de facturation, gardées dix ans depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (NC-2, E6 (2), petit lot (d))', async ({ allerSurPageAdmin, request, session }) => {
   const headers = { Authorization: `Bearer ${session.token}` };
   const suffixe = Date.now();
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé super ${suffixe}`, scopes: ['clients:read'] } });
@@ -136,6 +141,8 @@ test('le super administrateur voit l’historique des clés d’intégration et 
     // L'ancienne phrase, sans l'exception des référentiels de facturation, a disparu, comme toute mention de six ans.
     await expect(page.getByText('Les entrées sont conservées 60 jours.')).toHaveCount(0);
     await expect(page.getByText(/conservées six ans/)).toHaveCount(0);
+    // Petit lot (d) : plus aucune phrase qui compterait les dix ans depuis la seule clôture de l'exercice.
+    await expect(page.getByText(/après la clôture de l’exercice qui les contient/)).toHaveCount(0);
   } finally {
     await request.put(`${api}/journal-administration/conservation`, { headers, data: { jours: 90 } });
     await request.post(`${api}/admin/api-keys/${key.id}/revoke`, { headers });
