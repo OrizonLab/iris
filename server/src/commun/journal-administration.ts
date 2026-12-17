@@ -23,7 +23,10 @@ export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[nu
 
 // Types qui tracent un référentiel de facturation, gardés dix ans quelle que soit la durée réglée
 // (NC-2, issue #809 : avis de l'expert-comptable du 06-12-2026 ; réponse de Nelson « QC3 : A » du
-// 06-12-2026, option « gardées au moins six ans »). Périmètre : BOI-BIC-DECLA-30-10-20-40 § 230,
+// 06-12-2026, option « gardées au moins six ans »), comptés depuis la clôture de l'exercice qui contient
+// l'entrée, et jamais supprimés tant que cet exercice n'est pas connu (E6 (2) : option (c) de l'avis du
+// 12-12-2026 sur #846, réponse de Nelson « E6: ok » du 13-12-2026 ; R4 de #815 ; fonction
+// conservation_dix_ans_echue() de la base, migration 20261217140000_journal_conservation_exercice). Périmètre : BOI-BIC-DECLA-30-10-20-40 § 230,
 // 490, 590, 620. Durée : LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la loi
 // n° 2026-534 du 25-06-2026 (dix ans au lieu de six, pour les documents dont le délai expire après
 // le 01-01-2027 ; avis de l'expert-comptable du 06-12-2026 sur la PR #811). Règle légale, gardée
@@ -91,15 +94,22 @@ export function changementsJournal(avant: Record<string, unknown> | null | undef
 
 // Supprime les entrées plus anciennes que la durée de conservation (Parametres.
 // journalConservationJours) et, pour un type qui trace un référentiel de facturation
-// (TYPES_JOURNAL_REFERENTIELS_FACTURATION), plus anciennes aussi que dix ans
-// (CONSERVATION_REFERENTIELS_ANS, NC-2). Le trigger de la table refuse toute autre suppression.
+// (TYPES_JOURNAL_REFERENTIELS_FACTURATION), seulement si sa conservation de dix ans est échue au sens
+// de conservation_dix_ans_echue() (E6 (2) : lendemain de la clôture de l'exercice qui la contient plus
+// dix ans, en jours civils au fuseau de la société ; jamais si l'exercice n'est pas connu). La même
+// fonction sert au trigger de la table, qui refuse toute autre suppression : une seule ligne refusée
+// annulerait toute la purge. Préfiltre nécessaire, sans effet sur le résultat : une entrée échue a plus
+// de dix ans (sa clôture suit sa date civile), à moins d'un jour près (écart entre jour civil et UTC,
+// changement d'heure compris) ; seules ces entrées font calculer leur exercice.
 // Appelée au démarrage et à chaque consultation du journal : sans tâche planifiée, une entrée
 // échue disparaît au plus tard à la consultation suivante. Prisma envoie un nombre en bigint, que
 // make_interval refuse : d'où la conversion en integer.
 export async function purgerJournalAdministration() {
   await prisma.$executeRaw(Prisma.sql`DELETE FROM "JournalAdministration"
     WHERE "createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => COALESCE((SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'), 90))
-      AND ("type" NOT IN (${Prisma.join(TYPES_JOURNAL_REFERENTIELS_FACTURATION)}) OR "createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => ${CONSERVATION_REFERENTIELS_ANS}::integer))`);
+      AND ("type" NOT IN (${Prisma.join(TYPES_JOURNAL_REFERENTIELS_FACTURATION)})
+        OR ("createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => ${CONSERVATION_REFERENTIELS_ANS}::integer) + interval '1 day'
+          AND "conservation_dix_ans_echue"("createdAt")))`);
 }
 
 // Verrouille la ligne d'un réglage unique le temps de la transaction : deux enregistrements

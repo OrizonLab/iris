@@ -13,7 +13,10 @@
 //
 // Les jours sont des chaînes AAAA-MM-JJ (jour civil, sans heure) ; la base garde des dates seules, à minuit UTC.
 //
-// Consommateur : l'état des périodes à cheval sur la clôture (./etatPeriodesACheval.ts, lot 6, E5 A).
+// Consommateurs : l'état des périodes à cheval sur la clôture (./etatPeriodesACheval.ts, lot 6, E5 A) ; la conservation du
+// journal des référentiels de facturation (E6 (2)), par la recopie SQL de clotureSuivante et d'exerciceDe dans les fonctions
+// cloture_exercice_suivante() et cloture_exercice_du_jour() de la base (migration 20261217140000_journal_conservation_exercice),
+// à tenir à jour avec ce fichier ; un test compare les deux.
 
 export type Jour = string;
 

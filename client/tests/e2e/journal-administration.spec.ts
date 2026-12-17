@@ -17,8 +17,11 @@ function jetonPour(userId: string) {
 // de l'art. 36 de la loi n° 2026-534 du 25-06-2026 ; réponse de Nelson « QC3 : A », option « gardées au moins six ans »), écrite
 // par l'écran d'après conservationReferentielsAns. Lecture écartée : six ans, l'ancienne durée. Lot « Date de clôture de l'exercice »
 // (cadrage v3, § 3 : « la phrase de conservation suit ») : le type SOCIETE s'y nomme « identité et exercice comptable de la société ».
-const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} (obligation fiscale).`;
-const reduction = (duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+// E6 (2) (avis de l'expert-comptable du 12-12-2026 sur #846, point 3, option (c) ; réponse de Nelson « E6: ok » du 13-12-2026 ;
+// cadrage du lot, périmètre 3) : la durée se compte depuis la clôture de l'exercice qui contient l'entrée, et l'en-tête dit
+// qu'une entrée n'est pas supprimée tant que cet exercice n'est pas connu. Lecture écartée : dix ans sans point de départ.
+const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} après la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.`;
+const reduction = (duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} après la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
 
 // Lot (a), décision de Nelson du 13-10-2026 : Administration > Journal indique qui a changé quoi,
 // avant et après, filtrable et exportable en CSV ; un simple administrateur n'y voit pas
@@ -107,7 +110,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
   }
 });
 
-test('le super administrateur voit l’historique des clés d’intégration et règle la conservation des entrées autres que celles des référentiels de facturation, gardées dix ans (NC-2)', async ({ allerSurPageAdmin, request, session }) => {
+test('le super administrateur voit l’historique des clés d’intégration et règle la conservation des entrées autres que celles des référentiels de facturation, gardées dix ans après la clôture de l’exercice qui les contient (NC-2, E6 (2))', async ({ allerSurPageAdmin, request, session }) => {
   const headers = { Authorization: `Bearer ${session.token}` };
   const suffixe = Date.now();
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé super ${suffixe}`, scopes: ['clients:read'] } });
