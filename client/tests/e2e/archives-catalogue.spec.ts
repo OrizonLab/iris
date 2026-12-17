@@ -105,7 +105,7 @@ test.describe('Archives du catalogue à la clôture (pages Société et Catalogu
         const etat = await ouvrirCatalogue(page);
         expect(etat.renseigne, quoi).toBe(false);
         await expect(bandeau(page), quoi).toBeVisible();
-        await expect(bandeau(page), quoi).toHaveAttribute('role', 'status');
+        await expect(bandeau(page), quoi).toHaveAttribute('role', 'note');
         await expect(bandeau(page), quoi).toContainText('Le catalogue n’est pas archivé à la clôture de l’exercice');
         await expect(bandeau(page), quoi).toContainText('page Société, bloc « Exercice comptable »');
       }

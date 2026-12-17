@@ -27,6 +27,8 @@ CREATE UNIQUE INDEX "ArchiveCatalogue_cloture_key" ON "ArchiveCatalogue"("clotur
 -- toute écriture du catalogue (déclencheurs ci-dessous), l'état présent est celui de la fin du jour de chaque clôture passée sans
 -- archive. Aucune clôture tant qu'aucun exercice n'est saisi. Chemin rapide sans verrou quand la dernière clôture passée a déjà
 -- son archive ; sinon verrou consultatif de transaction (clé propre à ce lot) et ON CONFLICT contre deux prises simultanées.
+-- Une clôture passée qui ne suit pas la dernière clôture passée archivée n'est jamais archivée : une archive supprimée une fois
+-- ses dix ans échus ne se recrée pas avec l'état présent du catalogue, qui n'est pas celui de la fin de son jour.
 -- Rend le nombre d'archives créées. `maintenant` n'est passé que par les tests.
 CREATE FUNCTION "archiver_catalogue_echu"(maintenant timestamptz DEFAULT statement_timestamp()) RETURNS integer
 LANGUAGE plpgsql VOLATILE AS $$
@@ -38,6 +40,7 @@ DECLARE
   passees date[] := '{}';
   parcourus integer := 0;
   etat jsonb;
+  derniere date;
   ajoutees integer;
   creees integer := 0;
 BEGIN
@@ -65,6 +68,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM "ArchiveCatalogue" WHERE "cloture" = passees[cardinality(passees)]) THEN
     RETURN 0;
   END IF;
+  SELECT max("cloture") INTO derniere FROM "ArchiveCatalogue" WHERE "cloture" = ANY (passees);
   SELECT COALESCE(jsonb_agg(f.ligne ORDER BY f.rang, f.reference COLLATE "C"), '[]'::jsonb) INTO etat FROM (
     SELECT 1 AS rang, p."reference", jsonb_build_object(
       'famille', CASE WHEN p."estMainOeuvre" THEN 'MAIN_OEUVRE' ELSE 'PRESTATION' END,
@@ -96,6 +100,7 @@ BEGIN
     FROM "CatalogueEquipement" e
   ) f;
   FOREACH courante IN ARRAY passees LOOP
+    CONTINUE WHEN courante <= derniere;
     INSERT INTO "ArchiveCatalogue" ("cloture", "priseLe", "format", "lignes")
       VALUES (courante, maintenant AT TIME ZONE 'UTC', 1, etat)
       ON CONFLICT ("cloture") DO NOTHING;

@@ -187,7 +187,7 @@ const Catalogue = () => {
         ))}
       </div>
 
-      {sansExercice && <div role="status" data-testid="avertissement-archive-catalogue" className="p-3 bg-amber-50 text-amber-800 rounded-md text-sm">{AVERTISSEMENT_CATALOGUE_SANS_EXERCICE}</div>}
+      {sansExercice && <div role="note" data-testid="avertissement-archive-catalogue" className="p-3 bg-amber-50 text-amber-800 rounded-md text-sm">{AVERTISSEMENT_CATALOGUE_SANS_EXERCICE}</div>}
       {erreur && <div className="p-3 bg-red-100 text-red-700 rounded-md text-sm">{erreur}</div>}
 
       <section className="bg-white border border-gray-100 rounded-xl p-5">

@@ -75,7 +75,7 @@ const ENTETE = 'Clôture de l’exercice (état du catalogue à la fin de ce jou
 // (A1, A2, E1, P1, P2, P3), par libellé de famille (articles d'abord), mains d'œuvre avant ou après les prestations ordinaires.
 const FICHES = {
   CataloguePrestation: [
-    { reference: 'TEST-ARC-P3', nom: 'TEST Main d’œuvre apprenti', unite: 'heure', tauxTva: '20.00', prixVenteHt: '32.00', estMainOeuvre: true, prixHeureSousContratHt: '29.00', prixJourHorsContratHt: '256.00', prixJourSousContratHt: '232.00', heuresParJour: '7.75', actif: false },
+    { reference: 'TEST-ARC-P3', nom: 'TEST Main d’œuvre apprenti', unite: 'heure', tauxTva: '20.00', prixVenteHt: '32.00', estMainOeuvre: true, prixHeureSousContratHt: '29.00', prixJourHorsContratHt: '256.00', prixJourSousContratHt: '232.00', heuresParJour: '7.50', actif: false },
     { reference: 'TEST-ARC-P2', nom: 'TEST Dépannage "urgent"; nuit', description: 'TEST description non archivée', unite: 'forfait', dureeIndicativeMin: 90, tauxTva: '10.00', prixAchatHt: '80.00', prixVenteHt: '120.00', estMainOeuvre: false, actif: true },
     { reference: 'TEST-ARC-P1', nom: 'TEST Main d’œuvre électricien', unite: 'heure', tauxTva: '20.00', prixVenteHt: '65.10', estMainOeuvre: true, prixHeureSousContratHt: '58.20', prixJourHorsContratHt: '455.30', prixJourSousContratHt: '407.40', prixDemiJourneeHorsContratHt: '240.50', prixDemiJourneeSousContratHt: '215.60', heuresParJour: '7.25', actif: true },
   ],
@@ -84,7 +84,7 @@ const FICHES = {
     { reference: 'TEST-ARC-A1', nom: '=SOMME(A1:A2)', description: 'TEST description non archivée', unite: 'unité', tauxTva: '5.50', prixAchatHt: '999.99', prixVenteHt: '1234.50', stockSuivi: true, stockActuel: '12.345', actif: false },
   ],
   CatalogueEquipement: [
-    { reference: 'TEST-ARC-E1', nom: 'TEST Chaudière à condensation', fabricant: 'TEST Fabricant non archivé', tauxTva: '20.00', prixAchatHt: '2500.00', prixVenteHt: '3999.90', actif: true },
+    { reference: 'TEST-ARC-E1', nom: 'TEST Chaudière à condensation', fabricant: 'TEST Fabricant non archivé', tauxTva: '5.50', prixAchatHt: '2500.00', prixVenteHt: '3999.90', actif: true },
   ],
 };
 // Lignes attendues de l'archive, au format 1, écrites à la main (cadrage, périmètre 2 ; C2). Écartent : un nombre JSON (65.1, 20)
@@ -94,10 +94,10 @@ const SANS_PRIX_MO = { prixHeureSousContratHt: null, prixJourHorsContratHt: null
 const LIGNES = [
   { famille: 'MAIN_OEUVRE', reference: 'TEST-ARC-P1', designation: 'TEST Main d’œuvre électricien', unite: 'heure', tauxTva: '20.00', prixVenteHt: '65.10', prixHeureSousContratHt: '58.20', prixJourHorsContratHt: '455.30', prixJourSousContratHt: '407.40', prixDemiJourneeHorsContratHt: '240.50', prixDemiJourneeSousContratHt: '215.60', heuresParJour: '7.25', actif: true },
   { famille: 'PRESTATION', reference: 'TEST-ARC-P2', designation: 'TEST Dépannage "urgent"; nuit', unite: 'forfait', tauxTva: '10.00', prixVenteHt: '120.00', ...SANS_PRIX_MO, actif: true },
-  { famille: 'MAIN_OEUVRE', reference: 'TEST-ARC-P3', designation: 'TEST Main d’œuvre apprenti', unite: 'heure', tauxTva: '20.00', prixVenteHt: '32.00', prixHeureSousContratHt: '29.00', prixJourHorsContratHt: '256.00', prixJourSousContratHt: '232.00', prixDemiJourneeHorsContratHt: null, prixDemiJourneeSousContratHt: null, heuresParJour: '7.75', actif: false },
+  { famille: 'MAIN_OEUVRE', reference: 'TEST-ARC-P3', designation: 'TEST Main d’œuvre apprenti', unite: 'heure', tauxTva: '20.00', prixVenteHt: '32.00', prixHeureSousContratHt: '29.00', prixJourHorsContratHt: '256.00', prixJourSousContratHt: '232.00', prixDemiJourneeHorsContratHt: null, prixDemiJourneeSousContratHt: null, heuresParJour: '7.50', actif: false },
   { famille: 'ARTICLE', reference: 'TEST-ARC-A1', designation: '=SOMME(A1:A2)', unite: 'unité', tauxTva: '5.50', prixVenteHt: '1234.50', ...SANS_PRIX_MO, actif: false },
   { famille: 'ARTICLE', reference: 'TEST-ARC-A2', designation: 'TEST Câble 3G2,5', unite: 'm', tauxTva: '20.00', prixVenteHt: '0.00', ...SANS_PRIX_MO, actif: true },
-  { famille: 'EQUIPEMENT', reference: 'TEST-ARC-E1', designation: 'TEST Chaudière à condensation', unite: null, tauxTva: '20.00', prixVenteHt: '3999.90', ...SANS_PRIX_MO, actif: true },
+  { famille: 'EQUIPEMENT', reference: 'TEST-ARC-E1', designation: 'TEST Chaudière à condensation', unite: null, tauxTva: '5.50', prixVenteHt: '3999.90', ...SANS_PRIX_MO, actif: true },
 ];
 
 // --- Jours civils (AAAA-MM-JJ), témoins écrits ici, sans le code du lot ---
@@ -164,14 +164,15 @@ function lireCsv(texte) {
 // Lignes attendues du fichier pour LIGNES, une clôture et une date de prise données (cadrage, périmètre 7). Écartent : le point
 // décimal (« 65.10 »), un séparateur de milliers (« 1 234,50 »), un montant sans ses zéros (« 120 », « 0 », « 1234,5 »), un taux
 // avec ses zéros (« 20,00 », « 5,50 », « 10,00 »), « true »/« false » au lieu de « Oui »/« Non », la formule non neutralisée,
-// l'unité « null » d'un équipement, une colonne de prix permutée.
+// l'unité « null » d'un équipement, une colonne de prix permutée ; heures par jour sans leur zéro final (« 7,5 », et non « 7,50 ») ;
+// taux de l'équipement relu sur sa fiche (5,5), et non le taux par défaut de la colonne (20).
 const lignesCsv = (cloture, prise) => [
   [cloture, prise, 'Main d’œuvre', 'TEST-ARC-P1', 'TEST Main d’œuvre électricien', 'heure', '20', '65,10', '58,20', '455,30', '407,40', '240,50', '215,60', '7,25', 'Oui'],
   [cloture, prise, 'Prestation', 'TEST-ARC-P2', 'TEST Dépannage "urgent"; nuit', 'forfait', '10', '120,00', '', '', '', '', '', '', 'Oui'],
-  [cloture, prise, 'Main d’œuvre', 'TEST-ARC-P3', 'TEST Main d’œuvre apprenti', 'heure', '20', '32,00', '29,00', '256,00', '232,00', '', '', '7,75', 'Non'],
+  [cloture, prise, 'Main d’œuvre', 'TEST-ARC-P3', 'TEST Main d’œuvre apprenti', 'heure', '20', '32,00', '29,00', '256,00', '232,00', '', '', '7,5', 'Non'],
   [cloture, prise, 'Article', 'TEST-ARC-A1', '\'=SOMME(A1:A2)', 'unité', '5,5', '1234,50', '', '', '', '', '', '', 'Non'],
   [cloture, prise, 'Article', 'TEST-ARC-A2', 'TEST Câble 3G2,5', 'm', '20', '0,00', '', '', '', '', '', '', 'Oui'],
-  [cloture, prise, 'Équipement', 'TEST-ARC-E1', 'TEST Chaudière à condensation', '', '20', '3999,90', '', '', '', '', '', '', 'Oui'],
+  [cloture, prise, 'Équipement', 'TEST-ARC-E1', 'TEST Chaudière à condensation', '', '5,5', '3999,90', '', '', '', '', '', '', 'Oui'],
 ];
 
 if (!process.env.TEST_DATABASE_URL) {
@@ -415,6 +416,36 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
+    // Cadrage, périmètre 3 et E6 (1) (« instantané pris à la fin du jour de clôture ») : « maintenant » par défaut est le début de
+    // l'instruction qui prend (statement_timestamp), et non celui de sa transaction (CURRENT_TIMESTAMP, défaut de
+    // conservation_dix_ans_echue de #942). Écarte cette lecture : une transaction ouverte le jour de la clôture qui écrit le
+    // catalogue après minuit ne prendrait pas l'archive avant son écriture, et l'archive prise ensuite recopierait un tarif du
+    // nouvel exercice. Transaction ouverte, 300 ms d'attente, puis l'écriture : la prise date de l'écriture.
+    test('instant de prise : le début de l’instruction qui prend, et non le début de sa transaction', async () => {
+      const J = await jourParis();
+      const { cloture, exercices } = clotureHier(J);
+      await depart({ exercices });
+      const connexion = await nouvelleConnexion();
+      const horloge = async (expression) => (await connexion.query(`SELECT to_char(${expression} AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS t`)).rows[0].t;
+      try {
+        await connexion.query('BEGIN');
+        const debutTransaction = await horloge('transaction_timestamp()');
+        await connexion.query('SELECT pg_sleep(0.3)');
+        const avant = await horloge('clock_timestamp()');
+        await connexion.query('UPDATE "CatalogueArticle" SET "prixVenteHt" = "prixVenteHt" + 1 WHERE "reference" = \'TEST-ARC-A2\'');
+        const apres = await horloge('clock_timestamp()');
+        await connexion.query('COMMIT');
+        const [archive, ...autres] = await archives();
+        assert.deepEqual(autres, [], 'une seule archive');
+        assert.equal(archive?.cloture, cloture, 'archive de la clôture d’hier');
+        assert.deepEqual(archive.lignes, LIGNES, 'état d’avant l’écriture');
+        priseEntre(archive.prise, avant, apres, 'prise par l’écriture, 300 ms après l’ouverture de la transaction');
+        assert.ok(ms(archive.prise) - ms(debutTransaction) >= 250, `prise ${archive.prise} au début de la transaction (${debutTransaction})`);
+      } finally {
+        await connexion.end().catch(() => {});
+      }
+    });
+
     // Cadrage, périmètre 5 et C7 : « Europe/Paris s'il est vide ou invalide ». Écarte : un repli en UTC (minuit à Paris est 23:00
     // UTC la veille : rien ne serait pris) ; une erreur qui ferait échouer la prise, donc toute écriture du catalogue.
     test('fuseau de la société vide, nul, fait d’espaces ou invalide : jour civil de Paris, sans erreur, et le catalogue reste modifiable', async () => {
@@ -578,6 +609,32 @@ if (!process.env.TEST_DATABASE_URL) {
       await depart({ exercices: [exerciceClosLe(anniversaire)] });
       const nonEchue = await insererArchive(ajouterJours(J, -1), ajouterJours(anniversaire, -50));
       await suppressionRefusee(nonEchue, 'exercice clos il y a dix ans jour pour jour');
+    });
+
+    // Audit des droits et de la sécurité de #944, remarque R1 : une archive supprimée une fois ses dix ans échus (suppression que
+    // le figement admet) n'est pas recréée par la prise suivante avec l'état présent du catalogue, qui n'est pas celui de la fin
+    // de son jour, et qui serait de nouveau non supprimable pendant dix ans. Exercice saisi clos il y a douze ans (`c0`), suivants
+    // déduits : la clôture de cette année tombe aujourd'hui, celle de l'an prochain dans un an. Écarte : la recréation de `c0`
+    // avec les prix du jour quand la clôture suivante passe.
+    test('archive supprimée après ses dix ans : la prise suivante ne la recrée pas avec l’état présent du catalogue ; les autres archives restent intactes', async () => {
+      const J = await jourParis();
+      const c0 = plusAns(J, -12);
+      await depart({ exercices: [exerciceClosLe(c0)] });
+      // 1. Prise de `c0` le lendemain de sa clôture (instant passé explicite) : état du jeu d'essai.
+      assert.equal(await archiver(`${ajouterJours(c0, 1)} 12:00:00 ${PARIS}`), 1, `clôture du ${c0} archivée le lendemain`);
+      // 2. Une écriture d'aujourd'hui prend les clôtures passées depuis, puis change les prix.
+      await b.sql.query('UPDATE "CatalogueArticle" SET "prixVenteHt" = "prixVenteHt" + 1');
+      const avant = await archives();
+      assert.ok(avant.length >= 11, `clôtures passées archivées : ${avant.length}`);
+      for (const a of avant) assert.deepEqual(a.lignes, LIGNES, `clôture du ${a.cloture} : état d’avant l’écriture`);
+      // 3. Suppression de l'archive de `c0`, admise (prise du lendemain de `c0` : exercice clos un an après, plus dix ans échus).
+      assert.equal((await b.sql.query('DELETE FROM "ArchiveCatalogue" WHERE "cloture" = $1::date', [c0])).rowCount, 1, 'archive échue supprimée');
+      // 4. La clôture d'aujourd'hui passe (prise dans un an) : elle est archivée, `c0` n'est pas recréée.
+      assert.equal(await archiver(`${plusAns(J, 1)} 12:00:00 ${PARIS}`), 1, 'seule la clôture d’aujourd’hui est archivée');
+      const apres = await archives();
+      assert.deepEqual(apres.filter((a) => a.cloture === c0), [], `clôture du ${c0} : aucune archive recréée`);
+      assert.deepEqual(apres.filter((a) => a.cloture !== J), avant.filter((a) => a.cloture !== c0), 'archives existantes intactes');
+      assert.notDeepEqual(apres.find((a) => a.cloture === J).lignes, LIGNES, 'la clôture d’aujourd’hui porte l’état présent');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
