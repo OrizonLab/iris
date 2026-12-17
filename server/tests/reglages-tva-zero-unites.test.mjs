@@ -207,11 +207,13 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.ok(!lue.some((c) => c.id === creee.id));
     });
 
-    // QC3 A et M-2 : les entrées des cas et des correspondances sont du type PARAMETRES, que la base protège dix ans
-    // (TYPES_JOURNAL_REFERENTIELS_FACTURATION, CONSERVATION_REFERENTIELS_ANS, fonction proteger_journal_administration()) ; la
-    // règle des dix ans elle-même est éprouvée, type par type, par api.test.mjs (bloc NC-2). Ici : une entrée du lot ne se
-    // supprime ni ne se modifie en SQL direct. Écarte un nouveau type, non protégé, pour ces réglages.
-    test('les entrées du journal des cas et des correspondances sont du type PARAMETRES, protégé dix ans : ni suppression ni modification en SQL direct (C2, QC3 A)', async () => {
+    // QC3 A et M-2 : les entrées des cas et des correspondances sont du type PARAMETRES, que la base protège dix ans après la
+    // clôture de l'exercice qui contient l'entrée, et sans limite tant que cet exercice n'est pas connu (E6 (2) :
+    // TYPES_JOURNAL_REFERENTIELS_FACTURATION, CONSERVATION_REFERENTIELS_ANS, fonctions proteger_journal_administration() et
+    // conservation_dix_ans_echue()) ; la règle elle-même est éprouvée, type par type, par api.test.mjs (bloc NC-2, sans exercice
+    // connu) et par journal-conservation-exercice.test.mjs (exercices connus). Ici : une entrée du lot ne se supprime ni ne se
+    // modifie en SQL direct. Écarte un nouveau type, non protégé, pour ces réglages.
+    test('les entrées du journal des cas et des correspondances sont du type PARAMETRES, protégé dix ans après la clôture de l’exercice qui les contient : ni suppression ni modification en SQL direct (C2, QC3 A, E6 (2))', async () => {
       const depuis = await o.instant();
       const cas = await o.creerCas('E');
       const correspondance = await o.creerCorrespondance(o.unite('jour'), 'DAY');
