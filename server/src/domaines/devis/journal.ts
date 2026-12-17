@@ -2,9 +2,9 @@ import type express from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db';
 import type { AuthRequest } from '../../http/auth';
-import type { ApiRequest } from '../../http/cles-api';
 import { paramId } from '../../http/requete';
 import { auteurJournalSav } from '../interventions/metier';
+export { estCleIntegration } from '../clients/journal';
 
 // ---------------------------------------------------------------------------
 // Journal du cycle de vie d'un devis (question de la passation relevée par le lot 6a-3 bis, #315 ; réponse de Nelson du
@@ -27,8 +27,6 @@ import { auteurJournalSav } from '../interventions/metier';
 // exige un compte auteur (décision de Nelson du 22-10-2026). Changement de comportement : une clé `devis:write` changeait
 // ce statut par `/api/v1` avant le lot (docs/MODELE-DROITS-COMPTES.md).
 export const REFUS_CLE_STATUT_DEVIS = 'Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session.';
-
-export const estCleIntegration = (req: express.Request) => !!(req as ApiRequest).apiKey;
 
 export async function journaliserStatutDevis(tx: Prisma.TransactionClient, req: AuthRequest, devisId: string, avant: string, apres: string, motif?: string | null) {
   if (avant === apres) return;
