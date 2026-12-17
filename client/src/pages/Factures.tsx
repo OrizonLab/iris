@@ -21,7 +21,7 @@ import { fmtEuroCentime } from '../lib/formats';
 import { nouvelleCleEnvoi } from '../lib/cleEnvoi';
 import MentionsBrouillonEcheance from '../components/MentionsBrouillonEcheance';
 import { periodeDuAu, periodeEcheancierDeTrace } from '../lib/factureEcheance';
-import { formatDate, nouvelleLigne, type Client, type Facture, type Ligne, type Origine, type Source, type Trace } from '../lib/ecranFactures';
+import { formatDate, nouvelleLigne, type Facture, type Ligne, type Origine, type Source, type Trace } from '../lib/ecranFactures';
 import { FacturesAvoirPartiel } from '../components/FacturesAvoirPartiel';
 import { FacturesNouveauBrouillon } from '../components/FacturesNouveauBrouillon';
 import { FacturesListe } from '../components/FacturesListe';
@@ -53,12 +53,6 @@ export default function Factures() {
   // Inconnue (undefined) avant la réponse de la chronologie, absente (null) s'il n'y a encore aucune
   // facture numérotée : la page ne dit « aucune » qu'une fois la réponse reçue (#211).
   const [derniereDateEmission, setDerniereDateEmission] = useState<string | null | undefined>(undefined);
-  const [clients, setClients] = useState<Client[]>([]);
-  const [rechercheClient, setRechercheClient] = useState('');
-  const [resultatsClients, setResultatsClients] = useState<Client[] | null>(null);
-  const [rechercheEnCours, setRechercheEnCours] = useState(false);
-  const [erreurRechercheClient, setErreurRechercheClient] = useState('');
-  const requeteClients = useRef(0);
   const [chantiers, setChantiers] = useState<Source[]>([]);
   const [interventions, setInterventions] = useState<Source[]>([]);
   const [contrats, setContrats] = useState<Source[]>([]);
@@ -159,7 +153,7 @@ export default function Factures() {
     setChargement(true);
     try {
       const chemins = {
-        factures: `/factures?page=${pageDemandee}&pageSize=${taillePage}`, clients: '/clients', chantiers: '/chantiers',
+        factures: `/factures?page=${pageDemandee}&pageSize=${taillePage}`, chantiers: '/chantiers',
         interventions: '/interventions', contrats: '/contrats-maintenance',
         societe: '/company', chronologie: '/factures/chronologie', reglagesPaiement: '/factures/reglages-paiement',
       };
@@ -171,7 +165,7 @@ export default function Factures() {
       }));
       if (requete !== requeteListe.current) return;
       const {
-        factures: facturesData, clients: clientsData, chantiers: chantiersData,
+        factures: facturesData, chantiers: chantiersData,
         interventions: interventionsData, contrats: contratsData, societe: societeData,
         chronologie: chronologieData, reglagesPaiement: reglagesPaiementData,
       } = Object.fromEntries(entrees);
@@ -193,7 +187,6 @@ export default function Factures() {
       setTotal(facturesData.total);
       setChargement(false);
       setRelectureRequise(false);
-      setClients(clientsData.clients || clientsData || []);
       setChantiers(Array.isArray(chantiersData) ? chantiersData : []);
       setInterventions(Array.isArray(interventionsData) ? interventionsData : []);
       setContrats(Array.isArray(contratsData) ? contratsData : []);
@@ -223,40 +216,10 @@ export default function Factures() {
 
   useEffect(() => { void charger(); return () => { requeteListe.current += 1; }; }, []);
 
-  useEffect(() => {
-    const q = rechercheClient.trim();
-    if (!ouvert || !q) return;
-    const requete = requeteClients.current;
-    const minuteur = window.setTimeout(async () => {
-      try {
-        const response = await apiFetch(`/clients?q=${encodeURIComponent(q)}`);
-        const data = await response.json();
-        if (!response.ok) throw new Error(data?.error || 'Recherche impossible.');
-        if (requete === requeteClients.current) setResultatsClients(data.clients);
-      } catch (e) {
-        if (requete === requeteClients.current) setErreurRechercheClient(e instanceof Error ? e.message : 'Recherche impossible.');
-      } finally {
-        if (requete === requeteClients.current) setRechercheEnCours(false);
-      }
-    }, 250);
-    return () => window.clearTimeout(minuteur);
-  }, [rechercheClient, ouvert]);
-
-  const chercherClient = (valeur: string) => {
-    requeteClients.current += 1;
-    setRechercheClient(valeur);
-    setClientSelection('');
-    viderRattachements();
-    setResultatsClients(valeur.trim() ? [] : null);
-    setRechercheEnCours(Boolean(valeur.trim()));
-    setErreurRechercheClient('');
-  };
-
   const ouvrirFormulaire = () => {
     setErreur('');
     setSucces('');
     setClientSelection('');
-    chercherClient('');
     setOrigine('HORS_AFFAIRE');
     viderRattachements();
     setLignes([nouvelleLigne()]);
@@ -525,9 +488,8 @@ export default function Factures() {
       )}
 
       {ouvert && (
-        <FacturesNouveauBrouillon creer={creer} requeteClients={requeteClients} setOuvert={setOuvert} rechercheClient={rechercheClient}
-          chercherClient={chercherClient} clientSelection={clientSelection} setClientSelection={setClientSelection} viderRattachements={viderRattachements}
-          rechercheEnCours={rechercheEnCours} erreurRechercheClient={erreurRechercheClient} resultatsClients={resultatsClients} clients={clients}
+        <FacturesNouveauBrouillon creer={creer} setOuvert={setOuvert}
+          clientSelection={clientSelection} setClientSelection={setClientSelection} viderRattachements={viderRattachements}
           fuseauHoraire={fuseauHoraire} reglagesPaiement={reglagesPaiement} erreurListe={erreurListe} origine={origine} setOrigine={setOrigine} interventionChoisie={interventionChoisie}
           setInterventionChoisie={setInterventionChoisie} rattachementChoisi={rattachementChoisi} setRattachementChoisi={setRattachementChoisi}
           sources={sources} origineChoisie={origineChoisie} contrats={contrats} interventionTempsPasse={interventionTempsPasse}

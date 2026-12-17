@@ -5,24 +5,18 @@ import { avertissementEcheancePaiement, echeancePreremplie, type ReglagesPaiemen
 import FactureTempsPasse from './FactureTempsPasse';
 import RepereDejaFacturee from './RepereDejaFacturee';
 import type { ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
-import { designationContrat, nouvelleLigne, type Client, type Ligne, type NatureLigne, type Origine, type Source } from '../lib/ecranFactures';
+import { designationContrat, nouvelleLigne, type Ligne, type NatureLigne, type Origine, type Source } from '../lib/ecranFactures';
 import { libelleCategorie } from '../lib/categoriesTva';
 import { AIDE_UN_CAS_PAR_FACTURE, aZero } from '../lib/lignesEtTva';
 import { useCasActifs } from './useCasActifs';
+import { SelecteurClient } from './SelecteurClient';
 
-export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rechercheClient, chercherClient, clientSelection, setClientSelection, viderRattachements, rechercheEnCours, erreurRechercheClient, resultatsClients, clients, fuseauHoraire, reglagesPaiement, erreurListe, origine, setOrigine, interventionChoisie, setInterventionChoisie, rattachementChoisi, setRattachementChoisi, sources, origineChoisie, contrats, interventionTempsPasse, relectureTempsPasse, setApercuTempsPasse, setLignes, lignes, modifierLigne, supprimerLigne, apercuTempsPasse }: {
+export function FacturesNouveauBrouillon({ creer, setOuvert, clientSelection, setClientSelection, viderRattachements, fuseauHoraire, reglagesPaiement, erreurListe, origine, setOrigine, interventionChoisie, setInterventionChoisie, rattachementChoisi, setRattachementChoisi, sources, origineChoisie, contrats, interventionTempsPasse, relectureTempsPasse, setApercuTempsPasse, setLignes, lignes, modifierLigne, supprimerLigne, apercuTempsPasse }: {
   creer: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
-  requeteClients: React.RefObject<number>;
   setOuvert: React.Dispatch<React.SetStateAction<boolean>>;
-  rechercheClient: string;
-  chercherClient: (valeur: string) => void;
   clientSelection: string;
   setClientSelection: React.Dispatch<React.SetStateAction<string>>;
   viderRattachements: () => void;
-  rechercheEnCours: boolean;
-  erreurRechercheClient: string;
-  resultatsClients: Client[] | null;
-  clients: Client[];
   fuseauHoraire: string | null;
   reglagesPaiement: ReglagesPaiement | null;
   erreurListe: string;
@@ -86,20 +80,12 @@ export function FacturesNouveauBrouillon({ creer, requeteClients, setOuvert, rec
         <form className="rounded-xl border bg-white p-5 space-y-4" onSubmit={creer}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold">Nouveau brouillon</h2>
-            <button type="button" className="btn btn-secondary" onClick={() => { requeteClients.current += 1; setOuvert(false); }}>Annuler</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setOuvert(false)}>Annuler</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
-              <label htmlFor="recherche-client-facture" className="block text-sm font-medium">Rechercher un client</label>
-              <input id="recherche-client-facture" type="search" className="form-input w-full" value={rechercheClient} onChange={(e) => chercherClient(e.target.value)} placeholder="Nom commercial, raison sociale ou SIREN" aria-controls="clientId-facture" />
-              <select id="clientId-facture" required name="clientId" aria-label="Client de la facture" className="form-input w-full" value={clientSelection} onChange={(e) => { setClientSelection(e.target.value); viderRattachements(); }} disabled={rechercheEnCours || Boolean(erreurRechercheClient)}>
-                <option value="">Client…</option>
-                {(resultatsClients ?? clients).map((client) => <option key={client.id} value={client.id}>{client.raisonSociale}</option>)}
-              </select>
-              {rechercheEnCours && <p role="status" className="text-sm">Recherche en cours…</p>}
-              {erreurRechercheClient && <p role="alert" className="text-sm text-red-700">{erreurRechercheClient}</p>}
-              {resultatsClients?.length === 200 && !rechercheEnCours && !erreurRechercheClient && <p role="status" aria-label="Limite des résultats clients" className="text-sm">200 clients maximum affichés ; veuillez affiner votre recherche.</p>}
-              {resultatsClients?.length === 0 && !rechercheEnCours && !erreurRechercheClient && <p role="status" className="text-sm">Aucun client actif trouvé.</p>}
+              {/* Sélecteur commun (lot « sélecteur de clients commun ») : un autre client écarte les rattachements. */}
+              <SelecteurClient id="clientId-facture" name="clientId" label="Client de la facture" required valeur={clientSelection} onChange={(client) => { setClientSelection(client?.id ?? ''); viderRattachements(); }} />
             </div>
             {/* Préremplies une fois le fuseau de la société et les réglages de paiement connus (désactivées d'ici là). */}
             <input required name="dateEmission" disabled={!pretes} value={dateFacture} onChange={(e) => changerDateFacture(e.target.value)} pattern="\d{2}-\d{2}-\d{4}" className="form-input" placeholder={pretes ? 'Émission (JJ-MM-AAAA)' : attente} aria-label="Date d’émission" />

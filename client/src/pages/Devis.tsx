@@ -10,6 +10,7 @@ import { ciblesProposees, questionAnnulation, type ConversionEnregistree } from 
 import { informationAcompte } from '../lib/acompteDevis';
 import EnvoiDocument, { type DocumentAEnvoyer } from '../components/EnvoiDocument';
 import JournalStatutsDevis from '../components/JournalStatutsDevis';
+import { SelecteurClient } from '../components/SelecteurClient';
 import { libelleStatutDevis } from '../lib/statutsDevis';
 import { telechargerPdf } from '../lib/documentPdf';
 import {
@@ -23,7 +24,7 @@ import { erreurForfait } from '../lib/forfaitMainOeuvre';
 import { fmtMontantDocument } from '../lib/formats';
 
 type ClientContact = { id: string; prenom?: string | null; nom: string; estSignataire: boolean };
-type Client = { id: string; raisonSociale: string; contacts: ClientContact[] };
+type Client = { id: string; raisonSociale: string; actif?: boolean; contacts: ClientContact[] };
 type Ligne = LigneDevisSaisie;
 // Ligne enregistrée, telle que le serveur la renvoie : ses champs chiffrés sont des nombres.
 type LigneEnregistree = Omit<LigneDevisSaisie, 'ligneId' | 'prixAchatUnitaireHt' | 'quantite' | 'prixUnitaireHt' | 'tauxTva'> & {
@@ -68,13 +69,12 @@ export default function Devis() {
   // (administration et assistante technique) ; hors de son périmètre, un autre porteur du droit devis
   // tomberait sur une fiche « introuvable » (cf. CiblesDuDevis).
   const litTout = litToutesLesAffaires(role);
-  const [devis, setDevis] = useState<Devis[]>([]), [clients, setClients] = useState<Client[]>([]);
-  const [rechercheClient, setRechercheClient] = useState('');
-  const [resultatsClients, setResultatsClients] = useState<Client[] | null>(null);
-  const [rechercheEnCours, setRechercheEnCours] = useState(false);
-  const [erreurRechercheClient, setErreurRechercheClient] = useState('');
-  const [clientSelectionne, setClientSelectionne] = useState<Client | null>(null);
-  const requeteClients = useRef(0);
+  const [devis, setDevis] = useState<Devis[]>([]);
+  // Client du devis modifié, proposé par le sélecteur commun même s'il est désactivé ou au-delà des
+  // 200 premiers ; le sélecteur est remonté (cleSelecteur) à chaque bascule du formulaire, pour vider
+  // une recherche en cours qui cacherait ce client.
+  const [clientActuel, setClientActuel] = useState<Client | null>(null);
+  const [cleSelecteur, setCleSelecteur] = useState(0);
   const [clientSignataire, setClientSignataire] = useState<Client | null>(null);
   const [erreurClientSignataire, setErreurClientSignataire] = useState('');
   const [chargementSignataires, setChargementSignataires] = useState(false);
@@ -102,32 +102,12 @@ export default function Devis() {
   const requeteCatalogue = useRef(0);
 
   const load = async () => { setLoading(true); try {
-    const [devisRes, clientsRes] = await Promise.all([apiFetch('/devis'), apiFetch('/clients')]);
-    const [devisData, clientsData] = await Promise.all([devisRes.json(), clientsRes.json()]);
+    const devisRes = await apiFetch('/devis');
+    const devisData = await devisRes.json();
     if (!devisRes.ok) throw new Error(devisData.error || 'Chargement des devis impossible.');
-    if (!clientsRes.ok) throw new Error(clientsData.error || 'Chargement des clients impossible.');
-    setDevis(devisData); setClients(clientsData.clients || []);
+    setDevis(devisData);
   } catch (e) { setError(e instanceof Error ? e.message : 'Chargement impossible.'); } finally { setLoading(false); } };
   useEffect(() => { void load(); }, []);
-
-  useEffect(() => {
-    const q = rechercheClient.trim();
-    if (!q) return;
-    const requete = requeteClients.current;
-    const minuteur = window.setTimeout(async () => {
-      try {
-        const response = await apiFetch(`/clients?q=${encodeURIComponent(q)}`);
-        const data = await response.json();
-        if (!response.ok) throw new Error(data?.error || 'Recherche impossible.');
-        if (requete === requeteClients.current) setResultatsClients(data.clients);
-      } catch (e) {
-        if (requete === requeteClients.current) setErreurRechercheClient(e instanceof Error ? e.message : 'Recherche impossible.');
-      } finally {
-        if (requete === requeteClients.current) setRechercheEnCours(false);
-      }
-    }, 250);
-    return () => window.clearTimeout(minuteur);
-  }, [rechercheClient]);
 
   useEffect(() => {
     const q = rechercheCatalogue.trim();
@@ -154,17 +134,8 @@ export default function Devis() {
     setRechercheCatalogue('');
   };
 
-  const chercherClient = (valeur: string) => {
-    requeteClients.current += 1;
-    setRechercheClient(valeur);
-    setForm(f => ({ ...f, clientId: '' }));
-    setClientSelectionne(null);
-    setResultatsClients(valeur.trim() ? [] : null);
-    setRechercheEnCours(Boolean(valeur.trim()));
-    setErreurRechercheClient('');
-  };
-
-  const resetForm = () => { chercherClient(''); setRechercheCatalogue(''); setEditionId(null); setReglagesEdition(null); setForm(formulaireVide()); };
+  const nouveauSelecteur = () => setCleSelecteur(cle => cle + 1);
+  const resetForm = () => { nouveauSelecteur(); setClientActuel(null); setRechercheCatalogue(''); setEditionId(null); setReglagesEdition(null); setForm(formulaireVide()); };
   // Pas et minimum figés du devis modifié, s'il est déjà au temps passé et le reste ; sinon ceux de la
   // société, appliqués par le serveur (null).
   const reglagesTempsPasse = form.auTempsPasse ? reglagesEdition : null;
@@ -183,8 +154,8 @@ export default function Devis() {
   } catch (e) { setError(e instanceof Error ? e.message : 'Enregistrement impossible.'); } finally { setSaving(false); } };
   const commencerEdition = (d: Devis) => {
     if (d.signature || !['BROUILLON', 'ENVOYE'].includes(d.statut) || d.conversions.length) return;
-    chercherClient('');
-    setClientSelectionne(d.client);
+    nouveauSelecteur();
+    setClientActuel(d.client);
     setEditionId(d.id);
     setReglagesEdition(d.auTempsPasse ? { tempsMinimumMinutes: d.tempsMinimumMinutes, pasTempsPasseMinutes: d.pasTempsPasseMinutes } : null);
     setForm({ clientId: d.client.id, objet: d.objet, acompteExige: d.acompteExige, auTempsPasse: d.auTempsPasse, lignes: d.lignes.map(ligne => ligneEnEdition(ligne, voitPrixAchat)) });
@@ -278,7 +249,6 @@ export default function Devis() {
   // l'encadrement SAV, le contrat à la gestion des contrats (cf. creeIntervention, creeContrat). L'acompte
   // exigé ne retient que le chantier (décision de Nelson du 17-11-2026, cf. ciblesProposees).
   const conversionsProposees = (d: Devis) => ciblesProposees(d, estDerniereVersion(d, false));
-  const optionsClients = resultatsClients ?? clients;
 
   return <div className="max-w-6xl mx-auto space-y-6">
     <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:items-center"><div><h1 className="text-2xl font-bold">Devis</h1><p className="text-gray-500">Éditables jusqu’à la signature du client, puis révisables par nouvelle version.</p></div><button className="btn border flex items-center gap-2" onClick={() => void load()}><RefreshCw size={16}/> Actualiser</button></div>
@@ -303,7 +273,7 @@ export default function Devis() {
     {conversion && <ConversionDevis key={`${conversion.devis.id}-${conversion.cible}`} devis={conversion.devis} cible={conversion.cible} onFermer={() => setConversion(null)} onConverti={() => { setConversion(null); void load(); }}/>}
     <form onSubmit={submit} className="bg-white border rounded-xl p-5 space-y-4">
       <div className="flex items-center justify-between"><h2 className="font-semibold flex gap-2 items-center"><FilePlus2 size={18}/>{editionId ? 'Modifier le brouillon' : 'Nouveau devis'}</h2>{editionId && <button type="button" className="btn border" onClick={resetForm}>Annuler l’édition</button>}</div>
-      <div className="grid md:grid-cols-2 gap-3"><div><label htmlFor="recherche-client-devis" className="text-sm font-medium">Rechercher un client</label><input id="recherche-client-devis" type="search" className="mt-1 w-full border rounded px-3 py-2" value={rechercheClient} onChange={e => chercherClient(e.target.value)} placeholder="Nom commercial, raison sociale ou SIREN" aria-controls="clientId-devis"/><select id="clientId-devis" name="clientId" aria-label="Client du devis" required className="mt-1 w-full border rounded px-3 py-2" value={form.clientId} disabled={rechercheEnCours || Boolean(erreurRechercheClient)} onChange={e => { const client = optionsClients.find(c => c.id === e.target.value) ?? clientSelectionne; setClientSelectionne(client?.id === e.target.value ? client : null); setForm(f => ({ ...f, clientId: e.target.value })); }}><option value="">Sélectionner…</option>{optionsClients.map(c => <option key={c.id} value={c.id}>{c.raisonSociale}</option>)}{clientSelectionne && !optionsClients.some(c => c.id === clientSelectionne.id) && <option value={clientSelectionne.id}>{clientSelectionne.raisonSociale}</option>}</select>{rechercheEnCours && <p role="status">Recherche en cours…</p>}{erreurRechercheClient && <p role="alert" className="text-red-600">{erreurRechercheClient}</p>}{resultatsClients?.length === 200 && !rechercheEnCours && <p role="status" aria-label="Limite des résultats clients">200 clients maximum affichés ; veuillez affiner votre recherche.</p>}{resultatsClients?.length === 0 && !rechercheEnCours && !erreurRechercheClient && <p role="status">Aucun client actif trouvé.</p>}</div><label className="text-sm font-medium">Objet<input required className="mt-1 w-full border rounded px-3 py-2" value={form.objet} onChange={e => setForm(f => ({ ...f, objet: e.target.value }))}/></label></div>
+      <div className="grid md:grid-cols-2 gap-3"><SelecteurClient key={cleSelecteur} id="clientId-devis" name="clientId" label="Client du devis" required valeur={form.clientId} onChange={client => setForm(f => ({ ...f, clientId: client?.id ?? '' }))} clientActuel={clientActuel}/><label className="text-sm font-medium">Objet<input required className="mt-1 w-full border rounded px-3 py-2" value={form.objet} onChange={e => setForm(f => ({ ...f, objet: e.target.value }))}/></label></div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4 h-4" checked={form.acompteExige} onChange={e => setForm(f => ({ ...f, acompteExige: e.target.checked }))}/><span>Exiger un acompte avant l’ouverture du chantier</span></label>
       <ChoixTempsPasse auTempsPasse={form.auTempsPasse} lignes={form.lignes} onChange={(auTempsPasse, lignes) => setForm(f => ({ ...f, auTempsPasse, lignes }))}/>
       {/* Ligne de main d'œuvre au jour ou à la demi-journée : pas sur un devis au temps passé (choix par défaut, à confirmer). */}
