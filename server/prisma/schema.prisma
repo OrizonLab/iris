@@ -601,6 +601,23 @@ model ExerciceComptable {
   updatedAt  DateTime @updatedAt
 }
 
+// Archive datée du catalogue (QC5 A, réponse de Nelson du 06-12-2026 ; E6 (1), réponse « E6: ok » du 13-12-2026) : une ligne
+// par clôture d'exercice connue et passée, avec l'état du catalogue à la fin du jour de clôture (prestations, mains d'œuvre,
+// articles, équipements, actifs ou non : référence, désignation, unité, taux de TVA, prix de vente, état actif). Prise par la
+// fonction SQL archiver_catalogue_echu() (migration 20261217160000_archive_catalogue), appelée par la base avant toute écriture
+// du catalogue, à la consultation des archives et au démarrage. Immuable en base : modification et vidage refusés, suppression
+// refusée tant que conservation_dix_ans_echue("priseLe") est faux (#942). `lignes` : tableau JSON au format `format` (1 : clés
+// famille, reference, designation, unite, tauxTva, prixVenteHt, prixHeureSousContratHt, prixJourHorsContratHt,
+// prixJourSousContratHt, prixDemiJourneeHorsContratHt, prixDemiJourneeSousContratHt, heuresParJour, actif ; décimales en texte).
+// Lecture : src/domaines/catalogue/archive.ts.
+model ArchiveCatalogue {
+  id      String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  cloture DateTime @unique @db.Date
+  priseLe DateTime
+  format  Int
+  lignes  Json
+}
+
 // Référentiel client natif Iris : aucune dépendance à un ERP ou un CRM tiers.
 model Client {
   id                   String               @id @default(uuid())

@@ -9,6 +9,8 @@ import {
   type ChoixFevrier, type EtatExercices, type ExerciceLu,
 } from '../lib/exercices';
 import EtatPeriodesACheval from './EtatPeriodesACheval';
+import ArchivesCatalogue from './ArchivesCatalogue';
+import { AVERTISSEMENT_ARCHIVE_SANS_DATE } from '../lib/archivesCatalogue';
 
 /**
  * Bloc « Exercice comptable » de la page Société (lot « Date de clôture de l'exercice », demande de Nelson du
@@ -17,8 +19,10 @@ import EtatPeriodesACheval from './EtatPeriodesACheval';
  * comptes) ; l'administrateur et le directeur voient le bloc en lecture seule, comme le reste de la page.
  * Une durée autre que douze mois se confirme (message du serveur, puis nouvel envoi avec `confirmerDuree`). Après une
  * clôture passée, le début de l'exercice en cours est figé et les dates ne s'effacent plus : l'écran ne propose alors
- * que la clôture. Seul l'état des périodes à cheval sur la clôture (./EtatPeriodesACheval.tsx, lot 6, E5 A) lit ces dates ;
- * comme le reste du bloc, il est visible des comptes d'administration en lecture seule.
+ * que la clôture. L'état des périodes à cheval sur la clôture (./EtatPeriodesACheval.tsx, lot 6, E5 A) et les archives du
+ * catalogue à la clôture (./ArchivesCatalogue.tsx, QC5 A, E6 (1)) lisent ces dates ; comme le reste du bloc, ils sont visibles des
+ * comptes d'administration en lecture seule. Le serveur les lit aussi pour la conservation du journal (E6 (2), #942) : aucun
+ * écran ne la montre ici. Tant que la date n'est pas renseignée, le bloc avertit qu'aucune archive du catalogue n'est prise.
  */
 const MESSAGE_CHARGEMENT = 'Chargement de l’exercice comptable impossible.';
 const MESSAGE_ENREGISTREMENT = 'Enregistrement de l’exercice impossible.';
@@ -155,6 +159,7 @@ const ExerciceComptable = ({ modifiable }: { modifiable: boolean }) => {
               ? 'Saisissez les dates de l’exercice en cours, selon vos statuts ou votre cabinet. Tant qu’elles ne sont pas renseignées, Iris ne suppose aucune date.'
               : 'Tant que les dates de l’exercice ne sont pas renseignées, Iris ne suppose aucune date.'}
           </p>
+          <p className="text-amber-800">{AVERTISSEMENT_ARCHIVE_SANS_DATE}</p>
         </div>
       ) : (
         <div className="space-y-1 text-sm text-gray-800">
@@ -258,6 +263,7 @@ const ExerciceComptable = ({ modifiable }: { modifiable: boolean }) => {
       {!modifiable && <p className="text-sm text-gray-500">Seul un super administrateur peut saisir ou modifier l’exercice comptable.</p>}
 
       {etat.renseigne && <EtatPeriodesACheval etat={etat} />}
+      {etat.renseigne && <ArchivesCatalogue etat={etat} />}
     </section>
   );
 };

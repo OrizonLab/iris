@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma, transactionVerifiee } from './db';
 import { COMPTE_SYSTEME_ID, ROLE_SUPERADMIN } from './droits/roles';
 import { journaliserAdministration, purgerJournalAdministration } from './commun/journal-administration';
+import { archiverCatalogueEchu } from './domaines/catalogue/archive';
 import { upsertSingleton } from './domaines/parametres/metier';
 import { normalizeEmail } from './domaines/authentification/sso';
 import { libelleCompteJournal, delierFicheSiPlusTechnicien, journaliserDroitsCompte, lireCompteVerrouille, ISOLATION_RETRAIT } from './domaines/utilisateurs/comptes';
@@ -153,6 +154,13 @@ export const initDb = async () => {
     await purgerJournalAdministration();
   } catch (error) {
     console.error('[JOURNAL] Purge des entrées échues impossible au démarrage :', error);
+  }
+  // Archive datée du catalogue (QC5 A, E6 (1)) : les clôtures passées sans archive la reçoivent dès le démarrage ; un échec
+  // n'arrête pas le démarrage, la prise est rejouée avant toute écriture du catalogue et à la consultation des archives.
+  try {
+    await archiverCatalogueEchu();
+  } catch (error) {
+    console.error('[CATALOGUE] Prise des archives échues impossible au démarrage :', error);
   }
 };
 

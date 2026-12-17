@@ -6,6 +6,7 @@ import type { MainOeuvre } from '../lib/mainOeuvre';
 import { fmtMontantDocument, fmtPourcentage } from '../lib/formats';
 import { MOTIF_PRIX_DEVIS, MOTIF_TVA_DEVIS, TITRE_PRIX_DEVIS, TITRE_TVA_DEVIS } from '../lib/catalogueDevis';
 import { MOTIF_MINUTES_ENTIERES, MOTIF_STOCK, TITRE_MINUTES_ENTIERES, TITRE_STOCK } from '../lib/saisiesDecimales';
+import { AVERTISSEMENT_CATALOGUE_SANS_EXERCICE } from '../lib/archivesCatalogue';
 
 /**
  * Catalogue natif Iris : prestations, articles et équipements.
@@ -58,6 +59,23 @@ const Catalogue = () => {
   const [nouvelleCategorie, setNouvelleCategorie] = useState('');
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(true);
+  // Archive datée du catalogue (QC5 A, E6 (1)) : aucune archive tant que la date de clôture de l'exercice n'est pas renseignée,
+  // d'où un bandeau ; rien si la lecture des exercices échoue (choix par défaut, à confirmer).
+  const [sansExercice, setSansExercice] = useState(false);
+  useEffect(() => {
+    let actif = true;
+    (async () => {
+      try {
+        const res = await apiFetch('/company/exercices');
+        if (!res.ok) return;
+        const etat = await res.json() as { renseigne?: unknown };
+        if (actif) setSansExercice(etat.renseigne === false);
+      } catch {
+        // Lecture impossible : pas de bandeau.
+      }
+    })();
+    return () => { actif = false; };
+  }, []);
 
   // `silencieux` : relecture après une écriture de l'onglet Main d'œuvre, sans le démonter (son
   // message de confirmation et sa saisie restent affichés).
@@ -169,6 +187,7 @@ const Catalogue = () => {
         ))}
       </div>
 
+      {sansExercice && <div role="status" data-testid="avertissement-archive-catalogue" className="p-3 bg-amber-50 text-amber-800 rounded-md text-sm">{AVERTISSEMENT_CATALOGUE_SANS_EXERCICE}</div>}
       {erreur && <div className="p-3 bg-red-100 text-red-700 rounded-md text-sm">{erreur}</div>}
 
       <section className="bg-white border border-gray-100 rounded-xl p-5">
