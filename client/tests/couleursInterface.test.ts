@@ -343,3 +343,32 @@ test('client et serveur : mêmes champs, mêmes libellés, même rapport, mêmes
     }
   }
 });
+
+// Audit des droits et de la sécurité de #950 (T1) : une valeur mal formée, venue d'un cache local altéré ou d'une réponse
+// inattendue, n'est jamais posée sur <html> ; le jeton garde la couleur d'Iris. Écarte une application ou une relecture du cache
+// sans le contrôle du format (#rrggbb, cadrage : « toute autre forme invalide »), qui laisserait poser une valeur CSS quelconque
+// (url(), var(), déclaration ajoutée, ligne ajoutée : '#0077d7\nred' écarte aussi un contrôle ligne à ligne, drapeau m).
+// Une réponse reçue est appliquée puis mémorisée (companyTimezone.tsx) : la valeur mal formée n'entre pas non plus dans le cache,
+// ce qui écarte une mémorisation sans contrôle, que la relecture seule rattraperait.
+test('une valeur mal formée, relue du cache ou reçue, n’est jamais posée sur <html> ni mémorisée : le jeton garde la couleur d’Iris', () => {
+  const malformees: unknown[] = ['red', '#1d4', 'url(https://exemple.invalid/x)', '#0077d7; background: red', '#0077d7\nred', 'var(--x)', '  #0077d7', 42, {}, ['#0077d7']];
+  for (const valeur of malformees) {
+    const style = new StyleSimule();
+    m.appliquerCouleursInterface(style, { couleurInterfaceFoncee: valeur, couleurInterfacePrincipale: valeur, couleurInterfaceAccent: valeur } as never);
+    assert.equal(style.valeurs.size, 0, `${JSON.stringify(valeur)} : ${JSON.stringify(Object.fromEntries(style.valeurs))}`);
+    assert.deepEqual(effectifs(style), DEFAUTS, JSON.stringify(valeur));
+  }
+  stockage.setItem('token', 'jeton-de-session');
+  for (const valeur of malformees) {
+    stockage.setItem('couleursInterface', JSON.stringify({ couleurInterfaceFoncee: valeur, couleurInterfacePrincipale: '#7c2d12', couleurInterfaceAccent: valeur }));
+    assert.deepEqual({ ...m.lireCouleursEnCache() }, { couleurInterfaceFoncee: null, couleurInterfacePrincipale: '#7c2d12', couleurInterfaceAccent: null }, JSON.stringify(valeur));
+    const style = new StyleSimule();
+    m.appliquerCouleursEnCache(style);
+    assert.deepEqual(Object.fromEntries(style.valeurs), { '--color-primary': '#7c2d12' }, JSON.stringify(valeur));
+  }
+  for (const valeur of malformees) {
+    m.memoriserCouleursInterface({ couleurInterfaceFoncee: valeur, couleurInterfacePrincipale: '#7c2d12', couleurInterfaceAccent: valeur } as never);
+    assert.deepEqual(JSON.parse(stockage.getItem('couleursInterface') ?? 'null'),
+      { couleurInterfaceFoncee: null, couleurInterfacePrincipale: '#7c2d12', couleurInterfaceAccent: null }, `mémorisé : ${JSON.stringify(valeur)}`);
+  }
+});

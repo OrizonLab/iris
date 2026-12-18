@@ -1,4 +1,4 @@
-import { SaisieSocieteInvalide } from './identiteFiscale';
+import { SaisieSocieteInvalide } from './saisieSociete';
 
 // Couleurs paramétrables de l'interface (réponse de Nelson du 13-12-2026 : « possibilité de parametrer les couleurs de maniere
 // basique » ; lot choisi par Nelson le 18-12-2026). Trois réglages de la société, facultatifs : NULL = couleur d'Iris pour ce

@@ -51,7 +51,7 @@ C'est aussi la règle permanente ajoutée le même jour à `CLAUDE.md` : toute n
 Constats de l'inventaire :
 - **Saisis mais sans effet** : le logo, la couleur secondaire et le pied de facture ne servent nulle part. Les coordonnées légales (SIRET, TVA, adresse) ne servent pas côté serveur.
 - **Émetteur de la facture** : il vient, **volontairement**, du texte de la version légale figée à l'émission, et non des paramètres vivants (commentaire du code, `server/src/domaines/factures/pdf.ts:38` au commit `4ad324b`).
-- **Couleur** : seule la couleur principale sert, au titre du PDF. Elle y est lue vivante : c'est sans effet sur le contenu, mais une facture réimprimée changerait de couleur. La couleur de l'interface, elle, est écrite en dur dans `client/src/index.css`. *[Depuis le lot « couleurs paramétrables » du 18-12-2026 : la couleur principale sert à l'en-tête de tous les documents PDF (devis, factures, avoirs, comptes rendus, contrats, rapport de chantier) ; les trois couleurs de l'interface sont des réglages de la société, vides à l'installation (couleurs d'Iris de `index.css`) : section 3.5.]*
+- **Couleur** : seule la couleur principale sert, au titre du PDF. Elle y est lue vivante : c'est sans effet sur le contenu, mais une facture réimprimée changerait de couleur. La couleur de l'interface, elle, est écrite en dur dans `client/src/index.css`. *[18-12-2026 : la couleur principale sert à l'en-tête de tous les documents PDF (devis, factures, avoirs, comptes rendus, contrats, rapport de chantier), comme avant le lot « couleurs paramétrables », qui ne la change pas ; depuis ce lot, les trois couleurs de l'interface sont des réglages de la société, vides à l'installation (couleurs d'Iris de `index.css`) : section 3.5.]*
 - **Doublon d'écrans** : le fuseau ne se règle que dans Administration > Société. L'écran Société (`/societe`) règle le reste de l'identité.
 
 ### 3.2 (B) À rendre paramétrables
@@ -112,7 +112,7 @@ Iris ne les traite pas, ou seulement en partie. Elles ne sont pas tranchées ici
 
 ### 3.5 Nouveaux paramètres prévus (réponses de Nelson du 13-12-2026)
 
-Réponses citées mot pour mot dans l'[historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-13-12-2026-questions-groupées) ; **lectures retenues, à corriger par Nelson si besoin**. Tous sont **prévus**, sauf les deux premiers, **implémentés** par le lot « paramètres de facturation » (`Parametres.delaiPaiementJours` et `Parametres.seuilEcheancePaiementJours`) ; aucun n'est validé pour mise en service. Aucune valeur métier ou fiscale n'est inventée.
+Réponses citées mot pour mot dans l'[historique](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-13-12-2026-questions-groupées) ; **lectures retenues, à corriger par Nelson si besoin**. Tous sont **prévus**, sauf les deux premiers, **implémentés** par le lot « paramètres de facturation » (`Parametres.delaiPaiementJours` et `Parametres.seuilEcheancePaiementJours`), les couleurs principales de l'interface, **implémentées** par le lot « couleurs paramétrables » (18-12-2026), et le régime de TVA de la société, **implémenté** par le lot « régime de TVA » (16-12-2026) ; aucun n'est validé pour mise en service. Aucune valeur métier ou fiscale n'est inventée.
 
 | Paramètre | Valeur à l'installation | Origine | Lot |
 |---|---|---|---|
