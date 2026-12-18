@@ -10,10 +10,10 @@
 -- d'environnement.
 
 -- Durée des données sans lien comptable, en années entières (QN-C4 A : cinq ans par défaut ; options licites de l'avis : un
--- ou trois ans). Bornes 1 à 10 : choix par défaut, à confirmer. Réglée par un super administrateur, et journalisée.
+-- ou trois ans). Bornes 1 à 5 (plafond de cinq ans : réserve RB-955-1 de l'avis de l'expert-comptable du 18-12-2026 sur #955, aucune source lue ne justifiant plus de cinq ans pour ces entrées) : choix par défaut, à confirmer. Réglée par un super administrateur, et journalisée.
 ALTER TABLE "Parametres" ADD COLUMN "conservationSansLienComptableAns" INTEGER NOT NULL DEFAULT 5;
 ALTER TABLE "Parametres" ADD CONSTRAINT "Parametres_conservationSansLienComptableAns_check"
-  CHECK ("conservationSansLienComptableAns" BETWEEN 1 AND 10);
+  CHECK ("conservationSansLienComptableAns" BETWEEN 1 AND 5);
 
 -- Vrai si la durée des données sans lien comptable est échue pour une donnée du jour civil `jour` (au fuseau de la société) :
 -- le jour civil de `maintenant` est postérieur au 31-12 de l'année de `jour`, plus la durée réglée (point de départ de
