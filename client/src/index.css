@@ -395,7 +395,7 @@ select.form-input option {
 .dark .border-red-200 { border-color: #5b2323; }
 .dark .border-indigo-100 { border-color: #2a2a52; }
 
-/* Couleurs de marque (--color-primary-dark/-primary/-accent) : volontairement PAS
+/* Couleurs de l'interface (--color-primary-dark/-primary/-accent) : volontairement PAS
    redéfinies globalement (elles servent aussi de fonds fixes, sidebar, login...).
    En texte sur une surface sombre en revanche, le navy quasi noir de la marque
    devient illisible : ces utilitaires précis sont éclaircis. */
