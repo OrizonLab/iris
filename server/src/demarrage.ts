@@ -3,7 +3,8 @@ import type http from 'http';
 import { Prisma } from '@prisma/client';
 import { prisma, transactionVerifiee } from './db';
 import { COMPTE_SYSTEME_ID, ROLE_SUPERADMIN } from './droits/roles';
-import { journaliserAdministration, purgerJournalAdministration } from './commun/journal-administration';
+import { journaliserAdministration } from './commun/journal-administration';
+import { purgerDonneesEchues } from './commun/conservation';
 import { archiverCatalogueEchu } from './domaines/catalogue/archive';
 import { upsertSingleton } from './domaines/parametres/metier';
 import { normalizeEmail } from './domaines/authentification/sso';
@@ -148,12 +149,13 @@ export const initDb = async () => {
   // écoute déjà : une première requête peut la créer au même instant, et une erreur levée ici
   // (rappel de listen) arrêterait le processus avant ensureSuperAdmins.
   await upsertSingleton(() => prisma.parametres.upsert({ where: { id: 'singleton' }, update: {}, create: { id: 'singleton' } }));
-  // Une purge qui échoue ne doit pas arrêter le démarrage avant ensureSuperAdmins : elle sera
-  // rejouée à la prochaine consultation du journal.
+  // Durées de conservation (lot B) : purge des entrées échues de tous les journaux, en un seul point. Une purge qui échoue
+  // ne doit pas arrêter le démarrage avant ensureSuperAdmins : elle est rejouée chaque jour (demarrerPurgeConservation) et,
+  // pour le journal des paramètres et des droits, à sa prochaine consultation.
   try {
-    await purgerJournalAdministration();
+    await purgerDonneesEchues();
   } catch (error) {
-    console.error('[JOURNAL] Purge des entrées échues impossible au démarrage :', error);
+    console.error('[CONSERVATION] Purge des entrées échues impossible au démarrage :', error);
   }
   // Archive datée du catalogue (QC5 A, E6 (1)) : les clôtures passées sans archive la reçoivent dès le démarrage ; un échec
   // n'arrête pas le démarrage, la prise est rejouée avant toute écriture du catalogue et à la consultation des archives.

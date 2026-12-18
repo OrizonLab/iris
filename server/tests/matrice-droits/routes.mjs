@@ -368,6 +368,10 @@ export const ROUTES_SESSION = {
   'GET /api/journal-administration': L(),
   'GET /api/journal-administration/export.csv': L(),
   'PUT /api/journal-administration/conservation': A(),
+  // Durées de conservation, lot B (cadrage v2, point 6) : durée des entrées sans lien comptable, réservée au super administrateur
+  // (requireSuperAdmin), sans porte /api/v1. À corps vide : 400 sans écriture, (a). Valeurs, journal et purge qui suit le
+  // changement : conservation-journaux.test.mjs.
+  'PUT /api/journal-administration/conservation-sans-lien': A(),
   // --- Statistiques et commissions ---
   'GET /api/stats/global': L(),
   'GET /api/stats/conducteurs': L(),

@@ -582,6 +582,8 @@ if (!TEST_DATABASE_URL) {
         return { debut: jourSociete(0), cloture, confirmerDuree: true };
       });
       ajouter(SA, 'PUT /api/journal-administration/conservation', SANS_CIBLE, 'défaut, corps durée de conservation changée', () => ({ jours: 30 }));
+      // Durées de conservation, lot B (cadrage v2, point 6) : entrée REGLAGES CONSERVATION_JOURNAL MODIFICATION du SA.
+      ajouter(SA, 'PUT /api/journal-administration/conservation-sans-lien', SANS_CIBLE, 'défaut, corps durée sans lien comptable changée', () => ({ ans: 3 }));
 
       // Chantier : client, titulaire, commercial, encaissement (journal des saisies du chantier), envoi du rapport.
       for (const compte of [SA, 'AD', 'DIR']) {

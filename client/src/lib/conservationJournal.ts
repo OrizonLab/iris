@@ -58,3 +58,20 @@ export function texteConservationJournal(conservationJours: number, typesProtege
 export function texteReductionConservation(ans: number): string {
   return `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${dureeEnAns(ans)} comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
 }
+
+// Durée des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, réponse de Nelson du
+// 18-12-2026 « Oui, toutes les recommandations » : cinq ans à l'installation). Bornes du réglage : celles de l'API (1 à 5 ans, plafond retenu pour lever la réserve RB-955-1 de l'avis de l'expert-comptable sur #955 ;
+// choix par défaut, à confirmer). Libellé et aide : N11 du contrôle de cohérence du cadrage ; textes : choix par défaut, à
+// confirmer.
+export const CONSERVATION_SANS_LIEN_ANS_MIN = 1;
+export const CONSERVATION_SANS_LIEN_ANS_MAX = 5;
+export const LIBELLE_CONSERVATION_SANS_LIEN = 'Conservation des entrées de journal sans lien comptable (années)';
+export const AIDE_CONSERVATION_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites : durée comptée depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce ou intervention n’est supprimée.';
+// Avertissement sous l'aide, comme celui de la durée du journal (texteReductionConservation). Aide et avertissement : textes de
+// la note N-955-4 de l'avis de l'expert-comptable du 18-12-2026 sur #955.
+export const AVERTISSEMENT_REDUCTION_SANS_LIEN = 'Réduire la durée supprime aussitôt les entrées sans lien comptable devenues plus anciennes que la nouvelle durée. La durée conforme au RGPD reste à faire valider par le cabinet juridique.';
+
+// Message affiché après l'enregistrement de la durée.
+export function texteDureeSansLienEnregistree(ans: number): string {
+  return `Conservation des entrées sans lien comptable : ${dureeEnAns(ans)}.`;
+}

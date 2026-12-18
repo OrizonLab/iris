@@ -242,9 +242,14 @@ model JournalSaisieChantier {
   contratRecurrentId String?
   clientId       String?
   devisId        String?
-  cible          String   // ACHAT | HEURE | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CLIENT (désactivation et réactivation de la fiche) | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis) | DEVIS (changement de statut d’un devis, action CHANGEMENT_STATUT seule, contrainte JournalSaisieChantier_devis_check)
+  // Conservation (lot B des durées de conservation, migration 20261218170000, fonction journal_saisie_echue) : dix ans
+  // (règle (d)) pour HEURE, ACHAT, COUT_INTERVENTION_HEURE, COUT_INTERVENTION_ACHAT, CONTRAT, CONTRAT_RECURRENT, CHANTIER,
+  // DEVIS et CLIENT (actions MODIFICATION_IDENTITE_FISCALE et CHANGEMENT_PAYS_FACTURATION) ; durée des données sans lien
+  // comptable (Parametres.conservationSansLienComptableAns) pour CLIENT (DESACTIVATION, REACTIVATION) ; jamais, d'ici le
+  // lot C, pour INTERVENTION, INTERVENTION_RAPPORT, INTERVENTION_SIGNATURE et toute autre cible ou action.
+  cible          String   // ACHAT | HEURE | COUT_INTERVENTION_HEURE | COUT_INTERVENTION_ACHAT | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CLIENT (désactivation et réactivation de la fiche, changement d’identité fiscale ou de pays de facturation, contrainte JournalSaisieChantier_client_check) | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis) | DEVIS (changement de statut d’un devis, action CHANGEMENT_STATUT seule, contrainte JournalSaisieChantier_devis_check)
   cibleId        String
-  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | DESACTIVATION | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
+  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | DESACTIVATION | MODIFICATION_IDENTITE_FISCALE | CHANGEMENT_PAYS_FACTURATION | SITE_RENSEIGNE | SITE_CORRIGE | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
   // Toute nouvelle écriture a un compte auteur (contrainte CHECK en base, décision de Nelson du
   // 22-10-2026) : la génération automatique des visites écrit au nom du compte système, et seulement
   // la création de la visite d'un contrat ou l'avancement de son échéance. Vide pour les seules
@@ -425,6 +430,13 @@ model Parametres {
   // du 17-12-2026 « Oui, la date la plus tardive » ; LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la
   // loi n° 2026-534 du 25-06-2026).
   journalConservationJours Int    @default(90)
+  // Durée de conservation des entrées de journal sans lien comptable, en années entières (CHECK 1 à 5 en base, plafond retenu pour lever la réserve RB-955-1 de l'expert-comptable) :
+  // désactivations et réactivations d'une fiche client, passages de la génération des visites ; comptée depuis le 31-12
+  // de l'année de l'entrée (lot B des durées de conservation, docs/CONSERVATION-DONNEES.md ; QN-C4 A, réponse de Nelson
+  // du 18-12-2026 « Oui, toutes les recommandations » : cinq ans par défaut, valeur à faire valider par un juriste).
+  // Réglée par un super administrateur, et journalisée. Les entrées liées à la comptabilité restent gardées dix ans
+  // (règle légale, dans le code : fonctions journal_saisie_echue, journal_facture_echue, envoi_document_echu).
+  conservationSansLienComptableAns Int @default(5)
   // Génération automatique des visites de maintenance (lot pilote 5) : chaque jour, la visite de
   // l'échéance d'un contrat actif est créée dès que l'échéance tombe dans ce nombre de jours
   // civils (0 : le jour même ; CHECK 0 à 365 en base). Vide (null), la génération automatique
@@ -1060,8 +1072,10 @@ model EcritureFacture {
 //    Microsoft de l'utilisateur (Microsoft Graph, POST /me/sendMail, PDF produit par Iris en pièce
 //    jointe). La ligne s'écrit après l'acceptation de Microsoft (202), avec l'expéditeur, l'empreinte
 //    du PDF et le texte envoyé ; son identifiant est celui de l'en-tête x-iris-envoi du courriel.
-// En ajout seul, garanti en base (migration 20261023120000) : ni modification, ni suppression, ni
-// vidage ; horodatage imposé par la base. Exactement un document : devis ou facture (avoir compris),
+// En ajout seul, garanti en base (migration 20261023120000) : ni modification ni vidage ; suppression
+// admise une fois la durée de conservation échue (migration 20261218170000, envoi_document_echu : dix
+// ans pour une facture, un avoir, un devis ou un contrat de maintenance ; jamais, d'ici le lot C, pour
+// un compte rendu ou un rapport de chantier) ; horodatage imposé par la base. Exactement un document : devis ou facture (avoir compris),
 // depuis le lot 6a-3 ; compte rendu d'une intervention ou contrat de maintenance, depuis le lot 6a-4d
 // (migration 20261031120000) ; rapport de chantier remis au client, depuis le lot 6a-4e (migration
 // 20261031200000).
@@ -1362,6 +1376,9 @@ model RegleTvaComptable {
 // ne sont pas limités. Chaque contrat est traité dans sa propre transaction : un contrat en échec
 // est consigné dans `erreurs` sans empêcher les autres ; `contratsIgnores` liste les contrats
 // laissés de côté pour une raison métier (client désactivé, visite de l'échéance annulée).
+// Passages de la génération des visites : supprimés par la purge quotidienne une fois échue la durée des données sans lien
+// comptable (Parametres.conservationSansLienComptableAns), comptée depuis le 31-12 de l'année de `jour` (lot B des durées de
+// conservation) ; aucun déclencheur ne les protège (un passage met à jour sa ligne).
 model ExecutionGenerationVisites {
   id                 String    @id @default(uuid())
   jour               DateTime  @db.Date

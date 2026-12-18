@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Ce module se charge sous tsx --test : lib/conservationJournal.ts n'importe ni api.ts ni import.meta.env, introuvable ici. Son
 // import seul le prouve.
-import { LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteReductionConservation } from '../src/lib/conservationJournal.ts';
+import {
+  AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_SANS_LIEN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN, LIBELLE_CONSERVATION_SANS_LIEN,
+  LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeSansLienEnregistree, texteReductionConservation,
+} from '../src/lib/conservationJournal.ts';
+import { CHAMPS_JOURNAL } from '../src/lib/journalAdministration.ts';
 
 // Lot « Date de clôture de l'exercice » (cadrage v3, § 3 ; NV5 du contrôle de cohérence) : le type SOCIETE trace aussi l'exercice
 // comptable ; il se nomme « identité et exercice comptable de la société » dans la phrase de conservation (choix par défaut, à
@@ -127,6 +131,87 @@ test('les libellés des types, au filtre et dans la colonne « Type », sont ceu
 
 test('les textes de la conservation n’emploient que l’apostrophe typographique', () => {
   for (const texte of [texteConservationJournal(60, PROTEGES, 10), texteConservationJournal(60, ['COMPTE', 'PRIME_COMMERCIAL', 'CLE_INTEGRATION'], 1), texteReductionConservation(10), texteReductionConservation(1), ...Object.values(LIBELLES_TYPES_JOURNAL)]) {
+    assert.ok(!texte.includes('\''), texte);
+  }
+});
+
+// --- Durées de conservation, lot B : durée des entrées de journal sans lien comptable ---
+// Sources : réponse de Nelson du 18-12-2026 (« Oui, toutes les recommandations » : QN-C4 A, cinq ans à l'installation, comptés
+// depuis le 31-12 de l'année de l'entrée) ; cadrage du lot B, version 1, périmètre 3 (« entier de 1 à 10 ») et 4 (écran), et
+// version 2, point 7 (« Libellés (N11) », libellé cité mot pour mot ci-dessous, avec l'apostrophe typographique de l'écran) ;
+// avis de l'expert-comptable du 18-12-2026 sur #955 : réserve RB-955-1 (plafond ramené à 5 ans, choix par défaut, à confirmer) et
+// note N-955-4 (textes de l'aide et de l'avertissement, cités mot pour mot ci-dessous avec l'apostrophe typographique de l'écran).
+
+// Cadrage v1, périmètre 3 (« entier de 1 à 10, sinon 400 »), plafond ramené à 5 ans par la réserve RB-955-1 (« aucune source lue
+// ne justifie plus de cinq ans pour ces entrées sans lien comptable »). Les bornes du champ sont celles de l'API. Lectures
+// écartées : un champ de 0 à 5 ; le plafond de 10 ans d'avant la réserve (le navigateur laisserait passer 6 à 10, que l'API refuse).
+test('le champ de la durée sans lien comptable est borné de 1 à 5 ans, comme l’API (réserve RB-955-1)', () => {
+  assert.deepEqual([CONSERVATION_SANS_LIEN_ANS_MIN, CONSERVATION_SANS_LIEN_ANS_MAX], [1, 5]);
+});
+
+// Cadrage v2, point 7 : « Conservation des entrées de journal sans lien comptable (années) ». Lecture écartée : le libellé de la
+// version 1, « Conservation des données sans lien comptable (années) », que N11 a remplacé (ce sont des entrées de journal, et non
+// des données).
+test('le libellé du champ est celui du cadrage (v2, point 7) : « Conservation des entrées de journal sans lien comptable (années) »', () => {
+  assert.equal(LIBELLE_CONSERVATION_SANS_LIEN, 'Conservation des entrées de journal sans lien comptable (années)');
+  assert.ok(!LIBELLE_CONSERVATION_SANS_LIEN.includes('données'), 'plus « données » (N11)');
+});
+
+// Note N-955-4 de l'avis de l'expert-comptable sur #955 (point 5 b : « « gardées dix ans » simplifie la règle (d) : je propose la
+// phrase déjà employée par texteReductionConservation ») : aide mot pour mot. Lectures écartées : l'aide du cadrage v2, point 7
+// (« … : comptés depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité sont gardées dix ans (règle
+// légale). … »), dont les dix ans n'avaient pas de point de départ ; un point de départ des dix ans autre que celui de l'en-tête
+// et de l'avertissement du journal (DEPART : le 31-12 seul, ou la seule clôture de l'exercice) ; l'aide de la version 1, qui
+// nommait encore les « interventions sans facture émise » (reportées au lot C) ; une aide qui laisserait croire qu'une fiche, une
+// pièce ou une intervention peut être supprimée.
+test('l’aide du champ est celle de la note N-955-4 : entrées concernées, durée comptée depuis le 31-12 de l’année de l’entrée, entrées liées à la comptabilité gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient, aucune fiche, pièce ou intervention supprimée', () => {
+  assert.equal(
+    AIDE_CONSERVATION_SANS_LIEN,
+    'Désactivations et réactivations de fiches clients, passages de la génération des visites : durée comptée depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce ou intervention n’est supprimée.',
+  );
+  assert.ok(AIDE_CONSERVATION_SANS_LIEN.includes(`gardées dix ans ${DEPART} (règle légale)`), 'même point de départ des dix ans que l’en-tête et l’avertissement du journal');
+  assert.ok(!AIDE_CONSERVATION_SANS_LIEN.includes('gardées dix ans (règle légale)'), 'plus de dix ans sans point de départ (N-955-4)');
+  assert.ok(!AIDE_CONSERVATION_SANS_LIEN.includes('interventions sans facture'), 'interventions reportées au lot C');
+});
+
+// Note N-955-4 : avertissement mot pour mot, sous l'aide du champ. Lectures écartées : l'ancien texte, « Réduire la durée supprime
+// aussitôt les entrées devenues plus anciennes. La durée conforme au RGPD reste à faire valider par le cabinet juridique. », qui ne
+// disait ni quelles entrées (il laissait croire que les entrées liées à la comptabilité partaient aussi) ni par rapport à quoi ;
+// l'avertissement de la durée du journal des paramètres (texteReductionConservation : « les autres entrées », référentiels de
+// facturation), repris par erreur ; un avertissement sans la réserve RGPD.
+test('l’avertissement du réglage sans lien comptable est celui de la note N-955-4 : seules les entrées sans lien comptable devenues plus anciennes que la nouvelle durée sont supprimées, durée RGPD à faire valider', () => {
+  assert.equal(
+    AVERTISSEMENT_REDUCTION_SANS_LIEN,
+    'Réduire la durée supprime aussitôt les entrées sans lien comptable devenues plus anciennes que la nouvelle durée. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
+  );
+  assert.notEqual(AVERTISSEMENT_REDUCTION_SANS_LIEN, 'Réduire la durée supprime aussitôt les entrées devenues plus anciennes. La durée conforme au RGPD reste à faire valider par le cabinet juridique.', 'ancien texte');
+  for (const ans of [1, 5, 10]) assert.notEqual(AVERTISSEMENT_REDUCTION_SANS_LIEN, texteReductionConservation(ans), 'pas l’avertissement du journal des paramètres');
+});
+
+// Libellé du champ au journal des paramètres (CHAMPS_JOURNAL ; cadrage v1, périmètre 4, « Conservation des données sans lien
+// comptable (années) », dont la version 2, point 7, remplace « données » par « entrées de journal » pour le champ). Le texte exact
+// de ce libellé après N11 n'est pas écrit au cadrage (question posée à Claude Code) : seuls sont prouvés ici ce que toutes les
+// lectures partagent. Lectures écartées : le code du champ affiché tel quel ; « données », que N11 a retiré ; une unité absente.
+test('au journal des paramètres, le champ de la durée sans lien comptable se lit en français, en années, sans « données »', () => {
+  const libelle = CHAMPS_JOURNAL.conservationSansLienComptableAns;
+  assert.ok(libelle, 'libellé présent');
+  assert.match(libelle, /^Conservation des entrées (de journal )?sans lien comptable \(années\)$/);
+  assert.ok(!libelle.includes('données'));
+});
+
+// Message après l'enregistrement (texte non écrit au cadrage : choix du code, éprouvé ici et dans journal-administration.spec.ts).
+// Même écriture des durées que l'en-tête du journal, pour chaque durée admise (1 à 5 ans). Lectures écartées : « un ans » ; la
+// durée en chiffres ; la valeur envoyée au lieu de celle que rend l'API (l'écran passe la réponse).
+test('le message d’enregistrement écrit la durée en lettres, « an » au singulier pour un, de un à cinq ans', () => {
+  assert.equal(texteDureeSansLienEnregistree(1), 'Conservation des entrées sans lien comptable : un an.');
+  assert.equal(texteDureeSansLienEnregistree(2), 'Conservation des entrées sans lien comptable : deux ans.');
+  assert.equal(texteDureeSansLienEnregistree(3), 'Conservation des entrées sans lien comptable : trois ans.');
+  assert.equal(texteDureeSansLienEnregistree(4), 'Conservation des entrées sans lien comptable : quatre ans.');
+  assert.equal(texteDureeSansLienEnregistree(5), 'Conservation des entrées sans lien comptable : cinq ans.');
+});
+
+test('les textes de la durée sans lien comptable n’emploient que l’apostrophe typographique', () => {
+  for (const texte of [LIBELLE_CONSERVATION_SANS_LIEN, AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_SANS_LIEN, CHAMPS_JOURNAL.conservationSansLienComptableAns, texteDureeSansLienEnregistree(1), texteDureeSansLienEnregistree(5)]) {
     assert.ok(!texte.includes('\''), texte);
   }
 });

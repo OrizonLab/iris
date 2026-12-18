@@ -12,6 +12,9 @@ import {
   CONSERVATION_REFERENTIELS_ANS, TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION,
   changementsJournal, journaliserAdministration, purgerJournalAdministration, verrouillerReglage,
 } from '../../commun/journal-administration';
+import {
+  CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX, CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN, purgerDonneesEchues,
+} from '../../commun/conservation';
 import { getParametres } from '../parametres/metier';
 import { getCompanySettings } from './metier';
 
@@ -109,6 +112,8 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         // l'écran au lieu de les écrire en dur.
         conservationReferentielsAns: CONSERVATION_REFERENTIELS_ANS,
         typesReferentielsFacturation: [...TYPES_JOURNAL_REFERENTIELS_FACTURATION],
+        // Durée des entrées de journal sans lien comptable (lot B des durées de conservation), en années.
+        conservationSansLienComptableAns: parametres.conservationSansLienComptableAns,
       });
     } catch {
       res.status(500).json({ error: 'Lecture du journal impossible.' });
@@ -159,10 +164,46 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         const changements = changementsJournal(avant, apres, ['journalConservationJours']);
         if (changements) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'CONSERVATION_JOURNAL', action: 'MODIFICATION', ...changements });
       });
-      await purgerJournalAdministration();
-      res.json({ conservationJours: jours });
     } catch {
-      res.status(500).json({ error: 'Enregistrement de la durée de conservation impossible.' });
+      return res.status(500).json({ error: 'Enregistrement de la durée de conservation impossible.' });
     }
+    // Purge de toutes les données échues, en un seul point (lot B des durées de conservation, cadrage v2, point 6) : si elle
+    // échoue, la durée reste enregistrée (200) et la purge est rejouée chaque jour et à la prochaine consultation du journal.
+    try {
+      await purgerDonneesEchues();
+    } catch (error) {
+      console.error('[CONSERVATION] Purge des données échues impossible après le changement de durée :', error);
+    }
+    res.json({ conservationJours: jours });
+  });
+
+  // Durée de conservation des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, cinq ans à
+  // l'installation) : désactivations et réactivations d'une fiche client, passages de la génération des visites, comptés
+  // depuis le 31-12 de l'année de l'entrée. Années entières de 1 à 5 (plafond retenu pour lever RB-955-1 ; choix par défaut, à confirmer), réglées par un super
+  // administrateur, et journalisées. Les entrées liées à la comptabilité restent gardées dix ans (règle légale, en base). La
+  // purge suit l'enregistrement : si elle échoue, le réglage reste enregistré (200) et la purge est rejouée chaque jour.
+  app.put('/api/journal-administration/conservation-sans-lien', requireAuth, requireSuperAdmin, async (req, res) => {
+    const brut = req.body?.ans;
+    const ans = typeof brut === 'number' ? brut : typeof brut === 'string' && /^\d+$/.test(brut.trim()) ? Number(brut.trim()) : NaN;
+    if (!Number.isInteger(ans) || ans < CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN || ans > CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX) {
+      return res.status(400).json({ error: `La durée de conservation des entrées sans lien comptable est un nombre entier d’années, de ${CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN} à ${CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX}.` });
+    }
+    try {
+      await transactionVerifiee(async (tx) => {
+        await verrouillerReglage(tx, 'Parametres');
+        const avant = await tx.parametres.findUnique({ where: { id: 'singleton' } });
+        const apres = await tx.parametres.upsert({ where: { id: 'singleton' }, update: { conservationSansLienComptableAns: ans }, create: { id: 'singleton', conservationSansLienComptableAns: ans } });
+        const changements = changementsJournal(avant, apres, ['conservationSansLienComptableAns']);
+        if (changements) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'CONSERVATION_JOURNAL', action: 'MODIFICATION', ...changements });
+      });
+    } catch {
+      return res.status(500).json({ error: 'Enregistrement de la durée de conservation impossible.' });
+    }
+    try {
+      await purgerDonneesEchues();
+    } catch (error) {
+      console.error('[CONSERVATION] Purge des données échues impossible après le changement de durée :', error);
+    }
+    res.json({ conservationSansLienComptableAns: ans });
   });
 }

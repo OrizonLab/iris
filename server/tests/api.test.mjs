@@ -31882,9 +31882,14 @@ if (!TEST_DATABASE_URL) {
   // et le test échouerait sur « … acceptée ». La mise à niveau d'une base qui porte déjà des écritures est éprouvée par
   // journal-saisie-ajout-seul-migration.test.mjs. Aucune route de clé d'intégration n'écrit ce journal autrement que les
   // routes de session éprouvées ici (insertion seule, inchangée par le lot).
+  // Durées de conservation, lot B (cadrage v2, point 9) : le refus distingue la modification (UPDATE, et le changement
+  // d'identifiant d'un compte auteur, qui cascade en UPDATE) de la suppression, admise une fois la durée de conservation
+  // échue ; le vidage passe par refuser_vidage_journal_conserve(). Les écritures éprouvées ici, du jour, ne sont pas échues ;
+  // la suppression d'une écriture échue est éprouvée par conservation-journaux.test.mjs.
   describe('Journal des chantiers, interventions et contrats en ajout seul (#304) : modification, suppression et vidage refusés par la base, écritures des routes inchangées', () => {
-    const REFUS_AJOUT_SEUL = /Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se modifie ni ne se supprime\./;
-    const REFUS_VIDAGE = /Vidage de « JournalSaisieChantier » interdit \(TRUNCATE\) : ses lignes ne se suppriment pas\./;
+    const REFUS_MODIFICATION = /Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se modifie pas\./;
+    const REFUS_SUPPRESSION = /Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se supprime qu'une fois sa durée de conservation échue\./;
+    const REFUS_VIDAGE = /Vidage de « JournalSaisieChantier » interdit \(TRUNCATE\) : une entrée ne se supprime qu'une fois sa durée de conservation échue\./;
     const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
     let jeton = '';
     let auth = {};
@@ -31943,16 +31948,16 @@ if (!TEST_DATABASE_URL) {
           ['contenu, en SQL', (tx) => tx.$executeRaw`UPDATE "JournalSaisieChantier" SET "avant" = NULL, "apres" = '{}'::jsonb WHERE "id" = ${ecriture.id}`],
           ['cible, en SQL', (tx) => tx.$executeRaw`UPDATE "JournalSaisieChantier" SET "cibleId" = 'TEST-autre-cible' WHERE "id" = ${ecriture.id}`],
         ];
-        for (const [nom, operation] of tentatives) await assert.rejects(tentativeAnnulee(`${contexte}, ${nom}`, operation), REFUS_AJOUT_SEUL, `${contexte}, ${nom}`);
+        for (const [nom, operation] of tentatives) await assert.rejects(tentativeAnnulee(`${contexte}, ${nom}`, operation), REFUS_MODIFICATION, `${contexte}, ${nom}`);
         assert.deepEqual(await ligne(ecriture.id), avant, `${contexte} : écriture identique`);
       }
       // Toutes les écritures des trois parents à la fois : refusé aussi, aucune ne change.
       const toutes = await lignesDesParents();
-      await assert.rejects(tentativeAnnulee('modification de toutes les écritures', (tx) => tx.journalSaisieChantier.updateMany({ where: desParents(), data: { motif: 'TEST tout réécrit' } })), REFUS_AJOUT_SEUL);
+      await assert.rejects(tentativeAnnulee('modification de toutes les écritures', (tx) => tx.journalSaisieChantier.updateMany({ where: desParents(), data: { motif: 'TEST tout réécrit' } })), REFUS_MODIFICATION);
       assert.deepEqual(await lignesDesParents(), toutes);
     });
 
-    test('une écriture du journal ne se supprime pas : DELETE refusé par la base avec le message, par Prisma comme en SQL, une à une ou toutes ensemble ; aucune écriture ne manque', async () => {
+    test('une écriture du journal ne se supprime pas avant sa durée de conservation : DELETE refusé par la base avec le message, par Prisma comme en SQL, une à une ou toutes ensemble ; aucune écriture ne manque', async () => {
       const toutes = await lignesDesParents();
       assert.equal(toutes.length, ecritures.length);
       for (const ecriture of ecritures) {
@@ -31962,9 +31967,9 @@ if (!TEST_DATABASE_URL) {
           ['par Prisma (deleteMany de sa cible)', (tx) => tx.journalSaisieChantier.deleteMany({ where: { cible: ecriture.cible, cibleId: ecriture.cibleId } })],
           ['en SQL', (tx) => tx.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "id" = ${ecriture.id}`],
         ];
-        for (const [nom, operation] of tentatives) await assert.rejects(tentativeAnnulee(`${contexte}, suppression ${nom}`, operation), REFUS_AJOUT_SEUL, `${contexte}, suppression ${nom}`);
+        for (const [nom, operation] of tentatives) await assert.rejects(tentativeAnnulee(`${contexte}, suppression ${nom}`, operation), REFUS_SUPPRESSION, `${contexte}, suppression ${nom}`);
       }
-      await assert.rejects(tentativeAnnulee('suppression de toutes les écritures des trois parents', (tx) => tx.journalSaisieChantier.deleteMany({ where: desParents() })), REFUS_AJOUT_SEUL);
+      await assert.rejects(tentativeAnnulee('suppression de toutes les écritures des trois parents', (tx) => tx.journalSaisieChantier.deleteMany({ where: desParents() })), REFUS_SUPPRESSION);
       assert.deepEqual(await lignesDesParents(), toutes, 'aucune écriture ne manque ni ne change');
     });
 
@@ -31990,7 +31995,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal(suppression.status, 409, JSON.stringify(suppression.body));
         assert.match(suppression.body.error, /preuve de traçabilité/);
         await assert.rejects(tentativeAnnulee('suppression du compte auteur en base', (tx) => tx.user.delete({ where: { id: auteur.id } })), (erreur) => erreur.code === 'P2003', 'la clé auteurId retient le compte');
-        await assert.rejects(tentativeAnnulee('changement d’identifiant du compte auteur', (tx) => tx.$executeRaw`UPDATE "User" SET "id" = ${randomUUID()} WHERE "id" = ${auteur.id}`), REFUS_AJOUT_SEUL);
+        await assert.rejects(tentativeAnnulee('changement d’identifiant du compte auteur', (tx) => tx.$executeRaw`UPDATE "User" SET "id" = ${randomUUID()} WHERE "id" = ${auteur.id}`), REFUS_MODIFICATION);
         assert.deepEqual(await ligne(trace.id), avant, 'écriture identique');
         assert.ok(await prisma.user.findUnique({ where: { id: auteur.id } }), 'compte auteur conservé');
         await assert.rejects(tentativeAnnulee('changement d’identifiant d’un compte sans écriture', async (tx) => {
@@ -36634,7 +36639,9 @@ if (!TEST_DATABASE_URL) {
       for (const cle of ['SA', 'AD', 'DIR']) {
         const res = await request(app).get('/api/journal-administration').set(auth(cle));
         assert.equal(res.status, 200, `${cle} : ${JSON.stringify(res.body)}`);
-        assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationJours', 'conservationReferentielsAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation'], cle);
+        // Durées de conservation, lot B (cadrage v2, point 6) : la réponse rend aussi la durée des entrées sans lien comptable
+        // (valeur et réglage éprouvés par conservation-journaux.test.mjs).
+        assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationJours', 'conservationReferentielsAns', 'conservationSansLienComptableAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation'], cle);
         assert.deepEqual([res.body.conservationJours, res.body.conservationReferentielsAns, res.body.typesReferentielsFacturation], [conservation, 10, PROTEGES], cle);
         assert.deepEqual(res.body.typesReferentielsFacturation, [...constantes.TYPES_JOURNAL_REFERENTIELS_FACTURATION], `${cle} : copie de la constante du code`);
         assert.equal(res.body.conservationReferentielsAns, constantes.CONSERVATION_REFERENTIELS_ANS, cle);
