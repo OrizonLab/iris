@@ -60,7 +60,7 @@ export function texteReductionConservation(ans: number): string {
 }
 
 // Durée des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, réponse de Nelson du
-// 18-12-2026 « Oui, toutes les recommandations » : cinq ans à l'installation). Bornes du réglage : celles de l'API (1 à 5 ans, plafond de la réserve RB-955-1 de l'avis de l'expert-comptable sur #955 ;
+// 18-12-2026 « Oui, toutes les recommandations » : cinq ans à l'installation). Bornes du réglage : celles de l'API (1 à 5 ans, plafond retenu pour lever la réserve RB-955-1 de l'avis de l'expert-comptable sur #955 ;
 // choix par défaut, à confirmer). Libellé et aide : N11 du contrôle de cohérence du cadrage ; textes : choix par défaut, à
 // confirmer.
 export const CONSERVATION_SANS_LIEN_ANS_MIN = 1;

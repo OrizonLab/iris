@@ -430,7 +430,7 @@ model Parametres {
   // du 17-12-2026 « Oui, la date la plus tardive » ; LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la
   // loi n° 2026-534 du 25-06-2026).
   journalConservationJours Int    @default(90)
-  // Durée de conservation des entrées de journal sans lien comptable, en années entières (CHECK 1 à 5 en base, plafond de la réserve RB-955-1 de l'expert-comptable) :
+  // Durée de conservation des entrées de journal sans lien comptable, en années entières (CHECK 1 à 5 en base, plafond retenu pour lever la réserve RB-955-1 de l'expert-comptable) :
   // désactivations et réactivations d'une fiche client, passages de la génération des visites ; comptée depuis le 31-12
   // de l'année de l'entrée (lot B des durées de conservation, docs/CONSERVATION-DONNEES.md ; QN-C4 A, réponse de Nelson
   // du 18-12-2026 « Oui, toutes les recommandations » : cinq ans par défaut, valeur à faire valider par un juriste).
