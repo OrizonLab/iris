@@ -18,9 +18,12 @@
 //   défaut, à confirmer) ; point 9 (modification et vidage toujours refusés, suppression admise une fois la durée échue) ; version
 //   1, périmètre 1 (envois : dix ans pour une facture, un avoir, un devis ou un contrat de maintenance, jamais pour un compte rendu
 //   ou un rapport de chantier ; journaux des factures, du plan comptable et des règles comptables : dix ans ; colonne
-//   conservationSansLienComptableAns, 5 par défaut, CHECK de 1 à 10, bornes : choix par défaut, à confirmer), périmètre 3 (route du
-//   super administrateur, journalisée REGLAGES / CONSERVATION_JOURNAL / MODIFICATION, suivie d'une purge ; GET qui rend la valeur)
-//   et critères observables.
+//   conservationSansLienComptableAns, 5 par défaut, CHECK de 1 à 10, ramené à 5 par RB-955-1, plus bas ; bornes : choix par défaut,
+//   à confirmer), périmètre 3 (route du super administrateur, journalisée REGLAGES / CONSERVATION_JOURNAL / MODIFICATION, suivie
+//   d'une purge ; GET qui rend la valeur) et critères observables ;
+// - avis de l'expert-comptable du 18-12-2026 sur #955, réserve RB-955-1 (point 6 : « aucune source lue ne justifie plus de cinq ans
+//   pour ces entrées sans lien comptable ») : plafond du réglage ramené de 10 à 5 ans (CHECK de 1 à 5 en base, même contrôle à
+//   l'API ; commit 00387481, choix par défaut, à confirmer). 1 et 5 sont admis ; 0, 6 et 10 refusés.
 //
 // Messages : relus au caractère près dans la migration 20261218170000 et dans la route (le cadrage v2, point 9, en donne le sens :
 // « ne se modifie pas », « ne se supprime qu'… sa durée de conservation », « vidage interdit » ; son texte diffère du code livré,
@@ -41,7 +44,7 @@
 // s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import test, { before, describe } from 'node:test';
+import test, { before, describe, mock } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc } from './aides/facture-echeance.mjs';
 import { outilsFe2c } from './aides/en-tete-facture.mjs';
 
@@ -64,7 +67,7 @@ const MSG = {
   vidage: (table) => `Vidage de « ${table} » interdit (TRUNCATE) : une entrée ne se supprime qu'une fois sa durée de conservation échue.`,
   // Le journal des factures garde la fonction de vidage commune aux pièces (migration 20261018120000), dont le message reste exact.
   vidageFacture: 'Lignes, ventilation, écritures et journal des factures : vidage interdit (TRUNCATE).',
-  duree: 'La durée de conservation des entrées sans lien comptable est un nombre entier d’années, de 1 à 10.',
+  duree: 'La durée de conservation des entrées sans lien comptable est un nombre entier d’années, de 1 à 5.',
   enregistrement: 'Enregistrement de la durée de conservation impossible.',
   superAdmin: 'Accès réservé au super administrateur',
   // Garde du site d'un contrat de maintenance (lot V-2/R, site-renseigne-apres.test.mjs), inchangée par le lot.
@@ -281,17 +284,18 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Cadrage v1, périmètre 1 (colonne, CHECK, fonctions avec « maintenant » en dernier paramètre) ; cadrage v2 (noms des
     // déclencheurs inchangés : api.test.mjs les suspend par leur nom ; vidage du journal des factures par refuser_vidage_facture).
-    // Lectures écartées : une colonne nullable ou sans défaut ; une borne autre que 1 et 10 ; une fonction VOLATILE ou exécutée
+    // Plafond de 5 ans : réserve RB-955-1 de l'avis de l'expert-comptable sur #955. Lectures écartées : une colonne nullable ou sans
+    // défaut ; une borne autre que 1 et 5 (0 admis, ou le plafond resté à 10 : 6 et 10 admis) ; une fonction VOLATILE ou exécutée
     // avec les droits de son propriétaire ; un « maintenant » sans défaut (les déclencheurs l'appellent sans lui) ou ignoré au
     // profit de l'horloge de la session (les attendus à « maintenant » injecté ne prouveraient rien) ; un déclencheur renommé ou
     // désactivé.
-    test('migration : durée sans lien comptable NOT NULL, 5 par défaut, CHECK de 1 à 10 ; fonctions de classement STABLE, sans SECURITY DEFINER, « maintenant » par défaut à l’horloge de la base et seule horloge lue ; déclencheurs d’ajout seul et de vidage actifs, sous leurs noms', async () => {
+    test('migration : durée sans lien comptable NOT NULL, 5 par défaut, CHECK de 1 à 5 (6 et 10 refusés) ; fonctions de classement STABLE, sans SECURITY DEFINER, « maintenant » par défaut à l’horloge de la base et seule horloge lue ; déclencheurs d’ajout seul et de vidage actifs, sous leurs noms', async () => {
       const { rows: [migration] } = await b.sql.query('SELECT "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL AS ok FROM "_prisma_migrations" WHERE "migration_name" = $1', [MIGRATION]);
       assert.equal(migration?.ok, true, `migration ${MIGRATION} appliquée`);
       const { rows: [colonne] } = await b.sql.query(`SELECT data_type, is_nullable, column_default FROM information_schema.columns
         WHERE table_name = 'Parametres' AND column_name = 'conservationSansLienComptableAns'`);
       assert.deepEqual(colonne, { data_type: 'integer', is_nullable: 'NO', column_default: '5' });
-      for (const [valeur, refusee] of [[0, true], [11, true], [-1, true], [1, false], [10, false]]) {
+      for (const [valeur, refusee] of [[0, true], [6, true], [10, true], [11, true], [-1, true], [1, false], [5, false]]) {
         const erreur = await b.essaiSql([['UPDATE "Parametres" SET "conservationSansLienComptableAns" = $1 WHERE "id" = \'singleton\'', [valeur]]]);
         assert.deepEqual(erreur && [erreur.code, erreur.constraint], refusee ? ['23514', 'Parametres_conservationSansLienComptableAns_check'] : null, `valeur ${valeur}`);
       }
@@ -332,10 +336,11 @@ if (!process.env.TEST_DATABASE_URL) {
       ]);
     });
 
-    // Cadrage v2, point 6 (purge chaque jour) et version 1, périmètre 2 (minuteur `unref`, qui ne retient pas le processus).
-    // Lectures écartées : un minuteur qui retiendrait le processus (un arrêt propre attendrait 24 h) ; un autre intervalle.
-    test('purge quotidienne : bornes du réglage de 1 à 10 ans, minuteur de 24 h qui ne retient pas le processus', () => {
-      assert.deepEqual([conservation.CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN, conservation.CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX, conservation.INTERVALLE_PURGE_CONSERVATION_MS], [1, 10, 86_400_000]);
+    // Cadrage v2, point 6 (purge chaque jour) et version 1, périmètre 2 (minuteur `unref`, qui ne retient pas le processus) ; plafond
+    // du réglage : réserve RB-955-1. Lectures écartées : un minuteur qui retiendrait le processus (un arrêt propre attendrait 24 h) ;
+    // un autre intervalle ; le plafond de 10 ans d'avant la réserve.
+    test('purge quotidienne : bornes du réglage de 1 à 5 ans, minuteur de 24 h qui ne retient pas le processus', () => {
+      assert.deepEqual([conservation.CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN, conservation.CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX, conservation.INTERVALLE_PURGE_CONSERVATION_MS], [1, 5, 86_400_000]);
       const minuteur = conservation.demarrerPurgeConservation();
       try {
         assert.equal(minuteur.hasRef(), false, 'minuteur unref');
@@ -407,11 +412,12 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // QN-C4 A (cinq ans depuis le 31-12 de l'année de l'entrée) et cadrage v1, périmètre 1 (fuseau de la société, faux si invalide,
     // cinq ans sans ligne de paramètres). Jour civil du 31-12-2020, durée réglée à 3 : échue le 01-01-2024 ; à 1 an, une entrée du
-    // 29-02-2024 l'est le 01-01-2026 ; à 10 ans, celle du 15-06-2020 le 01-01-2031. Lectures écartées : durée comptée depuis le jour
+    // 29-02-2024 l'est le 01-01-2026 ; à 5 ans, le plafond du réglage (réserve RB-955-1 de l'avis de l'expert-comptable sur #955),
+    // celle du 15-06-2020 le 01-01-2026 (veille : le 31-12-2025 à 23 h 59). Lectures écartées : durée comptée depuis le jour
     // lui-même (vraie le 31-12-2025 pour le 29-02-2024) ; borne au 31-12 inclus (vraie le 31-12-2023 à 23 h 59) ; durée par défaut
     // autre que cinq ans ; fuseau de Paris écrit en dur (le 01-01-2024 à 05 h 00 UTC est encore le 31-12-2023 à Tahiti) ; fuseau
     // vide lu en UTC ; fuseau invalide qui lèverait une erreur ou supprimerait ; durée lue ailleurs que dans le paramètre.
-    test('durée sans lien comptable : comptée depuis le 31-12 de l’année du jour, à la durée réglée (1, 3, 10 ans), cinq ans sans ligne de paramètres, au fuseau de la société (Tahiti, vide lu à Paris), jamais sous un fuseau invalide', async () => {
+    test('durée sans lien comptable : comptée depuis le 31-12 de l’année du jour, à la durée réglée (1, 3 et 5 ans, bornes comprises), cinq ans sans ligne de paramètres, au fuseau de la société (Tahiti, vide lu à Paris), jamais sous un fuseau invalide', async () => {
       const jourCas = (ans) => ({
         3: [
           ['31-12-2020, veille', Q.jour, ['2020-12-31', '2023-12-31 23:59:59 Europe/Paris'], false],
@@ -426,13 +432,14 @@ if (!process.env.TEST_DATABASE_URL) {
           ['29-02-2024, 31-12-2025', Q.jour, ['2024-02-29', '2025-12-31 23:59:59 Europe/Paris'], false],
           ['29-02-2024, 01-01-2026', Q.jour, ['2024-02-29', '2026-01-01 00:00:00 Europe/Paris'], true],
         ],
-        10: [
-          ['15-06-2020, veille', Q.jour, ['2020-06-15', '2030-12-31 23:59:59 Europe/Paris'], false],
-          ['15-06-2020, lendemain', Q.jour, ['2020-06-15', '2031-01-01 00:00:00 Europe/Paris'], true],
+        5: [
+          ['15-06-2020, veille', Q.jour, ['2020-06-15', '2025-12-31 23:59:59 Europe/Paris'], false],
+          ['15-06-2020, lendemain', Q.jour, ['2020-06-15', '2026-01-01 00:00:00 Europe/Paris'], true],
+          ['entrée 15-06-2020 10 h 00 UTC, lendemain', Q.sansLien, ['2020-06-15 10:00:00', '2026-01-01 00:00:00 Europe/Paris'], true],
         ],
       })[ans];
       try {
-        for (const ans of [3, 1, 10]) {
+        for (const ans of [3, 1, 5]) {
           await reglerSansLienSql(ans);
           for (const fuseau of FUSEAUX_SESSION) {
             await avecConnexion(async (cx) => {
@@ -740,16 +747,18 @@ if (!process.env.TEST_DATABASE_URL) {
     const entreesDuReglage = async () => (await b.sql.query(`SELECT "id", "domaine", "type", "action", "avant", "apres", "auteurId", "auteurNom"
       FROM "JournalAdministration" WHERE "type" = 'CONSERVATION_JOURNAL' AND "apres" ? 'conservationSansLienComptableAns' ORDER BY "createdAt", "id"`)).rows;
 
-    // Cadrage v1, périmètre 3, et v2, point 8 : super administrateur, entier de 1 à 10, journalisé (REGLAGES / CONSERVATION_JOURNAL
+    // Cadrage v1, périmètre 3, et v2, point 8 : super administrateur, entier de 1 à 10 au cadrage, ramené de 1 à 5 par la réserve
+    // RB-955-1 de l'avis de l'expert-comptable sur #955 (choix par défaut, à confirmer), journalisé (REGLAGES / CONSERVATION_JOURNAL
     // / MODIFICATION, avant et après), GET qui rend la valeur (lue aussi par l'administrateur). Valeurs envoyées en nombre ou en
-    // chaîne de chiffres (formulaire de l'écran). Lectures écartées : une valeur non enregistrée ou non rendue ; une entrée sans
-    // avant ou sans auteur ; une entrée écrite quand la valeur ne change pas.
-    test('le super administrateur règle la durée sans lien comptable (1 à 10, nombre ou chaîne de chiffres) : réponse, valeur en base, entrée REGLAGES / CONSERVATION_JOURNAL / MODIFICATION avec avant et après ; aucune entrée si la valeur ne change pas ; la lecture du journal rend la valeur, à l’administrateur aussi', async () => {
+    // chaîne de chiffres (formulaire de l'écran), les deux bornes comprises (1 en nombre, 5 en chaîne). Lectures écartées : une
+    // valeur non enregistrée ou non rendue ; une borne exclue (1 ou 5 refusés) ; une entrée sans avant ou sans auteur ; une entrée
+    // écrite quand la valeur ne change pas.
+    test('le super administrateur règle la durée sans lien comptable (1 à 5, bornes comprises, nombre ou chaîne de chiffres) : réponse, valeur en base, entrée REGLAGES / CONSERVATION_JOURNAL / MODIFICATION avec avant et après ; aucune entrée si la valeur ne change pas ; la lecture du journal rend la valeur, à l’administrateur aussi', async () => {
       assert.equal(await valeurEnBase(), 5);
       assert.equal((await b.ok(b.appeler('get', '/journal-administration'))).conservationSansLienComptableAns, 5, 'lecture : cinq ans à l’installation');
       try {
         let precedent = 5;
-        for (const [envoye, attendu] of [[3, 3], ['7', 7], [1, 1], [10, 10], ['4', 4]]) {
+        for (const [envoye, attendu] of [[3, 3], ['2', 2], [1, 1], ['5', 5], ['4', 4]]) {
           const avant = await entreesDuReglage();
           const res = await regler({ ans: envoye });
           assert.deepEqual([res.status, res.body], [200, { conservationSansLienComptableAns: attendu }], `${JSON.stringify(envoye)} : ${JSON.stringify(res.body)}`);
@@ -778,14 +787,17 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
-    // Cadrage v1, périmètre 3 (« entier de 1 à 10, sinon 400 ») et critère observable (« refuse 0, 11, 2,5 et un texte »). Chaque
-    // refus au message exact, sans aucune écriture (empreinte de toute la base). Lectures écartées : un arrondi de 2,5 ; une
-    // lecture de « 5 ans » par parseInt ; une chaîne vide lue comme 0 puis refusée sur un autre message ; true lu comme 1 ; une
-    // notation exponentielle ou un tableau acceptés ; une valeur absente qui garderait la valeur actuelle avec 200.
-    test('valeurs refusées (0, 11, -1, 2,5, « 2,5 », « 5 ans », « 1e1 », vide, nul, booléen, tableau, objet, absente) : 400 au message exact, sans écriture', async () => {
+    // Cadrage v1, périmètre 3 (« entier de 1 à 10, sinon 400 ») et critère observable (« refuse 0, 11, 2,5 et un texte ») ; plafond
+    // ramené à 5 ans par la réserve RB-955-1 de l'avis de l'expert-comptable sur #955 (message « … de 1 à 5. »). Chaque refus au
+    // message exact, sans aucune écriture (empreinte de toute la base). Lectures écartées : le plafond resté à 10 (6 et 10 admis,
+    // en nombre ou en chaîne) ; un message qui annoncerait encore « de 1 à 10 » ; un arrondi de 2,5 ; une lecture de « 5 ans » par
+    // parseInt ; une chaîne vide lue comme 0 puis refusée sur un autre message ; true lu comme 1 ; une notation exponentielle
+    // (« 3e0 », 3 pour Number) ou un tableau acceptés ; une valeur absente qui garderait la valeur actuelle avec 200.
+    test('valeurs refusées (0, 6, 10, 11, -1, 2,5, « 6 », « 10 », « 2,5 », « 5 ans », « 3e0 », vide, nul, booléen, tableau, objet, absente) : 400 au message exact « de 1 à 5 », sans écriture', async () => {
       for (const [quoi, corps] of [
-        ['0', { ans: 0 }], ['11', { ans: 11 }], ['-1', { ans: -1 }], ['« -1 »', { ans: '-1' }], ['2.5', { ans: 2.5 }], ['« 2,5 »', { ans: '2,5' }],
-        ['« 2.5 »', { ans: '2.5' }], ['« 5 ans »', { ans: '5 ans' }], ['« 1e1 »', { ans: '1e1' }], ['« 11 »', { ans: '11' }], ['« 0 »', { ans: '0' }],
+        ['0', { ans: 0 }], ['6', { ans: 6 }], ['10', { ans: 10 }], ['11', { ans: 11 }], ['-1', { ans: -1 }], ['« -1 »', { ans: '-1' }], ['2.5', { ans: 2.5 }],
+        ['« 2,5 »', { ans: '2,5' }], ['« 2.5 »', { ans: '2.5' }], ['« 5 ans »', { ans: '5 ans' }], ['« 3e0 »', { ans: '3e0' }], ['« 6 »', { ans: '6' }],
+        ['« 10 »', { ans: '10' }], ['« 11 »', { ans: '11' }], ['« 0 »', { ans: '0' }],
         ['chaîne vide', { ans: '' }], ['espaces', { ans: '  ' }], ['nul', { ans: null }], ['vrai', { ans: true }], ['faux', { ans: false }],
         ['tableau', { ans: [5] }], ['objet', { ans: { ans: 5 } }], ['absente', {}], ['autre clé', { jours: 5 }],
       ]) {
@@ -882,6 +894,57 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual([apres.at(-1).avant, apres.at(-1).apres], [{ conservationSansLienComptableAns: 5 }, { conservationSansLienComptableAns: 2 }]);
       } finally {
         await b.ok(regler({ ans: 5 }));
+      }
+    });
+
+    // Audit des droits de #955, T1 : la purge de chaque jour est le mécanisme principal du lot (cadrage v1, périmètre 2 ; v2, point 6).
+    // Le minuteur est éprouvé ici en tirant son intervalle (setInterval simulé) : rien n'est purgé avant l'échéance du minuteur, les
+    // entrées échues le sont à son tir, les autres restent. Lecture écartée : un minuteur armé (unref, 24 h) dont le tir ne purge rien
+    // (mutant M26 de l'audit). Patch de l'audit repris ; l'attente après le tir porte sur les deux tables.
+    test('le minuteur de la purge quotidienne purge à son tir, et pas avant : désactivation de plus de cinq ans et passage échu supprimés, heure de quatre ans gardée', async () => {
+      assert.equal(await valeurEnBase(), 5, 'témoin : cinq ans réglés');
+      const echues = await inserer('JournalSaisieChantier', [saisie('CLIENT', 'DESACTIVATION', `${Y - 6}-06-15 10:00:00`)]);
+      const passagesEchus = await inserer('ExecutionGenerationVisites', [passage(`${Y - 6}-06-15`)]);
+      const gardees = await inserer('JournalSaisieChantier', [saisie('HEURE', 'CREATION', `${Y - 4}-06-15 10:00:00`)]);
+      mock.timers.enable({ apis: ['setInterval'] });
+      let minuteur;
+      try {
+        minuteur = conservation.demarrerPurgeConservation();
+        mock.timers.tick(conservation.INTERVALLE_PURGE_CONSERVATION_MS - 1);
+        await new Promise((fin) => setTimeout(fin, 300));
+        await verifierPresence('JournalSaisieChantier', [...echues, ...gardees], [], 'avant le tir du minuteur');
+        await verifierPresence('ExecutionGenerationVisites', passagesEchus, [], 'avant le tir du minuteur');
+        mock.timers.tick(1);
+        const limite = Date.now() + 10_000;
+        while (((await presentes('JournalSaisieChantier', echues)).size || (await presentes('ExecutionGenerationVisites', passagesEchus)).size) && Date.now() < limite) {
+          await new Promise((fin) => setTimeout(fin, 50));
+        }
+        await new Promise((fin) => setTimeout(fin, 300));
+        await verifierPresence('JournalSaisieChantier', gardees, echues, 'après le tir du minuteur');
+        await verifierPresence('ExecutionGenerationVisites', [], passagesEchus, 'après le tir du minuteur');
+      } finally {
+        if (minuteur) clearInterval(minuteur);
+        mock.timers.reset();
+      }
+    });
+
+    // Audit des droits de #955, T2 : choix par défaut C5 (« vaut aussi pour la durée en jours, qui répondait 500 ») : la durée du
+    // journal des paramètres reste enregistrée et la réponse 200 quand la purge qui suit échoue. Lecture écartée : la purge remise
+    // dans le bloc de l'enregistrement (500, alors que la durée est enregistrée ; mutant M27 de l'audit). Patch de l'audit repris.
+    test('durée du journal des paramètres (jours) : une purge en échec après l’enregistrement n’empêche pas la réponse 200, valeur enregistrée', async () => {
+      const { journalConservationJours: jours } = (await b.sql.query(`SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'`)).rows[0];
+      const autre = jours === 90 ? 89 : jours + 1;
+      await poserPanne(['JournalSaisieChantier']);
+      try {
+        const res = await b.appeler('put', '/journal-administration/conservation', { jours: autre }, b.par('SA'));
+        assert.deepEqual([res.status, res.body], [200, { conservationJours: autre }], JSON.stringify(res.body));
+      } finally {
+        await retirerPanne(['JournalSaisieChantier']);
+      }
+      try {
+        assert.equal((await b.sql.query(`SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'`)).rows[0].journalConservationJours, autre);
+      } finally {
+        await b.ok(b.appeler('put', '/journal-administration/conservation', { jours }, b.par('SA')));
       }
     });
 
