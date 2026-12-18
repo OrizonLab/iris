@@ -142,7 +142,11 @@ Pourquoi : dans une base déjà migrée, les déclencheurs existent avant les do
 
 Dans une base vide, les déclencheurs, les clés étrangères et les contraintes différées sont créés après les données : ils ne rejouent rien. Les contraintes de vérification, créées avec les tables, jouent au chargement, sans effet sur des données déjà valides. `--single-transaction` évite qu'une erreur en cours de route laisse une base chargée sans ses déclencheurs, que le backend démarrerait ensuite sans rien migrer.
 
-**Factures et avoirs émis après la sauvegarde.** Une sauvegarde antérieure à des factures ou à des avoirs émis ramènerait en arrière leur numérotation (`SequenceFacture`, `SequenceAvoir`), alors que la numérotation des factures, comme celle des avoirs, doit rester continue et chronologique. La conduite à tenir dans ce cas est une question ouverte pour Nelson : ne pas restaurer une telle sauvegarde sans sa décision (question consignée dans la [passation](docs/ROADMAP-PASSATION.md), section 3).
+**Factures et avoirs émis après la sauvegarde.** Une sauvegarde antérieure à des factures ou à des avoirs émis ramènerait en arrière leur numérotation (`SequenceFacture`, `SequenceAvoir`), alors que la numérotation des factures, comme celle des avoirs, doit rester continue et chronologique. Règle (réponse de Nelson du 13-12-2026, « Numerotation apres restauration : ok pour toutes tes recommandations » ; lecture retenue, à corriger par Nelson si besoin : [historique](docs/HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-13-12-2026-questions-groupées)) :
+
+- restaurer, **à la place de la base en service**, une sauvegarde antérieure à une facture ou à un avoir émis exige la décision de Nelson ;
+- un essai de restauration sur une base isolée, qui ne remplace pas la base en service, n'en exige pas ;
+- la règle ne couvre pas la numérotation des interventions et des affaires (`SequenceIntervention`, `SequenceAffaire`).
 
 Étapes (commandes pour l'utilisateur et la base `iris` de la sous-section précédente) :
 
