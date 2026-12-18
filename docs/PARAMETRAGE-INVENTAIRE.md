@@ -475,7 +475,7 @@ Elles ne tranchent rien. Chaque réponse réglerait les paramètres (A) ou les r
 | Q21 | Qui suit la rentabilité des chantiers ? La marge est-elle affichée ? Quels seuils d'alerte ? | `margeCommercialeActive`, `rentabilite*`, `seuilMargeFaible`, `joursSansSaisie` | B-36, B-37, B-39 | Montants : validation de Nelson |
 | Q22 | Quand l'exercice comptable se clôt-il ? | Table `ExerciceComptable` (1.12) | B-63 ; C-01 (année de numérotation) | À confirmer par le cabinet. La date fournie par le cabinet se saisit dans le bloc « Exercice comptable » de l'écran Société (`/societe`) ; vide à l'installation, Iris ne suppose aucune date |
 | Q23 | Les techniciens sans compte consultent-ils un planning public ? | `PlanningPublicShare` | B-65 | |
-| Q24 | Combien de temps conserver le journal des paramètres et des droits ? | `journalConservationJours` | — | À faire trancher par le cabinet (passation §5) |
+| Q24 | Combien de temps conserver le journal des paramètres et des droits ? | `journalConservationJours` | — | À faire trancher par le cabinet (passation §5) ; note du 18-12-2026 : durées de tous les journaux écrites dans [`CONSERVATION-DONNEES.md`](CONSERVATION-DONNEES.md), suppressions des journaux implémentées par #955 |
 | Q25 | Peut-on saisir sur un chantier clos ? Qui archive une écriture ? | — | B-18 (→ droits : `chantiers:archive`) | |
 | Q26 | Une intervention peut-elle être terminée sans compte rendu signé ? | — | B-55 | À revoir au lot 3b |
 | Q27 | Comment envoyer les documents : Microsoft 365 ou téléchargement puis envoi manuel ? | — | — | A10 (lot 6) |
