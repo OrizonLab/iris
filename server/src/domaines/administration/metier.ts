@@ -3,6 +3,7 @@ import { fuseauHoraireEntrepriseValide } from '../../commun/dates';
 import { upsertSingleton } from '../parametres/metier';
 import { REFUS_PAYS_SOCIETE, SaisieSocieteInvalide, identiteFiscalePayload, normaliserSiretSociete, normaliserTvaIntraSociete } from './identiteFiscale';
 import { prefixesPayload } from './prefixesNumerotation';
+import { couleursInterfacePayload } from './couleursInterface';
 
 const COMPANY_TEXT_FIELDS = [
   'raisonSociale', 'nomCommercial', 'siret', 'tvaIntra', 'adresse', 'codePostal',
@@ -18,6 +19,9 @@ const COULEUR_HEX = /^#[0-9a-fA-F]{6}$/;
 // (prefixesNumerotation.ts) : majuscules, A-Z 0-9 - et 20 caractères au plus ; null ou vide vaut « non renseigné » (F ou A) ;
 // leur différence et le garde-fou de l'année se contrôlent sous le verrou de la route. Depuis FE-2a-1, le pays se choisit par
 // son code (`codePays`, identiteFiscale.ts) : la clé `pays`, retirée, est refusée avant tout autre contrôle.
+// Les trois couleurs de l'interface (lot « couleurs paramétrables », 18-12-2026) ont leur propre lecture (couleursInterface.ts) :
+// null ou vide remet la couleur d'Iris ; sinon #rrggbb au contraste suffisant. `couleurPrimaire` (documents PDF) et
+// `couleurSecondaire` (lue par aucun traitement) gardent leur contrôle de forme seul.
 export function companySettingsPayload(body: Record<string, unknown>): Record<string, string | boolean | null> {
   if (Object.prototype.hasOwnProperty.call(body, 'pays')) throw new SaisieSocieteInvalide(REFUS_PAYS_SOCIETE);
   const data: Record<string, string | boolean | null> = {};
@@ -41,7 +45,7 @@ export function companySettingsPayload(body: Record<string, unknown>): Record<st
     if (!fuseauHoraireEntrepriseValide(body.fuseauHoraire)) throw new SaisieSocieteInvalide('Fuseau horaire invalide.');
     data.fuseauHoraire = body.fuseauHoraire;
   }
-  return { ...data, ...prefixesPayload(body), ...identiteFiscalePayload(body) };
+  return { ...data, ...prefixesPayload(body), ...identiteFiscalePayload(body), ...couleursInterfacePayload(body) };
 }
 
 export async function getCompanySettings() {

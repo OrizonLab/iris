@@ -96,8 +96,9 @@ Constats principaux :
 | `siret`, `tvaIntra`, `adresse`, `codePostal`, `ville`, `telephone`, `email`, `siteWeb` | `null` | Stockés et exposés par l'API ; **aucun usage côté serveur** (recherche sans résultat dans `idx`) |
 | `pays` | `'France'` (`schema:415`) | idem |
 | `logoUrl` | `null` | **aucun usage** |
-| `couleurPrimaire` | `'#1e3a8a'` (`schema:420`) | Couleur du titre du PDF de facture (`idx:1153-1159`, même repli) |
-| `couleurSecondaire` | `'#f59e0b'` (`schema:421`) | **aucun usage** |
+| `couleurPrimaire` | `'#1e3a8a'` (`schema:420`) | Couleur du titre du PDF de facture (`idx:1153-1159`, même repli). *[18-12-2026 : couleur de l'en-tête de tous les documents PDF (`server/src/domaines/documents/gabarit.ts`), copiée dans les identités figées ; libellée « Couleur des documents PDF » à l'écran et au journal.]* |
+| `couleurSecondaire` | `'#f59e0b'` (`schema:421`) | **aucun usage** *[18-12-2026 : plus affichée ni envoyée par l'écran Société ; « Couleur secondaire (inutilisée) » au journal.]* |
+| `couleurInterfaceFoncee`, `couleurInterfacePrincipale`, `couleurInterfaceAccent` | `null` (lot « couleurs paramétrables », 18-12-2026) | Couleurs de l'interface (`--color-primary-dark`, `--color-primary`, `--color-accent` de `client/src/index.css`), posées sur `<html>` par `client/src/lib/couleursInterface.ts` ; vides : couleurs d'Iris. `#rrggbb` en minuscules (contraintes de la migration `20261218090000_couleurs_interface`), contraste d'au moins 4,5:1 avec le blanc (avec `#dde1e4` pour la foncée), contrôlé par `PUT /api/company` (`server/src/domaines/administration/couleursInterface.ts`) ; seuil gardé dans le code (norme d'accessibilité WCAG 2.x, critère 1.4.3 ; application : choix par défaut, à confirmer). Survol du bouton principal : `--color-accent-survol` (#1d4ed8, #299) |
 | `prefixeFacture` | `null` | Numéro de facture (`idx:2067-2069`) : repli `'F'`, mis en majuscules, caractères hors `[A-Z0-9-]` retirés. Contrôle non bloquant du « Prêt à facturer » (`idx:1502`, `idx:1508`) |
 | `prefixeAvoir` | `null` | Numéro d'avoir (`idx:2121`, `idx:2199`), repli `'A'` |
 | `piedFacture` | `null` | **aucun usage** : le PDF imprime les CGV, pénalités et escompte de la version légale (`idx:1192-1195`) |

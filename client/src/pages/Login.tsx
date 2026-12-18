@@ -1,12 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api';
 import { chargerMicrosoft365, connexionMicrosoft365 } from '../lib/microsoft365';
 import { applyTheme } from '../theme';
 import { refreshModules } from '../modules';
 import { NOM_APPLICATION } from '../lib/marque';
+import { retablirCouleursIris } from '../lib/couleursInterface';
 
 const Login = () => {
+  // Page sans session : elle garde les couleurs d'Iris, même si une session est ouverte dans le navigateur (lot « couleurs
+  // paramétrables », choix par défaut, à confirmer). Avant le premier affichage, pour qu'il ne paraisse pas aux couleurs réglées.
+  useLayoutEffect(() => { retablirCouleursIris(); }, []);
 
   const [error, setError] = useState('');
   const [ssoInfo, setSsoInfo] = useState('');

@@ -5,6 +5,8 @@ import { useSociete } from '../companyTimezoneContext';
 import LogoDocuments from '../components/LogoDocuments';
 import IdentiteFiscaleSociete from '../components/IdentiteFiscaleSociete';
 import ExerciceComptable from '../components/ExerciceComptable';
+import CouleursInterfaceSociete from '../components/CouleursInterfaceSociete';
+import { CHAMPS_COULEURS_INTERFACE, refusCouleursInterface, type CouleursInterface } from '../lib/couleursInterface';
 import {
   avecCoordonneesBancaires, corpsIdentiteFiscale, saisieIdentiteFiscale, type IdentiteFiscaleLue, type SaisieIdentiteFiscale,
 } from '../lib/identiteFiscale';
@@ -21,13 +23,16 @@ import { CODE_PAYS_PAR_DEFAUT, PAYS_PAR_LIBELLE, libellePays } from '../lib/pays
  * (lot FE-1b) sont bornés à 20 caractères ; le serveur contrôle le reste et l'écran affiche son refus.
  * Le pays (lot FE-2a-1) se choisit dans la liste des pays, la France présélectionnée ; l'écran envoie
  * son code seul (codePays) et n'affiche jamais le code, même en lecture seule. L'exercice comptable (lot « Date de clôture
- * de l'exercice ») a son bloc, ExerciceComptable, enregistré à part du reste de la fiche.
+ * de l'exercice ») a son bloc, ExerciceComptable, enregistré à part du reste de la fiche. Les couleurs (lot « couleurs
+ * paramétrables », 18-12-2026) : celle des documents PDF (`couleurPrimaire`) et les trois de l'interface
+ * (CouleursInterfaceSociete) ; la couleur secondaire, lue par aucun traitement, n'est plus affichée ni envoyée.
  */
 type SocieteBase = {
   raisonSociale: string | null; nomCommercial: string | null; siret: string | null; tvaIntra: string | null;
   adresse: string | null; codePostal: string | null; ville: string | null; codePays: string;
   telephone: string | null; email: string | null; siteWeb: string | null; logoUrl: string | null; logoDocumentId: string | null;
   couleurPrimaire: string | null; couleurSecondaire: string | null;
+  couleurInterfaceFoncee: string | null; couleurInterfacePrincipale: string | null; couleurInterfaceAccent: string | null;
   prefixeFacture: string | null; prefixeAvoir: string | null; piedFacture: string | null;
 };
 type Societe = SocieteBase & IdentiteFiscaleLue;
@@ -138,7 +143,11 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!societe || !fiscal) return;
-    setErreur(''); setMessage(''); setEnCours(true);
+    setErreur(''); setMessage('');
+    // Couleur de l'interface trop claire : le message est déjà sous son sélecteur ; rien n'est envoyé.
+    const refusCouleur = refusCouleursInterface(societe);
+    if (refusCouleur) { setErreur(refusCouleur); return; }
+    setEnCours(true);
     try {
       // Le serveur refuse `null` sur ses champs texte d'avant FE-1a : on envoie des chaînes, qu'il
       // reconvertit en null quand elles sont vides. L'identité fiscale a son propre corps. Le pays part
@@ -148,7 +157,7 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
       corps.codePays = codePays;
       corps.piedFacture = societe.piedFacture ?? '';
       corps.couleurPrimaire = societe.couleurPrimaire || '#1e3a8a';
-      corps.couleurSecondaire = societe.couleurSecondaire || '#f59e0b';
+      for (const champ of CHAMPS_COULEURS_INTERFACE) corps[champ] = societe[champ] ?? null;
       const res = await apiFetch('/company', { method: 'PUT', body: JSON.stringify(corps) });
       const data = await res.json();
       if (!res.ok) { setErreur(data.error || 'Enregistrement impossible.'); return; }
@@ -283,22 +292,26 @@ const Societe = ({ modifiable }: { modifiable: boolean }) => {
         </div>
 
         <div>
-          <h2 className="font-semibold flex items-center gap-2 text-gray-800 mb-3"><Palette size={18} /> Couleurs de marque</h2>
-          <div className="flex flex-wrap gap-6">
-            {(['couleurPrimaire', 'couleurSecondaire'] as const).map((cle) => (
-              <label key={cle} className="flex items-center gap-3 text-sm">
-                <input
-                  type="color"
-                  value={societe[cle] || (cle === 'couleurPrimaire' ? '#1e3a8a' : '#f59e0b')}
-                  disabled={!modifiable}
-                  onChange={(e) => majChamp(cle, e.target.value)}
-                  style={{ width: 44, height: 32, padding: 0, border: 'none', background: 'none' }}
-                />
-                {cle === 'couleurPrimaire' ? 'Couleur principale' : 'Couleur secondaire'}
-              </label>
-            ))}
-          </div>
+          <h2 className="font-semibold flex items-center gap-2 text-gray-800 mb-1"><Palette size={18} /> Couleurs des documents</h2>
+          <p className="text-sm text-gray-500 mb-3">En-tête des devis, factures, avoirs, comptes rendus, contrats et rapports de chantier.</p>
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="color"
+              aria-label="Couleur des documents PDF"
+              value={societe.couleurPrimaire || '#1e3a8a'}
+              disabled={!modifiable}
+              onChange={(e) => majChamp('couleurPrimaire', e.target.value)}
+              style={{ width: 44, height: 32, padding: 0, border: 'none', background: 'none' }}
+            />
+            Couleur des documents PDF
+          </label>
         </div>
+
+        <CouleursInterfaceSociete
+          couleurs={societe}
+          modifiable={modifiable}
+          onChange={(champ: keyof CouleursInterface, valeur) => setSociete((s) => (s ? { ...s, [champ]: valeur } : s))}
+        />
 
         {modifiable ? (
           <button type="submit" disabled={enCours} className="btn btn-primary flex items-center gap-2">

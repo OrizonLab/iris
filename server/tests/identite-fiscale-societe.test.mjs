@@ -68,7 +68,10 @@ const COLONNES_AVANT_FE2A1 = [...COLONNES_AVANT.filter((colonne) => colonne !== 
 // éprouve le type, la valeur par défaut, les droits et le journal.
 // Lot « Régime de TVA de la société » (migration 20261216030000_regime_tva_societe ; réponse de Nelson du 13-12-2026 à FE-1 Q2,
 // « A ») : la société reçoit `regimeTva`, texte facultatif sans valeur par défaut, postérieur à FE-1a ; éprouvé plus bas.
-const COLONNES_APRES_FE1A = ['controleFactureElectronique', 'regimeTva'];
+// Lot « Couleurs paramétrables de l'interface » (migration 20261218090000_couleurs_interface ; réponse de Nelson du 13-12-2026,
+// « Charte graphique : possibilité de parametrer les couleurs de maniere basique. ») : la société reçoit trois réglages, textes
+// facultatifs sans valeur par défaut, postérieurs à FE-1a ; couleurs-interface.test.mjs les éprouve.
+const COLONNES_APRES_FE1A = ['controleFactureElectronique', 'regimeTva', 'couleurInterfaceFoncee', 'couleurInterfacePrincipale', 'couleurInterfaceAccent'];
 const MIGRATION_REGIME = '20261216030000_regime_tva_societe';
 // Cadrage du lot, « Migration » : « contrainte CompanySettings_regimeTva_check : NULL ou l'un des codes REEL_NORMAL_MENSUEL,
 // REEL_NORMAL_TRIMESTRIEL, SIMPLIFIE, FRANCHISE_EN_BASE » ; « Serveur » : refus REFUS_REGIME_TVA, au texte cité par le cadrage.
@@ -419,7 +422,7 @@ if (!TEST_DATABASE_URL) {
       assert.ok(migration.finished_at && !migration.rolled_back_at, `migration ${MIGRATION} terminée`);
       const colonnes = await prisma.$queryRaw`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'CompanySettings' ORDER BY column_name`;
       const parNom = Object.fromEntries(colonnes.map((c) => [c.column_name, c]));
-      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT_FE2A1, ...Object.keys(COLONNES_NOUVELLES), ...COLONNES_APRES_FE1A].sort(), 'colonnes de CompanySettings : celles d’avant (pays remplacé par codePays au lot FE-2a-1), les neuf du lot, le réglage de FE-2d-3b et le régime de TVA (FE-1 Q2 A), rien d’autre');
+      assert.deepEqual(Object.keys(parNom).sort(), [...COLONNES_AVANT_FE2A1, ...Object.keys(COLONNES_NOUVELLES), ...COLONNES_APRES_FE1A].sort(), 'colonnes de CompanySettings : celles d’avant (pays remplacé par codePays au lot FE-2a-1), les neuf du lot, le réglage de FE-2d-3b, le régime de TVA (FE-1 Q2 A) et les trois couleurs de l’interface, rien d’autre');
       assert.ok(!Object.hasOwn(COLONNES_NOUVELLES, 'regimeTva'), 'le régime de TVA n’est pas une colonne de la migration de FE-1a');
       for (const [nom, type] of Object.entries(COLONNES_NOUVELLES)) {
         assert.deepEqual([parNom[nom].data_type, parNom[nom].is_nullable, parNom[nom].column_default], [type, 'YES', null], `colonne ${nom}`);
@@ -438,10 +441,13 @@ if (!TEST_DATABASE_URL) {
       // ni le moyen de paiement, ni les adresses de réception n'en ont. Le lot FE-1b (migration 20261205210000_prefixes_numerotation)
       // en ajoute trois sur les préfixes de facture et d'avoir, éprouvées par prefixes-numerotation.test.mjs ; le lot FE-2a-1
       // (migration 20261206090000_pays_codes) une sur le code pays, éprouvée par pays-codes.test.mjs ; le lot du régime de TVA
-      // (migration 20261216030000_regime_tva_societe) une sur le régime, éprouvée dans la section « Régime de TVA » ci-dessous.
+      // (migration 20261216030000_regime_tva_societe) une sur le régime, éprouvée dans la section « Régime de TVA » ci-dessous ; le
+      // lot « Couleurs paramétrables de l'interface » (migration 20261218090000_couleurs_interface) trois sur le format `#rrggbb`
+      // des couleurs de l'interface, éprouvées par couleurs-interface.test.mjs.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conrelid = '"CompanySettings"'::regclass AND contype = 'c' ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, [
-        'CompanySettings_categorieEntreprise_check', 'CompanySettings_codePays_check', 'CompanySettings_prefixeAvoir_check',
+        'CompanySettings_categorieEntreprise_check', 'CompanySettings_codePays_check', 'CompanySettings_couleurInterfaceAccent_check',
+        'CompanySettings_couleurInterfaceFoncee_check', 'CompanySettings_couleurInterfacePrincipale_check', 'CompanySettings_prefixeAvoir_check',
         'CompanySettings_prefixeFacture_check', 'CompanySettings_prefixes_differents_check', 'CompanySettings_regimeTva_check',
         'CompanySettings_siren_check',
       ]);

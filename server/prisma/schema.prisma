@@ -553,8 +553,16 @@ model CompanySettings {
   // l'émission d'une pièce. `logoUrl` reste lisible par l'API sans servir aux documents.
   logoDocumentId    String?
   logoDocument      LogoDocument? @relation(fields: [logoDocumentId], references: [id], onDelete: Restrict)
+  // Couleur des documents PDF (en-tête de tous les documents, gabarit.ts), copiée dans les identités figées ; la couleur
+  // secondaire n'est lue par aucun traitement.
   couleurPrimaire   String?  @default("#1e3a8a")
   couleurSecondaire String?  @default("#f59e0b")
+  // Couleurs de l'interface (lot « couleurs paramétrables », 18-12-2026) : facultatives, sans valeur par défaut (NULL =
+  // couleur d'Iris), #rrggbb en minuscules (contraintes de la migration 20261218090000_couleurs_interface) ; contraste
+  // contrôlé par PUT /api/company (src/domaines/administration/couleursInterface.ts). Lues par l'écran seul.
+  couleurInterfaceFoncee     String?
+  couleurInterfacePrincipale String?
+  couleurInterfaceAccent     String?
   // Préfixes de numérotation (lot FE-1b) : A-Z 0-9 -, 20 caractères au plus, préfixes effectifs différents (NULL vaut « F »
   // ou « A ») ; contraintes de la migration 20261205210000_prefixes_numerotation. Le garde-fou de l'année (décision 1 du
   // paramétrage cible) est contrôlé par PUT /api/company : src/domaines/administration/prefixesNumerotation.ts.

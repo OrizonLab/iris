@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ChevronDown, RefreshCw, AlertTriangle, MapPin } from 'lucide-react';
 import { API_URL } from '../api';
@@ -9,6 +9,7 @@ import {
 } from '../planningUtils';
 import { formatCompanyDateTime, jourFrancais, jourSemaineFrancais } from '../lib/dateFormatting';
 import { NOM_APPLICATION } from '../lib/marque';
+import { retablirCouleursIris } from '../lib/couleursInterface';
 
 // Plage de la semaine au format JJ-MM-AAAA : « 13-07-2026 – 19-07-2026 ».
 function formatPlageSemaine(debut: string, fin: string): string {
@@ -31,6 +32,9 @@ const POLL_MS = 60_000;
 const RANG_CRENEAU: Record<string, number> = { MATIN: 0, JOURNEE: 1, HEURES: 2, APRES_MIDI: 3 };
 
 const PlanningPublic = () => {
+  // Page sans session : elle garde les couleurs d'Iris, même si une session est ouverte dans le navigateur (lot « couleurs
+  // paramétrables », choix par défaut, à confirmer). Avant le premier affichage, pour qu'il ne paraisse pas aux couleurs réglées.
+  useLayoutEffect(() => { retablirCouleursIris(); }, []);
   const { token } = useParams<{ token: string }>();
   // Semaine choisie (son lundi) ; tant qu'on n'a pas navigué, le serveur renvoie celle du jour de la société.
   const [semaineChoisie, setSemaineChoisie] = useState<string | null>(null);

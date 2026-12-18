@@ -256,3 +256,40 @@ test('au journal, le régime de TVA se lit « Régime de TVA » et par le libell
   assert.equal(lisible('MINI_REEL', 'regimeTva'), 'MINI_REEL');
   assert.equal(lisible('REEL_NORMAL_MENSUEL', 'nom'), 'REEL_NORMAL_MENSUEL');
 });
+
+// Lot « Couleurs paramétrables de l'interface » (cadrage v2 du 18-12-2026, périmètre 2 : « Libellés de CHAMPS_JOURNAL
+// (client/src/lib/journalAdministration.ts), distincts deux à deux » ; « Une valeur vide s'affiche « couleur d'Iris » pour les
+// trois champs nouveaux » ; apostrophe typographique, comme les libellés récents du journal). La couleur dite « principale » de
+// la page Société est celle des documents PDF (documents/gabarit.ts) ; la secondaire n'est lue par aucun traitement. Lectures
+// écartées : deux champs sous le même libellé (« Couleur principale » pour la couleur des PDF et celle de l'interface) ; la clé
+// technique affichée faute de libellé ; un réglage vide affiché « — » (le lecteur croirait la couleur retirée, alors qu'elle
+// revient à celle d'Iris) ; « couleur d'Iris » étendu aux couleurs des documents, qui ont toujours une valeur.
+test('au journal, les cinq couleurs de la société se lisent sous des libellés distincts deux à deux ; une couleur de l’interface vide se lit « couleur d’Iris »', () => {
+  const libelles = {
+    couleurPrimaire: 'Couleur des documents PDF',
+    couleurSecondaire: 'Couleur secondaire (inutilisée)',
+    couleurInterfaceFoncee: 'Couleur foncée de l’interface',
+    couleurInterfacePrincipale: 'Couleur principale de l’interface',
+    couleurInterfaceAccent: 'Couleur d’accent de l’interface',
+  };
+  for (const [champ, libelle] of Object.entries(libelles)) {
+    assert.equal(CHAMPS_JOURNAL[champ], libelle, champ);
+    assert.ok(!libelle.includes('\''), `apostrophe typographique : ${libelle}`);
+  }
+  assert.equal(new Set(Object.keys(libelles).map((champ) => CHAMPS_JOURNAL[champ])).size, 5, 'cinq libellés distincts');
+  // Aucun autre champ du journal ne porte l'un de ces libellés.
+  for (const [champ, libelle] of Object.entries(CHAMPS_JOURNAL)) {
+    if (!Object.hasOwn(libelles, champ)) assert.ok(!Object.values(libelles).includes(libelle), `${champ} : ${libelle}`);
+  }
+  for (const champ of ['couleurInterfaceFoncee', 'couleurInterfacePrincipale', 'couleurInterfaceAccent']) {
+    for (const vide of [null, undefined, '']) assert.equal(lisible(vide, champ), 'couleur d’Iris', `${champ} ${JSON.stringify(vide) ?? 'undefined'}`);
+    // Une couleur réglée se lit telle quelle.
+    assert.equal(lisible('#047857', champ), '#047857', champ);
+  }
+  // « Couleur d’accent de l’interface : couleur d’Iris → #047857 » : libellé du champ, valeur avant, valeur après.
+  assert.equal(`${CHAMPS_JOURNAL.couleurInterfaceAccent} : ${lisible(null, 'couleurInterfaceAccent')} → ${lisible('#047857', 'couleurInterfaceAccent')}`,
+    'Couleur d’accent de l’interface : couleur d’Iris → #047857');
+  // Les couleurs des documents et tout autre champ gardent le tiret des valeurs vides.
+  for (const champ of ['couleurPrimaire', 'couleurSecondaire', 'nom', undefined]) assert.equal(lisible(null, champ), '—', String(champ));
+  assert.equal(lisible('#1e3a8a', 'couleurPrimaire'), '#1e3a8a');
+});

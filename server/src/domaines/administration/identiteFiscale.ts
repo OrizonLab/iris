@@ -1,6 +1,7 @@
 import { dateIsoStricte } from '../../commun/dates';
 import { LIBELLES_MOYEN_REGLEMENT, MOYENS_REGLEMENT } from '../reglements/metier';
 import { PREFIXES_TVA_INTRACOMMUNAUTAIRE, REFUS_CODE_PAYS, libellePays } from '../clients/pays';
+import { SaisieSocieteInvalide } from './saisieSociete';
 
 // --- Identité fiscale de la société (lot FE-1a, fiche FE-1 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md) ---
 // Contrôles de saisie de PUT /api/company pour les données de la fiche : SIREN, SIRET et TVA intracommunautaire
@@ -18,8 +19,9 @@ import { PREFIXES_TVA_INTRACOMMUNAUTAIRE, REFUS_CODE_PAYS, libellePays } from '.
 // 2 du cadrage FE-2, à confirmer) : ignoré en silence, un libellé envoyé laisserait croire qu'il a été enregistré.
 export const REFUS_PAYS_SOCIETE = 'Le champ pays n’existe plus : le pays de la société se choisit par son code (codePays).';
 
-// Refus de saisie de la société, rendu en 400 avec son message par PUT /api/company ; toute autre erreur y répond 500.
-export class SaisieSocieteInvalide extends Error {}
+// Refus de saisie de la société, rendu en 400 avec son message par PUT /api/company ; toute autre erreur y répond 500. Défini
+// dans saisieSociete.ts, module sans dépendance, et réexporté ici pour les modules qui l'importent de ce fichier.
+export { SaisieSocieteInvalide };
 
 export const REFUS_SIREN_SOCIETE = 'Le SIREN de la société doit contenir 9 chiffres.';
 export const REFUS_SIRET_SOCIETE = 'Le SIRET de la société doit contenir 14 chiffres.';

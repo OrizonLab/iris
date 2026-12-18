@@ -65,8 +65,12 @@ const COLONNES_IDENTITE = ['siren', 'codePays', 'adresseReceptionStatuts'];
 // Colonne de société du lot « Régime de TVA de la société » (20261216030000_regime_tva_societe ; réponse de Nelson du 13-12-2026
 // à FE-1 Q2, « A » : « sans valeur par défaut » ; règle 4, aucune reprise) : ajoutée nullable sans valeur par défaut, écartée de
 // l'empreinte d'après la migration et vérifiée NULL sur la société d'avant.
+// Colonnes de société du lot « Couleurs paramétrables de l'interface » (20261218090000_couleurs_interface ; cadrage v2 du
+// 18-12-2026, périmètre 1 : « facultatifs, sans valeur par défaut » ; règle 4, aucune reprise) : ajoutées nullables sans valeur
+// par défaut, écartées de l'empreinte d'après la migration et vérifiées NULL sur la société d'avant.
+const COLONNES_COULEURS_INTERFACE = ['couleurInterfaceFoncee', 'couleurInterfacePrincipale', 'couleurInterfaceAccent'];
 const COLONNES_POSTERIEURES = {
-  CompanySettings: ['controleFactureElectronique', 'regimeTva'],
+  CompanySettings: ['controleFactureElectronique', 'regimeTva', ...COLONNES_COULEURS_INTERFACE],
   FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'],
   Facture: ['categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal',
     'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte'],
@@ -427,6 +431,7 @@ if (!TEST_DATABASE_URL) {
             + (await db.query(`SELECT count(*)::int AS n FROM "FactureLigne" WHERE ${COLONNES_POSTERIEURES.FactureLigne.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n,
           controleSociete: (await db.query(`SELECT "controleFactureElectronique" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
           regimeSociete: (await db.query(`SELECT "regimeTva" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
+          couleursSociete: (await db.query(`SELECT ${COLONNES_COULEURS_INTERFACE.map((c) => `"${c}"`).join(', ')} FROM "CompanySettings"`)).rows,
         };
       } finally {
         await db.end().catch(() => {});
@@ -533,6 +538,9 @@ if (!TEST_DATABASE_URL) {
       // Régime de TVA (FE-1 Q2 A) : la société d'avant n'en reçoit aucun (aucune valeur par défaut, aucune reprise).
       assert.deepEqual(etatApresMigration.regimeSociete, [null], 'aucun régime de TVA posé sur la société d’avant');
       assert.deepEqual((await colonnes('CompanySettings')).regimeTva, ['text', 'YES', null], 'CompanySettings.regimeTva');
+      // Couleurs de l'interface (lot « couleurs paramétrables ») : la société d'avant n'en reçoit aucune (couleurs d'Iris).
+      assert.deepEqual(etatApresMigration.couleursSociete, [Object.fromEntries(COLONNES_COULEURS_INTERFACE.map((c) => [c, null]))], 'aucune couleur de l’interface posée sur la société d’avant');
+      for (const c of COLONNES_COULEURS_INTERFACE) assert.deepEqual((await colonnes('CompanySettings'))[c], ['text', 'YES', null], `CompanySettings.${c}`);
       // Contraintes du lot, sous leur nom.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conname IN ('IdentiteEmetteur_codePays_check', 'Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_obligatoires_check') ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, ['Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_codePays_check', 'IdentiteEmetteur_obligatoires_check']);

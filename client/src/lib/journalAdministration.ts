@@ -114,8 +114,13 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   prefixeFacture: 'Préfixe de facture',
   prefixeAvoir: 'Préfixe d’avoir',
   piedFacture: 'Pied de page des documents',
-  couleurPrimaire: 'Couleur principale',
-  couleurSecondaire: 'Couleur secondaire',
+  // Couleurs de la société (lot « couleurs paramétrables », 18-12-2026) : cinq libellés distincts ; la couleur « principale »
+  // d'avant le lot est celle des documents PDF, la secondaire n'est lue par aucun traitement.
+  couleurPrimaire: 'Couleur des documents PDF',
+  couleurSecondaire: 'Couleur secondaire (inutilisée)',
+  couleurInterfaceFoncee: 'Couleur foncée de l’interface',
+  couleurInterfacePrincipale: 'Couleur principale de l’interface',
+  couleurInterfaceAccent: 'Couleur d’accent de l’interface',
   fuseauHoraire: 'Fuseau horaire',
   siren: 'SIREN',
   categorieEntreprise: 'Catégorie d’entreprise',
@@ -162,6 +167,9 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // de première publication d'une version des mentions légales en JJ-MM-AAAA.
 export function lisible(valeur: unknown, champ?: string): string {
   if (champ === 'role' && typeof valeur === 'string' && valeur !== '') return roleLabel(valeur) || valeur;
+  // Couleur de l'interface vide : la couleur d'Iris reprend (lot « couleurs paramétrables »), et non une couleur retirée.
+  if ((champ === 'couleurInterfaceFoncee' || champ === 'couleurInterfacePrincipale' || champ === 'couleurInterfaceAccent')
+    && (valeur === null || valeur === undefined || valeur === '')) return 'couleur d’Iris';
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (champ === 'modeEnvoi' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_MODE_ENVOI, valeur) ? LIBELLES_MODE_ENVOI[valeur] : valeur;
   if (champ === 'categorieEntreprise' && typeof valeur === 'string') return libelleCategorieEntreprise(valeur);
