@@ -38,8 +38,20 @@ test('aucun nom de société n’est écrit dans le code livré', () => {
   assert.deepEqual(trouves.map((fichier) => path.relative(racine, fichier)), []);
 });
 
-test('les couleurs de l’ancienne marque ne sont plus celles de l’interface', () => {
-  const trouves = livres.filter((fichier) => /#002359|#000726|#0251a1|\b0, ?35, ?89\b|\b2, ?81, ?161\b|\b0, ?7, ?38\b/i.test(readFileSync(fichier, 'utf8')));
+// #299 (cinquième audit interne de #297, N2), traitée par le lot « Couleurs paramétrables de l'interface » (cadrage v2 du
+// 18-12-2026, périmètre 4 : « #024080 ajouté aux couleurs refusées par la garde statique ») : le survol du bouton principal,
+// #024080 (environ 0,8 fois l'ancien accent #0251a1, introduits ensemble par #34), est la quatrième teinte de l'ancienne marque.
+// Comme les trois autres, elle est refusée sous sa forme hexadécimale et sous sa forme décimale (2, 64, 128).
+const ANCIENNE_MARQUE = /#002359|#000726|#0251a1|#024080|\b0, ?35, ?89\b|\b2, ?81, ?161\b|\b0, ?7, ?38\b|\b2, ?64, ?128\b/i;
+
+test('les couleurs de l’ancienne marque ne sont plus celles de l’interface, survol du bouton principal compris (#299)', () => {
+  // La garde voit bien chacune des quatre teintes, en minuscules comme en majuscules, et la forme décimale du survol.
+  for (const teinte of ['#002359', '#000726', '#0251a1', '#024080', '#024080'.toUpperCase(), 'rgb(2, 64, 128)', 'rgb(2,64,128)']) {
+    assert.match(`.btn-primary:hover { background-color: ${teinte}; }`, ANCIENNE_MARQUE, teinte);
+  }
+  // La teinte d'Iris qui la remplace (blue-700, #1d4ed8, choix par défaut, à confirmer) n'est pas visée.
+  assert.doesNotMatch('--color-accent-survol: #1d4ed8; rgb(29, 78, 216)', ANCIENNE_MARQUE);
+  const trouves = livres.filter((fichier) => ANCIENNE_MARQUE.test(readFileSync(fichier, 'utf8')));
   assert.deepEqual(trouves.map((fichier) => path.relative(racine, fichier)), []);
 });
 

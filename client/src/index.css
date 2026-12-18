@@ -20,11 +20,16 @@
 }
 
 :root {
-  /* Couleurs de l'application (voir @theme plus haut). La couleur principale de l'écran Société
-     ne sert qu'au PDF des factures : elle ne change pas l'interface. */
+  /* Couleurs de l'application (voir @theme plus haut). La couleur des documents de l'écran Société
+     (`couleurPrimaire`) ne sert qu'aux documents PDF : elle ne change pas l'interface. Les trois couleurs
+     ci-dessous peuvent être remplacées par celles que la société règle (« Couleurs de l'interface »,
+     lib/couleursInterface.ts), posées en ligne sur <html> ; vides, ce sont celles-ci. */
   --color-primary-dark: #172554; /* Bleu nuit sombre (blue-950) */
   --color-primary: #1e3a8a;      /* Bleu nuit (blue-900) */
   --color-accent: #2563eb;       /* Bleu vif (blue-600) */
+  /* Survol du bouton principal (#299) : blue-700 de la palette d'Iris ; quand la société règle une couleur
+     d'accent, cette couleur mêlée de noir (lib/couleursInterface.ts). */
+  --color-accent-survol: #1d4ed8;
   
   --color-gray-light: #dde1e4;
   --color-gray-medium: #b1b9c0;
@@ -117,7 +122,7 @@ body {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #024080;
+  background-color: var(--color-accent-survol);
   box-shadow: var(--shadow-md);
 }
 

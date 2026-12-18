@@ -1,11 +1,16 @@
+import { useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { effacerCacheSociete } from '../lib/cacheSociete';
 import { viderCacheMicrosoft365 } from '../lib/microsoft365';
+import { retablirCouleursIris } from '../lib/couleursInterface';
 
 // Page affichée lorsqu'un compte s'authentifie via SSO Microsoft mais ne figure pas
 // dans la liste blanche d'autorisation (géré par un administrateur dans l'onglet
 // Administration > Utilisateurs). L'accès au service est refusé.
 const AccesRefuse = () => {
+  // Page sans session : elle garde les couleurs d'Iris, même si une session est ouverte dans le navigateur (lot « couleurs
+  // paramétrables », choix par défaut, à confirmer). Avant le premier affichage, pour qu'il ne paraisse pas aux couleurs réglées.
+  useLayoutEffect(() => { retablirCouleursIris(); }, []);
   const navigate = useNavigate();
 
   const retourConnexion = () => {

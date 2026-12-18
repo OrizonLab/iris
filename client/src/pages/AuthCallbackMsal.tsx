@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useLayoutEffect } from 'react';
 import { broadcastResponseToMainFrame } from '@azure/msal-browser/redirect-bridge';
+import { retablirCouleursIris } from '../lib/couleursInterface';
 
 // Page de retour dédiée au SSO Microsoft ("redirect bridge" MSAL Browser v5).
 // Depuis msal-browser v5, la fenêtre d'origine ne lit plus l'URL du popup directement
@@ -11,6 +12,9 @@ import { broadcastResponseToMainFrame } from '@azure/msal-browser/redirect-bridg
 // Cette page doit rester en dehors du routage protégé (PrivateRoute) et ne rien faire
 // d'autre : toute navigation avant l'appel écraserait le hash contenant la réponse.
 const AuthCallbackMsal = () => {
+  // Page sans session : elle garde les couleurs d'Iris, même si une session est ouverte dans le navigateur (lot « couleurs
+  // paramétrables », choix par défaut, à confirmer). Avant le premier affichage, pour qu'il ne paraisse pas aux couleurs réglées.
+  useLayoutEffect(() => { retablirCouleursIris(); }, []);
   const [error, setError] = useState('');
 
   useEffect(() => {

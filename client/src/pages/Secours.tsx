@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRound, ShieldAlert } from 'lucide-react';
 import { apiFetch } from '../api';
 import { applyTheme } from '../theme';
 import { refreshModules } from '../modules';
+import { retablirCouleursIris } from '../lib/couleursInterface';
 
 /**
  * Accès de secours du super administrateur.
@@ -19,6 +20,9 @@ import { refreshModules } from '../modules';
  *     qu'il est lu, pour ne pas rester dans l'historique du navigateur.
  */
 const Secours = () => {
+  // Page sans session : elle garde les couleurs d'Iris, même si une session est ouverte dans le navigateur (lot « couleurs
+  // paramétrables », choix par défaut, à confirmer). Avant le premier affichage, pour qu'il ne paraisse pas aux couleurs réglées.
+  useLayoutEffect(() => { retablirCouleursIris(); }, []);
   const [token, setToken] = useState('');
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
