@@ -438,8 +438,9 @@ if (!TEST_DATABASE_URL) {
       // clôture, administration seule, session seulement, aucune route /api/v1), plus GET /api/devis/:id/journal-saisies (journal
       // du cycle de vie d'un devis, réponse de Nelson du 13-12-2026 : lu avec devis:read, session seulement, aucune route /api/v1),
       // plus les 2 routes de l'archive datée du catalogue (QC5 A, E6 (1) : liste des archives et fichier d'une archive,
-      // administration seule, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 231, 'routes de session de la table de D1a-1');
+      // administration seule, session seulement, aucune route /api/v1), plus PUT /api/journal-administration/conservation-sans-lien
+      // (durées de conservation, lot B, cadrage v2, point 6 : super administrateur seul, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 232, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

@@ -1233,6 +1233,7 @@ CLE-TOUS-SCOPES | PUT /api/intervenants/:id/main-oeuvre | inexistant | défaut |
 CLE-TOUS-SCOPES | PUT /api/interventions/:id/a-suivre | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/interventions/:id/planning | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/journal-administration/conservation | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PUT /api/journal-administration/conservation-sans-lien | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/me/theme | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/modules | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/parametres | — | défaut | 401 « Session expirée ou invalide »

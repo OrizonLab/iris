@@ -175,3 +175,79 @@ test('l’en-tête et l’avertissement du réglage écrivent la durée des réf
   await expect(conservation.getByText(reduction('sept ans'), { exact: true })).toBeVisible();
   await expect(vue.getByText(/conservées (dix|six) ans/)).toHaveCount(0);
 });
+
+// Durées de conservation, lot B : durée des entrées de journal sans lien comptable (désactivations et réactivations de fiches
+// clients, passages de la génération des visites). Sources : réponse de Nelson du 18-12-2026 (« Oui, toutes les
+// recommandations » : QN-C4 A, cinq ans à l'installation) ; cadrage du lot B, version 1, périmètres 3 (super administrateur seul,
+// entier de 1 à 10, sinon 400, journalisé) et 4 (écran, à côté de la durée du journal) ; version 2, points 6 et 8. Les textes du
+// libellé et de l'aide sont prouvés au mot près par conservationJournal.test.ts ; le parcours prouve le comportement : formulaire
+// du seul super administrateur, enregistrement, message, valeur relue après rechargement, entrée du journal, refus du serveur
+// affiché, rien d'enregistré sur un refus. Lectures écartées : un réglage offert à l'administrateur ; une valeur affichée mais non
+// enregistrée (perdue au rechargement) ; un refus 400 silencieux ; une valeur hors bornes envoyée par le navigateur sans contrôle.
+const EN_LETTRES = ['', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
+const REFUS_DUREE_SANS_LIEN = 'La durée de conservation des entrées sans lien comptable est un nombre entier d’années, de 1 à 10.';
+test('le super administrateur règle la durée de conservation des entrées sans lien comptable : enregistrée, annoncée, relue après rechargement et journalisée ; une durée hors bornes refusée et le refus affiché ; un administrateur ne voit pas le réglage (lot B des durées de conservation)', async ({ allerSurPageAdmin, connexion, request, session }) => {
+  const headers = { Authorization: `Bearer ${session.token}` };
+  const suffixe = Date.now();
+  const lire = async () => (await (await request.get(`${api}/journal-administration`, { headers })).json() as { conservationSansLienComptableAns: number }).conservationSansLienComptableAns;
+  const avant = await lire();
+  const cible = avant === 3 ? 4 : 3;
+  const creation = await request.post(`${api}/users`, { headers, data: { email: `journal.sans-lien.e2e.${suffixe}@iris.test`, name: `Admin sans lien ${suffixe}`, role: 'ADMIN' } });
+  expect(creation.ok(), await creation.text()).toBeTruthy();
+  const admin = await creation.json() as { id: string };
+  try {
+    const page = await allerSurPageAdmin('/admin');
+    await page.getByRole('button', { name: 'Journal', exact: true }).click();
+    const formulaire = page.getByRole('form', { name: 'Conservation des entrées sans lien comptable' });
+    await expect(formulaire).toBeVisible();
+    const champ = formulaire.getByRole('spinbutton');
+    await expect(champ).toHaveValue(String(avant));
+    await expect(champ).toHaveAttribute('min', '1');
+    await expect(champ).toHaveAttribute('max', '10');
+    await expect(formulaire).toContainText('Désactivations et réactivations de fiches clients, passages de la génération des visites');
+    const enregistrer = formulaire.getByRole('button', { name: 'Enregistrer la durée' });
+
+    // Le navigateur retient une durée hors bornes : aucune requête envoyée.
+    const envois: string[] = [];
+    page.on('request', (requete) => { if (requete.method() === 'PUT' && requete.url().endsWith('/api/journal-administration/conservation-sans-lien')) envois.push(requete.postData() ?? ''); });
+    await champ.fill('11');
+    await enregistrer.click();
+    expect(await champ.evaluate((el: HTMLInputElement) => el.validity.rangeOverflow)).toBe(true);
+    expect(envois).toEqual([]);
+
+    // Le serveur refuse ce que le navigateur aurait laissé passer : refus affiché, durée inchangée.
+    await formulaire.evaluate((form: HTMLFormElement) => { form.noValidate = true; });
+    await enregistrer.click();
+    await expect(page.getByRole('alert')).toHaveText(REFUS_DUREE_SANS_LIEN);
+    await expect(page.getByRole('status')).toHaveCount(0);
+    expect(envois).toEqual([JSON.stringify({ ans: '11' })]);
+    expect(await lire()).toBe(avant);
+
+    // Durée valide : enregistrée, annoncée en lettres, refus effacé, entrée au journal (avant et après, date JJ-MM-AAAA).
+    await champ.fill(String(cible));
+    await enregistrer.click();
+    await expect(page.getByRole('status')).toHaveText(`Conservation des entrées sans lien comptable : ${EN_LETTRES[cible]}.`);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(await lire()).toBe(cible);
+    const ligne = page.getByRole('table', { name: 'Entrées du journal' }).locator('tr', { hasText: 'Conservation du journal' })
+      .filter({ hasText: new RegExp(`sans lien comptable \\(années\\) : ${avant}`) })
+      .filter({ hasText: new RegExp(`sans lien comptable \\(années\\) : ${cible}`) }).first();
+    await expect(ligne).toBeVisible();
+    await expect(ligne.locator('td').first()).toHaveText(/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}$/);
+
+    // Après rechargement, le champ relit la durée enregistrée.
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Journal', exact: true }).click();
+    await expect(page.getByRole('form', { name: 'Conservation des entrées sans lien comptable' }).getByRole('spinbutton')).toHaveValue(String(cible));
+
+    // Un administrateur lit le journal, sans le réglage.
+    const vueAdmin = await connexion(admin);
+    await vueAdmin.goto('/admin', { waitUntil: 'networkidle' });
+    await vueAdmin.getByRole('button', { name: 'Journal', exact: true }).click();
+    await expect(vueAdmin.getByRole('table', { name: 'Entrées du journal' })).toBeVisible();
+    await expect(vueAdmin.getByRole('form', { name: 'Conservation des entrées sans lien comptable' })).toHaveCount(0);
+    await expect(vueAdmin.getByRole('spinbutton')).toHaveCount(0);
+  } finally {
+    await request.put(`${api}/journal-administration/conservation-sans-lien`, { headers, data: { ans: avant } });
+  }
+});

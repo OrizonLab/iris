@@ -80,7 +80,10 @@ const REFUS = {
   dejaAnnule: 'Ce devis est déjà annulé.',
   operation: 'Opération devis impossible.',
   auteurTrace: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.',
-  ajoutSeul: 'Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se modifie ni ne se supprime.',
+  // Durées de conservation, lot B (cadrage v2, point 9) : le refus distingue la modification de la suppression, admise une fois
+  // la durée de conservation échue (entrée DEVIS : dix ans, règle (d), comptés depuis la clôture de l'exercice).
+  modificationJournal: 'Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se modifie pas.',
+  suppressionJournal: 'Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se supprime qu\'une fois sa durée de conservation échue.',
 };
 const COMPTE_SYSTEME_ID = '00000000-0000-4000-8000-000000000001';
 // Identité de la société : la signature d'un devis et l'objet de son envoi l'exigent (lots 6a-2 et 6a-3).
@@ -920,19 +923,20 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Critère 7 : « toute modification ou suppression d'une entrée (déclencheurs existants) ». Écarte : un déclencheur
-    // limité aux autres parents, ou contourné.
-    test('ajout seul : une entrée de devis ne se modifie ni ne se supprime, et la table ne se vide pas', async () => {
+    // limité aux autres parents, ou contourné. Depuis le lot B des durées de conservation, la suppression n'est refusée qu'avant
+    // l'échéance : l'entrée du jour n'est pas échue (suppression d'une entrée échue : conservation-journaux.test.mjs).
+    test('ajout seul : une entrée de devis ne se modifie pas, ne se supprime pas avant sa durée de conservation, et la table ne se vide pas', async () => {
       const d = await creerDevis();
       const { entree } = await ecrit(() => changerStatut(d.id, 'ENVOYE', comptes.COM.auth), 'Marquer envoyé', d.id, ['Devis', 'JournalSaisieChantier']);
-      for (const [quoi, requete] of [
-        ['modification de l’auteur', () => prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "auteurNom" = 'TEST falsifié' WHERE "id" = ${entree.id}`],
-        ['modification du statut après', () => prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "apres" = '{"statut":"REFUSE"}'::jsonb WHERE "id" = ${entree.id}`],
-        ['suppression', () => prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "id" = ${entree.id}`],
-        ['suppression par devis', () => prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "devisId" = ${d.id}`],
+      for (const [quoi, requete, message] of [
+        ['modification de l’auteur', () => prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "auteurNom" = 'TEST falsifié' WHERE "id" = ${entree.id}`, REFUS.modificationJournal],
+        ['modification du statut après', () => prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "apres" = '{"statut":"REFUSE"}'::jsonb WHERE "id" = ${entree.id}`, REFUS.modificationJournal],
+        ['suppression', () => prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "id" = ${entree.id}`, REFUS.suppressionJournal],
+        ['suppression par devis', () => prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "devisId" = ${d.id}`, REFUS.suppressionJournal],
       ]) {
         const avant = await empreinte();
         await assert.rejects(requete(), (erreur) => {
-          assert.ok(erreur.message.includes(REFUS.ajoutSeul), `${quoi} : ${erreur.message}`);
+          assert.ok(erreur.message.includes(message), `${quoi} : ${erreur.message}`);
           return true;
         }, quoi);
         assert.deepEqual(tablesChangees(avant, await empreinte()), [], `${quoi} : rien d’écrit`);

@@ -65,8 +65,10 @@ export function texteReductionConservation(ans: number): string {
 // confirmer.
 export const CONSERVATION_SANS_LIEN_ANS_MIN = 1;
 export const CONSERVATION_SANS_LIEN_ANS_MAX = 10;
-export const LIBELLE_CONSERVATION_SANS_LIEN = `Conservation des entrées de journal sans lien comptable (années, de ${CONSERVATION_SANS_LIEN_ANS_MIN} à ${CONSERVATION_SANS_LIEN_ANS_MAX})`;
-export const AIDE_CONSERVATION_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites : la durée se compte depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité restent gardées au moins dix ans (règle légale). Réduire la durée supprime aussitôt les entrées devenues plus anciennes ; aucune fiche, pièce ou intervention n’est supprimée. La durée conforme au RGPD reste à faire valider par un juriste.';
+export const LIBELLE_CONSERVATION_SANS_LIEN = 'Conservation des entrées de journal sans lien comptable (années)';
+export const AIDE_CONSERVATION_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites : comptés depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité sont gardées dix ans (règle légale). Aucune fiche, pièce ou intervention n’est supprimée.';
+// Avertissement sous l'aide, comme celui de la durée du journal (texteReductionConservation) : choix par défaut, à confirmer.
+export const AVERTISSEMENT_REDUCTION_SANS_LIEN = 'Réduire la durée supprime aussitôt les entrées devenues plus anciennes. La durée conforme au RGPD reste à faire valider par le cabinet juridique.';
 
 // Message affiché après l'enregistrement de la durée.
 export function texteDureeSansLienEnregistree(ans: number): string {

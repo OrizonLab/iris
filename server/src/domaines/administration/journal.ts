@@ -164,11 +164,17 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         const changements = changementsJournal(avant, apres, ['journalConservationJours']);
         if (changements) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'CONSERVATION_JOURNAL', action: 'MODIFICATION', ...changements });
       });
-      await purgerJournalAdministration();
-      res.json({ conservationJours: jours });
     } catch {
-      res.status(500).json({ error: 'Enregistrement de la durée de conservation impossible.' });
+      return res.status(500).json({ error: 'Enregistrement de la durée de conservation impossible.' });
     }
+    // Purge de toutes les données échues, en un seul point (lot B des durées de conservation, cadrage v2, point 6) : si elle
+    // échoue, la durée reste enregistrée (200) et la purge est rejouée chaque jour et à la prochaine consultation du journal.
+    try {
+      await purgerDonneesEchues();
+    } catch (error) {
+      console.error('[CONSERVATION] Purge des données échues impossible après le changement de durée :', error);
+    }
+    res.json({ conservationJours: jours });
   });
 
   // Durée de conservation des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, cinq ans à

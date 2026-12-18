@@ -6,7 +6,7 @@ import { useCompanyTimezone } from '../companyTimezoneContext';
 import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatting';
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
 import {
-  AIDE_CONSERVATION_SANS_LIEN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN, LIBELLE_CONSERVATION_SANS_LIEN,
+  AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_SANS_LIEN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN, LIBELLE_CONSERVATION_SANS_LIEN,
   LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeSansLienEnregistree, texteReductionConservation,
 } from '../lib/conservationJournal';
 
@@ -265,6 +265,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           </label>
           <button className="btn bg-white" type="submit">Enregistrer la durée</button>
           <p className="text-xs text-gray-500 w-full">{AIDE_CONSERVATION_SANS_LIEN}</p>
+          <p className="text-xs text-gray-500 w-full">{AVERTISSEMENT_REDUCTION_SANS_LIEN}</p>
         </form>
       )}
     </section>

@@ -77,7 +77,7 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   modeEnvoi: 'Mode d’envoi des documents',
   suiviAdministratif: 'Prime de suivi administratif',
   journalConservationJours: 'Conservation (jours)',
-  conservationSansLienComptableAns: 'Conservation des entrées sans lien comptable (années)',
+  conservationSansLienComptableAns: 'Conservation des entrées de journal sans lien comptable (années)',
   logoDocuments: 'Logo des documents',
   estMainOeuvre: 'Main d’œuvre',
   reference: 'Référence',

@@ -295,6 +295,9 @@ const CORPS = {
     return { debut: jourSociete(0), cloture, confirmerDuree: true };
   } }],
   'PUT /api/journal-administration/conservation': () => [{ nom: 'durée de conservation changée', corps: () => ({ jours: 30 }) }],
+  // Durées de conservation, lot B (cadrage v2, point 6) : durée des entrées sans lien comptable, de cinq ans (installation) à trois.
+  // Les entrées du jeu de données datent de sa construction : la purge qui suit le changement n'en supprime aucune.
+  'PUT /api/journal-administration/conservation-sans-lien': () => [{ nom: 'durée sans lien comptable changée', corps: () => ({ ans: 3 }) }],
   // --- Lot FE-2b-1 : cas de TVA à 0 % et codes d'unité (cadrage FE-2b v3, § 5 et § 7 ; administration seule) ---
   // Création d'un cas d'exonération (catégorie E, code VATEX non réservé) ; modification du cas du jeu de données sous sa version
   // (relue au jeu, rétablie par la remise en état) : libellé changé. Création d'une correspondance ; code changé sur celle du jeu.
@@ -726,11 +729,12 @@ if (!TEST_DATABASE_URL) {
     // clôture d'une ligne de prix (83, dont 72 jouées) ; sous-lot K-1b-1 : la création de la facture d'une échéance, réservée
     // à 5d (84, dont 72 jouées) ; lot « Date de clôture de l'exercice » : la saisie de l'exercice en cours (85, dont 73 jouées) ;
     // lot FE-2b-1 : création et modification d'un cas de TVA à 0 % et d'un code d'unité (89, dont 77 jouées) ; lot QL-2
-    // (cadrage, « Droits ») : le site renseigné après coup d'une intervention et d'un contrat de maintenance (91, dont 79 jouées).
-    testPrepare('périmètre : les 91 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 91, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // (cadrage, « Droits ») : le site renseigné après coup d'une intervention et d'un contrat de maintenance (91, dont 79 jouées) ;
+    // durées de conservation, lot B (cadrage v2, point 6) : la durée des entrées sans lien comptable (92, dont 80 jouées).
+    testPrepare('périmètre : les 92 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 92, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 79, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 80, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

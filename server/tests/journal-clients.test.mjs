@@ -62,7 +62,10 @@ const REFUS = {
   sirenMalForme: 'Le SIREN doit contenir 9 chiffres.',
   scopeEcriture: 'Scope requis : clients:write',
   auteurTrace: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.',
-  ajoutSeul: 'Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se modifie ni ne se supprime.',
+  // Durées de conservation, lot B (cadrage v2, point 9) : le refus distingue la modification de la suppression, admise une fois
+  // la durée de conservation échue (désactivation ou réactivation d'une fiche : durée réglée, cinq ans à l'installation).
+  modificationJournal: 'Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se modifie pas.',
+  suppressionJournal: 'Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se supprime qu\'une fois sa durée de conservation échue.',
 };
 // Comptes qui gèrent les clients (gereLesClients : administration, directeur compris, et assistante technique), et les
 // sept autres types de compte, qui consultent l'annuaire ou non, mais ne le gèrent pas.
@@ -771,19 +774,20 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Cadrage : journal « ajout seul par déclencheur ». Écarte : une entrée de client modifiable ou supprimable (déclencheur
-    // limité aux autres parents, ou contourné).
-    test('ajout seul : une entrée de client ne se modifie ni ne se supprime, et la table ne se vide pas', async () => {
+    // limité aux autres parents, ou contourné). Depuis le lot B des durées de conservation, la suppression n'est refusée qu'avant
+    // l'échéance : l'entrée du jour n'est pas échue (suppression d'une entrée échue : conservation-journaux.test.mjs).
+    test('ajout seul : une entrée de client ne se modifie pas, ne se supprime pas avant sa durée de conservation, et la table ne se vide pas', async () => {
       const client = await creerClient();
       const { entree } = await ecrit(() => desactiver(client.id, comptes.AD.auth), 'désactivation', client.id);
-      for (const [quoi, requete] of [
-        ['modification de l’auteur', prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "auteurNom" = 'TEST falsifié' WHERE "id" = ${entree.id}`],
-        ['modification de l’action', prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "action" = 'REACTIVATION' WHERE "id" = ${entree.id}`],
-        ['suppression', prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "id" = ${entree.id}`],
-        ['suppression par fiche', prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "clientId" = ${client.id}`],
+      for (const [quoi, requete, message] of [
+        ['modification de l’auteur', prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "auteurNom" = 'TEST falsifié' WHERE "id" = ${entree.id}`, REFUS.modificationJournal],
+        ['modification de l’action', prisma.$executeRaw`UPDATE "JournalSaisieChantier" SET "action" = 'REACTIVATION' WHERE "id" = ${entree.id}`, REFUS.modificationJournal],
+        ['suppression', prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "id" = ${entree.id}`, REFUS.suppressionJournal],
+        ['suppression par fiche', prisma.$executeRaw`DELETE FROM "JournalSaisieChantier" WHERE "clientId" = ${client.id}`, REFUS.suppressionJournal],
       ]) {
         const avant = await empreinte();
         await assert.rejects(requete, (erreur) => {
-          assert.ok(erreur.message.includes(REFUS.ajoutSeul), `${quoi} : ${erreur.message}`);
+          assert.ok(erreur.message.includes(message), `${quoi} : ${erreur.message}`);
           return true;
         }, quoi);
         assert.deepEqual(tablesChangees(avant, await empreinte()), [], `${quoi} : rien d’écrit`);
