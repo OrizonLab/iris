@@ -5,7 +5,10 @@ import { telechargerFichier } from '../lib/telechargement';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatting';
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
-import { LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteReductionConservation } from '../lib/conservationJournal';
+import {
+  AIDE_CONSERVATION_SANS_LIEN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN, LIBELLE_CONSERVATION_SANS_LIEN,
+  LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeSansLienEnregistree, texteReductionConservation,
+} from '../lib/conservationJournal';
 
 // Journal des paramètres et des droits (lot (a), décision de Nelson du 13-10-2026) : qui a changé
 // quoi, avant et après, filtrable par date, type et auteur, avec export CSV. Le serveur ne renvoie
@@ -34,6 +37,7 @@ type Reponse = {
   conservationJours: number;
   conservationReferentielsAns: number;
   typesReferentielsFacturation: string[];
+  conservationSansLienComptableAns: number;
 };
 
 type Filtres = { du: string; au: string; type: string; auteur: string };
@@ -71,6 +75,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
   const [donnees, setDonnees] = useState<Reponse | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [conservation, setConservation] = useState('');
+  const [sansLien, setSansLien] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const derniereRequete = useRef(0);
 
@@ -87,6 +92,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
       setErreur(null);
       setDonnees(data);
       setConservation((actuelle) => actuelle || String(data.conservationJours));
+      setSansLien((actuelle) => actuelle || String(data.conservationSansLienComptableAns));
     } catch {
       if (requete === derniereRequete.current) setErreur('Impossible de joindre le serveur.');
     }
@@ -131,6 +137,27 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
       setErreur(null);
       setMessage(`Durée de conservation : ${data.conservationJours} jours.`);
       setConservation(String(data.conservationJours));
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Impossible de joindre le serveur.');
+      return;
+    }
+    await charger();
+  };
+
+  // Durée des entrées sans lien comptable (lot B des durées de conservation) : même traitement que la durée du journal.
+  const enregistrerSansLien = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    try {
+      const res = await apiFetch('/journal-administration/conservation-sans-lien', { method: 'PUT', body: JSON.stringify({ ans: sansLien }) });
+      if (!res.ok) {
+        setErreur(await messageRefus(res, 'Enregistrement impossible.'));
+        return;
+      }
+      const data = await res.json();
+      setErreur(null);
+      setMessage(texteDureeSansLienEnregistree(data.conservationSansLienComptableAns));
+      setSansLien(String(data.conservationSansLienComptableAns));
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Impossible de joindre le serveur.');
       return;
@@ -229,6 +256,15 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           <p className="text-xs text-gray-500 w-full">
             {donnees && texteReductionConservation(donnees.conservationReferentielsAns)}
           </p>
+        </form>
+      )}
+      {isSuper && (
+        <form onSubmit={enregistrerSansLien} className="flex flex-wrap items-end gap-2 border-t pt-4" aria-label="Conservation des entrées sans lien comptable">
+          <label className="text-sm">{LIBELLE_CONSERVATION_SANS_LIEN}
+            <input className="form-input w-32" type="number" min={CONSERVATION_SANS_LIEN_ANS_MIN} max={CONSERVATION_SANS_LIEN_ANS_MAX} required value={sansLien} onChange={(e) => setSansLien(e.target.value)} />
+          </label>
+          <button className="btn bg-white" type="submit">Enregistrer la durée</button>
+          <p className="text-xs text-gray-500 w-full">{AIDE_CONSERVATION_SANS_LIEN}</p>
         </form>
       )}
     </section>

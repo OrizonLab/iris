@@ -58,3 +58,17 @@ export function texteConservationJournal(conservationJours: number, typesProtege
 export function texteReductionConservation(ans: number): string {
   return `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${dureeEnAns(ans)} comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
 }
+
+// Durée des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, réponse de Nelson du
+// 18-12-2026 « Oui, toutes les recommandations » : cinq ans à l'installation). Bornes du réglage : celles de l'API (1 à 10 ans,
+// choix par défaut, à confirmer). Libellé et aide : N11 du contrôle de cohérence du cadrage ; textes : choix par défaut, à
+// confirmer.
+export const CONSERVATION_SANS_LIEN_ANS_MIN = 1;
+export const CONSERVATION_SANS_LIEN_ANS_MAX = 10;
+export const LIBELLE_CONSERVATION_SANS_LIEN = `Conservation des entrées de journal sans lien comptable (années, de ${CONSERVATION_SANS_LIEN_ANS_MIN} à ${CONSERVATION_SANS_LIEN_ANS_MAX})`;
+export const AIDE_CONSERVATION_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites : la durée se compte depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité restent gardées au moins dix ans (règle légale). Réduire la durée supprime aussitôt les entrées devenues plus anciennes ; aucune fiche, pièce ou intervention n’est supprimée. La durée conforme au RGPD reste à faire valider par un juriste.';
+
+// Message affiché après l'enregistrement de la durée.
+export function texteDureeSansLienEnregistree(ans: number): string {
+  return `Conservation des entrées sans lien comptable : ${dureeEnAns(ans)}.`;
+}

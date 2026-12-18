@@ -65,6 +65,7 @@ import { weekBoundsFrom, periodBounds } from './src/domaines/statistiques/metier
 import { enregistrerRoutesStatistiques } from './src/domaines/statistiques/routes';
 import { commissionBaremeProgressif } from './src/domaines/commissions/metier';
 import { enregistrerRoutesCommissions } from './src/domaines/commissions/routes';
+import { demarrerPurgeConservation } from './src/commun/conservation';
 import { initDb, ensureSuperAdmins, reglerDelaisConnexion, verifierConfigurationDemarrage, proxysDeConfiance } from './src/demarrage';
 
 const port = process.env.PORT || 3001;
@@ -211,6 +212,8 @@ if (require.main === module) {
       await ensureSuperAdmins();
       // Génération quotidienne des visites de maintenance (lot pilote 5), une fois la base prête.
       demarrerGenerationAutomatique();
+      // Purge quotidienne des données dont la durée de conservation est échue (lot B ; la première a eu lieu dans initDb).
+      demarrerPurgeConservation();
       console.log(`Server running on port ${port}`);
     } catch (error) {
       console.error('[DÉMARRAGE] Initialisation impossible :', error);

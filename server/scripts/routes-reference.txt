@@ -285,9 +285,10 @@ PUT /api/parametres/remuneration requireAuth#a7a161b93d66 > requireSuperAdmin#f8
 PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#868a28ec1dc9
 GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#18f1d1bdff55
 PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#d4741a4c3bd5
-GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#aac779274a67
+GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a34a336df904
 GET /api/journal-administration/export.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#72c377372775
 PUT /api/journal-administration/conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#3483eb2d5d53
+PUT /api/journal-administration/conservation-sans-lien requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#d3410c4e8b53
 GET /api/stats/global requireAuth#a7a161b93d66 > <anonymous>#be3f6782d19f
 GET /api/stats/conducteurs requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#9eec3c6614df
 GET /api/stats/conducteurs/assiduite requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#eac170aab1b9

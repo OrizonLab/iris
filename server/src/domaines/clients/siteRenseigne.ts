@@ -69,7 +69,10 @@ export async function siteDuClient(tx: Prisma.TransactionClient, siteId: string,
 // enTete.ts), et non toute pièce émise : une facture émise sans lieu (client professionnel à son site de facturation, ou
 // émise avant que le site soit renseigné) ne bloque pas. Contrat de maintenance : ses factures (origine CONTRAT) et les
 // échéances (origine CONTRAT_RECURRENT) de tout contrat récurrent auquel il a été rattaché un jour (entrées
-// RATTACHEMENT_CONTRAT_RECURRENT de son journal, en ajout seul, plus le rattachement actuel) : variante restrictive, qui
+// RATTACHEMENT_CONTRAT_RECURRENT de son journal, en ajout seul, et DETACHEMENT_CONTRAT_RECURRENT, dont l'avant porte le
+// contrat récurrent quitté, plus le rattachement actuel ; les entrées de détachement, postérieures à toute échéance qui a
+// copié le site, sont gardées au moins aussi longtemps qu'elle, et la garde survit à la purge des entrées de rattachement :
+// option A du point 4 a de l'avis de classement de l'expert-comptable du 18-12-2026, lot B des durées de conservation) : variante restrictive, qui
 // bloque aussi un contrat rattaché après des échéances qui ont copié le site d'un autre contrat (choix par défaut C6, à
 // confirmer ; gardée par V-2/R, plus restrictive que le texte de son option : une échéance qui a copié le site d'un autre
 // contrat de maintenance bloque tant qu'elle n'est pas annulée). Lue sous les verrous de la correction, qui sérialisent
@@ -93,7 +96,10 @@ export async function siteCopieParPieceEmise(
       ("origine" = 'CONTRAT' AND "contratMaintenanceId" = ${cible.contratMaintenanceId})
       OR ("origine" = 'CONTRAT_RECURRENT' AND ("contratRecurrentId" = ${cible.contratRecurrentId} OR "contratRecurrentId" IN (
         SELECT "apres"->>'contratRecurrentId' FROM "JournalSaisieChantier"
-        WHERE "contratMaintenanceId" = ${cible.contratMaintenanceId} AND "action" = 'RATTACHEMENT_CONTRAT_RECURRENT')))
+        WHERE "contratMaintenanceId" = ${cible.contratMaintenanceId} AND "action" = 'RATTACHEMENT_CONTRAT_RECURRENT'
+        UNION
+        SELECT "avant"->>'contratRecurrentId' FROM "JournalSaisieChantier"
+        WHERE "contratMaintenanceId" = ${cible.contratMaintenanceId} AND "action" = 'DETACHEMENT_CONTRAT_RECURRENT')))
     ) LIMIT 1`);
   return lignes.length > 0;
 }
