@@ -109,7 +109,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
           {enRecherche ? `${LIMITE_CLIENTS} clients maximum affichés ; veuillez affiner votre recherche.` : `Seuls les ${LIMITE_CLIENTS} premiers clients sont listés : recherchez les autres par leur nom ou leur SIREN.`}
         </p>
       )}
-      {enRecherche && !enCours && !erreur && options.length === 0 && <p role="status" className="text-sm text-gray-500">Aucun client actif trouvé.</p>}
+      {enRecherche && !enCours && !erreur && options.length === 0 && <p role="status" className="text-sm text-gray-500">{desactives ? 'Aucun client désactivé trouvé.' : 'Aucun client actif trouvé.'}</p>}
     </div>
   );
 }

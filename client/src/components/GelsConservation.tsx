@@ -4,8 +4,8 @@ import { messageRefus } from '../lib/appelServeur';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { SelecteurClient, type ClientResume } from './SelecteurClient';
 import {
-  AIDE_GELS, AUCUN_GEL, BOUTON_GELER, BOUTON_LEVER, CONFIRMATION_LEVEE, LIBELLE_CLIENTS_DESACTIVES, LIBELLE_MOTIF_GEL, MOTIF_GEL_MAX,
-  TITRE_GELS, texteGelPose, type GelConservation,
+  AIDE_GELS, AUCUN_GEL, BOUTON_GELER, BOUTON_LEVER, CONFIRMATION_LEVEE, LIBELLE_CLIENTS_DESACTIVES, LIBELLE_MOTIF_GEL, TITRE_GELS,
+  texteGelPose, type GelConservation,
 } from '../lib/gelsConservation';
 
 const CHEMIN = '/journal-administration/gels-conservation';
@@ -80,7 +80,7 @@ export default function GelsConservation() {
   };
 
   return (
-    <section aria-label={TITRE_GELS} className="space-y-3 border-t pt-4">
+    <section aria-label={TITRE_GELS} className="card space-y-3">
       <h3 className="font-semibold">{TITRE_GELS}</h3>
       <p className="text-xs text-gray-500">{AIDE_GELS}</p>
       {erreur && <p role="alert" className="p-3 bg-red-50 text-red-800 rounded text-sm">{erreur}</p>}
@@ -93,7 +93,7 @@ export default function GelsConservation() {
         <SelecteurClient key={desactives ? 'desactives' : 'actifs'} id="gel-conservation-client" label="Client à geler" valeur={client?.id ?? ''}
           onChange={setClient} required desactives={desactives} />
         <label className="text-sm block">{LIBELLE_MOTIF_GEL}
-          <textarea className="form-input mt-1" required maxLength={MOTIF_GEL_MAX} rows={2} value={motif} onChange={(e) => setMotif(e.target.value)} />
+          <textarea className="form-input mt-1" required rows={2} value={motif} onChange={(e) => setMotif(e.target.value)} />
         </label>
         <button className="btn bg-white" type="submit" disabled={envoi || !client || !motif.trim()}>{BOUTON_GELER}</button>
       </form>

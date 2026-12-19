@@ -196,6 +196,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
   const pages = donnees ? Math.max(1, Math.ceil(donnees.total / donnees.parPage)) : 1;
 
   return (
+    <>
     <section className="card space-y-4" aria-labelledby="journal-administration">
       <div>
         <h2 id="journal-administration" className="text-lg font-bold">Journal des paramètres et des droits</h2>
@@ -306,7 +307,9 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           <p className="text-xs text-gray-500 w-full">{AVERTISSEMENT_REDUCTION_COMPTES_RENDUS}</p>
         </form>
       )}
-      {isSuper && <GelsConservation />}
     </section>
+    {/* Bloc à part, hors de la section du journal : ses messages et ceux du sélecteur de clients ne s'y mêlent pas. */}
+    {isSuper && <GelsConservation />}
+    </>
   );
 }
