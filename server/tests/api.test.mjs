@@ -33450,11 +33450,11 @@ if (!TEST_DATABASE_URL) {
     // #729 (amendement N1 du cadrage : « 19 clés attendues, 'PrimeMensuelleCommercial.commercialId' ajoutée ; décompte dans le
     // Promise.all et dans la somme ») : la clé des primes mensuelles passe de CASCADE à RESTRICT (migration 20261130200000).
     // Mutants tués en plus : la migration sans le décompte (clé relevée, non comptée) ; le décompte sans la migration (18 clés).
-    test('T2 (#256, #729) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 19 attendues, dont celle des primes mensuelles d’un commercial, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+    test('T2 (#256, #729, #964) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 20 attendues, dont celle des primes mensuelles d’un commercial et celle de l’auteur d’un gel en cas de litige, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
       const ATTENDUES = [
         'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
         'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
-        'DevisSignature.enregistreParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
+        'DevisSignature.enregistreParId', 'GelConservation.poseParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
         'JournalCompteComptable.auteurId', 'JournalRegleComptable.auteurId', 'JournalSaisieChantier.auteurId',
         'PointageHeure.archivedById', 'PointageHeure.createdById', 'PointageHeure.updatedById',
         'PrimeMensuelleCommercial.commercialId',

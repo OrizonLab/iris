@@ -9,8 +9,8 @@ import { journaliserAdministration } from '../../commun/journal-administration';
 // --- Gel en cas de litige (lot C-b des durées de conservation, docs/CONSERVATION-DONNEES.md) ---
 // RGPD art. 17, 3, e ; avis de l'expert-comptable du 18-12-2026 sur #953 : « un gel en cas de litige […], levé à la main »,
 // réglé par le super administrateur. Tant qu'un client est gelé, aucune de ses données n'est supprimée, ni par la purge ni en
-// base (fonctions *_echue, migration 20261219200000_conservation_gel_litige). Unité : le client (choix par défaut, à
-// confirmer par Nelson). Super administrateur seul, pour la lecture comme pour l'écriture (règle 5, choix le plus
+// base (fonctions *_echue, migration 20261219200000_conservation_gel_litige). Unité : le client (réponse de Nelson du 19-12-2026,
+// « Toutes les données d'un client »). Super administrateur seul, pour la lecture comme pour l'écriture (règle 5, choix le plus
 // restrictif) ; pose et levée journalisées (type GEL_CONSERVATION), entrées réservées au super administrateur. Un gel
 // n'existe que tant qu'il est actif : le lever supprime sa ligne, puis lance la purge des données échues.
 

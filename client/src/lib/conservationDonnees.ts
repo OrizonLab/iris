@@ -33,7 +33,7 @@ export const APPLICATION_APPLIQUEE = 'Appliquée : supprimées chaque jour une f
 export const APPLICATION_A_VENIR = 'Pas encore appliquée : conservées sans limite pour l’instant';
 export const APPLICATION_JAMAIS = 'Jamais supprimées';
 // Gel en cas de litige (lot C-b) : la purge quotidienne saute les données d'un client gelé.
-export const APPLICATION_GEL = 'Appliqué : la purge quotidienne ne supprime rien d’un client gelé';
+export const APPLICATION_GEL = 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé';
 
 // « Non réglable » plutôt que « fixée dans le code » : certaines de ces règles (lot C) ne sont pas encore codées (N7 de la
 // relecture de l'expert-comptable du 19-12-2026 sur #958).
@@ -42,7 +42,7 @@ export const NATURE_LEGALE = 'Règle légale, non réglable';
 // Introduction : C-1 de l'audit des droits de #958 (aucune suppression annoncée pour les lignes « Pas encore appliquée ») et E9 de
 // la relecture de l'expert-comptable du 19-12-2026 (pièces : durée légale à sourcer par la société, et non librement fixée).
 export const INTRODUCTION_CONSERVATION =
-  'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Un gel en cas de litige suspend toute suppression des données d’un client (dernière ligne). '
+  'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Un gel en cas de litige suspend la suppression, à leur échéance, des données d’un client (dernière ligne). '
   + 'Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
 
 /** Règle des dix ans, écrite une fois au-dessus du tableau ; durée reçue de l'API (texte : N1 de la relecture de l'expert-comptable). */
@@ -61,7 +61,7 @@ export const AVERTISSEMENT_CONSERVATION_SANS_EXERCICE =
 
 // E10 de la relecture de l'expert-comptable : réserves R-C2 à R-C5, points 12, 15 et 16 de l'avis de #953.
 export const TEXTE_VALIDATION_JURISTE =
-  'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.';
+  'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige (quand le poser et le lever), l’accès aux données gelées, l’information de la personne avant la levée d’un gel posé à sa demande, le contenu du motif et la durée de la trace d’un gel ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.';
 
 export const MESSAGE_CONSERVATION_IMPOSSIBLE = 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.';
 
@@ -195,8 +195,8 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_A_VENIR,
     },
     {
-      donnee: 'Gel en cas de litige : toutes les données d’un client gelé (comptes rendus et leurs signatures, entrées des journaux, envois)',
-      duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, la durée de chaque donnée reprend',
+      donnee: 'Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)',
+      duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt',
       depart: 'Pose du gel par le super administrateur, dans l’onglet « Journal »',
       nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé',
       source: 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)',

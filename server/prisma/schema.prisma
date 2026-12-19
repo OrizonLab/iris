@@ -1674,7 +1674,8 @@ model InterventionAffectation {
 // supprime pas.
 // Gel en cas de litige (lot C-b des durées de conservation ; RGPD art. 17, 3, e ; avis de l'expert-comptable du 18-12-2026
 // sur #953) : tant qu'un client est gelé, aucune de ses données n'est supprimée, ni par la purge ni en base (fonctions
-// *_echue de la migration 20261219200000_conservation_gel_litige). Unité : le client (choix par défaut, à confirmer). Une
+// *_echue de la migration 20261219200000_conservation_gel_litige). Unité : le client (réponse de Nelson du 19-12-2026,
+// « Toutes les données d'un client »). Une
 // ligne n'existe que tant que le gel est actif : le lever la supprime (journal des paramètres et des droits, type
 // GEL_CONSERVATION) ; elle ne se modifie pas (déclencheur) ; motif de 1 à 500 caractères (GelConservation_motif_check).
 model GelConservation {

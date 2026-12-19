@@ -200,12 +200,12 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     application: 'Pas encore appliquée : conservées sans limite pour l’instant',
   },
   {
-    donnee: 'Gel en cas de litige : toutes les données d’un client gelé (comptes rendus et leurs signatures, entrées des journaux, envois)',
-    duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, la durée de chaque donnée reprend',
+    donnee: 'Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)',
+    duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt',
     depart: 'Pose du gel par le super administrateur, dans l’onglet « Journal »',
     nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé',
     source: 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)',
-    application: 'Appliqué : la purge quotidienne ne supprime rien d’un client gelé',
+    application: 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé',
   },
 ];
 
@@ -254,7 +254,7 @@ test('seule la signature d’un devis n’est pas encore appliquée ; seule la l
   assert.equal(APPLICATION_APPLIQUEE, 'Appliquée : supprimées chaque jour une fois la durée échue');
   assert.equal(APPLICATION_A_VENIR, 'Pas encore appliquée : conservées sans limite pour l’instant');
   assert.equal(APPLICATION_JAMAIS, 'Jamais supprimées');
-  assert.equal(APPLICATION_GEL, 'Appliqué : la purge quotidienne ne supprime rien d’un client gelé');
+  assert.equal(APPLICATION_GEL, 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé');
   const lignes = lignesConservation(INSTALLATION);
   const rangs = (etat: string) => lignes.flatMap((l, rang) => (l.application === etat ? [rang] : []));
   assert.deepEqual(rangs(APPLICATION_A_VENIR), [RANG.signatureDevis]);
@@ -564,7 +564,7 @@ test('textes fixes : titre, colonnes, introduction (N4, E9), renvoi vers l’ong
   assert.deepEqual([...COLONNES_CONSERVATION], ['Donnée', 'Durée', 'Point de départ', 'Nature', 'Source', 'Application']);
   assert.equal(
     INTRODUCTION_CONSERVATION,
-    'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Un gel en cas de litige suspend toute suppression des données d’un client (dernière ligne). Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.',
+    'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Un gel en cas de litige suspend la suppression, à leur échéance, des données d’un client (dernière ligne). Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.',
   );
   // Lot C-b : les comptes rendus non signés ne sont plus annoncés jamais supprimés. Lecture écartée : le texte de C-a.
   assert.doesNotMatch(INTRODUCTION_CONSERVATION, /comptes rendus non signés/);
@@ -582,7 +582,7 @@ test('textes fixes : titre, colonnes, introduction (N4, E9), renvoi vers l’ong
   );
   assert.equal(
     TEXTE_VALIDATION_JURISTE,
-    'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.',
+    'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige (quand le poser et le lever), l’accès aux données gelées, l’information de la personne avant la levée d’un gel posé à sa demande, le contenu du motif et la durée de la trace d’un gel ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.',
   );
   assert.equal(MESSAGE_CONSERVATION_IMPOSSIBLE, 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.');
   assert.ok(lignesConservation(INSTALLATION)[RANG.autresTypes].nature.endsWith('; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer'), 'N5');

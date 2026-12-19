@@ -8,7 +8,7 @@
 // - avis de l'expert-comptable du 18-12-2026 (#953) : « un gel en cas de litige (RGPD art. 17, 3, e), L), levé à la main » ;
 // - cadrage du lot C-b (contrôle de cohérence en mode 1, remarques B1 à B8 intégrées), partie 2, points 6 à 10, et « Interfaces
 //   fixées pour le code et les tests » (Claude Code, 19-12-2026) :
-//   - point 6 et B1 : unité du gel, le client (choix par défaut, à confirmer) ; N8 : le client retenu est le client courant ;
+//   - point 6 et B1 : unité du gel, le client (décision de Nelson du 19-12-2026, « Toutes les données d'un client ») ; N8 : le client retenu est le client courant ;
 //   - point 7 : table GelConservation, une ligne par gel actif ; lever supprime la ligne, dans la transaction de son entrée de
 //     journal ; UPDATE et TRUNCATE refusés en base, DELETE admis ;
 //   - point 8 et B2 : client retenu table par table (un test par ligne du tableau) ; chaine_intervention_gelee vraie si un gel
@@ -1070,6 +1070,26 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(csv.status, 200, code);
         assert.ok(!csv.text.includes('GEL_CONSERVATION') && !csv.text.includes('TEST motif réservé'), `${code} : export sans entrée du gel`);
       }
+    });
+
+    // Clé RESTRICT de l'auteur d'un gel vers son compte (cadrage, point 7) et décompte des données tracées de la suppression d'un
+    // compte (#256, T2 d'api.test.mjs) : tant qu'un gel qu'il a posé est actif, la suppression du compte répond le refus lisible
+    // des données tracées, sans écriture ; une fois le gel levé, le compte se supprime. Lecture écartée : le refus de course
+    // « vient d'être rattaché à des données métier » (clé non comptée par le décompte, P2003 dans la transaction).
+    test('un super administrateur auteur d’un gel actif ne se supprime pas (409 des données tracées, rien d’écrit) ; gel levé, il se supprime', async () => {
+      const client = await nouveauClient('auteur supprimé');
+      const compte = await b.prisma.user.create({ data: { email: `gel.supprime.${b.suffixe()}@iris.test`, name: 'TEST Auteur du gel', role: 'SUPERADMIN' }, select: { id: true } });
+      const auth = b.entete(b.jwt.sign({ id: compte.id }, process.env.JWT_SECRET));
+      const pose = await b.ok(poser({ clientId: client.id, motif: 'TEST gel de l’auteur supprimé' }, auth), 201);
+      try {
+        await b.refuse(() => b.request(b.app).delete(`/api/users/${compte.id}`).set(b.par('SA')), 409,
+          'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.',
+          'suppression de l’auteur d’un gel actif');
+      } finally {
+        await b.ok(lever(pose.gel.id));
+      }
+      assert.deepEqual(await b.ok(b.request(b.app).delete(`/api/users/${compte.id}`).set(b.par('SA'))), { success: true });
+      assert.equal(await b.prisma.user.count({ where: { id: compte.id } }), 0, 'compte supprimé une fois le gel levé');
     });
 
     // Point 9 : « 409 si le client est déjà gelé » et « 404 si inconnu ou déjà levé », y compris quand deux demandes arrivent

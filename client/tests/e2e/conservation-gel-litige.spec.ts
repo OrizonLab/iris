@@ -5,7 +5,7 @@ import { test, expect, dateDuJour, horsDuPassageDeMinuit, jetonPour } from './fi
 //  - carte du 19-12-2026 (19:57:03 UTC), « Quel lot dois-je commencer après le lot C-a de la conservation ? », réponse de Nelson
 //    « Lot C-b : gel en cas de litige » (« le super administrateur suspend et lève à la main la purge d'une donnée en litige,
 //    avec journal ») ; avis de l'expert-comptable du 18-12-2026 (#953) : gel en cas de litige (RGPD art. 17, 3, e), levé à la main ;
-//  - cadrage du lot C-b, point 6 (unité du gel : le client, choix par défaut, à confirmer), point 9 (routes du super
+//  - cadrage du lot C-b, point 6 (unité du gel : le client, décision de Nelson du 19-12-2026, « Toutes les données d'un client »), point 9 (routes du super
 //    administrateur seul ; un client désactivé est accepté, B7 ; journal GEL_CONSERVATION réservé au super administrateur, B5),
 //    point 10 (bloc « Gel en cas de litige » de l'onglet « Journal », du seul super administrateur ; case des clients
 //    désactivés ; liste des gels actifs « Posé le JJ-MM-AAAA par … » ; « Lever » avec confirmation, texte de B8) ; tests attendus :
@@ -23,12 +23,12 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const TITRE = 'Gel en cas de litige';
 const MOTIF = 'Motif du gel';
 const DESACTIVES = 'Chercher parmi les clients désactivés';
-const AIDE = 'Tant qu’un client est gelé, aucune de ses données n’est supprimée à l’échéance de sa durée de conservation : comptes rendus, entrées des journaux, envois. À poser pour un litige en cours ou prévisible, et à lever dès qu’il est clos.';
+const AIDE = 'Tant qu’un client est gelé, aucune de ses données n’est supprimée à l’échéance de sa durée de conservation : comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois. Seules les données rattachées aujourd’hui au client sont gelées : si une affaire a changé de client, gelez aussi l’autre client. À poser pour un litige précis, en cours ou prévisible, et à lever une fois le litige définitivement clos (plus aucun recours possible). Motif : une référence de dossier suffit, sans détail sur les personnes. Si le gel a été posé à la demande de la personne concernée, informez-la avant de le lever (RGPD art. 18, 3).';
 const GELER = 'Geler';
 const LEVER = 'Lever';
 // Nom accessible du bouton de levée d'un gel : il désigne le client (texte visible « Lever »).
 const leverLeGelDe = (raisonSociale: string) => `Lever le gel de ${raisonSociale}`;
-const CONFIRMATION_LEVEE = 'Lever le gel supprime aussitôt, sans retour possible, les données de ce client dont la durée de conservation est échue.';
+const CONFIRMATION_LEVEE = 'Lever le gel supprime aussitôt, sans retour possible, les données de ce client dont la durée de conservation est échue, sauf celles qu’un autre gel retient.';
 const AUCUN_GEL = 'Aucun client n’est gelé.';
 const ROUTE = `${api}/journal-administration/gels-conservation`;
 

@@ -300,7 +300,7 @@ test('textes du bloc « Gel en cas de litige » : titre, motif, recherche parmi 
   assert.equal(LIBELLE_CLIENTS_DESACTIVES, 'Chercher parmi les clients désactivés');
   assert.equal(BOUTON_GELER, 'Geler');
   assert.equal(BOUTON_LEVER, 'Lever');
-  assert.equal(CONFIRMATION_LEVEE, 'Lever le gel supprime aussitôt, sans retour possible, les données de ce client dont la durée de conservation est échue.');
+  assert.equal(CONFIRMATION_LEVEE, 'Lever le gel supprime aussitôt, sans retour possible, les données de ce client dont la durée de conservation est échue, sauf celles qu’un autre gel retient.');
   assert.equal(AUCUN_GEL, 'Aucun client n’est gelé.');
   assert.equal(TITRE_GELS, LIBELLES_TYPES_JOURNAL.GEL_CONSERVATION, 'même nom au bloc et au type du journal');
   assert.ok(AIDE_GELS.trim().length > 0, 'aide présente');

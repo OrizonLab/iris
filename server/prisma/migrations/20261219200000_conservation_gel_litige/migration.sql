@@ -4,7 +4,8 @@
 -- réponse « Lot C-b : gel en cas de litige ») ; compte rendu non signé : réponse de Nelson du 19-12-2026 à la carte « Combien
 -- de temps garder un compte rendu d'intervention non signé ? », « Comme un compte rendu signé » (QN-962-1 A de l'avis sur
 -- #962 : « dix ans depuis la plus tardive de sa création et des pièces rattachées à la chaîne, plus la durée supplémentaire »).
--- Unité du gel : le client (choix par défaut, à confirmer par Nelson). Le test du gel est fait dans les fonctions *_echue,
+-- Unité du gel : le client (réponse de Nelson du 19-12-2026 à la carte « Que doit geler un litige : un client entier, une
+-- affaire ou un document ? », « Toutes les données d'un client »). Le test du gel est fait dans les fonctions *_echue,
 -- communes aux déclencheurs et à la purge : une donnée gelée n'est ni purgée ni supprimable.
 
 -- Un gel n'existe que tant qu'il est actif : le lever supprime sa ligne, dans la même transaction que son entrée du journal
@@ -136,7 +137,7 @@ DROP FUNCTION "journal_saisie_echue"(text, text, text, text, text, timestamp, ti
 CREATE FUNCTION "journal_saisie_echue"(cible text, action text, cible_id text, intervention text, contrat text, contrat_recurrent text,
   chantier text, client text, devis text, cree timestamp, maintenant timestamptz DEFAULT CURRENT_TIMESTAMP) RETURNS boolean
 LANGUAGE sql STABLE AS $$
-  SELECT NOT "journal_saisie_gelee"(intervention, contrat, contrat_recurrent, chantier, client, devis) AND CASE
+  SELECT CASE
     WHEN cible = 'CONTRAT' AND action IN ('RATTACHEMENT_CONTRAT_RECURRENT', 'DETACHEMENT_CONTRAT_RECURRENT')
       THEN "conservation_dix_ans_echue"(cree, maintenant) AND NOT "contrat_maintenance_retenu"(contrat)
     WHEN cible IN ('HEURE', 'ACHAT', 'COUT_INTERVENTION_HEURE', 'COUT_INTERVENTION_ACHAT', 'CONTRAT', 'CONTRAT_RECURRENT', 'CHANTIER', 'DEVIS')
@@ -153,7 +154,7 @@ LANGUAGE sql STABLE AS $$
       THEN NOT EXISTS (SELECT 1 FROM "InterventionSignature" s WHERE s."id" = cible_id)
         AND "compte_rendu_signe_echu"(cree, intervention, maintenant)
     ELSE false
-  END;
+  END AND NOT "journal_saisie_gelee"(intervention, contrat, contrat_recurrent, chantier, client, devis);
 $$;
 
 -- Journal des factures : règle du lot B, et jamais pendant un gel du client de la facture.
