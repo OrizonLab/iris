@@ -3,7 +3,7 @@
 // import.meta.env, mais de lib/droits.ts, où roleLabel est défini (V-N6).
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
-import { jourFrancais } from './dateFormatting';
+import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleRegimeTva } from './identiteFiscale';
 import { libellePays } from './pays';
 import { libelleCategorie } from './categoriesTva';
@@ -22,6 +22,8 @@ export const ACTIONS_JOURNAL: Record<string, string> = {
   ACTIVATION: 'Activation',
   DESACTIVATION: 'Désactivation',
   REVOCATION: 'Révocation',
+  // Lot C-b des durées de conservation : levée d'un gel en cas de litige (type GEL_CONSERVATION).
+  LEVEE: 'Levée',
   PUBLICATION: 'Publication',
   NOUVEAU_LIEN: 'Nouveau lien',
   FICHE_INTERVENANT: 'Fiche intervenant',
@@ -78,7 +80,11 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   suiviAdministratif: 'Prime de suivi administratif',
   journalConservationJours: 'Conservation (jours)',
   conservationSansLienComptableAns: 'Conservation des entrées de journal sans lien comptable (années)',
-  conservationComptesRendusSupplementAns: 'Durée supplémentaire de conservation des comptes rendus signés (années)',
+  conservationComptesRendusSupplementAns: 'Durée supplémentaire des comptes rendus (années)',
+  // Gel en cas de litige (lot C-b) : client gelé, motif et date de pose.
+  clientId: 'Client (identifiant)',
+  motif: 'Motif',
+  poseLe: 'Posé le',
   logoDocuments: 'Logo des documents',
   estMainOeuvre: 'Main d’œuvre',
   reference: 'Référence',
@@ -167,7 +173,11 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // l'exercice » : les dates de l'exercice en JJ-MM-AAAA, et sa règle de fin février par « Dernier jour de février » ou
 // « 28 février ». Lot FE-2b-2 : la catégorie de TVA d'un cas se lit « libellé (code) », comme à l'écran. Lot FE-2c-1 : le jour
 // de première publication d'une version des mentions légales en JJ-MM-AAAA.
-export function lisible(valeur: unknown, champ?: string): string {
+export function lisible(valeur: unknown, champ?: string, fuseau?: string): string {
+  // Date de pose d'un gel (lot C-b) : instant enregistré, affiché en JJ-MM-AAAA au fuseau de la société.
+  if (champ === 'poseLe' && fuseau && typeof valeur === 'string' && !Number.isNaN(Date.parse(valeur))) {
+    return formatCompanyDateTime(valeur, fuseau, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
   if (champ === 'role' && typeof valeur === 'string' && valeur !== '') return roleLabel(valeur) || valeur;
   // Couleur de l'interface vide : la couleur d'Iris reprend (lot « couleurs paramétrables »), et non une couleur retirée.
   if ((champ === 'couleurInterfaceFoncee' || champ === 'couleurInterfacePrincipale' || champ === 'couleurInterfaceAccent')

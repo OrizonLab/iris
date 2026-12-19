@@ -2,13 +2,13 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
 import { purgerJournalAdministration } from './journal-administration';
 
-// --- Durées de conservation : purge des entrées échues (lots B et C-a, docs/CONSERVATION-DONNEES.md) ---
+// --- Durées de conservation : purge des entrées échues (lots B, C-a et C-b, docs/CONSERVATION-DONNEES.md) ---
 // Un seul point de purge (purgerDonneesEchues) : le journal des paramètres et des droits (purge existante), puis les
-// comptes rendus signés, les journaux en ajout seul et les passages de la génération des visites. Le classement de chaque
-// entrée est en base (migrations 20261218170000 et 20261219140000 : compte_rendu_echu, journal_saisie_echue,
+// comptes rendus, les journaux en ajout seul et les passages de la génération des visites. Le classement de chaque
+// entrée est en base (migrations 20261218170000, 20261219140000 et 20261219200000 : compte_rendu_echu, journal_saisie_echue,
 // journal_facture_echue, envoi_document_echu, conservation_dix_ans_echue, conservation_sans_lien_echue_jour), le même que
 // celui des déclencheurs qui refusent toute suppression non échue : la purge
-// ne peut rien supprimer que ces déclencheurs refuseraient. Les préfiltres ne servent qu'à ne pas évaluer les entrées
+// ne peut rien supprimer que ces déclencheurs refuseraient, ni rien d'un client gelé en cas de litige (lot C-b). Les préfiltres ne servent qu'à ne pas évaluer les entrées
 // récentes : une entrée de moins d'un an n'est jamais échue (durée la plus courte, un an depuis le 31-12 de son année), et
 // une entrée à dix ans ne l'est pas avant dix ans (un jour de marge pour le fuseau, comme purgerJournalAdministration).
 
@@ -17,7 +17,7 @@ import { purgerJournalAdministration } from './journal-administration';
 export const CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN = 1;
 export const CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX = 5;
 
-// Bornes de la durée supplémentaire de conservation des comptes rendus signés, en années ajoutées aux dix ans (CHECK de la
+// Bornes de la durée supplémentaire de conservation des comptes rendus (signés ou non depuis le lot C-b), en années ajoutées aux dix ans (CHECK de la
 // migration 20261219140000 ; QN-C3 A : 0 à l'installation, jamais négative ; borne haute de 10 ans, durée de la garantie
 // décennale, point 5 de l'avis : choix par défaut, à confirmer).
 export const CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN = 0;
@@ -29,17 +29,18 @@ export const INTERVALLE_PURGE_CONSERVATION_MS = 24 * 60 * 60 * 1000;
 const PREFILTRE_UN_AN = Prisma.sql`(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 year'`;
 const PREFILTRE_DIX_ANS = Prisma.sql`(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '10 years' + interval '1 day'`;
 
-// Ordre (lot C-a, migration 20261219140000) : les comptes rendus signés échus d'abord, leur signature partant avec eux (clé en
-// cascade) ; puis le journal des chantiers, dont les entrées d'un compte rendu ou d'une signature ne partent qu'après eux ; puis
-// les envois, dont celui d'un compte rendu ne part qu'une fois les comptes rendus signés de l'intervention supprimés. Un compte
-// rendu signé n'est pas échu avant dix ans (préfiltre de dix ans) ; une chaîne d'interventions sans pièce peut l'être un an
-// après le 31-12 de sa dernière activité (préfiltre d'un an pour le journal et les envois).
+// Ordre (lot C-a, migration 20261219140000) : les comptes rendus échus d'abord, signés ou non (lot C-b), leur signature
+// partant avec eux (clé en cascade) ; puis le journal des chantiers, dont les entrées d'un compte rendu ou d'une signature ne
+// partent qu'après eux ; puis les envois, dont celui d'un compte rendu ne part qu'une fois les comptes rendus de l'intervention
+// supprimés. Un compte rendu n'est pas échu avant dix ans (préfiltre de dix ans) ; une chaîne d'interventions sans pièce peut
+// l'être un an après le 31-12 de sa dernière activité (préfiltre d'un an pour le journal et les envois).
 const PURGES: ReadonlyArray<{ table: string; requete: Prisma.Sql }> = [
   { table: 'InterventionRapport', requete: Prisma.sql`DELETE FROM "InterventionRapport" r
     WHERE r."createdAt" < ${PREFILTRE_DIX_ANS} AND "compte_rendu_echu"(r."id")` },
   { table: 'JournalSaisieChantier', requete: Prisma.sql`DELETE FROM "JournalSaisieChantier"
     WHERE "createdAt" < ${PREFILTRE_UN_AN}
-      AND "journal_saisie_echue"("cible", "action", "cibleId", "interventionId", "contratMaintenanceId", "createdAt")` },
+      AND "journal_saisie_echue"("cible", "action", "cibleId", "interventionId", "contratMaintenanceId", "contratRecurrentId",
+        "chantierId", "clientId", "devisId", "createdAt")` },
   { table: 'JournalFacture', requete: Prisma.sql`DELETE FROM "JournalFacture"
     WHERE "createdAt" < ${PREFILTRE_DIX_ANS} AND "journal_facture_echue"("factureId", "action", "createdAt")` },
   { table: 'EnvoiDocument', requete: Prisma.sql`DELETE FROM "EnvoiDocument"

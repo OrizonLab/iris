@@ -17,8 +17,9 @@ export function valeurJournal(value: unknown): Record<string, unknown> {
 // Types d'entrées, liste unique : lue par le filtre « Type » de la consultation et de l'export
 // (domaines/administration/journal.ts). MAIN_OEUVRE : mains d'œuvre du catalogue, en prix de
 // vente ; INTERVENANT : rattachement d'une fiche intervenant à une main d'œuvre (lot « main
-// d'œuvre au catalogue »).
-export const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT'] as const;
+// d'œuvre au catalogue »). GEL_CONSERVATION : pose et levée d'un gel en cas de litige (lot C-b des durées de conservation),
+// entrées réservées au super administrateur (reserveSuperAdmin), non protégées (durée réglée des autres entrées).
+export const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT', 'GEL_CONSERVATION'] as const;
 export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[number];
 
 // Types qui tracent un référentiel de facturation, gardés dix ans quelle que soit la durée réglée

@@ -285,11 +285,14 @@ PUT /api/parametres/remuneration requireAuth#a7a161b93d66 > requireSuperAdmin#f8
 PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#868a28ec1dc9
 GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#18f1d1bdff55
 PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#d4741a4c3bd5
-GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#3d6bdfa61f23
+GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9e850ae0409c
 GET /api/journal-administration/export.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#72c377372775
 PUT /api/journal-administration/conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#6bc7ec13a4db
 PUT /api/journal-administration/conservation-sans-lien requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>{champ="conservationSansLienComptableAns",max=5,min=1,refus="La durée de conservation des entrées sans lien comptable est un nombre entier d’années"}#bb06582eb509
-PUT /api/journal-administration/conservation-comptes-rendus requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>{champ="conservationComptesRendusSupplementAns",max=10,min=0,refus="La durée supplémentaire de conservation des comptes rendus signés est un nombre entier d’années"}#bb06582eb509
+PUT /api/journal-administration/conservation-comptes-rendus requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>{champ="conservationComptesRendusSupplementAns",max=10,min=0,refus="La durée supplémentaire de conservation des comptes rendus est un nombre entier d’années"}#bb06582eb509
+GET /api/journal-administration/gels-conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#89be01d68f70
+POST /api/journal-administration/gels-conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#b35e06483a5c
+DELETE /api/journal-administration/gels-conservation/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#5dfe2aa3153b
 GET /api/stats/global requireAuth#a7a161b93d66 > <anonymous>#be3f6782d19f
 GET /api/stats/conducteurs requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#9eec3c6614df
 GET /api/stats/conducteurs/assiduite requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#eac170aab1b9

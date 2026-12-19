@@ -16,7 +16,12 @@ export const LIBELLES_TYPES_JOURNAL: Record<string, string> = {
   CONSERVATION_JOURNAL: 'Conservation du journal',
   MAIN_OEUVRE: 'Mains d’œuvre (prix de vente)',
   INTERVENANT: 'Fiche intervenant',
+  // Lot C-b des durées de conservation : pose et levée d'un gel, entrées réservées au super administrateur.
+  GEL_CONSERVATION: 'Gel en cas de litige',
 };
+
+// Types dont les entrées sont réservées au super administrateur : absents du filtre « Type » des autres comptes.
+export const TYPES_JOURNAL_RESERVES_SUPER_ADMIN: readonly string[] = ['CLE_INTEGRATION', 'GEL_CONSERVATION'];
 
 // Noms des types protégés dans la phrase de conservation : minuscule initiale, sans la précision entre parenthèses
 // du filtre.
@@ -79,16 +84,18 @@ export function texteDureeSansLienEnregistree(ans: number): string {
   return `Conservation des entrées sans lien comptable : ${dureeEnAns(ans)}.`;
 }
 
-// Durée supplémentaire de conservation des comptes rendus signés (lot C-a des durées de conservation ; QN-C3 A, réponse de Nelson
-// du 18-12-2026 « Oui, toutes les recommandations » : 0 à l'installation). Bornes du réglage : celles de l'API (0 à 10 ans,
-// choix par défaut, à confirmer). Libellé, aide et avertissement : choix par défaut, à confirmer.
+// Durée supplémentaire de conservation des comptes rendus (lot C-a des durées de conservation ; QN-C3 A, réponse de Nelson
+// du 18-12-2026 « Oui, toutes les recommandations » : 0 à l'installation ; signés ou non depuis le lot C-b, réponse de Nelson
+// du 19-12-2026 « Comme un compte rendu signé »). Bornes du réglage : celles de l'API (0 à 10 ans, choix par défaut, à
+// confirmer). Libellé, aide et avertissement : choix par défaut, à confirmer ; l'aide ne cite pas la durée légale, que
+// l'onglet « Conservation » lit de l'API (N6 du contrôle avant la fusion de #962).
 export const CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN = 0;
 export const CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX = 10;
-export const LIBELLE_CONSERVATION_COMPTES_RENDUS = 'Durée supplémentaire des comptes rendus signés (années)';
-export const AIDE_CONSERVATION_COMPTES_RENDUS = 'Ajoutée aux dix ans de la règle légale, qu’elle ne réduit jamais : un compte rendu signé, sa signature et leurs entrées du journal sont supprimés ensemble à son échéance. Utile, par exemple, pour des travaux couverts par une garantie (à voir avec le juriste et l’assureur de la société). Aucune à l’installation.';
-export const AVERTISSEMENT_REDUCTION_COMPTES_RENDUS = 'Réduire la durée supprime aussitôt les comptes rendus signés dont la nouvelle échéance est passée.';
+export const LIBELLE_CONSERVATION_COMPTES_RENDUS = 'Durée supplémentaire des comptes rendus (années)';
+export const AIDE_CONSERVATION_COMPTES_RENDUS = 'Ajoutée à la durée de la règle légale, qu’elle ne réduit jamais : un compte rendu, sa signature éventuelle et leurs entrées du journal sont supprimés ensemble à son échéance. Utile, par exemple, pour des travaux couverts par une garantie (à voir avec le juriste et l’assureur de la société). Aucune à l’installation.';
+export const AVERTISSEMENT_REDUCTION_COMPTES_RENDUS = 'Réduire la durée supprime aussitôt les comptes rendus dont la nouvelle échéance est passée.';
 
 // Message affiché après l'enregistrement de la durée supplémentaire.
 export function texteDureeComptesRendusEnregistree(ans: number): string {
-  return `Durée supplémentaire de conservation des comptes rendus signés : ${ans === 0 ? 'aucune' : dureeEnAns(ans)}.`;
+  return `Durée supplémentaire de conservation des comptes rendus : ${ans === 0 ? 'aucune' : dureeEnAns(ans)}.`;
 }

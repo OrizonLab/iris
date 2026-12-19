@@ -5,10 +5,11 @@ import { telechargerFichier } from '../lib/telechargement';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatting';
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
+import GelsConservation from './GelsConservation';
 import {
   AIDE_CONSERVATION_COMPTES_RENDUS, AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_SANS_LIEN,
   CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN,
-  LIBELLE_CONSERVATION_COMPTES_RENDUS, LIBELLE_CONSERVATION_SANS_LIEN, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL, texteConservationJournal,
+  LIBELLE_CONSERVATION_COMPTES_RENDUS, LIBELLE_CONSERVATION_SANS_LIEN, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL, TYPES_JOURNAL_RESERVES_SUPER_ADMIN, texteConservationJournal,
   texteDureeComptesRendusEnregistree, texteDureeSansLienEnregistree, texteReductionConservation,
 } from '../lib/conservationJournal';
 
@@ -52,11 +53,12 @@ const FILTRES_VIDES: Filtres = { du: '', au: '', type: '', auteur: '' };
 // texteConservationJournal, texteReductionConservation) : lib/conservationJournal.ts.
 
 function Valeurs({ valeurs }: { valeurs: Record<string, unknown> | null }) {
+  const fuseau = useCompanyTimezone();
   if (!valeurs || !Object.keys(valeurs).length) return <span className="text-gray-400">—</span>;
   return (
     <ul className="space-y-0.5">
       {Object.entries(valeurs).map(([champ, valeur]) => (
-        <li key={champ}><span className="text-gray-500" title={champ}>{CHAMPS_JOURNAL[champ] ?? champ} :</span> <span className="break-all">{lisible(valeur, champ)}</span></li>
+        <li key={champ}><span className="text-gray-500" title={champ}>{CHAMPS_JOURNAL[champ] ?? champ} :</span> <span className="break-all">{lisible(valeur, champ, fuseau)}</span></li>
       ))}
     </ul>
   );
@@ -214,7 +216,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           <select className="form-input" value={brouillon.type} onChange={(e) => setBrouillon({ ...brouillon, type: e.target.value })}>
             <option value="">Tous</option>
             {Object.entries(LIBELLES_TYPES_JOURNAL)
-              .filter(([type]) => isSuper || type !== 'CLE_INTEGRATION')
+              .filter(([type]) => isSuper || !TYPES_JOURNAL_RESERVES_SUPER_ADMIN.includes(type))
               .map(([type, libelle]) => <option key={type} value={type}>{libelle}</option>)}
           </select>
         </label>
@@ -295,7 +297,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
         </form>
       )}
       {isSuper && (
-        <form onSubmit={enregistrerSupplementComptesRendus} className="flex flex-wrap items-end gap-2 border-t pt-4" aria-label="Conservation des comptes rendus signés">
+        <form onSubmit={enregistrerSupplementComptesRendus} className="flex flex-wrap items-end gap-2 border-t pt-4" aria-label="Conservation des comptes rendus">
           <label className="text-sm">{LIBELLE_CONSERVATION_COMPTES_RENDUS}
             <input className="form-input w-32" type="number" min={CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN} max={CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX} required value={supplementComptesRendus} onChange={(e) => setSupplementComptesRendus(e.target.value)} />
           </label>
@@ -304,6 +306,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           <p className="text-xs text-gray-500 w-full">{AVERTISSEMENT_REDUCTION_COMPTES_RENDUS}</p>
         </form>
       )}
+      {isSuper && <GelsConservation />}
     </section>
   );
 }

@@ -32,6 +32,8 @@ export const COLONNES_CONSERVATION = ['Donnée', 'Durée', 'Point de départ', '
 export const APPLICATION_APPLIQUEE = 'Appliquée : supprimées chaque jour une fois la durée échue';
 export const APPLICATION_A_VENIR = 'Pas encore appliquée : conservées sans limite pour l’instant';
 export const APPLICATION_JAMAIS = 'Jamais supprimées';
+// Gel en cas de litige (lot C-b) : la purge quotidienne saute les données d'un client gelé.
+export const APPLICATION_GEL = 'Appliqué : la purge quotidienne ne supprime rien d’un client gelé';
 
 // « Non réglable » plutôt que « fixée dans le code » : certaines de ces règles (lot C) ne sont pas encore codées (N7 de la
 // relecture de l'expert-comptable du 19-12-2026 sur #958).
@@ -40,8 +42,8 @@ export const NATURE_LEGALE = 'Règle légale, non réglable';
 // Introduction : C-1 de l'audit des droits de #958 (aucune suppression annoncée pour les lignes « Pas encore appliquée ») et E9 de
 // la relecture de l'expert-comptable du 19-12-2026 (pièces : durée légale à sourcer par la société, et non librement fixée).
 export const INTRODUCTION_CONSERVATION =
-  'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus signés et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. '
-  + 'Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes, ainsi que les comptes rendus non signés, ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
+  'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Un gel en cas de litige suspend toute suppression des données d’un client (dernière ligne). '
+  + 'Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
 
 /** Règle des dix ans, écrite une fois au-dessus du tableau ; durée reçue de l'API (texte : N1 de la relecture de l'expert-comptable). */
 export function texteRegleDixAns(ans: number): string {
@@ -49,9 +51,9 @@ export function texteRegleDixAns(ans: number): string {
 }
 
 // N-V6 de #959 et N12 du contrôle de cohérence du cadrage du lot C-a : trois réglages, et la durée supplémentaire des comptes
-// rendus signés s'ajoute au plancher légal sans le réduire.
+// rendus s'ajoute au plancher légal sans le réduire ; le gel en cas de litige se pose au même endroit (lot C-b).
 export const TEXTE_REGLAGES_CONSERVATION =
-  'Les trois durées réglables (autres entrées du journal des paramètres et des droits, données sans lien comptable, durée supplémentaire des comptes rendus signés) se modifient dans l’onglet « Journal », par le super administrateur ; chaque changement est journalisé. Les durées légales ne se réduisent pas.';
+  'Les trois durées réglables (autres entrées du journal des paramètres et des droits, données sans lien comptable, durée supplémentaire des comptes rendus) se modifient dans l’onglet « Journal », par le super administrateur, qui y pose et lève aussi les gels en cas de litige ; chaque changement est journalisé. Les durées légales ne se réduisent pas.';
 
 /** Avertissement tant qu'aucun exercice comptable n'est saisi (GET /api/company/exercices, renseigne === false). */
 export const AVERTISSEMENT_CONSERVATION_SANS_EXERCICE =
@@ -59,7 +61,7 @@ export const AVERTISSEMENT_CONSERVATION_SANS_EXERCICE =
 
 // E10 de la relecture de l'expert-comptable : réserves R-C2 à R-C5, points 12, 15 et 16 de l'avis de #953.
 export const TEXTE_VALIDATION_JURISTE =
-  'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.';
+  'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.';
 
 export const MESSAGE_CONSERVATION_IMPOSSIBLE = 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.';
 
@@ -84,12 +86,13 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
   const supplement = valeurs.conservationComptesRendusSupplementAns;
   const rattachements = 'par l’intervention ou une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché, toutes périodes du contrat confondues)';
   const jours = `${valeurs.conservationJours} ${valeurs.conservationJours === 1 ? 'jour' : 'jours'}`;
+  const dureeComptesRendus = supplement > 0 ? `${regleDix}, plus ${dureeEnAns(supplement)} de durée supplémentaire réglée` : `${regleDix} ; aucune durée supplémentaire réglée`;
   const proteges = valeurs.typesReferentielsFacturation;
   const autresTypes = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !proteges.includes(type));
   return [
     {
       donnee: 'Compte rendu d’intervention signé : tracé de la signature, nom du signataire, empreinte, compte qui enregistre la signature, texte et auteur du compte rendu, et leurs entrées du journal des chantiers, gardés ensemble',
-      duree: supplement > 0 ? `${regleDix}, plus ${dureeEnAns(supplement)} de durée supplémentaire réglée` : `${regleDix} ; aucune durée supplémentaire réglée`,
+      duree: dureeComptesRendus,
       depart: `Plus tardive de la signature et des factures ou avoirs émis rattachés à l’intervention, ${rattachements}`,
       nature: 'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)',
       source: 'Piste d’audit fiable, comme un bon de livraison : BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490',
@@ -97,11 +100,11 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
     },
     {
       donnee: 'Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers',
-      duree: 'Sans limite',
-      depart: '—',
-      nature: 'Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société',
-      source: `Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490), soit ${dix} au moins ; au-delà, et pour une intervention non facturée, aucune durée légale : durée à fixer (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste`,
-      application: APPLICATION_JAMAIS,
+      duree: dureeComptesRendus,
+      depart: `Plus tardive de la création du compte rendu et des factures ou avoirs émis rattachés à l’intervention, ${rattachements}`,
+      nature: 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)',
+      source: 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490) ; intervention non facturée : aucune durée légale, durée choisie par la société (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste',
+      application: APPLICATION_APPLIQUEE,
     },
     {
       donnee: 'Journal des factures et des avoirs, du plan comptable et des règles comptables',
@@ -121,10 +124,10 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
     },
     {
       donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
-      duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus signés de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus signés des interventions du chantier`,
+      duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`,
       depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',
-      nature: 'Choix de la société, qui suit les comptes rendus signés',
-      source: 'Celle du compte rendu signé (première ligne), qu’elle suit',
+      nature: 'Choix de la société, qui suit les comptes rendus',
+      source: 'Celle des comptes rendus (deux premières lignes), qu’elle suit',
       application: APPLICATION_APPLIQUEE,
     },
     {
@@ -145,8 +148,8 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
     },
     {
       donnee: 'Journal des chantiers : interventions, comptes rendus et signatures',
-      duree: `${regleDix} si une facture ou un avoir émis est rattaché à l’intervention, ${rattachements} ; sinon, celle des données sans lien comptable (${sansLien}, ${comptes} depuis le 31-12 de l’année). Entrées d’un compte rendu signé : celle du compte rendu signé (première ligne) ; entrée d’un compte rendu non signé : sans limite`,
-      depart: 'Dernière activité de la chaîne d’interventions, ou, si elle est plus tardive, dernière facture ou dernier avoir émis rattaché ; suppression d’un bloc, une fois toutes les interventions de la chaîne terminées ou annulées, aucune à suivre, aucune facture en brouillon, et ses chantiers et contrats terminés ou annulés ; entrées d’un compte rendu signé : celui du compte rendu signé',
+      duree: `${regleDix} si une facture ou un avoir émis est rattaché à l’intervention, ${rattachements} ; sinon, celle des données sans lien comptable (${sansLien}, ${comptes} depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature : celle du compte rendu (deux premières lignes)`,
+      depart: 'Dernière activité de la chaîne d’interventions, ou, si elle est plus tardive, dernière facture ou dernier avoir émis rattaché ; suppression d’un bloc, une fois toutes les interventions de la chaîne terminées ou annulées, aucune à suivre, aucune facture en brouillon, et ses chantiers et contrats terminés ou annulés ; entrées d’un compte rendu : celui du compte rendu',
       nature: 'Règle légale ou réglage de la société, selon la facturation',
       source: 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240',
       application: APPLICATION_APPLIQUEE,
@@ -180,7 +183,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       duree: `${jours} (réglage de 1 à 90 jours ; 90 à l’installation)`,
       depart: 'Date de l’entrée',
       nature: `Réglage de la société (valeur actuelle : ${jours}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`,
-      source: `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`,
+      source: `Comptes, droits, modules, clés d’intégration, partage du planning et gels en cas de litige : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`,
       application: APPLICATION_APPLIQUEE,
     },
     {
@@ -190,6 +193,14 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       nature: 'Règle légale, qualification à confirmer par un juriste',
       source: 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de Service Public Entreprendre',
       application: APPLICATION_A_VENIR,
+    },
+    {
+      donnee: 'Gel en cas de litige : toutes les données d’un client gelé (comptes rendus et leurs signatures, entrées des journaux, envois)',
+      duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, la durée de chaque donnée reprend',
+      depart: 'Pose du gel par le super administrateur, dans l’onglet « Journal »',
+      nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé',
+      source: 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)',
+      application: APPLICATION_GEL,
     },
   ];
 }
