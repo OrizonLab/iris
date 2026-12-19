@@ -36,3 +36,32 @@ test('cheminClientsSelecteur avec une recherche : q en tête, encodé, puis vue=
     assert.deepEqual(lire(chemin), { chemin: '/api/clients', parametres: [['q', texte], ['vue', 'selecteur']] }, `${texte} : relu tel quel, une seule vue`);
   }
 });
+
+// Lot C-b de la conservation (cadrage, point 10, B7, et « Interfaces fixées » : « cheminClientsSelecteur(q?, desactives?) : second
+// paramètre facultatif qui ajoute actif=false (la route rend alors les seuls clients désactivés) »). Le gel en cas de litige se
+// pose aussi sur un client désactivé. L'ordre de vue et d'actif n'est pas fixé ; q reste en tête (N3). Lectures écartées : actif
+// ajouté sans le second paramètre, ou avec false (le sélecteur de Devis et Factures proposerait des clients désactivés) ; « actif=0 »
+// ou « actif=non », que la route ne lit pas ; q déplacé après les autres paramètres ; un « actif=true » glissé dans la recherche qui
+// l'emporterait (une seule valeur d'actif, « false »).
+const parametresTries = (chemin: string) => {
+  const { chemin: route, parametres } = lire(chemin);
+  return { route, tete: parametres[0], reste: parametres.slice(parametres[0]?.[0] === 'q' ? 1 : 0).sort(([a], [b]) => a.localeCompare(b)) };
+};
+test('cheminClientsSelecteur(q, true) cherche parmi les clients désactivés : vue=selecteur et actif=false, q toujours en tête et relu tel quel ; sans second paramètre ou à false, chemin inchangé', () => {
+  for (const q of [undefined, '']) {
+    const chemin = cheminClientsSelecteur(q, true);
+    assert.ok(chemin.startsWith('/clients?'), chemin);
+    assert.deepEqual(parametresTries(chemin).route, '/api/clients');
+    assert.deepEqual(lire(chemin).parametres.sort(([a], [b]) => a.localeCompare(b)), [['actif', 'false'], ['vue', 'selecteur']], `${JSON.stringify(q)} : liste des désactivés, sans q`);
+  }
+  for (const texte of ['Dupont', 'Société Dupont & Fils', 'x&actif=true', 'Atelier #2', '100 %']) {
+    const chemin = cheminClientsSelecteur(texte, true);
+    assert.ok(chemin.startsWith('/clients?q='), `${texte} : q en tête (${chemin})`);
+    const lu = parametresTries(chemin);
+    assert.deepEqual([lu.route, lu.tete, lu.reste], ['/api/clients', ['q', texte], [['actif', 'false'], ['vue', 'selecteur']]], `${texte} : relu tel quel, un seul actif, à false`);
+  }
+  assert.equal(cheminClientsSelecteur(undefined, false), '/clients?vue=selecteur');
+  assert.equal(cheminClientsSelecteur('', false), '/clients?vue=selecteur');
+  assert.equal(cheminClientsSelecteur('Dupont', false), '/clients?q=Dupont&vue=selecteur');
+  assert.equal(cheminClientsSelecteur('Dupont'), '/clients?q=Dupont&vue=selecteur');
+});

@@ -33450,11 +33450,11 @@ if (!TEST_DATABASE_URL) {
     // #729 (amendement N1 du cadrage : « 19 clés attendues, 'PrimeMensuelleCommercial.commercialId' ajoutée ; décompte dans le
     // Promise.all et dans la somme ») : la clé des primes mensuelles passe de CASCADE à RESTRICT (migration 20261130200000).
     // Mutants tués en plus : la migration sans le décompte (clé relevée, non comptée) ; le décompte sans la migration (18 clés).
-    test('T2 (#256, #729) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 19 attendues, dont celle des primes mensuelles d’un commercial, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+    test('T2 (#256, #729, #964) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 20 attendues, dont celle des primes mensuelles d’un commercial et celle de l’auteur d’un gel en cas de litige, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
       const ATTENDUES = [
         'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
         'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
-        'DevisSignature.enregistreParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
+        'DevisSignature.enregistreParId', 'GelConservation.poseParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
         'JournalCompteComptable.auteurId', 'JournalRegleComptable.auteurId', 'JournalSaisieChantier.auteurId',
         'PointageHeure.archivedById', 'PointageHeure.createdById', 'PointageHeure.updatedById',
         'PrimeMensuelleCommercial.commercialId',
@@ -36305,6 +36305,9 @@ if (!TEST_DATABASE_URL) {
     const CLASSEMENT = {
       COMPTE: 'autre', PARAMETRES: 'protégé', MODULES: 'autre', REMUNERATION: 'autre', PRIME_COMMERCIAL: 'autre', SOCIETE: 'protégé',
       CLE_INTEGRATION: 'autre', PARTAGE_PLANNING: 'autre', CONSERVATION_JOURNAL: 'protégé', MAIN_OEUVRE: 'protégé', INTERVENANT: 'autre',
+      // Lot C-b de la conservation (cadrage, point 9, B5) : gel en cas de litige, « durée : celle des autres entrées (jours réglés,
+      // 90 au plus), non protégé ».
+      GEL_CONSERVATION: 'autre',
     };
     // Ordre du cadrage et du contrat (liste rendue par GET /api/journal-administration, que l'écran nomme dans cet ordre).
     const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];

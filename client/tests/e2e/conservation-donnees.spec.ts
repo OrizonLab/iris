@@ -23,6 +23,13 @@ import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 // appliquées, avec leurs rattachements (RB-1) ; valeur actuelle de la durée supplémentaire des comptes rendus signés, lue de l'API ;
 // trois durées réglables. Textes : ceux de client/src/lib/conservationDonnees.ts (prouvés aussi par conservationDonnees.test.ts).
 //
+// Lot C-b des durées de conservation (cadrage du lot C-b, points 4 ter, 5 et 10 ; réponses de Nelson du 19-12-2026 « Lot C-b : gel
+// en cas de litige » et « Comme un compte rendu signé ») : quatorze lignes ; le compte rendu non signé prend la règle du signé
+// (même durée, départ à sa création, « Appliquée ») ; envois et entrées des comptes rendus sans « signés » ; 14e ligne « Gel en cas
+// de litige » (application propre, source en toutes lettres) ; aucune liste de clients gelés dans l'onglet ; la ligne des autres
+// entrées du journal des paramètres nomme le gel. Les messages de l'onglet « Journal » se lisent dans la section du journal, hors
+// du bloc du gel, dont le sélecteur de clients a ses propres annonces (role="status").
+//
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre.
 // Il efface les dates de l'exercice avant et après chaque parcours qui en saisit un (aucune clôture n'y devient passée), comme
 // exercice-comptable.spec.ts et archives-catalogue.spec.ts, et rend aux deux durées leur valeur d'avant.
@@ -35,15 +42,17 @@ type Valeurs = { conservationJours: number; conservationSansLienComptableAns: nu
 // C-1, et la relecture de l'expert-comptable du 19-12-2026 : réserve RT-958-1 et corrections) ---
 const TITRE = 'Durées de conservation des données';
 const COLONNES = ['Donnée', 'Durée', 'Point de départ', 'Nature', 'Source', 'Application'];
-const INTRODUCTION = 'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus signés et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes, ainsi que les comptes rendus non signés, ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
+const INTRODUCTION = 'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Un gel en cas de litige suspend la suppression, à leur échéance, des données d’un client (dernière ligne). Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
 const regle = (duree: string) => `Règle des ${duree} (durée légale, fixée dans le code : LPF art. L102 B, dans la rédaction de l’art. 36 de la loi n° 2026-534 du 25-06-2026, et C. com. art. L123-22) : ${duree} comptés depuis le 31-12 de l’année de la date de départ ou, si elle est plus tardive, depuis la clôture de l’exercice qui la contient, au fuseau de la société (le plus prudent des points de départ possibles) ; tant que cet exercice n’est pas connu, rien n’est supprimé.`;
-const REGLAGES = 'Les trois durées réglables (autres entrées du journal des paramètres et des droits, données sans lien comptable, durée supplémentaire des comptes rendus signés) se modifient dans l’onglet « Journal », par le super administrateur ; chaque changement est journalisé. Les durées légales ne se réduisent pas.';
+const REGLAGES = 'Les trois durées réglables (autres entrées du journal des paramètres et des droits, données sans lien comptable, durée supplémentaire des comptes rendus) se modifient dans l’onglet « Journal », par le super administrateur, qui y pose et lève aussi les gels en cas de litige ; chaque changement est journalisé. Les durées légales ne se réduisent pas.';
 const AVERTISSEMENT = 'Aucune donnée liée à la comptabilité n’est supprimée : la date de clôture de l’exercice n’est pas renseignée. Le super administrateur la saisit dans la page Société (menu « Réglages »), bloc « Exercice comptable ». Une entrée antérieure au premier exercice n’est pas supprimée non plus.';
-const JURISTE = 'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.';
+const JURISTE = 'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige (quand le poser et le lever, son unité, les données sans client qu’il ne couvre pas), l’accès aux données gelées, l’information de la personne avant la levée d’un gel posé à sa demande, le contenu du motif et la durée de la trace d’un gel ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.';
 const ECHEC = 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.';
 const APPLIQUEE = 'Appliquée : supprimées chaque jour une fois la durée échue';
 const A_VENIR = 'Pas encore appliquée : conservées sans limite pour l’instant';
 const JAMAIS = 'Jamais supprimées';
+// Lot C-b : application de la ligne du gel (APPLICATION_GEL).
+const GEL = 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé';
 // Rattachements d'une pièce émise à une intervention (RB-1), écrits sur les lignes 1 et 8.
 const RATTACHEMENTS = 'par l’intervention ou une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché, toutes périodes du contrat confondues)';
 const LEGALE = 'Règle légale, non réglable';
@@ -53,6 +62,7 @@ const NOMS_TYPES: Record<string, string> = {
   COMPTE: 'droits d’un compte', PARAMETRES: 'paramètres', MODULES: 'modules', REMUNERATION: 'rémunération commerciale',
   PRIME_COMMERCIAL: 'prime mensuelle d’un commercial', SOCIETE: 'identité et exercice comptable de la société', CLE_INTEGRATION: 'clés d’intégration',
   PARTAGE_PLANNING: 'partage public du planning', CONSERVATION_JOURNAL: 'conservation du journal', MAIN_OEUVRE: 'mains d’œuvre', INTERVENANT: 'fiche intervenant',
+  GEL_CONSERVATION: 'gel en cas de litige',
 };
 const EN_LETTRES = ['', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
 const ans = (n: number) => EN_LETTRES[n] ?? `${n} ans`;
@@ -60,7 +70,7 @@ const jours = (n: number) => `${n} ${n === 1 ? 'jour' : 'jours'}`;
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 const enFrancais = (noms: string[]) => (noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
 
-// Treize lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
+// Quatorze lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
 function lignesAttendues(v: Valeurs): string[][] {
   const dix = ans(v.conservationReferentielsAns);
   const regleDix = `${majuscule(dix)} (règle des ${dix})`;
@@ -70,23 +80,27 @@ function lignesAttendues(v: Valeurs): string[][] {
   const j = jours(v.conservationJours);
   const autres = Object.keys(NOMS_TYPES).filter((type) => !v.typesReferentielsFacturation.includes(type));
   const supplement = v.conservationComptesRendusSupplementAns;
+  // Lot C-b : même durée pour les comptes rendus signé et non signé.
+  const dureeComptesRendus = supplement > 0 ? `${regleDix}, plus ${ans(supplement)} de durée supplémentaire réglée` : `${regleDix} ; aucune durée supplémentaire réglée`;
   return [
-    ['Compte rendu d’intervention signé : tracé de la signature, nom du signataire, empreinte, compte qui enregistre la signature, texte et auteur du compte rendu, et leurs entrées du journal des chantiers, gardés ensemble', supplement > 0 ? `${regleDix}, plus ${ans(supplement)} de durée supplémentaire réglée` : `${regleDix} ; aucune durée supplémentaire réglée`, `Plus tardive de la signature et des factures ou avoirs émis rattachés à l’intervention, ${RATTACHEMENTS}`, 'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)', 'Piste d’audit fiable, comme un bon de livraison : BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
-    ['Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers', 'Sans limite', '—', 'Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société', `Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490), soit ${dix} au moins ; au-delà, et pour une intervention non facturée, aucune durée légale : durée à fixer (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste`, JAMAIS],
+    ['Compte rendu d’intervention signé : tracé de la signature, nom du signataire, empreinte, compte qui enregistre la signature, texte et auteur du compte rendu, et leurs entrées du journal des chantiers, gardés ensemble', dureeComptesRendus, `Plus tardive de la signature et des factures ou avoirs émis rattachés à l’intervention, ${RATTACHEMENTS}`, 'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)', 'Piste d’audit fiable, comme un bon de livraison : BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
+    ['Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers', dureeComptesRendus, `Plus tardive de la création du compte rendu et des factures ou avoirs émis rattachés à l’intervention, ${RATTACHEMENTS}`, 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)', 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490) ; intervention non facturée : aucune durée légale, durée choisie par la société (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste', APPLIQUEE],
     ['Journal des factures et des avoirs, du plan comptable et des règles comptables', `${regleDix} ; jamais pour l’annulation d’une facture annulée sans avoir`, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 220 et 480', APPLIQUEE],
     ['Envois des factures, avoirs, devis et contrats de maintenance', regleDix, 'Date de l’envoi', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 70 et 120 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
-    ['Envois des comptes rendus d’intervention et des rapports de chantier', `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus signés de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus signés des interventions du chantier`, 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi', 'Choix de la société, qui suit les comptes rendus signés', 'Celle du compte rendu signé (première ligne), qu’elle suit', APPLIQUEE],
+    ['Envois des comptes rendus d’intervention et des rapports de chantier', `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`, 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi', 'Choix de la société, qui suit les comptes rendus', 'Celle des comptes rendus (deux premières lignes), qu’elle suit', APPLIQUEE],
     ['Journal des chantiers : heures, achats, coûts des interventions, contrats de maintenance, contrats récurrents, chantiers et devis', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 70, 90 et 130', APPLIQUEE],
     ['Journal des chantiers : changement de l’identité fiscale ou du pays de facturation d’un client', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 120', APPLIQUEE],
-    ['Journal des chantiers : interventions, comptes rendus et signatures', `${regleDix} si une facture ou un avoir émis est rattaché à l’intervention, ${RATTACHEMENTS} ; sinon, celle des données sans lien comptable (${sansLien}, ${comptes} depuis le 31-12 de l’année). Entrées d’un compte rendu signé : celle du compte rendu signé (première ligne) ; entrée d’un compte rendu non signé : sans limite`, 'Dernière activité de la chaîne d’interventions, ou, si elle est plus tardive, dernière facture ou dernier avoir émis rattaché ; suppression d’un bloc, une fois toutes les interventions de la chaîne terminées ou annulées, aucune à suivre, aucune facture en brouillon, et ses chantiers et contrats terminés ou annulés ; entrées d’un compte rendu signé : celui du compte rendu signé', 'Règle légale ou réglage de la société, selon la facturation', 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240', APPLIQUEE],
+    ['Journal des chantiers : interventions, comptes rendus et signatures', `${regleDix} si une facture ou un avoir émis est rattaché à l’intervention, ${RATTACHEMENTS} ; sinon, celle des données sans lien comptable (${sansLien}, ${comptes} depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature : celle du compte rendu (deux premières lignes)`, 'Dernière activité de la chaîne d’interventions, ou, si elle est plus tardive, dernière facture ou dernier avoir émis rattaché ; suppression d’un bloc, une fois toutes les interventions de la chaîne terminées ou annulées, aucune à suivre, aucune facture en brouillon, et ses chantiers et contrats terminés ou annulés ; entrées d’un compte rendu : celui du compte rendu', 'Règle légale ou réglage de la société, selon la facturation', 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240', APPLIQUEE],
     ['Désactivations et réactivations de fiches clients ; passages de la génération des visites', `${majuscule(sansLien)} (réglage de un à cinq ans ; cinq ans à l’installation), ${comptes} depuis le 31-12 de l’année de l’entrée`, 'Date de l’entrée ; jour du passage pour la génération des visites', `Réglage de la société (valeur actuelle : ${sansLien})`, 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation', APPLIQUEE],
     ['Journal des chantiers : toute autre entrée', 'Sans limite', '—', 'Règle de prudence, fixée dans le code', 'Aucun texte : entrée non classée, gardée par prudence', JAMAIS],
     [`Journal des paramètres et des droits : ${enFrancais(v.typesReferentielsFacturation.map((t) => NOMS_TYPES[t]))}`, regleDix, 'Date de l’entrée', LEGALE, 'Tables de paramétrage et fichiers référentiels liés à la facture : BOI-BIC-DECLA-30-10-20-40 § 230, 490 et 590', APPLIQUEE],
-    [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`, `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`, APPLIQUEE],
+    [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`, `Comptes, droits, modules, clés d’intégration, partage du planning et gels en cas de litige : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`, APPLIQUEE],
     ['Signature d’un devis : nom saisi du signataire, empreinte, compte qui l’enregistre, identité de l’émetteur et nom et adresse du client recopiés à la signature', `${regleDix} pour un devis qui a conduit à une facture (à confirmer) ; sans facture, à fixer avec la qualification`, 'À confirmer avec la qualification ; pour un devis conclu par voie électronique avec un consommateur, à partir de 120 € : livraison ou prestation', 'Règle légale, qualification à confirmer par un juriste', 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de Service Public Entreprendre', A_VENIR],
+    ['Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)', 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt', 'Pose du gel par le super administrateur, dans l’onglet « Journal »', 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé', 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)', GEL],
   ];
 }
 const RANG_COMPTE_RENDU_SIGNE = 0;
+const RANG_COMPTE_RENDU_NON_SIGNE = 1;
 const RANG_INTERVENTIONS = 7;
 const RANG_SANS_LIEN = 8;
 const RANG_REFERENTIELS = 10;
@@ -149,6 +163,9 @@ async function sansExercice(request: APIRequestContext, token: string, parcours:
 // --- Écran ---
 const chemin = (r: Response) => new URL(r.url()).pathname;
 const onglet = (page: Page) => page.getByTestId('conservation-donnees');
+// Message de l'onglet « Journal » (enregistrement d'une durée) : enfant direct de la section du journal, et non une annonce du
+// sélecteur de clients du bloc du gel (lot C-b), qui a les siennes (« Chargement des clients… », limite des 200 premiers clients).
+const messageDuJournal = (page: Page) => page.locator('section[aria-labelledby="journal-administration"] > [role="status"]');
 const tableau = (page: Page) => page.getByRole('table', { name: TITRE });
 // Laisse au navigateur le temps de traiter une réponse déjà reçue (rendu React planifié).
 const laisserRendre = (page: Page) => page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 150)));
@@ -183,7 +200,7 @@ async function verifierOnglet(page: Page, quoi: string, v: Valeurs) {
   await expect(vue.getByText(REGLAGES, { exact: true }), quoi).toBeVisible();
   await expect(vue.getByText(JURISTE, { exact: true }), quoi).toBeVisible();
   await expect(tableau(page).getByRole('columnheader'), quoi).toHaveText(COLONNES);
-  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(13);
+  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(14);
   expect(await lignesAffichees(page), quoi).toEqual(lignesAttendues(v));
   // En lecture seule (C1 : les réglages restent dans l'onglet « Journal ») : aucun champ, aucun bouton, aucun formulaire.
   await expect(vue.locator('input, select, textarea, button, form'), quoi).toHaveCount(0);
@@ -201,7 +218,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // actuelle (90 jours et 5 ans à l'installation) ; les données encore conservées sans limite ». Lectures écartées : un onglet
   // réservé au super administrateur (comme le réglage), ou fermé au directeur ; un tableau partiel ; un champ de réglage dans
   // l'onglet ; une écriture envoyée au serveur par la simple consultation ; une valeur de réglage autre que celle de l'API.
-  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : treize lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
+  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : quatorze lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
     const valeurs = await lireJournal(request, session.token);
     // Témoin : durée légale et types protégés de l'API à l'installation (sources du serveur).
     expect(valeurs.conservationReferentielsAns).toBe(10);
@@ -227,10 +244,13 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       const lignes = await lignesAffichees(page);
       expect(lignes[RANG_AUTRES_TYPES][3], quoi).toContain(`valeur actuelle : ${jours(valeurs.conservationJours)})`);
       expect(lignes[RANG_SANS_LIEN][3], quoi).toBe(`Réglage de la société (valeur actuelle : ${ans(valeurs.conservationSansLienComptableAns)})`);
-      // Lot C-a : valeur actuelle de la durée supplémentaire des comptes rendus signés (aucune à l'installation), sur la ligne 1.
-      expect(lignes[RANG_COMPTE_RENDU_SIGNE][1], quoi).toBe(valeurs.conservationComptesRendusSupplementAns > 0
-        ? `Dix ans (règle des dix ans), plus ${ans(valeurs.conservationComptesRendusSupplementAns)} de durée supplémentaire réglée`
-        : 'Dix ans (règle des dix ans) ; aucune durée supplémentaire réglée');
+      // Lot C-a : valeur actuelle de la durée supplémentaire des comptes rendus (aucune à l'installation), sur la ligne 1 ; lot C-b :
+      // la même sur la ligne 2 (compte rendu non signé).
+      for (const rang of [RANG_COMPTE_RENDU_SIGNE, RANG_COMPTE_RENDU_NON_SIGNE]) {
+        expect(lignes[rang][1], `${quoi}, ligne ${rang + 1}`).toBe(valeurs.conservationComptesRendusSupplementAns > 0
+          ? `Dix ans (règle des dix ans), plus ${ans(valeurs.conservationComptesRendusSupplementAns)} de durée supplémentaire réglée`
+          : 'Dix ans (règle des dix ans) ; aucune durée supplémentaire réglée');
+      }
       expect(ecritures, `${quoi} : la consultation n’écrit rien`).toEqual([]);
     }
   });
@@ -241,7 +261,8 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // au singulier, « compté depuis le 31-12 » (relecture de l'expert-comptable du 19-12-2026 sur la PR 958). Lectures écartées :
   // dix ans, 90 jours ou cinq ans écrits dans l'écran ; la liste des quatre types écrite en dur ; un type protégé laissé parmi
   // les autres entrées ; « Un an …, comptés » (pluriel figé).
-  // Lot C-a : la durée supplémentaire des comptes rendus signés vient elle aussi de l'API (trois ans, et non aucune).
+  // Lot C-a : la durée supplémentaire des comptes rendus vient elle aussi de l'API (trois ans, et non aucune) ; lot C-b : sur les
+  // lignes 1 et 2 (lecture écartée : la ligne du compte rendu non signé restée « Sans limite »).
   test('les durées et la liste des types protégés affichées sont celles que rend l’API, et non des valeurs écrites dans l’écran ; un an s’écrit au singulier, « compté » (N3)', async ({ allerSurPageAdmin, page }) => {
     const servies: Valeurs[] = [];
     const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 1, conservationReferentielsAns: 7, conservationComptesRendusSupplementAns: 3, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] };
@@ -264,13 +285,14 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     await verifierOnglet(vue, 'valeurs modifiées', modifiees);
     const lignes = await lignesAffichees(vue);
     expect(lignes[RANG_COMPTE_RENDU_SIGNE][1]).toBe('Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée');
+    expect(lignes[RANG_COMPTE_RENDU_NON_SIGNE][1]).toBe('Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée');
     expect(lignes[RANG_REFERENTIELS][0]).toBe('Journal des paramètres et des droits : conservation du journal et identité et exercice comptable de la société');
     expect(lignes[RANG_AUTRES_TYPES][0]).toContain('paramètres');
     expect(lignes[RANG_AUTRES_TYPES][0]).toContain('mains d’œuvre');
     expect(lignes[RANG_AUTRES_TYPES][1]).toBe('37 jours (réglage de 1 à 90 jours ; 90 à l’installation)');
     expect(lignes[RANG_SANS_LIEN][1]).toBe('Un an (réglage de un à cinq ans ; cinq ans à l’installation), compté depuis le 31-12 de l’année de l’entrée');
     expect(lignes[RANG_SANS_LIEN][3]).toBe('Réglage de la société (valeur actuelle : un an)');
-    expect(lignes[RANG_INTERVENTIONS][1]).toContain('; sinon, celle des données sans lien comptable (un an, compté depuis le 31-12 de l’année). Entrées d’un compte rendu signé');
+    expect(lignes[RANG_INTERVENTIONS][1]).toContain('; sinon, celle des données sans lien comptable (un an, compté depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature');
     expect(lignes[RANG_AUTRES_TYPES][4]).toContain('Fiche intervenant, rémunération commerciale et prime mensuelle : sept ans si la société');
     await expect(onglet(vue).getByText(/\bdix ans\b/i)).toHaveCount(0);
   });
@@ -290,7 +312,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
         expect((await exercices.json() as { renseigne: boolean }).renseigne, quoi).toBe(false);
         const note = onglet(page).getByRole('note');
         await expect(note, quoi).toHaveText(AVERTISSEMENT);
-        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(13);
+        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(14);
       }
 
       const T = await aujourdhuiSociete(request, session.token);
@@ -302,7 +324,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       await page.goto('/admin', { waitUntil: 'networkidle' });
       let lecture = await ouvrirConservation(page);
       expect((await lecture.exercices.json() as { renseigne: boolean }).renseigne).toBe(true);
-      await expect(tableau(page).getByRole('rowheader')).toHaveCount(13);
+      await expect(tableau(page).getByRole('rowheader')).toHaveCount(14);
       await laisserRendre(page);
       await expect(onglet(page).getByRole('note')).toHaveCount(0);
       await expect(page.getByText(AVERTISSEMENT)).toHaveCount(0);
@@ -331,7 +353,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       const { exercices } = await ouvrirConservation(vue);
       expect(exercices.status()).toBe(500);
       expect(refusees).toBeGreaterThan(0);
-      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(13);
+      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(14);
       await laisserRendre(vue);
       await expect(onglet(vue).getByRole('note')).toHaveCount(0);
       await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
@@ -368,11 +390,11 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       await expect(champAns).toHaveValue(String(avant.conservationSansLienComptableAns));
       await champJours.fill(String(nouveauxJours));
       await formulaireJours.getByRole('button', { name: 'Enregistrer la durée' }).click();
-      await expect(page.getByRole('status')).toHaveText(`Durée de conservation : ${nouveauxJours} jours.`);
+      await expect(messageDuJournal(page)).toHaveText(`Durée de conservation : ${nouveauxJours} jours.`);
       await expect(champAns).toHaveValue(String(avant.conservationSansLienComptableAns));
       await champAns.fill(String(nouveauxAns));
       await formulaireAns.getByRole('button', { name: 'Enregistrer la durée' }).click();
-      await expect(page.getByRole('status')).toHaveText(`Conservation des entrées sans lien comptable : ${ans(nouveauxAns)}.`);
+      await expect(messageDuJournal(page)).toHaveText(`Conservation des entrées sans lien comptable : ${ans(nouveauxAns)}.`);
 
       const { journal } = await ouvrirConservation(page);
       const recues = await journal.json() as Valeurs;
@@ -383,7 +405,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       expect(lignes[RANG_AUTRES_TYPES][3]).toContain(`(valeur actuelle : ${nouveauxJours} jours)`);
       expect(lignes[RANG_SANS_LIEN][1]).toBe(`${majuscule(ans(nouveauxAns))} (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée`);
       expect(lignes[RANG_SANS_LIEN][3]).toBe(`Réglage de la société (valeur actuelle : ${ans(nouveauxAns)})`);
-      expect(lignes[RANG_INTERVENTIONS][1]).toContain(`; sinon, celle des données sans lien comptable (${ans(nouveauxAns)}, comptés depuis le 31-12 de l’année). Entrées d’un compte rendu signé`);
+      expect(lignes[RANG_INTERVENTIONS][1]).toContain(`; sinon, celle des données sans lien comptable (${ans(nouveauxAns)}, comptés depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature`);
       // Plus aucune trace des valeurs d'avant comme valeur actuelle.
       expect(lignes.flat().filter((cellule) => cellule.includes(`valeur actuelle : ${jours(avant.conservationJours)})`) || cellule.includes(`valeur actuelle : ${ans(avant.conservationSansLienComptableAns)})`))).toEqual([]);
     } finally {
@@ -462,7 +484,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     await page.unroute(lectureJournal);
     await vue.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await ouvrirConservation(vue);
-    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(13);
+    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(14);
     await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
   });
 });

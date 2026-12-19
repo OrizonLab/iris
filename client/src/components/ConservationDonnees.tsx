@@ -10,7 +10,7 @@ import {
 /**
  * Onglet « Conservation » de l'Administration, en lecture seule (partie en lecture de C-4, avis de l'expert-comptable du
  * 18-12-2026, #953 ; lot choisi par Nelson le 19-12-2026). Ouvert aux mêmes comptes que l'onglet « Journal » (administrateur,
- * directeur, super administrateur) ; les deux durées réglables se modifient dans l'onglet « Journal ». Aucune route propre
+ * directeur, super administrateur) ; les trois durées réglables et le gel en cas de litige se modifient dans l'onglet « Journal ». Aucune route propre
  * (choix par défaut, à confirmer) : les durées viennent de GET /api/journal-administration, dont la lecture purge le journal
  * des paramètres et des droits comme celle de l'onglet « Journal », et l'avertissement de GET /api/company/exercices.
  */

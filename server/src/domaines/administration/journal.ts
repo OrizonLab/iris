@@ -18,6 +18,7 @@ import {
 } from '../../commun/conservation';
 import { getParametres } from '../parametres/metier';
 import { getCompanySettings } from './metier';
+import { enregistrerRoutesGelsConservation } from './gelsConservation';
 
 // --- Journal des paramètres et des droits : consultation et export (administrateurs) ---
 // Option retenue par Nelson (13-10-2026) : un onglet « Journal » dans Administration, filtrable par
@@ -115,7 +116,7 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         typesReferentielsFacturation: [...TYPES_JOURNAL_REFERENTIELS_FACTURATION],
         // Durée des entrées de journal sans lien comptable (lot B des durées de conservation), en années.
         conservationSansLienComptableAns: parametres.conservationSansLienComptableAns,
-        // Durée supplémentaire de conservation des comptes rendus signés, en années ajoutées aux dix ans (lot C-a).
+        // Durée supplémentaire de conservation des comptes rendus (signés ou non depuis le lot C-b), en années ajoutées aux dix ans (lot C-a).
         conservationComptesRendusSupplementAns: parametres.conservationComptesRendusSupplementAns,
       });
     } catch {
@@ -187,12 +188,14 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
   reglerDureeConservation(app, '/api/journal-administration/conservation-sans-lien', 'conservationSansLienComptableAns',
     CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN, CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX,
     'La durée de conservation des entrées sans lien comptable est un nombre entier d’années');
-  // Durée supplémentaire de conservation des comptes rendus signés (lot C-a ; QN-C3 A, 0 à l'installation), ajoutée aux dix
-  // ans du plancher légal, qu'aucun réglage ne réduit. Années entières de 0 à 10 (choix par défaut, à confirmer), réglées par
-  // un super administrateur, et journalisées.
+  // Durée supplémentaire de conservation des comptes rendus (lot C-a ; QN-C3 A, 0 à l'installation ; signés ou non depuis le
+  // lot C-b, réponse de Nelson du 19-12-2026 « Comme un compte rendu signé »), ajoutée aux dix ans du plancher légal, qu'aucun
+  // réglage ne réduit. Années entières de 0 à 10 (choix par défaut, à confirmer), réglées par un super administrateur, et
+  // journalisées.
   reglerDureeConservation(app, '/api/journal-administration/conservation-comptes-rendus', 'conservationComptesRendusSupplementAns',
     CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX,
-    'La durée supplémentaire de conservation des comptes rendus signés est un nombre entier d’années');
+    'La durée supplémentaire de conservation des comptes rendus est un nombre entier d’années');
+  enregistrerRoutesGelsConservation(app);
 }
 
 // Réglage d'une durée de conservation en années (super administrateur) : entier borné, journalisé (CONSERVATION_JOURNAL),

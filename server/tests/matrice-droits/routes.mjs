@@ -376,6 +376,14 @@ export const ROUTES_SESSION = {
   // (requireSuperAdmin), sans porte /api/v1. À corps vide : 400 sans écriture, (a). Valeurs, journal et purge qui suit le
   // changement : conservation-interventions.test.mjs.
   'PUT /api/journal-administration/conservation-comptes-rendus': A(),
+  // Lot C-b de la conservation (cadrage, point 9 et « Interfaces fixées » ; N2) : gel en cas de litige, réservé au super
+  // administrateur (requireSuperAdmin), sans porte /api/v1. Liste des gels actifs : lecture. Pose : à corps vide, 400 « Choisissez
+  // un client. » sans écriture, (a). Levée : sans corps, avec l'identifiant du gel, (b) (à l'entrée, la cible inexistant : 404 au
+  // super administrateur, 403 aux autres ; écritures réelles : le gel du client désactivé du jeu de données). Effets, refus et
+  // journal : conservation-gel-litige.test.mjs.
+  'GET /api/journal-administration/gels-conservation': L(),
+  'POST /api/journal-administration/gels-conservation': A(),
+  'DELETE /api/journal-administration/gels-conservation/:id': B('gel-conservation'),
   // --- Statistiques et commissions ---
   'GET /api/stats/global': L(),
   'GET /api/stats/conducteurs': L(),

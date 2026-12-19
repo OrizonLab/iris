@@ -338,6 +338,15 @@ export const FAMILLES = {
     libelle: 'correspondance d’unité',
     cibles: [C('correspondance-unite', 'correspondance « TEST heure matrice » → HUR'), C(INEXISTANT, 'identifiant absent')],
   },
+  // Lot C-b de la conservation (cadrage, points 9 et 10, B7) : gel en cas de litige. Sa levée est une écriture (b) : la cible
+  // inexistant à l'entrée (D1a-1), et le gel réel du jeu de données pour les écritures réelles (D1a-5a), posé par le super
+  // administrateur sur le client désactivé (un client désactivé se gèle, B7), après sa désactivation. Le client actif reste sans
+  // gel : la pose de D1a-5b le gèle. Le gel ne change rien aux autres cas : aucune donnée du jeu, daté de sa construction, n'est
+  // échue.
+  'gel-conservation': {
+    libelle: 'gel en cas de litige',
+    cibles: [C('gel-client-desactive', 'gel posé sur le client désactivé'), C(INEXISTANT, 'identifiant absent')],
+  },
   'ligne-facture': {
     libelle: 'ligne de facture : couple pièce et ligne',
     cibles: [
@@ -715,6 +724,9 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
 
   // Désactivation du client en dernier : ses contact, site et équipement ont été créés avant.
   await api(SA, 'DELETE', `/api/clients/${clientDesactive.id}`, {});
+  // Lot C-b : gel en cas de litige du client désactivé (B7), posé par la route du super administrateur, après la désactivation.
+  const gel = await api(SA, 'POST', '/api/journal-administration/gels-conservation', { clientId: clientDesactive.id, motif: 'TEST Litige du jeu de données de la matrice' }, 201);
+  fixer('gel-conservation', 'gel-client-desactive', { id: gel.gel.id });
 
   // Chaque cible de chaque famille a ses identifiants.
   for (const [famille, { cibles }] of Object.entries(FAMILLES)) for (const c of cibles) assert.ok(c.ids?.id, `cible sans identifiant : ${famille} / ${c.nom}`);

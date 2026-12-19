@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 // Ce module se charge sous tsx --test : lib/conservationDonnees.ts n'importe ni api.ts ni import.meta.env, introuvables ici
 // (cadrage, périmètre 4 : « fonction pure » ; B4 : seul import, lib/conservationJournal.ts). Son import seul le prouve.
 import {
-  APPLICATION_A_VENIR, APPLICATION_APPLIQUEE, APPLICATION_JAMAIS, AVERTISSEMENT_CONSERVATION_SANS_EXERCICE, COLONNES_CONSERVATION,
+  APPLICATION_A_VENIR, APPLICATION_APPLIQUEE, APPLICATION_GEL, APPLICATION_JAMAIS, AVERTISSEMENT_CONSERVATION_SANS_EXERCICE, COLONNES_CONSERVATION,
   INTRODUCTION_CONSERVATION, lignesConservation, MESSAGE_CONSERVATION_IMPOSSIBLE, NATURE_LEGALE, TEXTE_REGLAGES_CONSERVATION,
   TEXTE_VALIDATION_JURISTE, texteRegleDixAns, TITRE_CONSERVATION, type LigneConservation, type ValeursConservation,
 } from '../src/lib/conservationDonnees.ts';
@@ -30,6 +30,12 @@ import { dureeEnAns, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL,
 // appliquées ; une ligne « Compte rendu d'intervention non signé », jamais supprimé, ajoutée en deuxième position ; points de
 // départ et rattachements écrits (RB-1) ; durée supplémentaire des comptes rendus signés (valeur actuelle, lue de l'API) ; textes
 // exacts : ceux du commit du code (choix C3 du lot de l'écran, repris), à relire par l'expert-comptable.
+// Lot C-b des durées de conservation (cadrage du lot C-b, points 4 ter, 5 et 10 ; réponses de Nelson du 19-12-2026 « Lot C-b : gel
+// en cas de litige » et « Comme un compte rendu signé ») : quatorze lignes ; le compte rendu non signé prend la règle du signé
+// (même durée, départ à la création du compte rendu, « Appliquée ») ; envois et entrées des comptes rendus suivent tout compte rendu
+// (« comptes rendus », sans « signés ») ; 14e ligne « Gel en cas de litige », appliquée (APPLICATION_GEL), source écrite en toutes
+// lettres (« Règlement général sur la protection des données, art. 17, 3, e », sans sigle) ; la ligne des autres entrées du journal
+// des paramètres nomme le nouveau type. Textes exacts : ceux du commit du code (22879c86), à relire par l'expert-comptable.
 
 // --- Sources du serveur : valeurs que rend GET /api/journal-administration à l'installation ---
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -60,29 +66,33 @@ const INSTALLATION: ValeursConservation = {
 const valeurs = (autres: Partial<ValeursConservation>): ValeursConservation => ({ ...INSTALLATION, ...autres });
 
 // Rang de chaque ligne, dans l'ordre du tableau de docs/CONSERVATION-DONNEES.md (un rang par catégorie).
-// Lot C-a : ligne du compte rendu non signé ajoutée en deuxième position.
+// Lot C-a : ligne du compte rendu non signé ajoutée en deuxième position ; lot C-b : ligne du gel en cas de litige, en dernier.
 const RANG = {
   compteRenduSigne: 0, compteRenduNonSigne: 1, journalFactures: 2, envoisPieces: 3, envoisComptesRendus: 4, chantiersComptables: 5,
   identiteFiscale: 6, interventions: 7, sansLienComptable: 8, autreEntreeChantiers: 9, referentiels: 10, autresTypes: 11, signatureDevis: 12,
+  gel: 13,
 } as const;
 
 // Témoin : les valeurs lues dans les sources du serveur sont celles du cadrage (« 90 jours et 5 ans à l'installation », dix
 // ans, quatre types protégés). Si elles changent, les attendus ci-dessous, écrits pour elles, sont à revoir.
-test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, aucune durée supplémentaire des comptes rendus signés et les quatre types qui tracent un référentiel de facturation', () => {
+test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, aucune durée supplémentaire des comptes rendus et les quatre types qui tracent un référentiel de facturation', () => {
   assert.deepEqual(INSTALLATION, {
     conservationJours: 90, conservationSansLienComptableAns: 5, conservationReferentielsAns: 10, conservationComptesRendusSupplementAns: 0,
     typesReferentielsFacturation: ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'],
   });
 });
 
-// Référence complète des treize lignes à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
+// Référence complète des quatorze lignes à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
 // l'expert-comptable sur la SHA de la PR, choix C3 ; textes corrigés après sa relecture du 19-12-2026 sur la PR 958 : réserve
 // RT-958-1 et corrections des lignes 1, 4, 7, 8, 10, 11 et 12, nature légale « Règle légale, non réglable » ; lot C-a : lignes 1,
 // 5 et 8 appliquées, rattachements de RB-1 écrits, ligne 2 du compte rendu non signé, durée supplémentaire). Un changement de
 // texte se voit ici et se décide. Lectures écartées : une ligne manquante ou en trop (douze lignes, sans le compte rendu non
 // signé) ; un ordre autre que celui de docs/CONSERVATION-DONNEES.md ; une durée sans point de départ ; « 10 ans » en chiffres ;
 // une valeur des réglages absente de la nature ; le texte d'avant le lot C-a (« rattachements fixés avec la suppression à
-// venir », « détail fixé avec la suppression à venir », « Pas encore appliquée » sur les lignes 1, 5 et 8).
+// venir », « détail fixé avec la suppression à venir », « Pas encore appliquée » sur les lignes 1, 5 et 8). Lot C-b : ligne 2 du
+// compte rendu non signé à la règle du signé ; lignes 5 et 8 sans « signé » ; ligne 12 qui nomme le gel ; ligne 14 du gel.
+// Lectures écartées : le compte rendu non signé « Sans limite » ou « Jamais supprimées » (B1 de C-a, abandonné) ; son départ pris
+// à la signature ; treize lignes (gel absent) ; le texte de C-a (« comptes rendus signés ») sur les envois et les entrées.
 const RATTACHEMENTS = 'par l’intervention ou une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché, toutes périodes du contrat confondues)';
 const REFERENCE_INSTALLATION: LigneConservation[] = [
   {
@@ -95,11 +105,11 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
   },
   {
     donnee: 'Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers',
-    duree: 'Sans limite',
-    depart: '—',
-    nature: 'Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société',
-    source: 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490), soit dix ans au moins ; au-delà, et pour une intervention non facturée, aucune durée légale : durée à fixer (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste',
-    application: 'Jamais supprimées',
+    duree: 'Dix ans (règle des dix ans) ; aucune durée supplémentaire réglée',
+    depart: `Plus tardive de la création du compte rendu et des factures ou avoirs émis rattachés à l’intervention, ${RATTACHEMENTS}`,
+    nature: 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)',
+    source: 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490) ; intervention non facturée : aucune durée légale, durée choisie par la société (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste',
+    application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
     donnee: 'Journal des factures et des avoirs, du plan comptable et des règles comptables',
@@ -119,10 +129,10 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
   },
   {
     donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
-    duree: 'Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus signés de l’intervention ; envoi d’un rapport de chantier : dix ans (règle des dix ans), et pas avant la suppression des comptes rendus signés des interventions du chantier',
+    duree: 'Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : dix ans (règle des dix ans), et pas avant la suppression des comptes rendus des interventions du chantier',
     depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',
-    nature: 'Choix de la société, qui suit les comptes rendus signés',
-    source: 'Celle du compte rendu signé (première ligne), qu’elle suit',
+    nature: 'Choix de la société, qui suit les comptes rendus',
+    source: 'Celle des comptes rendus (deux premières lignes), qu’elle suit',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
@@ -143,8 +153,8 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
   },
   {
     donnee: 'Journal des chantiers : interventions, comptes rendus et signatures',
-    duree: `Dix ans (règle des dix ans) si une facture ou un avoir émis est rattaché à l’intervention, ${RATTACHEMENTS} ; sinon, celle des données sans lien comptable (cinq ans, comptés depuis le 31-12 de l’année). Entrées d’un compte rendu signé : celle du compte rendu signé (première ligne) ; entrée d’un compte rendu non signé : sans limite`,
-    depart: 'Dernière activité de la chaîne d’interventions, ou, si elle est plus tardive, dernière facture ou dernier avoir émis rattaché ; suppression d’un bloc, une fois toutes les interventions de la chaîne terminées ou annulées, aucune à suivre, aucune facture en brouillon, et ses chantiers et contrats terminés ou annulés ; entrées d’un compte rendu signé : celui du compte rendu signé',
+    duree: `Dix ans (règle des dix ans) si une facture ou un avoir émis est rattaché à l’intervention, ${RATTACHEMENTS} ; sinon, celle des données sans lien comptable (cinq ans, comptés depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature : celle du compte rendu (deux premières lignes)`,
+    depart: 'Dernière activité de la chaîne d’interventions, ou, si elle est plus tardive, dernière facture ou dernier avoir émis rattaché ; suppression d’un bloc, une fois toutes les interventions de la chaîne terminées ou annulées, aucune à suivre, aucune facture en brouillon, et ses chantiers et contrats terminés ou annulés ; entrées d’un compte rendu : celui du compte rendu',
     nature: 'Règle légale ou réglage de la société, selon la facturation',
     source: 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
@@ -174,11 +184,11 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
-    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning et fiche intervenant)',
+    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, fiche intervenant et gel en cas de litige)',
     duree: '90 jours (réglage de 1 à 90 jours ; 90 à l’installation)',
     depart: 'Date de l’entrée',
     nature: 'Réglage de la société (valeur actuelle : 90 jours) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer',
-    source: 'Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : dix ans si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer',
+    source: 'Comptes, droits, modules, clés d’intégration, partage du planning et gels en cas de litige : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : dix ans si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
@@ -189,11 +199,19 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     source: 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de Service Public Entreprendre',
     application: 'Pas encore appliquée : conservées sans limite pour l’instant',
   },
+  {
+    donnee: 'Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)',
+    duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt',
+    depart: 'Pose du gel par le super administrateur, dans l’onglet « Journal »',
+    nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé',
+    source: 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)',
+    application: 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé',
+  },
 ];
 
-test('à l’installation, le tableau a treize lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3)', () => {
+test('à l’installation, le tableau a quatorze lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3)', () => {
   const lignes = lignesConservation(INSTALLATION);
-  assert.equal(lignes.length, 13);
+  assert.equal(lignes.length, 14);
   lignes.forEach((ligne, rang) => assert.deepEqual(ligne, REFERENCE_INSTALLATION[rang], `ligne ${rang + 1}`));
 });
 
@@ -201,8 +219,11 @@ test('à l’installation, le tableau a treize lignes, dans l’ordre du tableau
 // Iris » du document : « Implémenté » → appliquée ; « Sans limite » → pas encore appliquée, sauf la ligne « toute autre cible ou
 // action », jamais supprimée (règle du code). Lectures écartées : une ligne d'écran sans catégorie du document, ou l'inverse ;
 // un état « Appliquée » pour une donnée que le document garde sans limite (le compte rendu signé, que le lot C purgera) ; la
-// ligne de prudence annoncée « pas encore appliquée », comme si une purge allait venir.
-test('l’état de chaque ligne suit la colonne « Aujourd’hui dans Iris » de docs/CONSERVATION-DONNEES.md, ligne à ligne (même nombre de lignes, même ordre)', () => {
+// ligne de prudence annoncée « pas encore appliquée », comme si une purge allait venir. Lot C-b (consigne de Claude Code du
+// 19-12-2026) : la ligne du gel, « **Implémenté** (lot C-b) » au document, se lit APPLICATION_GEL à l'écran (le gel suspend la
+// purge, il ne supprime rien) ; elle est traitée à part, et seule. Lecture écartée : « Appliquée : supprimées chaque jour… » dit
+// d'un gel, qui ne supprime rien.
+test('l’état de chaque ligne suit la colonne « Aujourd’hui dans Iris » de docs/CONSERVATION-DONNEES.md, ligne à ligne (même nombre de lignes, même ordre), la ligne du gel à part', () => {
   const section = DOC.slice(DOC.indexOf('## Tableau des durées'));
   const corps = section.slice(0, section.indexOf('\n## ', 3));
   const rangees = corps.split('\n').filter((l) => l.startsWith('| ')).slice(1).filter((l) => !/^\|\s*-/.test(l));
@@ -211,7 +232,10 @@ test('l’état de chaque ligne suit la colonne « Aujourd’hui dans Iris » de
   assert.equal(cellules.length, lignes.length, 'une ligne d’écran par ligne du tableau du document');
   cellules.forEach((c, rang) => {
     const aujourdhui = c[5];
-    const attendu = aujourdhui.startsWith('**Implémenté**') ? APPLICATION_APPLIQUEE
+    const gel = c[0].startsWith('Gel en cas de litige');
+    assert.equal(gel, rang === RANG.gel, `ligne ${rang + 1} du document : seule la dernière est celle du gel`);
+    const attendu = gel && aujourdhui.startsWith('**Implémenté**') ? APPLICATION_GEL
+      : aujourdhui.startsWith('**Implémenté**') ? APPLICATION_APPLIQUEE
       : aujourdhui.startsWith('Sans limite') && c[3] === 'Règle du code' ? APPLICATION_JAMAIS
         : aujourdhui.startsWith('Sans limite') ? APPLICATION_A_VENIR : null;
     assert.ok(attendu, `ligne ${rang + 1} du document : état « ${aujourdhui} » non reconnu`);
@@ -223,17 +247,21 @@ test('l’état de chaque ligne suit la colonne « Aujourd’hui dans Iris » de
 // « Appliquée » », numérotation d'avant la ligne du compte rendu non signé) : compte rendu signé, envois d'un compte rendu et
 // entrées liées à une intervention appliqués ; B1 : le compte rendu non signé n'est jamais supprimé. Lectures écartées : une ligne
 // du lot C-a encore « pas encore appliquée » ; la signature d'un devis (hors lot) annoncée « Appliquée » ; le compte rendu non signé
-// annoncé « Pas encore appliquée », comme si une purge allait venir.
-test('seule la signature d’un devis n’est pas encore appliquée ; le compte rendu non signé et la ligne de prudence ne sont jamais supprimés ; les dix autres sont appliquées, dont le compte rendu signé, ses envois et les entrées liées à une intervention (lot C-a, B3)', () => {
+// annoncé « Pas encore appliquée », comme si une purge allait venir. Lot C-b (cadrage, point 5 : « Appliquée » ; point 10 :
+// application de la ligne du gel) : le compte rendu non signé est appliqué ; le gel a son propre état. Lectures écartées : le compte
+// rendu non signé « Jamais supprimées » (B1 de C-a, abandonné) ; le gel annoncé « Appliquée : supprimées… ».
+test('seule la signature d’un devis n’est pas encore appliquée ; seule la ligne de prudence n’est jamais supprimée ; le gel a son état propre ; les onze autres sont appliquées, dont les comptes rendus signé et non signé, leurs envois et les entrées liées à une intervention (lots C-a et C-b, B3)', () => {
   assert.equal(APPLICATION_APPLIQUEE, 'Appliquée : supprimées chaque jour une fois la durée échue');
   assert.equal(APPLICATION_A_VENIR, 'Pas encore appliquée : conservées sans limite pour l’instant');
   assert.equal(APPLICATION_JAMAIS, 'Jamais supprimées');
+  assert.equal(APPLICATION_GEL, 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé');
   const lignes = lignesConservation(INSTALLATION);
   const rangs = (etat: string) => lignes.flatMap((l, rang) => (l.application === etat ? [rang] : []));
   assert.deepEqual(rangs(APPLICATION_A_VENIR), [RANG.signatureDevis]);
-  assert.deepEqual(rangs(APPLICATION_JAMAIS), [RANG.compteRenduNonSigne, RANG.autreEntreeChantiers]);
-  assert.equal(rangs(APPLICATION_APPLIQUEE).length, 10);
-  for (const rang of [RANG.compteRenduSigne, RANG.envoisComptesRendus, RANG.interventions]) assert.equal(lignes[rang].application, APPLICATION_APPLIQUEE, lignes[rang].donnee);
+  assert.deepEqual(rangs(APPLICATION_JAMAIS), [RANG.autreEntreeChantiers]);
+  assert.deepEqual(rangs(APPLICATION_GEL), [RANG.gel]);
+  assert.equal(rangs(APPLICATION_APPLIQUEE).length, 11);
+  for (const rang of [RANG.compteRenduSigne, RANG.compteRenduNonSigne, RANG.envoisComptesRendus, RANG.interventions]) assert.equal(lignes[rang].application, APPLICATION_APPLIQUEE, lignes[rang].donnee);
 });
 
 // Critère observable : « les durées légales (dix ans, règle (d)) comme non modifiables » ; B3, natures exactes, corrigées par la
@@ -245,8 +273,11 @@ test('seule la signature d’un devis n’est pas encore appliquée ; le compte 
 // Lot C-a (cadrage, section 4) : nature de la ligne 1, « plancher non réglable, durée supplémentaire réglable » (texte du code,
 // qui garde la distinction de RT-958-1 ; le cadrage écrit « Règle légale ou choix de la société (non facturée) ; plancher non
 // réglable, durée supplémentaire réglable », écart de forme signalé dans le rapport du rédacteur) ; envois d'un compte rendu : choix
-// de la société ; compte rendu non signé : règle de prudence, qualification à confirmer (C5).
-test('les cinq durées légales de dix ans se lisent « Règle légale, non réglable » ; le compte rendu signé distingue l’intervention facturée (règle légale) de la non facturée (choix de la société), plancher non réglable et durée supplémentaire réglable ; les deux réglages, « Réglage de la société (valeur actuelle : …) » ; les autres natures sont celles de B3 et du lot C-a', () => {
+// de la société ; compte rendu non signé : règle de prudence, qualification à confirmer (C5). Lot C-b (cadrage, point 5 :
+// « nature : règle légale pour une intervention facturée, même durée par décision de Nelson du 19-12-2026 sinon » ; point 10 :
+// gel, « nature : choix de la société ») : le compte rendu non signé n'est plus une règle de prudence. Lectures écartées : « Règle de
+// prudence, fixée dans le code » gardée pour le compte rendu non signé ; le gel présenté comme une règle légale.
+test('les cinq durées légales de dix ans se lisent « Règle légale, non réglable » ; les comptes rendus signé et non signé distinguent l’intervention facturée (règle légale) de la non facturée (choix de la société), plancher non réglable et durée supplémentaire réglable ; les deux réglages, « Réglage de la société (valeur actuelle : …) » ; le gel, un choix de la société ; les autres natures sont celles de B3 et des lots C-a et C-b', () => {
   assert.equal(NATURE_LEGALE, 'Règle légale, non réglable');
   const lignes = lignesConservation(INSTALLATION);
   for (const rang of [RANG.journalFactures, RANG.envoisPieces, RANG.chantiersComptables, RANG.identiteFiscale, RANG.referentiels]) {
@@ -256,15 +287,16 @@ test('les cinq durées légales de dix ans se lisent « Règle légale, non rég
     lignes[RANG.compteRenduSigne].nature,
     'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)',
   );
-  assert.equal(lignes[RANG.compteRenduNonSigne].nature, 'Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société');
-  assert.equal(lignes[RANG.envoisComptesRendus].nature, 'Choix de la société, qui suit les comptes rendus signés');
+  assert.equal(lignes[RANG.compteRenduNonSigne].nature, 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)');
+  assert.equal(lignes[RANG.envoisComptesRendus].nature, 'Choix de la société, qui suit les comptes rendus');
+  assert.equal(lignes[RANG.gel].nature, 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé');
   assert.equal(lignes[RANG.interventions].nature, 'Règle légale ou réglage de la société, selon la facturation');
   assert.equal(lignes[RANG.sansLienComptable].nature, 'Réglage de la société (valeur actuelle : cinq ans)');
   assert.equal(lignes[RANG.autreEntreeChantiers].nature, 'Règle de prudence, fixée dans le code');
   assert.ok(lignes[RANG.autresTypes].nature.startsWith('Réglage de la société (valeur actuelle : 90 jours)'));
   assert.equal(lignes[RANG.signatureDevis].nature, 'Règle légale, qualification à confirmer par un juriste');
   assert.equal(lignes.filter((l) => l.nature === NATURE_LEGALE).length, 5, 'aucune autre ligne « Règle légale, non réglable »');
-  assert.deepEqual(lignes.filter((l) => /fixée dans le code/.test(l.nature)).map((l) => l.nature), ['Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société', 'Règle de prudence, fixée dans le code']);
+  assert.deepEqual(lignes.filter((l) => /fixée dans le code/.test(l.nature)).map((l) => l.nature), ['Règle de prudence, fixée dans le code']);
 });
 
 // Cadrage, périmètre 2 (« les valeurs actuelles des deux réglages […], lues de l'API ») ; N3 (« toutes les durées de dix ans
@@ -276,13 +308,14 @@ test('les cinq durées légales de dix ans se lisent « Règle légale, non rég
 test('les durées affichées sont celles que rend l’API : 37 jours, trois ans et sept ans remplacent 90 jours, cinq ans et dix ans dans chaque ligne qui les porte, et dans la règle au-dessus du tableau (N3)', () => {
   const lignes = lignesConservation(valeurs({ conservationJours: 37, conservationSansLienComptableAns: 3, conservationReferentielsAns: 7 }));
   const sept = 'Sept ans (règle des sept ans)';
-  for (const rang of [RANG.compteRenduSigne, RANG.journalFactures, RANG.envoisPieces, RANG.chantiersComptables, RANG.identiteFiscale, RANG.interventions, RANG.referentiels, RANG.signatureDevis]) {
+  // Lot C-b : la durée du compte rendu non signé suit aussi la règle de l'API.
+  for (const rang of [RANG.compteRenduSigne, RANG.compteRenduNonSigne, RANG.journalFactures, RANG.envoisPieces, RANG.chantiersComptables, RANG.identiteFiscale, RANG.interventions, RANG.referentiels, RANG.signatureDevis]) {
     assert.ok(lignes[rang].duree.startsWith(sept), `${lignes[rang].donnee} : ${lignes[rang].duree}`);
   }
   // Lot C-a : la règle des dix ans de l'envoi d'un rapport de chantier vient aussi de l'API.
   assert.ok(lignes[RANG.envoisComptesRendus].duree.includes('envoi d’un rapport de chantier : sept ans (règle des sept ans), et pas avant'), lignes[RANG.envoisComptesRendus].duree);
   assert.equal(lignes[RANG.journalFactures].duree, `${sept} ; jamais pour l’annulation d’une facture annulée sans avoir`);
-  assert.equal(lignes[RANG.interventions].duree, `${sept} si une facture ou un avoir émis est rattaché à l’intervention, ${RATTACHEMENTS} ; sinon, celle des données sans lien comptable (trois ans, comptés depuis le 31-12 de l’année). Entrées d’un compte rendu signé : celle du compte rendu signé (première ligne) ; entrée d’un compte rendu non signé : sans limite`);
+  assert.equal(lignes[RANG.interventions].duree, `${sept} si une facture ou un avoir émis est rattaché à l’intervention, ${RATTACHEMENTS} ; sinon, celle des données sans lien comptable (trois ans, comptés depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature : celle du compte rendu (deux premières lignes)`);
   assert.equal(lignes[RANG.signatureDevis].duree, `${sept} pour un devis qui a conduit à une facture (à confirmer) ; sans facture, à fixer avec la qualification`);
   assert.equal(lignes[RANG.sansLienComptable].duree, 'Trois ans (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée');
   assert.equal(lignes[RANG.sansLienComptable].nature, 'Réglage de la société (valeur actuelle : trois ans)');
@@ -314,7 +347,7 @@ test('les jours s’écrivent en chiffres, « 1 jour » au singulier et « N jou
   assert.ok(un[RANG.autresTypes].nature.startsWith('Réglage de la société (valeur actuelle : 1 jour) ;'));
   assert.equal(un[RANG.sansLienComptable].duree, 'Un an (réglage de un à cinq ans ; cinq ans à l’installation), compté depuis le 31-12 de l’année de l’entrée');
   assert.equal(un[RANG.sansLienComptable].nature, 'Réglage de la société (valeur actuelle : un an)');
-  assert.ok(un[RANG.interventions].duree.includes('; sinon, celle des données sans lien comptable (un an, compté depuis le 31-12 de l’année). Entrées d’un compte rendu signé'));
+  assert.ok(un[RANG.interventions].duree.includes('; sinon, celle des données sans lien comptable (un an, compté depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature'));
 
   const deux = lignesConservation(valeurs({ conservationJours: 2, conservationSansLienComptableAns: 2 }));
   assert.equal(deux[RANG.autresTypes].duree, '2 jours (réglage de 1 à 90 jours ; 90 à l’installation)');
@@ -336,6 +369,7 @@ test('les jours s’écrivent en chiffres, « 1 jour » au singulier et « N jou
 test('une durée légale au-delà de dix ans rendue par l’API est reprise en chiffres, et non ramenée à dix ans', () => {
   const lignes = lignesConservation(valeurs({ conservationReferentielsAns: 12 }));
   assert.equal(lignes[RANG.compteRenduSigne].duree, '12 ans (règle des 12 ans) ; aucune durée supplémentaire réglée');
+  assert.equal(lignes[RANG.compteRenduNonSigne].duree, '12 ans (règle des 12 ans) ; aucune durée supplémentaire réglée');
   assert.ok(texteRegleDixAns(12).startsWith('Règle des 12 ans (durée légale, fixée dans le code : LPF art. L102 B'));
 });
 
@@ -343,8 +377,10 @@ test('une durée légale au-delà de dix ans rendue par l’API est reprise en c
 // 10 ans). Valeurs lues de l'API : 0, 1 (singulier), 3 et 10 (borne haute). Lectures écartées : une durée supplémentaire écrite en
 // dur ou absente de l'écran ; « plus 3 ans » en chiffres ; « plus un ans » ; la durée supplémentaire reportée sur une autre ligne
 // (envois d'un compte rendu, entrées liées à une intervention, qui suivent pourtant le compte rendu signé) ; la somme écrite à la
-// place de la règle (« Treize ans ») ; la nature de la ligne qui changerait avec la valeur.
-test('la durée supplémentaire des comptes rendus signés, lue de l’API, s’écrit sur la seule durée du compte rendu signé : « aucune durée supplémentaire réglée » à 0, sinon « plus un an », « plus trois ans », « plus dix ans de durée supplémentaire réglée »', () => {
+// place de la règle (« Treize ans ») ; la nature de la ligne qui changerait avec la valeur. Lot C-b (QN-962-1 A : « dix ans […],
+// plus la durée supplémentaire » pour le compte rendu non signé) : la même durée s'écrit sur la ligne du compte rendu non signé.
+// Lecture écartée : la durée supplémentaire réservée au compte rendu signé (règle de C-a).
+test('la durée supplémentaire des comptes rendus, lue de l’API, s’écrit sur les seules durées des comptes rendus signé et non signé, identiques : « aucune durée supplémentaire réglée » à 0, sinon « plus un an », « plus trois ans », « plus dix ans de durée supplémentaire réglée » (lot C-b)', () => {
   const reference = lignesConservation(INSTALLATION);
   for (const [ans, duree] of [
     [0, 'Dix ans (règle des dix ans) ; aucune durée supplémentaire réglée'],
@@ -353,15 +389,17 @@ test('la durée supplémentaire des comptes rendus signés, lue de l’API, s’
     [10, 'Dix ans (règle des dix ans), plus dix ans de durée supplémentaire réglée'],
   ] as const) {
     const lignes = lignesConservation(valeurs({ conservationComptesRendusSupplementAns: ans }));
-    assert.equal(lignes[RANG.compteRenduSigne].duree, duree, `${ans} an(s)`);
+    const comptesRendus: number[] = [RANG.compteRenduSigne, RANG.compteRenduNonSigne];
+    for (const rang of comptesRendus) assert.equal(lignes[rang].duree, duree, `${ans} an(s), ligne ${rang + 1}`);
     lignes.forEach((ligne, rang) => assert.deepEqual(
-      rang === RANG.compteRenduSigne ? { ...ligne, duree: '' } : ligne,
-      rang === RANG.compteRenduSigne ? { ...reference[rang], duree: '' } : reference[rang],
+      comptesRendus.includes(rang) ? { ...ligne, duree: '' } : ligne,
+      comptesRendus.includes(rang) ? { ...reference[rang], duree: '' } : reference[rang],
       `${ans} an(s), ligne ${rang + 1}`,
     ));
   }
-  // La règle légale vient de l'API, la durée supplémentaire s'y ajoute sans la remplacer.
-  assert.equal(lignesConservation(valeurs({ conservationReferentielsAns: 7, conservationComptesRendusSupplementAns: 3 }))[RANG.compteRenduSigne].duree, 'Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée');
+  // La règle légale vient de l'API, la durée supplémentaire s'y ajoute sans la remplacer, sur les deux lignes.
+  const sept = lignesConservation(valeurs({ conservationReferentielsAns: 7, conservationComptesRendusSupplementAns: 3 }));
+  for (const rang of [RANG.compteRenduSigne, RANG.compteRenduNonSigne]) assert.equal(sept[rang].duree, 'Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée', `ligne ${rang + 1}`);
 });
 
 // Accord du participe de la ligne des données sans lien comptable (relecture de l'expert-comptable du 19-12-2026 sur la PR 958 :
@@ -400,13 +438,14 @@ test('dureeEnAns et nomTypeProtege, exportées pour l’onglet, gardent leur éc
 // sont nommés dans l'ordre reçu ; les autres types, tous ceux du journal moins ceux-là. Lectures écartées : une liste écrite en
 // dur (la ligne des types protégés ne changerait pas avec la réponse) ; un type protégé laissé aussi parmi les « autres
 // entrées » ; un type du journal nommé nulle part ; un code (SOCIETE, MAIN_OEUVRE) au lieu de son nom ; « a, b, c et d » écrit
-// « a, b, c, d » ; « et » devant un seul nom.
+// « a, b, c, d » ; « et » devant un seul nom. Lot C-b (cadrage, point 10 : « la ligne « autres entrées » du journal des
+// paramètres nomme le nouveau type ») : « gel en cas de litige », en dernier.
 test('les types protégés sont nommés dans l’ordre que rend l’API, les autres types sont tous ceux du journal moins ceux-là, sans code', () => {
   const deuxTypes = lignesConservation(valeurs({ typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] }));
   assert.equal(deuxTypes[RANG.referentiels].donnee, 'Journal des paramètres et des droits : conservation du journal et identité et exercice comptable de la société');
   assert.equal(
     deuxTypes[RANG.autresTypes].donnee,
-    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, mains d’œuvre et fiche intervenant)',
+    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, mains d’œuvre, fiche intervenant et gel en cas de litige)',
   );
   const unType = lignesConservation(valeurs({ typesReferentielsFacturation: ['MAIN_OEUVRE'] }));
   assert.equal(unType[RANG.referentiels].donnee, 'Journal des paramètres et des droits : mains d’œuvre');
@@ -431,15 +470,17 @@ test('à l’installation, chaque type du journal des paramètres et des droits 
 });
 
 // B3 : « Chaque ligne a une source non vide (texte, ou « Celle du compte rendu signé », ou « Aucun texte : … ») ». Toutes les
-// cellules sont remplies. Lectures écartées : une source vide ou un tiret ; une ligne légale sans texte cité.
-test('aucune ligne sans source : chaque source cite un texte, ou renvoie au compte rendu signé, ou dit « Aucun texte : … » ; aucune cellule vide', () => {
-  const REFERENCE = /BOI-|LPF art\.|C\. com\. art\.|C\. civ\. art\.|C\. consom\. art\.|CNIL|fiche F10029/;
+// cellules sont remplies. Lectures écartées : une source vide ou un tiret ; une ligne légale sans texte cité. Lot C-b : le renvoi
+// des envois se lit « Celle des comptes rendus (deux premières lignes) » ; la source du gel cite le règlement général sur la
+// protection des données en toutes lettres, article compris (consigne de Claude Code : pas de sigle).
+test('aucune ligne sans source : chaque source cite un texte, ou renvoie aux comptes rendus, ou dit « Aucun texte : … » ; aucune cellule vide', () => {
+  const REFERENCE = /BOI-|LPF art\.|C\. com\. art\.|C\. civ\. art\.|C\. consom\. art\.|CNIL|fiche F10029|Règlement général sur la protection des données, art\. \d/;
   for (const jeu of [INSTALLATION, valeurs({ conservationJours: 1, conservationSansLienComptableAns: 1, conservationReferentielsAns: 7, typesReferentielsFacturation: ['SOCIETE'] })]) {
     for (const ligne of lignesConservation(jeu)) {
       for (const [champ, texte] of Object.entries(ligne)) assert.ok(texte.trim().length > 0, `${ligne.donnee} : ${champ} vide`);
       assert.notEqual(ligne.source.trim(), '—', ligne.donnee);
       assert.ok(
-        REFERENCE.test(ligne.source) || ligne.source.startsWith('Celle du compte rendu signé') || ligne.source.startsWith('Aucun texte : '),
+        REFERENCE.test(ligne.source) || ligne.source.startsWith('Celle des comptes rendus (deux premières lignes)') || ligne.source.startsWith('Aucun texte : '),
         `${ligne.donnee} : source sans texte cité (${ligne.source})`,
       );
     }
@@ -523,22 +564,25 @@ test('textes fixes : titre, colonnes, introduction (N4, E9), renvoi vers l’ong
   assert.deepEqual([...COLONNES_CONSERVATION], ['Donnée', 'Durée', 'Point de départ', 'Nature', 'Source', 'Application']);
   assert.equal(
     INTRODUCTION_CONSERVATION,
-    'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus signés et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes, ainsi que les comptes rendus non signés, ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.',
+    'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Un gel en cas de litige suspend la suppression, à leur échéance, des données d’un client (dernière ligne). Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.',
   );
+  // Lot C-b : les comptes rendus non signés ne sont plus annoncés jamais supprimés. Lecture écartée : le texte de C-a.
+  assert.doesNotMatch(INTRODUCTION_CONSERVATION, /comptes rendus non signés/);
   assert.ok(!INTRODUCTION_CONSERVATION.includes('jamais supprimés par Iris'), 'N4');
   // E9 : la durée des pièces n'est pas « à fixer » librement par la société, elle est à sourcer. Lecture écartée : « reste à fixer
   // par la société », texte d'avant la relecture.
   assert.doesNotMatch(INTRODUCTION_CONSERVATION, /à fixer par la société/);
   // Lot C-a : trois durées réglables, la durée supplémentaire des comptes rendus signés comprise ; les durées légales ne se
-  // réduisent pas (la durée supplémentaire les allonge). Lecture écartée : « deux durées réglables » (texte d'avant le lot).
-  assert.equal(TEXTE_REGLAGES_CONSERVATION, 'Les trois durées réglables (autres entrées du journal des paramètres et des droits, données sans lien comptable, durée supplémentaire des comptes rendus signés) se modifient dans l’onglet « Journal », par le super administrateur ; chaque changement est journalisé. Les durées légales ne se réduisent pas.');
+  // réduisent pas (la durée supplémentaire les allonge). Lecture écartée : « deux durées réglables » (texte d'avant le lot). Lot
+  // C-b : « comptes rendus » sans « signés » ; le gel se pose et se lève au même endroit, par le même compte.
+  assert.equal(TEXTE_REGLAGES_CONSERVATION, 'Les trois durées réglables (autres entrées du journal des paramètres et des droits, données sans lien comptable, durée supplémentaire des comptes rendus) se modifient dans l’onglet « Journal », par le super administrateur, qui y pose et lève aussi les gels en cas de litige ; chaque changement est journalisé. Les durées légales ne se réduisent pas.');
   assert.equal(
     AVERTISSEMENT_CONSERVATION_SANS_EXERCICE,
     'Aucune donnée liée à la comptabilité n’est supprimée : la date de clôture de l’exercice n’est pas renseignée. Le super administrateur la saisit dans la page Société (menu « Réglages »), bloc « Exercice comptable ». Une entrée antérieure au premier exercice n’est pas supprimée non plus.',
   );
   assert.equal(
     TEXTE_VALIDATION_JURISTE,
-    'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.',
+    'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige (quand le poser et le lever, son unité, les données sans client qu’il ne couvre pas), l’accès aux données gelées, l’information de la personne avant la levée d’un gel posé à sa demande, le contenu du motif et la durée de la trace d’un gel ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.',
   );
   assert.equal(MESSAGE_CONSERVATION_IMPOSSIBLE, 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.');
   assert.ok(lignesConservation(INSTALLATION)[RANG.autresTypes].nature.endsWith('; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer'), 'N5');
@@ -560,9 +604,9 @@ test('l’introduction n’annonce aucune suppression pour les lignes « Pas enc
   const lignes = lignesConservation(INSTALLATION);
   assert.ok(lignes.some((l) => l.application === APPLICATION_A_VENIR));
   assert.ok(APPLICATION_A_VENIR.endsWith('conservées sans limite pour l’instant'));
-  // Les données que l'introduction nomme comme conservées sont celles des lignes « Pas encore appliquée » : comptes rendus
-  // signés et signatures des devis (lignes 1 et 12), nommés en tête.
-  assert.ok(INTRODUCTION_CONSERVATION.startsWith('Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus signés et les signatures des devis.'));
+  // Les données que l'introduction nomme en tête : entrées des journaux, comptes rendus d'intervention (signés ou non, lignes 1 et
+  // 2, depuis le lot C-b) et signatures des devis (ligne 13, la seule « Pas encore appliquée »).
+  assert.ok(INTRODUCTION_CONSERVATION.startsWith('Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus d’intervention et les signatures des devis.'));
 });
 
 // Aucun texte affiché ne cite un code interne du circuit : lot (« lot C », « lot B », « lot 3b »), PR ou issue numérotée,

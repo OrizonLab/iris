@@ -293,3 +293,23 @@ test('au journal, les cinq couleurs de la société se lisent sous des libellés
   for (const champ of ['couleurPrimaire', 'couleurSecondaire', 'nom', undefined]) assert.equal(lisible(null, champ), '—', String(champ));
   assert.equal(lisible('#1e3a8a', 'couleurPrimaire'), '#1e3a8a');
 });
+
+// Lot C-b des durées de conservation (cadrage, point 9, B5 : journal GEL_CONSERVATION, actions CREATION et LEVEE, motif dans
+// « apres » et « avant ») ; réponse de Claude Code du 19-12-2026 : « avant.poseLe est l'instant ISO ; l'écran du journal l'affiche
+// « JJ-MM-AAAA » au fuseau de la société (champ « Posé le »), et l'action LEVEE se lit « Levée » ». Instant à cheval sur minuit :
+// 19-12-2026 à 23 h 30 UTC est le 20-12-2026 à Paris et le 19-12-2026 en Martinique ; ces tests tournent sous
+// TZ=Pacific/Gambier (UTC − 9), où ce serait le 19-12-2026 à 14 h 30. Lectures écartées : l'instant ISO affiché tel quel ; la date
+// UTC ou celle du navigateur ; AAAA-MM-JJ ou JJ/MM/AAAA ; l'heure ajoutée ; le code LEVEE ou celui des champs affichés ; tout
+// texte d'allure ISO formaté comme une date (le motif reste tel que saisi).
+test('au journal, un gel en cas de litige se lit en clair : action « Levée », champs « Client (identifiant) », « Motif » et « Posé le », la date de pose en JJ-MM-AAAA au fuseau de la société', () => {
+  assert.equal(ACTIONS_JOURNAL.LEVEE, 'Levée');
+  assert.equal(ACTIONS_JOURNAL.CREATION, 'Création');
+  assert.deepEqual([CHAMPS_JOURNAL.clientId, CHAMPS_JOURNAL.motif, CHAMPS_JOURNAL.poseLe], ['Client (identifiant)', 'Motif', 'Posé le']);
+  assert.equal(lisible('2026-12-19T23:30:00.000Z', 'poseLe', 'Europe/Paris'), '20-12-2026');
+  assert.equal(lisible('2026-12-19T23:30:00.000Z', 'poseLe', 'America/Martinique'), '19-12-2026');
+  assert.equal(lisible('2027-01-01T02:00:00.000Z', 'poseLe', 'America/Martinique'), '31-12-2026');
+  assert.equal(lisible('2027-01-01T02:00:00.000Z', 'poseLe', 'Europe/Paris'), '01-01-2027');
+  assert.equal(lisible('2026-12-19T23:30:00.000Z', 'motif', 'Europe/Paris'), '2026-12-19T23:30:00.000Z', 'un motif d’allure ISO reste tel que saisi');
+  assert.equal(lisible('TEST Litige sur la facture de mars', 'motif', 'Europe/Paris'), 'TEST Litige sur la facture de mars');
+  for (const texte of [ACTIONS_JOURNAL.LEVEE, CHAMPS_JOURNAL.clientId, CHAMPS_JOURNAL.motif, CHAMPS_JOURNAL.poseLe]) assert.ok(!texte.includes('\''), texte);
+});

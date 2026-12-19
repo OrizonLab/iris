@@ -64,6 +64,7 @@ model User {
   reglementsSaisis        Reglement[]                @relation("ReglementAuteur")
   reglementsContrepasses  Reglement[]                @relation("ReglementContrepassation")
   journauxSaisie          JournalSaisieChantier[]     @relation("JournalSaisieChantierAuteur")
+  gelsConservationPoses   GelConservation[]           @relation("GelConservationPosePar")
   journauxComptables      JournalCompteComptable[]
   journauxRegles          JournalRegleComptable[]
   achatsCrees             AchatReel[]                 @relation("AchatReelCreePar")
@@ -677,6 +678,7 @@ model Client {
   chantiers            Chantier[] @relation("ChantierClient")
   factures             Facture[]
   reglements           Reglement[]
+  gelConservation      GelConservation?
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 }
@@ -1670,6 +1672,23 @@ model InterventionAffectation {
 // saisis, avec leur auteur et leur date. Les corrections futures créent une nouvelle trace. Figé en
 // base (#223) : ni modification, ni suppression, ni vidage ; une intervention qui en porte un ne se
 // supprime pas.
+// Gel en cas de litige (lot C-b des durées de conservation ; RGPD art. 17, 3, e ; avis de l'expert-comptable du 18-12-2026
+// sur #953) : tant qu'un client est gelé, aucune de ses données que la purge supprimerait n'est supprimée, ni par la purge ni en base (fonctions
+// *_echue de la migration 20261219200000_conservation_gel_litige). Unité : le client (réponse de Nelson du 19-12-2026,
+// « Toutes les données d'un client »). Une
+// ligne n'existe que tant que le gel est actif : le lever la supprime (journal des paramètres et des droits, type
+// GEL_CONSERVATION) ; elle ne se modifie pas (déclencheur) ; motif de 1 à 500 caractères (GelConservation_motif_check).
+model GelConservation {
+  id         String   @id @default(uuid())
+  clientId   String   @unique
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  motif      String
+  poseLe     DateTime @default(now())
+  poseParId  String
+  posePar    User     @relation("GelConservationPosePar", fields: [poseParId], references: [id], onDelete: Restrict)
+  poseParNom String
+}
+
 model InterventionRapport {
   id             String       @id @default(uuid())
   interventionId String

@@ -157,18 +157,20 @@ export function rendreComptesRendus({ pdf, ligne, rapports, statut, creeLe, fuse
   }
 }
 
-// Lot C-a des durées de conservation (B4 du contrôle de cohérence du cadrage ; micro-arbitrage d'affichage, règle 5, choix
-// par défaut, à confirmer) : un compte rendu signé se supprime à l'échéance de sa durée de conservation, jamais avant le
-// 31-12 de la dixième année qui suit la création de l'intervention (dix ans au moins depuis le 31-12 de l'année de la
-// signature, postérieure à la création). Jusque-là, « Non signé par le client » reste certain ; au-delà, Iris ne sait plus
-// si un compte rendu signé a existé, et le dit. La clôture exige un compte rendu et un compte rendu non signé n'est jamais
-// supprimé : une intervention terminée sans plus aucun compte rendu a perdu ses comptes rendus signés.
+// Lots C-a et C-b des durées de conservation (B4 du contrôle de cohérence du cadrage de C-a ; micro-arbitrage d'affichage,
+// règle 5, choix par défaut, à confirmer) : un compte rendu, signé ou non (réponse de Nelson du 19-12-2026, « Comme un compte
+// rendu signé »), se supprime à l'échéance de sa durée de conservation, jamais avant le 31-12 de la dixième année qui suit la
+// création de l'intervention (dix ans au moins depuis le 31-12 de l'année de la signature ou de la création du compte rendu,
+// postérieures à la création de l'intervention). Jusque-là, « Non signé par le client » reste certain ; au-delà, Iris ne sait
+// plus si un compte rendu signé a existé, et le dit. Une intervention terminée sans plus aucun compte rendu a perdu ses
+// comptes rendus, signés ou non (N-962-1 de l'avis sur #962) : son PDF du compte rendu est refusé, le rapport de chantier
+// l'imprime.
 export const TEXTE_NON_SIGNE = 'Non signé par le client';
 export const TEXTE_AUCUN_COMPTE_RENDU_SIGNE_CONSERVE = 'Aucun compte rendu signé conservé';
-export const TEXTE_COMPTES_RENDUS_SIGNES_SUPPRIMES = 'Comptes rendus signés supprimés à l’échéance de leur durée de conservation';
+export const TEXTE_COMPTES_RENDUS_SUPPRIMES = 'Comptes rendus supprimés à l’échéance de leur durée de conservation';
 
 export function texteSansCompteRenduSigne(nombreDeComptesRendus: number, creeLe: Date, fuseau: string, instant = new Date()): string {
   const suppressionPossible = aujourdHuiEntreprise(fuseau, instant) > `${anneeEntreprise(creeLe, fuseau) + 10}-12-31`;
   if (!suppressionPossible) return TEXTE_NON_SIGNE;
-  return nombreDeComptesRendus ? TEXTE_AUCUN_COMPTE_RENDU_SIGNE_CONSERVE : TEXTE_COMPTES_RENDUS_SIGNES_SUPPRIMES;
+  return nombreDeComptesRendus ? TEXTE_AUCUN_COMPTE_RENDU_SIGNE_CONSERVE : TEXTE_COMPTES_RENDUS_SUPPRIMES;
 }

@@ -18,6 +18,9 @@ type Props = {
   /** Client déjà lié (fiche chantier) : proposé hors recherche même s'il est au-delà des 200
    * premiers ou désactivé, pour que l'enregistrer tel quel ne le remplace jamais. */
   clientActuel?: ClientActuel | null;
+  /** Clients désactivés seulement (gel en cas de litige, lot C-b de la conservation). Le formulaire remonte le sélecteur
+   * (`key`) quand cette valeur change. */
+  desactives?: boolean;
 };
 
 /**
@@ -27,7 +30,7 @@ type Props = {
  * le formulaire ne garde jamais un client qui n'est plus proposé. La recherche est un état interne :
  * un formulaire qui passe d'un enregistrement à un autre remonte le sélecteur (`key`) pour la vider.
  */
-export function SelecteurClient({ id, name, label, valeur, onChange, required, clientActuel }: Props) {
+export function SelecteurClient({ id, name, label, valeur, onChange, required, clientActuel, desactives = false }: Props) {
   const [initiaux, setInitiaux] = useState<ClientResume[]>([]);
   const [chargementInitial, setChargementInitial] = useState(true);
   const [erreurInitiale, setErreurInitiale] = useState('');
@@ -41,7 +44,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
     let actif = true;
     void (async () => {
       try {
-        const response = await apiFetch(cheminClientsSelecteur());
+        const response = await apiFetch(cheminClientsSelecteur(undefined, desactives));
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error || 'Chargement des clients impossible.');
         if (actif) setInitiaux(Array.isArray(data) ? data : (data.clients || []));
@@ -52,7 +55,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
       }
     })();
     return () => { actif = false; };
-  }, []);
+  }, [desactives]);
 
   useEffect(() => {
     const q = recherche.trim();
@@ -60,7 +63,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
     const numero = requete.current;
     const minuteur = window.setTimeout(async () => {
       try {
-        const response = await apiFetch(cheminClientsSelecteur(q));
+        const response = await apiFetch(cheminClientsSelecteur(q, desactives));
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error || 'Recherche impossible.');
         if (numero === requete.current) setResultats(data.clients || []);
@@ -71,7 +74,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
       }
     }, 250);
     return () => window.clearTimeout(minuteur);
-  }, [recherche]);
+  }, [recherche, desactives]);
 
   const chercher = (texte: string) => {
     requete.current += 1;
@@ -106,7 +109,7 @@ export function SelecteurClient({ id, name, label, valeur, onChange, required, c
           {enRecherche ? `${LIMITE_CLIENTS} clients maximum affichés ; veuillez affiner votre recherche.` : `Seuls les ${LIMITE_CLIENTS} premiers clients sont listés : recherchez les autres par leur nom ou leur SIREN.`}
         </p>
       )}
-      {enRecherche && !enCours && !erreur && options.length === 0 && <p role="status" className="text-sm text-gray-500">Aucun client actif trouvé.</p>}
+      {enRecherche && !enCours && !erreur && options.length === 0 && <p role="status" className="text-sm text-gray-500">{desactives ? 'Aucun client désactivé trouvé.' : 'Aucun client actif trouvé.'}</p>}
     </div>
   );
 }

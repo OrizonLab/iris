@@ -3522,6 +3522,7 @@ SA | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps s
 SA | POST /api/interventions/:id/site | intervention-terminee-motif | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
 SA | POST /api/interventions/:id/site | intervention-terminee-signee | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
 SA | POST /api/interventions/:id/site | visite-contrat | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier)
+SA | POST /api/journal-administration/gels-conservation | — | défaut, corps client actif et motif | 201 écrit (GelConservation,JournalAdministration)
 SA | POST /api/mentions-legales | — | défaut, corps mentions, CGV, pénalités, escompte et indemnité | 201 écrit (JournalAdministration,MentionsLegalesVersion)
 SA | POST /api/mentions-legales/:version/publier | version-publiee-inactive | défaut | 200 écrit (JournalAdministration,MentionsLegalesVersion)
 SA | POST /api/planning/events | chantierId=chantier-ac | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
