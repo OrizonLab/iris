@@ -29,16 +29,17 @@ const NOMS_TYPES_PROTEGES: Record<string, string> = {
 
 const NOMBRES_EN_LETTRES = ['un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
 
-// Un type inconnu de la table : son libellé du filtre en minuscule initiale, ou à défaut son code.
-function nomTypeProtege(type: string): string {
+// Un type inconnu de la table : son libellé du filtre en minuscule initiale, ou à défaut son code. Exportée pour l'onglet
+// « Conservation » (lib/conservationDonnees.ts), qui nomme aussi les autres types.
+export function nomTypeProtege(type: string): string {
   const nom = NOMS_TYPES_PROTEGES[type];
   if (nom) return nom;
   const libelle = LIBELLES_TYPES_JOURNAL[type];
   return libelle ? libelle.charAt(0).toLowerCase() + libelle.slice(1) : type;
 }
 
-// De un à dix en lettres, au-delà en chiffres ; « an » au singulier pour un.
-function dureeEnAns(ans: number): string {
+// De un à dix en lettres, au-delà en chiffres ; « an » au singulier pour un. Exportée pour l'onglet « Conservation ».
+export function dureeEnAns(ans: number): string {
   const nombre = Number.isInteger(ans) && ans >= 1 && ans <= NOMBRES_EN_LETTRES.length ? NOMBRES_EN_LETTRES[ans - 1] : String(ans);
   return `${nombre} ${ans === 1 ? 'an' : 'ans'}`;
 }
@@ -61,8 +62,10 @@ export function texteReductionConservation(ans: number): string {
 
 // Durée des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, réponse de Nelson du
 // 18-12-2026 « Oui, toutes les recommandations » : cinq ans à l'installation). Bornes du réglage : celles de l'API (1 à 5 ans, plafond retenu pour lever la réserve RB-955-1 de l'avis de l'expert-comptable sur #955 ;
-// choix par défaut, à confirmer). Libellé et aide : N11 du contrôle de cohérence du cadrage ; textes : choix par défaut, à
+// confirmé par Nelson le 19-12-2026, « Oui, cinq ans au plus »). Libellé et aide : N11 du contrôle de cohérence du cadrage ; textes : choix par défaut, à
 // confirmer.
+// Libellé du réglage de la durée du journal (onglet « Journal »), sorti en constante pour être éprouvé par les tests.
+export const LIBELLE_CONSERVATION_JOURNAL_JOURS = 'Durée de conservation des autres entrées (jours, 90 au plus)';
 export const CONSERVATION_SANS_LIEN_ANS_MIN = 1;
 export const CONSERVATION_SANS_LIEN_ANS_MAX = 5;
 export const LIBELLE_CONSERVATION_SANS_LIEN = 'Conservation des entrées de journal sans lien comptable (années)';
