@@ -10,6 +10,7 @@ import { dureeEnAns, LIBELLES_TYPES_JOURNAL, nomTypeProtege } from './conservati
 export type ValeursConservation = {
   conservationJours: number;
   conservationSansLienComptableAns: number;
+  conservationComptesRendusSupplementAns: number;
   conservationReferentielsAns: number;
   typesReferentielsFacturation: readonly string[];
 };
@@ -40,15 +41,17 @@ export const NATURE_LEGALE = 'Règle légale, non réglable';
 // la relecture de l'expert-comptable du 19-12-2026 (pièces : durée légale à sourcer par la société, et non librement fixée).
 export const INTRODUCTION_CONSERVATION =
   'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus signés et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. '
-  + 'Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
+  + 'Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes, ainsi que les comptes rendus non signés, ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
 
 /** Règle des dix ans, écrite une fois au-dessus du tableau ; durée reçue de l'API (texte : N1 de la relecture de l'expert-comptable). */
 export function texteRegleDixAns(ans: number): string {
   return `Règle des ${dureeEnAns(ans)} (durée légale, fixée dans le code : LPF art. L102 B, dans la rédaction de l’art. 36 de la loi n° 2026-534 du 25-06-2026, et C. com. art. L123-22) : ${dureeEnAns(ans)} comptés depuis le 31-12 de l’année de la date de départ ou, si elle est plus tardive, depuis la clôture de l’exercice qui la contient, au fuseau de la société (le plus prudent des points de départ possibles) ; tant que cet exercice n’est pas connu, rien n’est supprimé.`;
 }
 
+// N-V6 de #959 et N12 du contrôle de cohérence du cadrage du lot C-a : trois réglages, et la durée supplémentaire des comptes
+// rendus signés s'ajoute au plancher légal sans le réduire.
 export const TEXTE_REGLAGES_CONSERVATION =
-  'Les deux durées réglables se modifient dans l’onglet « Journal », par le super administrateur ; chaque changement est journalisé. Les durées légales ne se modifient pas.';
+  'Les trois durées réglables (autres entrées du journal des paramètres et des droits, données sans lien comptable, durée supplémentaire des comptes rendus signés) se modifient dans l’onglet « Journal », par le super administrateur ; chaque changement est journalisé. Les durées légales ne se réduisent pas.';
 
 /** Avertissement tant qu'aucun exercice comptable n'est saisi (GET /api/company/exercices, renseigne === false). */
 export const AVERTISSEMENT_CONSERVATION_SANS_EXERCICE =
@@ -78,17 +81,27 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
   const regleDix = `${majuscule(dix)} (règle des ${dix})`;
   const sansLien = dureeEnAns(valeurs.conservationSansLienComptableAns);
   const comptes = valeurs.conservationSansLienComptableAns === 1 ? 'compté' : 'comptés';
+  const supplement = valeurs.conservationComptesRendusSupplementAns;
+  const rattachements = 'par l’intervention ou une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché, toutes périodes du contrat confondues)';
   const jours = `${valeurs.conservationJours} ${valeurs.conservationJours === 1 ? 'jour' : 'jours'}`;
   const proteges = valeurs.typesReferentielsFacturation;
   const autresTypes = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !proteges.includes(type));
   return [
     {
       donnee: 'Compte rendu d’intervention signé : tracé de la signature, nom du signataire, empreinte, compte qui enregistre la signature, texte et auteur du compte rendu, et leurs entrées du journal des chantiers, gardés ensemble',
-      duree: regleDix,
-      depart: 'Plus tardive de la signature et des factures ou avoirs émis rattachés à l’intervention (rattachements fixés avec la suppression à venir)',
-      nature: 'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; non réglable',
+      duree: supplement > 0 ? `${regleDix}, plus ${dureeEnAns(supplement)} de durée supplémentaire réglée` : `${regleDix} ; aucune durée supplémentaire réglée`,
+      depart: `Plus tardive de la signature et des factures ou avoirs émis rattachés à l’intervention, ${rattachements}`,
+      nature: 'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)',
       source: 'Piste d’audit fiable, comme un bon de livraison : BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490',
-      application: APPLICATION_A_VENIR,
+      application: APPLICATION_APPLIQUEE,
+    },
+    {
+      donnee: 'Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers',
+      duree: 'Sans limite',
+      depart: '—',
+      nature: 'Règle de prudence, fixée dans le code ; qualification à confirmer',
+      source: '—',
+      application: APPLICATION_JAMAIS,
     },
     {
       donnee: 'Journal des factures et des avoirs, du plan comptable et des règles comptables',
@@ -108,11 +121,11 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
     },
     {
       donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
-      duree: 'Celle du compte rendu signé',
-      depart: 'Celui du compte rendu signé (pour un rapport de chantier, le plus tardif de ses comptes rendus signés ; détail fixé avec la suppression à venir)',
-      nature: 'Suit le compte rendu signé',
-      source: 'Celle du compte rendu signé (première ligne)',
-      application: APPLICATION_A_VENIR,
+      duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus signés de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus signés des interventions du chantier`,
+      depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',
+      nature: 'Choix de la société, qui suit les comptes rendus signés',
+      source: 'Suit les comptes rendus signés (première ligne)',
+      application: APPLICATION_APPLIQUEE,
     },
     {
       donnee: 'Journal des chantiers : heures, achats, coûts des interventions, contrats de maintenance, contrats récurrents, chantiers et devis',
@@ -132,11 +145,11 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
     },
     {
       donnee: 'Journal des chantiers : interventions, comptes rendus et signatures',
-      duree: `${regleDix} si une facture ou un avoir émis porte l’intervention, une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché) ; sinon, celle des données sans lien comptable (${sansLien}). Entrées d’un compte rendu signé : celle du compte rendu signé (première ligne)`,
-      depart: 'Date de l’entrée ; sans facture ni avoir émis, à fixer avec la suppression à venir (recommandé : dernière entrée de la chaîne d’interventions, une fois toutes terminées ou annulées) ; entrées d’un compte rendu signé : celui du compte rendu signé',
+      duree: `${regleDix} si une facture ou un avoir émis est rattaché à l’intervention, ${rattachements} ; sinon, celle des données sans lien comptable (${sansLien}, ${comptes} depuis le 31-12 de l’année). Entrées d’un compte rendu signé : celle du compte rendu signé (première ligne) ; entrée d’un compte rendu non signé : sans limite`,
+      depart: 'Dernière activité de la chaîne d’interventions, ou, si elle est plus tardive, dernière facture ou dernier avoir émis rattaché ; suppression d’un bloc, une fois toutes les interventions de la chaîne terminées ou annulées, aucune à suivre, aucune facture en brouillon, et ses chantiers et contrats terminés ou annulés ; entrées d’un compte rendu signé : celui du compte rendu signé',
       nature: 'Règle légale ou réglage de la société, selon la facturation',
       source: 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240',
-      application: APPLICATION_A_VENIR,
+      application: APPLICATION_APPLIQUEE,
     },
     {
       donnee: 'Désactivations et réactivations de fiches clients ; passages de la génération des visites',

@@ -13,6 +13,7 @@ import {
   changementsJournal, journaliserAdministration, purgerJournalAdministration, verrouillerReglage,
 } from '../../commun/journal-administration';
 import {
+  CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN,
   CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX, CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN, purgerDonneesEchues,
 } from '../../commun/conservation';
 import { getParametres } from '../parametres/metier';
@@ -114,6 +115,8 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         typesReferentielsFacturation: [...TYPES_JOURNAL_REFERENTIELS_FACTURATION],
         // Durée des entrées de journal sans lien comptable (lot B des durées de conservation), en années.
         conservationSansLienComptableAns: parametres.conservationSansLienComptableAns,
+        // Durée supplémentaire de conservation des comptes rendus signés, en années ajoutées aux dix ans (lot C-a).
+        conservationComptesRendusSupplementAns: parametres.conservationComptesRendusSupplementAns,
       });
     } catch {
       res.status(500).json({ error: 'Lecture du journal impossible.' });
@@ -180,20 +183,36 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
   // Durée de conservation des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, cinq ans à
   // l'installation) : désactivations et réactivations d'une fiche client, passages de la génération des visites, comptés
   // depuis le 31-12 de l'année de l'entrée. Années entières de 1 à 5 (plafond retenu pour lever RB-955-1 ; confirmé par Nelson le 19-12-2026, « Oui, cinq ans au plus »), réglées par un super
-  // administrateur, et journalisées. Les entrées liées à la comptabilité restent gardées dix ans (règle légale, en base). La
-  // purge suit l'enregistrement : si elle échoue, le réglage reste enregistré (200) et la purge est rejouée chaque jour.
-  app.put('/api/journal-administration/conservation-sans-lien', requireAuth, requireSuperAdmin, async (req, res) => {
+  // administrateur, et journalisées. Les entrées liées à la comptabilité restent gardées dix ans (règle légale, en base).
+  reglerDureeConservation(app, '/api/journal-administration/conservation-sans-lien', 'conservationSansLienComptableAns',
+    CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN, CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX,
+    'La durée de conservation des entrées sans lien comptable est un nombre entier d’années');
+  // Durée supplémentaire de conservation des comptes rendus signés (lot C-a ; QN-C3 A, 0 à l'installation), ajoutée aux dix
+  // ans du plancher légal, qu'aucun réglage ne réduit. Années entières de 0 à 10 (choix par défaut, à confirmer), réglées par
+  // un super administrateur, et journalisées.
+  reglerDureeConservation(app, '/api/journal-administration/conservation-comptes-rendus', 'conservationComptesRendusSupplementAns',
+    CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX,
+    'La durée supplémentaire de conservation des comptes rendus signés est un nombre entier d’années');
+}
+
+// Réglage d'une durée de conservation en années (super administrateur) : entier borné, journalisé (CONSERVATION_JOURNAL),
+// puis purge. Si la purge échoue, le réglage reste enregistré (200) et la purge est rejouée chaque jour.
+function reglerDureeConservation(
+  app: Express, chemin: string, champ: 'conservationSansLienComptableAns' | 'conservationComptesRendusSupplementAns',
+  min: number, max: number, refus: string,
+): void {
+  app.put(chemin, requireAuth, requireSuperAdmin, async (req, res) => {
     const brut = req.body?.ans;
     const ans = typeof brut === 'number' ? brut : typeof brut === 'string' && /^\d+$/.test(brut.trim()) ? Number(brut.trim()) : NaN;
-    if (!Number.isInteger(ans) || ans < CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN || ans > CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX) {
-      return res.status(400).json({ error: `La durée de conservation des entrées sans lien comptable est un nombre entier d’années, de ${CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN} à ${CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX}.` });
+    if (!Number.isInteger(ans) || ans < min || ans > max) {
+      return res.status(400).json({ error: `${refus}, de ${min} à ${max}.` });
     }
     try {
       await transactionVerifiee(async (tx) => {
         await verrouillerReglage(tx, 'Parametres');
         const avant = await tx.parametres.findUnique({ where: { id: 'singleton' } });
-        const apres = await tx.parametres.upsert({ where: { id: 'singleton' }, update: { conservationSansLienComptableAns: ans }, create: { id: 'singleton', conservationSansLienComptableAns: ans } });
-        const changements = changementsJournal(avant, apres, ['conservationSansLienComptableAns']);
+        const apres = await tx.parametres.upsert({ where: { id: 'singleton' }, update: { [champ]: ans }, create: { id: 'singleton', [champ]: ans } });
+        const changements = changementsJournal(avant, apres, [champ]);
         if (changements) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'CONSERVATION_JOURNAL', action: 'MODIFICATION', ...changements });
       });
     } catch {
@@ -204,6 +223,6 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
     } catch (error) {
       console.error('[CONSERVATION] Purge des données échues impossible après le changement de durée :', error);
     }
-    res.json({ conservationSansLienComptableAns: ans });
+    res.json({ [champ]: ans });
   });
 }

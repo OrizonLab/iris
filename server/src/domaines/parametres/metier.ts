@@ -7,7 +7,7 @@ import { nombreDecimalNonNegatif } from '../../commun/validation';
 export interface Parametres {
   margeCommercialeActive: boolean; planningActif: boolean; tauxAcompteDefaut: number; seuilMargeFaible: number | null; joursSansSaisie: number | null;
   rentabiliteConducteur: boolean; rentabiliteHierarchie: boolean; rentabiliteDirecteurs: boolean; rentabiliteAssistantesTechniques: boolean;
-  journalConservationJours: number; conservationSansLienComptableAns: number; anticipationVisitesJours: number | null; pasTempsPasseMinutes: number | null;
+  journalConservationJours: number; conservationSansLienComptableAns: number; conservationComptesRendusSupplementAns: number; anticipationVisitesJours: number | null; pasTempsPasseMinutes: number | null;
   tempsMinimumMinutes: number; modeEnvoi: string; engagementMinMois: number; engagementMaxMois: number;
   tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null;
   mentionRegularisation: string; delaiPaiementJours: number; seuilEcheancePaiementJours: number | null;
