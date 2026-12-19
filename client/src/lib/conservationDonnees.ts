@@ -100,7 +100,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       duree: 'Sans limite',
       depart: '—',
       nature: 'Règle de prudence, fixée dans le code ; qualification à confirmer',
-      source: '—',
+      source: 'Aucun texte : gardé par prudence, qualification à confirmer',
       application: APPLICATION_JAMAIS,
     },
     {
@@ -124,7 +124,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus signés de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus signés des interventions du chantier`,
       depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',
       nature: 'Choix de la société, qui suit les comptes rendus signés',
-      source: 'Suit les comptes rendus signés (première ligne)',
+      source: 'Celle du compte rendu signé (première ligne), qu’elle suit',
       application: APPLICATION_APPLIQUEE,
     },
     {

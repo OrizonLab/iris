@@ -84,7 +84,7 @@ export function texteDureeSansLienEnregistree(ans: number): string {
 // choix par défaut, à confirmer). Libellé, aide et avertissement : choix par défaut, à confirmer.
 export const CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN = 0;
 export const CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX = 10;
-export const LIBELLE_CONSERVATION_COMPTES_RENDUS = 'Durée supplémentaire de conservation des comptes rendus signés (années)';
+export const LIBELLE_CONSERVATION_COMPTES_RENDUS = 'Durée supplémentaire des comptes rendus signés (années)';
 export const AIDE_CONSERVATION_COMPTES_RENDUS = 'Ajoutée aux dix ans de la règle légale, qu’elle ne réduit jamais : un compte rendu signé, sa signature et leurs entrées du journal sont supprimés ensemble à son échéance. Utile, par exemple, pour des travaux couverts par une garantie (à voir avec le juriste et l’assureur de la société). Aucune à l’installation.';
 export const AVERTISSEMENT_REDUCTION_COMPTES_RENDUS = 'Réduire la durée supprime aussitôt les comptes rendus signés dont la nouvelle échéance est passée.';
 

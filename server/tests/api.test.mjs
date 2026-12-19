@@ -8955,6 +8955,10 @@ if (!TEST_DATABASE_URL) {
     // #223 : un compte rendu est en ajout seul dès son enregistrement et la signature qui l'atteste est
     // figée, en base et non plus seulement faute de route. Chaque vidage est tenté dans une transaction
     // annulée : si le garde régressait, la base de test ne serait pas réellement vidée.
+    // Lot C-a des durées de conservation (migration 20261219140000) : un compte rendu signé se supprime avec sa signature une
+    // fois sa durée de conservation échue (dix ans au moins) ; ici, comptes rendus du jour, la suppression reste refusée. Les
+    // messages gardent leurs débuts (N10 du contrôle de cohérence du cadrage), seuls lus ici ; leur texte entier, l'échéance et
+    // la cascade sont éprouvés par conservation-interventions.test.mjs.
     test('comptes rendus et signatures d’intervention sont figés en base : ni modification, ni suppression, ni vidage', async () => {
       const technicien = await compteTechnicienSav('sav.fige@iris.test', 'TEST Intervenant SAV figé');
       const dossier = await request(app).post('/api/interventions').set('Authorization', `Bearer ${session}`).send({ clientId, titre: 'TEST Comptes rendus figés SAV' });
