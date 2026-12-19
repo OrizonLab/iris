@@ -7,7 +7,7 @@ import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatt
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
 import {
   AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_SANS_LIEN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN, LIBELLE_CONSERVATION_SANS_LIEN,
-  LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeSansLienEnregistree, texteReductionConservation,
+  LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeSansLienEnregistree, texteReductionConservation,
 } from '../lib/conservationJournal';
 
 // Journal des paramètres et des droits (lot (a), décision de Nelson du 13-10-2026) : qui a changé
@@ -249,7 +249,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
 
       {isSuper && (
         <form onSubmit={enregistrerConservation} className="flex flex-wrap items-end gap-2 border-t pt-4" aria-label="Conservation du journal">
-          <label className="text-sm">Durée de conservation des autres entrées (jours, 90 au plus)
+          <label className="text-sm">{LIBELLE_CONSERVATION_JOURNAL_JOURS}
             <input className="form-input w-32" type="number" min={1} max={90} required value={conservation} onChange={(e) => setConservation(e.target.value)} />
           </label>
           <button className="btn bg-white" type="submit">Enregistrer la durée</button>
