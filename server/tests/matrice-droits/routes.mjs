@@ -372,6 +372,10 @@ export const ROUTES_SESSION = {
   // (requireSuperAdmin), sans porte /api/v1. À corps vide : 400 sans écriture, (a). Valeurs, journal et purge qui suit le
   // changement : conservation-journaux.test.mjs.
   'PUT /api/journal-administration/conservation-sans-lien': A(),
+  // Durées de conservation, lot C-a : durée supplémentaire des comptes rendus signés, réservée au super administrateur
+  // (requireSuperAdmin), sans porte /api/v1. À corps vide : 400 sans écriture, (a). Valeurs, journal et purge qui suit le
+  // changement : conservation-interventions.test.mjs.
+  'PUT /api/journal-administration/conservation-comptes-rendus': A(),
   // --- Statistiques et commissions ---
   'GET /api/stats/global': L(),
   'GET /api/stats/conducteurs': L(),

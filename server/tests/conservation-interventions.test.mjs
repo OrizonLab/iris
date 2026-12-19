@@ -665,6 +665,17 @@ if (!process.env.TEST_DATABASE_URL) {
           ['fuseau invalide, chaîne close, en 2100', Q.chaine, [J.temoin.id, '2100-01-01 00:00:00+00'], false],
         ], 'fuseau invalide');
       });
+      // Audit des droits de #962, T2 : fuseau vide ou nul lu à Paris (jour_civil_societe), comme le lot B. Signature du 31-12-2027 à
+      // 23 h 30 UTC, le 01-01-2028 à Paris : fin le 31-12-2038 ; lue en UTC, fin le 31-12-2037, échue le 01-01-2038 à midi.
+      for (const fuseau of [null, '', '  ']) {
+        await enTransaction(async (cx) => {
+          await cx.query('UPDATE "CompanySettings" SET "fuseauHoraire" = $1 WHERE "id" = \'singleton\'', [fuseau]);
+          await verifierCas(cx, [
+            ['fuseau vide, 01-01-2038 à midi', Q.signe, ['2027-12-31 23:30:00', J.temoin.id, paris('2038-01-01', '12:00:00')], false],
+            ['fuseau vide, 01-01-2039', Q.signe, ['2027-12-31 23:30:00', J.temoin.id, paris('2039-01-01')], true],
+          ], `fuseau ${JSON.stringify(fuseau)} lu à Paris`);
+        });
+      }
       // Avant le premier exercice : inconnu, rien n'est échu.
       await sousTroisFuseaux([
         ['signature de 2009, avant le premier exercice, en 2100', Q.signe, ['2009-06-15 10:00:00', J.temoin.id, paris('2100-01-01')], false],
@@ -965,6 +976,9 @@ if (!process.env.TEST_DATABASE_URL) {
         ['aucune autre trace', [], true],
         ['entrée INTERVENTION de la visite', [['JournalSaisieChantier', saisie('INTERVENTION', 'CREATION', { interventionId: v })]], false],
         ['envoi du compte rendu de la visite', [['EnvoiDocument', envoi({ interventionId: v })]], false],
+        // Audit des droits de #962, T1 : l'entrée de la signature d'un compte rendu de la visite, restée seule (mutant : cible
+        // INTERVENTION_SIGNATURE retirée de contrat_maintenance_retenu).
+        ['entrée INTERVENTION_SIGNATURE de la visite', [['JournalSaisieChantier', saisie('INTERVENTION_SIGNATURE', 'CREATION', { interventionId: v })]], false],
         ['compte rendu non signé de la visite', [['InterventionRapport', { id: randomUUID(), interventionId: v, auteurId: b.secours.id, contenu: 'TEST non signé B3' }]], true],
       ];
       for (const [quoi, lignes, echue] of retenues) {
@@ -1191,6 +1205,10 @@ if (!process.env.TEST_DATABASE_URL) {
     // une entrée écrite sans changement ; une valeur non rendue à l'administrateur qui lit le journal.
     test('le super administrateur règle la durée supplémentaire (0 à 10, bornes comprises, nombre ou chaîne de chiffres) : réponse, valeur en base, entrée REGLAGES / CONSERVATION_JOURNAL / MODIFICATION ; aucune entrée sans changement ; la lecture du journal rend la valeur', async () => {
       assert.equal(await supplementEnBase(), 0);
+      // Audit des droits de #962, T3 : la fonction commune (reglerDureeConservation) n'écrit que son champ ; les deux autres durées
+      // restent inchangées (mutant : écriture croisée de conservationSansLienComptableAns).
+      const autres = async () => (await b.sql.query('SELECT "conservationSansLienComptableAns" AS "sansLien", "journalConservationJours" AS jours FROM "Parametres" WHERE "id" = \'singleton\'')).rows[0];
+      const autresAvant = await autres();
       assert.equal((await b.ok(b.appeler('get', '/journal-administration')))[CHAMP], 0, 'lecture : aucune durée supplémentaire à l’installation');
       try {
         let precedent = 0;
@@ -1208,6 +1226,7 @@ if (!process.env.TEST_DATABASE_URL) {
             auteurId: b.secours.id, auteurNom: entree.auteurNom,
           }, `${JSON.stringify(envoye)} : entrée du journal`);
           assert.ok(entree.auteurNom.trim(), 'auteur nommé');
+          assert.deepEqual(await autres(), autresAvant, `${JSON.stringify(envoye)} : autres durées inchangées`);
           precedent = attendu;
         }
         await b.ok(regler({ ans: 4 }));

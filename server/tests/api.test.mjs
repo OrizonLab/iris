@@ -36645,7 +36645,8 @@ if (!TEST_DATABASE_URL) {
         assert.equal(res.status, 200, `${cle} : ${JSON.stringify(res.body)}`);
         // Durées de conservation, lot B (cadrage v2, point 6) : la réponse rend aussi la durée des entrées sans lien comptable
         // (valeur et réglage éprouvés par conservation-journaux.test.mjs).
-        assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationJours', 'conservationReferentielsAns', 'conservationSansLienComptableAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation'], cle);
+        // Lot C-a : et la durée supplémentaire des comptes rendus signés (conservation-interventions.test.mjs).
+        assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationComptesRendusSupplementAns', 'conservationJours', 'conservationReferentielsAns', 'conservationSansLienComptableAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation'], cle);
         assert.deepEqual([res.body.conservationJours, res.body.conservationReferentielsAns, res.body.typesReferentielsFacturation], [conservation, 10, PROTEGES], cle);
         assert.deepEqual(res.body.typesReferentielsFacturation, [...constantes.TYPES_JOURNAL_REFERENTIELS_FACTURATION], `${cle} : copie de la constante du code`);
         assert.equal(res.body.conservationReferentielsAns, constantes.CONSERVATION_REFERENTIELS_ANS, cle);

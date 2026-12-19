@@ -5,8 +5,8 @@
 -- l'intervention gardant son statut), QN-C3 A (durée supplémentaire, 0 à l'installation). Rattachements : RB-1 de l'avis de
 -- classement du 18-12-2026 (chaîne des suites dans les deux sens, chantier, chantier ouvert par le même devis, contrat de
 -- maintenance, échéances d'un contrat récurrent rattaché aujourd'hui ou autrefois). Chaîne sans pièce : purge d'un bloc depuis
--- sa dernière activité, une fois close (N-B2, option A recommandée par l'avis de classement ; choix de la société posé à Nelson
--- le 19-12-2026). Un compte rendu non signé n'est jamais supprimé (B1 du contrôle de cohérence du cadrage) ; le gel en cas de
+-- sa dernière activité, une fois close (N-B2, option A recommandée par l'avis de classement ; décision de Nelson du 19-12-2026,
+-- « Oui, d'un bloc par chaîne close »). Un compte rendu non signé n'est jamais supprimé (B1 du contrôle de cohérence du cadrage) ; le gel en cas de
 -- litige vient avec le lot C-b. Choix par défaut, à confirmer : corps de la PR. Aucune reprise de données (règle 4) : la
 -- migration ne supprime rien. Aucune variable d'environnement.
 

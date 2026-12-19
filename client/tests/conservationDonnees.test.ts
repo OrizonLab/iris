@@ -97,8 +97,8 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     donnee: 'Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers',
     duree: 'Sans limite',
     depart: '—',
-    nature: 'Règle de prudence, fixée dans le code ; qualification à confirmer',
-    source: 'Aucun texte : gardé par prudence, qualification à confirmer',
+    nature: 'Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société',
+    source: 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490), soit dix ans au moins ; au-delà, et pour une intervention non facturée, aucune durée légale : durée à fixer (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste',
     application: 'Jamais supprimées',
   },
   {
@@ -256,7 +256,7 @@ test('les cinq durées légales de dix ans se lisent « Règle légale, non rég
     lignes[RANG.compteRenduSigne].nature,
     'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)',
   );
-  assert.equal(lignes[RANG.compteRenduNonSigne].nature, 'Règle de prudence, fixée dans le code ; qualification à confirmer');
+  assert.equal(lignes[RANG.compteRenduNonSigne].nature, 'Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société');
   assert.equal(lignes[RANG.envoisComptesRendus].nature, 'Choix de la société, qui suit les comptes rendus signés');
   assert.equal(lignes[RANG.interventions].nature, 'Règle légale ou réglage de la société, selon la facturation');
   assert.equal(lignes[RANG.sansLienComptable].nature, 'Réglage de la société (valeur actuelle : cinq ans)');
@@ -264,7 +264,7 @@ test('les cinq durées légales de dix ans se lisent « Règle légale, non rég
   assert.ok(lignes[RANG.autresTypes].nature.startsWith('Réglage de la société (valeur actuelle : 90 jours)'));
   assert.equal(lignes[RANG.signatureDevis].nature, 'Règle légale, qualification à confirmer par un juriste');
   assert.equal(lignes.filter((l) => l.nature === NATURE_LEGALE).length, 5, 'aucune autre ligne « Règle légale, non réglable »');
-  assert.deepEqual(lignes.filter((l) => /fixée dans le code/.test(l.nature)).map((l) => l.nature), ['Règle de prudence, fixée dans le code ; qualification à confirmer', 'Règle de prudence, fixée dans le code']);
+  assert.deepEqual(lignes.filter((l) => /fixée dans le code/.test(l.nature)).map((l) => l.nature), ['Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société', 'Règle de prudence, fixée dans le code']);
 });
 
 // Cadrage, périmètre 2 (« les valeurs actuelles des deux réglages […], lues de l'API ») ; N3 (« toutes les durées de dix ans

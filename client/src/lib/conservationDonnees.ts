@@ -99,8 +99,8 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       donnee: 'Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers',
       duree: 'Sans limite',
       depart: '—',
-      nature: 'Règle de prudence, fixée dans le code ; qualification à confirmer',
-      source: 'Aucun texte : gardé par prudence, qualification à confirmer',
+      nature: 'Règle de prudence, fixée dans le code : au moins la durée légale pour une intervention facturée ; durée à fixer par la société',
+      source: `Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490), soit ${dix} au moins ; au-delà, et pour une intervention non facturée, aucune durée légale : durée à fixer (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste`,
       application: APPLICATION_JAMAIS,
     },
     {
