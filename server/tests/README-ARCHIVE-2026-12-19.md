@@ -1,6 +1,6 @@
 # Archive du guide des tests du backend (texte complet au 19-12-2026)
 
-Copie mot pour mot de `server/tests/README.md` sur `main` au 19-12-2026 (commit `511b344`), avant son allègement sous 60 Ko ; le guide à jour est [`README.md`](README.md). Cette archive ne se met plus à jour.
+Copie mot pour mot de `server/tests/README.md` sur `main` au 19-12-2026 (commit `511b344`), avant son allègement sous 60 Ko ; le guide à jour est [`README.md`](README.md). Cette archive ne se met plus à jour ; elle se lit par recherche ciblée (`grep -n` et lignes voisines), jamais en entier.
 
 # Tests du backend Iris
 
