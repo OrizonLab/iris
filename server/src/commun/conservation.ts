@@ -12,7 +12,7 @@ import { purgerJournalAdministration } from './journal-administration';
 // une entrée à dix ans ne l'est pas avant dix ans (un jour de marge pour le fuseau, comme purgerJournalAdministration).
 
 // Bornes de la durée des données sans lien comptable, en années (CHECK de la migration ; cinq ans à l'installation, QN-C4 A ;
-// plafond de cinq ans : réserve RB-955-1 de l'avis de l'expert-comptable du 18-12-2026 sur #955, aucune source lue ne justifiant plus de cinq ans pour ces entrées ; choix par défaut, à confirmer).
+// plafond de cinq ans : réserve RB-955-1 de l'avis de l'expert-comptable du 18-12-2026 sur #955, aucune source lue ne justifiant plus de cinq ans pour ces entrées ; confirmé par Nelson le 19-12-2026, « Oui, cinq ans au plus »).
 export const CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN = 1;
 export const CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX = 5;
 

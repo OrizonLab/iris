@@ -179,7 +179,7 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
 
   // Durée de conservation des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, cinq ans à
   // l'installation) : désactivations et réactivations d'une fiche client, passages de la génération des visites, comptés
-  // depuis le 31-12 de l'année de l'entrée. Années entières de 1 à 5 (plafond retenu pour lever RB-955-1 ; choix par défaut, à confirmer), réglées par un super
+  // depuis le 31-12 de l'année de l'entrée. Années entières de 1 à 5 (plafond retenu pour lever RB-955-1 ; confirmé par Nelson le 19-12-2026, « Oui, cinq ans au plus »), réglées par un super
   // administrateur, et journalisées. Les entrées liées à la comptabilité restent gardées dix ans (règle légale, en base). La
   // purge suit l'enregistrement : si elle échoue, le réglage reste enregistré (200) et la purge est rejouée chaque jour.
   app.put('/api/journal-administration/conservation-sans-lien', requireAuth, requireSuperAdmin, async (req, res) => {

@@ -26,18 +26,19 @@ const entete = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 type Valeurs = { conservationJours: number; conservationSansLienComptableAns: number; conservationReferentielsAns: number; typesReferentielsFacturation: string[] };
 
-// --- Textes attendus (B3 ; mêmes textes que tests/conservationDonnees.test.ts) ---
+// --- Textes attendus (B3 ; mêmes textes que tests/conservationDonnees.test.ts, corrigés après l'audit des droits de la PR 958,
+// C-1, et la relecture de l'expert-comptable du 19-12-2026 : réserve RT-958-1 et corrections) ---
 const TITRE = 'Durées de conservation des données';
 const COLONNES = ['Donnée', 'Durée', 'Point de départ', 'Nature', 'Source', 'Application'];
-const INTRODUCTION = 'Durées pendant lesquelles Iris conserve les entrées de ses journaux et les comptes rendus signés, qu’il supprime à leur échéance. Les factures, avoirs, devis, clients, chantiers et interventions ne sont jamais supprimés par cette purge ; la durée de conservation des autres données reste à fixer par la société pour son registre des traitements.';
-const regle = (duree: string) => `Règle des ${duree} (règle légale, fixée dans le code ; LPF art. L102 B, dans la rédaction de l’art. 36 de la loi n° 2026-534 du 25-06-2026, et C. com. art. L123-22) : ${duree} comptés depuis le 31-12 de l’année de la date de départ ou, si elle est plus tardive, depuis la clôture de l’exercice qui la contient ; tant que cet exercice n’est pas connu, rien n’est supprimé.`;
+const INTRODUCTION = 'Durées pendant lesquelles Iris conserve les entrées de ses journaux, les comptes rendus signés et les signatures des devis. La colonne « Application » dit lesquelles Iris supprime déjà chaque jour à leur échéance ; les autres sont conservées sans limite pour l’instant. Les factures, avoirs, devis, contrats, clients, chantiers et interventions eux-mêmes ne sont jamais supprimés par cette purge ; leurs durées de conservation, comme celles des autres données d’Iris, restent à sourcer et à écrire par la société dans son registre des traitements.';
+const regle = (duree: string) => `Règle des ${duree} (durée légale, fixée dans le code : LPF art. L102 B, dans la rédaction de l’art. 36 de la loi n° 2026-534 du 25-06-2026, et C. com. art. L123-22) : ${duree} comptés depuis le 31-12 de l’année de la date de départ ou, si elle est plus tardive, depuis la clôture de l’exercice qui la contient, au fuseau de la société (le plus prudent des points de départ possibles) ; tant que cet exercice n’est pas connu, rien n’est supprimé.`;
 const REGLAGES = 'Les deux durées réglables se modifient dans l’onglet « Journal », par le super administrateur ; chaque changement est journalisé. Les durées légales ne se modifient pas.';
 const AVERTISSEMENT = 'Aucune donnée liée à la comptabilité n’est supprimée : la date de clôture de l’exercice n’est pas renseignée. Le super administrateur la saisit dans la page Société (menu « Réglages »), bloc « Exercice comptable ». Une entrée antérieure au premier exercice n’est pas supprimée non plus.';
-const JURISTE = 'La durée des données sans lien comptable, la qualification des signatures et l’information des salariés et des clients restent à faire valider par le juriste ou le délégué à la protection des données de la société.';
+const JURISTE = 'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.';
 const ECHEC = 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.';
 const APPLIQUEE = 'Appliquée : supprimées chaque jour une fois la durée échue';
 const A_VENIR = 'Pas encore appliquée : conservées sans limite pour l’instant';
-const LEGALE = 'Règle légale, fixée dans le code';
+const LEGALE = 'Règle légale, non réglable';
 const PROTEGES_INSTALLATION = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
 // Noms des types du journal des paramètres et des droits (lib/conservationJournal.ts), et leur ordre dans la liste du filtre.
 const NOMS_TYPES: Record<string, string> = {
@@ -56,21 +57,23 @@ function lignesAttendues(v: Valeurs): string[][] {
   const dix = ans(v.conservationReferentielsAns);
   const regleDix = `${majuscule(dix)} (règle des ${dix})`;
   const sansLien = ans(v.conservationSansLienComptableAns);
+  // Accord du participe : « compté » pour un an, « comptés » au-delà (relecture de l'expert-comptable du 19-12-2026).
+  const comptes = v.conservationSansLienComptableAns === 1 ? 'compté' : 'comptés';
   const j = jours(v.conservationJours);
   const autres = Object.keys(NOMS_TYPES).filter((type) => !v.typesReferentielsFacturation.includes(type));
   return [
-    ['Compte rendu d’intervention signé : tracé de la signature, nom du signataire, texte du compte rendu et ses entrées du journal des chantiers, gardés ensemble', regleDix, 'Plus tardive de la signature et des factures ou avoirs émis pour l’intervention', LEGALE, 'Piste d’audit fiable, comme un bon de livraison : BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490', A_VENIR],
+    ['Compte rendu d’intervention signé : tracé de la signature, nom du signataire, empreinte, compte qui enregistre la signature, texte et auteur du compte rendu, et leurs entrées du journal des chantiers, gardés ensemble', regleDix, 'Plus tardive de la signature et des factures ou avoirs émis rattachés à l’intervention (rattachements fixés avec la suppression à venir)', 'Règle légale pour une intervention facturée ; même durée, par choix de la société, pour une intervention non facturée ; non réglable', 'Piste d’audit fiable, comme un bon de livraison : BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490', A_VENIR],
     ['Journal des factures et des avoirs, du plan comptable et des règles comptables', `${regleDix} ; jamais pour l’annulation d’une facture annulée sans avoir`, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 220 et 480', APPLIQUEE],
     ['Envois des factures, avoirs, devis et contrats de maintenance', regleDix, 'Date de l’envoi', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 70 et 120 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
-    ['Envois des comptes rendus d’intervention et des rapports de chantier', 'Celle du compte rendu signé', 'Celui du compte rendu signé', 'Suit le compte rendu signé', 'Celle du compte rendu signé (première ligne)', A_VENIR],
+    ['Envois des comptes rendus d’intervention et des rapports de chantier', 'Celle du compte rendu signé', 'Celui du compte rendu signé (pour un rapport de chantier, le plus tardif de ses comptes rendus signés ; détail fixé avec la suppression à venir)', 'Suit le compte rendu signé', 'Celle du compte rendu signé (première ligne)', A_VENIR],
     ['Journal des chantiers : heures, achats, coûts des interventions, contrats de maintenance, contrats récurrents, chantiers et devis', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 70, 90 et 130', APPLIQUEE],
     ['Journal des chantiers : changement de l’identité fiscale ou du pays de facturation d’un client', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 120', APPLIQUEE],
-    ['Journal des chantiers : interventions, comptes rendus et signatures', `${regleDix} si une facture ou un avoir émis porte l’intervention, sa suite, son chantier ou son contrat de maintenance ; sinon, celle des données sans lien comptable (${sansLien})`, 'Date de l’entrée', 'Règle légale ou réglage de la société, selon la facturation', 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240', A_VENIR],
-    ['Désactivations et réactivations de fiches clients ; passages de la génération des visites', `${majuscule(sansLien)} (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée`, 'Date de l’entrée ; jour du passage pour la génération des visites', `Réglage de la société (valeur actuelle : ${sansLien})`, 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (C. com. art. L110-4 ; C. civ. art. 2224 ; fiche F10029 de service-public.fr). Un ou trois ans : recommandations de la CNIL sur la journalisation', APPLIQUEE],
+    ['Journal des chantiers : interventions, comptes rendus et signatures', `${regleDix} si une facture ou un avoir émis porte l’intervention, une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché) ; sinon, celle des données sans lien comptable (${sansLien}). Entrées d’un compte rendu signé : celle du compte rendu signé (première ligne)`, 'Date de l’entrée ; sans facture ni avoir émis, à fixer avec la suppression à venir (recommandé : dernière entrée de la chaîne d’interventions, une fois toutes terminées ou annulées) ; entrées d’un compte rendu signé : celui du compte rendu signé', 'Règle légale ou réglage de la société, selon la facturation', 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240', A_VENIR],
+    ['Désactivations et réactivations de fiches clients ; passages de la génération des visites', `${majuscule(sansLien)} (réglage de un à cinq ans ; cinq ans à l’installation), ${comptes} depuis le 31-12 de l’année de l’entrée`, 'Date de l’entrée ; jour du passage pour la génération des visites', `Réglage de la société (valeur actuelle : ${sansLien})`, 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation', APPLIQUEE],
     ['Journal des chantiers : toute autre entrée', 'Sans limite', '—', 'Règle de prudence, fixée dans le code', 'Aucun texte : entrée non classée, gardée par prudence', 'Jamais supprimées'],
-    [`Journal des paramètres et des droits : ${enFrancais(v.typesReferentielsFacturation.map((t) => NOMS_TYPES[t]))}`, regleDix, 'Date de l’entrée', LEGALE, 'LPF art. L102 B, I, al. 1 : référentiels de facturation', APPLIQUEE],
-    [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`, 'Aucune durée légale ; la CNIL recommande six mois à un an pour la journalisation, au-delà du plafond de 90 jours (à faire valider)', APPLIQUEE],
-    ['Signature d’un devis : nom saisi, empreinte et copies d’identité', `${regleDix} pour un devis qui a conduit à une facture (à confirmer)`, 'À confirmer avec la qualification ; pour le devis d’un particulier conclu par voie électronique, à partir de 120 € : livraison ou prestation', 'Règle légale, qualification à confirmer par un juriste', 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de service-public.fr', A_VENIR],
+    [`Journal des paramètres et des droits : ${enFrancais(v.typesReferentielsFacturation.map((t) => NOMS_TYPES[t]))}`, regleDix, 'Date de l’entrée', LEGALE, 'Tables de paramétrage et fichiers référentiels liés à la facture : BOI-BIC-DECLA-30-10-20-40 § 230, 490 et 590', APPLIQUEE],
+    [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`, `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`, APPLIQUEE],
+    ['Signature d’un devis : nom saisi du signataire, empreinte, compte qui l’enregistre, identité de l’émetteur et nom et adresse du client recopiés à la signature', `${regleDix} pour un devis qui a conduit à une facture (à confirmer) ; sans facture, à fixer avec la qualification`, 'À confirmer avec la qualification ; pour un devis conclu par voie électronique avec un consommateur, à partir de 120 € : livraison ou prestation', 'Règle légale, qualification à confirmer par un juriste', 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de Service Public Entreprendre', A_VENIR],
   ];
 }
 const RANG_SANS_LIEN = 7;
@@ -149,12 +152,14 @@ async function lignesAffichees(page: Page) {
   return tableau(page).locator('tbody tr').evaluateAll((rangees) => rangees.map((tr) => [...tr.querySelectorAll('th, td')].map((cellule) => (cellule.textContent ?? '').trim())));
 }
 // Codes et noms techniques qui ne doivent pas paraître à l'écran (B3 : références admises LPF, C. com., C. civ., C. consom.,
-// BOI, CNIL, fiche F10029 ; ni nom de table, ni code interne QN-, RB-, #).
+// BOI, CNIL, fiche F10029 ; ni nom de table, ni code interne QN-, RB-, #). Consigne de Claude Code du 19-12-2026 sur la PR 958 :
+// ni lot (« lot C »), ni PR, ni issue, ni réserve (« RT-958-1 ») ou remarque (« E10 ») de la relecture.
 function codesAffiches(texte: string): string[] {
   const admis = new Set(['LPF', 'BOI', 'TVA', 'DECLA', 'BIC', 'CNIL']);
   return [
-    ...(texte.match(/#|`|\b(?:QN|QC|QK|RB|NC|R|N|C|E|T)-[A-Z]?\d\S*|\b[A-Z]+_[A-Z_]+\b|\b[a-z]+[A-Z]\w*\b|\b[A-Z][a-z]+[A-Z]\w*\b/g) ?? []),
+    ...(texte.match(/#|`|\b(?:QN|QC|QK|RB|RT|NC|R|N|C|E|T)-[A-Z]?\d\S*|\b[A-Z]+_[A-Z_]+\b|\b[a-z]+[A-Z]\w*\b|\b[A-Z][a-z]+[A-Z]\w*\b/g) ?? []),
     ...(texte.match(/\b[A-Z]{3,}\b/g) ?? []).filter((mot) => !admis.has(mot)),
+    ...(texte.match(/\b[Ll]ots?\s+[A-Z0-9]\w*|\b(?:PR|issue)\s+(?:n°\s*)?\d+|\b(?:[ENRCT]|RT|RB|QN|QC|QK)\d+\b/g) ?? []),
   ];
 }
 // Onglet affiché pour les valeurs reçues : titre, textes, tableau complet, lecture seule, sans code.
@@ -214,12 +219,13 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
 
   // Cadrage, « Tests » : « vérifier que la liste des types protégés affichée vient de l'API » ; N3 : toutes les durées de dix ans
   // viennent de conservationReferentielsAns. La réponse du serveur est relue puis rendue au navigateur avec d'autres valeurs (37
-  // jours, deux ans, sept ans, deux types protégés dans un autre ordre), qu'aucune lecture écrite en dur ne donnerait. Lectures
-  // écartées : dix ans, 90 jours ou cinq ans écrits dans l'écran ; la liste des quatre types écrite en dur ; un type protégé
-  // laissé parmi les autres entrées.
-  test('les durées et la liste des types protégés affichées sont celles que rend l’API, et non des valeurs écrites dans l’écran (N3)', async ({ allerSurPageAdmin, page }) => {
+  // jours, un an, sept ans, deux types protégés dans un autre ordre), qu'aucune lecture écrite en dur ne donnerait. Un an : accord
+  // au singulier, « compté depuis le 31-12 » (relecture de l'expert-comptable du 19-12-2026 sur la PR 958). Lectures écartées :
+  // dix ans, 90 jours ou cinq ans écrits dans l'écran ; la liste des quatre types écrite en dur ; un type protégé laissé parmi
+  // les autres entrées ; « Un an …, comptés » (pluriel figé).
+  test('les durées et la liste des types protégés affichées sont celles que rend l’API, et non des valeurs écrites dans l’écran ; un an s’écrit au singulier, « compté » (N3)', async ({ allerSurPageAdmin, page }) => {
     const servies: Valeurs[] = [];
-    const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 2, conservationReferentielsAns: 7, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] };
+    const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 1, conservationReferentielsAns: 7, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] };
     await page.route((url) => url.pathname === '/api/journal-administration', async (route) => {
       if (route.request().method() !== 'GET') return route.continue();
       const reponse = await route.fetch();
@@ -241,7 +247,10 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     expect(lignes[RANG_AUTRES_TYPES][0]).toContain('paramètres');
     expect(lignes[RANG_AUTRES_TYPES][0]).toContain('mains d’œuvre');
     expect(lignes[RANG_AUTRES_TYPES][1]).toBe('37 jours (réglage de 1 à 90 jours ; 90 à l’installation)');
-    expect(lignes[RANG_SANS_LIEN][3]).toBe('Réglage de la société (valeur actuelle : deux ans)');
+    expect(lignes[RANG_SANS_LIEN][1]).toBe('Un an (réglage de un à cinq ans ; cinq ans à l’installation), compté depuis le 31-12 de l’année de l’entrée');
+    expect(lignes[RANG_SANS_LIEN][3]).toBe('Réglage de la société (valeur actuelle : un an)');
+    expect(lignes[6][1]).toContain('; sinon, celle des données sans lien comptable (un an). Entrées d’un compte rendu signé');
+    expect(lignes[RANG_AUTRES_TYPES][4]).toContain('Fiche intervenant, rémunération commerciale et prime mensuelle : sept ans si la société');
     await expect(onglet(vue).getByText(/\bdix ans\b/i)).toHaveCount(0);
   });
 
@@ -353,7 +362,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       expect(lignes[RANG_AUTRES_TYPES][3]).toContain(`(valeur actuelle : ${nouveauxJours} jours)`);
       expect(lignes[RANG_SANS_LIEN][1]).toBe(`${majuscule(ans(nouveauxAns))} (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée`);
       expect(lignes[RANG_SANS_LIEN][3]).toBe(`Réglage de la société (valeur actuelle : ${ans(nouveauxAns)})`);
-      expect(lignes[6][1]).toMatch(new RegExp(`celle des données sans lien comptable \\(${ans(nouveauxAns)}\\)$`));
+      expect(lignes[6][1]).toContain(`; sinon, celle des données sans lien comptable (${ans(nouveauxAns)}). Entrées d’un compte rendu signé`);
       // Plus aucune trace des valeurs d'avant comme valeur actuelle.
       expect(lignes.flat().filter((cellule) => cellule.includes(`valeur actuelle : ${jours(avant.conservationJours)})`) || cellule.includes(`valeur actuelle : ${ans(avant.conservationSansLienComptableAns)})`))).toEqual([]);
     } finally {
