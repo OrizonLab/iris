@@ -444,8 +444,9 @@ test.describe('Matrice des droits à l’écran (lot D1a-6)', () => {
       return `${ligne.slice(0, debut)}boutons : ${restants.join(', ') || 'aucun'}`;
     };
     // Onglets d'Administration réservés à l'administration (AT-2a : l'assistante technique n'y ouvre que Chantiers,
-    // Fournisseurs et Catégories).
-    const ONGLETS_ADMINISTRATION = ['Intervenants', 'Journal', 'Marges & Commissions', 'Utilisateurs'];
+    // Fournisseurs et Catégories). Lot « Écran Conservation en lecture » (cadrage, B1 et B2 du contrôle mode 1 du 19-12-2026) :
+    // l'onglet « Conservation », ouvert aux mêmes comptes que « Journal », s'y ajoute.
+    const ONGLETS_ADMINISTRATION = ['Conservation', 'Intervenants', 'Journal', 'Marges & Commissions', 'Utilisateurs'];
     // AT-2b : la fiche d'une affaire en cours de toute la société a les boutons de celle du conducteur titulaire.
     const boutonsEnCours = () => { const ligne = ct.get(cle('fiche chantier', 'chantier-en-cours', 'défaut'))!; return ligne.slice(ligne.indexOf('boutons : ')); };
     const ECARTS: Record<string, (ligne: string) => string> = {

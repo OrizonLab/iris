@@ -1,0 +1,438 @@
+import type { APIRequestContext, Page, Response } from '@playwright/test';
+import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
+
+// Lot « Écran Conservation en lecture » (partie en lecture de C-4). Réponse de Nelson du 19-12-2026 (10:07:26 UTC), carte « Quel
+// lot dois-je commencer après le lot B de la conservation ? », option « Écran Conservation en lecture » (« l'administration
+// affiche les durées, leurs sources et les réglages, préalable à la mise en service ») ; avis de l'expert-comptable du
+// 18-12-2026 (issue 953), section 7, point 4 ; QN-C7 A. Cadrage du lot :
+//  - périmètre 1 et B1 du contrôle mode 1 : onglet « Conservation » de l'Administration, à côté de « Journal », ouvert aux mêmes
+//    comptes (administrateur, directeur, super administrateur : TYPES_ADMINISTRATION), en lecture seule ; l'assistante technique
+//    et les autres comptes qui ouvrent l'Administration réduite ne le voient pas ;
+//  - périmètre 2 : introduction, avertissement (role="note") tant qu'aucun exercice n'est saisi (GET /api/company/exercices,
+//    renseigne === false), rien si cette lecture échoue (C4) ; tableau d'une ligne par catégorie de docs/CONSERVATION-DONNEES.md ;
+//    valeurs actuelles des deux réglages lues de l'API ; renvoi en texte vers l'onglet « Journal » ; phrase du juriste ;
+//  - périmètre 3 et C5, N6 : aucune route nouvelle ; GET /api/journal-administration en échec → message role="alert" (message
+//    du réseau ou de la réponse illisible, sinon refus du serveur, sinon « Les durées de conservation n’ont pas pu être chargées.
+//    Rechargez la page pour réessayer. ») et aucun tableau ;
+//  - critères : changer une durée dans « Journal » change la valeur affichée au retour sur l'onglet ; l'avertissement disparaît
+//    avec un exercice saisi ; dates « 31-12 » ; aucun nom de table ni code interne (B3) ;
+//  - B3 : textes exacts, ceux de client/src/lib/conservationDonnees.ts (prouvés aussi par tests/conservationDonnees.test.ts).
+//
+// Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre.
+// Il efface les dates de l'exercice avant et après chaque parcours qui en saisit un (aucune clôture n'y devient passée), comme
+// exercice-comptable.spec.ts et archives-catalogue.spec.ts, et rend aux deux durées leur valeur d'avant.
+const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
+const entete = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+type Valeurs = { conservationJours: number; conservationSansLienComptableAns: number; conservationReferentielsAns: number; typesReferentielsFacturation: string[] };
+
+// --- Textes attendus (B3 ; mêmes textes que tests/conservationDonnees.test.ts) ---
+const TITRE = 'Durées de conservation des données';
+const COLONNES = ['Donnée', 'Durée', 'Point de départ', 'Nature', 'Source', 'Application'];
+const INTRODUCTION = 'Durées pendant lesquelles Iris conserve les entrées de ses journaux et les comptes rendus signés, qu’il supprime à leur échéance. Les factures, avoirs, devis, clients, chantiers et interventions ne sont jamais supprimés par cette purge ; la durée de conservation des autres données reste à fixer par la société pour son registre des traitements.';
+const regle = (duree: string) => `Règle des ${duree} (règle légale, fixée dans le code ; LPF art. L102 B, dans la rédaction de l’art. 36 de la loi n° 2026-534 du 25-06-2026, et C. com. art. L123-22) : ${duree} comptés depuis le 31-12 de l’année de la date de départ ou, si elle est plus tardive, depuis la clôture de l’exercice qui la contient ; tant que cet exercice n’est pas connu, rien n’est supprimé.`;
+const REGLAGES = 'Les deux durées réglables se modifient dans l’onglet « Journal », par le super administrateur ; chaque changement est journalisé. Les durées légales ne se modifient pas.';
+const AVERTISSEMENT = 'Aucune donnée liée à la comptabilité n’est supprimée : la date de clôture de l’exercice n’est pas renseignée. Le super administrateur la saisit dans la page Société (menu « Réglages »), bloc « Exercice comptable ». Une entrée antérieure au premier exercice n’est pas supprimée non plus.';
+const JURISTE = 'La durée des données sans lien comptable, la qualification des signatures et l’information des salariés et des clients restent à faire valider par le juriste ou le délégué à la protection des données de la société.';
+const ECHEC = 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.';
+const APPLIQUEE = 'Appliquée : supprimées chaque jour une fois la durée échue';
+const A_VENIR = 'Pas encore appliquée : conservées sans limite pour l’instant';
+const LEGALE = 'Règle légale, fixée dans le code';
+const PROTEGES_INSTALLATION = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
+// Noms des types du journal des paramètres et des droits (lib/conservationJournal.ts), et leur ordre dans la liste du filtre.
+const NOMS_TYPES: Record<string, string> = {
+  COMPTE: 'droits d’un compte', PARAMETRES: 'paramètres', MODULES: 'modules', REMUNERATION: 'rémunération commerciale',
+  PRIME_COMMERCIAL: 'prime mensuelle d’un commercial', SOCIETE: 'identité et exercice comptable de la société', CLE_INTEGRATION: 'clés d’intégration',
+  PARTAGE_PLANNING: 'partage public du planning', CONSERVATION_JOURNAL: 'conservation du journal', MAIN_OEUVRE: 'mains d’œuvre', INTERVENANT: 'fiche intervenant',
+};
+const EN_LETTRES = ['', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
+const ans = (n: number) => EN_LETTRES[n] ?? `${n} ans`;
+const jours = (n: number) => `${n} ${n === 1 ? 'jour' : 'jours'}`;
+const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
+const enFrancais = (noms: string[]) => (noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
+
+// Douze lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
+function lignesAttendues(v: Valeurs): string[][] {
+  const dix = ans(v.conservationReferentielsAns);
+  const regleDix = `${majuscule(dix)} (règle des ${dix})`;
+  const sansLien = ans(v.conservationSansLienComptableAns);
+  const j = jours(v.conservationJours);
+  const autres = Object.keys(NOMS_TYPES).filter((type) => !v.typesReferentielsFacturation.includes(type));
+  return [
+    ['Compte rendu d’intervention signé : tracé de la signature, nom du signataire, texte du compte rendu et ses entrées du journal des chantiers, gardés ensemble', regleDix, 'Plus tardive de la signature et des factures ou avoirs émis pour l’intervention', LEGALE, 'Piste d’audit fiable, comme un bon de livraison : BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490', A_VENIR],
+    ['Journal des factures et des avoirs, du plan comptable et des règles comptables', `${regleDix} ; jamais pour l’annulation d’une facture annulée sans avoir`, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 220 et 480', APPLIQUEE],
+    ['Envois des factures, avoirs, devis et contrats de maintenance', regleDix, 'Date de l’envoi', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 70 et 120 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
+    ['Envois des comptes rendus d’intervention et des rapports de chantier', 'Celle du compte rendu signé', 'Celui du compte rendu signé', 'Suit le compte rendu signé', 'Celle du compte rendu signé (première ligne)', A_VENIR],
+    ['Journal des chantiers : heures, achats, coûts des interventions, contrats de maintenance, contrats récurrents, chantiers et devis', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 70, 90 et 130', APPLIQUEE],
+    ['Journal des chantiers : changement de l’identité fiscale ou du pays de facturation d’un client', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 120', APPLIQUEE],
+    ['Journal des chantiers : interventions, comptes rendus et signatures', `${regleDix} si une facture ou un avoir émis porte l’intervention, sa suite, son chantier ou son contrat de maintenance ; sinon, celle des données sans lien comptable (${sansLien})`, 'Date de l’entrée', 'Règle légale ou réglage de la société, selon la facturation', 'Donnée liée à la comptabilité : BOI-BIC-DECLA-30-10-20-40 § 210 à 240', A_VENIR],
+    ['Désactivations et réactivations de fiches clients ; passages de la génération des visites', `${majuscule(sansLien)} (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée`, 'Date de l’entrée ; jour du passage pour la génération des visites', `Réglage de la société (valeur actuelle : ${sansLien})`, 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (C. com. art. L110-4 ; C. civ. art. 2224 ; fiche F10029 de service-public.fr). Un ou trois ans : recommandations de la CNIL sur la journalisation', APPLIQUEE],
+    ['Journal des chantiers : toute autre entrée', 'Sans limite', '—', 'Règle de prudence, fixée dans le code', 'Aucun texte : entrée non classée, gardée par prudence', 'Jamais supprimées'],
+    [`Journal des paramètres et des droits : ${enFrancais(v.typesReferentielsFacturation.map((t) => NOMS_TYPES[t]))}`, regleDix, 'Date de l’entrée', LEGALE, 'LPF art. L102 B, I, al. 1 : référentiels de facturation', APPLIQUEE],
+    [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`, 'Aucune durée légale ; la CNIL recommande six mois à un an pour la journalisation, au-delà du plafond de 90 jours (à faire valider)', APPLIQUEE],
+    ['Signature d’un devis : nom saisi, empreinte et copies d’identité', `${regleDix} pour un devis qui a conduit à une facture (à confirmer)`, 'À confirmer avec la qualification ; pour le devis d’un particulier conclu par voie électronique, à partir de 120 € : livraison ou prestation', 'Règle légale, qualification à confirmer par un juriste', 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de service-public.fr', A_VENIR],
+  ];
+}
+const RANG_SANS_LIEN = 7;
+const RANG_AUTRES_TYPES = 10;
+
+// --- Appels ---
+async function lireJournal(request: APIRequestContext, token: string) {
+  const reponse = await request.get(`${api}/journal-administration`, { headers: entete(token) });
+  expect(reponse.status(), await reponse.text()).toBe(200);
+  return reponse.json() as Promise<Valeurs>;
+}
+async function creerCompte(request: APIRequestContext, token: string, role: string, cle: string) {
+  const suffixe = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const reponse = await request.post(`${api}/users`, { headers: entete(token), data: { email: `conservation.${cle}.${suffixe}@iris.test`, name: `TEST Conservation ${cle} ${suffixe}`, role } });
+  expect(reponse.status(), await reponse.text()).toBe(201);
+  return reponse.json() as Promise<{ id: string }>;
+}
+
+// --- Exercice comptable (mêmes aides que exercice-comptable.spec.ts et archives-catalogue.spec.ts) ---
+const JOUR_MS = 86_400_000;
+const ajouterJours = (jour: string, n: number) => new Date(Date.parse(`${jour}T00:00:00.000Z`) + n * JOUR_MS).toISOString().slice(0, 10);
+const ajouterMois = (jour: string, n: number) => {
+  const [a, m, j] = jour.split('-').map(Number);
+  const premier = new Date(Date.UTC(a, m - 1 + n, 1));
+  const dernier = new Date(Date.UTC(premier.getUTCFullYear(), premier.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(premier.getUTCFullYear(), premier.getUTCMonth(), Math.min(j, dernier))).toISOString().slice(0, 10);
+};
+const fr = (jour: string) => `${jour.slice(8, 10)}-${jour.slice(5, 7)}-${jour.slice(0, 4)}`;
+// Exercice de douze mois qui contient `jour` : début de quantième 13 à 28 au plus 90 jours avant, clôture hors de février.
+function exerciceAutourDe(jour: string) {
+  for (let recul = 0; recul <= 90; recul += 1) {
+    const debut = ajouterJours(jour, -recul);
+    const cloture = ajouterJours(ajouterMois(debut, 12), -1);
+    const quantieme = Number(debut.slice(8, 10));
+    if (quantieme >= 13 && quantieme <= 28 && Number(cloture.slice(5, 7)) !== 2) return { debut, cloture };
+  }
+  throw new Error(`aucun exercice de douze mois autour du ${jour}`);
+}
+async function aujourdhuiSociete(request: APIRequestContext, token: string) {
+  const societe = await (await request.get(`${api}/company`, { headers: entete(token) })).json() as { fuseauHoraire?: string | null };
+  const parties = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: societe.fuseauHoraire || 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date()).map((p) => [p.type, p.value]));
+  return `${parties.year}-${parties.month}-${parties.day}`;
+}
+async function effacerExercices(request: APIRequestContext, token: string) {
+  const reponse = await request.delete(`${api}/company/exercices`, { headers: entete(token) });
+  // 409 : une clôture est passée dans une base conservée d'un autre jour (rien, dans ce fichier, ne laisse d'exercice clos).
+  expect(reponse.status(), `effacement des dates de l’exercice : ${await reponse.text()}`).toBe(200);
+}
+// Parcours sans exercice au départ, et sans exercice laissé à la fin, même en cas d'échec.
+async function sansExercice(request: APIRequestContext, token: string, parcours: () => Promise<void>) {
+  await effacerExercices(request, token);
+  try {
+    await parcours();
+  } finally {
+    await effacerExercices(request, token);
+  }
+}
+
+// --- Écran ---
+const chemin = (r: Response) => new URL(r.url()).pathname;
+const onglet = (page: Page) => page.getByTestId('conservation-donnees');
+const tableau = (page: Page) => page.getByRole('table', { name: TITRE });
+// Laisse au navigateur le temps de traiter une réponse déjà reçue (rendu React planifié).
+const laisserRendre = (page: Page) => page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 150)));
+// Ouvre l'onglet et rend les deux lectures qu'il fait à son affichage : le journal (durées) et les exercices (avertissement).
+async function ouvrirConservation(page: Page) {
+  const journal = page.waitForResponse((r) => chemin(r) === '/api/journal-administration' && r.request().method() === 'GET');
+  const exercices = page.waitForResponse((r) => chemin(r) === '/api/company/exercices' && r.request().method() === 'GET');
+  await page.getByRole('button', { name: 'Conservation', exact: true }).click();
+  const [lectureJournal, lectureExercices] = await Promise.all([journal, exercices]);
+  await expect(onglet(page).getByRole('heading', { name: TITRE })).toBeVisible();
+  return { journal: lectureJournal, exercices: lectureExercices };
+}
+async function lignesAffichees(page: Page) {
+  return tableau(page).locator('tbody tr').evaluateAll((rangees) => rangees.map((tr) => [...tr.querySelectorAll('th, td')].map((cellule) => (cellule.textContent ?? '').trim())));
+}
+// Codes et noms techniques qui ne doivent pas paraître à l'écran (B3 : références admises LPF, C. com., C. civ., C. consom.,
+// BOI, CNIL, fiche F10029 ; ni nom de table, ni code interne QN-, RB-, #).
+function codesAffiches(texte: string): string[] {
+  const admis = new Set(['LPF', 'BOI', 'TVA', 'DECLA', 'BIC', 'CNIL']);
+  return [
+    ...(texte.match(/#|`|\b(?:QN|QC|QK|RB|NC|R|N|C|E|T)-[A-Z]?\d\S*|\b[A-Z]+_[A-Z_]+\b|\b[a-z]+[A-Z]\w*\b|\b[A-Z][a-z]+[A-Z]\w*\b/g) ?? []),
+    ...(texte.match(/\b[A-Z]{3,}\b/g) ?? []).filter((mot) => !admis.has(mot)),
+  ];
+}
+// Onglet affiché pour les valeurs reçues : titre, textes, tableau complet, lecture seule, sans code.
+async function verifierOnglet(page: Page, quoi: string, v: Valeurs) {
+  const vue = onglet(page);
+  await expect(vue.getByText(INTRODUCTION, { exact: true }), quoi).toBeVisible();
+  await expect(vue.getByText(regle(ans(v.conservationReferentielsAns)), { exact: true }), quoi).toBeVisible();
+  await expect(vue.getByText(REGLAGES, { exact: true }), quoi).toBeVisible();
+  await expect(vue.getByText(JURISTE, { exact: true }), quoi).toBeVisible();
+  await expect(tableau(page).getByRole('columnheader'), quoi).toHaveText(COLONNES);
+  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(12);
+  expect(await lignesAffichees(page), quoi).toEqual(lignesAttendues(v));
+  // En lecture seule (C1 : les réglages restent dans l'onglet « Journal ») : aucun champ, aucun bouton, aucun formulaire.
+  await expect(vue.locator('input, select, textarea, button, form'), quoi).toHaveCount(0);
+  await expect(vue.getByText('Chargement…'), quoi).toHaveCount(0);
+  await expect(vue.getByRole('alert'), quoi).toHaveCount(0);
+  const texte = await vue.innerText();
+  expect(codesAffiches(texte), `${quoi} : code ou nom technique à l’écran`).toEqual([]);
+  expect(texte, quoi).toContain('31-12');
+  expect(texte, quoi).not.toMatch(/31\/12|31 décembre|\b\d{4}-\d{2}-\d{2}\b/);
+}
+
+test.describe('Administration, onglet « Conservation » (en lecture)', () => {
+  // Critères : « Un administrateur et un super administrateur voient l'onglet » (B1 : et le directeur, comme l'onglet Journal) ;
+  // « Le tableau montre les durées légales […] comme non modifiables, avec leurs sources ; les deux réglages avec leur valeur
+  // actuelle (90 jours et 5 ans à l'installation) ; les données encore conservées sans limite ». Lectures écartées : un onglet
+  // réservé au super administrateur (comme le réglage), ou fermé au directeur ; un tableau partiel ; un champ de réglage dans
+  // l'onglet ; une écriture envoyée au serveur par la simple consultation ; une valeur de réglage autre que celle de l'API.
+  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : douze lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
+    const valeurs = await lireJournal(request, session.token);
+    // Témoin : durée légale et types protégés de l'API à l'installation (sources du serveur).
+    expect(valeurs.conservationReferentielsAns).toBe(10);
+    expect(valeurs.typesReferentielsFacturation).toEqual(PROTEGES_INSTALLATION);
+    const administrateur = await creerCompte(request, session.token, 'ADMIN', 'ad');
+    const directeur = await creerCompte(request, session.token, 'DIRECTEUR', 'dir');
+    for (const [quoi, compte] of [['super administrateur', 'SA'], ['administrateur', administrateur], ['directeur', directeur]] as const) {
+      const page = await connexion(compte);
+      await page.goto('/admin', { waitUntil: 'networkidle' });
+      // Onglet à côté de « Journal » (cadrage, périmètre 1).
+      const journal = page.getByRole('button', { name: 'Journal', exact: true });
+      await expect(journal.locator('xpath=following-sibling::button[1]'), quoi).toHaveText('Conservation');
+      const ecritures: string[] = [];
+      page.on('request', (requete) => { if (new URL(requete.url()).pathname.startsWith('/api/') && requete.method() !== 'GET') ecritures.push(`${requete.method()} ${requete.url()}`); });
+      const { journal: lecture } = await ouvrirConservation(page);
+      expect(lecture.status(), quoi).toBe(200);
+      const recues = await lecture.json() as Valeurs;
+      expect(recues.conservationJours, `${quoi} : valeur de l’API`).toBe(valeurs.conservationJours);
+      expect(recues.conservationSansLienComptableAns, `${quoi} : valeur de l’API`).toBe(valeurs.conservationSansLienComptableAns);
+      await verifierOnglet(page, quoi, recues);
+      // Valeurs actuelles des deux réglages, dans la ligne de chacun.
+      const lignes = await lignesAffichees(page);
+      expect(lignes[RANG_AUTRES_TYPES][3], quoi).toContain(`valeur actuelle : ${jours(valeurs.conservationJours)})`);
+      expect(lignes[RANG_SANS_LIEN][3], quoi).toBe(`Réglage de la société (valeur actuelle : ${ans(valeurs.conservationSansLienComptableAns)})`);
+      expect(ecritures, `${quoi} : la consultation n’écrit rien`).toEqual([]);
+    }
+  });
+
+  // Cadrage, « Tests » : « vérifier que la liste des types protégés affichée vient de l'API » ; N3 : toutes les durées de dix ans
+  // viennent de conservationReferentielsAns. La réponse du serveur est relue puis rendue au navigateur avec d'autres valeurs (37
+  // jours, deux ans, sept ans, deux types protégés dans un autre ordre), qu'aucune lecture écrite en dur ne donnerait. Lectures
+  // écartées : dix ans, 90 jours ou cinq ans écrits dans l'écran ; la liste des quatre types écrite en dur ; un type protégé
+  // laissé parmi les autres entrées.
+  test('les durées et la liste des types protégés affichées sont celles que rend l’API, et non des valeurs écrites dans l’écran (N3)', async ({ allerSurPageAdmin, page }) => {
+    const servies: Valeurs[] = [];
+    const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 2, conservationReferentielsAns: 7, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] };
+    await page.route((url) => url.pathname === '/api/journal-administration', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const reponse = await route.fetch();
+      const corps = await reponse.json() as Valeurs;
+      servies.push(corps);
+      await route.fulfill({ response: reponse, json: { ...corps, ...modifiees } });
+    });
+    const vue = await allerSurPageAdmin('/admin');
+    await ouvrirConservation(vue);
+    // Témoin : le serveur rend dix ans et les quatre types, que la réponse modifiée remplace.
+    expect(servies.length).toBeGreaterThan(0);
+    for (const corps of servies) {
+      expect(corps.conservationReferentielsAns).toBe(10);
+      expect(corps.typesReferentielsFacturation).toEqual(PROTEGES_INSTALLATION);
+    }
+    await verifierOnglet(vue, 'valeurs modifiées', modifiees);
+    const lignes = await lignesAffichees(vue);
+    expect(lignes[9][0]).toBe('Journal des paramètres et des droits : conservation du journal et identité et exercice comptable de la société');
+    expect(lignes[RANG_AUTRES_TYPES][0]).toContain('paramètres');
+    expect(lignes[RANG_AUTRES_TYPES][0]).toContain('mains d’œuvre');
+    expect(lignes[RANG_AUTRES_TYPES][1]).toBe('37 jours (réglage de 1 à 90 jours ; 90 à l’installation)');
+    expect(lignes[RANG_SANS_LIEN][3]).toBe('Réglage de la société (valeur actuelle : deux ans)');
+    await expect(onglet(vue).getByText(/\bdix ans\b/i)).toHaveCount(0);
+  });
+
+  // Cadrage, périmètre 2 : avertissement (role="note") tant qu'aucun exercice n'est saisi ; critère : « avec un exercice saisi, il
+  // disparaît ». L'exercice se saisit par l'API (clôture future), puis s'efface. Lectures écartées : un avertissement absent sans
+  // exercice ; un avertissement gardé une fois l'exercice saisi ; un avertissement tu à l'administrateur ; un texte qui ne dit pas
+  // où saisir la date (N11) ; un tableau masqué par l'avertissement.
+  test('sans exercice saisi, l’onglet avertit qu’aucune donnée liée à la comptabilité n’est supprimée et où saisir la date ; une fois un exercice saisi, l’avertissement disparaît au retour sur l’onglet ; pour l’administrateur et le super administrateur', async ({ connexion, request, session }) => {
+    await horsDuPassageDeMinuit();
+    const administrateur = await creerCompte(request, session.token, 'ADMIN', 'avertissement');
+    await sansExercice(request, session.token, async () => {
+      for (const [quoi, compte] of [['super administrateur', 'SA'], ['administrateur', administrateur]] as const) {
+        const page = await connexion(compte);
+        await page.goto('/admin', { waitUntil: 'networkidle' });
+        const { exercices } = await ouvrirConservation(page);
+        expect((await exercices.json() as { renseigne: boolean }).renseigne, quoi).toBe(false);
+        const note = onglet(page).getByRole('note');
+        await expect(note, quoi).toHaveText(AVERTISSEMENT);
+        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(12);
+      }
+
+      const T = await aujourdhuiSociete(request, session.token);
+      const { debut, cloture } = exerciceAutourDe(T);
+      const saisie = await request.put(`${api}/company/exercice-en-cours`, { headers: entete(session.token), data: { debut: fr(debut), cloture: fr(cloture) } });
+      expect(saisie.status(), await saisie.text()).toBe(200);
+
+      const page = await connexion(administrateur);
+      await page.goto('/admin', { waitUntil: 'networkidle' });
+      let lecture = await ouvrirConservation(page);
+      expect((await lecture.exercices.json() as { renseigne: boolean }).renseigne).toBe(true);
+      await expect(tableau(page).getByRole('rowheader')).toHaveCount(12);
+      await laisserRendre(page);
+      await expect(onglet(page).getByRole('note')).toHaveCount(0);
+      await expect(page.getByText(AVERTISSEMENT)).toHaveCount(0);
+      // Au retour sur l'onglet (passage par « Journal »), l'avertissement reste absent.
+      await page.getByRole('button', { name: 'Journal', exact: true }).click();
+      lecture = await ouvrirConservation(page);
+      expect((await lecture.exercices.json() as { renseigne: boolean }).renseigne).toBe(true);
+      await laisserRendre(page);
+      await expect(onglet(page).getByRole('note')).toHaveCount(0);
+    });
+  });
+
+  // Choix C4 du cadrage : l'avertissement est absent si la lecture des exercices échoue (comme la page Catalogue). Base sans
+  // exercice : sans l'échec, l'avertissement s'afficherait. Lectures écartées : un avertissement affiché par défaut tant que la
+  // réponse manque ; un écran bloqué ou un tableau absent parce que cette lecture a échoué.
+  test('si la lecture des exercices échoue, l’onglet ne montre pas l’avertissement et garde son tableau (C4)', async ({ allerSurPageAdmin, page, request, session }) => {
+    await sansExercice(request, session.token, async () => {
+      let refusees = 0;
+      const lectureExercices = (url: URL) => url.pathname === '/api/company/exercices';
+      await page.route(lectureExercices, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        refusees += 1;
+        await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Lecture des exercices impossible.' }) });
+      });
+      const vue = await allerSurPageAdmin('/admin');
+      const { exercices } = await ouvrirConservation(vue);
+      expect(exercices.status()).toBe(500);
+      expect(refusees).toBeGreaterThan(0);
+      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(12);
+      await laisserRendre(vue);
+      await expect(onglet(vue).getByRole('note')).toHaveCount(0);
+      await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
+      // Témoin : la même base, lue sans échec, donne l'avertissement.
+      await page.unroute(lectureExercices);
+      await vue.getByRole('button', { name: 'Journal', exact: true }).click();
+      await ouvrirConservation(vue);
+      await expect(onglet(vue).getByRole('note')).toHaveText(AVERTISSEMENT);
+    });
+  });
+
+  // Critère : « Changer une durée dans l'onglet « Journal » change la valeur affichée dans l'onglet « Conservation » au retour sur
+  // l'onglet » (super administrateur, seul à régler). Valeurs choisies différentes de celles d'avant (90 jours et cinq ans à
+  // l'installation). Lectures écartées : une valeur lue une fois et gardée (onglet non relu au retour) ; la valeur d'installation
+  // écrite en dur ; la durée des entrées liées à une intervention sans lien comptable qui ne suit pas le réglage.
+  test('le super administrateur change les deux durées dans l’onglet « Journal » : au retour sur l’onglet « Conservation », les lignes des deux réglages montrent les nouvelles valeurs', async ({ allerSurPageAdmin, request, session }) => {
+    const avant = await lireJournal(request, session.token);
+    const nouveauxJours = avant.conservationJours === 61 ? 62 : 61;
+    const nouveauxAns = avant.conservationSansLienComptableAns === 2 ? 3 : 2;
+    try {
+      const page = await allerSurPageAdmin('/admin');
+      await ouvrirConservation(page);
+      await verifierOnglet(page, 'avant le réglage', avant);
+
+      const chargementJournal = page.waitForResponse((r) => chemin(r) === '/api/journal-administration' && r.request().method() === 'GET');
+      await page.getByRole('button', { name: 'Journal', exact: true }).click();
+      await chargementJournal;
+      const formulaireJours = page.getByRole('form', { name: 'Conservation du journal' });
+      const champJours = formulaireJours.getByLabel(/^Durée de conservation des autres entrées \(jours, 90 au plus\)/);
+      const formulaireAns = page.getByRole('form', { name: 'Conservation des entrées sans lien comptable' });
+      const champAns = formulaireAns.getByRole('spinbutton');
+      // Champs remplis par la lecture du journal avant la saisie : sinon la valeur lue écraserait, ou compléterait, la saisie.
+      await expect(champJours).toHaveValue(String(avant.conservationJours));
+      await expect(champAns).toHaveValue(String(avant.conservationSansLienComptableAns));
+      await champJours.fill(String(nouveauxJours));
+      await formulaireJours.getByRole('button', { name: 'Enregistrer la durée' }).click();
+      await expect(page.getByRole('status')).toHaveText(`Durée de conservation : ${nouveauxJours} jours.`);
+      await expect(champAns).toHaveValue(String(avant.conservationSansLienComptableAns));
+      await champAns.fill(String(nouveauxAns));
+      await formulaireAns.getByRole('button', { name: 'Enregistrer la durée' }).click();
+      await expect(page.getByRole('status')).toHaveText(`Conservation des entrées sans lien comptable : ${ans(nouveauxAns)}.`);
+
+      const { journal } = await ouvrirConservation(page);
+      const recues = await journal.json() as Valeurs;
+      expect([recues.conservationJours, recues.conservationSansLienComptableAns]).toEqual([nouveauxJours, nouveauxAns]);
+      await verifierOnglet(page, 'après le réglage', { ...avant, conservationJours: nouveauxJours, conservationSansLienComptableAns: nouveauxAns });
+      const lignes = await lignesAffichees(page);
+      expect(lignes[RANG_AUTRES_TYPES][1]).toBe(`${nouveauxJours} jours (réglage de 1 à 90 jours ; 90 à l’installation)`);
+      expect(lignes[RANG_AUTRES_TYPES][3]).toContain(`(valeur actuelle : ${nouveauxJours} jours)`);
+      expect(lignes[RANG_SANS_LIEN][1]).toBe(`${majuscule(ans(nouveauxAns))} (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée`);
+      expect(lignes[RANG_SANS_LIEN][3]).toBe(`Réglage de la société (valeur actuelle : ${ans(nouveauxAns)})`);
+      expect(lignes[6][1]).toMatch(new RegExp(`celle des données sans lien comptable \\(${ans(nouveauxAns)}\\)$`));
+      // Plus aucune trace des valeurs d'avant comme valeur actuelle.
+      expect(lignes.flat().filter((cellule) => cellule.includes(`valeur actuelle : ${jours(avant.conservationJours)})`) || cellule.includes(`valeur actuelle : ${ans(avant.conservationSansLienComptableAns)})`))).toEqual([]);
+    } finally {
+      await request.put(`${api}/journal-administration/conservation`, { headers: entete(session.token), data: { jours: avant.conservationJours } });
+      await request.put(`${api}/journal-administration/conservation-sans-lien`, { headers: entete(session.token), data: { ans: avant.conservationSansLienComptableAns } });
+    }
+  });
+
+  // Critère : « un autre compte ne le voit pas (l'Administration réduite de l'assistante technique et des autres comptes ne le
+  // propose pas) » (B1). Comptes qui ouvrent l'Administration réduite : assistante technique, conducteur de travaux, responsable
+  // (matrice des écrans) ; comptes que la route renvoie à l'accueil : comptable, commercial. Droits API avant UI : la lecture que
+  // l'onglet fait leur est refusée (403). Lectures écartées : l'onglet proposé à l'assistante technique (qui ouvre l'onglet
+  // Chantiers), ou au comptable (que la conservation des pièces concerne) ; un refus seulement à l'écran.
+  test('l’assistante technique, le conducteur de travaux et le responsable n’ont pas l’onglet « Conservation » dans leur Administration réduite ; le comptable et le commercial n’ouvrent pas l’Administration ; la lecture du journal leur est refusée (403)', async ({ connexion, request, session }) => {
+    const reduits = [['assistante technique', 'ASSISTANTE_TECHNIQUE'], ['conducteur de travaux', 'CONDUCTEUR_TRAVAUX'], ['responsable', 'RESPONSABLE']] as const;
+    const rediriges = [['comptable', 'COMPTABLE'], ['commercial', 'COMMERCIAL']] as const;
+    for (const [quoi, role] of [...reduits, ...rediriges]) {
+      const compte = await creerCompte(request, session.token, role, role.toLowerCase());
+      const refus = await request.get(`${api}/journal-administration`, { headers: entete(jetonPour(compte.id)) });
+      expect(refus.status(), `${quoi} : lecture du journal`).toBe(403);
+
+      const page = await connexion(compte);
+      await page.goto('/admin', { waitUntil: 'networkidle' });
+      if (reduits.some(([, r]) => r === role)) {
+        await expect(page.getByRole('heading', { name: 'Administration & Paramétrage' }), quoi).toBeVisible();
+        // Témoin : la barre d'onglets réduite est affichée.
+        await expect(page.getByRole('button', { name: 'Fournisseurs', exact: true }), quoi).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Journal', exact: true }), quoi).toHaveCount(0);
+      } else {
+        await expect(page, quoi).not.toHaveURL(/\/admin$/);
+        await expect(page.getByRole('heading', { name: 'Administration & Paramétrage' }), quoi).toHaveCount(0);
+      }
+      await expect(page.getByRole('button', { name: 'Conservation', exact: true }), quoi).toHaveCount(0);
+      await expect(onglet(page), quoi).toHaveCount(0);
+      await expect(page.getByRole('table', { name: TITRE }), quoi).toHaveCount(0);
+    }
+  });
+
+  // Cadrage, périmètre 3 et C5 : « Lecture du journal en échec : message role="alert" « Les durées de conservation n'ont pas pu
+  // être chargées. Rechargez la page pour réessayer. » et aucun tableau » ; N6 : message de l'erreur du réseau ou de la réponse
+  // illisible, sinon le message de refus du serveur, sinon le message du cadrage. Lectures écartées : un écran resté sur
+  // « Chargement… » ; un tableau vide ou rempli de valeurs par défaut ; « Failed to fetch » ou « Unexpected token » affichés ; le
+  // message du cadrage à la place du refus du serveur ; un refus silencieux.
+  test('si la lecture du journal échoue, l’onglet affiche un message d’erreur (role="alert") et aucun tableau : page HTML d’une passerelle, refus du serveur, coupure du réseau, réponse illisible (C5, N6)', async ({ allerSurPageAdmin, page }) => {
+    let mode: 'passerelle' | 'refus' | 'coupure' | 'illisible' = 'passerelle';
+    const lectureJournal = (url: URL) => url.pathname === '/api/journal-administration';
+    await page.route(lectureJournal, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      if (mode === 'coupure') return route.abort('connectionreset');
+      if (mode === 'passerelle') return route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body><h1>502 Bad Gateway</h1></body></html>' });
+      if (mode === 'refus') return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Lecture du journal impossible.' }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"conservationJours": 90, "conservationReferentiels' });
+    });
+    const vue = await allerSurPageAdmin('/admin');
+    const attendus = [
+      ['passerelle', ECHEC],
+      ['refus', 'Lecture du journal impossible.'],
+      ['coupure', 'Impossible de joindre le serveur.'],
+      ['illisible', 'Réponse du serveur illisible : réessayez.'],
+    ] as const;
+    for (const [cas, message] of attendus) {
+      mode = cas;
+      // Changement d'onglet : l'onglet « Conservation » se démonte, puis relit le journal à son retour.
+      await vue.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+      await expect(onglet(vue), cas).toHaveCount(0);
+      await vue.getByRole('button', { name: 'Conservation', exact: true }).click();
+      const alerte = onglet(vue).getByRole('alert');
+      await expect(alerte, cas).toHaveText(message);
+      await expect(onglet(vue).getByRole('heading', { name: TITRE }), cas).toBeVisible();
+      await expect(tableau(vue), cas).toHaveCount(0);
+      await expect(onglet(vue).getByText('Chargement…'), cas).toHaveCount(0);
+      await expect(onglet(vue).getByText(INTRODUCTION), cas).toHaveCount(0);
+      await expect(onglet(vue).getByText(/Failed to fetch|Unexpected token|JSON/), cas).toHaveCount(0);
+    }
+    // Témoin : sans échec, le tableau revient.
+    await page.unroute(lectureJournal);
+    await vue.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await ouvrirConservation(vue);
+    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(12);
+    await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
+  });
+});

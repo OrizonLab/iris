@@ -64,7 +64,7 @@ export function texteReductionConservation(ans: number): string {
 // 18-12-2026 « Oui, toutes les recommandations » : cinq ans à l'installation). Bornes du réglage : celles de l'API (1 à 5 ans, plafond retenu pour lever la réserve RB-955-1 de l'avis de l'expert-comptable sur #955 ;
 // choix par défaut, à confirmer). Libellé et aide : N11 du contrôle de cohérence du cadrage ; textes : choix par défaut, à
 // confirmer.
-// Libellé du réglage de la durée du journal (onglet « Journal »), repris par l'onglet « Conservation ».
+// Libellé du réglage de la durée du journal (onglet « Journal »), sorti en constante pour être éprouvé par les tests.
 export const LIBELLE_CONSERVATION_JOURNAL_JOURS = 'Durée de conservation des autres entrées (jours, 90 au plus)';
 export const CONSERVATION_SANS_LIEN_ANS_MIN = 1;
 export const CONSERVATION_SANS_LIEN_ANS_MAX = 5;
