@@ -19,7 +19,15 @@
 //   factures/tempsPasse.ts et du rattachement passé avec clients/siteRenseigne.ts) ;
 // - écart au cadrage annoncé par Claude Code le 19-12-2026 : la date d'une facture BROUILLON n'entre pas dans la dernière activité
 //   (un brouillon rattaché empêche seulement la chaîne d'être close) ;
-// - exemples recalculés de l'avis (section 4, cas 1 à 7) et de l'avis de classement (section 2, cas 2).
+// - exemples recalculés de l'avis (section 4, cas 1 à 7) et de l'avis de classement (section 2, cas 2) ;
+// - lot C-b (cadrage du 19-12-2026, partie 1) : carte du 19-12-2026, 19:56:58 UTC, « Combien de temps garder un compte rendu
+//   d'intervention non signé ? », réponse de Nelson « Comme un compte rendu signé » (QN-962-1 A de l'avis sur #962 : « dix ans
+//   depuis la plus tardive de sa création et des pièces rattachées à la chaîne, plus la durée supplémentaire ») ; B1 de C-a
+//   remplacé : un compte rendu non signé se supprime à l'échéance, comme un signé, son départ étant sa création ; l'envoi d'un
+//   compte rendu ou d'un rapport de chantier attend qu'il ne reste aucun compte rendu (point 3) ; textes du PDF (point 4, N-962-1) ;
+//   B3 du contrôle du lot C-b (point 4 bis : contrat_maintenance_retenu compte tout compte rendu) ; textes sans « signés »
+//   (point 4 ter, B4) ; journal_saisie_echue à onze arguments (point 8), appelée ici sans les références nouvelles (NULL), que
+//   conservation-gel-litige.test.mjs éprouve.
 //
 // Méthode :
 // - fonctions de classement appelées avec « maintenant » injecté, sous trois fuseaux de session : le résultat ne dépend que du
@@ -49,21 +57,24 @@ const CHAMP = 'conservationComptesRendusSupplementAns';
 // gardés (api.test.mjs les lit).
 const MSG = {
   rapportModification: 'Compte rendu d\'intervention figé : ajout seul, aucune modification ; une correction passe par un nouveau compte rendu.',
-  rapportSuppression: 'Compte rendu d\'intervention figé : ajout seul ; seul un compte rendu signé se supprime, avec sa signature, une fois sa durée de conservation échue.',
+  // Lot C-b, « Interfaces fixées » : nouveau message (tout compte rendu se supprime à l'échéance ; jamais pendant un gel).
+  rapportSuppression: 'Compte rendu d\'intervention figé : ajout seul ; un compte rendu ne se supprime, avec sa signature, qu\'une fois sa durée de conservation échue, et jamais pendant un gel en cas de litige.',
   signatureModification: 'Signature d\'intervention figée : aucune modification.',
   signatureSuppression: 'Signature d\'intervention figée : elle ne se supprime qu\'avec son compte rendu, une fois sa durée de conservation échue.',
   saisieSuppression: 'Le journal des chantiers, interventions et contrats est en ajout seul : une écriture ne se supprime qu\'une fois sa durée de conservation échue.',
   envoiSuppression: 'Journal des envois : ajout seul, un envoi enregistré ne se supprime qu\'une fois sa durée de conservation échue.',
   vidage: (table) => `Vidage de « ${table} » interdit (TRUNCATE) : une entrée ne se supprime qu'une fois sa durée de conservation échue.`,
-  duree: 'La durée supplémentaire de conservation des comptes rendus signés est un nombre entier d’années, de 0 à 10.',
+  // Lot C-b, point 4 ter (B4) : « comptes rendus » au lieu de « comptes rendus signés » (message de refus de journal.ts).
+  duree: 'La durée supplémentaire de conservation des comptes rendus est un nombre entier d’années, de 0 à 10.',
   enregistrement: 'Enregistrement de la durée de conservation impossible.',
   superAdmin: 'Accès réservé au super administrateur',
 };
-// Textes du PDF (B4 du contrôle de cohérence ; micro-arbitrage d'affichage, choix par défaut, à confirmer).
+// Textes du PDF (B4 du contrôle de cohérence ; micro-arbitrage d'affichage, choix par défaut, à confirmer). Lot C-b, point 4
+// (N-962-1) : « Comptes rendus supprimés… » (et non plus « signés ») ; les deux autres inchangés.
 const PDF = {
   nonSigne: 'Non signé par le client',
   aucunConserve: 'Aucun compte rendu signé conservé',
-  supprimes: 'Comptes rendus signés supprimés à l’échéance de leur durée de conservation',
+  supprimes: 'Comptes rendus supprimés à l’échéance de leur durée de conservation',
 };
 
 // Fonctions de la migration : celles d'échéance prennent « maintenant » en dernier (conventions de conservation-journaux.test.mjs).
@@ -72,7 +83,8 @@ const FONCTIONS_ECHEANCE = {
   compte_rendu_echu: 'rapport text, maintenant timestamp with time zone',
   compte_rendu_signe_echu: 'signe timestamp without time zone, intervention text, maintenant timestamp with time zone',
   envoi_document_echu: 'facture text, devis text, contrat text, intervention text, chantier text, envoye timestamp with time zone, maintenant timestamp with time zone',
-  journal_saisie_echue: 'cible text, action text, cible_id text, intervention text, contrat text, cree timestamp without time zone, maintenant timestamp with time zone',
+  // Lot C-b, « Interfaces fixées » : onze arguments, les références nouvelles avant la date de l'entrée.
+  journal_saisie_echue: 'cible text, action text, cible_id text, intervention text, contrat text, contrat_recurrent text, chantier text, client text, devis text, cree timestamp without time zone, maintenant timestamp with time zone',
 };
 const FONCTIONS_AIDES = [
   'chaine_intervention', 'chaine_intervention_close', 'chaine_intervention_derniere_activite', 'contrat_maintenance_retenu',
@@ -92,7 +104,8 @@ const Q = {
   signe: 'SELECT "compte_rendu_signe_echu"($1::timestamp, $2::text, $3::timestamptz) AS r',
   rapport: 'SELECT "compte_rendu_echu"($1::text, $2::timestamptz) AS r',
   chaine: 'SELECT "chaine_intervention_echue"($1::text, $2::timestamptz) AS r',
-  saisie: 'SELECT "journal_saisie_echue"($1::text, $2::text, $3::text, $4::text, $5::text, $6::timestamp, $7::timestamptz) AS r',
+  // Les sept valeurs de C-a ; contrat récurrent, chantier, client et devis à NULL (les entrées de ce fichier n'en portent pas).
+  saisie: 'SELECT "journal_saisie_echue"($1::text, $2::text, $3::text, $4::text, $5::text, NULL, NULL, NULL, NULL, $6::timestamp, $7::timestamptz) AS r',
   envoi: 'SELECT "envoi_document_echu"($1::text, $2::text, $3::text, $4::text, $5::text, $6::timestamptz, $7::timestamptz) AS r',
   dixAns: 'SELECT "conservation_dix_ans_echue"($1::timestamp, $2::timestamptz) AS r',
 };
@@ -382,6 +395,18 @@ if (!process.env.TEST_DATABASE_URL) {
         AND "action" IN ('RATTACHEMENT_CONTRAT_RECURRENT', 'DETACHEMENT_CONTRAT_RECURRENT') ORDER BY "createdAt", "id"`, [J.contratB3.id]);
       assert.deepEqual(entreesB3.map((e) => e.action), ['RATTACHEMENT_CONTRAT_RECURRENT', 'DETACHEMENT_CONTRAT_RECURRENT'], 'témoin : entrées du contrat B3');
       [J.rattachementB3, J.detachementB3] = entreesB3;
+      // Lot C-b, B3 du contrôle (point 4 bis) : même contrat, même échéance, même détachement ; compte rendu NON signé de la visite,
+      // créé le 10-06-2035 ; aucun envoi.
+      J.contratB3n = await o.contrat(b.client);
+      J.recurrentB3n = await recurrentRattache(J.contratB3n);
+      await echeance(J.recurrentB3n, { jour: '2036-06-20' });
+      await detacher(J.recurrentB3n);
+      J.visiteB3n = await intervention({ contrat: J.contratB3n });
+      J.compteRenduB3n = await compteRendu(J.visiteB3n.id, { cree: '2035-06-10 10:00:00' });
+      const { rows: entreesB3n } = await b.sql.query(`SELECT "id", "action" FROM "JournalSaisieChantier" WHERE "contratMaintenanceId" = $1
+        AND "action" IN ('RATTACHEMENT_CONTRAT_RECURRENT', 'DETACHEMENT_CONTRAT_RECURRENT') ORDER BY "createdAt", "id"`, [J.contratB3n.id]);
+      assert.deepEqual(entreesB3n.map((e) => e.action), ['RATTACHEMENT_CONTRAT_RECURRENT', 'DETACHEMENT_CONTRAT_RECURRENT'], 'témoin : entrées du contrat B3, compte rendu non signé');
+      [J.rattachementB3n, J.detachementB3n] = entreesB3n;
 
       // --- Règle 2, avis de classement, cas 2 : création le 01-02-2027, terminée le 10-03-2033, facturée le 20-03-2033 ---
       const cas2 = { cree: '2027-02-01 09:00:00', maj: '2033-03-10 16:00:00' };
@@ -638,16 +663,18 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Cadrage, notations : « NULL si cet exercice est inconnu (alors rien n'est échu) » ; jour civil NULL sous un fuseau invalide ;
-    // B1 : un compte rendu non signé n'est jamais échu ; compte_rendu_echu lit la signature en base (signée aujourd'hui : dix ans
-    // depuis le 31-12 de cette année). Lectures écartées : dix ans comptés sans exercice ; un fuseau invalide qui lèverait une
-    // erreur ou supprimerait ; un compte rendu non signé supprimé à dix ans de sa création ; une signature lue ailleurs qu'en base.
-    test('règle 1 : sans exercice connu ou sous un fuseau invalide, rien n’est échu ; un compte rendu non signé n’est jamais échu (B1) ; un compte rendu signé aujourd’hui l’est le 01-01 de l’année + 11', async () => {
+    // compte_rendu_echu lit la signature en base (signée aujourd'hui : dix ans depuis le 31-12 de cette année) ; lot C-b, partie 1,
+    // point 1 (QN-962-1 A, B1 de C-a remplacé) : un compte rendu non signé créé aujourd'hui l'est aussi le 01-01 de l'année + 11.
+    // Lectures écartées : dix ans comptés sans exercice ; un fuseau invalide qui lèverait une erreur ou supprimerait ; un compte
+    // rendu non signé jamais échu (B1 de C-a, abandonné) ; une signature lue ailleurs qu'en base.
+    test('règle 1 : sans exercice connu ou sous un fuseau invalide, rien n’est échu ; un compte rendu signé ou non signé aujourd’hui l’est le 01-01 de l’année + 11 (lot C-b)', async () => {
       const signe = await compteRendu(J.temoin.id, { signe: null });
       const libre = await compteRendu(J.temoin.id);
       await sousTroisFuseaux([
         ['signé aujourd’hui, 31-12 de l’année + 10', Q.rapport, [signe.rapport.id, paris(`${Y + 10}-12-31`, '23:59:59')], false],
         ['signé aujourd’hui, 01-01 de l’année + 11', Q.rapport, [signe.rapport.id, paris(`${Y + 11}-01-01`)], true],
-        ['non signé, en 2100', Q.rapport, [libre.rapport.id, paris('2100-01-01')], false],
+        ['non signé créé aujourd’hui, 31-12 de l’année + 10', Q.rapport, [libre.rapport.id, paris(`${Y + 10}-12-31`, '23:59:59')], false],
+        ['non signé créé aujourd’hui, 01-01 de l’année + 11', Q.rapport, [libre.rapport.id, paris(`${Y + 11}-01-01`)], true],
         ['compte rendu inconnu, en 2100', Q.rapport, [randomUUID(), paris('2100-01-01')], false],
         ['signature nulle, en 2100', Q.signe, [null, J.temoin.id, paris('2100-01-01')], false],
       ], 'comptes rendus en base');
@@ -656,6 +683,7 @@ if (!process.env.TEST_DATABASE_URL) {
         await verifierCas(cx, [
           ['sans exercice, cas 1, en 2100', Q.signe, ['2027-03-15 10:00:00', J.cas1.id, paris('2100-01-01')], false],
           ['sans exercice, signé aujourd’hui, en 2100', Q.rapport, [signe.rapport.id, paris('2100-01-01')], false],
+          ['sans exercice, non signé créé aujourd’hui, en 2100', Q.rapport, [libre.rapport.id, paris('2100-01-01')], false],
         ], 'aucun exercice saisi');
       });
       await enTransaction(async (cx) => {
@@ -680,6 +708,67 @@ if (!process.env.TEST_DATABASE_URL) {
       await sousTroisFuseaux([
         ['signature de 2009, avant le premier exercice, en 2100', Q.signe, ['2009-06-15 10:00:00', J.temoin.id, paris('2100-01-01')], false],
       ], 'signature antérieure au premier exercice');
+    });
+
+    // Lot C-b, partie 1, points 1 et 2 (QN-962-1 A : « La même règle que le compte rendu signé, comptée depuis la date du compte
+    // rendu ») : départ = date de la signature (signé, inchangé) ou de création du compte rendu (non signé) ; « jour(maintenant) >
+    // fin10(GREATEST(jour(départ), pièces émises de la chaîne), supplément) » ; entrée INTERVENTION_RAPPORT d'un compte rendu non
+    // signé : règle de C-a (« compte rendu absent ET règle 1 sur la date de l'entrée »). Comptes rendus écrits pour ce test sur une
+    // intervention créée le 01-02-2025, sans pièce, et sur celle du cas 2 (pièce du 05-01-2028) ; exercices clos au 31-12. Chaque
+    // attendu écarte :
+    //  - non signé créé le 15-03-2027 (fin le 31-12-2037) : départ = création de l'intervention (fin le 31-12-2035 : vrai dès le
+    //    01-01-2036, attendu faux) ; règle 2 de la chaîne sans pièce, cinq ans (vrai dès le 01-01-2033) ; dix ans jour pour jour
+    //    (vrai dès le 16-03-2037 : le 15-06-2037 est attendu faux) ; un non signé jamais échu (B1 de C-a : le 01-01-2038 est attendu
+    //    vrai) ;
+    //  - même compte rendu, durée supplémentaire de 2 ans (fin le 31-12-2039) : durée ignorée pour le non signé (vrai le 01-01-2038) ;
+    //  - non signé créé le 15-03-2027 sur l'intervention du cas 2 (fin le 31-12-2038) : pièces ignorées (vrai le 01-01-2038) ;
+    //  - non signé créé le 31-12-2027 à 23 h 30 UTC (01-01-2028 à Paris ; fin le 31-12-2038) : création lue en UTC ou au fuseau de
+    //    la session (vrai le 01-01-2038) ;
+    //  - signé le 15-03-2027, créé le 15-03-2025 (fin le 31-12-2037) : départ = création pour un signé aussi (vrai dès le 01-01-2036) ;
+    //  - entrée INTERVENTION_RAPPORT du 15-03-2027 d'un non signé : retenue tant qu'il existe (lecture écartée : l'entrée supprimée
+    //    avant lui) ; lui parti, échue comme lui (et, sur l'intervention du cas 2, avec la pièce).
+    test('lot C-b, compte rendu non signé : dix ans depuis la plus tardive de sa création et des pièces de la chaîne, plus la durée supplémentaire, au fuseau de la société ; le signé part toujours de sa signature ; son entrée suit la règle de C-a', async () => {
+      const x25 = await intervention({ cree: '2025-02-01 09:00:00' });
+      const libre27 = await compteRendu(x25.id, { cree: '2027-03-15 10:00:00' });
+      const libreMinuit = await compteRendu(x25.id, { cree: '2027-12-31 23:30:00' });
+      const signe27 = await compteRendu(x25.id, { cree: '2025-03-15 10:00:00', signe: '2027-03-15 10:00:00' });
+      const libreCas2 = await compteRendu(J.cas2.id, { cree: '2027-03-15 10:00:00' });
+      const cr = (quoi, rapport, jour, heure, attendu) => [quoi, Q.rapport, [rapport.rapport.id, paris(jour, heure)], attendu];
+      await sousTroisFuseaux([
+        cr('non signé du 15-03-2027, 01-01-2033', libre27, '2033-01-01', undefined, false),
+        cr('non signé du 15-03-2027, 01-01-2036', libre27, '2036-01-01', undefined, false),
+        cr('non signé du 15-03-2027, 15-06-2037', libre27, '2037-06-15', undefined, false),
+        cr('non signé du 15-03-2027, 31-12-2037 à 23 h 59', libre27, '2037-12-31', '23:59:59', false),
+        cr('non signé du 15-03-2027, 01-01-2038', libre27, '2038-01-01', undefined, true),
+        cr('non signé, pièce du 05-01-2028, 01-01-2038', libreCas2, '2038-01-01', undefined, false),
+        cr('non signé, pièce du 05-01-2028, 31-12-2038 à 23 h 59', libreCas2, '2038-12-31', '23:59:59', false),
+        cr('non signé, pièce du 05-01-2028, 01-01-2039', libreCas2, '2039-01-01', undefined, true),
+        cr('non signé du 31-12-2027 à 23 h 30 UTC, 01-01-2038', libreMinuit, '2038-01-01', undefined, false),
+        cr('non signé du 31-12-2027 à 23 h 30 UTC, 31-12-2038 à 23 h 59', libreMinuit, '2038-12-31', '23:59:59', false),
+        cr('non signé du 31-12-2027 à 23 h 30 UTC, 01-01-2039', libreMinuit, '2039-01-01', undefined, true),
+        cr('signé le 15-03-2027, créé le 15-03-2025, 01-01-2036', signe27, '2036-01-01', undefined, false),
+        cr('signé le 15-03-2027, créé le 15-03-2025, 31-12-2037 à 23 h 59', signe27, '2037-12-31', '23:59:59', false),
+        cr('signé le 15-03-2027, créé le 15-03-2025, 01-01-2038', signe27, '2038-01-01', undefined, true),
+        ['entrée RAPPORT du non signé présent, en 2100', Q.saisie, ['INTERVENTION_RAPPORT', 'CREATION', libre27.rapport.id, x25.id, null, '2027-03-15 10:00:00', paris('2100-01-01')], false],
+      ], 'durée supplémentaire de 0 an');
+      await sousTroisFuseaux([
+        cr('non signé du 15-03-2027, 2 ans, 01-01-2038', libre27, '2038-01-01', undefined, false),
+        cr('non signé du 15-03-2027, 2 ans, 31-12-2039 à 23 h 59', libre27, '2039-12-31', '23:59:59', false),
+        cr('non signé du 15-03-2027, 2 ans, 01-01-2040', libre27, '2040-01-01', undefined, true),
+        cr('signé le 15-03-2027, 2 ans, 31-12-2039 à 23 h 59', signe27, '2039-12-31', '23:59:59', false),
+        cr('signé le 15-03-2027, 2 ans, 01-01-2040', signe27, '2040-01-01', undefined, true),
+      ], 'durée supplémentaire de 2 ans', (cx) => poserSupplement(cx, 2));
+      // Comptes rendus non signés partis (comme la purge l'aura fait) : leur entrée suit la règle 1 depuis sa date.
+      const entree = (quoi, rapport, x, jour, attendu) => [quoi, Q.saisie, ['INTERVENTION_RAPPORT', 'CREATION', rapport.rapport.id, x, null, '2027-03-15 10:00:00', paris(jour)], attendu];
+      await enTransaction(async (cx) => {
+        await supprimerSansGarde(cx, 'InterventionRapport', [libre27.rapport.id, libreCas2.rapport.id]);
+        await verifierCas(cx, [
+          entree('entrée RAPPORT, non signé parti, 31-12-2037', libre27, x25.id, '2037-12-31', false),
+          entree('entrée RAPPORT, non signé parti, 01-01-2038', libre27, x25.id, '2038-01-01', true),
+          entree('entrée RAPPORT, non signé parti, pièce du 05-01-2028, 01-01-2038', libreCas2, J.cas2.id, '2038-01-01', false),
+          entree('entrée RAPPORT, non signé parti, pièce du 05-01-2028, 01-01-2039', libreCas2, J.cas2.id, '2039-01-01', true),
+        ], 'comptes rendus non signés partis');
+      });
     });
 
     // N7 du contrôle de cohérence : « La date d'une pièce est dateEmission::date, sans fuseau ». Facture du 01-01-2028, société en
@@ -890,22 +979,26 @@ if (!process.env.TEST_DATABASE_URL) {
       ], 'durée supplémentaire de 2 ans', (cx) => poserSupplement(cx, 2));
     });
 
-    // Cadrage, section 3, règle 3 (N-V3 b, choix C6) : envoi du compte rendu d'une intervention, échu quand sa chaîne l'est et qu'il
-    // ne reste aucun compte rendu signé de l'intervention ; envoi d'un rapport de chantier, dix ans depuis l'envoi (règle (d)) et
-    // aucun compte rendu signé d'une intervention du chantier (Intervention.chantierId). Envoi du 15-03-2027 (fin le 31-12-2037).
-    // Lectures écartées : l'envoi d'un compte rendu supprimé avec un compte rendu signé encore présent, ou avant sa chaîne ; l'envoi
-    // d'un rapport de chantier supprimé avant dix ans, ou tant qu'un compte rendu signé du chantier reste ; aucun document : jamais.
-    test('envois : celui d’un compte rendu suit sa chaîne, une fois les comptes rendus signés de l’intervention supprimés ; celui d’un rapport de chantier, dix ans depuis l’envoi, une fois ceux du chantier supprimés', async () => {
+    // Cadrage, section 3, règle 3 (N-V3 b, choix C6) : envoi du compte rendu d'une intervention, échu quand sa chaîne l'est ;
+    // envoi d'un rapport de chantier, dix ans depuis l'envoi (règle (d)). Lot C-b, partie 1, point 3 : l'un et l'autre attendent
+    // qu'il ne reste **aucun compte rendu** (signé ou non) de l'intervention, ou d'une intervention du chantier
+    // (Intervention.chantierId). Envoi du 15-03-2027 (fin le 31-12-2037). Lectures écartées : l'envoi d'un compte rendu supprimé
+    // avec un compte rendu (signé ou non) encore présent, ou avant sa chaîne ; l'envoi d'un rapport de chantier supprimé avant dix
+    // ans, ou tant qu'un compte rendu du chantier reste (signé ou non : la règle de C-a, qui ne regardait que les signés, rendrait
+    // vrai l'envoi du chantier au compte rendu non signé) ; aucun document : jamais.
+    test('envois : celui d’un compte rendu suit sa chaîne, une fois tous les comptes rendus de l’intervention supprimés ; celui d’un rapport de chantier, dix ans depuis l’envoi, une fois tous ceux du chantier supprimés (lot C-b)', async () => {
       const chantier = await o.chantier(b.client, { statut: 'TERMINE' });
-      const duChantier = await intervention({ chantier });
+      await intervention({ chantier });
       const chantierSigne = await o.chantier(b.client, { statut: 'TERMINE' });
       const signeeDuChantier = await intervention({ chantier: chantierSigne });
       await compteRendu(signeeDuChantier.id, { signe: null });
-      await compteRendu(duChantier.id); // non signé : ne retient pas l'envoi du rapport de chantier
+      const chantierNonSigne = await o.chantier(b.client, { statut: 'TERMINE' });
+      const nonSigneeDuChantier = await intervention({ chantier: chantierNonSigne });
+      await compteRendu(nonSigneeDuChantier.id); // non signé : retient l'envoi du rapport de chantier (lot C-b)
       const signee = await intervention();
       await compteRendu(signee.id, { signe: null });
       const nonSignee = await intervention();
-      await compteRendu(nonSignee.id); // non signé : ne retient pas l'envoi du compte rendu
+      await compteRendu(nonSignee.id); // non signé : retient l'envoi du compte rendu (lot C-b)
       const close = await intervention();
       const ouverte = await intervention({ statut: 'EN_COURS' });
       // J.reglee : chaîne close, pièce du 10-06-2029, aucun compte rendu.
@@ -915,14 +1008,16 @@ if (!process.env.TEST_DATABASE_URL) {
       await sousTroisFuseaux([
         ['compte rendu, chaîne close sans pièce, 31-12 de l’année + 5', Q.envoi, cr(close.id, paris(`${Y + 5}-12-31`, '23:59:59')), false],
         ['compte rendu, chaîne close sans pièce, 01-01 de l’année + 6', Q.envoi, cr(close.id, paris(`${Y + 6}-01-01`)), true],
-        ['compte rendu non signé présent, 01-01 de l’année + 6', Q.envoi, cr(nonSignee.id, paris(`${Y + 6}-01-01`)), true],
+        ['compte rendu non signé présent, 01-01 de l’année + 6', Q.envoi, cr(nonSignee.id, paris(`${Y + 6}-01-01`)), false],
+        ['compte rendu non signé présent, 2100', Q.envoi, cr(nonSignee.id, paris('2100-01-01')), false],
         ['compte rendu signé présent, 2100', Q.envoi, cr(signee.id, paris('2100-01-01')), false],
         ['compte rendu, chaîne ouverte, 2100', Q.envoi, cr(ouverte.id, paris('2100-01-01')), false],
         ['compte rendu, chaîne avec pièce de 2029, 31-12-2039', Q.envoi, cr(J.reglee.id, paris('2039-12-31', '23:59:59')), false],
         ['compte rendu, chaîne avec pièce de 2029, 01-01-2040', Q.envoi, cr(J.reglee.id, paris('2040-01-01')), true],
-        ['rapport de chantier, 31-12-2037', Q.envoi, ch(chantier.id, paris('2037-12-31', '23:59:59')), false],
-        ['rapport de chantier, 01-01-2038', Q.envoi, ch(chantier.id, paris('2038-01-01')), true],
+        ['rapport de chantier sans compte rendu, 31-12-2037', Q.envoi, ch(chantier.id, paris('2037-12-31', '23:59:59')), false],
+        ['rapport de chantier sans compte rendu, 01-01-2038', Q.envoi, ch(chantier.id, paris('2038-01-01')), true],
         ['rapport de chantier, compte rendu signé d’une intervention du chantier, 2100', Q.envoi, ch(chantierSigne.id, paris('2100-01-01')), false],
+        ['rapport de chantier, compte rendu non signé d’une intervention du chantier, 2100', Q.envoi, ch(chantierNonSigne.id, paris('2100-01-01')), false],
         ['aucun document, 2100', Q.envoi, [null, null, null, null, null, envoye, paris('2100-01-01')], false],
       ], 'envois');
     });
@@ -979,7 +1074,9 @@ if (!process.env.TEST_DATABASE_URL) {
         // Audit des droits de #962, T1 : l'entrée de la signature d'un compte rendu de la visite, restée seule (mutant : cible
         // INTERVENTION_SIGNATURE retirée de contrat_maintenance_retenu).
         ['entrée INTERVENTION_SIGNATURE de la visite', [['JournalSaisieChantier', saisie('INTERVENTION_SIGNATURE', 'CREATION', { interventionId: v })]], false],
-        ['compte rendu non signé de la visite', [['InterventionRapport', { id: randomUUID(), interventionId: v, auteurId: b.secours.id, contenu: 'TEST non signé B3' }]], true],
+        // Lot C-b, point 4 bis (B3 du contrôle) : un compte rendu non signé de la visite retient aussi (mutant : jointure sur la
+        // signature gardée dans contrat_maintenance_retenu).
+        ['compte rendu non signé de la visite', [['InterventionRapport', { id: randomUUID(), interventionId: v, auteurId: b.secours.id, contenu: 'TEST non signé B3' }]], false],
       ];
       for (const [quoi, lignes, echue] of retenues) {
         await enTransaction(async (cx) => {
@@ -998,6 +1095,40 @@ if (!process.env.TEST_DATABASE_URL) {
       });
     });
 
+    // Lot C-b, point 4 bis (B3 du contrôle du lot C-b) : « contrat_maintenance_retenu compte tout compte rendu (signé ou non) » ;
+    // scénario du contrôle : durée supplémentaire de 2 ans, aucun envoi, contrat récurrent détaché ; « le compte rendu non signé garde
+    // le départ que lui donnent les pièces du contrat ». Contrat rattaché le 15-01-2027, échéance du 20-06-2036, détaché le
+    // 05-07-2036 ; compte rendu NON signé de la visite créé le 10-06-2035 :
+    //  - le compte rendu court jusqu'au 31-12-2048 (dix ans depuis l'échéance de 2036, plus 2 ans) : faux le 01-01-2048 et le
+    //    31-12-2048, vrai le 01-01-2049 ; lecture écartée : l'échéance ignorée (31-12-2047, vrai le 01-01-2048) ;
+    //  - l'entrée de détachement, à dix ans au 31-12-2046, reste tant que le compte rendu reste (faux le 01-01-2047 et en 2060) ;
+    //    lecture écartée : la rétention de C-a, qui ne voyait que les comptes rendus signés (entrée échue le 01-01-2047, purgée, puis
+    //    compte rendu raccourci) ;
+    //  - témoin : sans les deux entrées, le compte rendu ne voit plus l'échéance et part dès le 01-01-2048 (terme raccourci d'un an).
+    test('lot C-b, B3 : un compte rendu non signé d’une visite retient les entrées de rattachement et de détachement du contrat récurrent, et garde ainsi le départ que lui donne l’échéance du contrat (durée supplémentaire de 2 ans)', async () => {
+      const m = J.contratB3n;
+      const det = (quand, heure) => [`détachement, ${quand}`, Q.saisie, ['CONTRAT', 'DETACHEMENT_CONTRAT_RECURRENT', J.detachementB3n.id, null, m.id, '2036-07-05 10:00:00', paris(quand, heure)]];
+      const rat = (quand, heure) => [`rattachement, ${quand}`, Q.saisie, ['CONTRAT', 'RATTACHEMENT_CONTRAT_RECURRENT', J.rattachementB3n.id, null, m.id, '2027-01-15 10:00:00', paris(quand, heure)]];
+      const crb3 = (quand, heure) => [`compte rendu non signé, ${quand}`, Q.rapport, [J.compteRenduB3n.rapport.id, paris(quand, heure)]];
+      const avec = (c, attendu) => [...c, attendu];
+      await sousTroisFuseaux([
+        avec(crb3('2048-01-01'), false), avec(crb3('2048-12-31', '23:59:59'), false), avec(crb3('2049-01-01'), true),
+        avec(det('2047-01-01'), false), avec(det('2060-01-01'), false), avec(rat('2047-01-01'), false),
+        ['témoin : dix ans du détachement échus le 01-01-2047 (lot B)', Q.dixAns, ['2036-07-05 10:00:00', paris('2047-01-01')], true],
+      ], 'durée supplémentaire de 2 ans', (cx) => poserSupplement(cx, 2));
+      await enTransaction(async (cx) => {
+        await poserSupplement(cx, 2);
+        await supprimerSansGarde(cx, 'JournalSaisieChantier', [J.rattachementB3n.id, J.detachementB3n.id]);
+        await verifierCas(cx, [avec(crb3('2047-12-31', '23:59:59'), false), avec(crb3('2048-01-01'), true)], 'témoin : entrées du contrat supprimées');
+      });
+      // Compte rendu non signé parti (comme la purge l'aura fait) : les deux entrées partent à leurs dix ans.
+      await enTransaction(async (cx) => {
+        await poserSupplement(cx, 2);
+        await supprimerSansGarde(cx, 'InterventionRapport', [J.compteRenduB3n.rapport.id]);
+        await verifierCas(cx, [avec(det('2046-12-31', '23:59:59'), false), avec(det('2047-01-01'), true), avec(rat('2047-01-01'), true)], 'compte rendu non signé parti');
+      });
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Gardes en base, à l'horloge réelle
     // ------------------------------------------------------------------------------------------------------------------
@@ -1011,24 +1142,27 @@ if (!process.env.TEST_DATABASE_URL) {
       return { x, ...cr };
     };
 
-    // Cadrage, section 3, gardes : « InterventionRapport : suppression admise seulement pour un compte rendu signé dont la règle 1
-    // est échue ; jamais pour un compte rendu non signé » ; « InterventionSignature : suppression directe refusée tant que son compte
-    // rendu existe ; admise dans la cascade » ; QN-C2 A (« d'un bloc », même instruction) ; « la modification reste refusée
-    // partout ». Lectures écartées : un compte rendu non signé de douze ans supprimé (B1) ; un compte rendu signé aujourd'hui
-    // supprimé ; une signature retirée seule (son compte rendu resterait sans attestation) ; une suppression qui laisserait la
-    // signature (RESTRICT) ou qui exigerait deux instructions ; une modification admise sur une ligne échue ; un refus partiel d'une
-    // instruction qui mêle échu et non échu.
-    test('gardes : un compte rendu signé échu se supprime avec sa signature, d’un bloc ; un compte rendu non signé, même ancien, ou signé récemment, jamais ; une signature seule, jamais ; aucune modification', async () => {
+    // Cadrage, section 3, gardes : « InterventionSignature : suppression directe refusée tant que son compte rendu existe ; admise
+    // dans la cascade » ; QN-C2 A (« d'un bloc », même instruction) ; « la modification reste refusée partout ». Lot C-b, partie 1,
+    // point 1 : tout compte rendu, signé ou non, se supprime une fois sa règle échue (B1 de C-a remplacé), au nouveau message
+    // sinon. Lectures écartées : un compte rendu non signé de douze ans refusé (B1 de C-a) ; un compte rendu non signé créé
+    // aujourd'hui, ou signé aujourd'hui, supprimé ; une signature retirée seule (son compte rendu resterait sans attestation) ; une
+    // suppression qui laisserait la signature (RESTRICT) ou qui exigerait deux instructions ; une modification admise sur une ligne
+    // échue ; un refus partiel d'une instruction qui mêle échu et non échu.
+    test('gardes : un compte rendu échu, signé (avec sa signature, d’un bloc) ou non signé (lot C-b), se supprime ; un compte rendu signé ou non signé aujourd’hui, jamais ; une signature seule, jamais ; aucune modification', async () => {
       const echu = await ancienneChaine();
       const nonSigne = await ancienneChaine({ signe: false });
       const recent = await compteRendu((await intervention()).id, { signe: null });
+      const recentNonSigne = await compteRendu((await intervention()).id);
       const echu2 = await ancienneChaine();
       assert.equal((await b.sql.query(Q.rapport, [echu.rapport.id, new Date().toISOString()])).rows[0].r, true, 'témoin : compte rendu ancien échu');
+      assert.equal((await b.sql.query(Q.rapport, [nonSigne.rapport.id, new Date().toISOString()])).rows[0].r, true, 'témoin : compte rendu non signé ancien échu (lot C-b)');
 
-      for (const [quoi, cr] of [['non signé ancien', nonSigne], ['signé aujourd’hui', recent]]) {
+      for (const [quoi, cr] of [['signé aujourd’hui', recent], ['non signé aujourd’hui', recentNonSigne]]) {
         await refuseeEnBase('DELETE FROM "InterventionRapport" WHERE "id" = $1', [cr.rapport.id], MSG.rapportSuppression, `suppression du compte rendu ${quoi}`);
       }
       await refuseeEnBase('DELETE FROM "InterventionRapport" WHERE "id" = ANY($1::text[])', [[echu.rapport.id, recent.rapport.id]], MSG.rapportSuppression, 'suppression d’un échu avec un non échu');
+      await refuseeEnBase('DELETE FROM "InterventionRapport" WHERE "id" = ANY($1::text[])', [[nonSigne.rapport.id, recentNonSigne.rapport.id]], MSG.rapportSuppression, 'suppression d’un non signé échu avec un non signé récent');
       for (const [quoi, cr] of [['échue', echu], ['récente', recent]]) {
         await refuseeEnBase('DELETE FROM "InterventionSignature" WHERE "id" = $1', [cr.signature.id], MSG.signatureSuppression, `suppression seule de la signature ${quoi}`);
       }
@@ -1039,20 +1173,24 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const [quoi, cr] of [['échue', echu], ['récente', recent]]) {
         await refuseeEnBase('UPDATE "InterventionSignature" SET "accepteLe" = "accepteLe" - interval \'20 years\' WHERE "id" = $1', [cr.signature.id], MSG.signatureModification, `vieillissement de la signature ${quoi}`);
       }
-      const tous = [echu, nonSigne, recent, echu2];
+      const tous = [echu, nonSigne, recent, recentNonSigne, echu2];
       await verifierPresence('InterventionRapport', tous.map((c) => c.rapport), [], 'après les refus');
       await verifierPresence('InterventionSignature', [echu, recent, echu2].map((c) => c.signature), [], 'après les refus');
 
       // Une seule instruction : le compte rendu échu et sa signature partent ensemble.
       const res = await b.sql.query('DELETE FROM "InterventionRapport" WHERE "id" = $1', [echu.rapport.id]);
       assert.equal(res.rowCount, 1);
-      await verifierPresence('InterventionRapport', [nonSigne.rapport, recent.rapport, echu2.rapport], [echu.rapport], 'après la suppression');
+      await verifierPresence('InterventionRapport', [nonSigne.rapport, recent.rapport, recentNonSigne.rapport, echu2.rapport], [echu.rapport], 'après la suppression');
       await verifierPresence('InterventionSignature', [recent.signature, echu2.signature], [echu.signature], 'cascade de la signature');
       // Par Prisma aussi (la route d'une purge future passerait par lui) : la cascade est en base.
       await b.prisma.interventionRapport.delete({ where: { id: echu2.rapport.id } });
       await verifierPresence('InterventionSignature', [recent.signature], [echu2.signature], 'cascade par Prisma');
+      // Lot C-b : le compte rendu non signé ancien se supprime, seul (aucune signature).
+      assert.equal((await b.sql.query('DELETE FROM "InterventionRapport" WHERE "id" = $1', [nonSigne.rapport.id])).rowCount, 1, 'compte rendu non signé échu supprimé');
+      await verifierPresence('InterventionRapport', [recent.rapport, recentNonSigne.rapport], [nonSigne.rapport], 'après la suppression du non signé');
       // L'intervention garde son statut (QN-C2 A).
       assert.equal((await b.sql.query('SELECT "statut" FROM "Intervention" WHERE "id" = $1', [echu.x.id])).rows[0].statut, 'TERMINEE');
+      assert.equal((await b.sql.query('SELECT "statut" FROM "Intervention" WHERE "id" = $1', [nonSigne.x.id])).rows[0].statut, 'TERMINEE');
     });
 
     // Cadrage, section 3 : « Vidage (TRUNCATE) des comptes rendus et des signatures : toujours refusé, avec le message exact du lot
@@ -1069,13 +1207,15 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Cadrage, section 3 : « Les entrées d'un compte rendu ne partent donc jamais avant lui » ; règle 2 pour INTERVENTION ; règle 3
-    // pour les envois. Chaîne ancienne close sans pièce (dix ans et cinq ans échus) : tant que son compte rendu signé existe, ses
-    // entrées RAPPORT et SIGNATURE et l'envoi de son compte rendu sont refusés ; l'entrée INTERVENTION part (règle 2). Une fois le
-    // compte rendu supprimé, entrées et envoi partent. L'entrée et l'envoi d'un compte rendu non signé : l'entrée RAPPORT jamais
-    // (B1) ; l'envoi, avec sa chaîne. Rapport de chantier : refusé tant qu'un compte rendu signé d'une intervention du chantier
-    // reste, même à dix ans. Lectures écartées : des entrées ou un envoi supprimés avant le compte rendu ; l'entrée d'un compte rendu
-    // non signé supprimée.
-    test('gardes : les entrées d’un compte rendu et l’envoi de son compte rendu ou du rapport de chantier ne se suppriment qu’après lui ; l’entrée d’un compte rendu non signé, jamais', async () => {
+    // pour les envois. Lot C-b, partie 1 : le compte rendu non signé se supprime à l'échéance (point 1), son entrée RAPPORT suit la
+    // règle de C-a (point 2), et l'envoi d'un compte rendu ou d'un rapport de chantier attend qu'il ne reste aucun compte rendu
+    // (point 3). Chaînes anciennes closes sans pièce (dix ans et cinq ans échus) : tant que leurs comptes rendus existent, leurs
+    // entrées RAPPORT et SIGNATURE et l'envoi de leur compte rendu sont refusés ; l'entrée INTERVENTION part (règle 2). Une fois
+    // chaque compte rendu supprimé, ses entrées et l'envoi partent. Rapport de chantier : refusé tant qu'un compte rendu d'une
+    // intervention du chantier reste, même à dix ans. Lectures écartées : des entrées ou un envoi supprimés avant le compte rendu ;
+    // l'envoi du compte rendu non signé supprimé alors qu'il existe (règle de C-a, « aucun compte rendu signé ») ; l'entrée d'un
+    // compte rendu non signé gardée pour toujours (B1 de C-a).
+    test('gardes : les entrées d’un compte rendu, signé ou non, et l’envoi de son compte rendu ou du rapport de chantier ne se suppriment qu’après lui (lot C-b)', async () => {
       const chantier = await o.chantier(b.client, { statut: 'TERMINE' });
       const signee = await ancienneChaine({ chantier });
       const libre = await ancienneChaine({ signe: false });
@@ -1087,22 +1227,24 @@ if (!process.env.TEST_DATABASE_URL) {
         ['EnvoiDocument', envoi({ interventionId: libre.x.id, cree: `${Y - 12}-03-20 10:00:00` })],
         ['EnvoiDocument', envoi({ chantierId: chantier.id, cree: `${Y - 12}-04-01 10:00:00` })],
       ]);
-      for (const [quoi, entree] of [['RAPPORT, compte rendu signé présent', rapportSigne], ['SIGNATURE, signature présente', signatureSigne], ['RAPPORT, compte rendu non signé', rapportLibre]]) {
+      for (const [quoi, entree] of [['RAPPORT, compte rendu signé présent', rapportSigne], ['SIGNATURE, signature présente', signatureSigne], ['RAPPORT, compte rendu non signé présent', rapportLibre]]) {
         await refuseeEnBase('DELETE FROM "JournalSaisieChantier" WHERE "id" = $1', [entree.id], MSG.saisieSuppression, quoi);
       }
-      for (const [quoi, e] of [['envoi du compte rendu signé', envoiSigne], ['envoi du rapport de chantier', envoiChantier]]) {
+      for (const [quoi, e] of [['envoi du compte rendu signé', envoiSigne], ['envoi du compte rendu non signé', envoiLibre], ['envoi du rapport de chantier', envoiChantier]]) {
         await refuseeEnBase('DELETE FROM "EnvoiDocument" WHERE "id" = $1', [e.id], MSG.envoiSuppression, quoi);
       }
-      // L'entrée INTERVENTION et l'envoi du compte rendu non signé suivent la chaîne close, échue.
+      // L'entrée INTERVENTION suit la chaîne close, échue.
       assert.equal((await b.sql.query('DELETE FROM "JournalSaisieChantier" WHERE "id" = $1', [creation.id])).rowCount, 1, 'entrée INTERVENTION échue');
-      assert.equal((await b.sql.query('DELETE FROM "EnvoiDocument" WHERE "id" = $1', [envoiLibre.id])).rowCount, 1, 'envoi du compte rendu non signé, chaîne échue');
       // Compte rendu signé supprimé : ses entrées et les deux envois partent.
       assert.equal((await b.sql.query('DELETE FROM "InterventionRapport" WHERE "id" = $1', [signee.rapport.id])).rowCount, 1);
       assert.equal((await b.sql.query('DELETE FROM "JournalSaisieChantier" WHERE "id" = ANY($1::text[])', [[rapportSigne.id, signatureSigne.id]])).rowCount, 2);
       assert.equal((await b.sql.query('DELETE FROM "EnvoiDocument" WHERE "id" = ANY($1::text[])', [[envoiSigne.id, envoiChantier.id]])).rowCount, 2);
-      // L'entrée du compte rendu non signé reste, refusée.
-      await refuseeEnBase('DELETE FROM "JournalSaisieChantier" WHERE "id" = $1', [rapportLibre.id], MSG.saisieSuppression, 'RAPPORT d’un compte rendu non signé, après tout le reste');
-      await verifierPresence('InterventionRapport', [libre.rapport], [], 'compte rendu non signé');
+      // L'entrée et l'envoi du compte rendu non signé, toujours refusés tant qu'il existe ; lui supprimé (échu, lot C-b), ils partent.
+      await refuseeEnBase('DELETE FROM "JournalSaisieChantier" WHERE "id" = $1', [rapportLibre.id], MSG.saisieSuppression, 'RAPPORT d’un compte rendu non signé présent, après tout le reste');
+      await refuseeEnBase('DELETE FROM "EnvoiDocument" WHERE "id" = $1', [envoiLibre.id], MSG.envoiSuppression, 'envoi d’un compte rendu non signé présent, après tout le reste');
+      assert.equal((await b.sql.query('DELETE FROM "InterventionRapport" WHERE "id" = $1', [libre.rapport.id])).rowCount, 1, 'compte rendu non signé échu supprimé');
+      assert.equal((await b.sql.query('DELETE FROM "JournalSaisieChantier" WHERE "id" = $1', [rapportLibre.id])).rowCount, 1, 'entrée RAPPORT du non signé, après lui');
+      assert.equal((await b.sql.query('DELETE FROM "EnvoiDocument" WHERE "id" = $1', [envoiLibre.id])).rowCount, 1, 'envoi du compte rendu non signé, après lui');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -1114,7 +1256,8 @@ if (!process.env.TEST_DATABASE_URL) {
     //  A. chaîne close sans pièce, compte rendu signé échu : compte rendu, signature, ses trois entrées et l'envoi partent ;
     //  A2. compte rendu signé le 28-12 de l'année − 11 (fin le 31-12 de l'an dernier) : échu depuis le 01-01, purgé avec sa
     //     signature et ses entrées (un préfiltre de onze ans ou plus le manquerait, sauf du 28 au 31-12) ;
-    //  B. chaîne close, compte rendu non signé : il reste avec son entrée RAPPORT ; l'entrée INTERVENTION et l'envoi partent ;
+    //  B. chaîne close, compte rendu non signé créé l'année − 12 : lot C-b, il part (dix ans depuis sa création), avec son entrée
+    //     RAPPORT, l'entrée INTERVENTION et l'envoi de son compte rendu (qui attend qu'il ne reste aucun compte rendu) ;
     //  C. chaîne ancienne dont la pièce date de l'an dernier : tout reste (dix ans depuis la pièce) ;
     //  D. chaîne ouverte (suite à planifier), compte rendu signé échu : il part avec ses entrées RAPPORT et SIGNATURE (la règle 1 ne
     //     demande pas la chaîne close) ; l'entrée INTERVENTION et l'envoi restent ;
@@ -1124,8 +1267,8 @@ if (!process.env.TEST_DATABASE_URL) {
     //     restent.
     // Une seule purge suffit : l'ordre la rend complète. Lectures écartées : le journal purgé avant les comptes rendus (les entrées
     // RAPPORT et SIGNATURE de A, D et E resteraient) ; les envois avant les comptes rendus (l'envoi de E resterait) ; un préfiltre
-    // de dix ans pour les envois ou le journal (F de l'année − 6 resterait) ; un compte rendu non signé purgé ; une seconde purge
-    // qui trouverait encore quelque chose.
+    // de dix ans pour les envois ou le journal (F de l'année − 6 resterait) ; un compte rendu non signé gardé (B1 de C-a) ; une
+    // seconde purge qui trouverait encore quelque chose.
     test('purgerDonneesEchues : comptes rendus d’abord (signatures en cascade), puis journal, puis envois ; une seule purge suffit, comptes exacts par table, une seconde ne supprime rien', async () => {
       await conservation.purgerDonneesEchues();
       const V = Y - 12;
@@ -1140,7 +1283,7 @@ if (!process.env.TEST_DATABASE_URL) {
       ajouter('InterventionRapport', 'purgees', a2.rapport); ajouter('InterventionSignature', 'purgees', a2.signature); ajouter('JournalSaisieChantier', 'purgees', ...a2.entrees);
       // B
       const bb = await ancienneChaine({ signe: false });
-      ajouter('InterventionRapport', 'gardees', bb.rapport); ajouter('JournalSaisieChantier', 'gardees', ...bb.entrees);
+      ajouter('InterventionRapport', 'purgees', bb.rapport); ajouter('JournalSaisieChantier', 'purgees', ...bb.entrees);
       // C
       const c = await compteRendu(J.ancienneFacturee.id, { cree: ANCIEN(), signe: `${V}-03-15 10:05:00`, entrees: true });
       ajouter('InterventionRapport', 'gardees', c.rapport); ajouter('InterventionSignature', 'gardees', c.signature); ajouter('JournalSaisieChantier', 'gardees', ...c.entrees);
@@ -1183,12 +1326,12 @@ if (!process.env.TEST_DATABASE_URL) {
         InterventionRapport: jeu.InterventionRapport.purgees.length, JournalSaisieChantier: jeu.JournalSaisieChantier.purgees.length, JournalFacture: 0,
         EnvoiDocument: jeu.EnvoiDocument.purgees.length, JournalCompteComptable: 0, JournalRegleComptable: 0, ExecutionGenerationVisites: 0,
       }, 'nombre supprimé par table');
-      assert.deepEqual([supprimees.InterventionRapport, supprimees.JournalSaisieChantier, supprimees.EnvoiDocument], [4, 11, 4], 'témoin : nombres écrits en dur');
+      assert.deepEqual([supprimees.InterventionRapport, supprimees.JournalSaisieChantier, supprimees.EnvoiDocument], [5, 12, 4], 'témoin : nombres écrits en dur (lot C-b : le compte rendu non signé B et son entrée RAPPORT en plus)');
       for (const [table, { purgees, gardees }] of Object.entries(jeu)) await verifierPresence(table, gardees, purgees, 'après une purge');
       assert.deepEqual(await conservation.purgerDonneesEchues(), Object.fromEntries(Object.keys(supprimees).map((t) => [t, 0])), 'une seconde purge ne supprime rien');
       // Les interventions restent, avec leur statut (QN-C2 A).
-      const { rows } = await b.sql.query('SELECT "statut" FROM "Intervention" WHERE "id" = ANY($1::text[]) ORDER BY 1', [[a.x.id, d.x.id, e.x.id]]);
-      assert.deepEqual(rows.map((r) => r.statut), ['TERMINEE', 'TERMINEE', 'TERMINEE']);
+      const { rows } = await b.sql.query('SELECT "statut" FROM "Intervention" WHERE "id" = ANY($1::text[]) ORDER BY 1', [[a.x.id, bb.x.id, d.x.id, e.x.id]]);
+      assert.deepEqual(rows.map((r) => r.statut), ['TERMINEE', 'TERMINEE', 'TERMINEE', 'TERMINEE']);
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -1279,9 +1422,11 @@ if (!process.env.TEST_DATABASE_URL) {
     // Cadrage, section 3 (« Purge […] après un changement de l'une des trois durées ») et section 6 (« baisse de la durée
     // supplémentaire suivie d'une purge »). Compte rendu signé le 15-06 de l'année − 13 : dix ans au 31-12 de l'année − 3 ; avec 5 ans,
     // au 31-12 de l'année + 2 ; avec 3 ans, au 31-12 de cette année ; avec 2 ans, au 31-12 de l'an dernier : purgé aussitôt avec sa
-    // signature et son entrée SIGNATURE. Lectures écartées : un réglage sans purge (rejouée seulement le lendemain) ; une borne
-    // décalée d'un an (purgé à 3 ans) ; une purge qui ignorerait la durée supplémentaire (purgé dès 5 ans).
-    test('une baisse de la durée supplémentaire purge aussitôt les comptes rendus signés devenus échus, et eux seuls : à 5 et 3 ans rien, à 2 ans le compte rendu de l’année − 13 avec sa signature et ses entrées', async () => {
+    // signature et son entrée SIGNATURE. Témoin non signé créé le 15-03 de l'année − 12 (lot C-b : la durée supplémentaire vaut
+    // aussi pour lui) : dix ans au 31-12 de l'année − 2 ; avec 2 ans, au 31-12 de cette année : gardé à 5, 3 et 2 ans. Lectures
+    // écartées : un réglage sans purge (rejouée seulement le lendemain) ; une borne décalée d'un an (purgé à 3 ans) ; une purge qui
+    // ignorerait la durée supplémentaire (purgé dès 5 ans), ou qui l'ignorerait pour le non signé (témoin purgé dès 5 ans).
+    test('une baisse de la durée supplémentaire purge aussitôt les comptes rendus devenus échus, et eux seuls : à 5 et 3 ans rien, à 2 ans le compte rendu signé de l’année − 13 avec sa signature et ses entrées, le non signé de l’année − 12 restant', async () => {
       const x = await intervention({ cree: `${Y - 13}-06-01 09:00:00` });
       const cr = await compteRendu(x.id, { cree: `${Y - 13}-06-15 10:00:00`, signe: `${Y - 13}-06-15 10:05:00`, entrees: true });
       const temoin = await ancienneChaine({ signe: false });
@@ -1289,7 +1434,7 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.ok(regler({ ans: 5 }));
         await verifierPresence('InterventionRapport', [cr.rapport, temoin.rapport], [], 'à 5 ans');
         await b.ok(regler({ ans: 3 }));
-        await verifierPresence('InterventionRapport', [cr.rapport], [], 'à 3 ans');
+        await verifierPresence('InterventionRapport', [cr.rapport, temoin.rapport], [], 'à 3 ans');
         await verifierPresence('InterventionSignature', [cr.signature], [], 'à 3 ans');
         await b.ok(regler({ ans: 2 }));
         await verifierPresence('InterventionRapport', [temoin.rapport], [cr.rapport], 'à 2 ans');
@@ -1338,15 +1483,17 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // B4 du contrôle de cohérence (cadrage, section 4 ; choix C11, à confirmer) : « Non signé par le client » tant qu'aucun compte
     // rendu signé n'a pu être supprimé ; au-delà, « Aucun compte rendu signé conservé » s'il reste un compte rendu, « Comptes rendus
-    // signés supprimés à l'échéance de leur durée de conservation » sinon. Seuil retenu par le code : le 31-12 de la dixième année
+    // supprimés à l'échéance de leur durée de conservation » sinon (lot C-b, point 4, N-962-1 : sans « signés », constante
+    // TEXTE_COMPTES_RENDUS_SUPPRIMES). Seuil retenu par le code : le 31-12 de la dixième année
     // qui suit l'année de création de l'intervention, au fuseau de la société (un compte rendu signé ne part jamais avant : il est
     // signé après la création, et dure au moins dix ans depuis le 31-12 de l'année de sa signature). Lectures écartées : la création
     // plus dix ans jour pour jour (le 01-06-2037 pour une création du 15-03-2027 : attendu « Non signé ») ; l'année de création lue
     // en UTC (création du 31-12-2027 à 23 h 30 UTC, 2028 à Paris) ; l'instant lu en UTC (le 31-12-2037 à 23 h 30 UTC est le
     // 01-01-2038 à Paris) ; le fuseau de Paris écrit en dur (Martinique).
-    test('texte du PDF sans compte rendu signé (B4) : « Non signé par le client » jusqu’au 31-12 de l’année de création + 10, au fuseau de la société ; ensuite « Aucun compte rendu signé conservé » ou « Comptes rendus signés supprimés… »', () => {
+    test('texte du PDF sans compte rendu signé (B4) : « Non signé par le client » jusqu’au 31-12 de l’année de création + 10, au fuseau de la société ; ensuite « Aucun compte rendu signé conservé » ou « Comptes rendus supprimés… » (lot C-b)', () => {
       const t = documentIntervention.texteSansCompteRenduSigne;
-      assert.deepEqual([documentIntervention.TEXTE_NON_SIGNE, documentIntervention.TEXTE_AUCUN_COMPTE_RENDU_SIGNE_CONSERVE, documentIntervention.TEXTE_COMPTES_RENDUS_SIGNES_SUPPRIMES], [PDF.nonSigne, PDF.aucunConserve, PDF.supprimes]);
+      assert.deepEqual([documentIntervention.TEXTE_NON_SIGNE, documentIntervention.TEXTE_AUCUN_COMPTE_RENDU_SIGNE_CONSERVE, documentIntervention.TEXTE_COMPTES_RENDUS_SUPPRIMES], [PDF.nonSigne, PDF.aucunConserve, PDF.supprimes]);
+      assert.equal(documentIntervention.TEXTE_COMPTES_RENDUS_SIGNES_SUPPRIMES, undefined, 'lot C-b : l’ancienne constante est remplacée');
       const cree = new Date('2027-03-15T10:00:00Z');
       const cas = [
         ['création + 10 ans jour pour jour passée, 01-06-2037', [2, cree, 'Europe/Paris', new Date('2037-06-01T10:00:00Z')], PDF.nonSigne],
@@ -1369,7 +1516,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // compte rendu non signé ; intervention terminée de cette année avec un compte rendu non signé. Lecture écartée : « Non signé
     // par le client » imprimé pour une intervention dont les comptes rendus signés ont pu être supprimés ; le seuil lu sur la
     // création de l'intervention ignoré par l'un des deux documents.
-    test('PDF réels : l’intervention ancienne avec un compte rendu non signé imprime « Aucun compte rendu signé conservé », l’intervention récente « Non signé par le client » ; le rapport de chantier imprime aussi « Comptes rendus signés supprimés… » pour l’ancienne sans compte rendu', async () => {
+    test('PDF réels : l’intervention ancienne avec un compte rendu non signé imprime « Aucun compte rendu signé conservé », l’intervention récente « Non signé par le client » ; le rapport de chantier imprime aussi « Comptes rendus supprimés… » pour l’ancienne sans compte rendu (lot C-b)', async () => {
       const chantier = await o.chantier(b.client, { statut: 'TERMINE' });
       const sansCompteRendu = await intervention({ cree: `${Y - 12}-03-15 10:00:00`, chantier });
       const avecNonSigne = await intervention({ cree: `${Y - 12}-03-15 10:00:00`, chantier });

@@ -35,6 +35,7 @@ AC | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 « 
 AC | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 AC | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AC | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+AC | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AC | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
@@ -297,6 +298,7 @@ AC | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 404
 AC | GET /api/interventions/journee | — | défaut | 200
 AC | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AC | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/me | — | défaut | 200
 AC | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -745,6 +747,7 @@ AC | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 AC | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 AC | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 AC | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+AC | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AC | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
@@ -893,6 +896,7 @@ AD | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 400
 AD | DELETE /api/heures/:id | heure-chantier-termine | défaut | 400
 AD | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable. »
 AD | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
+AD | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AD | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 AD | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -1155,6 +1159,7 @@ AD | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 200
 AD | GET /api/interventions/journee | — | défaut | 200
 AD | GET /api/journal-administration | — | défaut | 200
 AD | GET /api/journal-administration/export.csv | — | défaut | 200
+AD | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AD | GET /api/listes-officielles | — | défaut | 200
 AD | GET /api/me | — | défaut | 200
 AD | GET /api/mentions-legales | — | défaut | 200
@@ -1603,6 +1608,7 @@ AD | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 AD | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+AD | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AD | POST /api/mentions-legales | — | défaut | 400
 AD | POST /api/mentions-legales/:version/publier | version=999 | défaut | 404 « Version légale introuvable. »
 AD | POST /api/planning/events | — | défaut | 400
@@ -1751,6 +1757,7 @@ AD-COM | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 400
 AD-COM | DELETE /api/heures/:id | heure-chantier-termine | défaut | 400
 AD-COM | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable. »
 AD-COM | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
+AD-COM | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 AD-COM | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -2013,6 +2020,7 @@ AD-COM | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut |
 AD-COM | GET /api/interventions/journee | — | défaut | 200
 AD-COM | GET /api/journal-administration | — | défaut | 200
 AD-COM | GET /api/journal-administration/export.csv | — | défaut | 200
+AD-COM | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | GET /api/listes-officielles | — | défaut | 200
 AD-COM | GET /api/me | — | défaut | 200
 AD-COM | GET /api/mentions-legales | — | défaut | 200
@@ -2461,6 +2469,7 @@ AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 AD-COM | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+AD-COM | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | POST /api/mentions-legales | — | défaut | 400
 AD-COM | POST /api/mentions-legales/:version/publier | version=999 | défaut | 404 « Version légale introuvable. »
 AD-COM | POST /api/planning/events | — | défaut | 400
@@ -2585,6 +2594,7 @@ ANONYME | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 «
 ANONYME | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/heures/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/users/:id | inexistant | défaut | 401 « Authentification requise »
@@ -2661,6 +2671,7 @@ ANONYME | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 40
 ANONYME | GET /api/interventions/journee | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/journal-administration | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/journal-administration/export.csv | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/journal-administration/gels-conservation | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/listes-officielles | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/me | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/mentions-legales | — | défaut | 401 « Authentification requise »
@@ -2768,6 +2779,7 @@ ANONYME | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut 
 ANONYME | POST /api/interventions/:id/site | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/journal-administration/gels-conservation | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/mentions-legales | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/mentions-legales/:version/publier | version=999 | défaut | 401 « Authentification requise »
 ANONYME | POST /api/planning/events | — | défaut | 401 « Authentification requise »
@@ -2842,6 +2854,7 @@ AT | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 « 
 AT | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+AT | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AT | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 AT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -3104,6 +3117,7 @@ AT | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 200
 AT | GET /api/interventions/journee | — | défaut | 200
 AT | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AT | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/me | — | défaut | 200
 AT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -3552,6 +3566,7 @@ AT | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 AT | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 AT | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 AT | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+AT | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 AT | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/planning/events | — | défaut | 400
@@ -3700,6 +3715,7 @@ COM | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 «
 COM | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 COM | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 COM | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+COM | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 COM | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
@@ -3962,6 +3978,7 @@ COM | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 40
 COM | GET /api/interventions/journee | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 COM | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/me | — | défaut | 200
 COM | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -4410,6 +4427,7 @@ COM | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-an
 COM | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 COM | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
@@ -4558,6 +4576,7 @@ CPT | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 «
 CPT | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CPT | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CPT | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CPT | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -4820,6 +4839,7 @@ CPT | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 40
 CPT | GET /api/interventions/journee | — | défaut | 200
 CPT | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/me | — | défaut | 200
 CPT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -5268,6 +5288,7 @@ CPT | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-an
 CPT | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 CPT | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 CPT | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+CPT | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -5416,6 +5437,7 @@ CPT-FINANCE | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut 
 CPT-FINANCE | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -5678,6 +5700,7 @@ CPT-FINANCE | GET /api/interventions/:id/journal-saisies | visite-contrat | déf
 CPT-FINANCE | GET /api/interventions/journee | — | défaut | 200
 CPT-FINANCE | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/me | — | défaut | 200
 CPT-FINANCE | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -6126,6 +6149,7 @@ CPT-FINANCE | POST /api/interventions/rapports/:rapportId/signature | rapport-af
 CPT-FINANCE | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 CPT-FINANCE | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 CPT-FINANCE | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+CPT-FINANCE | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -6274,6 +6298,7 @@ CT | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 « 
 CT | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CT | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CT | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 CT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -6536,6 +6561,7 @@ CT | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 404
 CT | GET /api/interventions/journee | — | défaut | 200
 CT | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CT | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/me | — | défaut | 200
 CT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -6984,6 +7010,7 @@ CT | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 CT | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 CT | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 CT | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+CT | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CT | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/planning/events | — | défaut | 400
@@ -7132,6 +7159,7 @@ CT-N1 | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 
 CT-N1 | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 CT-N1 | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -7394,6 +7422,7 @@ CT-N1 | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 
 CT-N1 | GET /api/interventions/journee | — | défaut | 200
 CT-N1 | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/me | — | défaut | 200
 CT-N1 | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -7842,6 +7871,7 @@ CT-N1 | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-
 CT-N1 | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 CT-N1 | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 CT-N1 | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+CT-N1 | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/planning/events | — | défaut | 400
@@ -7990,6 +8020,7 @@ DC | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 « 
 DC | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 DC | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 DC | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+DC | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 DC | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
@@ -8252,6 +8283,7 @@ DC | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 404
 DC | GET /api/interventions/journee | — | défaut | 200
 DC | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 DC | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/me | — | défaut | 200
 DC | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -8700,6 +8732,7 @@ DC | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 DC | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 DC | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 DC | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+DC | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 DC | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
@@ -8824,6 +8857,7 @@ DESACTIVE | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 
 DESACTIVE | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/heures/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/intervenants/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/planning/events/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/planning/types/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/users/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -8900,6 +8934,7 @@ DESACTIVE | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 
 DESACTIVE | GET /api/interventions/journee | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/journal-administration | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/journal-administration/export.csv | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/journal-administration/gels-conservation | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/listes-officielles | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/me | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/mentions-legales | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9007,6 +9042,7 @@ DESACTIVE | POST /api/interventions/:id/remise-a-planifier | inexistant | défau
 DESACTIVE | POST /api/interventions/:id/site | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/interventions/:id/suites | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/journal-administration/gels-conservation | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/mentions-legales | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/mentions-legales/:version/publier | version=999 | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/planning/events | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9081,6 +9117,7 @@ DIR | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 400
 DIR | DELETE /api/heures/:id | heure-chantier-termine | défaut | 400
 DIR | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable. »
 DIR | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
+DIR | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 DIR | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 DIR | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -9343,6 +9380,7 @@ DIR | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 20
 DIR | GET /api/interventions/journee | — | défaut | 200
 DIR | GET /api/journal-administration | — | défaut | 200
 DIR | GET /api/journal-administration/export.csv | — | défaut | 200
+DIR | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | GET /api/listes-officielles | — | défaut | 200
 DIR | GET /api/me | — | défaut | 200
 DIR | GET /api/mentions-legales | — | défaut | 200
@@ -9791,6 +9829,7 @@ DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-an
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 DIR | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+DIR | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | POST /api/mentions-legales | — | défaut | 400
 DIR | POST /api/mentions-legales/:version/publier | version=999 | défaut | 404 « Version légale introuvable. »
 DIR | POST /api/planning/events | — | défaut | 400
@@ -9915,6 +9954,7 @@ JETON-INVALIDE | DELETE /api/correspondances-unites/:id | inexistant | défaut |
 JETON-INVALIDE | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/heures/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/users/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -9991,6 +10031,7 @@ JETON-INVALIDE | GET /api/interventions/:id/journal-saisies | inexistant | défa
 JETON-INVALIDE | GET /api/interventions/journee | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/journal-administration | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/journal-administration/export.csv | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/journal-administration/gels-conservation | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/listes-officielles | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/me | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/mentions-legales | — | défaut | 401 « Session expirée ou invalide »
@@ -10098,6 +10139,7 @@ JETON-INVALIDE | POST /api/interventions/:id/remise-a-planifier | inexistant | d
 JETON-INVALIDE | POST /api/interventions/:id/site | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/journal-administration/gels-conservation | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/mentions-legales | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/mentions-legales/:version/publier | version=999 | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/planning/events | — | défaut | 401 « Session expirée ou invalide »
@@ -10176,6 +10218,7 @@ RESP | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 400
 RESP | DELETE /api/heures/:id | heure-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable. »
 RESP | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+RESP | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 RESP | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 RESP | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -10438,6 +10481,7 @@ RESP | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 4
 RESP | GET /api/interventions/journee | — | défaut | 200
 RESP | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/me | — | défaut | 200
 RESP | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -10886,6 +10930,7 @@ RESP | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-a
 RESP | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 RESP | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 RESP | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+RESP | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/planning/events | — | défaut | 400
@@ -11034,6 +11079,7 @@ RESP-SANS-BRANCHE | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | d�
 RESP-SANS-BRANCHE | DELETE /api/heures/:id | heure-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -11296,6 +11342,7 @@ RESP-SANS-BRANCHE | GET /api/interventions/:id/journal-saisies | visite-contrat 
 RESP-SANS-BRANCHE | GET /api/interventions/journee | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/me | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -11744,6 +11791,7 @@ RESP-SANS-BRANCHE | POST /api/interventions/rapports/:rapportId/signature | rapp
 RESP-SANS-BRANCHE | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 RESP-SANS-BRANCHE | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 RESP-SANS-BRANCHE | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+RESP-SANS-BRANCHE | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/planning/events | — | défaut | 400
@@ -11892,6 +11940,7 @@ SA | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 400
 SA | DELETE /api/heures/:id | heure-chantier-termine | défaut | 400
 SA | DELETE /api/heures/:id | inexistant | défaut | 404 « Pointage introuvable. »
 SA | DELETE /api/intervenants/:id | inexistant | défaut | 404 « Intervenant introuvable. »
+SA | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 404 « Gel introuvable ou déjà levé. »
 SA | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation introuvable. »
 SA | DELETE /api/planning/events/:id | inexistant | planningActif=non | 404 « Affectation introuvable. »
 SA | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
@@ -12154,6 +12203,7 @@ SA | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 200
 SA | GET /api/interventions/journee | — | défaut | 200
 SA | GET /api/journal-administration | — | défaut | 200
 SA | GET /api/journal-administration/export.csv | — | défaut | 200
+SA | GET /api/journal-administration/gels-conservation | — | défaut | 200
 SA | GET /api/listes-officielles | — | défaut | 200
 SA | GET /api/me | — | défaut | 200
 SA | GET /api/mentions-legales | — | défaut | 200
@@ -12602,6 +12652,7 @@ SA | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-ann
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 SA | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+SA | POST /api/journal-administration/gels-conservation | — | défaut | 400
 SA | POST /api/mentions-legales | — | défaut | 400
 SA | POST /api/mentions-legales/:version/publier | version=999 | défaut | 404 « Version légale introuvable. »
 SA | POST /api/planning/events | — | défaut | 400
@@ -12726,6 +12777,7 @@ SUPPRIME | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 �
 SUPPRIME | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -12802,6 +12854,7 @@ SUPPRIME | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 4
 SUPPRIME | GET /api/interventions/journee | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/journal-administration | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/journal-administration/export.csv | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/journal-administration/gels-conservation | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/listes-officielles | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/me | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12909,6 +12962,7 @@ SUPPRIME | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut
 SUPPRIME | POST /api/interventions/:id/site | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/journal-administration/gels-conservation | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/mentions-legales/:version/publier | version=999 | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/planning/events | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -12959,6 +13013,7 @@ SYSTEME | DELETE /api/correspondances-unites/:id | inexistant | défaut | 401 «
 SYSTEME | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/heures/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13035,6 +13090,7 @@ SYSTEME | GET /api/interventions/:id/journal-saisies | inexistant | défaut | 40
 SYSTEME | GET /api/interventions/journee | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/journal-administration | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/journal-administration/export.csv | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/journal-administration/gels-conservation | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/listes-officielles | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/me | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13142,6 +13198,7 @@ SYSTEME | POST /api/interventions/:id/remise-a-planifier | inexistant | défaut 
 SYSTEME | POST /api/interventions/:id/site | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/journal-administration/gels-conservation | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/mentions-legales | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/mentions-legales/:version/publier | version=999 | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/planning/events | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13216,6 +13273,7 @@ TECH | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | défaut | 403 �
 TECH | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 TECH | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+TECH | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 TECH | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -13478,6 +13536,7 @@ TECH | GET /api/interventions/:id/journal-saisies | visite-contrat | défaut | 4
 TECH | GET /api/interventions/journee | — | défaut | 200
 TECH | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/me | — | défaut | 200
 TECH | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -13926,6 +13985,7 @@ TECH | POST /api/interventions/rapports/:rapportId/signature | rapport-affaire-a
 TECH | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 TECH | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 TECH | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+TECH | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/planning/events | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -14074,6 +14134,7 @@ TECH-SANS-FICHE | DELETE /api/heures/:id | heure-chantier-ct-branche-resp | déf
 TECH-SANS-FICHE | DELETE /api/heures/:id | heure-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | DELETE /api/heures/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | DELETE /api/intervenants/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -14336,6 +14397,7 @@ TECH-SANS-FICHE | GET /api/interventions/:id/journal-saisies | visite-contrat | 
 TECH-SANS-FICHE | GET /api/interventions/journee | — | défaut | 200
 TECH-SANS-FICHE | GET /api/journal-administration | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/journal-administration/export.csv | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | GET /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | GET /api/listes-officielles | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/me | — | défaut | 200
 TECH-SANS-FICHE | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -14784,6 +14846,7 @@ TECH-SANS-FICHE | POST /api/interventions/rapports/:rapportId/signature | rappor
 TECH-SANS-FICHE | POST /api/interventions/rapports/:rapportId/signature | rapport-cloture-motif | défaut | 400 validation-avant-droit
 TECH-SANS-FICHE | POST /api/interventions/rapports/:rapportId/signature | rapport-non-signe | défaut | 400 validation-avant-droit
 TECH-SANS-FICHE | POST /api/interventions/rapports/:rapportId/signature | rapport-signe | défaut | 400 validation-avant-droit
+TECH-SANS-FICHE | POST /api/journal-administration/gels-conservation | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | POST /api/mentions-legales | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/mentions-legales/:version/publier | version=999 | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/planning/events | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »

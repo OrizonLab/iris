@@ -301,6 +301,9 @@ const CORPS = {
   // Lot C-a : durée supplémentaire des comptes rendus signés, de 0 (installation) à 2 ans ; la purge qui suit ne supprime rien
   // du jeu de données, daté de sa construction.
   'PUT /api/journal-administration/conservation-comptes-rendus': () => [{ nom: 'durée supplémentaire des comptes rendus signés changée', corps: () => ({ ans: 2 }) }],
+  // Lot C-b : pose d'un gel en cas de litige sur le client actif du jeu de données (super administrateur seul) ; la remise en état
+  // le retire avec son entrée.
+  'POST /api/journal-administration/gels-conservation': (_cible, d) => [{ nom: 'client actif et motif', corps: () => ({ clientId: d.clientActif, motif: 'TEST Litige de la matrice' }) }],
   // --- Lot FE-2b-1 : cas de TVA à 0 % et codes d'unité (cadrage FE-2b v3, § 5 et § 7 ; administration seule) ---
   // Création d'un cas d'exonération (catégorie E, code VATEX non réservé) ; modification du cas du jeu de données sous sa version
   // (relue au jeu, rétablie par la remise en état) : libellé changé. Création d'une correspondance ; code changé sur celle du jeu.
@@ -734,11 +737,12 @@ if (!TEST_DATABASE_URL) {
     // lot FE-2b-1 : création et modification d'un cas de TVA à 0 % et d'un code d'unité (89, dont 77 jouées) ; lot QL-2
     // (cadrage, « Droits ») : le site renseigné après coup d'une intervention et d'un contrat de maintenance (91, dont 79 jouées) ;
     // durées de conservation, lot B (cadrage v2, point 6) : la durée des entrées sans lien comptable (92, dont 80 jouées) ; lot
-    // C-a : la durée supplémentaire des comptes rendus signés (93, dont 81 jouées).
-    testPrepare('périmètre : les 93 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 93, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // C-a : la durée supplémentaire des comptes rendus signés (93, dont 81 jouées) ; lot C-b : la pose d'un gel en cas de litige
+    // (94, dont 82 jouées).
+    testPrepare('périmètre : les 94 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 94, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 81, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 82, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

@@ -403,8 +403,11 @@ if (!TEST_DATABASE_URL) {
     // poste : 21 routes marquées, dont 18 avec une famille.
     // Lot CR-S2 : l'abandon d'un brouillon de facture d'échéance (POST /api/factures/:id/abandon) lit le motif avant le périmètre
     // du poste : 22 routes marquées, dont 19 avec une famille.
-    testPrepare('périmètre : les 18 routes (b) et les 22 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_B.length, 18, `routes (b) : ${ROUTES_B.join(', ')}`);
+    // Lot C-b des durées de conservation (cadrage, point 9 ; N2) : la levée d'un gel en cas de litige (DELETE
+    // /api/journal-administration/gels-conservation/:id, super administrateur seul) rejoint les (b), 19 ; sa seule cible est
+    // l'identifiant absent (le jeu de données ne pose aucun gel).
+    testPrepare('périmètre : les 19 routes (b) et les 22 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_B.length, 19, `routes (b) : ${ROUTES_B.join(', ')}`);
       assert.equal(ROUTES_MARQUEES.length, 22, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');

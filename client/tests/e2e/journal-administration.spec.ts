@@ -136,7 +136,7 @@ test('le super administrateur voit l’historique des clés d’intégration et 
     await expect(page.getByText('Réduire la durée supprime aussitôt les entrées plus anciennes.')).toHaveCount(0);
     await conservation.getByLabel(/^Durée de conservation des autres entrées \(jours, 90 au plus\)/).fill('60');
     await conservation.getByRole('button', { name: 'Enregistrer la durée' }).click();
-    await expect(page.getByRole('status')).toHaveText('Durée de conservation : 60 jours.');
+    await expect(page.getByRole('region', { name: 'Journal des paramètres et des droits' }).getByRole('status')).toHaveText('Durée de conservation : 60 jours.');
     await expect(page.getByText(conservees(60))).toBeVisible();
     // L'ancienne phrase, sans l'exception des référentiels de facturation, a disparu, comme toute mention de six ans.
     await expect(page.getByText('Les entrées sont conservées 60 jours.')).toHaveCount(0);
@@ -234,16 +234,16 @@ test('le super administrateur règle la durée de conservation des entrées sans
     // Le serveur refuse ce que le navigateur aurait laissé passer : refus affiché, durée inchangée.
     await formulaire.evaluate((form: HTMLFormElement) => { form.noValidate = true; });
     await enregistrer.click();
-    await expect(page.getByRole('alert')).toHaveText(REFUS_DUREE_SANS_LIEN);
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Journal des paramètres et des droits' }).getByRole('alert')).toHaveText(REFUS_DUREE_SANS_LIEN);
+    await expect(page.getByRole('region', { name: 'Journal des paramètres et des droits' }).getByRole('status')).toHaveCount(0);
     expect(envois).toEqual([JSON.stringify({ ans: '6' })]);
     expect(await lire()).toBe(avant);
 
     // Durée valide : enregistrée, annoncée en lettres, refus effacé, entrée au journal (avant et après, date JJ-MM-AAAA).
     await champ.fill(String(cible));
     await enregistrer.click();
-    await expect(page.getByRole('status')).toHaveText(`Conservation des entrées sans lien comptable : ${EN_LETTRES[cible]}.`);
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Journal des paramètres et des droits' }).getByRole('status')).toHaveText(`Conservation des entrées sans lien comptable : ${EN_LETTRES[cible]}.`);
+    await expect(page.getByRole('region', { name: 'Journal des paramètres et des droits' }).getByRole('alert')).toHaveCount(0);
     expect(await lire()).toBe(cible);
     const ligne = page.getByRole('table', { name: 'Entrées du journal' }).locator('tr', { hasText: 'Conservation du journal' })
       .filter({ hasText: new RegExp(`sans lien comptable \\(années\\) : ${avant}`) })

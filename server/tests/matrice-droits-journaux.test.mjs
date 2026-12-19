@@ -586,6 +586,10 @@ if (!TEST_DATABASE_URL) {
       ajouter(SA, 'PUT /api/journal-administration/conservation-sans-lien', SANS_CIBLE, 'défaut, corps durée sans lien comptable changée', () => ({ ans: 3 }));
       // Lot C-a : entrée REGLAGES CONSERVATION_JOURNAL MODIFICATION du SA.
       ajouter(SA, 'PUT /api/journal-administration/conservation-comptes-rendus', SANS_CIBLE, 'défaut, corps durée supplémentaire des comptes rendus signés changée', () => ({ ans: 2 }));
+      // Lot C-b : entrées REGLAGES GEL_CONSERVATION CREATION (pose sur le client actif) et LEVEE (gel du client désactivé du jeu
+      // de données) du SA, réservées au super administrateur (B5).
+      ajouter(SA, 'POST /api/journal-administration/gels-conservation', SANS_CIBLE, 'défaut, corps client actif et motif', () => ({ clientId: d.clientActif, motif: 'TEST Litige de la matrice des journaux' }));
+      ajouter(SA, 'DELETE /api/journal-administration/gels-conservation/:id', 'gel-client-desactive', 'défaut', corpsVide);
 
       // Chantier : client, titulaire, commercial, encaissement (journal des saisies du chantier), envoi du rapport.
       for (const compte of [SA, 'AD', 'DIR']) {
@@ -1044,6 +1048,9 @@ if (!TEST_DATABASE_URL) {
         [SA, 'DELETE /api/users/:id', 'compte-superadmin-second', 'défaut', ['COMPTE SUPPRESSION', 'COMPTE RATTACHEMENT']],
         [SA, 'POST /api/admin/api-keys', SANS_CIBLE, 'défaut, corps nom et scope', ['CLE_INTEGRATION CREATION']],
         [SA, 'POST /api/admin/api-keys/:id/revoke', 'cle-active', 'défaut', ['CLE_INTEGRATION REVOCATION']],
+        // Lot C-b (B5) : le gel en cas de litige, réservé au super administrateur ; ni AD ni DIR ne lisent son motif.
+        [SA, 'POST /api/journal-administration/gels-conservation', SANS_CIBLE, 'défaut, corps client actif et motif', ['GEL_CONSERVATION CREATION']],
+        [SA, 'DELETE /api/journal-administration/gels-conservation/:id', 'gel-client-desactive', 'défaut', ['GEL_CONSERVATION LEVEE']],
       ];
       for (const [auteur, route, cible, contexte, natures] of fermees) {
         const lues = lecturesDuCas(auteur, route, cible, contexte).filter((l) => l.entree.startsWith('JournalAdministration '));

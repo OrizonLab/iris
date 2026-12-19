@@ -6,9 +6,14 @@ import {
   AIDE_CONSERVATION_COMPTES_RENDUS, AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_SANS_LIEN,
   CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN,
   LIBELLE_CONSERVATION_COMPTES_RENDUS, LIBELLE_CONSERVATION_SANS_LIEN, LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeComptesRendusEnregistree,
-  texteDureeSansLienEnregistree, texteReductionConservation,
+  texteDureeSansLienEnregistree, texteReductionConservation, TYPES_JOURNAL_RESERVES_SUPER_ADMIN,
 } from '../src/lib/conservationJournal.ts';
 import { CHAMPS_JOURNAL } from '../src/lib/journalAdministration.ts';
+// Lot C-b : bibliothèque du bloc « Gel en cas de litige » (« Interfaces fixées » : « sans import d'api.ts ») ; son import seul, sous
+// tsx --test, le prouve.
+import {
+  AIDE_GELS, AUCUN_GEL, BOUTON_GELER, BOUTON_LEVER, CONFIRMATION_LEVEE, LIBELLE_CLIENTS_DESACTIVES, LIBELLE_MOTIF_GEL, TITRE_GELS, texteGelPose,
+} from '../src/lib/gelsConservation.ts';
 
 // Lot « Date de clôture de l'exercice » (cadrage v3, § 3 ; NV5 du contrôle de cohérence) : le type SOCIETE trace aussi l'exercice
 // comptable ; il se nomme « identité et exercice comptable de la société » dans la phrase de conservation (choix par défaut, à
@@ -115,7 +120,9 @@ test('l’avertissement du réglage dit que la réduction ne supprime que les au
 // Sous-lot FE-2b-2 (cadrage FE-2b-2 v2 du 13-12-2026, § 2.5, D5 et § 8.3 ; #862, N5) : PARAMETRES, sous lequel s'inscrivent les
 // cas de TVA à 0 % et les codes d'unité, se lit « Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes
 // d’unité) » ; la phrase de conservation garde « paramètres » (test plus haut, inchangé).
-test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour neuf types, SOCIETE se lit « Société (identité et exercice comptable) » et PARAMETRES nomme les cas de TVA à 0 % et les codes d’unité (FE-2b-2)', () => {
+// Lot C-b de la conservation (cadrage, point 9, B5, et « Interfaces fixées » : « LIBELLES_TYPES_JOURNAL.GEL_CONSERVATION = « Gel en cas
+// de litige » ») : le nouveau type a son libellé au filtre et dans la colonne. Lecture écartée : le code GEL_CONSERVATION affiché.
+test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour neuf types, SOCIETE se lit « Société (identité et exercice comptable) », PARAMETRES nomme les cas de TVA à 0 % et les codes d’unité (FE-2b-2), et GEL_CONSERVATION se lit « Gel en cas de litige » (lot C-b)', () => {
   assert.deepEqual(LIBELLES_TYPES_JOURNAL, {
     COMPTE: 'Droits d’un compte',
     PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes d’unité)',
@@ -128,6 +135,7 @@ test('les libellés des types, au filtre et dans la colonne « Type », sont ceu
     CONSERVATION_JOURNAL: 'Conservation du journal',
     MAIN_OEUVRE: 'Mains d’œuvre (prix de vente)',
     INTERVENANT: 'Fiche intervenant',
+    GEL_CONSERVATION: 'Gel en cas de litige',
   });
 });
 
@@ -234,44 +242,95 @@ test('le champ de la durée supplémentaire des comptes rendus signés est born�
   assert.deepEqual([CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX], [0, 10]);
 });
 
-// Cadrage du lot C-a, section 4 : « champ « Durée supplémentaire des comptes rendus signés (années) » ». Lecture écartée : un autre
-// libellé. Le code écrit « Durée supplémentaire de conservation des comptes rendus signés (années) » : écart au cadrage signalé à
-// Claude Code (rapport du rédacteur), attendu laissé au texte du cadrage tant qu'il n'est pas tranché.
-test('le libellé du champ est celui du cadrage (section 4) : « Durée supplémentaire des comptes rendus signés (années) »', () => {
-  assert.equal(LIBELLE_CONSERVATION_COMPTES_RENDUS, 'Durée supplémentaire des comptes rendus signés (années)');
+// Cadrage du lot C-a, section 4 : « champ « Durée supplémentaire des comptes rendus signés (années) » » ; lot C-b, point 4 ter (B4
+// du contrôle) : « « comptes rendus » au lieu de « comptes rendus signés » partout où la règle vaut désormais pour tous », la
+// durée supplémentaire s'appliquant aussi au compte rendu non signé (QN-962-1 A). Lecture écartée : le libellé de C-a, « signés ».
+test('le libellé du champ dit « comptes rendus », et non plus « comptes rendus signés » (lot C-b, B4) : « Durée supplémentaire des comptes rendus (années) »', () => {
+  assert.equal(LIBELLE_CONSERVATION_COMPTES_RENDUS, 'Durée supplémentaire des comptes rendus (années)');
 });
 
-// Cadrage, section 4 : « libellé du journal pour le champ » (texte non écrit). Lectures écartées : le code du champ affiché tel
-// quel ; un libellé sans l'unité ; un libellé qui ne nomme pas les comptes rendus signés.
-test('au journal des paramètres, le champ de la durée supplémentaire se lit en français, en années, et nomme les comptes rendus signés', () => {
+// Lot C-b, point 4 ter : « libellé du journal, aligné sur celui du champ ». Lectures écartées : le code du champ affiché tel quel ;
+// le libellé de C-a (« de conservation des comptes rendus signés »), distinct de celui du champ.
+test('au journal des paramètres, le champ de la durée supplémentaire porte le libellé du champ de l’onglet « Journal », sans « signés » (lot C-b)', () => {
   const libelle = CHAMPS_JOURNAL.conservationComptesRendusSupplementAns;
   assert.ok(libelle, 'libellé présent');
-  assert.match(libelle, /^Durée supplémentaire .*comptes rendus signés \(années\)$/);
-  assert.equal(libelle, 'Durée supplémentaire de conservation des comptes rendus signés (années)');
+  assert.equal(libelle, LIBELLE_CONSERVATION_COMPTES_RENDUS);
+  assert.doesNotMatch(libelle, /signé/);
 });
 
-// QN-C3 A (la durée s'ajoute aux dix ans, qu'elle ne réduit jamais ; aucune à l'installation) et QN-C2 A (le compte rendu signé, sa
-// signature et leurs entrées partent d'un bloc) : textes du code. Lectures écartées : une aide qui laisserait croire que la durée
-// remplace les dix ans ou peut les réduire ; une aide muette sur ce qui part ensemble ; une valeur d'installation autre qu'aucune ;
-// un avertissement qui ne dit pas que la réduction supprime aussitôt.
-test('l’aide dit que la durée s’ajoute aux dix ans sans jamais les réduire, que compte rendu, signature et entrées partent ensemble, et qu’il n’y en a aucune à l’installation ; l’avertissement, qu’une réduction supprime aussitôt les comptes rendus devenus échus', () => {
-  assert.equal(
-    AIDE_CONSERVATION_COMPTES_RENDUS,
-    'Ajoutée aux dix ans de la règle légale, qu’elle ne réduit jamais : un compte rendu signé, sa signature et leurs entrées du journal sont supprimés ensemble à son échéance. Utile, par exemple, pour des travaux couverts par une garantie (à voir avec le juriste et l’assureur de la société). Aucune à l’installation.',
-  );
-  assert.equal(AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, 'Réduire la durée supprime aussitôt les comptes rendus signés dont la nouvelle échéance est passée.');
+// QN-C3 A (la durée s'ajoute à la règle légale, qu'elle ne réduit jamais ; aucune à l'installation) ; lot C-b, point 4 ter : aide et
+// avertissement sans « signés » (la règle vaut pour tout compte rendu) ; « l'aide ne dit plus « dix ans » en dur » (la durée
+// légale vient de l'API). Texte exact de l'aide non écrit au cadrage : seuls les invariants sont éprouvés ici. Lectures écartées :
+// une aide ou un avertissement qui ne viseraient que les comptes rendus signés ; « dix ans » écrit en dur dans l'aide.
+test('l’aide et l’avertissement de la durée supplémentaire visent tous les comptes rendus, sans « signés », et l’aide n’écrit plus « dix ans » en dur (lot C-b)', () => {
+  assert.ok(AIDE_CONSERVATION_COMPTES_RENDUS.trim().length > 0, 'aide présente');
+  assert.doesNotMatch(AIDE_CONSERVATION_COMPTES_RENDUS, /signé/, AIDE_CONSERVATION_COMPTES_RENDUS);
+  assert.doesNotMatch(AIDE_CONSERVATION_COMPTES_RENDUS, /\bdix ans\b/, AIDE_CONSERVATION_COMPTES_RENDUS);
+  assert.match(AIDE_CONSERVATION_COMPTES_RENDUS, /comptes? rendus?/, 'l’aide nomme les comptes rendus');
+  assert.equal(AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, 'Réduire la durée supprime aussitôt les comptes rendus dont la nouvelle échéance est passée.');
   assert.notEqual(AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_SANS_LIEN);
 });
 
-// Message après l'enregistrement (choix du code) : la valeur rendue par l'API, en lettres de un à dix ans, « aucune » pour 0.
-// Lectures écartées : « 0 an » ou « zéro an » ; « un ans » ; la durée en chiffres.
-test('le message d’enregistrement de la durée supplémentaire écrit « aucune » pour 0, puis la durée en lettres, « an » au singulier pour un, jusqu’à dix ans', () => {
+// Message après l'enregistrement (choix du code de C-a) : la valeur rendue par l'API, en lettres de un à dix ans, « aucune » pour 0 ;
+// lot C-b, point 4 ter (« message enregistré ») : « comptes rendus » sans « signés ». Lectures écartées : « 0 an » ou « zéro an » ;
+// « un ans » ; la durée en chiffres ; « comptes rendus signés ».
+test('le message d’enregistrement de la durée supplémentaire écrit « aucune » pour 0, puis la durée en lettres, « an » au singulier pour un, jusqu’à dix ans, pour les comptes rendus (lot C-b)', () => {
   const attendus = ['aucune', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
-  attendus.forEach((duree, ans) => assert.equal(texteDureeComptesRendusEnregistree(ans), `Durée supplémentaire de conservation des comptes rendus signés : ${duree}.`, `${ans} an(s)`));
+  attendus.forEach((duree, ans) => assert.equal(texteDureeComptesRendusEnregistree(ans), `Durée supplémentaire de conservation des comptes rendus : ${duree}.`, `${ans} an(s)`));
 });
 
-test('les textes de la durée supplémentaire des comptes rendus signés n’emploient que l’apostrophe typographique', () => {
+test('les textes de la durée supplémentaire des comptes rendus n’emploient que l’apostrophe typographique', () => {
   for (const texte of [LIBELLE_CONSERVATION_COMPTES_RENDUS, AIDE_CONSERVATION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, CHAMPS_JOURNAL.conservationComptesRendusSupplementAns, texteDureeComptesRendusEnregistree(0), texteDureeComptesRendusEnregistree(10)]) {
     assert.ok(!texte.includes('\''), texte);
   }
+});
+
+// --- Lot C-b de la conservation : bloc « Gel en cas de litige » de l'onglet « Journal » ---
+// Sources : carte du 19-12-2026, 19:57:03 UTC, « Lot C-b : gel en cas de litige » ; cadrage du lot C-b, point 10 (écran) et
+// « Interfaces fixées » (textes cités mot pour mot ci-dessous, avec l'apostrophe typographique de l'écran) ; B8 du contrôle (texte
+// de la confirmation de la levée) ; B7 (recherche parmi les clients désactivés). AIDE_GELS : texte non écrit au cadrage, invariants
+// seulement.
+
+// Lectures écartées : « Inclure les clients désactivés » (texte du point 10, remplacé par celui des « Interfaces fixées », la route
+// ne rendant alors que les clients désactivés) ; une confirmation qui tairait la suppression aussitôt, sans retour possible ; une
+// apostrophe droite.
+test('textes du bloc « Gel en cas de litige » : titre, motif, recherche parmi les clients désactivés, boutons « Geler » et « Lever », confirmation de la levée (B8), liste vide', () => {
+  assert.equal(TITRE_GELS, 'Gel en cas de litige');
+  assert.equal(LIBELLE_MOTIF_GEL, 'Motif du gel');
+  assert.equal(LIBELLE_CLIENTS_DESACTIVES, 'Chercher parmi les clients désactivés');
+  assert.equal(BOUTON_GELER, 'Geler');
+  assert.equal(BOUTON_LEVER, 'Lever');
+  assert.equal(CONFIRMATION_LEVEE, 'Lever le gel supprime aussitôt, sans retour possible, les données de ce client dont la durée de conservation est échue.');
+  assert.equal(AUCUN_GEL, 'Aucun client n’est gelé.');
+  assert.equal(TITRE_GELS, LIBELLES_TYPES_JOURNAL.GEL_CONSERVATION, 'même nom au bloc et au type du journal');
+  assert.ok(AIDE_GELS.trim().length > 0, 'aide présente');
+  for (const texte of [TITRE_GELS, AIDE_GELS, LIBELLE_MOTIF_GEL, LIBELLE_CLIENTS_DESACTIVES, BOUTON_GELER, BOUTON_LEVER, CONFIRMATION_LEVEE, AUCUN_GEL]) {
+    assert.ok(!texte.includes('\''), `apostrophe droite : ${texte}`);
+    assert.doesNotMatch(texte, /GEL_CONSERVATION|GelConservation|clientId|reserveSuperAdmin/, `code interne : ${texte}`);
+  }
+});
+
+// « Interfaces fixées » : texteGelPose(poseLe, poseParNom, fuseau) → « Posé le JJ-MM-AAAA par … » ; dates au fuseau de la société
+// (CLAUDE.md : « fuseau d'entreprise pour la date civile »). Instants choisis à cheval sur minuit : 19-12-2026 à 23 h 30 UTC est le
+// 20-12-2026 à Paris et le 19-12-2026 en Martinique ; 01-01-2027 à 02 h UTC est le 31-12-2026 en Martinique. Les tests du client
+// tournent sous TZ=Pacific/Gambier (UTC − 9) : une date lue au fuseau du navigateur donnerait le 19-12-2026 à Paris. Lectures écartées :
+// la date UTC ; le fuseau du navigateur ; AAAA-MM-JJ ou JJ/MM/AAAA ; l'heure ajoutée ; le nom omis.
+test('texteGelPose écrit « Posé le JJ-MM-AAAA par … » au fuseau de la société, et non en UTC ni au fuseau du navigateur', () => {
+  assert.equal(texteGelPose('2026-12-19T23:30:00.000Z', 'Jeanne Martin', 'Europe/Paris'), 'Posé le 20-12-2026 par Jeanne Martin');
+  assert.equal(texteGelPose('2026-12-19T23:30:00.000Z', 'Jeanne Martin', 'America/Martinique'), 'Posé le 19-12-2026 par Jeanne Martin');
+  assert.equal(texteGelPose('2027-01-01T02:00:00.000Z', 'Accès de secours', 'America/Martinique'), 'Posé le 31-12-2026 par Accès de secours');
+  assert.equal(texteGelPose('2027-01-01T02:00:00.000Z', 'Accès de secours', 'Europe/Paris'), 'Posé le 01-01-2027 par Accès de secours');
+  assert.match(texteGelPose('2026-06-05T10:00:00.000Z', 'Paul', 'Europe/Paris'), /^Posé le \d{2}-\d{2}-\d{4} par Paul$/);
+});
+
+// Lot C-b (cadrage, point 9, B5 : entrées GEL_CONSERVATION réservées au super administrateur) ; réponse de Claude Code du
+// 19-12-2026 : « Filtre « Type » du journal : l'option « Gel en cas de litige » est cachée à l'administrateur et au directeur,
+// comme les clés d'intégration (TYPES_JOURNAL_RESERVES_SUPER_ADMIN) ». Lectures écartées : le type du gel proposé au filtre de
+// l'administrateur, qui n'en lit aucune entrée ; les clés d'intégration redevenues visibles ; un type réservé sans libellé.
+test('les types réservés au super administrateur, absents du filtre des autres comptes, sont les clés d’intégration et le gel en cas de litige, chacun avec son libellé', () => {
+  assert.deepEqual([...TYPES_JOURNAL_RESERVES_SUPER_ADMIN].sort(), ['CLE_INTEGRATION', 'GEL_CONSERVATION']);
+  for (const type of TYPES_JOURNAL_RESERVES_SUPER_ADMIN) assert.ok(LIBELLES_TYPES_JOURNAL[type], `${type} : libellé`);
+  const filtreAdministrateur = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !TYPES_JOURNAL_RESERVES_SUPER_ADMIN.includes(type));
+  assert.ok(!filtreAdministrateur.includes('GEL_CONSERVATION') && !filtreAdministrateur.includes('CLE_INTEGRATION'));
+  assert.equal(filtreAdministrateur.length, Object.keys(LIBELLES_TYPES_JOURNAL).length - 2);
 });

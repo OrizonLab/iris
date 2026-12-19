@@ -1021,6 +1021,7 @@ CLE-TOUS-SCOPES | DELETE /api/correspondances-unites/:id | inexistant | défaut 
 CLE-TOUS-SCOPES | DELETE /api/fournisseurs/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/heures/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/users/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -1097,6 +1098,7 @@ CLE-TOUS-SCOPES | GET /api/interventions/:id/journal-saisies | inexistant | déf
 CLE-TOUS-SCOPES | GET /api/interventions/journee | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/journal-administration | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/journal-administration/export.csv | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/journal-administration/gels-conservation | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/listes-officielles | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/me | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/mentions-legales | — | défaut | 401 « Session expirée ou invalide »
@@ -1204,6 +1206,7 @@ CLE-TOUS-SCOPES | POST /api/interventions/:id/remise-a-planifier | inexistant | 
 CLE-TOUS-SCOPES | POST /api/interventions/:id/site | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/interventions/:id/suites | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/interventions/rapports/:rapportId/signature | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/journal-administration/gels-conservation | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/mentions-legales | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/mentions-legales/:version/publier | version=999 | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/planning/events | — | défaut | 401 « Session expirée ou invalide »

@@ -36305,6 +36305,9 @@ if (!TEST_DATABASE_URL) {
     const CLASSEMENT = {
       COMPTE: 'autre', PARAMETRES: 'protégé', MODULES: 'autre', REMUNERATION: 'autre', PRIME_COMMERCIAL: 'autre', SOCIETE: 'protégé',
       CLE_INTEGRATION: 'autre', PARTAGE_PLANNING: 'autre', CONSERVATION_JOURNAL: 'protégé', MAIN_OEUVRE: 'protégé', INTERVENANT: 'autre',
+      // Lot C-b de la conservation (cadrage, point 9, B5) : gel en cas de litige, « durée : celle des autres entrées (jours réglés,
+      // 90 au plus), non protégé ».
+      GEL_CONSERVATION: 'autre',
     };
     // Ordre du cadrage et du contrat (liste rendue par GET /api/journal-administration, que l'écran nomme dans cet ordre).
     const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];

@@ -207,8 +207,9 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // --- Fonctions de classement, « maintenant » injecté ---
     const Q = {
-      // Lot C-a : identifiants de la cible, de l'intervention et du contrat à NULL (règles qui ne les lisent pas).
-      saisie: 'SELECT "journal_saisie_echue"($1::text, $2::text, NULL, NULL, NULL, $3::timestamp, $4::timestamptz) AS r',
+      // Lot C-a : identifiants de la cible, de l'intervention et du contrat à NULL (règles qui ne les lisent pas) ; lot C-b :
+      // contrat récurrent, chantier, client et devis à NULL aussi (références du gel, éprouvées par conservation-gel-litige).
+      saisie: 'SELECT "journal_saisie_echue"($1::text, $2::text, NULL, NULL, NULL, NULL, NULL, NULL, NULL, $3::timestamp, $4::timestamptz) AS r',
       facture: 'SELECT "journal_facture_echue"($1::text, $2::text, $3::timestamp, $4::timestamptz) AS r',
       // Lot C-a : intervention et chantier à NULL (envois d'un compte rendu ou d'un rapport de chantier : conservation-interventions).
       envoi: 'SELECT "envoi_document_echu"($1::text, $2::text, $3::text, NULL, NULL, $4::timestamptz, $5::timestamptz) AS r',
@@ -325,12 +326,12 @@ if (!process.env.TEST_DATABASE_URL) {
         ORDER BY p.proname`);
       assert.deepEqual(fonctions.map((f) => f.nom), ['conservation_sans_lien_echue', 'conservation_sans_lien_echue_jour', 'envoi_document_echu', 'journal_facture_echue', 'journal_saisie_echue']);
       // Lot C-a : nouvelles signatures de journal_saisie_echue et envoi_document_echu (une seule surcharge chacune, l'ancienne
-      // retirée), « maintenant » toujours en dernier.
+      // retirée), « maintenant » toujours en dernier ; lot C-b : journal_saisie_echue à onze arguments (« Interfaces fixées »).
       const { rows: signatures } = await b.sql.query(`SELECT p.proname::text AS nom, pg_get_function_identity_arguments(p.oid) AS arguments
         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ('journal_saisie_echue', 'envoi_document_echu') ORDER BY 1`);
       assert.deepEqual(signatures.map((f) => [f.nom, f.arguments]), [
         ['envoi_document_echu', 'facture text, devis text, contrat text, intervention text, chantier text, envoye timestamp with time zone, maintenant timestamp with time zone'],
-        ['journal_saisie_echue', 'cible text, action text, cible_id text, intervention text, contrat text, cree timestamp without time zone, maintenant timestamp with time zone'],
+        ['journal_saisie_echue', 'cible text, action text, cible_id text, intervention text, contrat text, contrat_recurrent text, chantier text, client text, devis text, cree timestamp without time zone, maintenant timestamp with time zone'],
       ]);
       for (const f of fonctions) {
         assert.deepEqual([f.volatilite, f.securityDefiner, f.reglages, f.defauts, f.dernier], ['s', false, null, 'CURRENT_TIMESTAMP', 'maintenant'], `${f.nom} : STABLE, sans SECURITY DEFINER, « maintenant » en dernier, par défaut CURRENT_TIMESTAMP`);
@@ -425,7 +426,7 @@ if (!process.env.TEST_DATABASE_URL) {
           );
         }
         // Lot C-a, identifiants passés : intervention, compte rendu et signature inexistants.
-        const Q_INTERVENTION = 'SELECT "journal_saisie_echue"($1::text, $2::text, $3::text, $4::text, NULL, $5::timestamp, $6::timestamptz) AS r';
+        const Q_INTERVENTION = 'SELECT "journal_saisie_echue"($1::text, $2::text, $3::text, $4::text, NULL, NULL, NULL, NULL, NULL, $5::timestamp, $6::timestamptz) AS r';
         for (const [cible, action] of INTERVENTION_JAMAIS) {
           cas.push([`${cible} ${action}, chaîne inconnue, 15-08-2020, en 2100`, Q_INTERVENTION, [cible, action, randomUUID(), randomUUID(), '2020-08-15 10:00:00', '2100-01-01 00:00:00 Europe/Paris'], false]);
         }
