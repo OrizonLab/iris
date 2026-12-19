@@ -69,7 +69,7 @@ export const LIBELLE_CONSERVATION_JOURNAL_JOURS = 'Durée de conservation des au
 export const CONSERVATION_SANS_LIEN_ANS_MIN = 1;
 export const CONSERVATION_SANS_LIEN_ANS_MAX = 5;
 export const LIBELLE_CONSERVATION_SANS_LIEN = 'Conservation des entrées de journal sans lien comptable (années)';
-export const AIDE_CONSERVATION_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites : durée comptée depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce ou intervention n’est supprimée.';
+export const AIDE_CONSERVATION_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites, historique d’une chaîne d’interventions sans facture ni avoir émis, une fois close : durée comptée depuis le 31-12 de l’année de l’entrée (de la dernière activité, pour une chaîne d’interventions). Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce, intervention ni aucun compte rendu n’est supprimé.';
 // Avertissement sous l'aide, comme celui de la durée du journal (texteReductionConservation). Aide et avertissement : textes de
 // la note N-955-4 de l'avis de l'expert-comptable du 18-12-2026 sur #955.
 export const AVERTISSEMENT_REDUCTION_SANS_LIEN = 'Réduire la durée supprime aussitôt les entrées sans lien comptable devenues plus anciennes que la nouvelle durée. La durée conforme au RGPD reste à faire valider par le cabinet juridique.';
@@ -77,4 +77,18 @@ export const AVERTISSEMENT_REDUCTION_SANS_LIEN = 'Réduire la durée supprime au
 // Message affiché après l'enregistrement de la durée.
 export function texteDureeSansLienEnregistree(ans: number): string {
   return `Conservation des entrées sans lien comptable : ${dureeEnAns(ans)}.`;
+}
+
+// Durée supplémentaire de conservation des comptes rendus signés (lot C-a des durées de conservation ; QN-C3 A, réponse de Nelson
+// du 18-12-2026 « Oui, toutes les recommandations » : 0 à l'installation). Bornes du réglage : celles de l'API (0 à 10 ans,
+// choix par défaut, à confirmer). Libellé, aide et avertissement : choix par défaut, à confirmer.
+export const CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN = 0;
+export const CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX = 10;
+export const LIBELLE_CONSERVATION_COMPTES_RENDUS = 'Durée supplémentaire des comptes rendus signés (années)';
+export const AIDE_CONSERVATION_COMPTES_RENDUS = 'Ajoutée aux dix ans de la règle légale, qu’elle ne réduit jamais : un compte rendu signé, sa signature et leurs entrées du journal sont supprimés ensemble à son échéance. Utile, par exemple, pour des travaux couverts par une garantie (à voir avec le juriste et l’assureur de la société). Aucune à l’installation.';
+export const AVERTISSEMENT_REDUCTION_COMPTES_RENDUS = 'Réduire la durée supprime aussitôt les comptes rendus signés dont la nouvelle échéance est passée.';
+
+// Message affiché après l'enregistrement de la durée supplémentaire.
+export function texteDureeComptesRendusEnregistree(ans: number): string {
+  return `Durée supplémentaire de conservation des comptes rendus signés : ${ans === 0 ? 'aucune' : dureeEnAns(ans)}.`;
 }

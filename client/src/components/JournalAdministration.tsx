@@ -6,8 +6,10 @@ import { useCompanyTimezone } from '../companyTimezoneContext';
 import { companyDateInputValue, formatCompanyDateTime } from '../lib/dateFormatting';
 import { ACTIONS_JOURNAL, CHAMPS_JOURNAL, lisible } from '../lib/journalAdministration';
 import {
-  AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_SANS_LIEN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN, LIBELLE_CONSERVATION_SANS_LIEN,
-  LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeSansLienEnregistree, texteReductionConservation,
+  AIDE_CONSERVATION_COMPTES_RENDUS, AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_SANS_LIEN,
+  CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN,
+  LIBELLE_CONSERVATION_COMPTES_RENDUS, LIBELLE_CONSERVATION_SANS_LIEN, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL, texteConservationJournal,
+  texteDureeComptesRendusEnregistree, texteDureeSansLienEnregistree, texteReductionConservation,
 } from '../lib/conservationJournal';
 
 // Journal des paramètres et des droits (lot (a), décision de Nelson du 13-10-2026) : qui a changé
@@ -38,6 +40,7 @@ type Reponse = {
   conservationReferentielsAns: number;
   typesReferentielsFacturation: string[];
   conservationSansLienComptableAns: number;
+  conservationComptesRendusSupplementAns: number;
 };
 
 type Filtres = { du: string; au: string; type: string; auteur: string };
@@ -76,6 +79,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
   const [erreur, setErreur] = useState<string | null>(null);
   const [conservation, setConservation] = useState('');
   const [sansLien, setSansLien] = useState('');
+  const [supplementComptesRendus, setSupplementComptesRendus] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const derniereRequete = useRef(0);
 
@@ -93,6 +97,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
       setDonnees(data);
       setConservation((actuelle) => actuelle || String(data.conservationJours));
       setSansLien((actuelle) => actuelle || String(data.conservationSansLienComptableAns));
+      setSupplementComptesRendus((actuelle) => actuelle || String(data.conservationComptesRendusSupplementAns));
     } catch {
       if (requete === derniereRequete.current) setErreur('Impossible de joindre le serveur.');
     }
@@ -158,6 +163,27 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
       setErreur(null);
       setMessage(texteDureeSansLienEnregistree(data.conservationSansLienComptableAns));
       setSansLien(String(data.conservationSansLienComptableAns));
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Impossible de joindre le serveur.');
+      return;
+    }
+    await charger();
+  };
+
+  // Durée supplémentaire des comptes rendus signés (lot C-a des durées de conservation) : même traitement.
+  const enregistrerSupplementComptesRendus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    try {
+      const res = await apiFetch('/journal-administration/conservation-comptes-rendus', { method: 'PUT', body: JSON.stringify({ ans: supplementComptesRendus }) });
+      if (!res.ok) {
+        setErreur(await messageRefus(res, 'Enregistrement impossible.'));
+        return;
+      }
+      const data = await res.json();
+      setErreur(null);
+      setMessage(texteDureeComptesRendusEnregistree(data.conservationComptesRendusSupplementAns));
+      setSupplementComptesRendus(String(data.conservationComptesRendusSupplementAns));
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Impossible de joindre le serveur.');
       return;
@@ -266,6 +292,16 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           <button className="btn bg-white" type="submit">Enregistrer la durée</button>
           <p className="text-xs text-gray-500 w-full">{AIDE_CONSERVATION_SANS_LIEN}</p>
           <p className="text-xs text-gray-500 w-full">{AVERTISSEMENT_REDUCTION_SANS_LIEN}</p>
+        </form>
+      )}
+      {isSuper && (
+        <form onSubmit={enregistrerSupplementComptesRendus} className="flex flex-wrap items-end gap-2 border-t pt-4" aria-label="Conservation des comptes rendus signés">
+          <label className="text-sm">{LIBELLE_CONSERVATION_COMPTES_RENDUS}
+            <input className="form-input w-32" type="number" min={CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN} max={CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX} required value={supplementComptesRendus} onChange={(e) => setSupplementComptesRendus(e.target.value)} />
+          </label>
+          <button className="btn bg-white" type="submit">Enregistrer la durée</button>
+          <p className="text-xs text-gray-500 w-full">{AIDE_CONSERVATION_COMPTES_RENDUS}</p>
+          <p className="text-xs text-gray-500 w-full">{AVERTISSEMENT_REDUCTION_COMPTES_RENDUS}</p>
         </form>
       )}
     </section>
