@@ -39,6 +39,15 @@
 //   le 31-12 distingue la règle (d), plus tardive du 31-12 de l'année de l'entrée et de la clôture de son exercice, d'un compte
 //   depuis le seul 31-12 ou depuis la seule clôture ; une entrée antérieure au 01-07-2010 a un exercice inconnu.
 //
+// Lot C-a (migration 20261219140000, cadrage du lot C-a, section 6) : les entrées INTERVENTION, INTERVENTION_RAPPORT et
+// INTERVENTION_SIGNATURE et les envois d'un compte rendu ou d'un rapport de chantier ne sont plus « jamais » supprimés ; ils
+// suivent les règles 1 à 3 du lot C-a, éprouvées par conservation-interventions.test.mjs. Ici, ces entrées ne portent que des
+// identifiants sans ligne en base (intervention, compte rendu ou signature inexistants) : une entrée INTERVENTION d'une chaîne
+// inconnue n'est jamais échue (chaîne jamais close) ; une entrée INTERVENTION_RAPPORT ou INTERVENTION_SIGNATURE dont le compte
+// rendu ou la signature n'existe plus l'est à dix ans (règle (d)) depuis sa date ; l'envoi du rapport d'un chantier sans compte
+// rendu signé l'est à dix ans depuis l'envoi. journal_saisie_echue et envoi_document_echu prennent désormais les identifiants
+// (cible, intervention, contrat ; intervention, chantier) : les cas ci-dessous les passent NULL quand la règle ne les lit pas.
+//
 // Fichier à base propre (banc d'aides/facture-echeance.mjs, copie de la base modèle) : il écrit des exercices, des entrées
 // insupprimables et des factures annulées sans avoir, que les autres fichiers ne doivent pas voir. Sans TEST_DATABASE_URL, il
 // s'annonce ignoré : un SKIP n'est pas une réussite.
@@ -82,11 +91,16 @@ const DIX_ANS = [
   ['CHANTIER', 'CHANGEMENT_CLIENT'], ['DEVIS', 'CHANGEMENT_STATUT'], ['CLIENT', 'MODIFICATION_IDENTITE_FISCALE'], ['CLIENT', 'CHANGEMENT_PAYS_FACTURATION'],
 ];
 const SANS_LIEN = [['CLIENT', 'DESACTIVATION'], ['CLIENT', 'REACTIVATION']];
-// Jamais d'ici le lot C (cadrage v2, point 1) ; toute autre cible ou action, par prudence (avis de classement, N-B5).
+// Jamais : toute autre cible ou action, par prudence (avis de classement, N-B5). Les cibles INTERVENTION, INTERVENTION_RAPPORT et
+// INTERVENTION_SIGNATURE, « jamais » jusqu'au lot C-a (cadrage v2, point 1), suivent depuis les règles 1 et 2 de ce lot
+// (conservation-interventions.test.mjs).
 const JAMAIS = [
-  ['INTERVENTION', 'CREATION'], ['INTERVENTION', 'SITE_CORRIGE'], ['INTERVENTION_RAPPORT', 'CREATION'], ['INTERVENTION_SIGNATURE', 'CREATION'],
   ['CIBLE_INCONNUE', 'CREATION'], ['CLIENT', 'ACTION_INCONNUE'], ['CLIENT', 'MODIFICATION'],
 ];
+// Lot C-a, entrées d'intervention sans ligne en base (voir l'en-tête) : INTERVENTION d'une chaîne inconnue, jamais ; compte rendu
+// et signature absents, dix ans depuis la date de l'entrée (règle 1, sans pièce ni durée supplémentaire).
+const INTERVENTION_JAMAIS = [['INTERVENTION', 'CREATION'], ['INTERVENTION', 'SITE_CORRIGE']];
+const INTERVENTION_DIX_ANS = [['INTERVENTION_RAPPORT', 'CREATION'], ['INTERVENTION_SIGNATURE', 'CREATION']];
 // Les mêmes, sauf l'action CLIENT inconnue que la contrainte JournalSaisieChantier_client_check refuse à l'insertion : celles-là
 // s'écrivent en base et la purge doit les laisser.
 const JAMAIS_INSERABLES = JAMAIS.filter(([cible]) => cible !== 'CLIENT');
@@ -143,6 +157,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // Insertion antidatée : déclencheurs suspendus le temps d'une seule transaction ; témoins : horodatage demandé, déclencheurs
     // réactivés.
     const SUSPENDUS = {
+      InterventionRapport: ['intervention_rapport_horodatage'],
       JournalSaisieChantier: ['journal_saisie_chantier_horodatage'],
       JournalFacture: ['journal_facture_horodatage'],
       EnvoiDocument: ['envoi_document_horodatage'],
@@ -192,9 +207,11 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // --- Fonctions de classement, « maintenant » injecté ---
     const Q = {
-      saisie: 'SELECT "journal_saisie_echue"($1::text, $2::text, $3::timestamp, $4::timestamptz) AS r',
+      // Lot C-a : identifiants de la cible, de l'intervention et du contrat à NULL (règles qui ne les lisent pas).
+      saisie: 'SELECT "journal_saisie_echue"($1::text, $2::text, NULL, NULL, NULL, $3::timestamp, $4::timestamptz) AS r',
       facture: 'SELECT "journal_facture_echue"($1::text, $2::text, $3::timestamp, $4::timestamptz) AS r',
-      envoi: 'SELECT "envoi_document_echu"($1::text, $2::text, $3::text, $4::timestamptz, $5::timestamptz) AS r',
+      // Lot C-a : intervention et chantier à NULL (envois d'un compte rendu ou d'un rapport de chantier : conservation-interventions).
+      envoi: 'SELECT "envoi_document_echu"($1::text, $2::text, $3::text, NULL, NULL, $4::timestamptz, $5::timestamptz) AS r',
       jour: 'SELECT "conservation_sans_lien_echue_jour"($1::date, $2::timestamptz) AS r',
       sansLien: 'SELECT "conservation_sans_lien_echue"($1::timestamp, $2::timestamptz) AS r',
     };
@@ -307,6 +324,14 @@ if (!process.env.TEST_DATABASE_URL) {
         WHERE n.nspname = 'public' AND p.proname IN ('conservation_sans_lien_echue_jour', 'conservation_sans_lien_echue', 'journal_saisie_echue', 'journal_facture_echue', 'envoi_document_echu')
         ORDER BY p.proname`);
       assert.deepEqual(fonctions.map((f) => f.nom), ['conservation_sans_lien_echue', 'conservation_sans_lien_echue_jour', 'envoi_document_echu', 'journal_facture_echue', 'journal_saisie_echue']);
+      // Lot C-a : nouvelles signatures de journal_saisie_echue et envoi_document_echu (une seule surcharge chacune, l'ancienne
+      // retirée), « maintenant » toujours en dernier.
+      const { rows: signatures } = await b.sql.query(`SELECT p.proname::text AS nom, pg_get_function_identity_arguments(p.oid) AS arguments
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ('journal_saisie_echue', 'envoi_document_echu') ORDER BY 1`);
+      assert.deepEqual(signatures.map((f) => [f.nom, f.arguments]), [
+        ['envoi_document_echu', 'facture text, devis text, contrat text, intervention text, chantier text, envoye timestamp with time zone, maintenant timestamp with time zone'],
+        ['journal_saisie_echue', 'cible text, action text, cible_id text, intervention text, contrat text, cree timestamp without time zone, maintenant timestamp with time zone'],
+      ]);
       for (const f of fonctions) {
         assert.deepEqual([f.volatilite, f.securityDefiner, f.reglages, f.defauts, f.dernier], ['s', false, null, 'CURRENT_TIMESTAMP', 'maintenant'], `${f.nom} : STABLE, sans SECURITY DEFINER, « maintenant » en dernier, par défaut CURRENT_TIMESTAMP`);
         assert.ok(!/CURRENT_DATE|CURRENT_TIMESTAMP|now\(\)|clock_timestamp|LOCALTIMESTAMP/i.test(f.corps), `${f.nom} : le jour courant se lit dans « maintenant », jamais dans l’horloge de la session :\n${f.corps}`);
@@ -366,7 +391,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // 00 h 00 à Paris est encore le 31-12-2024 en UTC) ; une durée sans lien qui exigerait un exercice (entrée de 2009) ; toute
     // réactivation sans lien (CONTRAT REACTIVATION : dix ans). Sous trois fuseaux de session : le résultat ne dépend que de
     // celui de la société.
-    test('journal des chantiers : dix ans (règle (d)) pour chaque cible liée à la comptabilité et l’identité fiscale d’un client, durée réglée pour la désactivation et la réactivation d’une fiche client, jamais pour les interventions, une cible ou une action inconnue ; bornes au jour près, au fuseau de la société, sous trois fuseaux de session', async () => {
+    test('journal des chantiers : dix ans (règle (d)) pour chaque cible liée à la comptabilité et l’identité fiscale d’un client, durée réglée pour la désactivation et la réactivation d’une fiche client, jamais pour une cible ou une action inconnue ; entrées d’intervention sans ligne en base (lot C-a) : jamais pour une chaîne inconnue, dix ans pour un compte rendu ou une signature absents ; bornes au jour près, au fuseau de la société, sous trois fuseaux de session', async () => {
       await reglerSansLienSql(3);
       try {
         const cas = [];
@@ -397,6 +422,19 @@ if (!process.env.TEST_DATABASE_URL) {
           cas.push(
             [`${quoi}, 15-08-2020, en 2100`, Q.saisie, [cible, action, '2020-08-15 10:00:00', '2100-01-01 00:00:00 Europe/Paris'], false],
             [`${quoi}, 2009, en 2100`, Q.saisie, [cible, action, '2009-05-10 10:00:00', '2100-01-01 00:00:00 Europe/Paris'], false],
+          );
+        }
+        // Lot C-a, identifiants passés : intervention, compte rendu et signature inexistants.
+        const Q_INTERVENTION = 'SELECT "journal_saisie_echue"($1::text, $2::text, $3::text, $4::text, NULL, $5::timestamp, $6::timestamptz) AS r';
+        for (const [cible, action] of INTERVENTION_JAMAIS) {
+          cas.push([`${cible} ${action}, chaîne inconnue, 15-08-2020, en 2100`, Q_INTERVENTION, [cible, action, randomUUID(), randomUUID(), '2020-08-15 10:00:00', '2100-01-01 00:00:00 Europe/Paris'], false]);
+        }
+        for (const [cible, action] of INTERVENTION_DIX_ANS) {
+          const quoi = `${cible} ${action}, absent`;
+          cas.push(
+            [`${quoi}, 15-08-2020, veille`, Q_INTERVENTION, [cible, action, randomUUID(), randomUUID(), '2020-08-15 10:00:00', '2031-06-30 23:59:59 Europe/Paris'], false],
+            [`${quoi}, 15-08-2020, lendemain`, Q_INTERVENTION, [cible, action, randomUUID(), randomUUID(), '2020-08-15 10:00:00', '2031-07-01 00:00:00 Europe/Paris'], true],
+            [`${quoi}, exercice inconnu`, Q_INTERVENTION, [cible, action, randomUUID(), randomUUID(), '2009-05-10 10:00:00', '2100-01-01 00:00:00 Europe/Paris'], false],
           );
         }
         for (const fuseau of FUSEAUX_SESSION) {
@@ -524,7 +562,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // plus tardif, échu le 01-01-2032. Lectures écartées : l'instant lu en UTC (31-12-2020, échu dès le 01-07-2031) ou au fuseau de
     // la session (sous Kiritimati, l'envoi du 30-06-2021 à 15 h 00 UTC serait du 01-07-2021 : exercice suivant, échu le 01-07-2032) ;
     // un envoi d'intervention ou de chantier supprimé à dix ans.
-    test('journal des envois : dix ans (règle (d)) depuis l’envoi d’une facture, d’un devis ou d’un contrat de maintenance, au fuseau de la société ; jamais pour un compte rendu ou un rapport de chantier', async () => {
+    test('journal des envois : dix ans (règle (d)) depuis l’envoi d’une facture, d’un devis ou d’un contrat de maintenance, au fuseau de la société ; aucun document, jamais (compte rendu et rapport de chantier : lot C-a)', async () => {
       const cas = [];
       for (const [quoi, documents] of [['facture', ['f', null, null]], ['devis', [null, 'd', null]], ['contrat de maintenance', [null, null, 'c']]]) {
         cas.push(
@@ -536,7 +574,7 @@ if (!process.env.TEST_DATABASE_URL) {
           [`${quoi}, exercice inconnu`, Q.envoi, [...documents, '2009-05-10 10:00:00+00', '2100-01-01 00:00:00 Europe/Paris'], false],
         );
       }
-      cas.push(['compte rendu ou rapport de chantier (aucun des trois documents), en 2100', Q.envoi, [null, null, null, '2020-08-15 10:00:00+00', '2100-01-01 00:00:00 Europe/Paris'], false]);
+      cas.push(['aucun document, en 2100', Q.envoi, [null, null, null, '2020-08-15 10:00:00+00', '2100-01-01 00:00:00 Europe/Paris'], false]);
       for (const fuseau of FUSEAUX_SESSION) {
         await avecConnexion(async (cx) => {
           await cx.query(`SET TIME ZONE '${fuseau}'`);
@@ -572,24 +610,27 @@ if (!process.env.TEST_DATABASE_URL) {
       await verifierPresence(table, nonEchues, echues, `${table}, après la suppression des échues`);
     };
 
-    test('journal des chantiers en base : modification et vidage refusés ; suppression admise pour une entrée à dix ans échue (exercice saisi) et pour une désactivation de fiche client de plus de cinq ans (même sans exercice), refusée avant, sans exercice connu, pour une intervention, et pour l’identité fiscale d’un client à cinq ans', async () => {
+    test('journal des chantiers en base : modification et vidage refusés ; suppression admise pour une entrée à dix ans échue (exercice saisi) et pour une désactivation de fiche client de plus de cinq ans (même sans exercice), refusée avant, sans exercice connu, pour une intervention dont la chaîne n’est pas close, et pour l’identité fiscale d’un client à cinq ans ; signature absente : dix ans (lot C-a)', async () => {
       assert.equal(await valeurEnBase(), 5);
       const echues = await inserer('JournalSaisieChantier', [
         saisie('HEURE', 'CREATION', D.vieux), saisie('COUT_INTERVENTION_ACHAT', 'CREATION', D.vieux),
         saisie('CLIENT', 'DESACTIVATION', D.sansLienEchu), saisie('CLIENT', 'REACTIVATION', D.inconnu),
+        saisie('INTERVENTION_SIGNATURE', 'CREATION', D.vieux),
       ]);
       const nonEchues = await inserer('JournalSaisieChantier', [
         saisie('HEURE', 'CREATION', D.recent), saisie('HEURE', 'CREATION', D.inconnu), saisie('INTERVENTION', 'CREATION', D.vieux),
-        saisie('INTERVENTION_SIGNATURE', 'CREATION', D.vieux), saisie('CLIENT', 'REACTIVATION', D.sansLienRecent),
+        saisie('INTERVENTION_SIGNATURE', 'CREATION', D.recent), saisie('CLIENT', 'REACTIVATION', D.sansLienRecent),
         saisie('CLIENT', 'MODIFICATION_IDENTITE_FISCALE', D.sansLienEchu), saisie('CIBLE_INCONNUE', 'CREATION', D.vieux),
       ]);
       await eprouverGardes({ table: 'JournalSaisieChantier', echues, nonEchues, modification: MSG.saisieModification, suppression: MSG.saisieSuppression, vidage: MSG.vidage('JournalSaisieChantier') });
     });
 
-    test('journal des envois en base : modification et vidage refusés ; suppression admise pour l’envoi échu d’une facture, d’un devis ou d’un contrat de maintenance, refusée avant dix ans, sans exercice connu, et pour un compte rendu ou un rapport de chantier', async () => {
-      const echues = await inserer('EnvoiDocument', [envoi('factureId', p.emise.id, D.vieux), envoi('devisId', p.devis.id, D.vieux), envoi('contratMaintenanceId', p.contrat.id, D.vieux)]);
+    test('journal des envois en base : modification et vidage refusés ; suppression admise pour l’envoi échu d’une facture, d’un devis ou d’un contrat de maintenance, refusée avant dix ans, sans exercice connu, et pour le compte rendu d’une intervention ouverte ; rapport d’un chantier sans compte rendu signé : dix ans (lot C-a)', async () => {
+      const echues = await inserer('EnvoiDocument', [
+        envoi('factureId', p.emise.id, D.vieux), envoi('devisId', p.devis.id, D.vieux), envoi('contratMaintenanceId', p.contrat.id, D.vieux), envoi('chantierId', p.chantier.id, D.vieux),
+      ]);
       const nonEchues = await inserer('EnvoiDocument', [
-        envoi('factureId', p.emise.id, D.recent), envoi('factureId', p.emise.id, D.inconnu), envoi('interventionId', p.intervention.id, D.vieux), envoi('chantierId', p.chantier.id, D.vieux),
+        envoi('factureId', p.emise.id, D.recent), envoi('factureId', p.emise.id, D.inconnu), envoi('interventionId', p.intervention.id, D.vieux), envoi('chantierId', p.chantier.id, D.recent),
       ]);
       await eprouverGardes({ table: 'EnvoiDocument', echues, nonEchues, modification: MSG.envoiModification, suppression: MSG.envoiSuppression, vidage: MSG.vidage('EnvoiDocument') });
     });
@@ -619,6 +660,8 @@ if (!process.env.TEST_DATABASE_URL) {
     // Jeu commun : pour chaque table, les entrées échues et celles qui restent (cadrage v2, points 2, 3 et 5 ; v1, périmètre 1).
     const jeuDePurge = () => {
       const jeu = {
+        // Lot C-a : comptes rendus d'abord (aucun ici ; conservation-interventions.test.mjs les éprouve).
+        InterventionRapport: { purgees: [], gardees: [] },
         JournalSaisieChantier: { purgees: [], gardees: [] },
         JournalFacture: { purgees: [], gardees: [] },
         EnvoiDocument: { purgees: [], gardees: [] },
@@ -636,14 +679,22 @@ if (!process.env.TEST_DATABASE_URL) {
         s.gardees.push(saisie(cible, action, D.sansLienRecent));
       }
       for (const [cible, action] of JAMAIS_INSERABLES) s.gardees.push(saisie(cible, action, D.vieux), saisie(cible, action, D.inconnu));
+      // Lot C-a : intervention inconnue, jamais ; compte rendu et signature absents, dix ans depuis l'entrée.
+      for (const [cible, action] of INTERVENTION_JAMAIS) s.gardees.push(saisie(cible, action, D.vieux), saisie(cible, action, D.inconnu));
+      for (const [cible, action] of INTERVENTION_DIX_ANS) {
+        s.purgees.push(saisie(cible, action, D.vieux));
+        s.gardees.push(saisie(cible, action, D.recent), saisie(cible, action, D.inconnu));
+      }
       // Dix ans, et non la durée sans lien, pour une réactivation de contrat et une identité fiscale de plus de cinq ans.
       s.gardees.push(saisie('CONTRAT', 'REACTIVATION', D.sansLienEchu), saisie('CLIENT', 'CHANGEMENT_PAYS_FACTURATION', D.sansLienEchu));
       const f = jeu.JournalFacture;
       f.purgees.push(entreeFacture(p.emise, 'EMISSION', D.vieux), entreeFacture(p.sans, 'EMISSION', D.vieux), entreeFacture(p.avec, 'ANNULATION', D.vieux), entreeFacture(p.emise, 'ANNULATION', D.vieux));
       f.gardees.push(entreeFacture(p.sansPurge, 'ANNULATION', D.vieux), entreeFacture(p.emise, 'EMISSION', D.recent), entreeFacture(p.emise, 'EMISSION', D.inconnu));
       const e = jeu.EnvoiDocument;
-      e.purgees.push(envoi('factureId', p.avec.id, D.vieux), envoi('devisId', p.devis.id, D.vieux), envoi('contratMaintenanceId', p.contrat.id, D.vieux));
-      e.gardees.push(envoi('interventionId', p.intervention.id, D.vieux), envoi('chantierId', p.chantier.id, D.vieux), envoi('factureId', p.emise.id, D.recent), envoi('devisId', p.devis.id, D.inconnu));
+      // Lot C-a : rapport d'un chantier sans compte rendu signé, dix ans depuis l'envoi ; compte rendu d'une intervention à
+      // planifier (chaîne ouverte), jamais.
+      e.purgees.push(envoi('factureId', p.avec.id, D.vieux), envoi('devisId', p.devis.id, D.vieux), envoi('contratMaintenanceId', p.contrat.id, D.vieux), envoi('chantierId', p.chantier.id, D.vieux));
+      e.gardees.push(envoi('interventionId', p.intervention.id, D.vieux), envoi('chantierId', p.chantier.id, D.recent), envoi('factureId', p.emise.id, D.recent), envoi('devisId', p.devis.id, D.inconnu));
       jeu.JournalCompteComptable.purgees.push(entreeCompte(D.vieux));
       jeu.JournalCompteComptable.gardees.push(entreeCompte(D.recent), entreeCompte(D.inconnu));
       jeu.JournalRegleComptable.purgees.push(entreeRegle(D.vieux));
@@ -682,7 +733,9 @@ if (!process.env.TEST_DATABASE_URL) {
       await insererJeu(jeu);
       const supprimees = await purger();
       assert.deepEqual(supprimees, Object.fromEntries(Object.entries(jeu).map(([table, { purgees }]) => [table, purgees.length])), 'nombre supprimé par table');
-      assert.deepEqual(supprimees, { JournalSaisieChantier: 16, JournalFacture: 4, EnvoiDocument: 3, JournalCompteComptable: 1, JournalRegleComptable: 1, ExecutionGenerationVisites: 3 }, 'témoin : nombres écrits en dur');
+      assert.deepEqual(supprimees, { InterventionRapport: 0, JournalSaisieChantier: 18, JournalFacture: 4, EnvoiDocument: 4, JournalCompteComptable: 1, JournalRegleComptable: 1, ExecutionGenerationVisites: 3 }, 'témoin : nombres écrits en dur');
+      // Lot C-a : ordre des tables (comptes rendus, puis journal des chantiers, puis envois), celui du résultat.
+      assert.deepEqual(Object.keys(supprimees), ['InterventionRapport', 'JournalSaisieChantier', 'JournalFacture', 'EnvoiDocument', 'JournalCompteComptable', 'JournalRegleComptable', 'ExecutionGenerationVisites'], 'ordre de la purge');
       await verifierJeu(jeu, 'après la purge');
       assert.deepEqual(await purger(), Object.fromEntries(Object.keys(jeu).map((table) => [table, 0])), 'une seconde purge ne supprime rien');
 

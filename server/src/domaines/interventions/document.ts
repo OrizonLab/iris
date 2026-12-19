@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { dateSeuleEnJourCivil } from '../../commun/dates';
+import { aujourdHuiEntreprise, anneeEntreprise, dateSeuleEnJourCivil } from '../../commun/dates';
 import { formaterAdresseFacturation } from '../factures/metier';
 import { ouvrirDocumentPdf, type DocumentPdf, type IdentiteImprimee } from '../documents/gabarit';
 import { traceSignatureValide, type TraceSignature } from './comptesRendus';
@@ -30,7 +30,7 @@ export const STATUT_INTERVENTION: Record<string, string> = { A_PLANIFIER: 'à pl
 // suivre », ni les heures, le matériel, un montant ou un coût (choix par défaut, le plus restrictif,
 // à confirmer), qui ne figurent donc pas dans cette sélection.
 export const INTERVENTION_IMPRIMEE = {
-  reference: true, titre: true, description: true, statut: true, dateDemande: true,
+  reference: true, titre: true, description: true, statut: true, dateDemande: true, createdAt: true,
   client: { select: { raisonSociale: true } },
   site: { select: { nom: true, adresse: true, complementAdresse: true, codePostal: true, ville: true, codePays: true } },
   // Le contact par son seul nom, sans téléphone ni courriel (choix le plus restrictif).
@@ -111,7 +111,7 @@ export async function rendreCompteRenduPdf({ intervention, identite, fuseau }: {
   pdf.fillColor(couleur);
   ligne('Comptes rendus', { taille: 13 });
   pdf.fillColor('#000000');
-  rendreComptesRendus({ pdf, ligne, rapports: intervention.rapports, statut: intervention.statut, fuseau });
+  rendreComptesRendus({ pdf, ligne, rapports: intervention.rapports, statut: intervention.statut, creeLe: intervention.createdAt, fuseau });
   return document.terminer();
 }
 
@@ -120,12 +120,14 @@ export async function rendreCompteRenduPdf({ intervention, identite, fuseau }: {
 // pour une intervention terminée dont aucun compte rendu n'est signé, « Non signé par le client ».
 // Rendu commun au PDF du compte rendu (lot 6a-4a) et au rapport de chantier (lot 6a-4c) : chacun
 // imprime son propre titre avant.
-export function rendreComptesRendus({ pdf, ligne, rapports, statut, fuseau }: {
+export function rendreComptesRendus({ pdf, ligne, rapports, statut, creeLe, fuseau, instant = new Date() }: {
   pdf: PDFKit.PDFDocument;
   ligne: DocumentPdf['ligne'];
   rapports: RapportImprime[];
   statut: string;
+  creeLe: Date;
   fuseau: string;
+  instant?: Date;
 }): void {
   for (const rapport of rapports) {
     pdf.moveDown(0.5);
@@ -151,6 +153,22 @@ export function rendreComptesRendus({ pdf, ligne, rapports, statut, fuseau }: {
   // signature, texte libre du journal SAV, n'est pas imprimé.
   if (statut === 'TERMINEE' && !rapports.some((rapport) => rapport.signature)) {
     pdf.moveDown();
-    ligne('Non signé par le client', { taille: 11 });
+    ligne(texteSansCompteRenduSigne(rapports.length, creeLe, fuseau, instant), { taille: 11 });
   }
+}
+
+// Lot C-a des durées de conservation (B4 du contrôle de cohérence du cadrage ; micro-arbitrage d'affichage, règle 5, choix
+// par défaut, à confirmer) : un compte rendu signé se supprime à l'échéance de sa durée de conservation, jamais avant le
+// 31-12 de la dixième année qui suit la création de l'intervention (dix ans au moins depuis le 31-12 de l'année de la
+// signature, postérieure à la création). Jusque-là, « Non signé par le client » reste certain ; au-delà, Iris ne sait plus
+// si un compte rendu signé a existé, et le dit. La clôture exige un compte rendu et un compte rendu non signé n'est jamais
+// supprimé : une intervention terminée sans plus aucun compte rendu a perdu ses comptes rendus signés.
+export const TEXTE_NON_SIGNE = 'Non signé par le client';
+export const TEXTE_AUCUN_COMPTE_RENDU_SIGNE_CONSERVE = 'Aucun compte rendu signé conservé';
+export const TEXTE_COMPTES_RENDUS_SIGNES_SUPPRIMES = 'Comptes rendus signés supprimés à l’échéance de leur durée de conservation';
+
+export function texteSansCompteRenduSigne(nombreDeComptesRendus: number, creeLe: Date, fuseau: string, instant = new Date()): string {
+  const suppressionPossible = aujourdHuiEntreprise(fuseau, instant) > `${anneeEntreprise(creeLe, fuseau) + 10}-12-31`;
+  if (!suppressionPossible) return TEXTE_NON_SIGNE;
+  return nombreDeComptesRendus ? TEXTE_AUCUN_COMPTE_RENDU_SIGNE_CONSERVE : TEXTE_COMPTES_RENDUS_SIGNES_SUPPRIMES;
 }

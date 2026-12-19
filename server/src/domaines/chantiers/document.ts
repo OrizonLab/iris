@@ -20,7 +20,7 @@ export const CHANTIER_IMPRIME = {
   interventions: {
     where: { statut: { not: 'ANNULEE' } },
     orderBy: [{ dateDemande: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }, { id: 'asc' }],
-    select: { reference: true, titre: true, dateDemande: true, statut: true, rapports: RAPPORTS_IMPRIMES },
+    select: { reference: true, titre: true, dateDemande: true, statut: true, createdAt: true, rapports: RAPPORTS_IMPRIMES },
   },
 } satisfies Prisma.ChantierSelect;
 
@@ -84,7 +84,7 @@ export async function rendreRapportChantierPdf({ chantier, identite, fuseau }: {
     if (!intervention.rapports.length) ligne('Aucun compte rendu.', { taille: 10 });
     // Rendus exactement comme sur le PDF du compte rendu (lot 6a-4a), « Non signé par le client »
     // compris, jamais le motif d'une clôture sans signature.
-    rendreComptesRendus({ pdf, ligne, rapports: intervention.rapports, statut: intervention.statut, fuseau });
+    rendreComptesRendus({ pdf, ligne, rapports: intervention.rapports, statut: intervention.statut, creeLe: intervention.createdAt, fuseau });
   }
   return document.terminer();
 }

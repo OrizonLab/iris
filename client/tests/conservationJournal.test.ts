@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 // Ce module se charge sous tsx --test : lib/conservationJournal.ts n'importe ni api.ts ni import.meta.env, introuvable ici. Son
 // import seul le prouve.
 import {
-  AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_SANS_LIEN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN, LIBELLE_CONSERVATION_SANS_LIEN,
-  LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeSansLienEnregistree, texteReductionConservation,
+  AIDE_CONSERVATION_COMPTES_RENDUS, AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_SANS_LIEN,
+  CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN,
+  LIBELLE_CONSERVATION_COMPTES_RENDUS, LIBELLE_CONSERVATION_SANS_LIEN, LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeComptesRendusEnregistree,
+  texteDureeSansLienEnregistree, texteReductionConservation,
 } from '../src/lib/conservationJournal.ts';
 import { CHAMPS_JOURNAL } from '../src/lib/journalAdministration.ts';
 
@@ -163,15 +165,18 @@ test('le libellé du champ est celui du cadrage (v2, point 7) : « Conservation 
 // légale). … »), dont les dix ans n'avaient pas de point de départ ; un point de départ des dix ans autre que celui de l'en-tête
 // et de l'avertissement du journal (DEPART : le 31-12 seul, ou la seule clôture de l'exercice) ; l'aide de la version 1, qui
 // nommait encore les « interventions sans facture émise » (reportées au lot C) ; une aide qui laisserait croire qu'une fiche, une
-// pièce ou une intervention peut être supprimée.
-test('l’aide du champ est celle de la note N-955-4 : entrées concernées, durée comptée depuis le 31-12 de l’année de l’entrée, entrées liées à la comptabilité gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient, aucune fiche, pièce ou intervention supprimée', () => {
+// pièce ou une intervention peut être supprimée. Lot C-a (N-B2 A, règle 2 du cadrage) : l'historique d'une chaîne d'interventions
+// sans facture ni avoir émis suit cette durée, une fois la chaîne close, comptée depuis sa dernière activité ; aucun compte rendu
+// n'est supprimé par cette durée (les comptes rendus signés suivent leur propre règle). Lecture écartée : l'aide d'avant le lot
+// C-a, qui ne nommait pas les interventions ; une durée comptée depuis l'entrée pour une chaîne d'interventions.
+test('l’aide du champ est celle de la note N-955-4, complétée par le lot C-a : entrées concernées (chaîne d’interventions sans pièce émise, une fois close, depuis sa dernière activité), durée comptée depuis le 31-12 de l’année, entrées liées à la comptabilité gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient, aucune fiche, pièce, intervention ni aucun compte rendu supprimé', () => {
   assert.equal(
     AIDE_CONSERVATION_SANS_LIEN,
-    'Désactivations et réactivations de fiches clients, passages de la génération des visites : durée comptée depuis le 31-12 de l’année de l’entrée. Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce ou intervention n’est supprimée.',
+    'Désactivations et réactivations de fiches clients, passages de la génération des visites, historique d’une chaîne d’interventions sans facture ni avoir émis, une fois close : durée comptée depuis le 31-12 de l’année de l’entrée (de la dernière activité, pour une chaîne d’interventions). Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce, intervention ni aucun compte rendu n’est supprimé.',
   );
   assert.ok(AIDE_CONSERVATION_SANS_LIEN.includes(`gardées dix ans ${DEPART} (règle légale)`), 'même point de départ des dix ans que l’en-tête et l’avertissement du journal');
   assert.ok(!AIDE_CONSERVATION_SANS_LIEN.includes('gardées dix ans (règle légale)'), 'plus de dix ans sans point de départ (N-955-4)');
-  assert.ok(!AIDE_CONSERVATION_SANS_LIEN.includes('interventions sans facture'), 'interventions reportées au lot C');
+  assert.ok(AIDE_CONSERVATION_SANS_LIEN.includes('chaîne d’interventions sans facture ni avoir émis, une fois close'), 'lot C-a : chaîne close sans pièce émise');
 });
 
 // Note N-955-4 : avertissement mot pour mot, sous l'aide du champ. Lectures écartées : l'ancien texte, « Réduire la durée supprime
@@ -212,6 +217,61 @@ test('le message d’enregistrement écrit la durée en lettres, « an » au sin
 
 test('les textes de la durée sans lien comptable n’emploient que l’apostrophe typographique', () => {
   for (const texte of [LIBELLE_CONSERVATION_SANS_LIEN, AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_SANS_LIEN, CHAMPS_JOURNAL.conservationSansLienComptableAns, texteDureeSansLienEnregistree(1), texteDureeSansLienEnregistree(5)]) {
+    assert.ok(!texte.includes('\''), texte);
+  }
+});
+
+// --- Durées de conservation, lot C-a : durée supplémentaire des comptes rendus signés ---
+// Sources : réponse de Nelson du 18-12-2026 (« Oui, toutes les recommandations » : QN-C3 A, durée supplémentaire réglable, aucune à
+// l'installation) ; cadrage du lot C-a, section 4 (« Onglet « Journal » : champ « Durée supplémentaire des comptes rendus signés
+// (années) », super administrateur seulement, comme le réglage voisin ; libellé du journal pour le champ ») et choix C7 (« 0 à 10
+// ans (borne haute : durée de la garantie décennale) »). Aide, avertissement et message d'enregistrement : textes non écrits au
+// cadrage, choix du code, éprouvés ici et dans conservation-comptes-rendus.spec.ts.
+
+// C7 : les bornes du champ sont celles de l'API (0 à 10). Lectures écartées : un champ de 1 à 10 (0, valeur d'installation, ne se
+// rétablirait pas) ; une borne haute autre que 10.
+test('le champ de la durée supplémentaire des comptes rendus signés est borné de 0 à 10 ans, comme l’API (C7)', () => {
+  assert.deepEqual([CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX], [0, 10]);
+});
+
+// Cadrage du lot C-a, section 4 : « champ « Durée supplémentaire des comptes rendus signés (années) » ». Lecture écartée : un autre
+// libellé. Le code écrit « Durée supplémentaire de conservation des comptes rendus signés (années) » : écart au cadrage signalé à
+// Claude Code (rapport du rédacteur), attendu laissé au texte du cadrage tant qu'il n'est pas tranché.
+test('le libellé du champ est celui du cadrage (section 4) : « Durée supplémentaire des comptes rendus signés (années) »', () => {
+  assert.equal(LIBELLE_CONSERVATION_COMPTES_RENDUS, 'Durée supplémentaire des comptes rendus signés (années)');
+});
+
+// Cadrage, section 4 : « libellé du journal pour le champ » (texte non écrit). Lectures écartées : le code du champ affiché tel
+// quel ; un libellé sans l'unité ; un libellé qui ne nomme pas les comptes rendus signés.
+test('au journal des paramètres, le champ de la durée supplémentaire se lit en français, en années, et nomme les comptes rendus signés', () => {
+  const libelle = CHAMPS_JOURNAL.conservationComptesRendusSupplementAns;
+  assert.ok(libelle, 'libellé présent');
+  assert.match(libelle, /^Durée supplémentaire .*comptes rendus signés \(années\)$/);
+  assert.equal(libelle, 'Durée supplémentaire de conservation des comptes rendus signés (années)');
+});
+
+// QN-C3 A (la durée s'ajoute aux dix ans, qu'elle ne réduit jamais ; aucune à l'installation) et QN-C2 A (le compte rendu signé, sa
+// signature et leurs entrées partent d'un bloc) : textes du code. Lectures écartées : une aide qui laisserait croire que la durée
+// remplace les dix ans ou peut les réduire ; une aide muette sur ce qui part ensemble ; une valeur d'installation autre qu'aucune ;
+// un avertissement qui ne dit pas que la réduction supprime aussitôt.
+test('l’aide dit que la durée s’ajoute aux dix ans sans jamais les réduire, que compte rendu, signature et entrées partent ensemble, et qu’il n’y en a aucune à l’installation ; l’avertissement, qu’une réduction supprime aussitôt les comptes rendus devenus échus', () => {
+  assert.equal(
+    AIDE_CONSERVATION_COMPTES_RENDUS,
+    'Ajoutée aux dix ans de la règle légale, qu’elle ne réduit jamais : un compte rendu signé, sa signature et leurs entrées du journal sont supprimés ensemble à son échéance. Utile, par exemple, pour des travaux couverts par une garantie (à voir avec le juriste et l’assureur de la société). Aucune à l’installation.',
+  );
+  assert.equal(AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, 'Réduire la durée supprime aussitôt les comptes rendus signés dont la nouvelle échéance est passée.');
+  assert.notEqual(AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_SANS_LIEN);
+});
+
+// Message après l'enregistrement (choix du code) : la valeur rendue par l'API, en lettres de un à dix ans, « aucune » pour 0.
+// Lectures écartées : « 0 an » ou « zéro an » ; « un ans » ; la durée en chiffres.
+test('le message d’enregistrement de la durée supplémentaire écrit « aucune » pour 0, puis la durée en lettres, « an » au singulier pour un, jusqu’à dix ans', () => {
+  const attendus = ['aucune', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
+  attendus.forEach((duree, ans) => assert.equal(texteDureeComptesRendusEnregistree(ans), `Durée supplémentaire de conservation des comptes rendus signés : ${duree}.`, `${ans} an(s)`));
+});
+
+test('les textes de la durée supplémentaire des comptes rendus signés n’emploient que l’apostrophe typographique', () => {
+  for (const texte of [LIBELLE_CONSERVATION_COMPTES_RENDUS, AIDE_CONSERVATION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, CHAMPS_JOURNAL.conservationComptesRendusSupplementAns, texteDureeComptesRendusEnregistree(0), texteDureeComptesRendusEnregistree(10)]) {
     assert.ok(!texte.includes('\''), texte);
   }
 });
