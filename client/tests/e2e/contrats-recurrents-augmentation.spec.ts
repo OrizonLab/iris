@@ -11,7 +11,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // (taux du contrat copié du paramètre à la création, le formulaire le préremplit, modifiable ; aucun taux sur une maintenance ;
 // modification par sa propre route, mêmes droits que le registre, motif obligatoire, journalisée avec avant et après ;
 // avertissement non bloquant : la hausse doit être prévue au contrat signé), choix par défaut C1 (bornes 0 à moins de 100) et C7
-// (avertissement non bloquant). Aucune augmentation n'est encore posée sur les prix (K-4b).
+// (avertissement non bloquant). Ce parcours ne pose aucune augmentation sur les prix : leur pose, depuis le lot K-4b, est
+// éprouvée par contrats-recurrents-augmentation-pose.spec.ts.
 //
 // Parcours critique (montants : le taux fixe la hausse future des prix), dans Chromium :
 //  1. un administrateur règle le taux des abonnements à 2,5 % dans « Marges & Commissions », bloc « Contrats récurrents » : 0 par

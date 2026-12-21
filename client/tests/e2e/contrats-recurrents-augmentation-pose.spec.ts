@@ -7,17 +7,21 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Lot (k), sous-lot K-4b : calcul et pose des augmentations annuelles des abonnements. Réponses de Nelson du 21-12-2026 (« Oui,
 // les huit choix prudents » : pas d'augmentation rétroactive, délai de douze mois par ligne, lignes sans date de fin seulement,
-// période déjà facturée et prix inchangé sans augmentation, alertes ; pose par la tâche horaire et à la création d'une facture
-// d'échéance ; arrondi au centime le plus proche, demi au-dessus ; ligne augmentée close la veille, ligne nouvelle au nouveau
-// prix, journal AUGMENTATION_LIGNE au nom du compte qui crée la facture). Cadrage de K-4, point 7 : liste des augmentations à
-// venir, mêmes droits que le registre, pour que la société informe ses clients (aucun envoi automatique).
+// période déjà facturée et prix inchangé sans augmentation, alertes ; pose par une tâche du serveur (le choix 5 parlait d'une
+// tâche quotidienne) et à la création d'une facture d'échéance ; arrondi au centime le plus proche, demi au-dessus ; ligne
+// augmentée close la veille, ligne nouvelle au nouveau prix, journal AUGMENTATION_LIGNE au nom du compte qui crée la facture ;
+// à 15:37:45 UTC, « Non, pas le jour de sa saisie » : une ligne saisie un 1er janvier n'est pas augmentée ce jour-là). La tâche
+// passe au démarrage du serveur puis toutes les heures : intervalle d'une heure, choix par défaut C1 de la PR #976, à
+// confirmer. Cadrage de K-4, point 7 : liste des augmentations à venir, mêmes droits que le registre, pour que la société
+// informe ses clients (aucun envoi automatique).
 //
 // Parcours critique (montants : le prix d'une ligne change ; facture d'échéance ; droits), dans Chromium. Données créées par
 // l'API, libellés suffixés (base conservée entre deux passages). Les années se déduisent du jour de la société (A) : le parcours
 // ne dépend pas de la date réelle. Un abonnement mensuel à échoir, à 2,5 %, commencé le 01-01-(A-1), dont le contrat, les lignes
 // et les entrées du journal sont vieillis par SQL au 01-06-(A-1) (la date de création est figée en base ; écriture le temps
 // d'une transaction, déclencheurs suspendus, comme les tests du serveur) : sans ce vieillissement, les lignes créées aujourd'hui
-// ne seraient jamais augmentées au 01-01-A (pas d'augmentation rétroactive).
+// ne seraient jamais augmentées au 01-01-A (pas d'augmentation rétroactive ; ni le jour même de leur saisie, « Non, pas le jour de
+// sa saisie »).
 //  - L1 : 3 × 49,80 € HT par mois, TVA 20 %, sans date de fin : due au 01-01-A, 49,80 × 1,025 = 51,045 → 51,05 € (demi-centime
 //    au-dessus). Janvier A : 3 × 51,05 = 153,15 €. Écarte la troncature (51,04 € : 153,12 €), l'arrondi sur le total de la ligne
 //    (149,40 × 1,025 = 153,135 → 153,14 €) et l'aperçu sans augmentation (149,40 €). Prochaine augmentation, au 01-01-(A+1) :
@@ -33,9 +37,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //  3. « Créer le brouillon » pose l'augmentation : ligne close au 31-12-(A-1), ligne nouvelle à 51,05 € au 01-01-A ; l'historique
 //     montre « Augmentation annuelle d’une ligne », son résumé, son motif et son auteur ; la liste ne montre plus que la suivante ;
 //  4. un technicien n'a ni la page (retour à l'accueil) ni la route (403).
-// Point de vigilance (rapport du lot) : la tâche horaire des augmentations tourne aussi dans le serveur des parcours (au
-// démarrage, puis toutes les heures) ; ce parcours suppose qu'aucun de ses passages ne tombe entre le vieillissement et la
-// création du brouillon (le serveur d'une part de la CI ne tourne pas une heure).
+// Point de vigilance (rapport du lot) : la tâche des augmentations tourne aussi dans le serveur des parcours (au démarrage, puis
+// toutes les heures, choix par défaut C1, à confirmer) ; ce parcours suppose qu'aucun de ses passages ne tombe entre le
+// vieillissement et la création du brouillon (le serveur d'une part de la CI ne tourne pas une heure).
 
 type ResultatSql = { rowCount: number | null; rows: Record<string, unknown>[] };
 type ClientPg = { connect(): Promise<void>; query(texte: string, valeurs?: unknown[]): Promise<ResultatSql>; end(): Promise<void> };

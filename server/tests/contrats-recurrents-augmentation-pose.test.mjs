@@ -7,7 +7,10 @@
 //    dans les parametre. Si 0 pas d'augmentation automatique » ;
 //  - réponses de Nelson du 21-12-2026 : « Copié sur chaque contrat » (taux propre au contrat, K-4a), « 1er janvier, après 12 mois
 //    au moins », « Prix en cours + %, centime proche » ; à 13:21:39 UTC, « Oui, les huit choix prudents » (commentaire 7909002125
-//    de #971) : 1. aucune augmentation rétroactive (création de la ligne, dernier changement de taux, jour civil de la société) ;
+//    de #971) : 1. aucune augmentation rétroactive (création de la ligne, dernier changement de taux, jour civil de la société),
+//    et, réponse de Nelson du 21-12-2026 à 15:37:45 UTC à la carte « Augmenter le 1er janvier une ligne d'abonnement saisie ce
+//    jour-là ? », mot pour mot : « Non, pas le jour de sa saisie » (la date d'effet doit être postérieure au jour de saisie de
+//    la ligne ; un taux changé le jour même de la date d'effet reste admis) ;
 //    2. délai de douze mois ligne par ligne, une ligne issue d'une augmentation repart pour douze mois ; 3. lignes sans date de
 //    fin seulement, rien après la fin d'un engagement sans reconduction (alerte) ; 4. période déjà facturée à l'ancien prix : pas
 //    d'augmentation cette année, alerte, aucune pièce émise touchée ; 5. pose par une tâche dès le 01-01 et à la création d'une
@@ -488,11 +491,17 @@ if (!process.env.TEST_DATABASE_URL) {
     // Abonnements commencés le 01-01-(A-2), une ligne de 49,80 €, créés (contrat, lignes, journal) le 01-06-(A-2). Témoin : sans
     // changement de taux, posé (51,05 €). Taux changé (2,5 → 3 %) : aujourd'hui → rien ; entrée datée du 01-01-P à 23 h 30 UTC (le
     // 02-01-P à Paris) → rien ; entrée du 31-12-(P-1) à 23 h 30 UTC (le 01-01-P à Paris, le jour même) → posé au taux en vigueur, 3 %
-    // (49,80 × 1,03 = 51,294 → 51,29 €). Lignes : une ligne créée le 01-01-P à 23 h 30 UTC (le 02-01-P à Paris) → rien ; une autre
-    // créée le 31-12-(P-1) à 23 h 30 UTC (le 01-01-P à Paris) → posée. Écarte : une augmentation rétroactive à un taux posé après
-    // la date d'effet ; le jour UTC au lieu du jour de la société (l'entrée et la ligne du 02-01-P à Paris seraient du 01-01-P) ;
-    // l'ancien taux (51,05 € au lieu de 51,29 €) ; un « jour même » refusé.
-    test('aucune augmentation rétroactive : taux changé après la date d’effet (aujourd’hui, ou le 02-01 à Paris) ou ligne créée le 02-01 à Paris, rien ; changement ou création le 01-01 à Paris (31-12 en UTC), posée au taux du contrat', async () => {
+    // (49,80 × 1,03 = 51,294 → 51,29 €) : le taux garde sa règle, le jour même est admis. Lignes (réponse de Nelson du 21-12-2026 à
+    // 15:37:45 UTC à la carte « Augmenter le 1er janvier une ligne d'abonnement saisie ce jour-là ? », mot pour mot : « Non, pas le
+    // jour de sa saisie ») : une ligne créée le 01-01-P à 23 h 30 UTC (le 02-01-P à Paris) → rien ; une créée le 31-12-(P-1) à
+    // 23 h 30 UTC (le 01-01-P à 00 h 30 à Paris, le jour même) → rien ; une créée le 01-01-P à 10 h UTC (le 01-01-P à Paris comme
+    // en UTC) → rien ; une créée le 31-12-(P-1) à 22 h 30 UTC (le 31-12-(P-1) à 23 h 30 à Paris, la veille) → posée (51,05 €).
+    // Écarte : une augmentation rétroactive à un taux posé après la date d'effet ; le jour UTC au lieu du jour de la société
+    // (l'entrée et la ligne du 02-01-P à Paris seraient du 01-01-P, la ligne du 01-01-P à 00 h 30 à Paris serait de la veille et
+    // posée) ; un décalage fixe de deux heures (la ligne de 23 h 30 à Paris la veille serait du jour même et refusée) ; l'ancien
+    // taux (51,05 € au lieu de 51,29 €) ; un taux changé le jour même refusé ; une ligne saisie le jour même augmentée (règle
+    // d'avant la réponse) ; une ligne saisie la veille refusée (borne décalée d'un jour).
+    test('aucune augmentation rétroactive : taux changé après la date d’effet (aujourd’hui, ou le 02-01 à Paris) ou ligne créée le 02-01 à Paris, rien ; taux changé le 01-01 à Paris (31-12 en UTC), posée au taux du contrat ; ligne saisie le 01-01 à Paris (même à 23 h 30 UTC le 31-12), rien (« Non, pas le jour de sa saisie ») ; ligne saisie le 31-12 à Paris, posée', async () => {
       const P = A() - 1;
       const cree = `${A() - 2}-06-01 10:00:00`;
       const abonnementAncien = async (lignes = 1) => {
@@ -509,12 +518,16 @@ if (!process.env.TEST_DATABASE_URL) {
       await changerTaux(jourMemeParis.id, '3');
       const [entreeLendemain] = await journalContrat(lendemainParis.id, 'MODIFICATION_TAUX_AUGMENTATION');
       const [entreeJourMeme] = await journalContrat(jourMemeParis.id, 'MODIFICATION_TAUX_AUGMENTATION');
-      const lignesDatees = await abonnementAncien(2);
+      const lignesDatees = await abonnementAncien(4);
+      // Ordre des lignes = ordre de saisie : [0] 02-01-P à Paris ; [1] 01-01-P à 00 h 30 à Paris ; [2] 01-01-P à 11 h à Paris ;
+      // [3] 31-12-(P-1) à 23 h 30 à Paris.
       await sousReplica([
         ['UPDATE "JournalSaisieChantier" SET "createdAt" = $2::timestamp WHERE "id" = $1', [entreeLendemain.id, `${P}-01-01 23:30:00`]],
         ['UPDATE "JournalSaisieChantier" SET "createdAt" = $2::timestamp WHERE "id" = $1', [entreeJourMeme.id, `${P - 1}-12-31 23:30:00`]],
         ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "id" = $1', [lignesDatees.lignes[0].id, `${P}-01-01 23:30:00`]],
         ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "id" = $1', [lignesDatees.lignes[1].id, `${P - 1}-12-31 23:30:00`]],
+        ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "id" = $1', [lignesDatees.lignes[2].id, `${P}-01-01 10:00:00`]],
+        ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "id" = $1', [lignesDatees.lignes[3].id, `${P - 1}-12-31 22:30:00`]],
       ]);
       await pose.poserAugmentationsDues({ aujourdhui: `${P}-06-15` });
       const prix = async (contrat) => (await lignesEnBase(contrat.id)).map((l) => [l.prixUnitaireHt, l.dateDebut, l.dateFin]);
@@ -525,7 +538,10 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await prix(lendemainParis), [ancienne], 'taux changé le 02-01-P à Paris (01-01-P en UTC) : rien');
       assert.deepEqual(await prix(jourMemeParis), [close, ['51.29', janvier(P), null]], 'taux changé le 01-01-P à Paris : posé à 3 %');
       assert.deepEqual((await journalContrat(jourMemeParis.id, ACTION)).map((e) => [e.apres.tauxAugmentation, e.motif]), [[3, motifTache('3', `01-01-${P}`)]]);
-      assert.deepEqual(await prix(lignesDatees), [ancienne, close, ['51.05', janvier(P), null]], 'ligne créée le 02-01-P à Paris : rien ; le 01-01-P à Paris : posée');
+      assert.deepEqual(await prix(lignesDatees), [ancienne, ancienne, ancienne, close, ['51.05', janvier(P), null]],
+        'lignes créées le 02-01-P à Paris, le 01-01-P à 00 h 30 et à 11 h à Paris : rien ; le 31-12-(P-1) à 23 h 30 à Paris : posée');
+      const augmentees = await journalContrat(lignesDatees.id, ACTION);
+      assert.deepEqual(augmentees.map((e) => [e.avant.id, e.motif]), [[lignesDatees.lignes[3].id, motifTache('2,5', `01-01-${P}`)]], 'une seule entrée, pour la ligne de la veille');
     });
 
     // ==================================================================================================================

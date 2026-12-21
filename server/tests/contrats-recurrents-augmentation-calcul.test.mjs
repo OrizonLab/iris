@@ -9,7 +9,10 @@
 //    (date d'effet), « Prix en cours + %, centime proche » (calcul) ; à 13:21:39 UTC, « Oui, les huit choix prudents »
 //    (commentaire 7909002125 de #971) :
 //    1. aucune augmentation rétroactive : pas de date d'effet antérieure au jour de création de la ligne, ni au jour du dernier
-//       changement de taux du contrat ;
+//       changement de taux du contrat ; ligne saisie le jour même de la date d'effet : réponse de Nelson du 21-12-2026 à
+//       15:37:45 UTC à la carte « Augmenter le 1er janvier une ligne d'abonnement saisie ce jour-là ? », mot pour mot : « Non,
+//       pas le jour de sa saisie » (la date d'effet doit être postérieure au jour de saisie de la ligne ; le taux garde sa
+//       règle, un changement le jour même de la date d'effet reste admis) ;
 //    2. délai de douze mois compté ligne par ligne : 1er janvier qui suit le premier anniversaire du début de la ligne (ou cet
 //       anniversaire s'il tombe un 1er janvier) ;
 //    3. seules les lignes sans date de fin ; rien après la fin d'un engagement sans reconduction tacite (alerte) ;
@@ -174,16 +177,30 @@ describe(TITRE, () => {
     assert.deepEqual(evaluerAugmentation(ligne(), contrat(), '2028-01-01'), { statut: 'DUE', augmentation: { ...due(4990n, 5115n).augmentation, dateEffet: '2028-01-01' } });
   });
 
-  // Choix 1 : aucune date d'effet antérieure au jour de création de la ligne ou au dernier changement de taux ; le jour même est
-  // admis. Écarte : une augmentation rétroactive (ligne créée ou taux changé le 02-01-2027) ; un « jour même » refusé.
-  test('aucune augmentation rétroactive : ligne créée ou taux changé après la date d’effet, non concernée ; le jour même, due', () => {
+  // Choix 1 : aucune date d'effet antérieure au jour de création de la ligne ou au dernier changement de taux. Ligne saisie le
+  // jour même de la date d'effet : réponse de Nelson du 21-12-2026 à 15:37:45 UTC à la carte « Augmenter le 1er janvier une ligne
+  // d'abonnement saisie ce jour-là ? », mot pour mot : « Non, pas le jour de sa saisie » ; la date d'effet doit être postérieure
+  // au jour de saisie de la ligne. Le taux garde sa règle (la question ne portait que sur la ligne) : changé le jour même de la
+  // date d'effet, l'augmentation reste due. Bornes : ligne saisie le 01-01-2027 → non concernée ; saisie la veille, le
+  // 31-12-2026 → due ; taux changé le 01-01-2027 → due. Écarte : une augmentation rétroactive (ligne créée ou taux changé le
+  // 02-01-2027) ; la règle d'avant la réponse (ligne saisie le jour même augmentée) ; une borne décalée d'un jour (ligne saisie la
+  // veille refusée) ; la règle de la ligne étendue au taux (taux changé le jour même refusé).
+  test('aucune augmentation rétroactive : ligne créée ou taux changé après la date d’effet, non concernée ; ligne saisie le jour même, non concernée (« Non, pas le jour de sa saisie ») ; ligne saisie la veille ou taux changé le jour même, due', () => {
     assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: '2027-01-02' }), contrat(), EFFET), NON);
-    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: EFFET }), contrat(), EFFET), due(4990n, 5115n));
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: EFFET }), contrat(), EFFET), NON, 'ligne saisie le jour même de la date d’effet');
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: '2026-12-31' }), contrat(), EFFET), due(4990n, 5115n), 'ligne saisie la veille');
     assert.deepEqual(evaluerAugmentation(ligne(), contrat({ jourTauxDepuis: '2027-01-02' }), EFFET), NON);
-    assert.deepEqual(evaluerAugmentation(ligne(), contrat({ jourTauxDepuis: EFFET }), EFFET), due(4990n, 5115n));
+    assert.deepEqual(evaluerAugmentation(ligne(), contrat({ jourTauxDepuis: EFFET }), EFFET), due(4990n, 5115n), 'taux changé le jour même');
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: '2026-12-31' }), contrat({ jourTauxDepuis: EFFET }), EFFET), due(4990n, 5115n), 'ligne de la veille, taux du jour même');
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: EFFET }), contrat({ jourTauxDepuis: '2026-12-31' }), EFFET), NON, 'ligne du jour même, taux de la veille');
     assert.deepEqual(evaluerAugmentation(ligne(), contrat({ jourTauxDepuis: null }), EFFET), due(4990n, 5115n));
-    // Rétroactivité avant l'alerte : une ligne close plus tard, créée après la date d'effet, n'alerte pas.
+    // Même règle l'année suivante : une ligne saisie le 01-01-2028 n'est pas augmentée au 01-01-2028, celle du 31-12-2027 l'est.
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: '2028-01-01' }), contrat(), '2028-01-01'), NON);
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: '2027-12-31' }), contrat(), '2028-01-01'), { statut: 'DUE', augmentation: { ...due(4990n, 5115n).augmentation, dateEffet: '2028-01-01' } });
+    // Rétroactivité avant l'alerte : une ligne close plus tard, créée après la date d'effet ou le jour même, n'alerte pas.
     assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: '2027-01-02', dateFin: '2027-06-30' }), contrat(), EFFET), NON);
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: EFFET, dateFin: '2027-06-30' }), contrat(), EFFET), NON, 'jour même, avant l’alerte DATE_DE_FIN');
+    assert.deepEqual(evaluerAugmentation(ligne({ jourCreation: EFFET, dernierJourFacture: EFFET }), contrat(), EFFET), NON, 'jour même, avant l’alerte PERIODE_FACTUREE');
   });
 
   // Choix 3 : une ligne avec une date de fin qui court à la date d'effet (même le jour même) n'est pas augmentée, avec une alerte ;
@@ -326,15 +343,21 @@ describe(TITRE, () => {
   });
 
   // Témoin de la règle entière (choix 1 à 4, 6 et 7), réécrit d'après la décision et comparé au code sur 5 000 situations tirées
-  // (dates de début, de création, de fin, de facturation, fin d'engagement, prix et taux) autour de la date d'effet.
-  test('5 000 situations tirées : evaluerAugmentation égale la règle réécrite d’après les huit choix', () => {
+  // (dates de début, de création, de fin, de facturation, fin d'engagement, prix et taux) autour de la date d'effet. Choix 1 pour
+  // la ligne : date d'effet postérieure au jour de sa saisie (réponse de Nelson du 21-12-2026 à 15:37:45 UTC, « Non, pas le jour
+  // de sa saisie ») ; pour le taux, date d'effet au plus tôt le jour de son dernier changement. Les tirages comptent les
+  // situations où la ligne est saisie le jour même de la date d'effet et où la règle d'avant la réponse (jour même admis)
+  // donnerait une autre issue : la comparaison écarte cette lecture.
+  test('5 000 situations tirées : evaluerAugmentation égale la règle réécrite d’après les huit choix et la réponse « Non, pas le jour de sa saisie »', () => {
     const jours = ['2024-12-31', '2025-01-01', '2025-01-02', '2025-06-15', '2025-12-31', '2026-01-01', '2026-01-02', '2026-06-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-12-31'];
     const prixPossibles = ['0', '0.10', '0.19', '0.20', '0.30', '49.80', '49.90', '1000.00'];
     const tauxPossibles = [null, '0', '0.01', '2.50', '2.55', '99.99'];
-    const regle = (l, c, effet) => {
+    // `ligneDuJourMeme` : lecture d'avant la réponse du 21-12-2026 (ligne saisie le jour même augmentée), pour compter les
+    // situations qui la distinguent.
+    const regle = (l, c, effet, ligneDuJourMeme = false) => {
       if (c.type !== 'ABONNEMENT' || c.statut !== 'ACTIF' || c.tauxAugmentation === null || Number(c.tauxAugmentation) <= 0) return NON;
       if (Number(effet.slice(0, 4)) < premiereAnneeAugmentable(l.dateDebut)) return NON;
-      if (effet < l.jourCreation || (c.jourTauxDepuis !== null && effet < c.jourTauxDepuis)) return NON;
+      if ((ligneDuJourMeme ? effet < l.jourCreation : effet <= l.jourCreation) || (c.jourTauxDepuis !== null && effet < c.jourTauxDepuis)) return NON;
       if (l.dateFin !== null) return l.dateFin < effet ? NON : sans('DATE_DE_FIN');
       if (c.finFacturation !== null && c.finFacturation < effet) return sans('FIN_ENGAGEMENT');
       if ((l.dernierJourFacture !== null && l.dernierJourFacture >= effet) || (c.premierJourDernierePeriodeFacturee !== null && c.premierJourDernierePeriodeFacturee > effet)) return sans('PERIODE_FACTUREE');
@@ -348,6 +371,7 @@ describe(TITRE, () => {
     // Tirages pondérés vers les situations où l'augmentation est possible, pour que chaque issue soit bien représentée.
     const souvent = (valeur, liste) => [valeur, valeur, valeur, valeur, valeur, ...liste];
     const compte = { DUE: 0, SANS_AUGMENTATION: 0, NON_CONCERNEE: 0 };
+    let jourMemeDistingue = 0; let tauxDuJourMemeDu = 0;
     for (let k = 0; k < 5000; k += 1) {
       const i = k * 9;
       const l = { id: `l-${k}`, dateDebut: choisir(jours.slice(0, 6), i), dateFin: choisir(souvent(null, jours), i + 1), prixUnitaireHt: choisir(prixPossibles, i + 2), prixPeriodeHt: null,
@@ -359,7 +383,11 @@ describe(TITRE, () => {
       const obtenu = evaluerAugmentation(l, c, effet);
       assert.deepEqual(obtenu, regle(l, c, effet), JSON.stringify({ l, c, effet }));
       compte[obtenu.statut] += 1;
+      if (l.jourCreation === effet && regle(l, c, effet, true).statut !== 'NON_CONCERNEE') jourMemeDistingue += 1;
+      if (c.jourTauxDepuis === effet && obtenu.statut !== 'NON_CONCERNEE') tauxDuJourMemeDu += 1;
     }
     assert.ok(compte.DUE > 50 && compte.SANS_AUGMENTATION > 50 && compte.NON_CONCERNEE > 50, JSON.stringify(compte));
+    assert.ok(jourMemeDistingue >= 10, `lignes saisies le jour même que la règle d'avant la réponse aurait augmentées ou alertées : ${jourMemeDistingue}`);
+    assert.ok(tauxDuJourMemeDu >= 10, `taux changés le jour même, augmentation due ou alertée : ${tauxDuJourMemeDu}`);
   });
 });

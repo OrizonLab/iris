@@ -33,7 +33,9 @@ export const REFUS_TAUX_AUGMENTATION_INCHANGE = 'Le taux d’augmentation annuel
 // Réponses de Nelson du 21-12-2026 : « 1er janvier, après 12 mois au moins » (10:09:55 UTC), « Prix en cours + %, centime
 // proche » (10:10:02 UTC) ; à 13:21:39 UTC, « Oui, les huit choix prudents » (commentaire de #971) :
 // 1. aucune augmentation rétroactive : pas de date d'effet antérieure au jour où la ligne a été créée, ni au jour du dernier
-//    changement de taux du contrat ;
+//    changement de taux du contrat ; une ligne saisie le jour même de la date d'effet n'est pas augmentée ce jour-là (réponse
+//    de Nelson du 21-12-2026 à 15:37:45 UTC à la carte « Augmenter le 1er janvier une ligne d'abonnement saisie ce
+//    jour-là ? » : « Non, pas le jour de sa saisie », avis de l'expert-comptable sur #976) ;
 // 2. délai de douze mois compté ligne par ligne (une ligne issue d'une augmentation repart pour douze mois) ;
 // 3. seules les lignes sans date de fin sont augmentées ; aucune augmentation après la fin d'un engagement sans
 //    reconduction tacite ;
@@ -93,8 +95,8 @@ const PLAFOND_CENTIMES = BigInt(Math.round(PLAFOND_MONTANT * 100));
 const vide = (v: unknown) => v === null || v === undefined;
 
 // Augmentation d'une ligne à la date d'effet `dateEffet` (un 1er janvier). NON_CONCERNEE : contrat qui n'est pas un
-// abonnement actif, taux nul, délai de douze mois non atteint ou date d'effet antérieure à la création de la ligne ou au
-// dernier changement de taux (choix 1 et 2). SANS_AUGMENTATION : la ligne serait concernée, mais un choix l'exclut, avec sa
+// abonnement actif, taux nul, délai de douze mois non atteint, date d'effet antérieure ou égale au jour de saisie de la ligne,
+// ou antérieure au dernier changement de taux (choix 1 et 2). SANS_AUGMENTATION : la ligne serait concernée, mais un choix l'exclut, avec sa
 // raison (choix 3, 4 et 6, et plafond des montants), pour l'alerte. DUE : nouveaux prix (choix 7) ; le prix de la période
 // saisi à la main est augmenté du même taux, même arrondi, sans dépasser le nouveau prix mensuel × le nombre de mois de la
 // période (R-K4-2).
@@ -103,7 +105,9 @@ export function evaluerAugmentation(ligne: LignePourAugmentation, contrat: Contr
   const taux = centimes(contrat.tauxAugmentation);
   if (taux <= 0n) return { statut: 'NON_CONCERNEE' };
   if (anneeDe(dateEffet) < premiereAnneeAugmentable(ligne.dateDebut)) return { statut: 'NON_CONCERNEE' };
-  if (dateEffet < ligne.jourCreation || (contrat.jourTauxDepuis !== null && dateEffet < contrat.jourTauxDepuis)) return { statut: 'NON_CONCERNEE' };
+  // Ligne : date d'effet postérieure au jour de sa saisie (le jour même exclu, réponse du 21-12-2026 à 15:37:45 UTC) ; taux :
+  // date d'effet au plus tôt le jour de son dernier changement (la question ne portait que sur la ligne).
+  if (dateEffet <= ligne.jourCreation || (contrat.jourTauxDepuis !== null && dateEffet < contrat.jourTauxDepuis)) return { statut: 'NON_CONCERNEE' };
   if (ligne.dateFin !== null) return ligne.dateFin >= dateEffet ? { statut: 'SANS_AUGMENTATION', raison: 'DATE_DE_FIN' } : { statut: 'NON_CONCERNEE' };
   if (contrat.finFacturation !== null && dateEffet > contrat.finFacturation) return { statut: 'SANS_AUGMENTATION', raison: 'FIN_ENGAGEMENT' };
   if ((ligne.dernierJourFacture !== null && ligne.dernierJourFacture >= dateEffet)
