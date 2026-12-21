@@ -171,6 +171,10 @@ for (const route of ROUTES_COMME_AD_REMISES) ROUTES_COMME_AD.add(route);
 // abonnement, par AT comme par l'administration.
 const ROUTES_COMME_AD_K4A = ['PATCH /api/contrats-recurrents/:id/taux-augmentation'];
 for (const route of ROUTES_COMME_AD_K4A) ROUTES_COMME_AD.add(route);
+// Lot K-4b (réponses de Nelson du 21-12-2026, dont « Oui, les huit choix prudents » ; même garde que le registre, réponse
+// « 10.A » du 28-11-2026) : la liste des augmentations annuelles à venir des abonnements, lue par AT comme par l'administration.
+const ROUTES_COMME_AD_K4B = ['GET /api/contrats-recurrents/augmentations'];
+for (const route of ROUTES_COMME_AD_K4B) ROUTES_COMME_AD.add(route);
 // Lot (k), K-1b-1 (cadrage v4.1, § 3.2.4, « Droits », choix par défaut 1, à confirmer) : l'aperçu et la création du brouillon de
 // la facture d'une échéance, sous les gardes du registre et des factures, par AT comme par l'administration (un contrat récurrent
 // n'a pas de périmètre). Les mentions du brouillon (PATCH /api/factures/:id/brouillon) suivent les routes des pièces

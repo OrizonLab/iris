@@ -33,6 +33,7 @@ CT | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 CT | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
 CT | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
 CT | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
+CT | route /contrats-recurrents/augmentations | — | défaut | hors menu ; redirigée vers /
 CT | route /devis | — | défaut | hors menu ; redirigée vers /
 CT | route /factures | — | défaut | hors menu ; redirigée vers /
 CT | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible

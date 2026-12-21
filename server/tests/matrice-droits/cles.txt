@@ -1065,6 +1065,7 @@ CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/contrats-recurrents/augmentations | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/contrats-recurrents/remises | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/correspondances-unites | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/devis | — | défaut | 401 « Session expirée ou invalide »

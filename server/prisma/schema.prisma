@@ -252,11 +252,13 @@ model JournalSaisieChantier {
   // DETACHEMENT_CONTRAT_RECURRENT une fois leur contrat de maintenance libre ; jamais pour toute autre cible ou action.
   cible          String   // ACHAT | HEURE | COUT_INTERVENTION_HEURE | COUT_INTERVENTION_ACHAT | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CLIENT (désactivation et réactivation de la fiche, changement d’identité fiscale ou de pays de facturation, contrainte JournalSaisieChantier_client_check) | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis) | DEVIS (changement de statut d’un devis, action CHANGEMENT_STATUT seule, contrainte JournalSaisieChantier_devis_check)
   cibleId        String
-  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | DESACTIVATION | MODIFICATION_IDENTITE_FISCALE | CHANGEMENT_PAYS_FACTURATION | SITE_RENSEIGNE | SITE_CORRIGE | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
+  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | MODIFICATION_TAUX_AUGMENTATION | AUGMENTATION_LIGNE (contrat récurrent, K-4a et K-4b) | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | DESACTIVATION | MODIFICATION_IDENTITE_FISCALE | CHANGEMENT_PAYS_FACTURATION | SITE_RENSEIGNE | SITE_CORRIGE | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
   // Toute nouvelle écriture a un compte auteur (contrainte CHECK en base, décision de Nelson du
   // 22-10-2026) : la génération automatique des visites écrit au nom du compte système, et seulement
-  // la création de la visite d'un contrat ou l'avancement de son échéance. Vide pour les seules
-  // écritures de cette génération faites avant #302, au nom « Génération automatique ».
+  // la création de la visite d'un contrat ou l'avancement de son échéance ; depuis K-4b, la tâche
+  // des augmentations des abonnements aussi, pour la seule action AUGMENTATION_LIGNE d'un contrat
+  // récurrent (migration 20261221150000). Vide pour les seules écritures de la génération faites
+  // avant #302, au nom « Génération automatique ».
   auteurId       String?
   auteur         User?    @relation("JournalSaisieChantierAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
   // Nom figé à l'acte, lisible même si le compte est désactivé ultérieurement.

@@ -161,6 +161,11 @@ export const ROUTES_SESSION = {
   // paramètre sous la même garde, qui ne rend que les trois taux ; déclarée avant /:id. Ses droits et sa réponse sont éprouvés
   // par contrats-recurrents-remises.test.mjs.
   'GET /api/contrats-recurrents/remises': L(),
+  // Augmentations annuelles à venir des abonnements (lot K-4b ; réponses de Nelson du 21-12-2026, dont « Oui, les huit choix
+  // prudents ») : lecture sans paramètre sous la même garde, en session seulement, déclarée avant /:id ; aucun contrôle de droit
+  // ni de périmètre après la garde. Ses droits, ses états et sa lecture sans écriture sont éprouvés par
+  // contrats-recurrents-augmentation-pose.test.mjs.
+  'GET /api/contrats-recurrents/augmentations': L(),
   'GET /api/contrats-recurrents/:id': L('contrat-recurrent'),
   'GET /api/contrats-recurrents/:id/journal-saisies': L('contrat-recurrent'),
   'POST /api/contrats-recurrents': A(),

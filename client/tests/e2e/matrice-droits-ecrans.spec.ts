@@ -471,6 +471,8 @@ test.describe('Matrice des droits à l’écran (lot D1a-6)', () => {
       // Lot K-1a-3 (réponse « 10.A » du 28-11-2026) : registre des contrats récurrents ouvert (menu, liste et fiche).
       [cle('route /contrats-recurrents', '—', 'défaut')]: () => 'menu « Interventions › Contrats récurrents » ; accessible',
       [cle('route /contrats-recurrents/:id', 'contrat-recurrent', 'défaut')]: () => 'hors menu ; accessible',
+      // Lot K-4b (cadrage de K-4, point 7 : mêmes droits que le registre) : liste des augmentations annuelles à venir ouverte.
+      [cle('route /contrats-recurrents/augmentations', '—', 'défaut')]: () => 'hors menu ; accessible',
     };
     // Lignes des devis, que le conducteur n'a pas (écran redirigé) : celles d'AD, sans l'acompte ni l'annulation.
     const LIGNES_DEVIS: Record<string, string> = Object.fromEntries(['devis-brouillon', 'devis-signe'].map((cible) => [
@@ -542,6 +544,10 @@ test.describe('Matrice des droits à l’écran (lot D1a-6)', () => {
       expect(lignes.get(['route /contrats-recurrents', '—', 'défaut'].join(SEPARATEUR)), `${type.cle} : liste`)
         .toBe(ouvert ? 'menu « Interventions › Contrats récurrents » ; accessible' : 'hors menu ; redirigée vers /');
       expect(lignes.get(['route /contrats-recurrents/:id', 'contrat-recurrent', 'défaut'].join(SEPARATEUR)), `${type.cle} : fiche`)
+        .toBe(ouvert ? 'hors menu ; accessible' : 'hors menu ; redirigée vers /');
+      // Lot K-4b (cadrage de K-4, point 7 : mêmes droits que le registre) : liste des augmentations à venir, hors menu (lien de
+      // la liste des contrats et de l'échéancier), ouverte aux mêmes types.
+      expect(lignes.get(['route /contrats-recurrents/augmentations', '—', 'défaut'].join(SEPARATEUR)), `${type.cle} : augmentations à venir`)
         .toBe(ouvert ? 'hors menu ; accessible' : 'hors menu ; redirigée vers /');
     }
   });
