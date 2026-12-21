@@ -1,12 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 // Ce module se charge sous tsx --test : lib/conservationJournal.ts n'importe ni api.ts ni import.meta.env, introuvable ici. Son
 // import seul le prouve.
 import {
   AIDE_CONSERVATION_COMPTES_RENDUS, AIDE_CONSERVATION_SANS_LIEN, AVERTISSEMENT_REDUCTION_COMPTES_RENDUS, AVERTISSEMENT_REDUCTION_SANS_LIEN,
   CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MAX, CONSERVATION_COMPTES_RENDUS_SUPPLEMENT_ANS_MIN, CONSERVATION_SANS_LIEN_ANS_MAX, CONSERVATION_SANS_LIEN_ANS_MIN,
   LIBELLE_CONSERVATION_COMPTES_RENDUS, LIBELLE_CONSERVATION_SANS_LIEN, LIBELLES_TYPES_JOURNAL, texteConservationJournal, texteDureeComptesRendusEnregistree,
-  texteDureeSansLienEnregistree, texteReductionConservation, TYPES_JOURNAL_RESERVES_SUPER_ADMIN,
+  texteDureeSansLienEnregistree, texteReductionConservation, TYPE_JOURNAL_GEL, TYPES_JOURNAL_RESERVES_SUPER_ADMIN,
 } from '../src/lib/conservationJournal.ts';
 import { CHAMPS_JOURNAL } from '../src/lib/journalAdministration.ts';
 // Lot C-b : bibliothèque du bloc « Gel en cas de litige » (« Interfaces fixées » : « sans import d'api.ts ») ; son import seul, sous
@@ -43,54 +46,88 @@ import {
 // pas. Lectures écartées : l'ancien point de départ, « après la clôture de l'exercice qui les contient », qui ne nomme que la
 // clôture ; le 31-12 seul.
 
+//
+// Lot « trace d'un gel gardée cinq ans » (QN-964-1 ; réponse de Nelson du 21-12-2026, « Cinq ans, gardée pendant le gel » ; cadrage
+// du lot, compléments B2 et B6, textes fixés mot pour mot, et N5) : l'en-tête et l'avertissement du réglage disent aussi que les
+// entrées d'un gel en cas de litige sont gardées la durée des données sans lien comptable (conservationSansLienComptableAns, lue de
+// l'API), comptée depuis le 31-12 de leur année, et tant que le client est gelé ; texteConservationJournal et
+// texteReductionConservation prennent cette durée en dernier argument. Valeurs choisies pour que la durée des référentiels (ans)
+// et celle de la trace (ansSansLien) diffèrent toujours : une phrase qui prendrait l'une pour l'autre ne passe pas.
+
 const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
 // Point de départ des dix ans, au mot près (cadrage du petit lot (d), C1).
 const DEPART = 'comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient';
 const SANS_EXERCICE = 'tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.';
-const phrase = (jours: number, noms: string, duree: string) =>
-  `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées ${duree} ${DEPART} (obligation fiscale) ; ${SANS_EXERCICE}`;
+// Phrase des entrées d'un gel (cadrage QN-964-1, B2), écrite avec la durée sans lien comptable reçue de l'API. Accord du participe
+// (tranché par Claude Code le 21-12-2026) : « un an compté » au singulier, « N ans comptés » de deux à cinq ; l'accord est donné
+// explicitement par chaque attendu, et non déduit ici de la durée.
+const phraseGel = (duree: string, comptes = 'comptés') => `Les entrées d’un gel en cas de litige sont conservées ${duree} ${comptes} depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.`;
+const phrase = (jours: number, noms: string, duree: string, dureeGel = 'cinq ans', comptesGel = 'comptés') =>
+  `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées ${duree} ${DEPART} (obligation fiscale) ; ${SANS_EXERCICE} ${phraseGel(dureeGel, comptesGel)}`;
 
 // Lectures écartées : les libellés du filtre tels quels (« Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %,
 // codes d’unité) », « Mains d’œuvre (prix de vente) », majuscule initiale) ; une liste écrite en dur, indépendante des types
 // reçus ; la durée en chiffres (« 10 ans ») ; six ans, l'ancienne durée, écrits en dur (la durée reçue est reprise : sept ans pour 7) ;
 // E6 (2) : dix ans sans point de départ (l'ancienne phrase, « conservées dix ans (obligation fiscale). »), ou sans le repli quand
 // l'exercice n'est pas connu. Petit lot (d) : « conservées dix ans après la clôture de l’exercice qui les contient », la phrase
-// d'E6 (2), qui ne nomme pas le 31-12 de l'année.
-test('l’en-tête du journal annonce la durée réglée et les quatre types protégés, nommés dans l’ordre reçu de l’API, conservés dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale), et jamais supprimés tant que cet exercice n’est pas connu', () => {
+// d'E6 (2), qui ne nomme pas le 31-12 de l'année. Lot QN-964-1 (B2) : la phrase est suivie de celle des entrées d'un gel, avec la
+// durée sans lien comptable reçue (cinq ans à l'installation, trois ans ici pour la distinguer des dix ans et des cinq ans).
+// Lectures écartées : la phrase du gel absente ; la durée des référentiels (dix ans) reprise pour le gel ; cinq ans écrits en dur.
+test('l’en-tête du journal annonce la durée réglée et les quatre types protégés, nommés dans l’ordre reçu de l’API, conservés dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale), et jamais supprimés tant que cet exercice n’est pas connu, puis les entrées d’un gel, conservées la durée sans lien comptable reçue et tant que le client est gelé (QN-964-1)', () => {
   assert.equal(
-    texteConservationJournal(60, PROTEGES, 10),
-    'Les entrées sont conservées 60 jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.',
+    texteConservationJournal(60, PROTEGES, 10, 5),
+    'Les entrées sont conservées 60 jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées. Les entrées d’un gel en cas de litige sont conservées cinq ans comptés depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.',
   );
-  assert.ok(!texteConservationJournal(60, PROTEGES, 10).includes('après la clôture'), 'plus de point de départ à la seule clôture de l’exercice');
-  assert.equal(texteConservationJournal(90, PROTEGES, 10), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'dix ans'), 'durée réglée reprise telle quelle');
-  assert.equal(texteConservationJournal(90, PROTEGES, 7), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'sept ans'), 'durée des types protégés reprise de l’API');
+  assert.ok(!texteConservationJournal(60, PROTEGES, 10, 5).includes('après la clôture'), 'plus de point de départ à la seule clôture de l’exercice');
+  assert.equal(texteConservationJournal(90, PROTEGES, 10, 5), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'dix ans'), 'durée réglée reprise telle quelle');
+  assert.equal(texteConservationJournal(90, PROTEGES, 7, 5), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'sept ans'), 'durée des types protégés reprise de l’API');
+  assert.equal(texteConservationJournal(90, PROTEGES, 10, 3), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'dix ans', 'trois ans'), 'durée de la trace d’un gel reprise de l’API');
   // Ordre reçu, et seuls les types reçus.
-  assert.equal(texteConservationJournal(60, ['CONSERVATION_JOURNAL', 'SOCIETE'], 10), phrase(60, 'conservation du journal, identité et exercice comptable de la société', 'dix ans'));
-  assert.equal(texteConservationJournal(45, ['MAIN_OEUVRE'], 10), phrase(45, 'mains d’œuvre', 'dix ans'));
+  assert.equal(texteConservationJournal(60, ['CONSERVATION_JOURNAL', 'SOCIETE'], 10, 5), phrase(60, 'conservation du journal, identité et exercice comptable de la société', 'dix ans'));
+  assert.equal(texteConservationJournal(45, ['MAIN_OEUVRE'], 10, 5), phrase(45, 'mains d’œuvre', 'dix ans'));
 });
 
-// Lecture écartée : la phrase à rallonge avec une parenthèse vide quand l'API ne rend aucun type protégé.
-test('sans type protégé reçu, l’en-tête garde la phrase d’avant NC-2', () => {
-  assert.equal(texteConservationJournal(60, [], 10), 'Les entrées sont conservées 60 jours.');
-  assert.equal(texteConservationJournal(90, [], 1), 'Les entrées sont conservées 90 jours.');
+// Lecture écartée : la phrase à rallonge avec une parenthèse vide quand l'API ne rend aucun type protégé. Lot QN-964-1 (B2) : « sans
+// type protégé : « Les entrées sont conservées {jours} jours. » suivi de la même phrase » du gel. Lectures écartées : la phrase du gel
+// omise sans type protégé ; la durée des référentiels reprise pour le gel.
+test('sans type protégé reçu, l’en-tête garde la phrase d’avant NC-2, suivie de celle des entrées d’un gel (QN-964-1)', () => {
+  assert.equal(texteConservationJournal(60, [], 10, 5), 'Les entrées sont conservées 60 jours. Les entrées d’un gel en cas de litige sont conservées cinq ans comptés depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.');
+  assert.equal(texteConservationJournal(90, [], 1, 4), `Les entrées sont conservées 90 jours. ${phraseGel('quatre ans')}`);
+});
+
+// Lot QN-964-1 (N3 : la trace suit le réglage des données sans lien comptable, de un à cinq ans) : la durée du gel, en lettres,
+// pour chaque valeur admise par l'API, dans l'en-tête et dans l'avertissement du réglage, avec l'accord du participe tranché par
+// Claude Code le 21-12-2026 (« un an compté », « N ans comptés » de deux à cinq ; fonction comptesDepuis). Lectures écartées : la
+// durée en chiffres ; « un ans » ; une durée figée ; « un an comptés » (pluriel figé) ; « deux ans compté » (singulier figé).
+test('la durée des entrées d’un gel s’écrit en lettres, de un à cinq ans, « compté » pour un an et « comptés » au-delà, dans l’en-tête et dans l’avertissement du réglage (QN-964-1)', () => {
+  for (const [ans, duree, comptes] of [[1, 'un an', 'compté'], [2, 'deux ans', 'comptés'], [3, 'trois ans', 'comptés'], [4, 'quatre ans', 'comptés'], [5, 'cinq ans', 'comptés']] as const) {
+    assert.ok(texteConservationJournal(30, ['SOCIETE'], 10, ans).endsWith(` ${phraseGel(duree, comptes)}`), `${duree}, en-tête`);
+    assert.ok(texteConservationJournal(30, [], 10, ans).endsWith(` ${phraseGel(duree, comptes)}`), `${duree}, en-tête sans type protégé`);
+    assert.ok(texteReductionConservation(10, ans).includes(`celles d’un gel en cas de litige restent conservées ${duree} ${comptes} depuis le 31-12 de leur année, et tant que le client est gelé.`), `${duree}, avertissement`);
+  }
+  for (const ans of [1, 2, 3, 4, 5]) {
+    for (const texte of [texteConservationJournal(30, ['SOCIETE'], 10, ans), texteReductionConservation(10, ans)]) {
+      assert.doesNotMatch(texte, /\b\d+ ans?\b|\bun ans\b/, texte);
+    }
+  }
 });
 
 // Lectures écartées : « un ans » ; un nombre en chiffres de un à dix ; un nombre en lettres au-delà de dix.
 test('la durée des types protégés s’écrit en lettres de un à dix ans, « an » au singulier pour un, et en chiffres au-delà', () => {
   const enLettres = ['un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
   enLettres.forEach((duree, rang) => {
-    assert.equal(texteConservationJournal(30, ['SOCIETE'], rang + 1), phrase(30, 'identité et exercice comptable de la société', duree), duree);
+    assert.equal(texteConservationJournal(30, ['SOCIETE'], rang + 1, 5), phrase(30, 'identité et exercice comptable de la société', duree), duree);
   });
-  assert.equal(texteConservationJournal(30, ['SOCIETE'], 11), phrase(30, 'identité et exercice comptable de la société', '11 ans'));
-  assert.equal(texteConservationJournal(30, ['SOCIETE'], 12), phrase(30, 'identité et exercice comptable de la société', '12 ans'));
+  assert.equal(texteConservationJournal(30, ['SOCIETE'], 11, 5), phrase(30, 'identité et exercice comptable de la société', '11 ans'));
+  assert.equal(texteConservationJournal(30, ['SOCIETE'], 12, 5), phrase(30, 'identité et exercice comptable de la société', '12 ans'));
 });
 
 // Contrat, section 2 : « un type inconnu de la table → son libellé du filtre (LIBELLES_TYPES_JOURNAL) en minuscule initiale, ou à
 // défaut son code ». Lectures écartées : le type inconnu omis de la phrase ; son libellé du filtre avec sa majuscule ; un code
 // inconnu remplacé par un texte vide.
 test('un type protégé que la phrase ne connaît pas se nomme par son libellé du filtre « Type » en minuscule initiale, ou à défaut par son code', () => {
-  assert.equal(texteConservationJournal(60, ['SOCIETE', 'INTERVENANT', 'COMPTE'], 10), phrase(60, 'identité et exercice comptable de la société, fiche intervenant, droits d’un compte', 'dix ans'));
-  assert.equal(texteConservationJournal(60, ['MAIN_OEUVRE', 'NOUVEAU_TYPE'], 10), phrase(60, 'mains d’œuvre, NOUVEAU_TYPE', 'dix ans'));
+  assert.equal(texteConservationJournal(60, ['SOCIETE', 'INTERVENANT', 'COMPTE'], 10, 5), phrase(60, 'identité et exercice comptable de la société, fiche intervenant, droits d’un compte', 'dix ans'));
+  assert.equal(texteConservationJournal(60, ['MAIN_OEUVRE', 'NOUVEAU_TYPE'], 10, 5), phrase(60, 'mains d’œuvre, NOUVEAU_TYPE', 'dix ans'));
 });
 
 // Ancien texte, devenu faux : « Réduire la durée supprime aussitôt les entrées plus anciennes. La durée conforme au RGPD reste à
@@ -100,17 +137,55 @@ test('un type protégé que la phrase ne connaît pas se nomme par son libellé 
 // E6 (2) : la durée se compte depuis la clôture de l'exercice qui contient l'entrée ; depuis le petit lot (d), depuis le 31-12 de
 // l'année de l'entrée ou, si elle est plus tardive, depuis cette clôture (même point de départ que l'en-tête). Lectures écartées :
 // l'ancien texte, « restent conservées dix ans. », sans point de départ ; celui d'E6 (2), « après la clôture de l’exercice qui les
-// contient », qui ne nomme pas le 31-12.
-const reduction = (duree: string) =>
-  `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} ${DEPART}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
-test('l’avertissement du réglage dit que la réduction ne supprime que les autres entrées, celles des référentiels de facturation restant conservées la durée rendue par l’API comptée depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient : dix ans pour 10, sept ans pour 7', () => {
+// contient », qui ne nomme pas le 31-12. Lot QN-964-1 (B2, texte fixé mot pour mot) : l'avertissement dit aussi que les entrées d'un
+// gel restent conservées la durée sans lien comptable rendue par l'API (texteReductionConservation(ans, ansSansLien)), comptée depuis
+// le 31-12 de leur année, et tant que le client est gelé. Lectures écartées : la réduction annoncée comme supprimant aussi les
+// entrées d'un gel ; la durée des référentiels reprise pour le gel (« dix ans » au lieu de « cinq ans ») ; une durée du gel écrite
+// en dur (trois ans pour 3).
+const reduction = (duree: string, dureeGel = 'cinq ans', comptesGel = 'comptés') =>
+  `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} ${DEPART} ; celles d’un gel en cas de litige restent conservées ${dureeGel} ${comptesGel} depuis le 31-12 de leur année, et tant que le client est gelé. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+test('l’avertissement du réglage dit que la réduction ne supprime que les autres entrées, celles des référentiels de facturation restant conservées la durée rendue par l’API comptée depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient, et celles d’un gel la durée sans lien comptable rendue par l’API, et tant que le client est gelé : dix ans pour 10, sept ans pour 7, cinq ou trois ans pour le gel (QN-964-1)', () => {
   assert.equal(
-    texteReductionConservation(10),
-    'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
+    texteReductionConservation(10, 5),
+    'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient ; celles d’un gel en cas de litige restent conservées cinq ans comptés depuis le 31-12 de leur année, et tant que le client est gelé. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
   );
-  assert.equal(texteReductionConservation(7), reduction('sept ans'), 'durée reprise de l’API, et non écrite en dur');
-  assert.equal(texteReductionConservation(1), reduction('un an'), '« an » au singulier pour un');
-  assert.equal(texteReductionConservation(12), reduction('12 ans'), 'en chiffres au-delà de dix');
+  assert.equal(texteReductionConservation(7, 5), reduction('sept ans'), 'durée reprise de l’API, et non écrite en dur');
+  assert.equal(texteReductionConservation(1, 5), reduction('un an'), '« an » au singulier pour un');
+  assert.equal(texteReductionConservation(12, 5), reduction('12 ans'), 'en chiffres au-delà de dix');
+  assert.equal(texteReductionConservation(10, 3), reduction('dix ans', 'trois ans'), 'durée du gel reprise de l’API, distincte de celle des référentiels');
+});
+
+// Accord du participe de la phrase du gel (décision de Claude Code du 21-12-2026, sur le point remonté par le rédacteur des tests :
+// « un an compté » au singulier, « N ans comptés » de deux à cinq, comme à l'onglet « Conservation »), prouvé par les textes
+// entiers des deux fonctions du journal. Valeurs : un an et deux ans pour le gel, avec une durée des référentiels de dix ou sept
+// ans (toujours au pluriel) pour que l'accord du gel ne puisse pas venir de l'autre durée. Lectures écartées (mutants) : le pluriel
+// figé (« un an comptés », texte d'avant la décision) ; le singulier figé (« deux ans compté ») ; l'accord tiré de la durée des
+// référentiels (« un an comptés » pour (10, 1)) ; l'accord appliqué aussi aux référentiels (« dix ans compté »).
+test('la trace d’un gel s’accorde dans l’en-tête et dans l’avertissement du réglage : « un an compté » au singulier, « deux ans comptés » au pluriel (QN-964-1)', () => {
+  assert.equal(
+    texteConservationJournal(60, [], 10, 1),
+    'Les entrées sont conservées 60 jours. Les entrées d’un gel en cas de litige sont conservées un an compté depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.',
+  );
+  assert.equal(
+    texteConservationJournal(60, [], 10, 2),
+    'Les entrées sont conservées 60 jours. Les entrées d’un gel en cas de litige sont conservées deux ans comptés depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.',
+  );
+  assert.equal(
+    texteConservationJournal(60, ['SOCIETE'], 10, 1),
+    'Les entrées sont conservées 60 jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société), conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées. Les entrées d’un gel en cas de litige sont conservées un an compté depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.',
+  );
+  assert.equal(
+    texteReductionConservation(10, 1),
+    'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient ; celles d’un gel en cas de litige restent conservées un an compté depuis le 31-12 de leur année, et tant que le client est gelé. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
+  );
+  assert.equal(
+    texteReductionConservation(10, 2),
+    'Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient ; celles d’un gel en cas de litige restent conservées deux ans comptés depuis le 31-12 de leur année, et tant que le client est gelé. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
+  );
+  assert.equal(texteReductionConservation(7, 1), reduction('sept ans', 'un an', 'compté'), 'référentiels au pluriel, gel au singulier');
+  assert.equal(texteConservationJournal(90, PROTEGES, 7, 1), phrase(90, 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal', 'sept ans', 'un an', 'compté'), 'référentiels au pluriel, gel au singulier');
+  for (const texte of [texteConservationJournal(60, ['SOCIETE'], 10, 1), texteReductionConservation(10, 1)]) assert.ok(!texte.includes('un an comptés'), texte);
+  for (const texte of [texteConservationJournal(60, ['SOCIETE'], 10, 2), texteReductionConservation(10, 2)]) assert.ok(!/ans compté(?!s)/.test(texte), texte);
 });
 
 // Les libellés sortent de JournalAdministration.tsx (TYPES_JOURNAL) sans changer, sauf celui de SOCIETE : depuis le lot « Date de
@@ -140,7 +215,7 @@ test('les libellés des types, au filtre et dans la colonne « Type », sont ceu
 });
 
 test('les textes de la conservation n’emploient que l’apostrophe typographique', () => {
-  for (const texte of [texteConservationJournal(60, PROTEGES, 10), texteConservationJournal(60, ['COMPTE', 'PRIME_COMMERCIAL', 'CLE_INTEGRATION'], 1), texteReductionConservation(10), texteReductionConservation(1), ...Object.values(LIBELLES_TYPES_JOURNAL)]) {
+  for (const texte of [texteConservationJournal(60, PROTEGES, 10, 5), texteConservationJournal(60, ['COMPTE', 'PRIME_COMMERCIAL', 'CLE_INTEGRATION'], 1, 1), texteConservationJournal(60, [], 10, 2), texteReductionConservation(10, 5), texteReductionConservation(1, 1), ...Object.values(LIBELLES_TYPES_JOURNAL)]) {
     assert.ok(!texte.includes('\''), texte);
   }
 });
@@ -176,12 +251,16 @@ test('le libellé du champ est celui du cadrage (v2, point 7) : « Conservation 
 // pièce ou une intervention peut être supprimée. Lot C-a (N-B2 A, règle 2 du cadrage) : l'historique d'une chaîne d'interventions
 // sans facture ni avoir émis suit cette durée, une fois la chaîne close, comptée depuis sa dernière activité ; aucun compte rendu
 // n'est supprimé par cette durée (les comptes rendus signés suivent leur propre règle). Lecture écartée : l'aide d'avant le lot
-// C-a, qui ne nommait pas les interventions ; une durée comptée depuis l'entrée pour une chaîne d'interventions.
-test('l’aide du champ est celle de la note N-955-4, complétée par le lot C-a : entrées concernées (chaîne d’interventions sans pièce émise, une fois close, depuis sa dernière activité), durée comptée depuis le 31-12 de l’année, entrées liées à la comptabilité gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient, aucune fiche, pièce, intervention ni aucun compte rendu supprimé', () => {
+// C-a, qui ne nommait pas les interventions ; une durée comptée depuis l'entrée pour une chaîne d'interventions. Lot QN-964-1 (B6,
+// texte fixé mot pour mot) : l'aide cite les entrées d'un gel en cas de litige, jamais supprimées tant que le client est gelé, avant
+// les deux-points ; la suite est inchangée. Lectures écartées : l'aide d'avant le lot, muette sur les entrées d'un gel ; les entrées
+// d'un gel citées sans la garde du gel.
+test('l’aide du champ est celle de la note N-955-4, complétée par les lots C-a et QN-964-1 : entrées concernées (chaîne d’interventions sans pièce émise, une fois close, depuis sa dernière activité ; entrées d’un gel en cas de litige, jamais supprimées tant que le client est gelé), durée comptée depuis le 31-12 de l’année, entrées liées à la comptabilité gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient, aucune fiche, pièce, intervention ni aucun compte rendu supprimé', () => {
   assert.equal(
     AIDE_CONSERVATION_SANS_LIEN,
-    'Désactivations et réactivations de fiches clients, passages de la génération des visites, historique d’une chaîne d’interventions sans facture ni avoir émis, une fois close : durée comptée depuis le 31-12 de l’année de l’entrée (de la dernière activité, pour une chaîne d’interventions). Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce, intervention ni aucun compte rendu n’est supprimé.',
+    'Désactivations et réactivations de fiches clients, passages de la génération des visites, historique d’une chaîne d’interventions sans facture ni avoir émis, une fois close, entrées d’un gel en cas de litige (jamais supprimées tant que le client est gelé) : durée comptée depuis le 31-12 de l’année de l’entrée (de la dernière activité, pour une chaîne d’interventions). Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce, intervention ni aucun compte rendu n’est supprimé.',
   );
+  assert.ok(AIDE_CONSERVATION_SANS_LIEN.includes('entrées d’un gel en cas de litige (jamais supprimées tant que le client est gelé)'), 'QN-964-1 : entrées d’un gel citées, avec la garde du gel');
   assert.ok(AIDE_CONSERVATION_SANS_LIEN.includes(`gardées dix ans ${DEPART} (règle légale)`), 'même point de départ des dix ans que l’en-tête et l’avertissement du journal');
   assert.ok(!AIDE_CONSERVATION_SANS_LIEN.includes('gardées dix ans (règle légale)'), 'plus de dix ans sans point de départ (N-955-4)');
   assert.ok(AIDE_CONSERVATION_SANS_LIEN.includes('chaîne d’interventions sans facture ni avoir émis, une fois close'), 'lot C-a : chaîne close sans pièce émise');
@@ -198,7 +277,7 @@ test('l’avertissement du réglage sans lien comptable est celui de la note N-9
     'Réduire la durée supprime aussitôt les entrées sans lien comptable devenues plus anciennes que la nouvelle durée. La durée conforme au RGPD reste à faire valider par le cabinet juridique.',
   );
   assert.notEqual(AVERTISSEMENT_REDUCTION_SANS_LIEN, 'Réduire la durée supprime aussitôt les entrées devenues plus anciennes. La durée conforme au RGPD reste à faire valider par le cabinet juridique.', 'ancien texte');
-  for (const ans of [1, 5, 10]) assert.notEqual(AVERTISSEMENT_REDUCTION_SANS_LIEN, texteReductionConservation(ans), 'pas l’avertissement du journal des paramètres');
+  for (const ans of [1, 5, 10]) assert.notEqual(AVERTISSEMENT_REDUCTION_SANS_LIEN, texteReductionConservation(ans, 5), 'pas l’avertissement du journal des paramètres');
 });
 
 // Libellé du champ au journal des paramètres (CHAMPS_JOURNAL ; cadrage v1, périmètre 4, « Conservation des données sans lien
@@ -333,4 +412,19 @@ test('les types réservés au super administrateur, absents du filtre des autres
   const filtreAdministrateur = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !TYPES_JOURNAL_RESERVES_SUPER_ADMIN.includes(type));
   assert.ok(!filtreAdministrateur.includes('GEL_CONSERVATION') && !filtreAdministrateur.includes('CLE_INTEGRATION'));
   assert.equal(filtreAdministrateur.length, Object.keys(LIBELLES_TYPES_JOURNAL).length - 2);
+});
+
+// Lot QN-964-1 (cadrage, compléments, « Interfaces fixées », N5) : « côté client, constante TYPE_JOURNAL_GEL = 'GEL_CONSERVATION' dans
+// client/src/lib/conservationJournal.ts (aucun champ d'API nouveau) », recopie de TYPE_JOURNAL_TRACE_GEL du serveur, lue ici dans sa
+// source. Lectures écartées : un autre code que celui du serveur (le type du gel resterait parmi les autres entrées de l'écran
+// « Conservation ») ; un type sans libellé ; le gel sorti des types réservés au super administrateur.
+test('TYPE_JOURNAL_GEL vaut le TYPE_JOURNAL_TRACE_GEL du serveur, GEL_CONSERVATION : type du journal, avec son libellé, réservé au super administrateur', () => {
+  const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const serveur = readFileSync(path.join(racine, 'server/src/commun/journal-administration.ts'), 'utf8');
+  const trouve = /export const TYPE_JOURNAL_TRACE_GEL = '([A-Z_]+)'/.exec(serveur);
+  assert.ok(trouve, 'TYPE_JOURNAL_TRACE_GEL introuvable dans server/src/commun/journal-administration.ts');
+  assert.equal(TYPE_JOURNAL_GEL, trouve[1]);
+  assert.equal(TYPE_JOURNAL_GEL, 'GEL_CONSERVATION');
+  assert.equal(LIBELLES_TYPES_JOURNAL[TYPE_JOURNAL_GEL], 'Gel en cas de litige');
+  assert.ok(TYPES_JOURNAL_RESERVES_SUPER_ADMIN.includes(TYPE_JOURNAL_GEL));
 });

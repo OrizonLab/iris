@@ -153,7 +153,8 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
   // La réduire efface aussitôt les seules entrées non protégées devenues plus anciennes que la
   // nouvelle durée : un type qui trace un référentiel de facturation reste gardé dix ans depuis le
   // 31-12 de l'année de l'entrée ou, si elle est plus tardive, depuis la clôture de l'exercice qui la
-  // contient (NC-2, E6 (2), réponse du 17-12-2026).
+  // contient (NC-2, E6 (2), réponse du 17-12-2026) ; une entrée d'un gel en cas de litige reste gardée comme les données
+  // sans lien comptable, et tant que le client est gelé (réponse du 21-12-2026, TYPE_JOURNAL_TRACE_GEL).
   app.put('/api/journal-administration/conservation', requireAuth, requireSuperAdmin, async (req, res) => {
     const brut = req.body?.jours;
     const jours = typeof brut === 'number' ? brut : typeof brut === 'string' && /^\d+$/.test(brut.trim()) ? Number(brut.trim()) : NaN;
@@ -182,8 +183,9 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
   });
 
   // Durée de conservation des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, cinq ans à
-  // l'installation) : désactivations et réactivations d'une fiche client, passages de la génération des visites, comptés
-  // depuis le 31-12 de l'année de l'entrée. Années entières de 1 à 5 (plafond retenu pour lever RB-955-1 ; confirmé par Nelson le 19-12-2026, « Oui, cinq ans au plus »), réglées par un super
+  // l'installation) : désactivations et réactivations d'une fiche client, passages de la génération des visites, entrées d'un
+  // gel en cas de litige du journal des paramètres et des droits (jamais supprimées tant que le client est gelé ; réponse du
+  // 21-12-2026), comptés depuis le 31-12 de l'année de l'entrée. Années entières de 1 à 5 (plafond retenu pour lever RB-955-1 ; confirmé par Nelson le 19-12-2026, « Oui, cinq ans au plus »), réglées par un super
   // administrateur, et journalisées. Les entrées liées à la comptabilité restent gardées dix ans (règle légale, en base).
   reglerDureeConservation(app, '/api/journal-administration/conservation-sans-lien', 'conservationSansLienComptableAns',
     CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MIN, CONSERVATION_SANS_LIEN_COMPTABLE_ANS_MAX,

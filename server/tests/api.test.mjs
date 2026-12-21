@@ -36305,13 +36305,17 @@ if (!TEST_DATABASE_URL) {
     const CLASSEMENT = {
       COMPTE: 'autre', PARAMETRES: 'protégé', MODULES: 'autre', REMUNERATION: 'autre', PRIME_COMMERCIAL: 'autre', SOCIETE: 'protégé',
       CLE_INTEGRATION: 'autre', PARTAGE_PLANNING: 'autre', CONSERVATION_JOURNAL: 'protégé', MAIN_OEUVRE: 'protégé', INTERVENANT: 'autre',
-      // Lot C-b de la conservation (cadrage, point 9, B5) : gel en cas de litige, « durée : celle des autres entrées (jours réglés,
-      // 90 au plus), non protégé ».
-      GEL_CONSERVATION: 'autre',
+      // Lot C-b de la conservation (cadrage, point 9, B5) : gel en cas de litige, d'abord « durée : celle des autres entrées (jours
+      // réglés, 90 au plus), non protégé » ; depuis la réponse de Nelson du 21-12-2026 à QN-964-1 (« Cinq ans, gardée pendant le
+      // gel »), classe à part : gardé la durée des données sans lien comptable (1 à 5 ans, depuis le 31-12 de l'année de l'entrée)
+      // et tant que le client est gelé (fonction trace_gel_echue, migration 20261221090000 ; conservation-trace-gel.test.mjs). Les
+      // entrées de ce bloc n'ont pas de cibleId : elles suivent la seule durée (choix C3 du cadrage du lot).
+      GEL_CONSERVATION: 'gel',
     };
     // Ordre du cadrage et du contrat (liste rendue par GET /api/journal-administration, que l'écran nomme dans cet ordre).
     const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
     const AUTRES = Object.keys(CLASSEMENT).filter((type) => CLASSEMENT[type] === 'autre');
+    const GELS = Object.keys(CLASSEMENT).filter((type) => CLASSEMENT[type] === 'gel');
     const JOUR_MS = 86_400_000;
     const HEURE_MS = 3_600_000;
     // Messages de la fonction de la base, au mot près : les deux d'avant NC-2, puis celui des référentiels de facturation (cadrage
@@ -36320,6 +36324,8 @@ if (!TEST_DATABASE_URL) {
     const MESSAGE_IMMUABLE = 'Journal des paramètres et des droits immuable : modification interdite';
     const MESSAGE_DUREE = 'Journal des paramètres et des droits : une entrée ne se supprime qu\'au-delà de la durée de conservation';
     const MESSAGE_EXERCICE = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'exercice qui la contient, une fois cet exercice connu';
+    // Trace d'un gel en cas de litige (cadrage du lot QN-964-1, « Interfaces fixées », message mot pour mot).
+    const MESSAGE_GEL = 'Journal des paramètres et des droits : une entrée d\'un gel en cas de litige ne se supprime qu\'au-delà de la durée des données sans lien comptable, comptée depuis le 31-12 de son année, et jamais tant que le client est gelé';
     const REFUS_DUREE_PUT = 'La durée de conservation est un nombre entier de jours, de 1 à 90.';
     let sa = {};
     let constantes = null;
@@ -36374,17 +36380,25 @@ if (!TEST_DATABASE_URL) {
     // connu (témoin) :
     //  - chaque type protégé à 91 jours (plus que toute durée réglable), une heure en deçà et une heure au-delà de l'ancienne borne
     //    des dix ans, et à vingt ans : gardé (critère 1 de NC-2 ; repli d'E6 (2), qui remplace son critère 2) ;
-    //  - chaque autre type à 91 jours : purgé, comme avant NC-2 (critère 3).
+    //  - chaque autre type à 91 jours : purgé, comme avant NC-2 (critère 3) ;
+    //  - le gel en cas de litige (QN-964-1) : à 91 jours, gardé (durée des données sans lien comptable, cinq ans au plus, non
+    //    échue) ; à dix ans et une heure, purgé (échue quelle que soit la durée réglée, sans client).
     const jeuDuChemin = async (chemin) => {
       const maintenant = Date.now();
       const borne = await borneDixAns();
-      const gardees = PROTEGES.flatMap((type) => [
-        ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`),
-        ligne(type, new Date(borne + HEURE_MS), `${chemin} dix ans moins une heure`),
-        ligne(type, new Date(borne - HEURE_MS), `${chemin} dix ans et une heure`),
-        ligne(type, new Date(borne - 3653 * JOUR_MS), `${chemin} vingt ans`),
-      ]);
-      const purgees = AUTRES.map((type) => ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`));
+      const gardees = [
+        ...PROTEGES.flatMap((type) => [
+          ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`),
+          ligne(type, new Date(borne + HEURE_MS), `${chemin} dix ans moins une heure`),
+          ligne(type, new Date(borne - HEURE_MS), `${chemin} dix ans et une heure`),
+          ligne(type, new Date(borne - 3653 * JOUR_MS), `${chemin} vingt ans`),
+        ]),
+        ...GELS.map((type) => ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`)),
+      ];
+      const purgees = [
+        ...AUTRES.map((type) => ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`)),
+        ...GELS.map((type) => ligne(type, new Date(borne - HEURE_MS), `${chemin} dix ans et une heure`)),
+      ];
       await vieillir([...gardees, ...purgees]);
       await exerciceInconnuJusqua(new Date(borne + HEURE_MS));
       return { gardees, purgees };
@@ -36427,7 +36441,7 @@ if (!TEST_DATABASE_URL) {
     // déclencheur) ; un déclencheur qui passerait sa propre heure ; une fonction exécutée avec les droits de son propriétaire ou
     // avec un search_path propre (contrat : sans SECURITY DEFINER ni SET) ; un déclencheur reposé sur d'autres événements ou une
     // autre fonction.
-    test('chaque type du journal est classé, protégé ou non ; la liste des types protégés du code est celle de la fonction de la base, qui compte les dix ans par conservation_dix_ans_echue, et chaque type reste accepté par le filtre « Type » (critère 6)', async () => {
+    test('chaque type du journal est classé, protégé, gel en cas de litige ou autre ; la liste des types protégés du code est celle de la fonction de la base, qui compte les dix ans par conservation_dix_ans_echue, le gel est contrôlé à part par trace_gel_echue, après les trois autres contrôles, et chaque type reste accepté par le filtre « Type » (critère 6)', async () => {
       const { TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION, CONSERVATION_REFERENTIELS_ANS } = constantes;
       assert.ok(Array.isArray(TYPES_JOURNAL_ADMINISTRATION) && Array.isArray(TYPES_JOURNAL_REFERENTIELS_FACTURATION), 'listes exportées par commun/journal-administration');
       assert.deepEqual([...TYPES_JOURNAL_ADMINISTRATION].sort(), Object.keys(CLASSEMENT).sort(), 'chaque type du journal est classé ici, et aucun autre');
@@ -36471,8 +36485,12 @@ if (!TEST_DATABASE_URL) {
       // Ordre des contrôles (contrat, section 1) : modification, durée réglée, puis dix ans depuis la plus tardive du 31-12 de
       // l'année et de la clôture de l'exercice (petit lot (d)) ; plus aucun message de six ans.
       assert.ok(!fonction.corps.includes('six ans'), `aucun message de six ans dans la fonction :\n${fonction.corps}`);
-      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'\'exercice qui la contient, une fois cet exercice connu'].map((texte) => fonction.corps.indexOf(texte));
-      assert.ok(rangs.every((rang) => rang >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2], `trois contrôles, dans l’ordre : ${rangs.join(', ')}`);
+      // Trace d'un gel (QN-964-1, migration 20261221090000) : un quatrième contrôle, après les trois autres, par égalité sur le
+      // type (et non par une seconde liste IN, que la lecture de la liste des types protégés, plus haut, confondrait).
+      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'\'exercice qui la contient, une fois cet exercice connu', MESSAGE_GEL.replaceAll('\'', '\'\'')].map((texte) => fonction.corps.indexOf(texte));
+      assert.ok(rangs.every((rang) => rang >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2] && rangs[2] < rangs[3], `quatre contrôles, dans l’ordre : ${rangs.join(', ')}`);
+      assert.deepEqual(GELS, [constantes.TYPE_JOURNAL_TRACE_GEL], 'type du gel classé à part : la constante du code');
+      assert.match(fonction.corps, /OLD\."type"\s*=\s*'GEL_CONSERVATION'\s+AND\s+NOT\s+"?trace_gel_echue"?\s*\(\s*OLD\."cibleId"\s*,\s*OLD\."createdAt"\s*\)/, `refus d’une entrée de gel tant que trace_gel_echue est faux :\n${fonction.corps}`);
 
       // Le filtre « Type » de la consultation lit la liste déplacée : chaque type y reste accepté, un type inconnu refusé.
       for (const type of TYPES_JOURNAL_ADMINISTRATION) {
@@ -36536,6 +36554,11 @@ if (!TEST_DATABASE_URL) {
           ligne(type, new Date(borne - HEURE_MS), 'réduction dix ans et une heure'),
         ]),
         ...AUTRES.map((type) => ligne(type, new Date(maintenant - 12 * HEURE_MS), 'réduction douze heures')),
+        // Trace d'un gel (QN-964-1) : la réduction de la durée en jours ne la purge pas.
+        ...GELS.flatMap((type) => [
+          ligne(type, new Date(maintenant - 2 * JOUR_MS), 'réduction deux jours'),
+          ligne(type, new Date(maintenant - 91 * JOUR_MS), 'réduction 91 jours'),
+        ]),
       ];
       const purgees = AUTRES.map((type) => ligne(type, new Date(maintenant - 2 * JOUR_MS), 'réduction deux jours'));
       await vieillir([...gardees, ...purgees]);
@@ -36593,7 +36616,7 @@ if (!TEST_DATABASE_URL) {
       await exerciceInconnuJusqua(new Date(borne + HEURE_MS));
       // Entrées récentes, écrites horodatage forcé actif.
       const recentes = {};
-      for (const type of ['SOCIETE', 'MAIN_OEUVRE', 'COMPTE', 'INTERVENANT']) {
+      for (const type of ['SOCIETE', 'MAIN_OEUVRE', 'COMPTE', 'INTERVENANT', 'GEL_CONSERVATION']) {
         recentes[type] = await prisma.journalAdministration.create({ data: { domaine: domaineDe(type), type, action: 'MODIFICATION', auteurNom: `TEST NC-2 ${suffixe} base récente ${type}`, reserveSuperAdmin: true } });
         assert.ok(Math.abs(Date.now() - recentes[type].createdAt.getTime()) < 60_000, `${type} : horodatage de l’écriture`);
       }
@@ -36619,7 +36642,14 @@ if (!TEST_DATABASE_URL) {
         for (const entree of [cent, vieille]) {
           await assert.rejects(prisma.$executeRaw`UPDATE "JournalAdministration" SET "auteurNom" = 'TEST falsifié' WHERE "id" = ${entree.id}`, (e) => e.message.includes(MESSAGE_IMMUABLE), `${type} : modification refusée`);
         }
-        if (CLASSEMENT[type] === 'protégé') {
+        if (CLASSEMENT[type] === 'gel') {
+          // Trace d'un gel (QN-964-1), sans client : refusée avant la durée des données sans lien comptable (cinq ans au plus),
+          // avec son propre message ; au-delà, supprimée.
+          await refuse(cent.id, MESSAGE_GEL, MESSAGE_DUREE, `${type} de 100 jours`);
+          await supprimee(jeune.id, `${type} d’une heure en deçà des dix ans`);
+          await supprimee(vieille.id, `${type} d’une heure au-delà des dix ans`);
+          await supprimee(tresVieille.id, `${type} de vingt ans`);
+        } else if (CLASSEMENT[type] === 'protégé') {
           await refuse(cent.id, MESSAGE_EXERCICE, MESSAGE_DUREE, `${type} de 100 jours`);
           await refuse(jeune.id, MESSAGE_EXERCICE, MESSAGE_DUREE, `${type} d’une heure en deçà des dix ans`);
           await refuse(vieille.id, MESSAGE_EXERCICE, MESSAGE_DUREE, `${type} d’une heure au-delà des dix ans, sans exercice connu`);
@@ -36630,8 +36660,8 @@ if (!TEST_DATABASE_URL) {
           await supprimee(tresVieille.id, `${type} de vingt ans`);
         }
       }
-      // Entrée récente : le contrôle de la durée réglée passe avant celui des dix ans, message actuel inchangé.
-      for (const [type, entree] of Object.entries(recentes)) await refuse(entree.id, MESSAGE_DUREE, MESSAGE_EXERCICE, `${type} récente`);
+      // Entrée récente : le contrôle de la durée réglée passe avant celui des dix ans et celui du gel, message actuel inchangé.
+      for (const [type, entree] of Object.entries(recentes)) await refuse(entree.id, MESSAGE_DUREE, CLASSEMENT[type] === 'gel' ? MESSAGE_GEL : MESSAGE_EXERCICE, `${type} récente`);
     });
 
     // Critère 5, côté API (l'écran est prouvé par journal-administration.spec.ts et conservationJournal.test.ts). Chaque compte

@@ -24,9 +24,18 @@ function jetonPour(userId: string) {
 // date la plus tardive » ; cadrage du petit lot, périmètre 3, choix par défaut, à confirmer, C1) : les dix ans se comptent
 // « depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l'exercice qui les contient », dans l'en-tête et
 // dans l'avertissement du réglage. Lecture écartée : « après la clôture de l’exercice qui les contient », la phrase d'E6 (2).
+// Lot « trace d'un gel gardée cinq ans » (QN-964-1 ; réponse de Nelson du 21-12-2026, « Cinq ans, gardée pendant le gel » ;
+// cadrage du lot, compléments B2 et B6, textes fixés mot pour mot) : l'en-tête est suivi de la phrase des entrées d'un gel, et
+// l'avertissement du réglage les nomme, avec la durée des données sans lien comptable que rend l'API
+// (conservationSansLienComptableAns : la valeur réglée par le jeu, lue avant chaque contrôle, et non cinq ans écrits ici).
 const DEPART = 'comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient';
-const conservees = (jours: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} ${DEPART} (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées.`;
-const reduction = (duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} ${DEPART}. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+const ANS_SANS_LIEN = ['', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans'];
+const dureeGel = (ansSansLien: number) => ANS_SANS_LIEN[ansSansLien] ?? `${ansSansLien} ans`;
+// Accord du participe de la phrase du gel (tranché par Claude Code le 21-12-2026) : « un an compté », « N ans comptés » de deux à
+// cinq. La durée lue de l'API peut valoir un an : l'attendu suit l'accord. Lecture écartée : « un an comptés » (pluriel figé).
+const comptesGel = (ansSansLien: number) => (ansSansLien === 1 ? 'compté' : 'comptés');
+const conservees = (jours: number, ansSansLien: number, duree = 'dix ans') => `Les entrées sont conservées ${jours} jours, sauf celles qui tracent un référentiel de facturation (identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal), conservées ${duree} ${DEPART} (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées. Les entrées d’un gel en cas de litige sont conservées ${dureeGel(ansSansLien)} ${comptesGel(ansSansLien)} depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.`;
+const reduction = (ansSansLien: number, duree = 'dix ans') => `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${duree} ${DEPART} ; celles d’un gel en cas de litige restent conservées ${dureeGel(ansSansLien)} ${comptesGel(ansSansLien)} depuis le 31-12 de leur année, et tant que le client est gelé. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
 
 // Lot (a), décision de Nelson du 13-10-2026 : Administration > Journal indique qui a changé quoi,
 // avant et après, filtrable et exportable en CSV ; un simple administrateur n'y voit pas
@@ -40,7 +49,7 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
   const adminHeaders = { Authorization: `Bearer ${jetonPour(admin.id)}` };
   const avant = await (await request.get(`${api}/parametres`, { headers })).json() as { joursSansSaisie: number | null };
   const jours = avant.joursSansSaisie === 17 ? 18 : 17;
-  const lecture = await (await request.get(`${api}/journal-administration`, { headers })).json() as { conservationJours: number };
+  const lecture = await (await request.get(`${api}/journal-administration`, { headers })).json() as { conservationJours: number; conservationSansLienComptableAns: number };
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé journal ${suffixe}`, scopes: ['clients:read'] } });
   expect(cle.ok(), await cle.text()).toBeTruthy();
   const { key } = await cle.json() as { key: { id: string } };
@@ -72,8 +81,8 @@ test('un administrateur consulte, filtre et exporte le journal, sans les entrée
     await expect(filtres.getByLabel(/^Type/).locator('option', { hasText: 'Clés d’intégration' })).toHaveCount(0);
     // Pas de réglage de la conservation pour un simple administrateur ; NC-2 : il lit la règle des dix ans, avec la durée réglée.
     await expect(page.getByRole('form', { name: 'Conservation du journal' })).toHaveCount(0);
-    await expect(page.getByText(conservees(lecture.conservationJours))).toBeVisible();
-    await expect(page.getByText(reduction())).toHaveCount(0);
+    await expect(page.getByText(conservees(lecture.conservationJours, lecture.conservationSansLienComptableAns))).toBeVisible();
+    await expect(page.getByText(reduction(lecture.conservationSansLienComptableAns))).toHaveCount(0);
     await expect(page.getByText(/conservées six ans/)).toHaveCount(0);
 
     // Filtre par auteur et par type. Les champs se désignent par le début de leur libellé : une fois un auteur choisi,
@@ -121,6 +130,8 @@ test('le super administrateur voit l’historique des clés d’intégration et 
   const cle = await request.post(`${api}/admin/api-keys`, { headers, data: { nom: `Clé super ${suffixe}`, scopes: ['clients:read'] } });
   expect(cle.ok(), await cle.text()).toBeTruthy();
   const { key } = await cle.json() as { key: { id: string } };
+  // Durée des données sans lien comptable réglée sur la base (QN-964-1 : durée de la trace d'un gel), lue avant l'écran.
+  const { conservationSansLienComptableAns: ansSansLien } = await (await request.get(`${api}/journal-administration`, { headers })).json() as { conservationSansLienComptableAns: number };
   try {
     const page = await allerSurPageAdmin('/admin');
     await page.getByRole('button', { name: 'Journal', exact: true }).click();
@@ -132,12 +143,12 @@ test('le super administrateur voit l’historique des clés d’intégration et 
     // NC-2 (issue #809 ; réponse de Nelson « QC3 : A » du 06-12-2026 ; cadrage v2, critère 5, libellés des l. 159, 235 et 240,
     // choix par défaut, à confirmer) : le réglage ne vaut plus que pour les autres entrées, et l'avertissement le dit.
     await expect(conservation.getByText('Durée de conservation des autres entrées (jours, 90 au plus)', { exact: true })).toBeVisible();
-    await expect(conservation.getByText(reduction(), { exact: true })).toBeVisible();
+    await expect(conservation.getByText(reduction(ansSansLien), { exact: true })).toBeVisible();
     await expect(page.getByText('Réduire la durée supprime aussitôt les entrées plus anciennes.')).toHaveCount(0);
     await conservation.getByLabel(/^Durée de conservation des autres entrées \(jours, 90 au plus\)/).fill('60');
     await conservation.getByRole('button', { name: 'Enregistrer la durée' }).click();
     await expect(page.getByRole('region', { name: 'Journal des paramètres et des droits' }).getByRole('status')).toHaveText('Durée de conservation : 60 jours.');
-    await expect(page.getByText(conservees(60))).toBeVisible();
+    await expect(page.getByText(conservees(60, ansSansLien))).toBeVisible();
     // L'ancienne phrase, sans l'exception des référentiels de facturation, a disparu, comme toute mention de six ans.
     await expect(page.getByText('Les entrées sont conservées 60 jours.')).toHaveCount(0);
     await expect(page.getByText(/conservées six ans/)).toHaveCount(0);
@@ -154,26 +165,39 @@ test('le super administrateur voit l’historique des clés d’intégration et 
 // serveur puis rendue au navigateur avec une durée de sept ans, que le serveur ne rend pas (il rend dix ans) : l'en-tête et
 // l'avertissement doivent dire « sept ans ». Lectures écartées : « dix ans » écrit en dur dans l'en-tête ou dans
 // l'avertissement (code de l'écran ou de lib/conservationJournal.ts) ; six ans, l'ancienne durée, en repli.
-test('l’en-tête et l’avertissement du réglage écrivent la durée des référentiels de facturation que rend l’API, et non une durée écrite en dur (NC-2)', async ({ allerSurPageAdmin, page }) => {
-  // Réponses du serveur, avant leur modification : durée réglée et durée des types protégés.
-  const lectures: { jours: number; ans: number }[] = [];
+// Lot QN-964-1 : la durée de la trace d'un gel est aussi relue puis rendue autre (un an, ou deux si le serveur rend déjà un an).
+// Lectures écartées : cinq ans écrits en dur pour le gel ; la durée des référentiels (sept ans) reprise pour le gel ; pour un an,
+// « un an comptés » (pluriel figé ; accord tranché par Claude Code le 21-12-2026 : « un an compté »), dans l'en-tête comme dans
+// l'avertissement.
+test('l’en-tête et l’avertissement du réglage écrivent la durée des référentiels de facturation et celle de la trace d’un gel que rend l’API, et non une durée écrite en dur (NC-2, QN-964-1)', async ({ allerSurPageAdmin, page }) => {
+  // Réponses du serveur, avant leur modification : durée réglée, durée des types protégés et durée sans lien comptable.
+  const lectures: { jours: number; ans: number; sansLien: number; sansLienServi: number }[] = [];
   await page.route((url) => url.pathname === '/api/journal-administration', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
     const reponse = await route.fetch();
-    const corps = await reponse.json() as { conservationJours: number; conservationReferentielsAns: number };
-    lectures.push({ jours: corps.conservationJours, ans: corps.conservationReferentielsAns });
-    await route.fulfill({ response: reponse, json: { ...corps, conservationReferentielsAns: 7 } });
+    const corps = await reponse.json() as { conservationJours: number; conservationReferentielsAns: number; conservationSansLienComptableAns: number };
+    const sansLienServi = corps.conservationSansLienComptableAns === 1 ? 2 : 1;
+    lectures.push({ jours: corps.conservationJours, ans: corps.conservationReferentielsAns, sansLien: corps.conservationSansLienComptableAns, sansLienServi });
+    await route.fulfill({ response: reponse, json: { ...corps, conservationReferentielsAns: 7, conservationSansLienComptableAns: sansLienServi } });
   });
   const vue = await allerSurPageAdmin('/admin');
   await vue.getByRole('button', { name: 'Journal', exact: true }).click();
   await expect.poll(() => lectures.length, { message: 'journal lu par l’écran' }).toBeGreaterThan(0);
   // Témoin : le serveur rend bien dix ans, que la réponse modifiée remplace.
   expect(lectures.map((l) => l.ans)).toEqual(lectures.map(() => 10));
-  const { jours } = lectures[lectures.length - 1];
+  const { jours, sansLien, sansLienServi } = lectures[lectures.length - 1];
   const conservation = vue.getByRole('form', { name: 'Conservation du journal' });
-  await expect(vue.getByText(conservees(jours, 'sept ans'))).toBeVisible();
-  await expect(conservation.getByText(reduction('sept ans'), { exact: true })).toBeVisible();
+  await expect(vue.getByText(conservees(jours, sansLienServi, 'sept ans'))).toBeVisible();
+  await expect(conservation.getByText(reduction(sansLienServi, 'sept ans'), { exact: true })).toBeVisible();
   await expect(vue.getByText(/conservées (dix|six) ans/)).toHaveCount(0);
+  // La durée du gel servie par le serveur n'est pas affichée : seule celle de la réponse modifiée l'est.
+  await expect(vue.getByText(`Les entrées d’un gel en cas de litige sont conservées ${dureeGel(sansLien)} ${comptesGel(sansLien)}`)).toHaveCount(0);
+  // Pour un an servi (cas ordinaire : le serveur rend cinq ans à l'installation), le participe est au singulier dans les deux textes.
+  if (sansLienServi === 1) {
+    await expect(vue.getByText('Les entrées d’un gel en cas de litige sont conservées un an compté depuis le 31-12 de leur année, et jamais supprimées tant que le client est gelé.')).toBeVisible();
+    await expect(conservation.getByText('celles d’un gel en cas de litige restent conservées un an compté depuis le 31-12 de leur année, et tant que le client est gelé.')).toBeVisible();
+  }
+  await expect(vue.getByText(/un an comptés/)).toHaveCount(0);
 });
 
 // Durées de conservation, lot B : durée des entrées de journal sans lien comptable (désactivations et réactivations de fiches
@@ -192,7 +216,8 @@ const EN_LETTRES = ['', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq an
 const REFUS_DUREE_SANS_LIEN = 'La durée de conservation des entrées sans lien comptable est un nombre entier d’années, de 1 à 5.';
 // Lot C-a des durées de conservation : l'aide nomme aussi l'historique d'une chaîne d'interventions sans pièce émise, une fois
 // close, compté depuis sa dernière activité (règle 2 du cadrage du lot C-a ; texte du code, prouvé par conservationJournal.test.ts).
-const AIDE_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites, historique d’une chaîne d’interventions sans facture ni avoir émis, une fois close : durée comptée depuis le 31-12 de l’année de l’entrée (de la dernière activité, pour une chaîne d’interventions). Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce, intervention ni aucun compte rendu n’est supprimé.';
+// Lot QN-964-1 (B6, texte fixé mot pour mot) : et les entrées d'un gel en cas de litige, jamais supprimées tant que le client est gelé.
+const AIDE_SANS_LIEN = 'Désactivations et réactivations de fiches clients, passages de la génération des visites, historique d’une chaîne d’interventions sans facture ni avoir émis, une fois close, entrées d’un gel en cas de litige (jamais supprimées tant que le client est gelé) : durée comptée depuis le 31-12 de l’année de l’entrée (de la dernière activité, pour une chaîne d’interventions). Les entrées liées à la comptabilité sont gardées dix ans comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (règle légale). Aucune fiche, pièce, intervention ni aucun compte rendu n’est supprimé.';
 const AVERTISSEMENT_SANS_LIEN = 'Réduire la durée supprime aussitôt les entrées sans lien comptable devenues plus anciennes que la nouvelle durée. La durée conforme au RGPD reste à faire valider par le cabinet juridique.';
 test('le super administrateur règle la durée de conservation des entrées sans lien comptable, de 1 à 5 ans, sous l’aide et l’avertissement de la note N-955-4 : enregistrée, annoncée, relue après rechargement et journalisée ; 0 et 6 ans retenus par le navigateur, 6 ans refusés par le serveur et le refus affiché ; un administrateur ne voit pas le réglage (lot B des durées de conservation)', async ({ allerSurPageAdmin, connexion, request, session }) => {
   const headers = { Authorization: `Bearer ${session.token}` };

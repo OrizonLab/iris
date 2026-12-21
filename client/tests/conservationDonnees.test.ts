@@ -36,6 +36,13 @@ import { dureeEnAns, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL,
 // (« comptes rendus », sans « signés ») ; 14e ligne « Gel en cas de litige », appliquée (APPLICATION_GEL), source écrite en toutes
 // lettres (« Règlement général sur la protection des données, art. 17, 3, e », sans sigle) ; la ligne des autres entrées du journal
 // des paramètres nomme le nouveau type. Textes exacts : ceux du commit du code (22879c86), à relire par l'expert-comptable.
+// Lot « trace d'un gel gardée cinq ans » (QN-964-1 ; réponse de Nelson du 21-12-2026, « Cinq ans, gardée pendant le gel » ; cadrage
+// du lot, périmètre 3 et compléments B2, B6, textes fixés mot pour mot) : le type « Gel en cas de litige » quitte la ligne des autres
+// entrées du journal des paramètres et des droits (liste et source) et rejoint la ligne des données sans lien comptable (donnée et
+// source complétées ; durée, départ et nature inchangés) ; la nature de la ligne du gel dit que pose et levée sont gardées comme
+// les données sans lien comptable, et tant que le client est gelé. Source de la ligne des données sans lien comptable : le règlement
+// est écrit en toutes lettres, « (règlement général sur la protection des données, art. 5, 2) », comme la ligne du gel (option (a),
+// tranchée par Claude Code le 21-12-2026 ; les listes de sigles admis restent inchangées). Lecture écartée : « (RGPD art. 5, 2) ».
 
 // --- Sources du serveur : valeurs que rend GET /api/journal-administration à l'installation ---
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,6 +63,12 @@ const nombreDuServeur = (motif: RegExp, ou: string, texte: string): number => {
 };
 const TYPES_SERVEUR = listeDuServeur('TYPES_JOURNAL_ADMINISTRATION');
 const PROTEGES_SERVEUR = listeDuServeur('TYPES_JOURNAL_REFERENTIELS_FACTURATION');
+// Lot QN-964-1 : type des entrées d'un gel, gardées comme les données sans lien comptable (constante du serveur, « Interfaces fixées »).
+const TYPE_GEL_SERVEUR = (() => {
+  const trouve = /export const TYPE_JOURNAL_TRACE_GEL = '([A-Z_]+)'/.exec(JOURNAL_SERVEUR);
+  assert.ok(trouve, 'TYPE_JOURNAL_TRACE_GEL introuvable dans server/src/commun/journal-administration.ts');
+  return trouve[1];
+})();
 const INSTALLATION: ValeursConservation = {
   conservationJours: nombreDuServeur(/journalConservationJours\s+Int\s+@default\((\d+)\)/, 'schema.prisma', SCHEMA),
   conservationSansLienComptableAns: nombreDuServeur(/conservationSansLienComptableAns\s+Int\s+@default\((\d+)\)/, 'schema.prisma', SCHEMA),
@@ -93,6 +106,9 @@ test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, a
 // compte rendu non signé à la règle du signé ; lignes 5 et 8 sans « signé » ; ligne 12 qui nomme le gel ; ligne 14 du gel.
 // Lectures écartées : le compte rendu non signé « Sans limite » ou « Jamais supprimées » (B1 de C-a, abandonné) ; son départ pris
 // à la signature ; treize lignes (gel absent) ; le texte de C-a (« comptes rendus signés ») sur les envois et les entrées.
+// Lot QN-964-1 : lignes 9 (entrées d'un gel ajoutées, source complétée), 12 (gel retiré de la liste et de la source) et 14 (nature).
+// Lectures écartées : le gel laissé parmi les autres entrées (90 jours) ; le gel nommé deux fois ; la durée, le départ ou la nature
+// de la ligne 9 changés ; le sigle « RGPD » dans la source de la ligne 9 (option (a) du 21-12-2026 : en toutes lettres).
 const RATTACHEMENTS = 'par l’intervention ou une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché, toutes périodes du contrat confondues)';
 const REFERENCE_INSTALLATION: LigneConservation[] = [
   {
@@ -160,11 +176,11 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
-    donnee: 'Désactivations et réactivations de fiches clients ; passages de la génération des visites',
+    donnee: 'Désactivations et réactivations de fiches clients ; passages de la génération des visites ; entrées d’un gel en cas de litige du journal des paramètres et des droits (pose, motif, levée), jamais supprimées tant que le client est gelé',
     duree: 'Cinq ans (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée',
     depart: 'Date de l’entrée ; jour du passage pour la génération des visites',
     nature: 'Réglage de la société (valeur actuelle : cinq ans)',
-    source: 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation',
+    source: 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation. Entrées d’un gel : la société doit pouvoir démontrer qu’elle a gardé puis supprimé des données pour un litige (règlement général sur la protection des données, art. 5, 2)',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
@@ -184,11 +200,11 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
-    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, fiche intervenant et gel en cas de litige)',
+    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning et fiche intervenant)',
     duree: '90 jours (réglage de 1 à 90 jours ; 90 à l’installation)',
     depart: 'Date de l’entrée',
     nature: 'Réglage de la société (valeur actuelle : 90 jours) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer',
-    source: 'Comptes, droits, modules, clés d’intégration, partage du planning et gels en cas de litige : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : dix ans si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer',
+    source: 'Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : dix ans si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
@@ -203,7 +219,7 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     donnee: 'Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)',
     duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt',
     depart: 'Pose du gel par le super administrateur, dans l’onglet « Journal »',
-    nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé',
+    nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)',
     source: 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)',
     application: 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé',
   },
@@ -289,7 +305,8 @@ test('les cinq durées légales de dix ans se lisent « Règle légale, non rég
   );
   assert.equal(lignes[RANG.compteRenduNonSigne].nature, 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)');
   assert.equal(lignes[RANG.envoisComptesRendus].nature, 'Choix de la société, qui suit les comptes rendus');
-  assert.equal(lignes[RANG.gel].nature, 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé');
+  // Lot QN-964-1 (B6) : la nature dit où vont la pose et la levée. Lecture écartée : la nature d'avant le lot, muette sur la trace.
+  assert.equal(lignes[RANG.gel].nature, 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)');
   assert.equal(lignes[RANG.interventions].nature, 'Règle légale ou réglage de la société, selon la facturation');
   assert.equal(lignes[RANG.sansLienComptable].nature, 'Réglage de la société (valeur actuelle : cinq ans)');
   assert.equal(lignes[RANG.autreEntreeChantiers].nature, 'Règle de prudence, fixée dans le code');
@@ -439,30 +456,38 @@ test('dureeEnAns et nomTypeProtege, exportées pour l’onglet, gardent leur éc
 // dur (la ligne des types protégés ne changerait pas avec la réponse) ; un type protégé laissé aussi parmi les « autres
 // entrées » ; un type du journal nommé nulle part ; un code (SOCIETE, MAIN_OEUVRE) au lieu de son nom ; « a, b, c et d » écrit
 // « a, b, c, d » ; « et » devant un seul nom. Lot C-b (cadrage, point 10 : « la ligne « autres entrées » du journal des
-// paramètres nomme le nouveau type ») : « gel en cas de litige », en dernier.
-test('les types protégés sont nommés dans l’ordre que rend l’API, les autres types sont tous ceux du journal moins ceux-là, sans code', () => {
+// paramètres nomme le nouveau type ») : « gel en cas de litige », en dernier ; lot QN-964-1 (périmètre 3) : il en sort, la fiche
+// intervenant redevient le dernier nom. Lecture écartée : le gel laissé parmi les autres entrées.
+test('les types protégés sont nommés dans l’ordre que rend l’API, les autres types sont tous ceux du journal moins ceux-là et moins le gel en cas de litige, sans code', () => {
   const deuxTypes = lignesConservation(valeurs({ typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] }));
   assert.equal(deuxTypes[RANG.referentiels].donnee, 'Journal des paramètres et des droits : conservation du journal et identité et exercice comptable de la société');
   assert.equal(
     deuxTypes[RANG.autresTypes].donnee,
-    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, mains d’œuvre, fiche intervenant et gel en cas de litige)',
+    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, mains d’œuvre et fiche intervenant)',
   );
+  assert.ok(!deuxTypes[RANG.autresTypes].donnee.includes('gel'), 'gel hors des autres entrées');
   const unType = lignesConservation(valeurs({ typesReferentielsFacturation: ['MAIN_OEUVRE'] }));
   assert.equal(unType[RANG.referentiels].donnee, 'Journal des paramètres et des droits : mains d’œuvre');
   assert.ok(unType[RANG.autresTypes].donnee.includes('(droits d’un compte, paramètres, modules,'));
   assert.ok(!unType[RANG.autresTypes].donnee.includes('mains d’œuvre'), 'type protégé retiré des autres entrées');
 });
 
-// Tous les types du journal (liste du serveur, TYPES_JOURNAL_ADMINISTRATION) sont nommés une fois, dans l'une des deux lignes
-// du journal des paramètres et des droits, à l'installation. Lecture écartée : un type ajouté au serveur sans libellé à
-// l'écran, que l'écran omettrait de la ligne des autres entrées (la liste des autres types est tirée de LIBELLES_TYPES_JOURNAL).
-test('à l’installation, chaque type du journal des paramètres et des droits du serveur est nommé, en français, dans l’une des deux lignes de ce journal', () => {
+// Tous les types du journal (liste du serveur, TYPES_JOURNAL_ADMINISTRATION) sont nommés une fois, à l'installation : dans l'une
+// des deux lignes du journal des paramètres et des droits, sauf le gel en cas de litige (TYPE_JOURNAL_TRACE_GEL du serveur), nommé
+// depuis le lot QN-964-1 dans la ligne des données sans lien comptable (trois lignes nomment donc les types de ce journal).
+// Lectures écartées : un type ajouté au serveur sans libellé à l'écran, que l'écran omettrait de la ligne des autres entrées (la
+// liste des autres types est tirée de LIBELLES_TYPES_JOURNAL) ; le gel nommé à la fois parmi les autres entrées et les données sans
+// lien comptable, ou nulle part.
+test('à l’installation, chaque type du journal des paramètres et des droits du serveur est nommé, en français, une fois : dans l’une des deux lignes de ce journal, sauf le gel en cas de litige, nommé dans la ligne des données sans lien comptable (QN-964-1)', () => {
   const lignes = lignesConservation(INSTALLATION);
   const enFrancais = (noms: string[]) => noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
-  const autres = TYPES_SERVEUR.filter((type) => !PROTEGES_SERVEUR.includes(type));
+  assert.ok(TYPES_SERVEUR.includes(TYPE_GEL_SERVEUR) && !PROTEGES_SERVEUR.includes(TYPE_GEL_SERVEUR), 'témoin : le gel est un type du journal, non protégé dix ans');
+  const autres = TYPES_SERVEUR.filter((type) => !PROTEGES_SERVEUR.includes(type) && type !== TYPE_GEL_SERVEUR);
   assert.deepEqual(Object.keys(LIBELLES_TYPES_JOURNAL).sort(), [...TYPES_SERVEUR].sort(), 'un libellé par type du serveur');
   assert.equal(lignes[RANG.referentiels].donnee, `Journal des paramètres et des droits : ${enFrancais(PROTEGES_SERVEUR.map(nomTypeProtege))}`);
   assert.equal(lignes[RANG.autresTypes].donnee, `Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map(nomTypeProtege))})`);
+  assert.ok(lignes[RANG.sansLienComptable].donnee.includes(`entrées d’un ${nomTypeProtege(TYPE_GEL_SERVEUR)} du journal des paramètres et des droits (pose, motif, levée), jamais supprimées tant que le client est gelé`), lignes[RANG.sansLienComptable].donnee);
+  assert.deepEqual(lignes.filter((l) => l.donnee.includes(nomTypeProtege(TYPE_GEL_SERVEUR))).map((l) => l.donnee.slice(0, 40)), [lignes[RANG.sansLienComptable].donnee.slice(0, 40)], 'gel nommé dans la seule ligne des données sans lien comptable (hors ligne du gel lui-même)');
   for (const type of TYPES_SERVEUR) {
     assert.notEqual(nomTypeProtege(type), type, `${type} nommé par son code`);
     assert.doesNotMatch(nomTypeProtege(type), /[A-Z_]{3,}/, type);

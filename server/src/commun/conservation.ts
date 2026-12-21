@@ -5,8 +5,9 @@ import { purgerJournalAdministration } from './journal-administration';
 // --- Durées de conservation : purge des entrées échues (lots B, C-a et C-b, docs/CONSERVATION-DONNEES.md) ---
 // Un seul point de purge (purgerDonneesEchues) : le journal des paramètres et des droits (purge existante), puis les
 // comptes rendus, les journaux en ajout seul et les passages de la génération des visites. Le classement de chaque
-// entrée est en base (migrations 20261218170000, 20261219140000 et 20261219200000 : compte_rendu_echu, journal_saisie_echue,
-// journal_facture_echue, envoi_document_echu, conservation_dix_ans_echue, conservation_sans_lien_echue_jour), le même que
+// entrée est en base (migrations 20261218170000, 20261219140000, 20261219200000 et 20261221090000 : compte_rendu_echu,
+// journal_saisie_echue, journal_facture_echue, envoi_document_echu, conservation_dix_ans_echue, conservation_sans_lien_echue_jour,
+// trace_gel_echue pour les entrées d'un gel du journal des paramètres et des droits), le même que
 // celui des déclencheurs qui refusent toute suppression non échue : la purge
 // ne peut rien supprimer que ces déclencheurs refuseraient, ni rien d'un client gelé en cas de litige (lot C-b). Les préfiltres ne servent qu'à ne pas évaluer les entrées
 // récentes : une entrée de moins d'un an n'est jamais échue (durée la plus courte, un an depuis le 31-12 de son année), et
