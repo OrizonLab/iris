@@ -5,6 +5,7 @@ import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateIsoStricte } from 
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { auteurJournalSav } from '../interventions/metier';
 import { type RemisesSociete, contratRemisable, tauxRemiseSociete } from './remise';
+import { REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation } from './augmentation';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1 ; option A, réponses de Nelson du 28-11-2026) :
 // lecture et contrôle des saisies, journal et verrou. Lignes de prix depuis le sous-lot K-1a-2 (jointure de la
@@ -114,7 +115,11 @@ export function lireTauxRemise(value: unknown): number | null {
 // par trimestre, semestre ou année) ; le formulaire la préremplit et envoie toujours la clé `tauxRemise`. Un appel qui
 // l'omet reçoit, pour un contrat remisable, le taux de la société pour sa périodicité (« Ils préremplissent le contrat à
 // sa création » ; comme le taux d'acompte d'un devis, mais une remise envoyée vide veut dire « sans remise »).
-export function lireSaisieCreation(body: Record<string, unknown>, reglages: Bornes & RemisesSociete) {
+// Taux d'augmentation annuelle (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat ») : sur un
+// abonnement, le formulaire le préremplit depuis les paramètres et envoie toujours la clé ; un appel qui l'omet reçoit le
+// taux de la société. Toujours renseigné (0 : aucune augmentation). Vide sur un contrat de maintenance : un taux envoyé est
+// refusé.
+export function lireSaisieCreation(body: Record<string, unknown>, reglages: Bornes & RemisesSociete & { tauxAugmentationAbonnements: number }) {
   const bornes = reglages;
   const type = String(body.type ?? '');
   if (!(TYPES_CONTRAT_RECURRENT as readonly string[]).includes(type)) throw new SaisieContratRecurrentInvalide('Le type du contrat doit être « Abonnement » ou « Maintenance ».');
@@ -141,7 +146,18 @@ export function lireSaisieCreation(body: Record<string, unknown>, reglages: Born
   } else {
     tauxRemise = remisable ? tauxRemiseSociete(reglages, periodiciteFacturationMois) : null;
   }
-  return { type, libelle, dateDebut, dateSignature, periodiciteFacturationMois, terme, dureeEngagementMois, reconductionTacite, tauxRemise };
+  let tauxAugmentation: number | null = null;
+  if (type === 'ABONNEMENT') {
+    if (aLaCle(body, 'tauxAugmentation')) {
+      tauxAugmentation = lireTauxAugmentation(body.tauxAugmentation);
+      if (tauxAugmentation === null) throw new SaisieContratRecurrentInvalide(REFUS_TAUX_AUGMENTATION);
+    } else {
+      tauxAugmentation = reglages.tauxAugmentationAbonnements;
+    }
+  } else if (body.tauxAugmentation !== undefined && body.tauxAugmentation !== null && !(typeof body.tauxAugmentation === 'string' && body.tauxAugmentation.trim() === '')) {
+    throw new SaisieContratRecurrentInvalide(REFUS_TAUX_AUGMENTATION_MAINTENANCE);
+  }
+  return { type, libelle, dateDebut, dateSignature, periodiciteFacturationMois, terme, dureeEngagementMois, reconductionTacite, tauxRemise, tauxAugmentation };
 }
 
 // Ce qui reste figé après la création (déclencheur contrat_recurrent_fige) : une demande qui le touche est
@@ -231,7 +247,8 @@ export function modificationSansEffet(
     && (donnees.tauxRemise === undefined || donnees.tauxRemise === tauxEnPlace);
 }
 
-export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE';
+export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE'
+  | 'MODIFICATION_TAUX_AUGMENTATION';
 
 // Journal des chantiers, interventions et contrats (ajout seul, horodaté par la base), cible propre :
 // chaque écriture du registre y entre dans sa transaction (« sans la trace, le changement n'a pas lieu »,

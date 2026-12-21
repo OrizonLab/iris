@@ -15,7 +15,7 @@
 |---|---|---|
 | `Contrat` | engagement commercial récurrent | client, site de facturation, type (`MAINTENANCE`, `ABONNEMENT`, `LOCATION`), statut, commercial, date de signature, date de début, durée d'engagement (12 à 60 mois), périodicité de facturation, terme (`ECHU` ou `A_ECHOIR`, au choix), reconduction (tacite ou non, au choix), financeur (pour une location) |
 | `ContratLigne` | ce qui est facturé | désignation, référence au catalogue, quantité, prix unitaire HT, TVA, dates d'effet. Un changement de prix crée une nouvelle ligne datée ; l'ancienne reste. |
-| `RevisionContrat` | augmentation automatique, désactivable | mode (`AUCUNE`, ou le calcul par défaut à préciser), paramètres du calcul, date anniversaire, et l'historique de chaque révision appliquée (avant, après, auteur). Modifiable contrat par contrat. |
+| `RevisionContrat` | augmentation automatique, désactivable | mode (`AUCUNE`, ou le calcul par défaut à préciser), paramètres du calcul, date anniversaire, et l'historique de chaque révision appliquée (avant, après, auteur). Modifiable contrat par contrat. **Non retenue au cadrage de K-4 (21-12-2026)** : le taux est une colonne du contrat (`ContratRecurrent.tauxAugmentation`, K-4a, [#974](https://github.com/OrizonLab/iris/pull/974)) ; une augmentation posée (K-4b) clôturera la ligne et en ouvrira une nouvelle, avec une entrée au journal du contrat. |
 | `EcheanceContrat` | échéancier | contrat, période (unique par contrat), date de facturation prévue, montant figé, statut (`A_FACTURER`, `FACTUREE`, `ANNULEE`), facture produite |
 | `ContratMaintenance` (existant) | visites de maintenance | gagne un lien facultatif vers `Contrat` : le moteur de visites et la file à planifier ne changent pas |
 
@@ -93,7 +93,7 @@ Une commission « en développé » se calcule sur la somme des échéances pré
 - Le jour de coupure du mois de rattachement : réglage général ou par plan, et rattachement d'un fait générateur survenu le jour même.
 - L'acompte constaté sur le devis (`Devis.acompteMontant`, `acompteRecuLe`), rattaché à aucune facture : comment il entre dans le reste dû, et à quel moment une affaire devient « encaissée » pour la commission.
 - Un seul `echeanceId` par facture empêche de regrouper plusieurs échéances d'un client sur une même facture ; l'articulation avec `Facture.contratMaintenanceId`, qui existe déjà, est à préciser.
-- La « date anniversaire » de `RevisionContrat` suppose une date d'application de la révision, qui n'est pas décidée.
+- La « date anniversaire » de `RevisionContrat` suppose une date d'application de la révision, qui n'est pas décidée. **Décidée le 21-12-2026** : « 1er janvier, après 12 mois au moins » (K-4b, prévu).
 - Location : l'échéancier d'un contrat `LOCATION` produit-il des factures Iris, ou ne sert-il qu'au suivi, le financeur facturant le client ?
 - Commissions sur abonnements et locations (décision du 14-10-2026 : activables, « en développé » ou à la prise de commande, en nombre de mois ou en pourcentage du montant mensuel) : leur réglage va-t-il dans le plan ou dans les paramètres généraux ?
 - Structure du barème d'un plan : objectifs, primes, barème réduit, paliers et hiérarchie.

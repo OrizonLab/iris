@@ -470,6 +470,12 @@ model Parametres {
   tauxRemiseTrimestrielle  Decimal? @db.Decimal(5, 2)
   tauxRemiseSemestrielle   Decimal? @db.Decimal(5, 2)
   tauxRemiseAnnuelle       Decimal? @db.Decimal(5, 2)
+  // Taux d'augmentation annuelle des abonnements, en pourcentage à deux décimales, d'au moins 0 et de moins de 100 (CHECK en
+  // base) ; 0 à l'installation : aucune augmentation (NK-16, réponse de Nelson du 13-12-2026 : « pour les abonnement et non les
+  // financement , un pourcentage a parametrer sera dans les parametre. Si 0 pas d'augmentation automatique »). Copié sur
+  // chaque abonnement à sa création (réponse de Nelson du 21-12-2026, « Copié sur chaque contrat ») : le changer ne touche
+  // aucun contrat existant (ContratRecurrent.tauxAugmentation). Réglé par l'administration, et journalisé (lot K-4a).
+  tauxAugmentationAbonnements Decimal @default(0) @db.Decimal(5, 2)
   // Pas du temps passé (lot « devis au temps passé », décisions de Nelson des 24 et 25-10-2026) : au-delà
   // de la première heure, le temps passé se facture par ce pas, en minutes, toujours arrondi au pas
   // supérieur. Vide au démarrage (décision du 25-10-2026, « Aucune, à régler ») : un devis au temps passé
@@ -1492,6 +1498,12 @@ model ContratRecurrent {
   // abonnement à échoir facturé par trimestre, semestre ou année (CHECK en base) ; vide, sans remise. Préremplie à la
   // création depuis le taux de la société pour la périodicité (Parametres.tauxRemise…), modifiable avec les options.
   tauxRemise                 Decimal?  @db.Decimal(5, 2)
+  // Taux d'augmentation annuelle du contrat (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat ») :
+  // renseigné sur un abonnement, copié à la création depuis Parametres.tauxAugmentationAbonnements ou saisi ; vide sur un
+  // contrat de maintenance (CHECK en base). Modifiable à tout moment, même après une facture, avec un motif et journalisé
+  // (PATCH /api/contrats-recurrents/:id/taux-augmentation ; A4 « toujours modifiable ou désactivable ») ; 0 : aucune
+  // augmentation. Le calcul et la pose des augmentations viennent avec K-4b.
+  tauxAugmentation           Decimal?  @db.Decimal(5, 2)
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt

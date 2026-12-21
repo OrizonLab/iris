@@ -9,6 +9,7 @@ import { getParametres, validerBareme, montantPositif, getReglesRemuneration, se
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
 import { lireMentionRegularisation } from '../contratsRecurrents/facturationCalcul';
+import { REFUS_TAUX_AUGMENTATION, lireTauxAugmentation } from '../contratsRecurrents/augmentation';
 
 // Le directeur a les droits de l'administration, réglages compris, mais voit la rentabilité des
 // chantiers selon le réglage de la société (décisions du 24-10-2026, points 14 et 17) : il ne lève pas
@@ -231,6 +232,16 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
           return res.status(400).json({ error: `La remise pour paiement d’avance ${periodicite} doit être un pourcentage d’au moins 0 et de moins de 100, deux décimales au plus, ou vide pour aucune remise.` });
         }
         data[champ] = taux;
+      }
+      // Taux d'augmentation annuelle des abonnements (lot K-4a ; NK-16, réponse de Nelson du 13-12-2026 : « un pourcentage a
+      // parametrer sera dans les parametre. Si 0 pas d'augmentation automatique ») : un pourcentage, deux décimales au plus,
+      // d'au moins 0 et de moins de 100 (CHECK en base), 0 à l'installation ; toujours renseigné, vide refusé (0 dit
+      // « aucune augmentation » ; micro-arbitrage, choix par défaut, à confirmer). Copié sur un abonnement à sa création
+      // (réponse de Nelson du 21-12-2026, « Copié sur chaque contrat ») : sans effet sur les contrats déjà créés.
+      if ('tauxAugmentationAbonnements' in req.body) {
+        const taux = lireTauxAugmentation(req.body.tauxAugmentationAbonnements);
+        if (taux === null) return res.status(400).json({ error: REFUS_TAUX_AUGMENTATION });
+        data.tauxAugmentationAbonnements = taux;
       }
       // Texte de la mention de régularisation de fin d'année d'une facture d'échéance (lot (k), K-1b-1). Défaut : texte (a')
       // de l'avis de l'expert-comptable sur #821, retenu par Nelson le 13-12-2026 (K-1b Q2, « Q2: a' » ;

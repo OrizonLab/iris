@@ -9,7 +9,7 @@ export interface Parametres {
   rentabiliteConducteur: boolean; rentabiliteHierarchie: boolean; rentabiliteDirecteurs: boolean; rentabiliteAssistantesTechniques: boolean;
   journalConservationJours: number; conservationSansLienComptableAns: number; conservationComptesRendusSupplementAns: number; anticipationVisitesJours: number | null; pasTempsPasseMinutes: number | null;
   tempsMinimumMinutes: number; modeEnvoi: string; engagementMinMois: number; engagementMaxMois: number;
-  tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null;
+  tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null; tauxAugmentationAbonnements: number;
   mentionRegularisation: string; delaiPaiementJours: number; seuilEcheancePaiementJours: number | null;
 }
 

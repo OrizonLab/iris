@@ -66,6 +66,8 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   tauxRemiseTrimestrielle: 'Remise pour paiement d’avance : trimestrielle (%)',
   tauxRemiseSemestrielle: 'Remise pour paiement d’avance : semestrielle (%)',
   tauxRemiseAnnuelle: 'Remise pour paiement d’avance : annuelle (%)',
+  // Taux d'augmentation annuelle des abonnements (lot K-4a, NK-16).
+  tauxAugmentationAbonnements: 'Augmentation annuelle des abonnements (%)',
   // Texte de la mention de régularisation d'une facture d'échéance (lot (k), K-1b-1 ; libellé de K-1b-3, choix C13).
   mentionRegularisation: 'Mention de régularisation de fin d’année',
   pasTempsPasseMinutes: 'Pas du temps passé (minutes)',

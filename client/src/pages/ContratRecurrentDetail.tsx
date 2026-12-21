@@ -9,8 +9,9 @@ import { LignesContratRecurrent } from '../components/LignesContratRecurrent';
 import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecurrent';
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
+import { AugmentationContrat } from '../components/AugmentationContrat';
 import {
-  contratActif, contratRemisable, jourDe, LIBELLE_REMISE, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat,
+  augmentationLisible, contratActif, contratRemisable, jourDe, LIBELLE_AUGMENTATION, LIBELLE_REMISE, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat,
   LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE, type ContratRecurrent, type Echeancier, type EntreeJournalContrat,
 } from '../lib/contratsRecurrents';
 
@@ -22,7 +23,8 @@ import {
 // du serveur : l'écran affiche son refus. Après chaque écriture, la fiche, l'échéancier et l'historique sont relus
 // (seule la fiche porte les lignes). Facture d'une échéance (K-1b-3) : « Préparer la facture » dans l'échéancier, pour un
 // compte qui gère aussi les factures (gereLesFactures, miroir de la garde du serveur) ; fiche et échéancier relus après une
-// création ou un refus.
+// création ou un refus. Augmentation annuelle d'un abonnement (K-4a) : affichée avec les options, modifiable sur un
+// abonnement actif par sa propre action, avec un motif (AugmentationContrat).
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -36,6 +38,7 @@ export default function ContratRecurrentDetail() {
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(true);
   const [edition, setEdition] = useState(false);
+  const [editionAugmentation, setEditionAugmentation] = useState(false);
   const [dialogue, setDialogue] = useState<'TERMINE' | 'ANNULE' | null>(null);
 
   const charger = useCallback(async () => {
@@ -75,6 +78,8 @@ export default function ContratRecurrentDetail() {
     ['Engagement', libelleEngagement(contrat)], ['Reconduction tacite', libelleReconduction(contrat)],
     // Remise pour paiement d'avance : abonnement seulement (« — » s'il n'est pas à échoir et trimestriel, semestriel ou annuel).
     ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_REMISE, libelleRemiseContrat(contrat)] as [string, string]] : []),
+    // Augmentation annuelle (K-4a) : abonnement seulement ; 0 : aucune augmentation.
+    ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_AUGMENTATION, augmentationLisible(contrat.tauxAugmentation)] as [string, string]] : []),
   ];
   const contexte = { type: contrat.type, terme: contrat.terme, periodiciteFacturationMois: contrat.periodiciteFacturationMois, tauxRemise: contrat.tauxRemise };
 
@@ -89,10 +94,14 @@ export default function ContratRecurrentDetail() {
         <div key={terme} className="min-w-0"><dt className="text-sm text-gray-500">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
       {actif && !edition && <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>
+        {contrat.type === 'ABONNEMENT' && !editionAugmentation
+          && <button type="button" className="btn btn-secondary" onClick={() => setEditionAugmentation(true)}>Modifier l’augmentation annuelle</button>}
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
       </div>}
     </section>
+    {actif && editionAugmentation && <AugmentationContrat contrat={contrat} onFermer={() => setEditionAugmentation(false)}
+      onFait={() => { setEditionAugmentation(false); void charger(); }} />}
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
       aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
