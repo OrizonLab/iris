@@ -21,6 +21,7 @@ import {
 import { enregistrerRouteBrouillonFacture } from '../factures/routesBrouillon';
 import { enregistrerRouteAbandonBrouillon } from '../factures/abandon';
 import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
+import { avecAugmentationsDues, enregistrerRouteAugmentations } from './augmentationsPose';
 import {
   REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_INCHANGE, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation,
 } from './augmentation';
@@ -82,6 +83,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     }
   });
 
+  // Augmentations à venir (K-4b ; augmentationsPose.ts), déclarée avant /:id, qu'elle masquerait sinon.
+  enregistrerRouteAugmentations(app);
+
   // Fiche : pour chaque ligne d'abonnement « par mois », le prix mensuel de base, le prix d'une période entière,
   // l'équivalent par mois et la remise affichée, calculés par le serveur (remise.ts, `prixAffichesLigne`).
   app.get('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
@@ -107,7 +111,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
         if (!contrat) return null;
         aujourdhui = await aujourdhuiSociete(tx);
-        return echeancierAvecFacturation(tx, contrat, aujourdhui, req.user?.role);
+        // Depuis K-4b : lignes comprises les augmentations dues de l'année, et ce que l'écran en dit (avecAugmentationsDues).
+        const { contrat: avecAugmentations, augmentation } = await avecAugmentationsDues(tx, contrat, aujourdhui);
+        return { ...(await echeancierAvecFacturation(tx, avecAugmentations, aujourdhui, req.user?.role)), augmentation };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       if (!resultat) return res.status(404).json({ error: REFUS_INTROUVABLE });
       res.json(decimalToNumber({ aujourdhui, ...resultat }));

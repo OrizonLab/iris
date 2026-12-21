@@ -12,7 +12,8 @@ import {
 // 21-12-2026, « Copié sur chaque contrat » : modifiable avec un motif). PATCH /api/contrats-recurrents/:id/taux-augmentation
 // (mêmes droits que le registre) ; le serveur contrôle le taux et le motif, refuse un taux inchangé et journalise le
 // changement ; l'écran affiche son refus tel quel. Le rappel de la clause du contrat signé est affiché avant l'envoi, sans le
-// bloquer (avis de l'expert-comptable du 21-12-2026, R-K4-5). Aucune augmentation n'est encore posée sur les prix (K-4b).
+// bloquer (avis de l'expert-comptable du 21-12-2026, R-K4-5). Le nouveau taux vaut pour les augmentations posées à partir du
+// changement, jamais avant (K-4b, choix 1).
 // ---------------------------------------------------------------------------
 export function AugmentationContrat({ contrat, onFait, onFermer }: {
   contrat: ContratRecurrent; onFait: () => void; onFermer: () => void;

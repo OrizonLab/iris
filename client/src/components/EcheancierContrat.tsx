@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtMontantDocument } from '../lib/formats';
-import { jourDe, periodeLisible, tvaLisible, type Echeancier } from '../lib/contratsRecurrents';
+import { jourDe, periodeLisible, phrasesAugmentation, tvaLisible, type Echeancier } from '../lib/contratsRecurrents';
 import { libelleStatutFacturation, peutPreparer } from '../lib/factureEcheance';
 import PreparationFactureEcheance from './PreparationFactureEcheance';
 
@@ -26,6 +26,8 @@ import PreparationFactureEcheance from './PreparationFactureEcheance';
 //   formulaire générique de Factures, « Échéance : » au PDF (choix 7) ;
 // - l'échéance des visites d'un contrat de maintenance (GenerationVisites, « Anticipation (jours avant l’échéance) »).
 // D'où « Échéancier de facturation » et « date de facturation prévue » pour la période et sa date.
+// Augmentation annuelle d'un abonnement (K-4b) : phrases sous l'en-tête (taux, prochaine date d'effet, augmentation due déjà
+// comprise) et alertes des lignes exclues cette année, telles que les rend le serveur ; lien vers la liste des augmentations.
 // ---------------------------------------------------------------------------
 export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false, contratId, peutFacturer = false, onModifie }: {
   echeancier: Echeancier | null; erreur: string; contratAnnule: boolean; remisable?: boolean;
@@ -44,6 +46,12 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
         {echeancier.finEngagement && !echeancier.finFacturation && <p className="m-0">Engagement jusqu’au {jourDe(echeancier.finEngagement)} inclus, puis reconduction tacite.</p>}
         {echeancier.sansFinConnue && echeancier.calculeJusquAu && <p className="m-0">Une ligne court sans date de fin : l’échéancier est calculé jusqu’au {jourDe(echeancier.calculeJusquAu)}.</p>}
       </div>
+      {echeancier.augmentation && <div aria-label="Augmentation annuelle" className="text-sm text-gray-700 space-y-1">
+        {phrasesAugmentation(echeancier.augmentation).map((phrase) => <p key={phrase} className="m-0">{phrase}</p>)}
+        {echeancier.augmentation.alertes.map((a) => <p key={a.ligneId} className="m-0 rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">
+          Ligne « {a.designation} », augmentation du {jourDe(a.dateEffet)} : {a.message}</p>)}
+        <p className="m-0"><Link to="/contrats-recurrents/augmentations" className="underline">Voir les augmentations à venir</Link></p>
+      </div>}
       {echeancier.ecartConcordance && <p role="alert" className="m-0 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{echeancier.ecartConcordance}</p>}
       {echeancier.periodes.length === 0
         ? <p className="text-gray-600 m-0">{contratAnnule ? 'Contrat annulé : aucune facturation prévue.' : 'Aucune période à facturer.'}</p>

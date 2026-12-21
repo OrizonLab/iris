@@ -39,7 +39,7 @@ import {
   LIBELLES_PERIODE_PRIX, LIBELLES_PERIODICITE, LIBELLES_STATUT, LIBELLES_STATUT_MAINTENANCE, LIBELLES_TERME, LIBELLES_TYPE, ligneDepuisFiche, ligneVide,
   natureDeFamille, optionsDe, optionsVides, periodeLisible, prixPeriodeAEnvoyer, prixPeriodePrerempli, prixUnitaireLisible, quantiteLisible,
   remiseLisible, resumeEntree, saisieDe, tauxRemiseSociete, tvaLisible,
-  LIBELLE_AUGMENTATION, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION,
+  LIBELLE_AUGMENTATION, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION, LIBELLES_ETAT_AUGMENTATION, phrasesAugmentation,
   type ContexteLigne, type ContratRecurrent, type EntreeJournalContrat, type LigneSaisie, type OptionsSaisies,
 } from '../src/lib/contratsRecurrents.ts';
 
@@ -63,8 +63,9 @@ const cles = (objet: object) => Object.keys(objet).sort();
 const triees = (valeurs: (string | number)[]) => valeurs.map(String).sort();
 
 // Lot K-4a (cadrage, « Modification » et « Journal ») : une neuvième action, MODIFICATION_TAUX_AUGMENTATION, « Modification de
-// l’augmentation annuelle ».
-test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, neuf actions du journal, statuts du contrat de maintenance), chacune en français', () => {
+// l’augmentation annuelle ». Lot K-4b (choix 8 de « Oui, les huit choix prudents », réponse de Nelson du 21-12-2026) : une
+// dixième, AUGMENTATION_LIGNE, « Augmentation annuelle d’une ligne ».
+test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, dix actions du journal, statuts du contrat de maintenance), chacune en français', () => {
   const types = listeDuServeur(METIER, 'TYPES_CONTRAT_RECURRENT');
   const periodicites = listeDuServeur(METIER, 'PERIODICITES_FACTURATION_MOIS');
   const termes = listeDuServeur(METIER, 'TERMES_CONTRAT_RECURRENT');
@@ -85,7 +86,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
   assert.deepEqual(cles(LIBELLES_PERIODE_PRIX), triees(periodesPrix));
   assert.deepEqual(cles(LIBELLES_NATURE), triees(natures));
   assert.deepEqual(cles(LIBELLES_ACTION), triees([...actions[1].matchAll(/'([^']+)'/g)].map((m) => m[1])));
-  assert.equal(Object.keys(LIBELLES_ACTION).length, 9, 'neuf actions du journal du contrat');
+  assert.equal(Object.keys(LIBELLES_ACTION).length, 10, 'dix actions du journal du contrat');
   assert.deepEqual(cles(LIBELLES_STATUT_MAINTENANCE), triees(statutsMaintenance[1].split('|').map((s) => s.trim())));
 
   // Textes exacts (cadrage, « Libellés et formats » ; type MAINTENANCE : « Maintenance », retenu au contrôle de mode 1).
@@ -99,6 +100,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
     CREATION: 'Création', MODIFICATION: 'Modification', CLOTURE: 'Clôture', ANNULATION: 'Annulation',
     RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
     AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne', MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
+    AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne',
   });
   // Statuts du contrat de maintenance rattaché : « Annulé avec son devis », seule voie d'annulation d'un contrat de maintenance.
   assert.deepEqual(LIBELLES_STATUT_MAINTENANCE, { BROUILLON: 'Brouillon', ACTIF: 'Actif', SUSPENDU: 'Suspendu', TERMINE: 'Terminé', ANNULE: 'Annulé avec son devis' });
@@ -502,11 +504,21 @@ const ligneEnBase = (extra: Record<string, unknown> = {}) => ({
   createdAt: '2026-11-29T08:00:00.000Z', createdById: 'u-1', ...extra,
 });
 
+// Entrée AUGMENTATION_LIGNE telle que le serveur l'écrit (augmentationsPose.ts, K-4b) : avant, la ligne augmentée ; après, le taux,
+// la date d'effet, la ligne close la veille et la ligne nouvelle (valeurJournal : nombres et dates ISO).
+const entreeAugmentation = ({ taux = 2.5, prix = 49.8, nouveau = 51.05, periode = null, nouvellePeriode = null }: { taux?: number; prix?: number; nouveau?: number; periode?: number | null; nouvellePeriode?: number | null } = {}) => {
+  const ancienne = ligneEnBase({ designation: 'Télésurveillance', nature: 'PRESTATION', quantite: 3, prixUnitaireHt: prix, periodePrix: 'MOIS', prixPeriodeHt: periode, tauxTva: 20, dateDebut: '2025-01-01T00:00:00.000Z' });
+  return entree('AUGMENTATION_LIGNE', ancienne, {
+    tauxAugmentation: taux, dateEffet: '2027-01-01', ligneCloturee: { ...ancienne, dateFin: '2026-12-31T00:00:00.000Z' },
+    nouvelleLigne: { ...ancienne, id: 'l-2', ordre: 2, prixUnitaireHt: nouveau, prixPeriodeHt: nouvellePeriode, dateDebut: '2027-01-01T00:00:00.000Z', createdById: '00000000-0000-4000-8000-000000000001' },
+  });
+};
+
 // Chaque action du journal, avec un « avant » et un « après » de la forme que le serveur écrit (fiche, contrat, lien, ligne) :
 // un résumé en français, sans JSON ni date ISO. Écarte : un JSON brut affiché ; une date ISO ou un horodatage technique ;
 // un code (A_ECHOIR, MOIS, ANNULE…) ; un champ technique (updatedAt) listé parmi les changements ; une reconduction ou un
 // engagement « null » écrit tel quel.
-test('historique : un résumé français pour chacune des neuf actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
+test('historique : un résumé français pour chacune des dix actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
   const resumes: [EntreeJournalContrat, string[]][] = [
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase(), ligneEnBase({ id: 'l-2' })] }), ['Contrat « Télésurveillance du siège » créé, avec 2 lignes.']],
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase()] }), ['Contrat « Télésurveillance du siège » créé, avec 1 ligne.']],
@@ -539,6 +551,9 @@ test('historique : un résumé français pour chacune des neuf actions, champs c
       ['Ligne « Astreinte » : retirée (aucun jour couvert)']],
     // Lot K-4a : la modification du taux d'augmentation annuelle, avant et après étant le contrat complet.
     [entree('MODIFICATION_TAUX_AUGMENTATION', enBase({ tauxAugmentation: 2.5 }), enBase({ tauxAugmentation: 3, updatedAt: '2026-11-29T09:00:00.000Z' })), ['Augmentation annuelle : 2,5 % → 3 %']],
+    // Lot K-4b : la pose d'une augmentation annuelle (avant : la ligne augmentée ; après : taux, date d'effet, ligne close et
+    // ligne nouvelle, comme le serveur les écrit).
+    [entreeAugmentation(), [`Ligne « Télésurveillance » augmentée de 2,5 % au 01-01-2027 : prix unitaire HT 49,80${NBSP}€ → 51,05${NBSP}€ par mois`]],
   ];
   for (const [e, attendu] of resumes) {
     const obtenu = resumeEntree(e);
@@ -549,7 +564,7 @@ test('historique : un résumé français pour chacune des neuf actions, champs c
       assert.ok(!/\b(?:A_ECHOIR|ECHU|MOIS|AN|ACTIF|TERMINE|ANNULE|PRESTATION|ARTICLE|null|undefined|NaN)\b/.test(ligne), `${e.action} : pas de code ni de valeur brute (« ${ligne} »)`);
     }
   }
-  // Les neuf actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
+  // Les dix actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
   assert.deepEqual([...new Set(resumes.map(([e]) => e.action))].sort(), Object.keys(LIBELLES_ACTION).sort());
   assert.deepEqual(resumeEntree(entree('INCONNUE', null, { a: 1 })), []);
   assert.equal(LIBELLES_ACTION.INCONNUE, undefined);
@@ -843,4 +858,86 @@ test('textes d’écran de l’augmentation annuelle : en français, sans sigle 
   assert.match(TITRE_TAUX_AUGMENTATION, /par exemple 2,5/);
   assert.deepEqual(['0', '2,5', '0,01', '99,99', '3.75'].map((s) => motif.test(s)), [true, true, true, true, true]);
   assert.deepEqual(['100', '100,00', '2,555', '-1', '', 'deux'].map((s) => motif.test(s)), [false, false, false, false, false, false]);
+});
+
+// --- Lot (k), K-4b : pose des augmentations annuelles (réponses de Nelson du 21-12-2026 : « 1er janvier, après 12 mois au
+// moins », « Prix en cours + %, centime proche » et « Oui, les huit choix prudents ») ---
+
+// Choix 8 : l'entrée AUGMENTATION_LIGNE du journal du contrat ; le résumé dit la ligne, le taux, la date d'effet au format
+// JJ-MM-AAAA et les prix au centime en devise. Écarte : un prix brut (« 49.8 »), une date ISO, un taux « 2.5 % » ou « 0.01 » ; le
+// prix de la ligne close répété comme nouveau prix ; un prix de la période saisi omis quand il change ; un prix de la période
+// « null » ou « — » affiché quand il n'y en a pas.
+test('historique de l’augmentation d’une ligne : « Ligne « … » augmentée de 2,5 % au 01-01-2027 : prix unitaire HT 49,80 € → 51,05 € par mois », prix de la période saisi s’il y en a un', () => {
+  assert.equal(LIBELLES_ACTION.AUGMENTATION_LIGNE, 'Augmentation annuelle d’une ligne');
+  assert.deepEqual(resumeEntree(entreeAugmentation()), [`Ligne « Télésurveillance » augmentée de 2,5 % au 01-01-2027 : prix unitaire HT 49,80${NBSP}€ → 51,05${NBSP}€ par mois`]);
+  assert.deepEqual(resumeEntree(entreeAugmentation({ taux: 0.01, prix: 50, nouveau: 50.01 })), [`Ligne « Télésurveillance » augmentée de 0,01 % au 01-01-2027 : prix unitaire HT 50,00${NBSP}€ → 50,01${NBSP}€ par mois`]);
+  assert.deepEqual(resumeEntree(entreeAugmentation({ prix: 10.19, nouveau: 10.44, periode: 122.28, nouvellePeriode: 125.28 })),
+    [`Ligne « Télésurveillance » augmentée de 2,5 % au 01-01-2027 : prix unitaire HT 10,19${NBSP}€ → 10,44${NBSP}€ par mois ; prix de la période HT saisi 122,28${NBSP}€ → 125,28${NBSP}€ par unité`]);
+  assert.deepEqual(resumeEntree(entreeAugmentation({ prix: 1234.5, nouveau: 1265.36 })), [`Ligne « Télésurveillance » augmentée de 2,5 % au 01-01-2027 : prix unitaire HT 1${NNBSP}234,50${NBSP}€ → 1${NNBSP}265,36${NBSP}€ par mois`]);
+  for (const ligne of [...resumeEntree(entreeAugmentation()), ...resumeEntree(entreeAugmentation({ prix: 10.19, nouveau: 10.44, periode: 122.28, nouvellePeriode: 125.28 }))]) {
+    assert.ok(!/\d\.\d|null|undefined|NaN|AUGMENTATION_LIGNE|\{|\d{4}-\d{2}-\d{2}/.test(ligne), `pas de valeur brute : « ${ligne} »`);
+  }
+});
+
+// Échéancier (K-4b, bloc « Augmentation annuelle ») : le taux et la prochaine date d'effet ; l'augmentation de l'année déjà
+// comprise, avec le nombre de lignes (singulier, pluriel). Écarte : « 2.5 % » ; une date ISO ; « 1 lignes » ; une phrase sur
+// l'augmentation comprise quand aucune n'est due.
+// Première phrase : texte de l'avis de l'expert-comptable du 21-12-2026 sur #976 (précision proposée) ; la date de début « au
+// plus tard » est la prochaine date d'effet moins un an (réponse de Nelson du 21-12-2026 : « 1er janvier, après 12 mois au
+// moins »). Écarte : la date d'effet elle-même (01-01-2028), la veille de la date d'effet un an plus tôt (31-12-2026), une date
+// fixe qui ne suit pas la date d'effet, l'année seule ou une date ISO.
+test('phrases de l’échéancier : taux et prochaine date d’effet au format français, lignes commencées au plus tard un an avant ; augmentation de l’année comprise pour 1 ligne ou pour n lignes', () => {
+  const info = (dues: number, taux = 2.5, prochaineDateEffet = '2028-01-01') => ({ tauxAugmentation: taux, prochaineDateEffet, alertes: [],
+    dues: Array.from({ length: dues }, (_, i) => ({ ligneId: `l-${i}`, dateEffet: '2027-01-01' })) });
+  const premiere = 'Augmentation annuelle de 2,5 % : le 01-01-2028, les lignes sans date de fin commencées au plus tard le 01-01-2027 seront augmentées, sauf exclusion signalée ; d’ici là, l’échéancier les montre au prix en cours.';
+  assert.deepEqual(phrasesAugmentation(info(0)), [premiere]);
+  assert.deepEqual(phrasesAugmentation(info(1)), [premiere, 'Augmentation du 01-01-2027 comprise pour 1 ligne : elle sera enregistrée au prochain passage de la tâche des augmentations ou à la prochaine facture.']);
+  assert.deepEqual(phrasesAugmentation(info(3)), [premiere, 'Augmentation du 01-01-2027 comprise pour 3 lignes : elle sera enregistrée au prochain passage de la tâche des augmentations ou à la prochaine facture.']);
+  assert.equal(phrasesAugmentation(info(0, 1.25))[0].slice(0, 32), 'Augmentation annuelle de 1,25 % ');
+  // Date « au plus tard » : exactement une année de moins que la date d'effet, qui la suit (01-01-2031 → 01-01-2030).
+  assert.deepEqual(phrasesAugmentation(info(0, 2.5, '2031-01-01')), ['Augmentation annuelle de 2,5 % : le 01-01-2031, les lignes sans date de fin commencées au plus tard le 01-01-2030 seront augmentées, sauf exclusion signalée ; d’ici là, l’échéancier les montre au prix en cours.']);
+});
+
+// Liste des augmentations à venir : les états sont exactement ceux que le serveur écrit (augmentationsPose.ts, « etat: '…' »),
+// chacun en français. Écarte : un état du serveur sans libellé (l'écran afficherait « undefined ») ; un libellé d'un état que le
+// serveur n'écrit pas ; un code brut.
+test('états de la liste des augmentations : exactement les quatre états du serveur, libellés en français', () => {
+  const serveur = readFileSync(path.join(racineServeur, 'src/domaines/contratsRecurrents/augmentationsPose.ts'), 'utf8');
+  const etats = [...new Set([...serveur.matchAll(/etat: '([A-Z_]+)'/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(etats, ['A_POSER', 'NON_POSEE', 'PREVUE', 'SANS_AUGMENTATION'], 'états relevés dans le serveur');
+  assert.deepEqual(cles(LIBELLES_ETAT_AUGMENTATION), etats);
+  assert.deepEqual(LIBELLES_ETAT_AUGMENTATION, { A_POSER: 'Due, à enregistrer', PREVUE: 'Prévue', NON_POSEE: 'Non posée cette année', SANS_AUGMENTATION: 'Sans augmentation' });
+  for (const [code, libelle] of Object.entries(LIBELLES_ETAT_AUGMENTATION)) assert.ok(!/_|^[A-Z]{3,}$/.test(libelle) && libelle !== code, `${code} : « ${libelle} »`);
+});
+
+// Écran « Augmentations annuelles à venir » (K-4b) et bloc de l'échéancier : textes en français, sans sigle ni valeur brute ;
+// la page est ouverte aux comptes du registre (route de App.tsx sous ROLES_CONTRATS_RECURRENTS, déclarée avant /:id) et
+// atteinte depuis la liste des contrats (« Augmentations à venir ») et depuis l'échéancier ; l'aide du réglage ne dit plus que
+// les prix ne sont pas augmentés. Écarte : une page sans garde de rôle ; une route masquée par /contrats-recurrents/:id ; un
+// lien absent ; l'ancien texte « Les prix ne sont pas encore augmentés automatiquement. » laissé dans l'aide.
+test('écran des augmentations à venir : textes français sans sigle, route gardée par les rôles du registre avant /:id, liens depuis la liste et l’échéancier ; aide du réglage à jour', () => {
+  const page = textesDEcran('pages/AugmentationsAbonnements.tsx');
+  assert.ok(page.includes('Augmentations annuelles à venir') && page.includes('Aucune augmentation à venir.'), page.join(' | '));
+  for (const enTete of ['Client', 'Contrat', 'Ligne', 'Date d’effet', 'Taux', 'Prix unitaire HT par mois', 'Prix de la période HT saisi, par unité', 'État']) assert.ok(page.includes(enTete), `en-tête « ${enTete} »`);
+  const echeancier = textesDEcran('components/EcheancierContrat.tsx').filter((t) => /augmentation/i.test(t));
+  assert.ok(echeancier.includes('Voir les augmentations à venir'), echeancier.join(' | '));
+  // « HT » est le seul sigle de ces textes, celui des prix de la fiche (« Prix unitaire HT », LignesContratRecurrent.tsx) et du
+  // résumé de l'historique ; aucun autre n'est admis.
+  for (const t of [...page, ...echeancier, ...Object.values(LIBELLES_ETAT_AUGMENTATION)]) {
+    assert.doesNotMatch(t.replace(/(?<!\p{L})HT(?!\p{L})/gu, ''), /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, `sigle dans « ${t} »`);
+    assert.doesNotMatch(t, /\b(?:null|undefined|NaN|A_POSER|PREVUE|NON_POSEE|ABONNEMENT)\b/, `valeur brute dans « ${t} »`);
+  }
+  const app = readFileSync(path.join(SOURCES_CLIENT, 'App.tsx'), 'utf8');
+  const route = app.indexOf('path="/contrats-recurrents/augmentations"');
+  assert.ok(route > 0 && route < app.indexOf('path="/contrats-recurrents/:id"'), 'route déclarée avant /contrats-recurrents/:id');
+  assert.match(app.slice(route, route + 300), /<PrivateRoute requiredRoles=\{ROLES_CONTRATS_RECURRENTS\}>\s*<AugmentationsAbonnements \/>/);
+  const listeContrats = readFileSync(path.join(SOURCES_CLIENT, 'pages/ContratsRecurrents.tsx'), 'utf8');
+  assert.match(listeContrats, /<Link to="\/contrats-recurrents\/augmentations"[^>]*>Augmentations à venir<\/Link>/);
+  assert.ok(readFileSync(path.join(SOURCES_CLIENT, 'components/EcheancierContrat.tsx'), 'utf8').includes('aria-label="Augmentation annuelle"'));
+  const aide = textesDEcran('components/ReglageAugmentationAbonnements.tsx').join(' ');
+  assert.doesNotMatch(aide, /pas encore augmentés/);
+  // Aide complétée selon l'avis de l'expert-comptable du 21-12-2026 sur #976 (réserve 1 : base hors taxes, arrondi, factures
+  // émises intactes, clause du contrat signé ou des conditions générales).
+  assert.match(aide, /Chaque 1er janvier, Iris augmente, du taux propre à chaque abonnement actif, le prix unitaire hors taxes des lignes sans date de fin commencées douze mois au moins avant cette date, au centime le plus proche ; aucune facture émise n’est modifiée\./);
+  assert.match(aide, /Un taux ne s’applique que si le contrat signé, ou les conditions générales acceptées par le client, prévoit l’augmentation\./);
 });

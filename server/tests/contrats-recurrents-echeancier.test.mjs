@@ -79,7 +79,10 @@ const INSTANT_31_DECEMBRE_2027 = Date.UTC(2027, 11, 30, 23, 30); // UTC 30-12-20
 // de facturation et, dans le périmètre du lecteur, l'identifiant et le numéro de la facture ») : `ecartConcordance` (V-1) au
 // niveau de l'échéancier ; `statutFacturation`, `facture` et `montantsFiges` par période ; `statutFacturation` par ligne.
 // Leur contenu est éprouvé par contrats-recurrents-facture-echeance*.test.mjs ; ici, les clés exactes seulement.
-const CLES_ECHEANCIER = ['aujourdhui', 'calculeJusquAu', 'ecartConcordance', 'finEngagement', 'finFacturation', 'periodes', 'sansFinConnue'];
+// Lot K-4b (réponses de Nelson du 21-12-2026, dont « Oui, les huit choix prudents ») : `augmentation` (taux, prochaine date
+// d'effet, augmentations dues et alertes d'un abonnement actif à taux non nul ; null sinon, comme ici, où chaque contrat est à
+// 0 %) ; son contenu est éprouvé par contrats-recurrents-augmentation-pose.test.mjs.
+const CLES_ECHEANCIER = ['augmentation', 'aujourdhui', 'calculeJusquAu', 'ecartConcordance', 'finEngagement', 'finFacturation', 'periodes', 'sansFinConnue'];
 // Lot CR-S3 (K-1b Q3, réponse A de Nelson du 13-12-2026 ; B1 et B4 du contrôle de son cadrage) : `factures` (factures vivantes
 // de la période) et `montantsFigesEnPartie` par période, `montantFige` par ligne ; leur contenu est éprouvé par
 // contrats-recurrents-facture-complementaire.test.mjs.
@@ -393,7 +396,8 @@ if (!TEST_DATABASE_URL) {
       await ok(changerStatut(contrat.id, { statut: 'ANNULE', motif: 'TEST annulation du contrat' }));
       for (const [compte, auth] of ADMIS()) {
         const res = await sansEcriture(() => lireEcheancier(contrat.id, auth), 200, undefined, `${compte} : contrat annulé`);
-        assert.deepEqual(sansCle(res.body, 'aujourdhui'), { finEngagement: '2029-03-14', finFacturation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [], ecartConcordance: null }, compte);
+        // Lot K-4b : un contrat annulé n'a pas d'augmentation annuelle (`augmentation` null).
+        assert.deepEqual(sansCle(res.body, 'aujourdhui'), { finEngagement: '2029-03-14', finFacturation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [], ecartConcordance: null, augmentation: null }, compte);
       }
     });
 

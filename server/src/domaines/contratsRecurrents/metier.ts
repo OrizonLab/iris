@@ -248,13 +248,14 @@ export function modificationSansEffet(
 }
 
 export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE'
-  | 'MODIFICATION_TAUX_AUGMENTATION';
+  | 'MODIFICATION_TAUX_AUGMENTATION' | 'AUGMENTATION_LIGNE';
 
 // Journal des chantiers, interventions et contrats (ajout seul, horodaté par la base), cible propre :
 // chaque écriture du registre y entre dans sa transaction (« sans la trace, le changement n'a pas lieu »,
-// #181), avec son motif hors de la création (contrainte en base). Auteur : le compte en session.
+// #181), avec son motif hors de la création (contrainte en base). Auteur : le compte en session ; sans requête (null), le
+// compte système « Iris (automatique) », pour une augmentation posée par la tâche (K-4b).
 export async function journaliserContratRecurrent(
-  tx: Prisma.TransactionClient, req: AuthRequest, action: ActionContratRecurrent, contratId: string, avant: unknown, apres: unknown, motif?: string,
+  tx: Prisma.TransactionClient, req: AuthRequest | null, action: ActionContratRecurrent, contratId: string, avant: unknown, apres: unknown, motif?: string,
 ) {
   await tx.journalSaisieChantier.create({ data: {
     chantierId: null, interventionId: null, contratMaintenanceId: null, contratRecurrentId: contratId,

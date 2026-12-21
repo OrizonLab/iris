@@ -66,6 +66,7 @@ import { enregistrerRoutesStatistiques } from './src/domaines/statistiques/route
 import { commissionBaremeProgressif } from './src/domaines/commissions/metier';
 import { enregistrerRoutesCommissions } from './src/domaines/commissions/routes';
 import { demarrerPurgeConservation } from './src/commun/conservation';
+import { demarrerAugmentationsAbonnements } from './src/domaines/contratsRecurrents/augmentationsPose';
 import { initDb, ensureSuperAdmins, reglerDelaisConnexion, verifierConfigurationDemarrage, proxysDeConfiance } from './src/demarrage';
 
 const port = process.env.PORT || 3001;
@@ -214,6 +215,8 @@ if (require.main === module) {
       demarrerGenerationAutomatique();
       // Purge quotidienne des données dont la durée de conservation est échue (lot B ; la première a eu lieu dans initDb).
       demarrerPurgeConservation();
+      // Augmentations annuelles des abonnements dues (lot K-4b) : au démarrage, puis toutes les heures.
+      demarrerAugmentationsAbonnements();
       console.log(`Server running on port ${port}`);
     } catch (error) {
       console.error('[DÉMARRAGE] Initialisation impossible :', error);

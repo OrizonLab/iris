@@ -631,6 +631,11 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // règlements). Lecture écartée : la forme des documents (aucun PDF du registre).
   ['lib/contratsRecurrents.ts', 'centime en devise'],
   ['components/LignesContratRecurrent.tsx', 'centime en devise'],
+  // Lot (k), sous-lot K-4b : la liste des augmentations annuelles à venir (pages/AugmentationsAbonnements.tsx), prix unitaires
+  // et prix de la période avant et après l'augmentation, au centime en devise comme les prix des lignes de la fiche
+  // (LignesContratRecurrent.tsx) et le résumé de l'historique (« 49,80 € → 51,05 € »). Lecture écartée : la forme des
+  // documents de l'échéancier (aucun PDF ni facture dans cette liste).
+  ['pages/AugmentationsAbonnements.tsx', 'centime en devise'],
   // Lot (k), sous-lot K-1a-4 (consigne de Claude Code du 29-11-2026) : l'échéancier de facturation prévisionnel de la fiche
   // (EcheancierContrat.tsx), montants HT de chaque ligne et total de chaque période, à la forme des documents (fmtMontantDocument :
   // deux décimales, une espace ordinaire avant « € »), qui sera celle de la facture d'une échéance (K-1b). Lecture écartée : le

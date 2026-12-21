@@ -678,7 +678,7 @@ AD | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 AD | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .periode | dateFacturationPrevue, debut, fin
 AD | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .ventilationTva[] | tauxTva, totalHt, totalTtc, totalTva
 AD | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | éléments .factures[] | (aucun)
-AD | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
+AD | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | augmentation, aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
 AD | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[] | dateFacturationPrevue, debut, facture, factures, fin, lignes, montantsFiges, montantsFigesEnPartie, statutFacturation, totalHt
 AD | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[].lignes[] | debut, designation, fin, ligneId, montantBaseHt, montantFige, montantHt, ordre, regularisation, remiseHt, statutFacturation, tauxTva
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, devisId, id, interventionId, motif
@@ -688,6 +688,8 @@ AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [].avant | catalogueFamille, catalogueId, contratRecurrentId, createdAt, createdById, dateDebut, dateFin, designation, id, nature, ordre, periodePrix, prixPeriodeHt, prixUnitaireHt, quantite, reference, tauxTva, unite
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
+AD | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
+AD | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
 AD | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AD | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 AD | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
@@ -1846,7 +1848,7 @@ AD-COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture
 AD-COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .periode | dateFacturationPrevue, debut, fin
 AD-COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .ventilationTva[] | tauxTva, totalHt, totalTtc, totalTva
 AD-COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | éléments .factures[] | (aucun)
-AD-COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
+AD-COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | augmentation, aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
 AD-COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[] | dateFacturationPrevue, debut, facture, factures, fin, lignes, montantsFiges, montantsFigesEnPartie, statutFacturation, totalHt
 AD-COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[].lignes[] | debut, designation, fin, ligneId, montantBaseHt, montantFige, montantHt, ordre, regularisation, remiseHt, statutFacturation, tauxTva
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, devisId, id, interventionId, motif
@@ -1856,6 +1858,8 @@ AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-ac
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [].avant | catalogueFamille, catalogueId, contratRecurrentId, createdAt, createdById, dateDebut, dateFin, designation, id, nature, ordre, periodePrix, prixPeriodeHt, prixUnitaireHt, quantite, reference, tauxTva, unite
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
+AD-COM | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
+AD-COM | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
 AD-COM | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AD-COM | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 AD-COM | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
@@ -2922,7 +2926,7 @@ AT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 AT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .periode | dateFacturationPrevue, debut, fin
 AT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .ventilationTva[] | tauxTva, totalHt, totalTtc, totalTva
 AT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | éléments .factures[] | (aucun)
-AT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
+AT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | augmentation, aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
 AT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[] | dateFacturationPrevue, debut, facture, factures, fin, lignes, montantsFiges, montantsFigesEnPartie, statutFacturation, totalHt
 AT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[].lignes[] | debut, designation, fin, ligneId, montantBaseHt, montantFige, montantHt, ordre, regularisation, remiseHt, statutFacturation, tauxTva
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, devisId, id, interventionId, motif
@@ -2932,6 +2936,8 @@ AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [].avant | catalogueFamille, catalogueId, contratRecurrentId, createdAt, createdById, dateDebut, dateFin, designation, id, nature, ordre, periodePrix, prixPeriodeHt, prixUnitaireHt, quantite, reference, tauxTva, unite
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
+AT | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
+AT | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
 AT | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AT | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
 AT | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
@@ -5131,7 +5137,7 @@ DIR | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | 
 DIR | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .periode | dateFacturationPrevue, debut, fin
 DIR | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .ventilationTva[] | tauxTva, totalHt, totalTtc, totalTva
 DIR | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | éléments .factures[] | (aucun)
-DIR | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
+DIR | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | augmentation, aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
 DIR | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[] | dateFacturationPrevue, debut, facture, factures, fin, lignes, montantsFiges, montantsFigesEnPartie, statutFacturation, totalHt
 DIR | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[].lignes[] | debut, designation, fin, ligneId, montantBaseHt, montantFige, montantHt, ordre, regularisation, remiseHt, statutFacturation, tauxTva
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, devisId, id, interventionId, motif
@@ -5141,6 +5147,8 @@ DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [].avant | catalogueFamille, catalogueId, contratRecurrentId, createdAt, createdById, dateDebut, dateFin, designation, id, nature, ordre, periodePrix, prixPeriodeHt, prixUnitaireHt, quantite, reference, tauxTva, unite
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
+DIR | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
+DIR | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
 DIR | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 DIR | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 DIR | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
@@ -6596,7 +6604,7 @@ SA | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 SA | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .periode | dateFacturationPrevue, debut, fin
 SA | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | clés .ventilationTva[] | tauxTva, totalHt, totalTtc, totalTva
 SA | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | contrat-recurrent-actif | défaut | éléments .factures[] | (aucun)
-SA | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
+SA | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés . | augmentation, aujourdhui, calculeJusquAu, ecartConcordance, finEngagement, finFacturation, periodes, sansFinConnue
 SA | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[] | dateFacturationPrevue, debut, facture, factures, fin, lignes, montantsFiges, montantsFigesEnPartie, statutFacturation, totalHt
 SA | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | clés .periodes[].lignes[] | debut, designation, fin, ligneId, montantBaseHt, montantFige, montantHt, ordre, regularisation, remiseHt, statutFacturation, tauxTva
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [] | action, apres, auteurId, auteurNom, avant, chantierId, cible, cibleId, clientId, contratMaintenanceId, contratRecurrentId, createdAt, devisId, id, interventionId, motif
@@ -6606,6 +6614,8 @@ SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | clés [].avant | catalogueFamille, catalogueId, contratRecurrentId, createdAt, createdById, dateDebut, dateFin, designation, id, nature, ordre, periodePrix, prixPeriodeHt, prixUnitaireHt, quantite, reference, tauxTva, unite
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [] | CONTRAT_RECURRENT CLOTURE_LIGNE contrat-recurrent-actif, CONTRAT_RECURRENT CREATION contrat-recurrent-actif
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
+SA | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
+SA | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
 SA | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 SA | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 SA | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
