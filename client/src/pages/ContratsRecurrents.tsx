@@ -11,7 +11,8 @@ import {
 // Registre des contrats récurrents (lot (k), écran K-1a-3) : liste dans l'ordre du serveur (les plus récents
 // d'abord), filtre facultatif par statut, réglé au départ sur « Tous les statuts » (choix par défaut, à confirmer),
 // et création. Ouvert à l'administration et à l'assistante technique (route et menu, ROLES_CONTRATS_RECURRENTS).
-// La liste ne porte aucun prix : les lignes se lisent sur la fiche.
+// La liste ne porte aucun prix : les lignes se lisent sur la fiche. Depuis K-4b, un lien mène à la liste des augmentations
+// annuelles à venir des abonnements.
 // ---------------------------------------------------------------------------
 export default function ContratsRecurrents() {
   const navigate = useNavigate();
@@ -43,7 +44,10 @@ export default function ContratsRecurrents() {
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div><h1 className="text-2xl font-bold text-gray-900">Contrats récurrents</h1>
         <p className="text-gray-600">Abonnements et maintenances au forfait : options, lignes de prix et contrat de maintenance (visites) rattaché.</p></div>
-      <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/contrats-recurrents/augmentations" className="btn btn-secondary">Augmentations à venir</Link>
+        <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
+      </div>
     </div>
     {formulaireOuvert && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(false)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
     <label className="text-sm text-gray-700 flex items-center gap-2">Statut

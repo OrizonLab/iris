@@ -28,6 +28,7 @@ import MaJournee from './pages/MaJournee';
 import ContratsMaintenance from './pages/ContratsMaintenance';
 import ContratsRecurrents from './pages/ContratsRecurrents';
 import ContratRecurrentDetail from './pages/ContratRecurrentDetail';
+import AugmentationsAbonnements from './pages/AugmentationsAbonnements';
 import Factures from './pages/Factures';
 import Reglements from './pages/Reglements';
 import Comptabilite from './pages/Comptabilite';
@@ -172,6 +173,12 @@ function App() {
         <Route path="/contrats-recurrents" element={
           <PrivateRoute requiredRoles={ROLES_CONTRATS_RECURRENTS}>
             <ContratsRecurrents />
+          </PrivateRoute>
+        } />
+        {/* Augmentations annuelles à venir des abonnements (K-4b) : mêmes comptes que le registre. */}
+        <Route path="/contrats-recurrents/augmentations" element={
+          <PrivateRoute requiredRoles={ROLES_CONTRATS_RECURRENTS}>
+            <AugmentationsAbonnements />
           </PrivateRoute>
         } />
         <Route path="/contrats-recurrents/:id" element={

@@ -14,6 +14,7 @@ import { uniteLigneEcheance } from '../factures/lignesTva';
 import { optionDebitsEmission as optionDebitsEmissionDe } from '../factures/copiesEmission';
 import { STATUT_ABANDONNEE } from '../factures/abandon';
 import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
+import { avecAugmentationsDues, poserAugmentations } from './augmentationsPose';
 import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, calculerEcheancier } from './echeancier';
 import {
   DESIGNATION_MAX, type EcheanceFigee, MENTION_REGULARISATION_PAR_DEFAUT, centimesDe, dateAuPlusTotComplement, dernierJourCouvert,
@@ -117,16 +118,18 @@ function preparerFacture(periode: PeriodeEcheancier, lignesContrat: LigneContrat
 
 // Contrat, échéancier et période demandée, dans l'ordre des refus de la création (§ 3.2.4, points 2 et 3) : contrat
 // introuvable (404) ; annulé (409 ; terminé admis, K-1b Q6 d) ; client inactif (404) ; échéancier hors limites (422) ;
-// période absente (404).
+// période absente (404). Depuis K-4b, lignes comprises les augmentations dues de l'année (avecAugmentationsDues) : l'aperçu
+// calcule ainsi la facture que la création, qui les pose d'abord, rendra (B1 du contrôle avant le code).
 async function lirePeriode(tx: Prisma.TransactionClient, contratId: string, periodeDebut: string) {
-  const contrat = await tx.contratRecurrent.findUnique({
+  const lu = await tx.contratRecurrent.findUnique({
     where: { id: contratId },
     include: { lignes: { orderBy: { ordre: 'asc' } }, client: { select: { id: true, raisonSociale: true, actif: true } } },
   });
-  if (!contrat) return refuser(404, REFUS_CONTRAT_INTROUVABLE);
-  if (contrat.statut === 'ANNULE') return refuser(409, REFUS_CONTRAT_ANNULE);
-  if (!contrat.client.actif) return refuser(404, 'Client introuvable.');
+  if (!lu) return refuser(404, REFUS_CONTRAT_INTROUVABLE);
+  if (lu.statut === 'ANNULE') return refuser(409, REFUS_CONTRAT_ANNULE);
+  if (!lu.client.actif) return refuser(404, 'Client introuvable.');
   const aujourdhui = await aujourdhuiSociete(tx);
+  const { contrat } = await avecAugmentationsDues(tx, lu, aujourdhui);
   const echeancier = echeancierOuRefus(contrat, aujourdhui);
   const periode = echeancier.periodes.find((p) => p.debut === periodeDebut);
   if (!periode) return refuser(404, REFUS_PERIODE_ABSENTE);
@@ -417,7 +420,10 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
         const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
         if (dateEmissionEstFuture(dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
         // 2. et 3. Contrat, client, échéancier, période, sous le verrou du contrat (celui de l'ajout et de la clôture d'une ligne).
+        // Depuis K-4b (choix 5 de #971), les augmentations dues de l'année sont posées d'abord, par le compte qui crée la
+        // facture ; un refus plus bas annule aussi leur pose.
         await verrouillerContratRecurrent(tx, paramId(req));
+        await poserAugmentations(tx, paramId(req), await aujourdhuiSociete(tx), req);
         const { contrat, aujourdhui, echeancier, periode } = await lirePeriode(tx, paramId(req), periodeDebut);
         // 4. Concordance V-1 : aucune écriture en cas d'écart.
         const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));

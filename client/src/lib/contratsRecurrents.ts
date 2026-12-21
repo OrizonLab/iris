@@ -58,6 +58,15 @@ export type PeriodeEcheancier = {
 export type Echeancier = {
   aujourdhui: string; finEngagement: string | null; finFacturation: string | null; calculeJusquAu: string | null;
   sansFinConnue: boolean; periodes: PeriodeEcheancier[]; ecartConcordance?: string | null;
+  // Depuis K-4b : augmentation annuelle d'un abonnement actif à taux non nul (null sinon).
+  augmentation?: InfoAugmentation | null;
+};
+// Augmentation annuelle vue par l'échéancier (K-4b) : taux du contrat, prochaine date d'effet, augmentations dues de l'année
+// que l'échéancier montre déjà au nouveau prix (posées au prochain passage de la tâche ou à la prochaine facture), et lignes
+// exclues cette année par un choix, avec le message du serveur.
+export type InfoAugmentation = {
+  tauxAugmentation: number; prochaineDateEffet: string; dues: { ligneId: string; dateEffet: string }[];
+  alertes: { ligneId: string; designation: string; dateEffet: string; message: string }[];
 };
 
 export type EntreeJournalContrat = {
@@ -79,7 +88,7 @@ export const LIBELLES_ACTION: Record<string, string> = {
   CREATION: 'Création', MODIFICATION: 'Modification', CLOTURE: 'Clôture', ANNULATION: 'Annulation',
   RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
   AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne',
-  MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
+  MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle', AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne',
 };
 // Statuts d'un contrat de maintenance (visites), affichés à côté du contrat récurrent qui le facture.
 export const LIBELLES_STATUT_MAINTENANCE: Record<string, string> = {
@@ -143,7 +152,7 @@ export function tauxRemiseSociete(remises: RemisesSociete | null, periodicite: n
 // --- Augmentation annuelle d'un abonnement (lot (k), K-4a) ---
 // NK-16 (« un pourcentage a parametrer sera dans les parametre. Si 0 pas d'augmentation automatique ») et réponse de Nelson du
 // 21-12-2026 « Copié sur chaque contrat » : le taux des paramètres préremplit celui d'un nouvel abonnement ; chaque abonnement
-// garde le sien, modifiable avec un motif. Aucune augmentation n'est encore calculée ni posée (K-4b).
+// garde le sien, modifiable avec un motif. Depuis K-4b, l'augmentation est calculée et posée chaque 1er janvier (serveur).
 export const LIBELLE_AUGMENTATION = 'Augmentation annuelle';
 export const TITRE_TAUX_AUGMENTATION = 'Augmentation d’au moins 0 et de moins de 100 %, deux décimales au plus (par exemple 2,5) ; 0 : aucune augmentation';
 export const augmentationLisible = (taux: number | null | undefined) =>
@@ -153,6 +162,28 @@ export const augmentationLisible = (taux: number | null | undefined) =>
 export const RAPPEL_CLAUSE_AUGMENTATION = 'Le contrat signé avec le client doit prévoir cette augmentation (taux, date d’application et première application). '
   + 'La clause est rédigée par la société et relue par un juriste. Avec un particulier, elle doit figurer dans l’écrit qu’il a accepté : '
   + 'un prix changé par la seule société n’est admis que dans un contrat à durée indéterminée, avec un préavis et la faculté de résilier.';
+
+// Phrases de l'échéancier d'un abonnement à augmentation annuelle (K-4b).
+export function phrasesAugmentation(info: InfoAugmentation): string[] {
+  const phrases = [`${LIBELLE_AUGMENTATION} de ${fmtPourcentage(info.tauxAugmentation, 2)} : les lignes en cours depuis douze mois au moins seront augmentées le ${jourDe(info.prochaineDateEffet)} ; l’échéancier les montre encore au prix en cours.`];
+  if (info.dues.length) {
+    const n = info.dues.length;
+    phrases.push(`Augmentation du ${jourDe(info.dues[0].dateEffet)} comprise pour ${n} ligne${n > 1 ? 's' : ''} : elle sera enregistrée au prochain passage de la tâche des augmentations ou à la prochaine facture.`);
+  }
+  return phrases;
+}
+
+// Liste des augmentations à venir (K-4b, GET /api/contrats-recurrents/augmentations).
+export type EtatAugmentation = 'A_POSER' | 'PREVUE' | 'NON_POSEE' | 'SANS_AUGMENTATION';
+export const LIBELLES_ETAT_AUGMENTATION: Record<EtatAugmentation, string> = {
+  A_POSER: 'Due, à enregistrer', PREVUE: 'Prévue', NON_POSEE: 'Non posée cette année', SANS_AUGMENTATION: 'Sans augmentation',
+};
+export type LigneAugmentation = {
+  contrat: { id: string; libelle: string; tauxAugmentation: number }; client: { id: string; raisonSociale: string; typeClient: string };
+  ligne: { id: string; designation: string; quantite: number; prixUnitaireHt: number; prixPeriodeHt: number | null };
+  dateEffet: string; etat: EtatAugmentation; message: string | null; raison?: string;
+  tauxAugmentation?: number; prixUnitaireHt?: number; nouveauPrixUnitaireHt?: number; prixPeriodeHt?: number | null; nouveauPrixPeriodeHt?: number | null;
+};
 
 export const remiseLisible = (taux: number | null | undefined) => (taux === null || taux === undefined ? '—' : fmtPourcentage(taux, 2));
 // Remise du contrat sur sa fiche : son taux, « Aucune » vide sur un contrat remisable, « — » ailleurs.
@@ -393,6 +424,13 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
       return [`Ligne ajoutée : ${ligneLisible(apres)}`];
     case 'CLOTURE_LIGNE':
       return [`Ligne « ${texte(apres?.designation)} » : ${finDeLigne({ dateDebut: texte(apres?.dateDebut), dateFin: texte(apres?.dateFin) || null }).toLowerCase()}`];
+    case 'AUGMENTATION_LIGNE': {
+      const nouvelle = objet(apres?.nouvelleLigne);
+      const prix = (v: unknown) => (typeof v === 'number' ? fmtEuroCentime(v) : '—');
+      const periode = typeof avant?.prixPeriodeHt === 'number' && typeof nouvelle?.prixPeriodeHt === 'number'
+        ? ` ; prix de la période HT saisi ${prix(avant.prixPeriodeHt)} → ${prix(nouvelle.prixPeriodeHt)} par unité` : '';
+      return [`Ligne « ${texte(avant?.designation)} » augmentée de ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))} au ${jourDe(texte(apres?.dateEffet))} : prix unitaire HT ${prix(avant?.prixUnitaireHt)} → ${prix(nouvelle?.prixUnitaireHt)} par mois${periode}`];
+    }
     case 'MODIFICATION_TAUX_AUGMENTATION':
       return [`${LIBELLE_AUGMENTATION} : ${augmentationLisible(nombreOuNul(avant?.tauxAugmentation))} → ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))}`];
     default:

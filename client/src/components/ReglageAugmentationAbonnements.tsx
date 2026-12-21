@@ -11,7 +11,8 @@ import { LIBELLE_AUGMENTATION, TITRE_TAUX_AUGMENTATION } from '../lib/contratsRe
 // n'envoie que ce taux (PUT /api/parametres, comme les remises ; choix par défaut, à confirmer). Toujours renseigné (0 à
 // l'installation : aucune augmentation) ; le serveur refuse le vide, un taux négatif ou d'au moins 100 %, et journalise le
 // changement. Le taux est copié sur chaque abonnement à sa création : le changer ne touche aucun contrat existant (avis de
-// l'expert-comptable du 21-12-2026, R-K4-1). Aucune augmentation n'est encore posée sur les prix (K-4b).
+// l'expert-comptable du 21-12-2026, R-K4-1). Depuis K-4b, les prix sont augmentés chaque 1er janvier selon le taux de chaque
+// contrat (réponse de Nelson du 21-12-2026, « Oui, les huit choix prudents »).
 // ---------------------------------------------------------------------------
 export default function ReglageAugmentationAbonnements({ valeur, onEnregistre }: {
   valeur: number | undefined; onEnregistre: (tauxAugmentationAbonnements: number) => void;
@@ -51,7 +52,7 @@ export default function ReglageAugmentationAbonnements({ valeur, onEnregistre }:
     <div id={`${id}-aide`} className="text-xs text-muted space-y-0.5">
       <p className="m-0">0 % : aucune augmentation. Ce taux est copié sur chaque abonnement à sa création, et chaque abonnement garde le sien, modifiable depuis sa fiche avec un motif.</p>
       <p className="m-0">Le changer ne touche aucun contrat existant. Les contrats de maintenance ne sont pas concernés.</p>
-      <p className="m-0">Les prix ne sont pas encore augmentés automatiquement.</p>
+      <p className="m-0">Chaque 1er janvier, Iris augmente du taux de son contrat le prix des lignes d’un abonnement actif ouvertes depuis douze mois au moins ; la liste « Augmentations à venir » des contrats récurrents les montre à l’avance.</p>
     </div>
     <button type="submit" className="btn btn-primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer le taux'}</button>
   </form>;
