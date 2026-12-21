@@ -882,14 +882,20 @@ test('historique de l’augmentation d’une ligne : « Ligne « … » augment�
 // Échéancier (K-4b, bloc « Augmentation annuelle ») : le taux et la prochaine date d'effet ; l'augmentation de l'année déjà
 // comprise, avec le nombre de lignes (singulier, pluriel). Écarte : « 2.5 % » ; une date ISO ; « 1 lignes » ; une phrase sur
 // l'augmentation comprise quand aucune n'est due.
-test('phrases de l’échéancier : taux et prochaine date d’effet au format français ; augmentation de l’année comprise pour 1 ligne ou pour n lignes', () => {
-  const info = (dues: number, taux = 2.5) => ({ tauxAugmentation: taux, prochaineDateEffet: '2028-01-01', alertes: [],
+// Première phrase : texte de l'avis de l'expert-comptable du 21-12-2026 sur #976 (précision proposée) ; la date de début « au
+// plus tard » est la prochaine date d'effet moins un an (réponse de Nelson du 21-12-2026 : « 1er janvier, après 12 mois au
+// moins »). Écarte : la date d'effet elle-même (01-01-2028), la veille de la date d'effet un an plus tôt (31-12-2026), une date
+// fixe qui ne suit pas la date d'effet, l'année seule ou une date ISO.
+test('phrases de l’échéancier : taux et prochaine date d’effet au format français, lignes commencées au plus tard un an avant ; augmentation de l’année comprise pour 1 ligne ou pour n lignes', () => {
+  const info = (dues: number, taux = 2.5, prochaineDateEffet = '2028-01-01') => ({ tauxAugmentation: taux, prochaineDateEffet, alertes: [],
     dues: Array.from({ length: dues }, (_, i) => ({ ligneId: `l-${i}`, dateEffet: '2027-01-01' })) });
-  const premiere = 'Augmentation annuelle de 2,5 % : les lignes en cours depuis douze mois au moins seront augmentées le 01-01-2028 ; l’échéancier les montre encore au prix en cours.';
+  const premiere = 'Augmentation annuelle de 2,5 % : le 01-01-2028, les lignes sans date de fin commencées au plus tard le 01-01-2027 seront augmentées, sauf exclusion signalée ; d’ici là, l’échéancier les montre au prix en cours.';
   assert.deepEqual(phrasesAugmentation(info(0)), [premiere]);
   assert.deepEqual(phrasesAugmentation(info(1)), [premiere, 'Augmentation du 01-01-2027 comprise pour 1 ligne : elle sera enregistrée au prochain passage de la tâche des augmentations ou à la prochaine facture.']);
   assert.deepEqual(phrasesAugmentation(info(3)), [premiere, 'Augmentation du 01-01-2027 comprise pour 3 lignes : elle sera enregistrée au prochain passage de la tâche des augmentations ou à la prochaine facture.']);
   assert.equal(phrasesAugmentation(info(0, 1.25))[0].slice(0, 32), 'Augmentation annuelle de 1,25 % ');
+  // Date « au plus tard » : exactement une année de moins que la date d'effet, qui la suit (01-01-2031 → 01-01-2030).
+  assert.deepEqual(phrasesAugmentation(info(0, 2.5, '2031-01-01')), ['Augmentation annuelle de 2,5 % : le 01-01-2031, les lignes sans date de fin commencées au plus tard le 01-01-2030 seront augmentées, sauf exclusion signalée ; d’ici là, l’échéancier les montre au prix en cours.']);
 });
 
 // Liste des augmentations à venir : les états sont exactement ceux que le serveur écrit (augmentationsPose.ts, « etat: '…' »),
@@ -912,7 +918,7 @@ test('états de la liste des augmentations : exactement les quatre états du ser
 test('écran des augmentations à venir : textes français sans sigle, route gardée par les rôles du registre avant /:id, liens depuis la liste et l’échéancier ; aide du réglage à jour', () => {
   const page = textesDEcran('pages/AugmentationsAbonnements.tsx');
   assert.ok(page.includes('Augmentations annuelles à venir') && page.includes('Aucune augmentation à venir.'), page.join(' | '));
-  for (const enTete of ['Client', 'Contrat', 'Ligne', 'Date d’effet', 'Taux', 'Prix unitaire HT par mois', 'Prix de la période HT saisi', 'État']) assert.ok(page.includes(enTete), `en-tête « ${enTete} »`);
+  for (const enTete of ['Client', 'Contrat', 'Ligne', 'Date d’effet', 'Taux', 'Prix unitaire HT par mois', 'Prix de la période HT saisi, par unité', 'État']) assert.ok(page.includes(enTete), `en-tête « ${enTete} »`);
   const echeancier = textesDEcran('components/EcheancierContrat.tsx').filter((t) => /augmentation/i.test(t));
   assert.ok(echeancier.includes('Voir les augmentations à venir'), echeancier.join(' | '));
   // « HT » est le seul sigle de ces textes, celui des prix de la fiche (« Prix unitaire HT », LignesContratRecurrent.tsx) et du
@@ -930,5 +936,8 @@ test('écran des augmentations à venir : textes français sans sigle, route gar
   assert.ok(readFileSync(path.join(SOURCES_CLIENT, 'components/EcheancierContrat.tsx'), 'utf8').includes('aria-label="Augmentation annuelle"'));
   const aide = textesDEcran('components/ReglageAugmentationAbonnements.tsx').join(' ');
   assert.doesNotMatch(aide, /pas encore augmentés/);
-  assert.match(aide, /Chaque 1er janvier, Iris augmente du taux de son contrat le prix des lignes d’un abonnement actif ouvertes depuis douze mois au moins/);
+  // Aide complétée selon l'avis de l'expert-comptable du 21-12-2026 sur #976 (réserve 1 : base hors taxes, arrondi, factures
+  // émises intactes, clause du contrat signé ou des conditions générales).
+  assert.match(aide, /Chaque 1er janvier, Iris augmente, du taux propre à chaque abonnement actif, le prix unitaire hors taxes des lignes sans date de fin commencées douze mois au moins avant cette date, au centime le plus proche ; aucune facture émise n’est modifiée\./);
+  assert.match(aide, /Un taux ne s’applique que si le contrat signé, ou les conditions générales acceptées par le client, prévoit l’augmentation\./);
 });

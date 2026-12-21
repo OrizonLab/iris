@@ -266,12 +266,30 @@ describe(TITRE, () => {
     assert.ok(joue > 100 && neJouePas > 100, `plafond : joue ${joue} fois, ne joue pas ${neJouePas} fois`);
   });
 
-  test('messages des lignes exclues : exactement les quatre raisons, textes du serveur', () => {
+  // Borne des colonnes DECIMAL(12,2) des prix (R1 de l'audit des montants de #976, choix par défaut à confirmer) : un nouveau
+  // prix au-delà du plus grand montant admis (9 999 999 999,99 €) ne s'enregistre pas : alerte PRIX_HORS_LIMITES. 9 756 097 560,97 €
+  // à 2,5 % → 9 999 999 999,994 → 9 999 999 999,99 € : due ; 9 756 097 560,98 € → 10 000 000 000,00 € : alerte. Prix de la période
+  // saisi : 3 333 333 333,33 € par mois, 9 999 999 999,99 € par trimestre → 3 416 666 666,66 € (admis) et 10 249 999 999,98 €
+  // (plafonné à 3 × 3 416 666 666,66 €, au-delà) : alerte. Écarte : une augmentation posée au-delà du plafond (débordement numérique
+  // en base à chaque passage de la tâche et à chaque création d'une facture du contrat) ; un contrôle du seul prix unitaire.
+  test('plafond des montants : nouveau prix unitaire ou de la période au-delà de 9 999 999 999,99 € → alerte PRIX_HORS_LIMITES ; au plafond exact, due', () => {
+    assert.deepEqual(evaluerAugmentation(ligne({ prixUnitaireHt: '9756097560.97' }), contrat(), EFFET), due(975609756097n, 999999999999n));
+    assert.deepEqual(evaluerAugmentation(ligne({ prixUnitaireHt: '9756097560.98' }), contrat(), EFFET), sans('PRIX_HORS_LIMITES'));
+    assert.equal(temoin(975609756098n, 250n), 1000000000000n, 'témoin : 10 000 000 000,00 €');
+    const trimestriel = contrat({ periodiciteFacturationMois: 3 });
+    assert.deepEqual(evaluerAugmentation(ligne({ prixUnitaireHt: '3333333333.33', prixPeriodeHt: '9999999999.99' }), trimestriel, EFFET), sans('PRIX_HORS_LIMITES'));
+    assert.equal(temoin(333333333333n, 250n), 341666666666n, 'témoin : prix unitaire admis');
+    assert.deepEqual(evaluerAugmentation(ligne({ prixUnitaireHt: '3333333333.33', prixPeriodeHt: '9000000000.00' }), trimestriel, EFFET),
+      due(333333333333n, 341666666666n, { prixPeriodeCentimes: 900000000000n, nouveauPrixPeriodeCentimes: 922500000000n }));
+  });
+
+  test('messages des lignes exclues : exactement les cinq raisons, textes du serveur', () => {
     assert.deepEqual(MESSAGES_SANS_AUGMENTATION, {
       DATE_DE_FIN: 'Ligne avec une date de fin : elle n’est pas augmentée.',
       FIN_ENGAGEMENT: 'Le contrat s’arrête à la fin de son engagement, sans reconduction tacite : aucune augmentation après cette date.',
-      PERIODE_FACTUREE: 'La période qui commence à la date d’effet est déjà facturée à l’ancien prix : l’augmentation n’est pas posée cette année. Facturez l’écart à la main si vous le souhaitez ; la facture émise n’est pas modifiée.',
+      PERIODE_FACTUREE: 'Une période qui commence à la date d’effet ou après est déjà facturée à l’ancien prix (facture émise ou brouillon) : l’augmentation n’est pas posée cette année sur cette ligne, toutes ses périodes de l’année restent à l’ancien prix, et l’augmentation suivante partira de ce prix. Si le contrat prévoit l’augmentation et que vous souhaitez l’appliquer, facturez l’écart par une facture distincte qui renvoie à la facture initiale (numéro et date) ; aucune facture émise n’est modifiée.',
       PRIX_INCHANGE: 'L’arrondi au centime laisse le prix inchangé : aucune augmentation.',
+      PRIX_HORS_LIMITES: 'Le nouveau prix dépasserait le plus grand montant admis (9 999 999 999,99 €) : aucune augmentation.',
     });
   });
 

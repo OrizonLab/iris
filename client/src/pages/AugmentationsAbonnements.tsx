@@ -43,9 +43,11 @@ export default function AugmentationsAbonnements() {
       <Link to="/contrats-recurrents" className="text-sm underline">Contrats récurrents</Link>
       <h1 className="text-2xl font-bold text-gray-900">Augmentations annuelles à venir</h1>
       <p className="text-gray-600 m-0">
-        Abonnements actifs dont le taux d’augmentation n’est pas nul. Chaque ligne en cours depuis douze mois au moins est augmentée le
-        1er janvier, au prix en cours plus le taux du contrat, arrondi au centime le plus proche. Les nouveaux prix ci-dessous sont
-        calculés au taux et au prix d’aujourd’hui ; informez vos clients selon les conditions de leur contrat.
+        Abonnements actifs dont le taux d’augmentation n’est pas nul. Le 1er janvier, chaque ligne sans date de fin commencée douze
+        mois au moins avant cette date est augmentée du taux de son contrat (prix unitaire hors taxes en cours plus le taux, au centime le plus
+        proche), sauf exclusion indiquée. Les prix prévus sont calculés au taux d’aujourd’hui, à partir du prix en cours ou, si
+        l’augmentation de cette année n’est pas encore enregistrée, du prix qu’elle donnera ; le prix réel est calculé le jour où
+        elle est enregistrée. Informez vos clients selon les conditions de leur contrat.
       </p>
     </div>
     {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
@@ -56,7 +58,7 @@ export default function AugmentationsAbonnements() {
           <thead><tr className="text-left text-gray-500 border-b">
             <th className="py-2 pr-3">Client</th><th className="py-2 pr-3">Contrat</th><th className="py-2 pr-3">Ligne</th>
             <th className="py-2 pr-3">Date d’effet</th><th className="py-2 pr-3">Taux</th>
-            <th className="py-2 pr-3">Prix unitaire HT par mois</th><th className="py-2 pr-3">Prix de la période HT saisi</th><th className="py-2">État</th>
+            <th className="py-2 pr-3">Prix unitaire HT par mois</th><th className="py-2 pr-3">Prix de la période HT saisi, par unité</th><th className="py-2">État</th>
           </tr></thead>
           <tbody>{lignes.map((l) => (
             <tr key={`${l.ligne.id}-${l.dateEffet}-${l.etat}`} className="border-b last:border-0 align-top">

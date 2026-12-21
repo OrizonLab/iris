@@ -158,14 +158,21 @@ export const TITRE_TAUX_AUGMENTATION = 'Augmentation d’au moins 0 et de moins 
 export const augmentationLisible = (taux: number | null | undefined) =>
   (taux === null || taux === undefined ? '—' : Number(taux) === 0 ? 'Aucune (0 %)' : fmtPourcentage(taux, 2));
 // Rappel affiché à la création d'un abonnement et à la modification de son taux (avis de l'expert-comptable du 21-12-2026,
-// issue #971 : R-K4-5 et tableau des clients) ; non bloquant : Iris ne voit pas le contrat signé.
-export const RAPPEL_CLAUSE_AUGMENTATION = 'Le contrat signé avec le client doit prévoir cette augmentation (taux, date d’application et première application). '
-  + 'La clause est rédigée par la société et relue par un juriste. Avec un particulier, elle doit figurer dans l’écrit qu’il a accepté : '
-  + 'un prix changé par la seule société n’est admis que dans un contrat à durée indéterminée, avec un préavis et la faculté de résilier.';
+// issue #971 : R-K4-5 et tableau des clients ; texte complété selon son avis sur #976, réserve 1) ; non bloquant : Iris ne
+// voit pas le contrat signé.
+export const RAPPEL_CLAUSE_AUGMENTATION = 'Le contrat signé avec le client doit prévoir cette augmentation, dans son texte ou dans les conditions générales de vente qu’il a acceptées : '
+  + 'taux, date d’application (le 1er janvier), première application (le premier 1er janvier où la ligne a douze mois au moins), '
+  + 'base (prix unitaire hors taxes en vigueur) et arrondi (au centime le plus proche, demi-centime au-dessus). '
+  + 'La clause est rédigée par la société et relue par un juriste. Changer ce taux sur un contrat déjà signé change son prix : il faut l’accord du client, sauf clause qui le permet. '
+  + 'Avec un particulier, la clause doit figurer dans l’écrit qu’il accepte, ou dans un document auquel cet écrit renvoie expressément et qu’il a connu avant de signer ; '
+  + 'une clause qui laisse la société seule changer le prix n’est admise que dans un contrat à durée indéterminée, si le client en est averti dans un délai raisonnable pour pouvoir résilier.';
 
 // Phrases de l'échéancier d'un abonnement à augmentation annuelle (K-4b).
 export function phrasesAugmentation(info: InfoAugmentation): string[] {
-  const phrases = [`${LIBELLE_AUGMENTATION} de ${fmtPourcentage(info.tauxAugmentation, 2)} : les lignes en cours depuis douze mois au moins seront augmentées le ${jourDe(info.prochaineDateEffet)} ; l’échéancier les montre encore au prix en cours.`];
+  // Texte de l'avis de l'expert-comptable du 21-12-2026 sur #976 (précision proposée).
+  const anneeEffet = Number(info.prochaineDateEffet.slice(0, 4));
+  const debutAuPlusTard = `${String(anneeEffet - 1).padStart(4, '0')}${info.prochaineDateEffet.slice(4)}`;
+  const phrases = [`${LIBELLE_AUGMENTATION} de ${fmtPourcentage(info.tauxAugmentation, 2)} : le ${jourDe(info.prochaineDateEffet)}, les lignes sans date de fin commencées au plus tard le ${jourDe(debutAuPlusTard)} seront augmentées, sauf exclusion signalée ; d’ici là, l’échéancier les montre au prix en cours.`];
   if (info.dues.length) {
     const n = info.dues.length;
     phrases.push(`Augmentation du ${jourDe(info.dues[0].dateEffet)} comprise pour ${n} ligne${n > 1 ? 's' : ''} : elle sera enregistrée au prochain passage de la tâche des augmentations ou à la prochaine facture.`);

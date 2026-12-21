@@ -52,7 +52,7 @@ export default function ReglageAugmentationAbonnements({ valeur, onEnregistre }:
     <div id={`${id}-aide`} className="text-xs text-muted space-y-0.5">
       <p className="m-0">0 % : aucune augmentation. Ce taux est copié sur chaque abonnement à sa création, et chaque abonnement garde le sien, modifiable depuis sa fiche avec un motif.</p>
       <p className="m-0">Le changer ne touche aucun contrat existant. Les contrats de maintenance ne sont pas concernés.</p>
-      <p className="m-0">Chaque 1er janvier, Iris augmente du taux de son contrat le prix des lignes d’un abonnement actif ouvertes depuis douze mois au moins ; la liste « Augmentations à venir » des contrats récurrents les montre à l’avance.</p>
+      <p className="m-0">Chaque 1er janvier, Iris augmente, du taux propre à chaque abonnement actif, le prix unitaire hors taxes des lignes sans date de fin commencées douze mois au moins avant cette date, au centime le plus proche ; aucune facture émise n’est modifiée. Un taux ne s’applique que si le contrat signé, ou les conditions générales acceptées par le client, prévoit l’augmentation. La liste « Augmentations à venir » des contrats récurrents les montre à l’avance.</p>
     </div>
     <button type="submit" className="btn btn-primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer le taux'}</button>
   </form>;

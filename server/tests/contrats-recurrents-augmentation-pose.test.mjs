@@ -33,6 +33,7 @@
 // Fichier propre au lot, avec sa base jetable (copie du modèle migré, par le banc d'aides/facture-echeance.mjs) ; sans
 // TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test, { before, describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc } from './aides/facture-echeance.mjs';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
@@ -47,7 +48,7 @@ const ACTION = 'AUGMENTATION_LIGNE';
 const MESSAGES = {
   DATE_DE_FIN: 'Ligne avec une date de fin : elle n’est pas augmentée.',
   FIN_ENGAGEMENT: 'Le contrat s’arrête à la fin de son engagement, sans reconduction tacite : aucune augmentation après cette date.',
-  PERIODE_FACTUREE: 'La période qui commence à la date d’effet est déjà facturée à l’ancien prix : l’augmentation n’est pas posée cette année. Facturez l’écart à la main si vous le souhaitez ; la facture émise n’est pas modifiée.',
+  PERIODE_FACTUREE: 'Une période qui commence à la date d’effet ou après est déjà facturée à l’ancien prix (facture émise ou brouillon) : l’augmentation n’est pas posée cette année sur cette ligne, toutes ses périodes de l’année restent à l’ancien prix, et l’augmentation suivante partira de ce prix. Si le contrat prévoit l’augmentation et que vous souhaitez l’appliquer, facturez l’écart par une facture distincte qui renvoie à la facture initiale (numéro et date) ; aucune facture émise n’est modifiée.',
   PRIX_INCHANGE: 'L’arrondi au centime laisse le prix inchangé : aucune augmentation.',
 };
 const A_POSER = 'Augmentation due, posée au prochain passage de la tâche ou à la prochaine facture.';
@@ -563,6 +564,167 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([entrees[0].auteurId, entrees[0].motif], parLaTache ? [COMPTE_SYSTEME.id, motifTache('2,5', `01-01-${A()}`)] : [b.comptes.AD.id, motifFacture('2,5', `01-01-${A()}`)]);
       assert.deepEqual((await lignesEnBase(contrat.id)).map((l) => [l.prixUnitaireHt, l.dateFin]), [['49.80', `${A() - 1}-12-31`], ['51.05', null]]);
       assert.equal((await b.facture(creation.body.id)).totalHt, '51.05');
+    });
+
+    // ==================================================================================================================
+    // Ajouts de l'audit des montants de #976 (premier passage) : prix de la période saisi et remise à la pose, période
+    // facturée puis annulée, brouillon, borne des colonnes des prix.
+    // ==================================================================================================================
+
+    // Abonnement annuel à échoir, remise du contrat de 5 %, à 2,5 % ; lignes du 01-01-(A-1) : L1 10,19 € par mois, prix de la
+    // période saisi 110,00 € ; L2 49,90 € par mois, sans prix saisi ; L3 10,19 € par mois, prix saisi au plafond 122,28 €. Au
+    // 01-01-A : L1 → 10,44 € et 112,75 € (110 × 1,025) ; L2 → 51,15 €, année 51,15 × 12 × 0,95 = 583,11 € (exemple de l'avis de
+    // l'expert-comptable, #971) ; L3 → 10,44 € et 125,28 € (122,28 × 1,025 = 125,337 → 125,34 €, plafonné à 10,44 × 12). Aperçu de
+    // l'année A et création par l'assistante technique : 821,14 € HT ; chaque ligne nouvelle porte en base le prix de la période
+    // augmenté. Écarte, à la pose : le prix de la période gardé tel quel (option (c) de l'avis : 110,00 € et 122,28 €, refus de la
+    // création, total 815,39 € au lieu de celui de l'aperçu) ou abandonné (option (b) : remise du contrat, 10,44 × 12 × 0,95 =
+    // 119,02 €, total 821,15 €) ; la remise appliquée au prix de l'année déjà remisé puis augmenté (568,86 × 1,025 = 583,08 €).
+    test('prix de la période saisi et remise : la pose écrit 112,75 € et 125,28 € (plafond), l’année se facture 112,75 + 583,11 + 125,28 = 821,14 € HT, aperçu égal à la création', async () => {
+      const contrat = await abonnement([
+        ligne('TEST L1 prix saisi', '10,19', { prixPeriodeHt: '110,00' }),
+        ligne('TEST L2 remise du contrat', '49,90'),
+        ligne('TEST L3 prix saisi au plafond', '10,19', { prixPeriodeHt: '122,28' }),
+      ], { periodiciteFacturationMois: 12, tauxRemise: '5' });
+      await vieillir(contrat.id);
+      const debut = janvier(A());
+      const apercu = await b.sansEcriture(() => b.apercu(contrat.id, debut, b.par('AT')), 200, 'aperçu de l’année A');
+      assert.deepEqual(apercu.lignes.map((x) => [x.ligneId, x.montantHt]),
+        contrat.lignes.map((l, i) => [`augmentation:${l.id}`, [112.75, 583.11, 125.28][i]]), 'aperçu : lignes provisoires');
+      assert.equal(apercu.totalHt, 821.14);
+      const facture = await b.facturer(contrat.id, debut, { auth: b.par('AT') });
+      assert.equal((await b.facture(facture.id)).totalHt, '821.14', 'création : total de l’aperçu');
+      const lignes = await lignesEnBase(contrat.id);
+      assert.deepEqual(lignes.map((x) => [x.prixUnitaireHt, x.prixPeriodeHt, x.dateDebut, x.dateFin]), [
+        ['10.19', '110.00', janvier(A() - 1), `${A() - 1}-12-31`],
+        ['49.90', null, janvier(A() - 1), `${A() - 1}-12-31`],
+        ['10.19', '122.28', janvier(A() - 1), `${A() - 1}-12-31`],
+        ['10.44', '112.75', debut, null],
+        ['51.15', null, debut, null],
+        ['10.44', '125.28', debut, null],
+      ]);
+      assert.deepEqual((await b.echeancesDeFacture(facture.id)).map((e) => e.montantHt).sort(), ['112.75', '125.28', '583.11']);
+    });
+
+    // Choix 4, période facturée puis annulée : abonnement mensuel créé à 0 % (état d'avant K-4b, comme l'abonnement 3 des
+    // exclusions), facture de janvier A émise à 49,90 € puis annulée par son avoir total (« Annulée, à refacturer ») ; taux de
+    // 2,5 % posé par SQL sans entrée au journal. La période n'est plus facturée : aucune alerte, la tâche pose l'augmentation,
+    // la facture et son avoir restent intacts, et janvier se refacture à 51,15 €. Écarte : une échéance annulée comptée comme
+    // facturée (alerte PERIODE_FACTUREE, rien de posé, janvier refacturé à 49,90 €).
+    test('période facturée puis annulée par l’avoir total : aucune alerte, augmentation posée, janvier refacturé à 51,15 € ; facture et avoir intacts', async () => {
+      const contrat = await abonnementVieilli([ligne('TEST Ligne refacturée', '49,90')], { tauxAugmentation: '0' });
+      const facture = await b.facturer(contrat.id, janvier(A()));
+      await b.emise(facture.id);
+      await b.ok(b.avoirTotal(facture.id));
+      await b.sql.query('UPDATE "ContratRecurrent" SET "tauxAugmentation" = 2.5 WHERE "id" = $1', [contrat.id]);
+      const avant = [await b.facture(facture.id), await b.lignesFacture(facture.id), await b.facturesDuContrat(contrat.id)];
+      const echeancier = await b.sansEcriture(() => b.appeler('get', `/contrats-recurrents/${contrat.id}/echeancier`), 200, 'échéancier');
+      assert.deepEqual([echeancier.augmentation.dues.length, echeancier.augmentation.alertes], [1, []]);
+      const bilan = await pose.poserAugmentationsDues({ aujourdhui: b.jour });
+      assert.equal(bilan.erreurs, 0, JSON.stringify(bilan));
+      assert.deepEqual((await lignesEnBase(contrat.id)).map((l) => [l.prixUnitaireHt, l.dateFin]), [['49.90', `${A() - 1}-12-31`], ['51.15', null]]);
+      assert.deepEqual([await b.facture(facture.id), await b.lignesFacture(facture.id), await b.facturesDuContrat(contrat.id)], avant, 'facture et avoir intacts');
+      const refacturee = await b.facturer(contrat.id, janvier(A()));
+      assert.equal((await b.facture(refacturee.id)).totalHt, '51.15');
+    });
+
+    // Choix 4, brouillons compris : même état d'avant K-4b, mais la facture de janvier A reste un brouillon (49,90 €). Alerte
+    // PERIODE_FACTUREE ; la tâche ne pose rien et ne compte aucune erreur ; le brouillon s'émet à 49,90 €. Écarte : les seules
+    // factures émises comptées (la tâche tenterait de clore une ligne facturée jusqu'au 31-01-A, refusée par la base à chaque
+    // passage, et l'échéancier montrerait un écart de concordance).
+    test('période en brouillon à l’ancien prix : alerte PERIODE_FACTUREE, rien de posé, aucune erreur de la tâche ; le brouillon s’émet à 49,90 €', async () => {
+      const contrat = await abonnementVieilli([ligne('TEST Ligne en brouillon', '49,90')], { tauxAugmentation: '0' });
+      const brouillon = await b.facturer(contrat.id, janvier(A()));
+      await b.sql.query('UPDATE "ContratRecurrent" SET "tauxAugmentation" = 2.5 WHERE "id" = $1', [contrat.id]);
+      const echeancier = await b.sansEcriture(() => b.appeler('get', `/contrats-recurrents/${contrat.id}/echeancier`), 200, 'échéancier');
+      assert.deepEqual([echeancier.augmentation.dues, echeancier.augmentation.alertes.map((a) => a.message), echeancier.ecartConcordance], [[], [MESSAGES.PERIODE_FACTUREE], null]);
+      const lignesAvant = await lignesEnBase(contrat.id);
+      const bilan = await pose.poserAugmentationsDues({ aujourdhui: b.jour });
+      assert.equal(bilan.erreurs, 0, JSON.stringify(bilan));
+      assert.deepEqual(await lignesEnBase(contrat.id), lignesAvant, 'rien de posé');
+      await b.emise(brouillon.id);
+      assert.deepEqual([(await b.facture(brouillon.id)).statut, (await b.facture(brouillon.id)).totalHt], ['EMISE', '49.90']);
+    });
+
+    // Borne des colonnes DECIMAL(12,2) des prix (R1 de l'audit) : abonnement mensuel à 2,5 %, une ligne de 0,5 × 9 800 000 000,00 €
+    // HT par mois, TVA 20 % (4 900 000 000,00 € HT par mois, 5 880 000 000,00 € TTC, sous le plafond de 9 999 999 999,99 €). Le
+    // nouveau prix unitaire, 10 045 000 000,00 €, ne tient pas dans la colonne : aucune augmentation, alerte PRIX_HORS_LIMITES ;
+    // décembre A-1 et janvier A se facturent à l'ancien prix ; la tâche ne compte aucune erreur. Écarte : une pose tentée (débordement
+    // numérique en base : 500 à la création de toute facture du contrat, erreur de la tâche à chaque passage, aperçu de janvier à
+    // 5 022 500 000,00 € que la création ne peut pas rendre).
+    test('plafond des montants : nouveau prix au-delà de 9 999 999 999,99 €, aucune augmentation, alerte PRIX_HORS_LIMITES ; décembre et janvier facturés à l’ancien prix ; tâche sans erreur', async () => {
+      const contrat = await abonnementVieilli([ligne('TEST Très grand prix', '9800000000', { quantite: '0,5' })]);
+      const [l] = contrat.lignes;
+      const message = 'Le nouveau prix dépasserait le plus grand montant admis (9 999 999 999,99 €) : aucune augmentation.';
+      const echeancier = await b.sansEcriture(() => b.appeler('get', `/contrats-recurrents/${contrat.id}/echeancier`), 200, 'échéancier');
+      assert.deepEqual([echeancier.augmentation.dues, echeancier.augmentation.alertes.map((a) => [a.ligneId, a.message])], [[], [[l.id, message]]]);
+      assert.equal((await b.ok(b.apercu(contrat.id, janvier(A())))).totalHt, 4900000000);
+      assert.deepEqual((await listeDe(contrat.id)).map((x) => [x.etat, x.raison, x.message]), [['NON_POSEE', 'PRIX_HORS_LIMITES', message]]);
+      const bilan = await pose.poserAugmentationsDues({ aujourdhui: b.jour });
+      assert.equal(bilan.erreurs, 0, JSON.stringify(bilan));
+      for (const debut of [`${A() - 1}-12-01`, janvier(A())]) {
+        const facture = await b.facturer(contrat.id, debut);
+        assert.equal((await b.facture(facture.id)).totalHt, '4900000000.00', debut);
+      }
+      assert.deepEqual((await lignesEnBase(contrat.id)).map((x) => [x.prixUnitaireHt, x.dateFin]), [['9800000000.00', null]]);
+    });
+
+    // La tâche prend le verrou du contrat avant de lire ses lignes : une clôture faite sous ce verrou par une autre
+    // transaction est lue telle qu'elle est validée. Écarte : une tâche qui lit les lignes hors du verrou (elle tenterait de
+    // clore une ligne déjà close et échouerait sur le déclencheur des lignes, ou poserait sur un état périmé).
+    test('concurrence : la tâche lit les lignes sous le verrou du contrat (ligne close pendant l’attente : rien de posé, aucune erreur)', async () => {
+      const contrat = await abonnementVieilli([ligne('TEST Ligne close pendant l’attente', '49,80')]);
+      const [l] = contrat.lignes;
+      const tenue = await tenirVerrou(b.prisma, async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "ContratRecurrent" WHERE "id" = ${contrat.id} FOR UPDATE`;
+        await tx.$executeRaw`UPDATE "ContratRecurrentLigne" SET "dateFin" = ${`${A() - 1}-12-31`}::timestamp WHERE "id" = ${l.id}`;
+      }, { contexte: 'verrou du contrat tenu par le test, ligne close' });
+      let bilan;
+      try {
+        const tache = pose.poserAugmentationsDues({ aujourdhui: b.jour });
+        assert.ok(await attendreArbre(b.sql, tenue.pid, { auMoins: 1 }), 'la tâche attend le verrou du contrat');
+        tenue.liberer();
+        await tenue.fin;
+        bilan = await tache;
+      } finally {
+        tenue.liberer();
+        await tenue.fin.catch(() => {});
+      }
+      assert.equal(bilan.erreurs, 0, JSON.stringify(bilan));
+      assert.deepEqual(await journalContrat(contrat.id, ACTION), [], 'rien de posé');
+      assert.deepEqual((await lignesEnBase(contrat.id)).map((x) => [x.prixUnitaireHt, x.dateFin]), [['49.80', `${A() - 1}-12-31`]]);
+    });
+
+    // ==================================================================================================================
+    // Base : ce que le compte système écrit au journal (migration 20261221150000_journal_compte_systeme_augmentation).
+    // ==================================================================================================================
+
+    // Au journal d'un contrat récurrent, le compte système n'écrit que AUGMENTATION_LIGNE ; il ne l'écrit sous aucune autre
+    // cible. Écarte : une contrainte élargie à toute action d'un contrat récurrent, à ses autres écritures (lignes, taux) ou à
+    // l'action AUGMENTATION_LIGNE sous une autre cible (le refus doit venir de auteur_check, et non d'une autre contrainte).
+    test('base : au nom du compte système, le journal d’un contrat récurrent n’admet que AUGMENTATION_LIGNE, refusée sous toute autre cible (auteur_check)', async () => {
+      const contrat = await abonnement([ligne('TEST Contrainte du compte système', '49,90')]);
+      const inserer = async (valeurs) => {
+        const ligneJournal = {
+          id: randomUUID(), chantierId: null, interventionId: null, contratMaintenanceId: null, contratRecurrentId: contrat.id, cible: 'CONTRAT_RECURRENT', cibleId: contrat.id,
+          action: 'AUGMENTATION_LIGNE', auteurId: COMPTE_SYSTEME.id, auteurNom: COMPTE_SYSTEME.nom, motif: 'TEST motif SQL', ...valeurs,
+        };
+        const colonnes = Object.keys(ligneJournal);
+        try {
+          await b.sql.query(`INSERT INTO "JournalSaisieChantier" (${colonnes.map((c) => `"${c}"`).join(', ')}) VALUES (${colonnes.map((_, i) => `$${i + 1}`).join(', ')})`, colonnes.map((c) => ligneJournal[c]));
+          return null;
+        } catch (erreur) {
+          return { code: erreur.code, contrainte: erreur.constraint, message: erreur.message };
+        }
+      };
+      assert.equal(await inserer({}), null, 'AUGMENTATION_LIGNE au nom du compte système admise');
+      for (const action of ['CREATION', 'MODIFICATION', 'CLOTURE', 'ANNULATION', 'RATTACHEMENT_MAINTENANCE', 'DETACHEMENT_MAINTENANCE', 'AJOUT_LIGNE', 'CLOTURE_LIGNE', 'MODIFICATION_TAUX_AUGMENTATION']) {
+        const erreur = await inserer({ action, motif: action === 'CREATION' ? null : 'TEST motif SQL' });
+        assert.deepEqual([erreur?.code, erreur?.contrainte], ['23514', 'JournalSaisieChantier_auteur_check'], `${action} : ${erreur?.message}`);
+      }
+      const autreCible = await inserer({ contratRecurrentId: null, clientId: b.client.id, cible: 'CLIENT', cibleId: b.client.id });
+      assert.deepEqual([autreCible?.code, autreCible?.contrainte], ['23514', 'JournalSaisieChantier_auteur_check'], `AUGMENTATION_LIGNE sous la cible CLIENT : ${autreCible?.message}`);
+      const parUnCompte = await inserer({ auteurId: b.comptes.AD.id, auteurNom: b.comptes.AD.name, action: 'AJOUT_LIGNE' });
+      assert.equal(parUnCompte, null, 'témoin : la même écriture au nom d’un compte est admise');
     });
   });
 }

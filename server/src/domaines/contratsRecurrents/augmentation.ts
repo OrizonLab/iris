@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
-import { entierDecimal } from '../../commun/montants';
+import { PLAFOND_MONTANT, entierDecimal } from '../../commun/montants';
 import { ajouterJoursCivils } from '../../commun/dates';
 import { arrondiCentimes, texteDecimal } from './remise';
 
@@ -58,12 +58,14 @@ const anneeDe = (jour: string) => Number(jour.slice(0, 4));
 // de son début, ou cet anniversaire lui-même s'il tombe un 1er janvier (« 1er janvier, après 12 mois au moins », choix 2).
 export const premiereAnneeAugmentable = (debut: string): number => anneeDe(debut) + (debut.slice(5) === '01-01' ? 1 : 2);
 
-export type RaisonSansAugmentation = 'DATE_DE_FIN' | 'FIN_ENGAGEMENT' | 'PERIODE_FACTUREE' | 'PRIX_INCHANGE';
+export type RaisonSansAugmentation = 'DATE_DE_FIN' | 'FIN_ENGAGEMENT' | 'PERIODE_FACTUREE' | 'PRIX_INCHANGE' | 'PRIX_HORS_LIMITES';
 export const MESSAGES_SANS_AUGMENTATION: Record<RaisonSansAugmentation, string> = {
   DATE_DE_FIN: 'Ligne avec une date de fin : elle n’est pas augmentée.',
   FIN_ENGAGEMENT: 'Le contrat s’arrête à la fin de son engagement, sans reconduction tacite : aucune augmentation après cette date.',
-  PERIODE_FACTUREE: 'La période qui commence à la date d’effet est déjà facturée à l’ancien prix : l’augmentation n’est pas posée cette année. Facturez l’écart à la main si vous le souhaitez ; la facture émise n’est pas modifiée.',
+  // Texte de l'avis de l'expert-comptable du 21-12-2026 sur #976 (réserve 2 ; BOI-TVA-DECLA-30-20-20-20, § 180).
+  PERIODE_FACTUREE: 'Une période qui commence à la date d’effet ou après est déjà facturée à l’ancien prix (facture émise ou brouillon) : l’augmentation n’est pas posée cette année sur cette ligne, toutes ses périodes de l’année restent à l’ancien prix, et l’augmentation suivante partira de ce prix. Si le contrat prévoit l’augmentation et que vous souhaitez l’appliquer, facturez l’écart par une facture distincte qui renvoie à la facture initiale (numéro et date) ; aucune facture émise n’est modifiée.',
   PRIX_INCHANGE: 'L’arrondi au centime laisse le prix inchangé : aucune augmentation.',
+  PRIX_HORS_LIMITES: 'Le nouveau prix dépasserait le plus grand montant admis (9 999 999 999,99 €) : aucune augmentation.',
 };
 
 export type LignePourAugmentation = {
@@ -87,13 +89,15 @@ export type EvaluationAugmentation =
   | { statut: 'NON_CONCERNEE' };
 
 const centimes = (v: unknown) => entierDecimal(texteDecimal(v, 2), 2);
+const PLAFOND_CENTIMES = BigInt(Math.round(PLAFOND_MONTANT * 100));
 const vide = (v: unknown) => v === null || v === undefined;
 
 // Augmentation d'une ligne à la date d'effet `dateEffet` (un 1er janvier). NON_CONCERNEE : contrat qui n'est pas un
 // abonnement actif, taux nul, délai de douze mois non atteint ou date d'effet antérieure à la création de la ligne ou au
 // dernier changement de taux (choix 1 et 2). SANS_AUGMENTATION : la ligne serait concernée, mais un choix l'exclut, avec sa
-// raison (choix 3, 4 et 6), pour l'alerte. DUE : nouveaux prix (choix 7) ; le prix de la période saisi à la main est augmenté
-// du même taux, même arrondi, sans dépasser le nouveau prix mensuel × le nombre de mois de la période (R-K4-2).
+// raison (choix 3, 4 et 6, et plafond des montants), pour l'alerte. DUE : nouveaux prix (choix 7) ; le prix de la période
+// saisi à la main est augmenté du même taux, même arrondi, sans dépasser le nouveau prix mensuel × le nombre de mois de la
+// période (R-K4-2).
 export function evaluerAugmentation(ligne: LignePourAugmentation, contrat: ContratPourAugmentation, dateEffet: string): EvaluationAugmentation {
   if (contrat.type !== 'ABONNEMENT' || contrat.statut !== 'ACTIF' || vide(contrat.tauxAugmentation)) return { statut: 'NON_CONCERNEE' };
   const taux = centimes(contrat.tauxAugmentation);
@@ -116,6 +120,9 @@ export function evaluerAugmentation(ligne: LignePourAugmentation, contrat: Contr
     nouveauPrixPeriode = augmente > plafond ? plafond : augmente;
   }
   if (nouveauPrix === prix && (prixPeriode === null || nouveauPrixPeriode === prixPeriode)) return { statut: 'SANS_AUGMENTATION', raison: 'PRIX_INCHANGE' };
+  // Borne d'intégrité, et non règle métier : un prix au-delà du plafond des montants (colonnes DECIMAL(12,2) des prix d'une
+  // ligne) ne s'enregistre pas ; la ligne garde son prix, avec une alerte (texte : choix par défaut, à confirmer).
+  if (nouveauPrix > PLAFOND_CENTIMES || (nouveauPrixPeriode !== null && nouveauPrixPeriode > PLAFOND_CENTIMES)) return { statut: 'SANS_AUGMENTATION', raison: 'PRIX_HORS_LIMITES' };
   return { statut: 'DUE', augmentation: {
     ligneId: ligne.id, dateEffet, tauxCentiemes: taux, prixUnitaireCentimes: prix, nouveauPrixUnitaireCentimes: nouveauPrix,
     prixPeriodeCentimes: prixPeriode, nouveauPrixPeriodeCentimes: nouveauPrixPeriode,

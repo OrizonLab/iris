@@ -47,7 +47,11 @@ const normaliser = (texte: string) => texte.replace(NBSP, ' ').split('\n').map((
 // Messages du serveur (augmentation.ts, augmentationsPose.ts), nommés comme ses constantes.
 const MESSAGE_A_POSER = 'Augmentation due, posée au prochain passage de la tâche ou à la prochaine facture.';
 const MESSAGE_DATE_DE_FIN = 'Ligne avec une date de fin : elle n’est pas augmentée.';
-const EN_TETES_LISTE = ['Client', 'Contrat', 'Ligne', 'Date d’effet', 'Taux', 'Prix unitaire HT par mois', 'Prix de la période HT saisi', 'État'];
+const EN_TETES_LISTE = ['Client', 'Contrat', 'Ligne', 'Date d’effet', 'Taux', 'Prix unitaire HT par mois', 'Prix de la période HT saisi, par unité', 'État'];
+// Première phrase du bloc de l'échéancier (texte de l'avis de l'expert-comptable du 21-12-2026 sur #976) : date d'effet du
+// 01-01 de l'année donnée, lignes commencées au plus tard le 01-01 de l'année précédente. Écarte : la date d'effet reprise comme
+// date de début au plus tard ; la veille un an plus tôt.
+const phraseAugmentation = (anneeEffet: number) => `Augmentation annuelle de 2,5 % : le 01-01-${anneeEffet}, les lignes sans date de fin commencées au plus tard le 01-01-${anneeEffet - 1} seront augmentées, sauf exclusion signalée ; d’ici là, l’échéancier les montre au prix en cours.`;
 const TITRE_ECHEANCIER = 'Échéancier de facturation (prévisionnel)';
 const QTE = '1 période';
 
@@ -158,7 +162,7 @@ test('augmentations annuelles des abonnements : la liste « Augmentations à ven
   await expect.poll(() => new URL(page.url()).pathname).toBe(`/contrats-recurrents/${contrat.id}`);
   await expect(sectionEcheancier(page)).toBeVisible();
   await expect(blocAugmentation(page).locator('p')).toHaveText([
-    `Augmentation annuelle de 2,5 % : les lignes en cours depuis douze mois au moins seront augmentées le 01-01-${A + 1} ; l’échéancier les montre encore au prix en cours.`,
+    phraseAugmentation(A + 1),
     `Augmentation du 01-01-${A} comprise pour 1 ligne : elle sera enregistrée au prochain passage de la tâche des augmentations ou à la prochaine facture.`,
     `Ligne « ${d2} », augmentation du 01-01-${A} : ${MESSAGE_DATE_DE_FIN}`,
     'Voir les augmentations à venir',
@@ -213,7 +217,7 @@ test('augmentations annuelles des abonnements : la liste « Augmentations à ven
   await expect(detailRang(janvier)).toHaveText([`${d2} : 20,00 € (TVA 20 %)`, `${d1} : 153,15 € (TVA 20 %)`]);
   await expect(detailRang(decembre)).toHaveText([`${d1} : 149,40 € (TVA 20 %)`, `${d2} : 20,00 € (TVA 20 %)`]);
   await expect(blocAugmentation(page).locator('p')).toHaveText([
-    `Augmentation annuelle de 2,5 % : les lignes en cours depuis douze mois au moins seront augmentées le 01-01-${A + 1} ; l’échéancier les montre encore au prix en cours.`,
+    phraseAugmentation(A + 1),
     `Ligne « ${d2} », augmentation du 01-01-${A} : ${MESSAGE_DATE_DE_FIN}`,
     'Voir les augmentations à venir',
   ]);
