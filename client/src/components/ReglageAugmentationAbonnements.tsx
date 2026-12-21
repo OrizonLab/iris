@@ -51,7 +51,7 @@ export default function ReglageAugmentationAbonnements({ valeur, onEnregistre }:
     <div id={`${id}-aide`} className="text-xs text-muted space-y-0.5">
       <p className="m-0">0 % : aucune augmentation. Ce taux est copié sur chaque abonnement à sa création, et chaque abonnement garde le sien, modifiable depuis sa fiche avec un motif.</p>
       <p className="m-0">Le changer ne touche aucun contrat existant. Les contrats de maintenance ne sont pas concernés.</p>
-      <p className="m-0">Les prix ne sont pas encore augmentés automatiquement : ce calcul fera l’objet d’un prochain lot.</p>
+      <p className="m-0">Les prix ne sont pas encore augmentés automatiquement.</p>
     </div>
     <button type="submit" className="btn btn-primary" disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer le taux'}</button>
   </form>;

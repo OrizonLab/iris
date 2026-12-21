@@ -86,7 +86,7 @@ Une commission « en développé » se calcule sur la somme des échéances pré
 
 *Note du 26-11-2026 : la [proposition du lot (k)](ABONNEMENTS-LOCATIONS-CIBLE.md#10-questions) reprend ceux de ces points qui concernent les contrats récurrents, sans les trancher : le calcul d'augmentation par défaut (NK-16), le périmètre de l'intégration Grenke (NK-22), le regroupement d'échéances sur une facture (NK-08), l'articulation avec `Facture.contratMaintenanceId` (NK-01), la date d'application de la révision (NK-16), l'échéancier d'une location (NK-19) et les commissions sur abonnements et locations (NK-23). Aucune n'a de réponse de Nelson.*
 
-- Le calcul d'augmentation proposé par défaut (indice de révision, et lequel, ou pourcentage fixe).
+- Le calcul d'augmentation proposé par défaut (indice de révision, et lequel, ou pourcentage fixe). **Décidé** : pourcentage paramétrable, sans indice (NK-16, 13-12-2026), « Prix en cours + %, centime proche » (21-12-2026) ; K-4b, prévu.
 - Le périmètre de l'intégration Grenke : simulations seules, ou aussi les dossiers.
 - Le moment où le commercial doit être connu : dès le devis, si le fait générateur est la commande.
 - La date qui compte pour un changement de plan non rétroactif : celle de la commande ou celle du fait générateur.

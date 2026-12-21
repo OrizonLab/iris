@@ -218,8 +218,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     }
   });
 
-  // Taux d'augmentation annuelle d'un abonnement (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat » :
-  // « modifiable avec un motif ») : à tout moment, même après une facture d'échéance (A4 de la proposition du lot (k),
+  // Taux d'augmentation annuelle d'un abonnement (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat » ;
+  // conséquence affichée de l'option retenue : « modifiable avec un motif ») : à tout moment, même après une facture d'échéance (A4 de la proposition du lot (k),
   // « toujours modifiable ou désactivable » ; le déclencheur contrat_recurrent_facture ne fige que les options de
   // facturation), avec un motif, journalisé (MODIFICATION_TAUX_AUGMENTATION, avant et après sous la forme des autres
   // entrées du contrat). Refus : contrat introuvable (404), contrat de maintenance, terminé ou annulé, ou taux inchangé
