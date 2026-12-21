@@ -153,7 +153,9 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
     await page.getByRole('button', { name: 'Nouveau contrat récurrent' }).click();
     const reponseRemises = await lectureRemises;
     expect(reponseRemises.status()).toBe(200);
-    expect(await reponseRemises.json()).toEqual({ tauxRemiseTrimestrielle: 3, tauxRemiseSemestrielle: 5, tauxRemiseAnnuelle: 10 });
+    // Depuis le lot K-4a, la route des remises rend aussi le taux d'augmentation annuelle des abonnements (0 par défaut : aucun
+    // parcours ne le laisse changé).
+    expect(await reponseRemises.json()).toEqual({ tauxRemiseTrimestrielle: 3, tauxRemiseSemestrielle: 5, tauxRemiseAnnuelle: 10, tauxAugmentationAbonnements: 0 });
     const formulaire = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouveau contrat récurrent' }) });
     await choisirClient(page, client);
     const libelle = `Télésurveillance annuelle remisée ${suffixe}`;
@@ -223,9 +225,9 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
     const reponseCreation = await creation;
     expect(reponseCreation.status(), await reponseCreation.text()).toBe(201);
     // Corps : la remise préremplie, chaque ligne « par mois » ; le prix de la période n'est envoyé que pour la ligne où il a été
-    // changé (C7).
+    // changé (C7). Lot K-4a : l'augmentation annuelle préremplie depuis les paramètres (0 par défaut), telle qu'affichée.
     expect(reponseCreation.request().postDataJSON()).toEqual({
-      clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: '15-03-2099', periodiciteFacturationMois: '12', terme: 'A_ECHOIR', tauxRemise: '10',
+      clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: '15-03-2099', periodiciteFacturationMois: '12', terme: 'A_ECHOIR', tauxRemise: '10', tauxAugmentation: '0',
       dureeEngagementMois: '24', reconductionTacite: false,
       lignes: [
         { designation: l1, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', prixPeriodeHt: '1000', tauxTva: '20', dateDebut: '15-03-2099' },
@@ -240,7 +242,7 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
     expect(await enTete(page)).toEqual({
       Client: client.raisonSociale, Type: 'Abonnement', Statut: 'Actif', 'Date de début': '15-03-2099', 'Date de signature': '—',
       'Périodicité de facturation': 'Annuelle', Terme: 'À échoir', Engagement: '24 mois', 'Reconduction tacite': 'Non',
-      'Remise pour paiement d’avance': '10 %',
+      'Remise pour paiement d’avance': '10 %', 'Augmentation annuelle': 'Aucune (0 %)',
     });
     expect(await sectionLignes(page).locator('thead th').allTextContents()).toEqual(['Désignation', 'Nature', 'Quantité', 'Prix unitaire HT', 'Prix de la ligne HT', 'TVA', 'Début', 'Fin', 'Actions']);
     const ficheL1 = (periode: string) => [

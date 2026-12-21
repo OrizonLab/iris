@@ -34,6 +34,8 @@ export type ContratRecurrent = {
   statut: StatutContratRecurrent; libelle: string; dateSignature: string | null; dateDebut: string;
   periodiciteFacturationMois: number; terme: TermeContrat; dureeEngagementMois: number | null;
   reconductionTacite: boolean | null; tauxRemise: number | null; contratMaintenance: MaintenanceRattachee | null;
+  // Taux d'augmentation annuelle (lot K-4a) : renseigné sur un abonnement (0 : aucune augmentation), null sur une maintenance.
+  tauxAugmentation?: number | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
 
@@ -77,6 +79,7 @@ export const LIBELLES_ACTION: Record<string, string> = {
   CREATION: 'Création', MODIFICATION: 'Modification', CLOTURE: 'Clôture', ANNULATION: 'Annulation',
   RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
   AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne',
+  MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
 };
 // Statuts d'un contrat de maintenance (visites), affichés à côté du contrat récurrent qui le facture.
 export const LIBELLES_STATUT_MAINTENANCE: Record<string, string> = {
@@ -126,13 +129,31 @@ export type ContexteRemise = { type: TypeContratRecurrent | ''; terme: TermeCont
 export const contratRemisable = (c: ContexteRemise) =>
   c.type === 'ABONNEMENT' && c.terme === 'A_ECHOIR' && (PERIODICITES_REMISABLES as readonly number[]).includes(Number(c.periodiciteFacturationMois));
 // Taux de la société (GET /api/contrats-recurrents/remises), proposés au formulaire selon la périodicité.
-export type RemisesSociete = { tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null };
+export type RemisesSociete = {
+  tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null;
+  // Rendu aussi par GET /api/contrats-recurrents/remises depuis K-4a : préremplit l'augmentation annuelle d'un abonnement.
+  tauxAugmentationAbonnements?: number;
+};
 export function tauxRemiseSociete(remises: RemisesSociete | null, periodicite: number | string): number | null {
   if (!remises) return null;
   const mois = Number(periodicite);
   return mois === 3 ? remises.tauxRemiseTrimestrielle : mois === 6 ? remises.tauxRemiseSemestrielle : mois === 12 ? remises.tauxRemiseAnnuelle : null;
 }
 // Remise affichée : « 16,67 % », ou « — » sans valeur (base nulle, ou contrat sans remise).
+// --- Augmentation annuelle d'un abonnement (lot (k), K-4a) ---
+// NK-16 (« un pourcentage a parametrer sera dans les parametre. Si 0 pas d'augmentation automatique ») et réponse de Nelson du
+// 21-12-2026 « Copié sur chaque contrat » : le taux des paramètres préremplit celui d'un nouvel abonnement ; chaque abonnement
+// garde le sien, modifiable avec un motif. Aucune augmentation n'est encore calculée ni posée (K-4b).
+export const LIBELLE_AUGMENTATION = 'Augmentation annuelle';
+export const TITRE_TAUX_AUGMENTATION = 'Augmentation d’au moins 0 et de moins de 100 %, deux décimales au plus (par exemple 2,5) ; 0 : aucune augmentation';
+export const augmentationLisible = (taux: number | null | undefined) =>
+  (taux === null || taux === undefined ? '—' : Number(taux) === 0 ? 'Aucune (0 %)' : fmtPourcentage(taux, 2));
+// Rappel affiché à la création d'un abonnement et à la modification de son taux (avis de l'expert-comptable du 21-12-2026,
+// issue #971 : R-K4-5 et tableau des clients) ; non bloquant : Iris ne voit pas le contrat signé.
+export const RAPPEL_CLAUSE_AUGMENTATION = 'Le contrat signé avec le client doit prévoir cette augmentation (taux, date d’application et première application). '
+  + 'La clause est rédigée par la société et relue par un juriste. Avec un particulier, elle doit figurer dans l’écrit qu’il a accepté : '
+  + 'un prix changé par la seule société n’est admis que dans un contrat à durée indéterminée, avec un préavis et la faculté de résilier.';
+
 export const remiseLisible = (taux: number | null | undefined) => (taux === null || taux === undefined ? '—' : fmtPourcentage(taux, 2));
 // Remise du contrat sur sa fiche : son taux, « Aucune » vide sur un contrat remisable, « — » ailleurs.
 export const libelleRemiseContrat = (c: Pick<ContratRecurrent, 'type' | 'terme' | 'periodiciteFacturationMois' | 'tauxRemise'>) =>
@@ -268,12 +289,17 @@ function engagementEnvoye(o: OptionsSaisies): { dureeEngagementMois: string | nu
 
 // Corps de la création : la durée d'engagement est toujours écrite (null pour sans engagement), comme l'exige le
 // serveur ; un champ non choisi part vide et le serveur dit lequel manque. La clé `tauxRemise` est toujours envoyée (null :
-// sans remise, ou contrat non remisable) : le serveur ne prend le taux de la société que si elle manque.
-export function corpsCreation(entete: { clientId: string; type: TypeContratRecurrent | ''; dateDebut: string }, o: OptionsSaisies, lignes: LigneSaisie[]) {
+// sans remise, ou contrat non remisable) : le serveur ne prend le taux de la société que si elle manque. L'augmentation
+// annuelle (K-4a), saisie par le formulaire, part telle que tapée pour un abonnement seulement (vide : le serveur la refuse et
+// dit pourquoi) ; sans saisie fournie, la clé manque et le serveur copie le taux des paramètres.
+export function corpsCreation(
+  entete: { clientId: string; type: TypeContratRecurrent | ''; dateDebut: string; tauxAugmentation?: string }, o: OptionsSaisies, lignes: LigneSaisie[],
+) {
   const corps: Record<string, unknown> = {
     clientId: entete.clientId, type: entete.type, libelle: o.libelle, dateDebut: entete.dateDebut,
     periodiciteFacturationMois: o.periodiciteFacturationMois, terme: o.terme, tauxRemise: remiseEnvoyee(o, entete.type),
   };
+  if (entete.type === 'ABONNEMENT' && entete.tauxAugmentation !== undefined) corps.tauxAugmentation = entete.tauxAugmentation.trim();
   const contexte: ContexteLigne = { type: entete.type, terme: o.terme, periodiciteFacturationMois: o.periodiciteFacturationMois, tauxRemise: o.tauxRemise };
   if (o.dateSignature.trim()) corps.dateSignature = o.dateSignature;
   if (o.engagement === 'SANS') corps.dureeEngagementMois = null;
@@ -309,6 +335,7 @@ export function corpsModification(avant: OptionsSaisies, apres: OptionsSaisies, 
 type Instantane = Record<string, unknown> | null;
 const objet = (v: unknown): Instantane => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null);
 const texte = (v: unknown) => (typeof v === 'string' ? v : '');
+const nombreOuNul = (v: unknown) => (typeof v === 'number' ? v : null);
 
 function valeurOption(cle: string, v: unknown): string {
   if (v === null || v === undefined || v === '') return '—';
@@ -366,6 +393,8 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
       return [`Ligne ajoutée : ${ligneLisible(apres)}`];
     case 'CLOTURE_LIGNE':
       return [`Ligne « ${texte(apres?.designation)} » : ${finDeLigne({ dateDebut: texte(apres?.dateDebut), dateFin: texte(apres?.dateFin) || null }).toLowerCase()}`];
+    case 'MODIFICATION_TAUX_AUGMENTATION':
+      return [`${LIBELLE_AUGMENTATION} : ${augmentationLisible(nombreOuNul(avant?.tauxAugmentation))} → ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))}`];
     default:
       return [];
   }

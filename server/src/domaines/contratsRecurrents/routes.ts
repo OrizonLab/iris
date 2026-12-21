@@ -21,6 +21,9 @@ import {
 import { enregistrerRouteBrouillonFacture } from '../factures/routesBrouillon';
 import { enregistrerRouteAbandonBrouillon } from '../factures/abandon';
 import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
+import {
+  REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_INCHANGE, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation,
+} from './augmentation';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -39,9 +42,11 @@ const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
 const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
 const REFUS_FIGES = 'Le client, le type et la date de début d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.';
 const CHAMPS_MODIFIABLES = ['libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite', 'tauxRemise'];
+const REFUS_TAUX_PAR_SA_ROUTE = 'Le taux d’augmentation annuelle se modifie par sa propre action, avec un motif.';
 const REFUS_PRIX_SAISI = 'Une ligne du contrat porte un prix de période saisi à la main : la périodicité et le terme ne changent plus. Pour les changer, annulez le contrat et créez-en un autre.';
 const REGLAGES_CREATION = {
   engagementMinMois: true, engagementMaxMois: true, tauxRemiseTrimestrielle: true, tauxRemiseSemestrielle: true, tauxRemiseAnnuelle: true,
+  tauxAugmentationAbonnements: true,
 } as const;
 
 // Réponse d'une écriture refusée sous verrou : statut HTTP et message.
@@ -61,7 +66,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // Taux de remise pour paiement d'avance de la société, qui préremplissent le formulaire d'un abonnement remisable (C5 du
   // contrôle de cohérence ; choix par défaut de droits, confirmé par Nelson le 06-12-2026) : l'assistante technique, qui crée les contrats, ne
   // lit pas les paramètres (GET /api/parametres est réservé à l'administration). Lecture seule, sous la garde du registre,
-  // en session seulement ; ne rend que les trois taux. Déclarée avant /:id, qu'elle masquerait sinon.
+  // en session seulement ; ne rend que les trois taux et, depuis K-4a, le taux d’augmentation annuelle. Déclarée avant /:id, qu'elle masquerait sinon.
   app.get('/api/contrats-recurrents/remises', requireAuth, requireGestionContratsRecurrents, async (_req, res) => {
     try {
       const parametres = await getParametres();
@@ -69,6 +74,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         tauxRemiseTrimestrielle: parametres.tauxRemiseTrimestrielle ?? null,
         tauxRemiseSemestrielle: parametres.tauxRemiseSemestrielle ?? null,
         tauxRemiseAnnuelle: parametres.tauxRemiseAnnuelle ?? null,
+        // Taux d'augmentation annuelle de la société, qui préremplit celui d'un nouvel abonnement (lot K-4a).
+        tauxAugmentationAbonnements: parametres.tauxAugmentationAbonnements,
       });
     } catch (error) {
       res.status(500).json({ error: 'Lecture des remises de la société impossible.' });
@@ -166,6 +173,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       if (CHAMPS_FIGES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) return res.status(400).json({ error: REFUS_FIGES });
       if (Object.prototype.hasOwnProperty.call(body, 'statut')) return res.status(400).json({ error: 'Le statut d’un contrat récurrent se change par sa clôture ou son annulation.' });
       if (Object.prototype.hasOwnProperty.call(body, 'lignes')) return res.status(400).json({ error: 'Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif.' });
+      if (Object.prototype.hasOwnProperty.call(body, 'tauxAugmentation')) return res.status(400).json({ error: REFUS_TAUX_PAR_SA_ROUTE });
       if (!CHAMPS_MODIFIABLES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) {
         return res.status(400).json({ error: 'Aucune modification : le libellé, la date de signature et les options de facturation se modifient.' });
       }
@@ -207,6 +215,39 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     } catch (error) {
       if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
       res.status(500).json({ error: 'Modification du contrat récurrent impossible.' });
+    }
+  });
+
+  // Taux d'augmentation annuelle d'un abonnement (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat » ;
+  // conséquence affichée de l'option retenue : « modifiable avec un motif ») : à tout moment, même après une facture d'échéance (A4 de la proposition du lot (k),
+  // « toujours modifiable ou désactivable » ; le déclencheur contrat_recurrent_facture ne fige que les options de
+  // facturation), avec un motif, journalisé (MODIFICATION_TAUX_AUGMENTATION, avant et après sous la forme des autres
+  // entrées du contrat). Refus : contrat introuvable (404), contrat de maintenance, terminé ou annulé, ou taux inchangé
+  // (409), taux invalide ou motif absent (400). Le contrat signé doit prévoir l'augmentation : l'écran le rappelle (avis de
+  // l'expert-comptable du 21-12-2026, R-K4-5) ; l'API ne voit pas le contrat signé. Aucune augmentation n'est posée ici (K-4b).
+  app.patch('/api/contrats-recurrents/:id/taux-augmentation', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const taux = lireTauxAugmentation(body.tauxAugmentation);
+      if (taux === null) return res.status(400).json({ error: REFUS_TAUX_AUGMENTATION });
+      const motif = motifContratValide(body.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        // Lu avec les mêmes jointures que la réponse : l'avant et l'après du journal ont la même forme.
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
+        if (!contrat) return refus(404, REFUS_INTROUVABLE);
+        if (contrat.type !== 'ABONNEMENT') return refus(409, REFUS_TAUX_AUGMENTATION_MAINTENANCE);
+        if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        if (contrat.tauxAugmentation !== null && Number(contrat.tauxAugmentation) === taux) return refus(409, REFUS_TAUX_AUGMENTATION_INCHANGE);
+        const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { tauxAugmentation: taux }, include: CONTRAT_RECURRENT_INCLUDE });
+        await journaliserContratRecurrent(tx, req, 'MODIFICATION_TAUX_AUGMENTATION', contrat.id, contrat, maj, motif);
+        return { contrat: maj };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.json(decimalToNumber(resultat.contrat));
+    } catch (error) {
+      res.status(500).json({ error: 'Modification du taux d’augmentation impossible.' });
     }
   });
 

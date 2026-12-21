@@ -356,6 +356,7 @@ AD | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps
 AD | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -705,6 +706,7 @@ AD-COM | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, c
 AD-COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD-COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD-COM | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -1034,6 +1036,7 @@ AT | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps
 AT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AT | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -2532,6 +2535,7 @@ DIR | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corp
 DIR | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 DIR | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 DIR | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -3365,6 +3369,7 @@ SA | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps
 SA | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 SA | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 SA | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé

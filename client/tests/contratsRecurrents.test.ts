@@ -32,12 +32,14 @@ import ts from 'typescript';
 import { fmtEuro, fmtMontantDocument, fmtQuantite } from '../src/lib/formats.ts';
 import type { FicheCatalogueDevis } from '../src/lib/catalogueDevis.ts';
 import { MOTIF_PRIX_DEVIS, MOTIF_QUANTITE_DEVIS, MOTIF_TVA_DEVIS } from '../src/lib/catalogueDevis.ts';
+import { MOTIF_TAUX_REMISE } from '../src/lib/saisiesDecimales.ts';
 import {
-  apercuPrixLigne, contratActif, contratRemisable, corpsCreation, corpsLigne, corpsModification, detachementPossible, fichesProposables, finDeLigne,
+  apercuPrixLigne, augmentationLisible, contratActif, contratRemisable, corpsCreation, corpsLigne, corpsModification, detachementPossible, fichesProposables, finDeLigne,
   horodatageEntree, jourDe, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat, LIBELLES_ACTION, LIBELLES_NATURE,
   LIBELLES_PERIODE_PRIX, LIBELLES_PERIODICITE, LIBELLES_STATUT, LIBELLES_STATUT_MAINTENANCE, LIBELLES_TERME, LIBELLES_TYPE, ligneDepuisFiche, ligneVide,
   natureDeFamille, optionsDe, optionsVides, periodeLisible, prixPeriodeAEnvoyer, prixPeriodePrerempli, prixUnitaireLisible, quantiteLisible,
   remiseLisible, resumeEntree, saisieDe, tauxRemiseSociete, tvaLisible,
+  LIBELLE_AUGMENTATION, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION,
   type ContexteLigne, type ContratRecurrent, type EntreeJournalContrat, type LigneSaisie, type OptionsSaisies,
 } from '../src/lib/contratsRecurrents.ts';
 
@@ -60,7 +62,9 @@ const listeDuServeur = (texte: string, nom: string): (string | number)[] => {
 const cles = (objet: object) => Object.keys(objet).sort();
 const triees = (valeurs: (string | number)[]) => valeurs.map(String).sort();
 
-test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, huit actions du journal, statuts du contrat de maintenance), chacune en français', () => {
+// Lot K-4a (cadrage, « Modification » et « Journal ») : une neuvième action, MODIFICATION_TAUX_AUGMENTATION, « Modification de
+// l’augmentation annuelle ».
+test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, neuf actions du journal, statuts du contrat de maintenance), chacune en français', () => {
   const types = listeDuServeur(METIER, 'TYPES_CONTRAT_RECURRENT');
   const periodicites = listeDuServeur(METIER, 'PERIODICITES_FACTURATION_MOIS');
   const termes = listeDuServeur(METIER, 'TERMES_CONTRAT_RECURRENT');
@@ -81,7 +85,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
   assert.deepEqual(cles(LIBELLES_PERIODE_PRIX), triees(periodesPrix));
   assert.deepEqual(cles(LIBELLES_NATURE), triees(natures));
   assert.deepEqual(cles(LIBELLES_ACTION), triees([...actions[1].matchAll(/'([^']+)'/g)].map((m) => m[1])));
-  assert.equal(Object.keys(LIBELLES_ACTION).length, 8, 'huit actions du journal du contrat');
+  assert.equal(Object.keys(LIBELLES_ACTION).length, 9, 'neuf actions du journal du contrat');
   assert.deepEqual(cles(LIBELLES_STATUT_MAINTENANCE), triees(statutsMaintenance[1].split('|').map((s) => s.trim())));
 
   // Textes exacts (cadrage, « Libellés et formats » ; type MAINTENANCE : « Maintenance », retenu au contrôle de mode 1).
@@ -94,7 +98,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
   assert.deepEqual(LIBELLES_ACTION, {
     CREATION: 'Création', MODIFICATION: 'Modification', CLOTURE: 'Clôture', ANNULATION: 'Annulation',
     RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
-    AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne',
+    AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne', MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
   });
   // Statuts du contrat de maintenance rattaché : « Annulé avec son devis », seule voie d'annulation d'un contrat de maintenance.
   assert.deepEqual(LIBELLES_STATUT_MAINTENANCE, { BROUILLON: 'Brouillon', ACTIF: 'Actif', SUSPENDU: 'Suspendu', TERMINE: 'Terminé', ANNULE: 'Annulé avec son devis' });
@@ -502,7 +506,7 @@ const ligneEnBase = (extra: Record<string, unknown> = {}) => ({
 // un résumé en français, sans JSON ni date ISO. Écarte : un JSON brut affiché ; une date ISO ou un horodatage technique ;
 // un code (A_ECHOIR, MOIS, ANNULE…) ; un champ technique (updatedAt) listé parmi les changements ; une reconduction ou un
 // engagement « null » écrit tel quel.
-test('historique : un résumé français pour chacune des huit actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
+test('historique : un résumé français pour chacune des neuf actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
   const resumes: [EntreeJournalContrat, string[]][] = [
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase(), ligneEnBase({ id: 'l-2' })] }), ['Contrat « Télésurveillance du siège » créé, avec 2 lignes.']],
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase()] }), ['Contrat « Télésurveillance du siège » créé, avec 1 ligne.']],
@@ -533,6 +537,8 @@ test('historique : un résumé français pour chacune des huit actions, champs c
     [entree('CLOTURE_LIGNE', ligneEnBase(), ligneEnBase({ dateFin: '2027-12-31T00:00:00.000Z' })), ['Ligne « Supervision » : jusqu’au 31-12-2027 inclus']],
     [entree('CLOTURE_LIGNE', ligneEnBase({ designation: 'Astreinte', dateDebut: '2027-03-01T00:00:00.000Z' }), ligneEnBase({ designation: 'Astreinte', dateDebut: '2027-03-01T00:00:00.000Z', dateFin: '2027-02-28T00:00:00.000Z' })),
       ['Ligne « Astreinte » : retirée (aucun jour couvert)']],
+    // Lot K-4a : la modification du taux d'augmentation annuelle, avant et après étant le contrat complet.
+    [entree('MODIFICATION_TAUX_AUGMENTATION', enBase({ tauxAugmentation: 2.5 }), enBase({ tauxAugmentation: 3, updatedAt: '2026-11-29T09:00:00.000Z' })), ['Augmentation annuelle : 2,5 % → 3 %']],
   ];
   for (const [e, attendu] of resumes) {
     const obtenu = resumeEntree(e);
@@ -543,7 +549,7 @@ test('historique : un résumé français pour chacune des huit actions, champs c
       assert.ok(!/\b(?:A_ECHOIR|ECHU|MOIS|AN|ACTIF|TERMINE|ANNULE|PRESTATION|ARTICLE|null|undefined|NaN)\b/.test(ligne), `${e.action} : pas de code ni de valeur brute (« ${ligne} »)`);
     }
   }
-  // Les huit actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
+  // Les neuf actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
   assert.deepEqual([...new Set(resumes.map(([e]) => e.action))].sort(), Object.keys(LIBELLES_ACTION).sort());
   assert.deepEqual(resumeEntree(entree('INCONNUE', null, { a: 1 })), []);
   assert.equal(LIBELLES_ACTION.INCONNUE, undefined);
@@ -699,4 +705,142 @@ console.log(JSON.stringify({ fuseau: Intl.DateTimeFormat().resolvedOptions().tim
     assert.deepEqual(lu.temoin, [...temoin], `${fuseau} : témoin, une lecture par Date s’y décalerait`);
     assert.deepEqual(lu.rendus, ['31-03-2025', '31-03-2025', '31-03-2025'], fuseau);
   }
+});
+
+// --- Lot (k), K-4a : taux d'augmentation annuelle d'un abonnement ---
+// NK-16 (réponse de Nelson du 13-12-2026 : « un pourcentage a parametrer sera dans les parametre. Si 0 pas d'augmentation
+// automatique ») et réponse du 21-12-2026, « Copié sur chaque contrat » ; cadrage K-4, périmètre 1 et 2 (sous-lot K-4a) : le
+// taux d'un abonnement s'affiche sur sa fiche, 0 se lit « aucune augmentation » ; une maintenance n'a pas de taux. Écarte :
+// « 2.5 % » (point décimal) ; « 2,50 % » (deux décimales imposées) ; « 1,3 % » pour 1,25 (une décimale) ; « 0 % » ou « — »
+// pour 0 (un test de vérité confondrait 0 et l'absence de taux) ; « Aucune (0 %) » pour un taux absent.
+test('augmentation annuelle lisible : « — » sans taux, « Aucune (0 %) » pour 0, sinon le taux au format français (« 2,5 % », « 1,25 % », « 99,99 % »)', () => {
+  assert.equal(LIBELLE_AUGMENTATION, 'Augmentation annuelle');
+  assert.equal(augmentationLisible(null), '—');
+  assert.equal(augmentationLisible(undefined), '—');
+  assert.equal(augmentationLisible(0), 'Aucune (0 %)');
+  assert.equal(augmentationLisible(2.5), '2,5 %');
+  assert.equal(augmentationLisible(3), '3 %');
+  assert.equal(augmentationLisible(1.25), '1,25 %');
+  assert.equal(augmentationLisible(0.01), '0,01 %');
+  assert.equal(augmentationLisible(99.99), '99,99 %');
+});
+
+// Cadrage K-4, périmètre 2 : « copié du paramètre à la création (le formulaire le préremplit, modifiable) ; NULL sur une
+// maintenance » ; brief K-4a : sans la clé, le serveur copie le taux des paramètres ; avec la clé, il la lit (virgule admise) et
+// refuse le vide ; une maintenance avec un taux est refusée. corpsCreation envoie donc la saisie de l'abonnement telle que tapée,
+// rognée, et jamais la clé pour une maintenance ni pour un type non choisi. Écarte : une saisie convertie (« 2.5 » au lieu de
+// « 2,5 ») ou en nombre ; une saisie non rognée (« ␣3,75␣ ») ; un zéro omis (test de vérité : la copie du paramètre
+// remplacerait le 0 saisi) ; un vide omis (le serveur copierait le paramètre au lieu de refuser la saisie effacée) ; la clé
+// envoyée pour une maintenance (refusée par le serveur) ; la clé envoyée sans saisie (le serveur ne copierait plus le paramètre).
+test('création : l’augmentation annuelle d’un abonnement part telle que tapée et rognée, zéro et vide compris ; sans saisie fournie, pas de clé (copie des paramètres) ; jamais pour une maintenance ni sans type', () => {
+  assert.deepEqual(corpsCreation({ ...entete, tauxAugmentation: '2,5' }, options(), []), {
+    clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
+    tauxRemise: null, tauxAugmentation: '2,5', dureeEngagementMois: null,
+  });
+  const envoye = (tauxAugmentation: string | undefined, type: ContratRecurrent['type'] | '' = 'ABONNEMENT') => {
+    const corps = corpsCreation({ ...entete, type, tauxAugmentation }, options(), []);
+    return Object.hasOwn(corps, 'tauxAugmentation') ? corps.tauxAugmentation : 'clé absente';
+  };
+  assert.equal(envoye('  3,75 '), '3,75', 'saisie rognée');
+  assert.equal(envoye('3.75'), '3.75', 'point gardé tel que tapé');
+  assert.equal(envoye('0'), '0', 'zéro envoyé : aucune augmentation');
+  assert.equal(envoye(''), '', 'vide envoyé : le serveur le refuse');
+  assert.equal(envoye('   '), '', 'blancs seuls : vide envoyé');
+  assert.equal(envoye(undefined), 'clé absente', 'sans saisie fournie : le serveur copie le taux des paramètres');
+  for (const saisie of ['2,5', '0', '', undefined]) {
+    assert.equal(envoye(saisie, 'MAINTENANCE'), 'clé absente', `maintenance, saisie ${JSON.stringify(saisie)}`);
+    assert.equal(envoye(saisie, ''), 'clé absente', `type non choisi, saisie ${JSON.stringify(saisie)}`);
+  }
+  // La saisie de l'augmentation ne change rien d'autre au corps.
+  const sans = corpsCreation(entete, options({ engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI' }), []);
+  const avec = corpsCreation({ ...entete, tauxAugmentation: '4' }, options({ engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI' }), []);
+  assert.deepEqual(avec, { ...sans, tauxAugmentation: '4' });
+});
+
+// Cadrage K-4, périmètre 2 : modification « journalisé MODIFICATION_TAUX_AUGMENTATION avec avant/après » ; brief K-4a : avant et
+// après sont le contrat complet. Le résumé de l'historique ne dit que le taux, sous le libellé de la fiche. Écarte : un taux brut
+// (« 2.5 », « null ») ; 0 lu « — » (test de vérité) ; « 0 % » au lieu de « Aucune (0 %) » ; un résumé vide (l'écran afficherait
+// une écriture muette) ; les autres champs du contrat (identiques avant et après) listés comme changés.
+test('historique de l’augmentation annuelle : « Augmentation annuelle : Aucune (0 %) → 2,5 % », au format français, sans valeur brute ni autre champ', () => {
+  const resume = (avant: number | null, apres: number | null) => resumeEntree(entree('MODIFICATION_TAUX_AUGMENTATION',
+    enBase({ tauxAugmentation: avant, tauxRemise: null }), enBase({ tauxAugmentation: apres, tauxRemise: null, updatedAt: '2026-11-29T09:00:00.000Z' })));
+  assert.deepEqual(resume(0, 2.5), ['Augmentation annuelle : Aucune (0 %) → 2,5 %']);
+  assert.deepEqual(resume(2.5, 0), ['Augmentation annuelle : 2,5 % → Aucune (0 %)']);
+  assert.deepEqual(resume(1.25, 99.99), ['Augmentation annuelle : 1,25 % → 99,99 %']);
+  assert.deepEqual(resume(3, 0.01), ['Augmentation annuelle : 3 % → 0,01 %']);
+  assert.equal(LIBELLES_ACTION.MODIFICATION_TAUX_AUGMENTATION, 'Modification de l’augmentation annuelle');
+  for (const ligne of [...resume(0, 2.5), ...resume(1.25, 99.99)]) {
+    assert.ok(!/\d\.\d|null|undefined|NaN|MODIFICATION_TAUX_AUGMENTATION|\{/.test(ligne), `pas de valeur brute : « ${ligne} »`);
+  }
+});
+
+// Textes d'écran du lot K-4a (brief K-4a, point 3 : « Les textes d'écran ne contiennent aucun sigle hors de la liste
+// admise ») : constantes de lib/contratsRecurrents.ts, textes des deux composants du lot (réglage de la société, modification
+// depuis la fiche) et textes du formulaire et de la fiche qui parlent de l'augmentation, relevés par le parseur TypeScript.
+// Aucune liste de sigles admis n'a été trouvée dans le dépôt : aucun sigle n'est admis dans ces textes (aucun n'y est utile).
+// Cadrage K-4, périmètre 1 (« 0 % = aucune augmentation ; copié à la création d'un abonnement, sans effet sur les contrats
+// existants ») et périmètre 2 (avertissement non bloquant à la modification : la hausse doit être prévue au contrat signé ;
+// pour un client particulier, une hausse non prévue à la signature est interdite). Les trois champs de saisie du taux portent
+// le motif de la remise (mêmes bornes que le serveur : au moins 0, moins de 100, deux décimales), et l'exemple du titre l'est.
+const SOURCES_CLIENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+function textesDEcran(relatif: string): string[] {
+  const texte = readFileSync(path.join(SOURCES_CLIENT, relatif), 'utf8');
+  const arbre = ts.createSourceFile(relatif, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const textes: string[] = [];
+  const attributsTechniques = new Set(['className', 'id', 'htmlFor', 'type', 'inputMode', 'key', 'role', 'pattern', 'to', 'aria-describedby']);
+  const technique = (noeud: ts.Node): boolean => {
+    for (let p: ts.Node | undefined = noeud.parent; p; p = p.parent) {
+      if (ts.isImportDeclaration(p) || ts.isCaseClause(p)) return true;
+      // Comparaison à un code (« type === 'ABONNEMENT' ») ; un texte de repli (« data.error || '…' ») reste un texte d'écran.
+      if (ts.isBinaryExpression(p) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
+        ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken].includes(p.operatorToken.kind)) return true;
+      if (ts.isJsxAttribute(p) && attributsTechniques.has(p.name.getText(arbre))) return true;
+      if (ts.isPropertyAssignment(p) && ['method', 'body'].includes(p.name.getText(arbre))) return true;
+      if (ts.isCallExpression(p) && ['apiFetch', 'useState', 'useRef'].includes(p.expression.getText(arbre))) return true;
+      if (ts.isJsxElement(p) || ts.isJsxSelfClosingElement(p) || ts.isJsxFragment(p)) break;
+    }
+    return false;
+  };
+  const visiter = (noeud: ts.Node): void => {
+    if (ts.isJsxText(noeud) && noeud.text.trim()) textes.push(noeud.text.trim());
+    else if ((ts.isStringLiteral(noeud) || ts.isNoSubstitutionTemplateLiteral(noeud) || ts.isTemplateHead(noeud) || ts.isTemplateMiddle(noeud) || ts.isTemplateTail(noeud))
+      && noeud.text.trim() && !technique(noeud)) textes.push(noeud.text.trim());
+    ts.forEachChild(noeud, visiter);
+  };
+  visiter(arbre);
+  return textes;
+}
+test('textes d’écran de l’augmentation annuelle : en français, sans sigle ; aide du réglage et rappel de la clause du contrat signé ; champs au motif des bornes du serveur', () => {
+  const reglage = textesDEcran('components/ReglageAugmentationAbonnements.tsx');
+  const modification = textesDEcran('components/AugmentationContrat.tsx');
+  const formulaire = textesDEcran('components/FormulaireContratRecurrent.tsx').filter((t) => /augmentation/i.test(t));
+  const fiche = textesDEcran('pages/ContratRecurrentDetail.tsx').filter((t) => /augmentation/i.test(t));
+  assert.ok(reglage.length >= 5 && modification.length >= 5, 'textes des deux composants relevés');
+  assert.ok(formulaire.some((t) => t.includes('0 : aucune augmentation')), `formulaire : ${formulaire.join(' | ')}`);
+  assert.ok(fiche.includes('Modifier l’augmentation annuelle'), `fiche : ${fiche.join(' | ')}`);
+  const tous = [LIBELLE_AUGMENTATION, TITRE_TAUX_AUGMENTATION, RAPPEL_CLAUSE_AUGMENTATION, LIBELLES_ACTION.MODIFICATION_TAUX_AUGMENTATION, ...reglage, ...modification, ...formulaire, ...fiche];
+  for (const t of tous) {
+    assert.doesNotMatch(t, /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, `sigle dans « ${t} »`);
+    assert.doesNotMatch(t, /\b(?:null|undefined|NaN|ABONNEMENT|MAINTENANCE|ACTIF)\b/, `valeur brute dans « ${t} »`);
+    assert.doesNotMatch(t, /escompte/i, `« escompte » dans « ${t} »`);
+  }
+  // Aide du réglage (périmètre 1) : 0 % sans augmentation, copie à la création, sans effet sur les contrats existants.
+  const aide = reglage.join(' ');
+  assert.match(aide, /0 % : aucune augmentation/);
+  assert.match(aide, /copié sur chaque abonnement à sa création/);
+  assert.match(aide, /ne touche aucun contrat existant/);
+  // Rappel de la clause (périmètre 2, avertissement non bloquant ; R-K4-5) : contrat signé et client particulier.
+  assert.match(RAPPEL_CLAUSE_AUGMENTATION, /contrat signé avec le client doit prévoir cette augmentation/);
+  assert.match(RAPPEL_CLAUSE_AUGMENTATION, /particulier/);
+  for (const source of ['components/AugmentationContrat.tsx', 'components/FormulaireContratRecurrent.tsx']) {
+    assert.ok(readFileSync(path.join(SOURCES_CLIENT, source), 'utf8').includes('{RAPPEL_CLAUSE_AUGMENTATION}'), `rappel affiché par ${source}`);
+  }
+  // Les trois champs du taux : motif et titre de l'augmentation.
+  for (const source of ['components/ReglageAugmentationAbonnements.tsx', 'components/AugmentationContrat.tsx', 'components/FormulaireContratRecurrent.tsx']) {
+    assert.ok(readFileSync(path.join(SOURCES_CLIENT, source), 'utf8').includes('pattern={MOTIF_TAUX_REMISE} title={TITRE_TAUX_AUGMENTATION}'), `champ du taux de ${source}`);
+  }
+  const motif = new RegExp(`^(?:${MOTIF_TAUX_REMISE})$`, 'v');
+  assert.match(TITRE_TAUX_AUGMENTATION, /par exemple 2,5/);
+  assert.deepEqual(['0', '2,5', '0,01', '99,99', '3.75'].map((s) => motif.test(s)), [true, true, true, true, true]);
+  assert.deepEqual(['100', '100,00', '2,555', '-1', '', 'deux'].map((s) => motif.test(s)), [false, false, false, false, false, false]);
 });

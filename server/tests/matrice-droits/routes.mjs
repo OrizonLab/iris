@@ -165,6 +165,11 @@ export const ROUTES_SESSION = {
   'GET /api/contrats-recurrents/:id/journal-saisies': L('contrat-recurrent'),
   'POST /api/contrats-recurrents': A(),
   'PATCH /api/contrats-recurrents/:id': A('contrat-recurrent'),
+  // Taux d'augmentation annuelle d'un abonnement (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat » :
+  // modifiable avec un motif) : même garde, en session seulement. Écriture (a) : un corps vide est refusé (400 du taux) avant
+  // toute lecture, même sur un contrat inexistant ; non marquée validation-avant-droit : le gestionnaire ne fait aucun contrôle
+  // de droit ni de périmètre après la garde. Réponses éprouvées par contrats-recurrents-augmentation.test.mjs.
+  'PATCH /api/contrats-recurrents/:id/taux-augmentation': A('contrat-recurrent'),
   'PATCH /api/contrats-recurrents/:id/statut': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/rattachement': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/detachement': A('contrat-recurrent'),

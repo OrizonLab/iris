@@ -6,7 +6,7 @@ import { MOTIF_ENTIER_POSITIF, MOTIF_TAUX_REMISE, TITRE_ENTIER_POSITIF, TITRE_TA
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import { valeurSaisie } from '../lib/mainOeuvre';
 import {
-  contratRemisable, corpsCreation, corpsModification, LIBELLE_REMISE, LIBELLES_PERIODICITE, LIBELLES_TERME, LIBELLES_TYPE, ligneVide, optionsDe,
+  contratRemisable, corpsCreation, corpsModification, LIBELLE_AUGMENTATION, LIBELLE_REMISE, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION, LIBELLES_PERIODICITE, LIBELLES_TERME, LIBELLES_TYPE, ligneVide, optionsDe,
   optionsVides, tauxRemiseSociete, type ContexteLigne, type ContratRecurrent, type LigneSaisie, type OptionsSaisies, type RemisesSociete,
   type TypeContratRecurrent,
 } from '../lib/contratsRecurrents';
@@ -24,6 +24,9 @@ import {
 // l'assistante technique) et re-proposée quand la périodicité, le terme ou le type changent ; en modification, revenir à
 // la périodicité et au terme en place rend le taux en place. Elle est toujours envoyée à la création, et à la
 // modification quand la périodicité ou le terme changent (le serveur l'exige alors) ; vide : aucune remise.
+// Augmentation annuelle (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat ») : à la création d'un
+// abonnement seulement, préremplie depuis le taux des paramètres (même lecture que les remises), toujours envoyée, avec le
+// rappel de la clause du contrat signé. Elle ne se modifie pas ici : la fiche a sa propre action, avec un motif.
 // ---------------------------------------------------------------------------
 export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   contrat?: ContratRecurrent; onFait: (contrat: ContratRecurrent) => void; onAnnuler: () => void;
@@ -46,6 +49,9 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   const [erreurRemises, setErreurRemises] = useState('');
   // Vrai dès que l'utilisateur a saisi la remise : l'arrivée tardive des taux de la société ne l'écrase pas.
   const remiseSaisie = useRef(false);
+  const [tauxAugmentation, setTauxAugmentation] = useState('');
+  // Même garde pour l'augmentation annuelle : une saisie n'est jamais écrasée par l'arrivée du taux des paramètres.
+  const augmentationSaisie = useRef(false);
   const option = <K extends keyof OptionsSaisies>(cle: K, valeur: OptionsSaisies[K]) => setOptions((o) => ({ ...o, [cle]: valeur }));
   const typeContrat: TypeContratRecurrent | '' = contrat ? contrat.type : type;
   const remisable = contratRemisable({ type: typeContrat, terme: options.terme, periodiciteFacturationMois: options.periodiciteFacturationMois });
@@ -85,6 +91,8 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
         if (!reponse.ok) { setErreurRemises(data?.error || 'Lecture des remises de la société impossible.'); return; }
         setRemises(data as RemisesSociete);
         aLArriveeDesRemises.current(data as RemisesSociete);
+        const tauxSociete = (data as RemisesSociete).tauxAugmentationAbonnements;
+        if (!augmentationSaisie.current && typeof tauxSociete === 'number') setTauxAugmentation(valeurSaisie(tauxSociete));
       } catch {
         if (actif) setErreurRemises('Lecture des remises de la société impossible.');
       }
@@ -107,7 +115,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
       chemin = `/contrats-recurrents/${encodeURIComponent(contrat.id)}`;
       methode = 'PATCH';
     } else {
-      corps = corpsCreation({ clientId, type, dateDebut }, options, lignes);
+      corps = corpsCreation({ clientId, type, dateDebut, tauxAugmentation }, options, lignes);
     }
     setEnvoi(true);
     try {
@@ -164,6 +172,16 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
           <span className="block text-xs text-gray-500 mt-1">
             {erreurRemises ? `${erreurRemises} Saisissez la remise, ou laissez vide pour aucune remise.` : 'Proposée depuis les réglages de la société pour cette périodicité ; vide : aucune remise.'}
           </span>
+        </label>}
+        {!modification && type === 'ABONNEMENT' && <label className="text-sm text-gray-700 sm:col-span-2">{LIBELLE_AUGMENTATION} (%)
+          <input required inputMode="decimal" pattern={MOTIF_TAUX_REMISE} title={TITRE_TAUX_AUGMENTATION} className="form-input mt-1 sm:w-40" value={tauxAugmentation}
+            onChange={(e) => { augmentationSaisie.current = true; setTauxAugmentation(e.target.value); }} />
+          <span className="block text-xs text-gray-500 mt-1">
+            {erreurRemises
+              ? 'Le taux des paramètres n’a pas pu être lu : saisissez le taux, 0 pour aucune augmentation.'
+              : 'Proposée depuis les paramètres de la société ; 0 : aucune augmentation. Modifiable ensuite depuis la fiche du contrat, avec un motif.'}
+          </span>
+          <span className="block text-xs text-amber-800 mt-1">{RAPPEL_CLAUSE_AUGMENTATION}</span>
         </label>}
         <label className="text-sm text-gray-700">Engagement
           <select required className="form-input mt-1" value={options.engagement} onChange={(e) => option('engagement', e.target.value as OptionsSaisies['engagement'])}>

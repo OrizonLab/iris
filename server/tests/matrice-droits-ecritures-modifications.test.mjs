@@ -262,6 +262,10 @@ const CORPS = {
   ],
   'POST /api/contrats-recurrents/:id/rattachement': (_cible, d) => [{ nom: 'contrat-actif et motif', corps: () => ({ contratMaintenanceId: d.contratActif, motif: motif('rattachement') }) }],
   'POST /api/contrats-recurrents/:id/detachement': () => [{ nom: 'motif', corps: () => ({ motif: motif('détachement') }) }],
+  // Taux d'augmentation annuelle d'un abonnement (lot K-4a, cadrage, « Droits » et « Modification ») : sa propre action,
+  // motivée ; contrat-recurrent-actif est un abonnement créé sans taux saisi (copie du réglage, 0 % par défaut), donc 3 %
+  // change sa valeur et s'écrit.
+  'PATCH /api/contrats-recurrents/:id/taux-augmentation': () => [{ nom: 'taux et motif', corps: () => ({ tauxAugmentation: '3', motif: motif('augmentation annuelle') }) }],
   // --- Lignes de prix (lot (k), K-1a-2 ; « Lignes d'un contrat actif : oui », réponses 5 bis « A » et 10 « A ») : ajout
   // d'une ligne libre, motivé, sans valeur par défaut (chaque champ obligatoire écrit), sur contrat-recurrent-actif ;
   // clôture d'une ligne au jour présent, motivée (ligne ouverte : écrit ; ligne close : 409 ; couple incohérent : 404) ---
@@ -738,11 +742,12 @@ if (!TEST_DATABASE_URL) {
     // (cadrage, « Droits ») : le site renseigné après coup d'une intervention et d'un contrat de maintenance (91, dont 79 jouées) ;
     // durées de conservation, lot B (cadrage v2, point 6) : la durée des entrées sans lien comptable (92, dont 80 jouées) ; lot
     // C-a : la durée supplémentaire des comptes rendus signés (93, dont 81 jouées) ; lot C-b : la pose d'un gel en cas de litige
-    // (94, dont 82 jouées).
-    testPrepare('périmètre : les 94 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 94, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // (94, dont 82 jouées) ; lot K-4a : la modification motivée du taux d'augmentation annuelle d'un abonnement (95, dont 83
+    // jouées).
+    testPrepare('périmètre : les 95 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 95, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 82, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 83, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];
