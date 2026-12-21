@@ -441,8 +441,10 @@ if (!TEST_DATABASE_URL) {
       // administration seule, session seulement, aucune route /api/v1), plus PUT /api/journal-administration/conservation-sans-lien
       // (durées de conservation, lot B, cadrage v2, point 6 : super administrateur seul, session seulement, aucune route /api/v1),
       // plus PUT /api/journal-administration/conservation-comptes-rendus (lot C-a, même garde), plus les 3 routes du gel en cas de
-      // litige (lot C-b : liste, pose et levée ; super administrateur seul, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 236, 'routes de session de la table de D1a-1');
+      // litige (lot C-b : liste, pose et levée ; super administrateur seul, session seulement, aucune route /api/v1), plus
+      // PATCH /api/contrats-recurrents/:id/taux-augmentation (lot K-4a : taux d'augmentation annuelle d'un abonnement, garde du
+      // registre, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 237, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

@@ -99,8 +99,10 @@ const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // Clés exactes d'un contrat rendu par les routes du registre (ni prix, ni échéance, ni commercial, ni site).
 // Correctif des montants (ordre de Nelson du 05-12-2026 : « Les trois taux de remise sont des réglages de la société, vides par
 // défaut (pas de valeur inventée). Ils préremplissent le contrat à sa création. ») : remise pour paiement d'avance du contrat
-// (`tauxRemise`), éprouvée par contrats-recurrents-remises.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// (`tauxRemise`), éprouvée par contrats-recurrents-remises.test.mjs. Lot K-4a (réponse de Nelson du 21-12-2026, « Copié sur
+// chaque contrat ») : taux d'augmentation annuelle du contrat (`tauxAugmentation`), éprouvé par
+// contrats-recurrents-augmentation.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix.
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
@@ -221,6 +223,9 @@ if (!TEST_DATABASE_URL) {
     });
     // Ligne d'un contrat telle qu'un journal la garde (JSON : dates en ISO).
     const json = (valeur) => JSON.parse(JSON.stringify(valeur));
+    // Lot K-4a : le taux d'augmentation d'un contrat, décimal, se lit en texte dans la ligne Prisma (« 0 ») et en nombre dans la
+    // réponse de l'API (0) : la réponse se compare à la ligne en base, taux converti en nombre.
+    const enNombres = (ligne) => ({ ...ligne, tauxAugmentation: ligne.tauxAugmentation === null ? null : Number(ligne.tauxAugmentation) });
 
     // --- Données ---
     // Client identifié (un devis ne se signe que pour lui) : SIREN tiré au hasard, site de facturation.
@@ -418,12 +423,14 @@ if (!TEST_DATABASE_URL) {
         { type: 'ABONNEMENT', dateDebut: '29-02-2028', periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null },
       ];
       // Correctif du 05-12-2026 : aucune de ces variantes n'est remisable (mensuel, échu ou maintenance) ; leur remise reste vide.
+      // Lot K-4a : chaque abonnement reçoit le taux d'augmentation de la société, 0 à l'installation (« 0 » : décimal lu en texte dans
+      // la ligne Prisma) ; une maintenance n'en a aucun.
       const attendus = [
-        { type: 'ABONNEMENT', dateDebut: '2027-01-15T00:00:00.000Z', dateSignature: '2026-12-20T00:00:00.000Z', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, tauxRemise: null },
-        { type: 'MAINTENANCE', dateDebut: '2027-02-28T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 6, terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false, tauxRemise: null },
-        { type: 'ABONNEMENT', dateDebut: '2027-03-01T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null },
-        { type: 'MAINTENANCE', dateDebut: '2026-12-31T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: true, tauxRemise: null },
-        { type: 'ABONNEMENT', dateDebut: '2028-02-29T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null },
+        { type: 'ABONNEMENT', dateDebut: '2027-01-15T00:00:00.000Z', dateSignature: '2026-12-20T00:00:00.000Z', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, tauxRemise: null, tauxAugmentation: '0' },
+        { type: 'MAINTENANCE', dateDebut: '2027-02-28T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 6, terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false, tauxRemise: null, tauxAugmentation: null },
+        { type: 'ABONNEMENT', dateDebut: '2027-03-01T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null, tauxAugmentation: '0' },
+        { type: 'MAINTENANCE', dateDebut: '2026-12-31T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: true, tauxRemise: null, tauxAugmentation: null },
+        { type: 'ABONNEMENT', dateDebut: '2028-02-29T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null, tauxAugmentation: '0' },
       ];
       const admis = ADMIS();
       for (let i = 0; i < admis.length; i += 1) {
@@ -439,7 +446,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal(res.body.contratMaintenance, null, `${compte} : aucun contrat de maintenance rattaché`);
         const relu = json(await ligneContrat(res.body.id));
         assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...attendus[i] }, `${compte} : ligne relue en base`);
-        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes']), relu, `${compte} : la réponse est la ligne en base`);
+        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée nouvelle, toutes cibles comprises`);
         assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, res.body, null), `${compte} : entrée de création`);
       }
@@ -651,7 +658,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${compte} : seuls le contrat et le journal sont écrits`);
         const relu = json(await ligneContrat(contrat.id));
         assert.deepEqual(sans(relu, ['updatedAt']), sans({ ...ligneAvant, ...attendu }, ['updatedAt']), `${compte} : seul le champ envoyé change`);
-        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance']), relu, `${compte} : la réponse est la ligne en base`);
+        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée`);
         assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(contrat.id, 'MODIFICATION', auteur, avant, res.body, motif), `${compte} : entrée de modification`);
         assert.deepEqual(trie(Object.keys(nouvelles[0].avant)), CLES_CONTRAT, `${compte} : l’avant a la forme du contrat rendu`);
@@ -1293,9 +1300,12 @@ if (!TEST_DATABASE_URL) {
       }
     };
     const insererContrat = (clientId, auteurId, valeurs = {}) => {
+      // Lot K-4a : un abonnement porte son taux d'augmentation annuelle (0 : aucune augmentation), tout autre type aucun
+      // (CHECK ContratRecurrent_tauxAugmentation_check, éprouvé par contrats-recurrents-augmentation.test.mjs).
       const ligne = {
         id: randomUUID(), clientId, type: 'ABONNEMENT', statut: 'ACTIF', libelle: 'TEST Contrat SQL', dateSignature: null, dateDebut: '2027-01-15T00:00:00.000Z',
-        periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: 24, reconductionTacite: true, createdById: auteurId, updatedAt: new Date().toISOString(), ...valeurs,
+        periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: 24, reconductionTacite: true, createdById: auteurId, updatedAt: new Date().toISOString(),
+        tauxAugmentation: (valeurs.type ?? 'ABONNEMENT') === 'ABONNEMENT' ? '0' : null, ...valeurs,
       };
       const colonnes = Object.keys(ligne);
       return [`INSERT INTO "ContratRecurrent" (${colonnes.map((c) => `"${c}"`).join(', ')}) VALUES (${colonnes.map((_, i) => `$${i + 1}`).join(', ')})`, colonnes.map((c) => ligne[c])];

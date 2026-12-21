@@ -97,6 +97,19 @@ test('les trois remises pour paiement d’avance se lisent en clair au journal d
   assert.equal(lisible(10, 'tauxRemiseAnnuelle'), '10');
 });
 
+// Lot K-4a (cadrage K-4, périmètre 1 : le taux d'augmentation annuelle des abonnements, réglé dans les paramètres avec les
+// remises, mêmes droits, journalisé PARAMETRES ; NK-16, réponse de Nelson du 13-12-2026) : son changement se lit au journal
+// d'administration sous le libellé de son champ (ReglageAugmentationAbonnements.tsx, « Augmentation annuelle des abonnements
+// (%) »), jamais sous son nom technique. Écarte : un libellé manquant (le journal afficherait « tauxAugmentationAbonnements ») ;
+// le libellé d'une remise ; un taux nul lu comme vide (« — » : 0 veut dire aucune augmentation, pas une valeur absente).
+test('le taux d’augmentation annuelle des abonnements se lit en clair au journal d’administration, sous le libellé de son champ', () => {
+  assert.equal(CHAMPS_JOURNAL.tauxAugmentationAbonnements, 'Augmentation annuelle des abonnements (%)');
+  assert.doesNotMatch(CHAMPS_JOURNAL.tauxAugmentationAbonnements, /remise|escompte/i);
+  assert.deepEqual(Object.keys(CHAMPS_JOURNAL).filter((champ) => CHAMPS_JOURNAL[champ] === CHAMPS_JOURNAL.tauxAugmentationAbonnements), ['tauxAugmentationAbonnements'], 'libellé propre à ce champ');
+  assert.equal(lisible(0, 'tauxAugmentationAbonnements'), '0');
+  assert.equal(lisible(null, 'tauxAugmentationAbonnements'), '—');
+});
+
 // Lot FE-1a, identité fiscale de la société (cadrage FE-1, version 2, « FE-1a », « Écrans » : « Libellés du journal : libellés
 // français des champs de la société dans CHAMPS_JOURNAL ») et choix par défaut 4, à confirmer : l'IBAN et le BIC se lisent en
 // clair au journal d'administration. test:unit tourne sous TZ=Pacific/Gambier (UTC−9) : la date seule n'y recule pas d'un jour.

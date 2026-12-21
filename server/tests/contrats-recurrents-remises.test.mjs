@@ -28,7 +28,8 @@
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier, chaque refus sans
 // aucune écriture (empreinte de toute la base) :
 //  - modèle : colonnes décimales facultatives sans valeur par défaut ; réglages vides au départ ;
-//  - route des remises : administration et assistante technique (200, trois clés seulement), sept autres types refusés (403),
+//  - route des remises : administration et assistante technique (200, trois taux et, depuis K-4a, le taux d'augmentation annuelle,
+//    seulement), sept autres types refusés (403),
 //    401 sans session, jeton invalide ou clé d'intégration ; aucune route /api/v1 ;
 //  - réglages : administration seulement, journal d'administration des seuls champs changés, bornes, CHECK en base ;
 //  - contrat : préremplissage, refus hors contrat remisable, bornes, copie figée, modification journalisée et recalcul,
@@ -84,6 +85,10 @@ const BASE = {
 const FUSEAU = 'Europe/Paris';
 const CLES_REMISES = ['tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle'];
 const REMISES_VIDES = { tauxRemiseTrimestrielle: null, tauxRemiseSemestrielle: null, tauxRemiseAnnuelle: null };
+// Lot K-4a : la route des remises rend aussi le taux d'augmentation annuelle des abonnements de la société (0 à l'installation,
+// et ici, que ce fichier ne règle pas), éprouvé par contrats-recurrents-augmentation.test.mjs.
+const CLES_ROUTE_REMISES = [...CLES_REMISES, 'tauxAugmentationAbonnements'].sort();
+const routeRemises = (taux) => ({ ...taux, tauxAugmentationAbonnements: 0 });
 const trie = (liste) => [...liste].sort();
 const choisir = (objet, cles) => Object.fromEntries(cles.map((cle) => [cle, objet[cle]]));
 
@@ -307,7 +312,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await remisesEnBase(), { t: null, s: null, a: null }, 'réglages vides en base');
       const parametres = await ok(appeler('get', '/parametres'));
       assert.deepEqual(choisir(parametres, CLES_REMISES), REMISES_VIDES, 'réglages vides lus par l’API');
-      assert.deepEqual(await ok(remises()), REMISES_VIDES, 'route des remises : trois taux vides');
+      assert.deepEqual(await ok(remises()), routeRemises(REMISES_VIDES), 'route des remises : trois taux vides');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -324,13 +329,13 @@ if (!TEST_DATABASE_URL) {
         await ok(regler({ tauxRemiseTrimestrielle: '3', tauxRemiseSemestrielle: '5,5', tauxRemiseAnnuelle: 10 }));
         for (const [compte, auth] of ADMIS()) {
           const res = await sansEcriture(() => remises(auth), 200, undefined, `${compte} : lecture des remises`);
-          assert.deepEqual(trie(Object.keys(res.body)), CLES_REMISES, `${compte} : trois clés seulement`);
-          assert.deepEqual(res.body, { tauxRemiseTrimestrielle: 3, tauxRemiseSemestrielle: 5.5, tauxRemiseAnnuelle: 10 }, `${compte} : taux en nombres`);
+          assert.deepEqual(trie(Object.keys(res.body)), CLES_ROUTE_REMISES, `${compte} : trois taux de remise et le taux d’augmentation, seulement`);
+          assert.deepEqual(res.body, routeRemises({ tauxRemiseTrimestrielle: 3, tauxRemiseSemestrielle: 5.5, tauxRemiseAnnuelle: 10 }), `${compte} : taux en nombres`);
         }
       } finally {
         await ok(regler(REMISES_VIDES));
       }
-      assert.deepEqual(await ok(remises(comptes.AT.auth)), REMISES_VIDES, 'taux vidés relus par l’assistante technique');
+      assert.deepEqual(await ok(remises(comptes.AT.auth)), routeRemises(REMISES_VIDES), 'taux vidés relus par l’assistante technique');
     });
 
     // Écarte : une route ouverte à tout compte connecté (technicien, commercial, comptable…) ; un 404 au lieu du 403 ; une
@@ -384,7 +389,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([entree.avant, entree.apres, entree.auteurId], [
           { tauxRemiseTrimestrielle: 3, tauxRemiseSemestrielle: 5.5, tauxRemiseAnnuelle: 99.99 }, { tauxRemiseTrimestrielle: 0, tauxRemiseSemestrielle: null, tauxRemiseAnnuelle: null }, secours.id,
         ]);
-        assert.deepEqual(await ok(remises(comptes.AT.auth)), { tauxRemiseTrimestrielle: 0, tauxRemiseSemestrielle: null, tauxRemiseAnnuelle: null }, 'route des remises à jour');
+        assert.deepEqual(await ok(remises(comptes.AT.auth)), routeRemises({ tauxRemiseTrimestrielle: 0, tauxRemiseSemestrielle: null, tauxRemiseAnnuelle: null }), 'route des remises à jour');
       } finally {
         await ok(regler(REMISES_VIDES));
       }

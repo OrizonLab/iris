@@ -175,6 +175,7 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // l'exercice » : les dates de l'exercice en JJ-MM-AAAA, et sa règle de fin février par « Dernier jour de février » ou
 // « 28 février ». Lot FE-2b-2 : la catégorie de TVA d'un cas se lit « libellé (code) », comme à l'écran. Lot FE-2c-1 : le jour
 // de première publication d'une version des mentions légales en JJ-MM-AAAA.
+const CHAMPS_TAUX_DECIMAUX = new Set(['tauxRemiseTrimestrielle', 'tauxRemiseSemestrielle', 'tauxRemiseAnnuelle', 'tauxAugmentationAbonnements']);
 export function lisible(valeur: unknown, champ?: string, fuseau?: string): string {
   // Date de pose d'un gel (lot C-b) : instant enregistré, affiché en JJ-MM-AAAA au fuseau de la société.
   if (champ === 'poseLe' && fuseau && typeof valeur === 'string' && !Number.isNaN(Date.parse(valeur))) {
@@ -195,6 +196,9 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   if (champ === 'tvaCategorie' && typeof valeur === 'string') return libelleCategorie(valeur);
   if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
+  // Taux en pourcentage des contrats récurrents (remises, augmentation annuelle : lot K-4a) : virgule décimale, comme à la
+  // saisie (« 2,5 » et non « 2.5 » ; micro-arbitrage d'affichage, choix par défaut, à confirmer).
+  if (CHAMPS_TAUX_DECIMAUX.has(champ ?? '') && typeof valeur === 'number') return String(valeur).replace('.', ',');
   if (Array.isArray(valeur)) return valeur.length ? valeur.map((v) => lisible(v)).join(', ') : 'aucune';
   if (typeof valeur === 'object') return JSON.stringify(valeur);
   return String(valeur);

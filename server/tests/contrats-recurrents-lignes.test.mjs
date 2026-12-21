@@ -100,8 +100,9 @@ const REFUS = {
 const FUSEAU = 'Europe/Paris';
 // Clés exactes d'un contrat de la liste et des entrées MODIFICATION, CLOTURE et ANNULATION (sans lignes), et de la fiche
 // (avec ses lignes).
-// Correctif du 05-12-2026 : remise pour paiement d'avance du contrat (`tauxRemise`).
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Correctif du 05-12-2026 : remise pour paiement d'avance du contrat (`tauxRemise`). Lot K-4a : taux d'augmentation annuelle
+// du contrat (`tauxAugmentation`), éprouvé par contrats-recurrents-augmentation.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 // Clés exactes d'une ligne : aucun total, aucun montant dérivé, aucun prix d'achat (cadrage v2, Q7 et N12).
 // Correctif du 05-12-2026 : prix d'une période saisi à la main (`prixPeriodeHt`), facultatif.

@@ -770,6 +770,9 @@ if (!TEST_DATABASE_URL) {
         // du contrat récurrent (cible CONTRAT_RECURRENT), mêmes corps que la matrice des modifications.
         ajouter(compte, 'POST /api/contrats-recurrents/:id/lignes', 'contrat-recurrent-actif', 'défaut, corps ligne libre et motif', () => ({ designation: 'TEST Ligne ajoutée par la matrice des journaux', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, periodePrix: 'MOIS', tauxTva: 20, dateDebut: d.aujourdhui, motif: motif('ajout d’une ligne') }));
         ajouter(compte, 'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture', 'ligne-contrat-recurrent-ouverte', 'défaut, corps date de fin et motif', () => ({ dateFin: d.aujourdhui, motif: motif('clôture d’une ligne') }));
+        // Taux d'augmentation annuelle (lot K-4a, cadrage, « Modification ») : entrée MODIFICATION_TAUX_AUGMENTATION au
+        // journal du contrat récurrent (cible CONTRAT_RECURRENT), motivée ; contrat-recurrent-actif est à 0 %.
+        ajouter(compte, 'PATCH /api/contrats-recurrents/:id/taux-augmentation', 'contrat-recurrent-actif', 'défaut, corps taux et motif', () => ({ tauxAugmentation: '3', motif: motif('augmentation annuelle') }));
       }
 
       // Journal des clients (réponse 3 de Nelson du 05-12-2026) : la désactivation d'une fiche active (DELETE) et sa
