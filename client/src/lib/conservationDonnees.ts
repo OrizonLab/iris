@@ -161,7 +161,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       duree: `${majuscule(sansLien)} (réglage de un à cinq ans ; cinq ans à l’installation), ${comptes} depuis le 31-12 de l’année de l’entrée`,
       depart: 'Date de l’entrée ; jour du passage pour la génération des visites',
       nature: `Réglage de la société (valeur actuelle : ${sansLien})`,
-      source: 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation. Entrées d’un gel : la société doit pouvoir démontrer qu’elle a gardé puis supprimé des données pour un litige (RGPD art. 5, 2)',
+      source: 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation. Entrées d’un gel : la société doit pouvoir démontrer qu’elle a gardé puis supprimé des données pour un litige (règlement général sur la protection des données, art. 5, 2)',
       application: APPLICATION_APPLIQUEE,
     },
     {
