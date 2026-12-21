@@ -18,7 +18,8 @@ export function valeurJournal(value: unknown): Record<string, unknown> {
 // (domaines/administration/journal.ts). MAIN_OEUVRE : mains d'œuvre du catalogue, en prix de
 // vente ; INTERVENANT : rattachement d'une fiche intervenant à une main d'œuvre (lot « main
 // d'œuvre au catalogue »). GEL_CONSERVATION : pose et levée d'un gel en cas de litige (lot C-b des durées de conservation),
-// entrées réservées au super administrateur (reserveSuperAdmin), non protégées (durée réglée des autres entrées).
+// entrées réservées au super administrateur (reserveSuperAdmin), gardées comme les données sans lien comptable et tant que
+// le client est gelé (TYPE_JOURNAL_TRACE_GEL, plus bas).
 export const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT', 'GEL_CONSERVATION'] as const;
 export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[number];
 
@@ -39,6 +40,15 @@ export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[nu
 // pas protégé : il ne fixe aucun prix facturé (marge seulement).
 export const TYPES_JOURNAL_REFERENTIELS_FACTURATION = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'] as const satisfies readonly TypeJournalAdministration[];
 export const CONSERVATION_REFERENTIELS_ANS = 10;
+
+// Type des entrées d'un gel en cas de litige (pose et levée), gardées comme les données sans lien comptable
+// (Parametres.conservationSansLienComptableAns, 1 à 5 ans, cinq à l'installation, comptés depuis le 31-12 de l'année de
+// l'entrée) et jamais supprimées tant que le client est gelé : réponse de Nelson du 21-12-2026 à la question QN-964-1,
+// « Cinq ans, gardée pendant le gel » (option B de l'avis de l'expert-comptable du 19-12-2026 sur #964 ; RGPD art. 5, 2).
+// Pour ce seul type, cette décision remplace la borne de « 90 jours au plus » de la décision du 14-10-2026. Fonction
+// trace_gel_echue() de la base (migration 20261221090000_conservation_trace_gel), lue par le déclencheur de la table et
+// par la purge ; durée à faire valider par le juriste (docs/CONSERVATION-DONNEES.md).
+export const TYPE_JOURNAL_TRACE_GEL = 'GEL_CONSERVATION' as const satisfies TypeJournalAdministration;
 
 type EntreeJournalAdministration = {
   domaine: 'DROITS' | 'REGLAGES';
@@ -100,11 +110,13 @@ export function changementsJournal(avant: Record<string, unknown> | null | undef
 // (TYPES_JOURNAL_REFERENTIELS_FACTURATION), seulement si sa conservation de dix ans est échue au sens
 // de conservation_dix_ans_echue() (lendemain de la plus tardive du 31-12 de son année et de la clôture de
 // l'exercice qui la contient, plus dix ans, en jours civils au fuseau de la société ; jamais si l'exercice
-// n'est pas connu). La même
-// fonction sert au trigger de la table, qui refuse toute autre suppression : une seule ligne refusée
-// annulerait toute la purge. Préfiltre nécessaire, sans effet sur le résultat : une entrée échue a plus
-// de dix ans (la date retenue suit sa date civile), à moins d'un jour près (écart entre jour civil et UTC,
-// changement d'heure compris) ; seules ces entrées font calculer leur exercice.
+// n'est pas connu) ; pour une entrée d'un gel en cas de litige (TYPE_JOURNAL_TRACE_GEL), seulement si
+// trace_gel_echue() (durée des données sans lien comptable échue, client non gelé). Les mêmes
+// fonctions servent au trigger de la table, qui refuse toute autre suppression : une seule ligne refusée
+// annulerait toute la purge. Préfiltres nécessaires, sans effet sur le résultat : une entrée échue à dix ans
+// a plus de dix ans (la date retenue suit sa date civile), à moins d'un jour près (écart entre jour civil et UTC,
+// changement d'heure compris) ; seules ces entrées font calculer leur exercice. Une entrée de gel échue a plus
+// d'un an (durée la plus courte, un an depuis le 31-12 de son année, comme le préfiltre de purgerDonneesEchues).
 // Appelée au démarrage et à chaque consultation du journal : sans tâche planifiée, une entrée
 // échue disparaît au plus tard à la consultation suivante. Prisma envoie un nombre en bigint, que
 // make_interval refuse : d'où la conversion en integer.
@@ -113,7 +125,10 @@ export async function purgerJournalAdministration() {
     WHERE "createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => COALESCE((SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'), 90))
       AND ("type" NOT IN (${Prisma.join(TYPES_JOURNAL_REFERENTIELS_FACTURATION)})
         OR ("createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => ${CONSERVATION_REFERENTIELS_ANS}::integer) + interval '1 day'
-          AND "conservation_dix_ans_echue"("createdAt")))`);
+          AND "conservation_dix_ans_echue"("createdAt")))
+      AND ("type" <> ${TYPE_JOURNAL_TRACE_GEL}
+        OR ("createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 year'
+          AND "trace_gel_echue"("cibleId", "createdAt")))`);
 }
 
 // Verrouille la ligne d'un réglage unique le temps de la transaction : deux enregistrements

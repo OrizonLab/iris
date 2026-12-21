@@ -4,7 +4,7 @@
 // lecture avant la mise en service ; lot choisi par Nelson le 19-12-2026, « Écran Conservation en lecture »). Textes tirés du
 // tableau de docs/CONSERVATION-DONNEES.md, sans nom de table ni code interne. Partie pure, testée sous tsx --test : aucun
 // import d'api.ts ni d'import.meta.env.
-import { dureeEnAns, LIBELLES_TYPES_JOURNAL, nomTypeProtege } from './conservationJournal';
+import { dureeEnAns, LIBELLES_TYPES_JOURNAL, nomTypeProtege, TYPE_JOURNAL_GEL } from './conservationJournal';
 
 /** Valeurs lues de GET /api/journal-administration : seules sources des durées affichées (aucune écrite ici). */
 export type ValeursConservation = {
@@ -88,7 +88,9 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
   const jours = `${valeurs.conservationJours} ${valeurs.conservationJours === 1 ? 'jour' : 'jours'}`;
   const dureeComptesRendus = supplement > 0 ? `${regleDix}, plus ${dureeEnAns(supplement)} de durée supplémentaire réglée` : `${regleDix} ; aucune durée supplémentaire réglée`;
   const proteges = valeurs.typesReferentielsFacturation;
-  const autresTypes = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !proteges.includes(type));
+  // Les entrées d'un gel en cas de litige suivent la ligne des données sans lien comptable (réponse de Nelson du 21-12-2026,
+  // « Cinq ans, gardée pendant le gel ») : elles sortent des autres entrées.
+  const autresTypes = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !proteges.includes(type) && type !== TYPE_JOURNAL_GEL);
   return [
     {
       donnee: 'Compte rendu d’intervention signé : tracé de la signature, nom du signataire, empreinte, compte qui enregistre la signature, texte et auteur du compte rendu, et leurs entrées du journal des chantiers, gardés ensemble',
@@ -155,11 +157,11 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_APPLIQUEE,
     },
     {
-      donnee: 'Désactivations et réactivations de fiches clients ; passages de la génération des visites',
+      donnee: 'Désactivations et réactivations de fiches clients ; passages de la génération des visites ; entrées d’un gel en cas de litige du journal des paramètres et des droits (pose, motif, levée), jamais supprimées tant que le client est gelé',
       duree: `${majuscule(sansLien)} (réglage de un à cinq ans ; cinq ans à l’installation), ${comptes} depuis le 31-12 de l’année de l’entrée`,
       depart: 'Date de l’entrée ; jour du passage pour la génération des visites',
       nature: `Réglage de la société (valeur actuelle : ${sansLien})`,
-      source: 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation',
+      source: 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation. Entrées d’un gel : la société doit pouvoir démontrer qu’elle a gardé puis supprimé des données pour un litige (RGPD art. 5, 2)',
       application: APPLICATION_APPLIQUEE,
     },
     {
@@ -183,7 +185,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       duree: `${jours} (réglage de 1 à 90 jours ; 90 à l’installation)`,
       depart: 'Date de l’entrée',
       nature: `Réglage de la société (valeur actuelle : ${jours}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`,
-      source: `Comptes, droits, modules, clés d’intégration, partage du planning et gels en cas de litige : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`,
+      source: `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`,
       application: APPLICATION_APPLIQUEE,
     },
     {
@@ -198,7 +200,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       donnee: 'Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)',
       duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt',
       depart: 'Pose du gel par le super administrateur, dans l’onglet « Journal »',
-      nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé',
+      nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)',
       source: 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)',
       application: APPLICATION_GEL,
     },

@@ -4,14 +4,15 @@ import { prisma, transactionVerifiee } from '../../db';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireSuperAdmin } from '../../http/gardes';
 import { purgerDonneesEchues } from '../../commun/conservation';
-import { journaliserAdministration } from '../../commun/journal-administration';
+import { journaliserAdministration, TYPE_JOURNAL_TRACE_GEL } from '../../commun/journal-administration';
 
 // --- Gel en cas de litige (lot C-b des durées de conservation, docs/CONSERVATION-DONNEES.md) ---
 // RGPD art. 17, 3, e ; avis de l'expert-comptable du 18-12-2026 sur #953 : « un gel en cas de litige […], levé à la main »,
 // réglé par le super administrateur. Tant qu'un client est gelé, aucune de ses données que la purge supprimerait n'est supprimée,
 // ni par la purge ni en base (fonctions *_echue, migration 20261219200000_conservation_gel_litige). Unité : le client (réponse de Nelson du 19-12-2026,
 // « Toutes les données d'un client »). Super administrateur seul, pour la lecture comme pour l'écriture (règle 5, choix le plus
-// restrictif) ; pose et levée journalisées (type GEL_CONSERVATION), entrées réservées au super administrateur. Un gel
+// restrictif) ; pose et levée journalisées (type GEL_CONSERVATION), entrées réservées au super administrateur, gardées comme
+// les données sans lien comptable et tant que le client est gelé (TYPE_JOURNAL_TRACE_GEL, réponse du 21-12-2026). Un gel
 // n'existe que tant qu'il est actif : le lever supprime sa ligne, puis lance la purge des données échues.
 
 export const MOTIF_GEL_MAX = 500;
@@ -63,7 +64,7 @@ export function enregistrerRoutesGelsConservation(app: Express): void {
           select: SELECTION_GEL,
         });
         await journaliserAdministration(tx, req as AuthRequest, {
-          domaine: 'REGLAGES', type: 'GEL_CONSERVATION', action: 'CREATION', cibleId: client.id, cibleLibelle: client.raisonSociale,
+          domaine: 'REGLAGES', type: TYPE_JOURNAL_TRACE_GEL, action: 'CREATION', cibleId: client.id, cibleLibelle: client.raisonSociale,
           apres: { clientId: client.id, motif }, reserveSuperAdmin: true,
         });
         return cree;
@@ -89,7 +90,7 @@ export function enregistrerRoutesGelsConservation(app: Express): void {
         const { count } = await tx.gelConservation.deleteMany({ where: { id } });
         if (!count) return null;
         await journaliserAdministration(tx, req as AuthRequest, {
-          domaine: 'REGLAGES', type: 'GEL_CONSERVATION', action: 'LEVEE', cibleId: gel.clientId, cibleLibelle: gel.client.raisonSociale,
+          domaine: 'REGLAGES', type: TYPE_JOURNAL_TRACE_GEL, action: 'LEVEE', cibleId: gel.clientId, cibleLibelle: gel.client.raisonSociale,
           avant: { clientId: gel.clientId, motif: gel.motif, poseLe: gel.poseLe.toISOString() }, reserveSuperAdmin: true,
         });
         return gel;

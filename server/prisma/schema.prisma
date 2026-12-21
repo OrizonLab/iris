@@ -431,10 +431,13 @@ model Parametres {
   // clôture de l'exercice qui la contient, jamais supprimés tant que cet exercice n'est pas connu (NC-2,
   // réponse de Nelson « QC3 : A » du 06-12-2026 ; E6 (2), réponse « E6: ok » du 13-12-2026, et réponse
   // du 17-12-2026 « Oui, la date la plus tardive » ; LPF art. L102 B, I, al. 1, rédaction issue de l'art. 36 de la
-  // loi n° 2026-534 du 25-06-2026).
+  // loi n° 2026-534 du 25-06-2026). Les entrées d'un gel en cas de litige (GEL_CONSERVATION) sont gardées comme les
+  // données sans lien comptable, et tant que le client est gelé (réponse du 21-12-2026, migration 20261221090000).
   journalConservationJours Int    @default(90)
   // Durée de conservation des entrées de journal sans lien comptable, en années entières (CHECK 1 à 5 en base, plafond retenu pour lever la réserve RB-955-1 de l'expert-comptable) :
-  // désactivations et réactivations d'une fiche client, passages de la génération des visites ; comptée depuis le 31-12
+  // désactivations et réactivations d'une fiche client, passages de la génération des visites, entrées d'un gel en cas de
+  // litige du journal des paramètres et des droits (jamais supprimées tant que le client est gelé, réponse de Nelson du
+  // 21-12-2026 « Cinq ans, gardée pendant le gel », migration 20261221090000) ; comptée depuis le 31-12
   // de l'année de l'entrée (lot B des durées de conservation, docs/CONSERVATION-DONNEES.md ; QN-C4 A, réponse de Nelson
   // du 18-12-2026 « Oui, toutes les recommandations » : cinq ans par défaut, valeur à faire valider par un juriste).
   // Réglée par un super administrateur, et journalisée. Les entrées liées à la comptabilité restent gardées dix ans
@@ -524,13 +527,15 @@ model Parametres {
 // dix ans depuis le 31-12 de l'année de l'entrée ou, si elle est plus tardive, depuis la clôture de
 // l'exercice qui la contient, en jours civils au fuseau de la société, jamais si cet exercice n'est
 // pas connu (NC-2 ; E6 (2), R4 de #815 ; réponse du 17-12-2026 ; LPF art. L102 B, I,
-// al. 1, rédaction issue de l'art. 36 de la loi n° 2026-534 du 25-06-2026).
+// al. 1, rédaction issue de l'art. 36 de la loi n° 2026-534 du 25-06-2026) ; pour une entrée d'un gel
+// en cas de litige (GEL_CONSERVATION), tant que la durée des données sans lien comptable n'est pas échue
+// ou que le client est gelé (trace_gel_echue, migration 20261221090000 ; réponse du 21-12-2026).
 // L'auteur n'a pas de clé étrangère : la suppression d'un compte ne bloque ni n'efface son
 // historique, dont le nom est figé (auteurNom).
 model JournalAdministration {
   id                 String   @id @default(uuid())
   domaine            String // DROITS | REGLAGES
-  type               String // COMPTE | PARAMETRES | MODULES | REMUNERATION | PRIME_COMMERCIAL | SOCIETE | CLE_INTEGRATION | PARTAGE_PLANNING | CONSERVATION_JOURNAL | MAIN_OEUVRE | INTERVENANT
+  type               String // COMPTE | PARAMETRES | MODULES | REMUNERATION | PRIME_COMMERCIAL | SOCIETE | CLE_INTEGRATION | PARTAGE_PLANNING | CONSERVATION_JOURNAL | MAIN_OEUVRE | INTERVENANT | GEL_CONSERVATION
   action             String
   cibleId            String?
   cibleLibelle       String?
