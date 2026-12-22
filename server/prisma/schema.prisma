@@ -528,6 +528,12 @@ model Parametres {
   // autres), si la période n'a jamais porté de facture. Réglé par l'administration (PUT /api/parametres, facturationAutomatique
   // oui ou non), journalisé ; une nouvelle activation après une coupure prend le jour de la réactivation.
   facturationAutomatiqueDepuis DateTime? @db.Date
+  // Calendrier de la société (lot K-2c ; réponse de Nelson du 22-12-2026 à Q-981-1, « Le jour ouvré suivant ») : jours ouvrés
+  // (ISO, 1 = lundi … 7 = dimanche ; du lundi au vendredi à l'installation) et jours fériés retenus, parmi la liste fermée de
+  // server/src/commun/calendrier.ts (les onze jours fériés légaux à l'installation ; choix par défaut, à confirmer). Le passage
+  // de la facturation automatique n'émet rien un jour non ouvré. Réglé par l'administration (PUT /api/parametres), journalisé.
+  joursOuvres Int[]    @default([1, 2, 3, 4, 5])
+  joursFeries String[] @default(["JOUR_DE_L_AN", "LUNDI_DE_PAQUES", "FETE_DU_TRAVAIL", "VICTOIRE_1945", "ASCENSION", "LUNDI_DE_PENTECOTE", "FETE_NATIONALE", "ASSOMPTION", "TOUSSAINT", "ARMISTICE", "NOEL"])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1433,8 +1439,10 @@ model ExecutionGenerationVisites {
 // sur le modèle de ceux de la génération des visites : au plus un passage automatique par jour civil de la société (clé du jour
 // unique), au nom du compte système ; un passage lancé à la main par l'administration ou l'assistante technique, à son nom.
 // Factures émises ; périodes refusées, avec leur motif (aucune facture ni numéro : la période se facture à la main) ;
-// erreurs techniques, sans détail. Pas de clé étrangère vers User (comme ExecutionGenerationVisites). Purgés comme ceux de la
-// génération des visites (commun/conservation.ts ; choix par défaut, à confirmer). CHECK de cohérence en base.
+// erreurs techniques, sans détail. Pas de clé étrangère vers User (comme ExecutionGenerationVisites). Depuis le lot K-2c : un
+// passage automatique d'un jour non ouvré est consigné sans facture (JOUR_NON_OUVRE) ; conservés dix ans, comme le journal des
+// factures (réponse de Nelson du 22-12-2026 à Q-981-4), et protégés en base (modification permise seulement en cours,
+// suppression seulement une fois la conservation échue, vidage refusé ; commun/conservation.ts). CHECK de cohérence en base.
 model ExecutionFacturationAutomatique {
   id                 String    @id @default(uuid())
   jour               DateTime  @db.Date
@@ -1444,7 +1452,7 @@ model ExecutionFacturationAutomatique {
   auteurNom          String
   debut              DateTime  @default(now())
   fin                DateTime?
-  statut             String    @default("EN_COURS") // EN_COURS | REUSSIE | ECHEC
+  statut             String    @default("EN_COURS") // EN_COURS | REUSSIE | ECHEC | JOUR_NON_OUVRE (lot K-2c)
   facturesEmises     Int       @default(0)
   periodesRefusees   Json      @default("[]")
   erreurs            Json      @default("[]")

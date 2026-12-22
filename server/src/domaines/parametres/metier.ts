@@ -13,6 +13,8 @@ export interface Parametres {
   mentionRegularisation: string; delaiPaiementJours: number; seuilEcheancePaiementJours: number | null;
   // Jour d'activation de la facturation automatique (lot K-2a), au format AAAA-MM-JJ, ou null (désactivée).
   facturationAutomatiqueDepuis: string | null;
+  // Calendrier de la société (lot K-2c ; commun/calendrier.ts) : jours ouvrés (1 = lundi … 7 = dimanche) et jours fériés retenus.
+  joursOuvres: number[]; joursFeries: string[];
 }
 
 // Réglage unique (singleton) créé à sa première lecture. Avec un `update` vide, Prisma

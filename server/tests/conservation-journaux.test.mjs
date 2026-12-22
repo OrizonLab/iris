@@ -48,6 +48,16 @@
 // rendu signé l'est à dix ans depuis l'envoi. journal_saisie_echue et envoi_document_echu prennent désormais les identifiants
 // (cible, intervention, contrat ; intervention, chantier) : les cas ci-dessous les passent NULL quand la règle ne les lit pas.
 //
+// Lot K-2c (PR #986) : réponse de Nelson du 22-12-2026 (10:32:15 UTC ; issue #980, commentaire 7948021876) à Q-981-4,
+// « Combien de temps garder l'historique des passages de la facturation automatique ? », mot pour mot : « Dix ans, comme les
+// factures ». C5 (choix par défaut, à confirmer) : règle (d), comptée depuis le début du passage. Les passages de la facturation
+// automatique ne suivent plus la durée des données sans lien comptable (V-K2-8 de K-2a, remplacé) mais conservation_dix_ans_echue,
+// comme le journal des factures, appliquée à leur `debut` (horodatage UTC converti au fuseau de la société, et non la colonne
+// `jour` : B1 du contrôle avant le code). Déclencheurs de la migration 20261222120000 : un passage terminé ne se modifie plus,
+// un passage en cours ne reçoit que sa fin, son statut et son bilan ; suppression refusée avant l'échéance ; vidage refusé. Le
+// fuseau de la Martinique (UTC−4) éprouve le bord : un passage commencé à 23 h 50, heure locale, relève du jour local, dont la
+// date UTC est le lendemain.
+//
 // Fichier à base propre (banc d'aides/facture-echeance.mjs, copie de la base modèle) : il écrit des exercices, des entrées
 // insupprimables et des factures annulées sans avoir, que les autres fichiers ne doivent pas voir. Sans TEST_DATABASE_URL, il
 // s'annonce ignoré : un SKIP n'est pas une réussite.
@@ -79,6 +89,10 @@ const MSG = {
   duree: 'La durée de conservation des entrées sans lien comptable est un nombre entier d’années, de 1 à 5.',
   enregistrement: 'Enregistrement de la durée de conservation impossible.',
   superAdmin: 'Accès réservé au super administrateur',
+  // Passages de la facturation automatique (migration 20261222120000, lot K-2c).
+  passageTermine: 'Passage de la facturation automatique terminé : il ne se modifie plus.',
+  passageIdentite: 'Passage de la facturation automatique : seuls sa fin, son statut et son bilan se renseignent.',
+  passageSuppression: 'Passage de la facturation automatique : il ne se supprime qu\'une fois sa durée de conservation échue.',
   // Garde du site d'un contrat de maintenance (lot V-2/R, site-renseigne-apres.test.mjs), inchangée par le lot.
   siteCopieContrat: 'Une facture émise et non annulée a déjà copié ce site comme lieu, ou celui d’un autre contrat de maintenance rattaché au même contrat récurrent : il ne se corrige qu’une fois chacune de ces factures annulée par son avoir total (une facture émise à 0,00 € ne compte pas). Une échéance émise de nouveau copiera le site du contrat de maintenance alors rattaché : ne l’annulez que s’il porte le lieu des travaux de sa période (une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).',
 };
@@ -152,8 +166,8 @@ if (!process.env.TEST_DATABASE_URL) {
       id: randomUUID(), jour, declenchement: 'MANUEL', auteurId: b.secours.id, auteurNom: auteurNom('passage'), anticipationJours: 0,
       ...(debut ? { debut } : {}), fin, statut,
     });
-    // Lot K-2a : passages de la facturation automatique des contrats récurrents, purgés comme ceux de la génération des visites
-    // (V-K2-8 de l'avis de l'expert-comptable du 22-12-2026, choix par défaut, à confirmer) ; la table n'a pas de délai d'anticipation.
+    // Passages de la facturation automatique des contrats récurrents (lot K-2a ; la table n'a pas de délai d'anticipation),
+    // conservés dix ans depuis leur début depuis le lot K-2c (voir l'en-tête). Sans `debut`, la base pose l'instant présent.
     const passageFacturation = (jour, options) => {
       const { anticipationJours, ...ligne } = passage(jour, options);
       return { ...ligne, auteurNom: auteurNom('passage de la facturation automatique') };
@@ -662,6 +676,118 @@ if (!process.env.TEST_DATABASE_URL) {
       await eprouverGardes({ table: 'JournalRegleComptable', echues, nonEchues, modification: MSG.regleModification, suppression: MSG.regleSuppression, vidage: MSG.vidage('JournalRegleComptable') });
     });
 
+    // Lot K-2c (migration 20261222120000 ; réponse de Nelson à Q-981-4, « Dix ans, comme les factures » ; C5) : un passage terminé
+    // ne se modifie plus, quel que soit son âge ; un passage en cours ne reçoit que sa fin, son statut et son bilan (témoin admis),
+    // jamais ce qui l'identifie (jour, déclenchement, clé du jour, auteur, début, identifiant) ; il ne se supprime qu'à dix ans
+    // depuis son début (règle (d)), jamais sans exercice connu, quel que soit son jour ; une suppression qui mêle un passage échu
+    // et un passage non échu est refusée entière ; la table ne se vide pas. Lectures écartées : un passage terminé corrigé après
+    // coup (son bilan ne prouverait plus rien) ; un début reculé pour avancer la purge ; une suppression comptée depuis `jour` ;
+    // la durée sans lien comptable de K-2a (le passage de six ans partirait) ; un vidage admis.
+    test('passages de la facturation automatique en base (K-2c) : passage terminé non modifiable ; passage en cours limité à sa fin, son statut et son bilan ; suppression admise à dix ans depuis le début, refusée avant, sans exercice connu, quel que soit le jour ; vidage refusé', async () => {
+      const TABLE = 'ExecutionFacturationAutomatique';
+      const { rows: declencheurs } = await b.sql.query(`SELECT t.tgname::text AS nom, f.proname::text AS fonction, t.tgenabled::text AS etat
+        FROM pg_trigger t JOIN pg_proc f ON f.oid = t.tgfoid WHERE NOT t.tgisinternal AND t.tgrelid = $1::regclass ORDER BY 1`, [`"${TABLE}"`]);
+      assert.deepEqual(declencheurs.map((d) => [d.nom, d.etat]), [['passage_facturation_automatique_protege', 'O'], ['passage_facturation_automatique_sans_vidage', 'O']], 'déclencheurs actifs, sous leurs noms');
+      assert.equal(declencheurs[0].fonction, 'proteger_passage_facturation_automatique');
+      const jourDe = (horodatage) => horodatage.slice(0, 10);
+      const echues = await inserer(TABLE, [
+        passageFacturation(jourDe(D.vieux), { debut: D.vieux }),
+        passageFacturation(`${Y - 1}-06-15`, { debut: D.vieux, fin: null, statut: 'EN_COURS' }),
+      ]);
+      const nonEchues = await inserer(TABLE, [
+        passageFacturation(jourDe(D.recent), { debut: D.recent }), passageFacturation(jourDe(D.inconnu), { debut: D.inconnu }),
+        passageFacturation(jourDe(D.vieux), { debut: D.recent }), passageFacturation(jourDe(D.sansLienEchu), { debut: D.sansLienEchu }),
+        passageFacturation(jourDe(D.recent), { debut: D.recent, fin: null, statut: 'EN_COURS' }),
+      ]);
+      const tous = [...echues, ...nonEchues];
+      for (const l of tous.filter((x) => x.statut !== 'EN_COURS')) {
+        for (const set of ['"facturesEmises" = "facturesEmises" + 1', '"statut" = \'ECHEC\'', '"fin" = "fin" + interval \'1 minute\'', '"debut" = "debut" - interval \'20 years\'']) {
+          await refuseeEnBase(`UPDATE "${TABLE}" SET ${set} WHERE "id" = $1`, [l.id], MSG.passageTermine, `${TABLE}, modification (${set}) de ${decrire(l)}`);
+        }
+      }
+      for (const l of tous.filter((x) => x.statut === 'EN_COURS')) {
+        assert.equal(await b.essaiSql([[`UPDATE "${TABLE}" SET "fin" = CURRENT_TIMESTAMP, "statut" = 'ECHEC', "facturesEmises" = 1,
+          "periodesRefusees" = '[{"motif":"TEST"}]'::jsonb, "erreurs" = '[{"message":"TEST"}]'::jsonb WHERE "id" = $1`, [l.id]]]), null, `${decrire(l)} : fin, statut et bilan admis`);
+        for (const set of ['"debut" = "debut" - interval \'20 years\'', '"jour" = "jour" - 1', '"auteurId" = \'un-autre\'', '"auteurNom" = \'Un autre\'', `"id" = '${randomUUID()}'`,
+          `"declenchement" = 'AUTOMATIQUE', "cleJourAutomatique" = to_char("jour", 'YYYY-MM-DD'), "auteurId" = '00000000-0000-4000-8000-000000000001'`]) {
+          await refuseeEnBase(`UPDATE "${TABLE}" SET ${set} WHERE "id" = $1`, [l.id], MSG.passageIdentite, `${TABLE}, modification (${set}) de ${decrire(l)}`);
+        }
+      }
+      for (const l of nonEchues) await refuseeEnBase(`DELETE FROM "${TABLE}" WHERE "id" = $1`, [l.id], MSG.passageSuppression, `${TABLE}, suppression de ${decrire(l)}`);
+      await refuseeEnBase(`DELETE FROM "${TABLE}" WHERE "id" = ANY($1::text[])`, [[echues[0].id, nonEchues[0].id]], MSG.passageSuppression, `${TABLE}, suppression d’un passage échu avec un non échu`);
+      await verifierPresence(TABLE, tous, [], `${TABLE}, après les refus`);
+      // Vidage refusé : le message nomme la table (son texte, « ses lignes ne se suppriment pas », est celui des pièces : voir le
+      // compte rendu des tests).
+      const vidage = await b.essaiSql([[`TRUNCATE "${TABLE}"`, []]]);
+      assert.equal(vidage?.code, 'P0001', `${TABLE} : vidage refusé par un déclencheur (${JSON.stringify(vidage)})`);
+      assert.match(vidage.message, new RegExp(`^Vidage de « ${TABLE} » interdit \\(TRUNCATE\\)`));
+      await verifierPresence(TABLE, tous, [], `${TABLE}, après le vidage refusé`);
+      const res = await b.sql.query(`DELETE FROM "${TABLE}" WHERE "id" = ANY($1::text[])`, [echues.map((l) => l.id)]).catch((e) => assert.fail(`${TABLE} : suppression des échus refusée : ${e.message}`));
+      assert.equal(res.rowCount, echues.length, `${TABLE} : passages échus supprimés, en cours compris`);
+      await verifierPresence(TABLE, nonEchues, echues, `${TABLE}, après la suppression des échus`);
+    });
+
+    // B1 du contrôle avant le code de K-2c : la conservation d'un passage se compte depuis le jour civil de son début au fuseau de
+    // la société (horodatage UTC converti), et non depuis sa date UTC ni depuis la colonne `jour` (date civile, qu'une conversion
+    // depuis UTC ferait reculer d'un jour sous un fuseau négatif). Fuseau de la Martinique (UTC−4), exercices clos le 30-06 :
+    //  - fonction, « maintenant » injecté : un passage commencé le 01-01-2027 à 00 h 10, heure locale (04 h 10 UTC), relève de
+    //    l'année 2027 (échéance au lendemain du 31-12-2037 : non échu le 01-01-2037 ni le 31-12-2037 au soir, heure locale ; échu
+    //    le 01-01-2038) ; commencé le 31-12-2026 à 23 h 50, heure locale (03 h 50 UTC le 01-01-2027), il relève de l'exercice clos
+    //    le 30-06-2027 et de l'année 2026 (échu dès le 01-07-2037) ;
+    //  - purge réelle et suppression en base, au bord du jour : un passage commencé à 23 h 50, heure locale, la veille du bord, est
+    //    purgé ; un passage commencé à 00 h 10, heure locale, le jour du bord, reste. Le bord se déduit du jour local : au second
+    //    semestre, la conservation des passages de l'année (A − 11) est échue et celle de l'année (A − 10) ne l'est pas (bord au
+    //    01-01) ; au premier semestre, le bord est au 01-07 de l'année (A − 11).
+    // Lectures écartées : le jour UTC du début (le passage de 23 h 50 resterait) ; la colonne `jour` lue comme un horodatage UTC
+    // (le passage de 00 h 10 partirait) ; le fuseau de Paris au lieu de celui de la société ; « maintenant » lu en UTC.
+    test('passages de la facturation automatique, fuseau de la Martinique (B1 du contrôle de K-2c) : conservation comptée depuis le jour local du début, et non sa date UTC ni la colonne « jour » ; purge et suppression en base au même bord', async () => {
+      const TABLE = 'ExecutionFacturationAutomatique';
+      const { rows: [societe] } = await b.sql.query('SELECT "fuseauHoraire" FROM "CompanySettings" WHERE "id" = \'singleton\'');
+      await b.sql.query('UPDATE "CompanySettings" SET "fuseauHoraire" = \'America/Martinique\' WHERE "id" = \'singleton\'');
+      try {
+        const echue = async (debut, maintenant) => (await b.sql.query('SELECT "conservation_dix_ans_echue"($1::timestamp, $2::timestamptz) AS r', [debut, maintenant])).rows[0].r;
+        const cas = [
+          ['2027-01-01 04:10:00', '2037-01-01 12:00:00-04', false, '00 h 10 locale le 01-01-2027, lu le 01-01-2037'],
+          ['2027-01-01 04:10:00', '2037-07-01 12:00:00-04', false, '00 h 10 locale le 01-01-2027, lu le 01-07-2037 (écarte la colonne « jour » lue en UTC)'],
+          ['2027-01-01 04:10:00', '2037-12-31 23:30:00-04', false, '00 h 10 locale le 01-01-2027, lu le 31-12-2037 au soir, heure locale (écarte « maintenant » lu en UTC)'],
+          ['2027-01-01 04:10:00', '2038-01-01 00:30:00-04', true, '00 h 10 locale le 01-01-2027, lu le 01-01-2038'],
+          ['2027-01-01 03:50:00', '2037-06-30 23:30:00-04', false, '23 h 50 locale le 31-12-2026, lu le 30-06-2037'],
+          ['2027-01-01 03:50:00', '2037-07-01 00:30:00-04', true, '23 h 50 locale le 31-12-2026, lu le 01-07-2037 (écarte la date UTC du début)'],
+        ];
+        const ecarts = [];
+        for (const [debut, maintenant, attendu, quoi] of cas) {
+          const r = await echue(debut, maintenant);
+          if (r !== attendu) ecarts.push(`${quoi} : ${r}, ${attendu} attendu`);
+        }
+        assert.deepEqual(ecarts, [], 'fonction, « maintenant » injecté');
+
+        // Bord du jour : ni dans les cinq minutes qui précèdent un 01-01 ou un 01-07 à la Martinique (le bord changerait en cours).
+        let local;
+        for (;;) {
+          ({ rows: [local] } = await b.sql.query(`SELECT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'America/Martinique', 'YYYY-MM-DD') AS jour,
+            extract(epoch FROM date_trunc('day', CURRENT_TIMESTAMP AT TIME ZONE 'America/Martinique') + interval '1 day' - (CURRENT_TIMESTAMP AT TIME ZONE 'America/Martinique'))::float8 AS reste`));
+          if (!['06-30', '12-31'].includes(local.jour.slice(5)) || local.reste > 300) break;
+          await new Promise((fin) => setTimeout(fin, (local.reste + 2) * 1000));
+        }
+        const Ym = Number(local.jour.slice(0, 4));
+        const secondSemestre = Number(local.jour.slice(5, 7)) >= 7;
+        const [veilleDuBord, bord] = secondSemestre ? [`${Ym - 11}-12-31`, `${Ym - 10}-01-01`] : [`${Ym - 11}-06-30`, `${Ym - 11}-07-01`];
+        // `jour` : jour local du début, comme l'écrit le passage.
+        const avantBord = passageFacturation(veilleDuBord, { debut: `${bord} 03:50:00`, fin: `${bord} 03:55:00` });
+        const apresBord = passageFacturation(bord, { debut: `${bord} 04:10:00`, fin: `${bord} 04:15:00` });
+        await inserer(TABLE, [avantBord, apresBord]);
+        const { rows: [maintenant] } = await b.sql.query(`SELECT "conservation_dix_ans_echue"($1::timestamp) AS avant, "conservation_dix_ans_echue"($2::timestamp) AS apres`, [avantBord.debut, apresBord.debut]);
+        assert.deepEqual([maintenant.avant, maintenant.apres], [true, false], `bord du ${bord} : 23 h 50 la veille, échu ; 00 h 10, non échu`);
+        await refuseeEnBase(`DELETE FROM "${TABLE}" WHERE "id" = $1`, [apresBord.id], MSG.passageSuppression, 'suppression du passage de 00 h 10');
+        assert.equal(await b.essaiSql([[`DELETE FROM "${TABLE}" WHERE "id" = $1`, [avantBord.id]]]), null, 'suppression du passage de 23 h 50 : admise (essai annulé)');
+        const supprimees = await purger();
+        assert.equal(supprimees[TABLE], 1, `un passage purgé : ${JSON.stringify(supprimees)}`);
+        await verifierPresence(TABLE, [apresBord], [avantBord], `purge au bord du ${bord}, fuseau de la Martinique`);
+      } finally {
+        await b.sql.query('UPDATE "CompanySettings" SET "fuseauHoraire" = $1 WHERE "id" = \'singleton\'', [societe.fuseauHoraire]);
+      }
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Purge
     // ------------------------------------------------------------------------------------------------------------------
@@ -719,14 +845,23 @@ if (!process.env.TEST_DATABASE_URL) {
         passage(`${Y - 6}-03-01`, { debut: `${Y}-01-02 06:00:00`, fin: `${Y}-01-02 06:05:00` }),
       );
       v.gardees.push(passage(`${Y - 5}-01-01`), passage(`${Y - 5}-06-15`, { debut: `${Y - 8}-06-15 06:00:00`, fin: `${Y - 8}-06-15 06:05:00` }));
-      // Lot K-2a : passages de la facturation automatique, même règle et mêmes lectures écartées.
+      // Lot K-2c : passages de la facturation automatique, dix ans (règle (d)) depuis leur début, sans condition sur leur statut.
+      // Lectures écartées : compter depuis `jour` (le passage de jour récent et de début ancien resterait, celui de jour ancien et
+      // de début récent partirait) ; ne supprimer qu'un passage terminé (le passage en cours ancien resterait) ; garder la durée
+      // sans lien comptable de K-2a (le passage de six ans partirait) ; supprimer sans exercice connu.
       const fa = jeu.ExecutionFacturationAutomatique;
+      const jourDe = (horodatage) => horodatage.slice(0, 10);
       fa.purgees.push(
-        passageFacturation(`${Y - 6}-06-15`),
-        passageFacturation(`${Y - 6}-12-31`, { fin: null, statut: 'EN_COURS' }),
-        passageFacturation(`${Y - 6}-03-01`, { debut: `${Y}-01-02 06:00:00`, fin: `${Y}-01-02 06:05:00` }),
+        passageFacturation(jourDe(D.vieux), { debut: D.vieux }),
+        passageFacturation(jourDe(D.vieux), { debut: D.vieux, fin: null, statut: 'EN_COURS' }),
+        passageFacturation(`${Y - 1}-06-15`, { debut: D.vieux }),
       );
-      fa.gardees.push(passageFacturation(`${Y - 5}-01-01`), passageFacturation(`${Y - 5}-06-15`, { debut: `${Y - 8}-06-15 06:00:00`, fin: `${Y - 8}-06-15 06:05:00` }));
+      fa.gardees.push(
+        passageFacturation(jourDe(D.recent), { debut: D.recent }),
+        passageFacturation(jourDe(D.inconnu), { debut: D.inconnu }),
+        passageFacturation(jourDe(D.vieux), { debut: D.recent }),
+        passageFacturation(jourDe(D.sansLienEchu), { debut: D.sansLienEchu }),
+      );
       return jeu;
     };
     const insererJeu = async (jeu) => {
@@ -906,16 +1041,19 @@ if (!process.env.TEST_DATABASE_URL) {
     // gardés à 5 et à 4 ans (échus le 01-01 de l'an prochain), purgés à 3 ans ; ceux de (année − 3) gardés à 3 ans. Une heure et
     // une identité fiscale de (année − 4), à dix ans, restent. Lectures écartées : un réglage sans purge (rejouée seulement le
     // lendemain) ; une borne décalée d'un an ; une réduction qui purgerait aussi les entrées liées à la comptabilité.
-    test('un changement de durée purge aussitôt les entrées devenues échues, et elles seules : à 4 ans rien, à 3 ans les désactivations et passages de quatre ans ; les entrées à dix ans restent', async () => {
+    // Lot K-2c : les passages de la facturation automatique, conservés dix ans (« Dix ans, comme les factures »), ne suivent plus
+    // ce réglage : ceux de (année − 4), commencés ce jour-là, restent à 3 ans. Lecture écartée : la durée sans lien comptable de
+    // K-2a (V-K2-8), comptée depuis le jour ou depuis le début.
+    test('un changement de durée purge aussitôt les entrées devenues échues, et elles seules : à 4 ans rien, à 3 ans les désactivations et passages de la génération des visites de quatre ans ; les entrées à dix ans et les passages de la facturation automatique restent', async () => {
       assert.equal(await valeurEnBase(), 5);
       const quatreAns = await inserer('JournalSaisieChantier', [saisie('CLIENT', 'DESACTIVATION', `${Y - 4}-06-15 10:00:00`), saisie('CLIENT', 'REACTIVATION', `${Y - 4}-01-01 10:00:00`)]);
       const troisAns = await inserer('JournalSaisieChantier', [saisie('CLIENT', 'DESACTIVATION', `${Y - 3}-06-15 10:00:00`)]);
       const dixAns = await inserer('JournalSaisieChantier', [saisie('HEURE', 'CREATION', `${Y - 4}-06-15 10:00:00`), saisie('CLIENT', 'MODIFICATION_IDENTITE_FISCALE', `${Y - 4}-06-15 10:00:00`)]);
       const passagesQuatre = await inserer('ExecutionGenerationVisites', [passage(`${Y - 4}-06-15`)]);
       const passagesTrois = await inserer('ExecutionGenerationVisites', [passage(`${Y - 3}-06-15`)]);
-      // Lot K-2a : les passages de la facturation automatique suivent le même réglage.
-      const facturationQuatre = await inserer('ExecutionFacturationAutomatique', [passageFacturation(`${Y - 4}-06-15`)]);
-      const facturationTrois = await inserer('ExecutionFacturationAutomatique', [passageFacturation(`${Y - 3}-06-15`)]);
+      // Lot K-2c : passages de la facturation automatique commencés le jour de leur `jour`, gardés quelle que soit cette durée.
+      const facturationQuatre = await inserer('ExecutionFacturationAutomatique', [passageFacturation(`${Y - 4}-06-15`, { debut: `${Y - 4}-06-15 06:00:00` })]);
+      const facturationTrois = await inserer('ExecutionFacturationAutomatique', [passageFacturation(`${Y - 3}-06-15`, { debut: `${Y - 3}-06-15 06:00:00` })]);
       try {
         await b.ok(regler({ ans: 4 }));
         await verifierPresence('JournalSaisieChantier', [...quatreAns, ...troisAns, ...dixAns], [], 'à 4 ans');
@@ -924,7 +1062,7 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.ok(regler({ ans: 3 }));
         await verifierPresence('JournalSaisieChantier', [...troisAns, ...dixAns], quatreAns, 'à 3 ans');
         await verifierPresence('ExecutionGenerationVisites', passagesTrois, passagesQuatre, 'à 3 ans');
-        await verifierPresence('ExecutionFacturationAutomatique', facturationTrois, facturationQuatre, 'à 3 ans');
+        await verifierPresence('ExecutionFacturationAutomatique', [...facturationQuatre, ...facturationTrois], [], 'à 3 ans');
       } finally {
         await b.ok(regler({ ans: 5 }));
       }

@@ -1,6 +1,7 @@
 // Libellés du journal des paramètres et des droits (JournalAdministration.tsx), sortis du composant pour
 // être testés sous tsx --test (lot 6b-2, N3) : pas d'import de roles.ts, qui charge api.ts et
 // import.meta.env, mais de lib/droits.ts, où roleLabel est défini (V-N6).
+import { libelleJoursFeries, libelleJoursOuvres } from './calendrier';
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
 import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
@@ -70,6 +71,9 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   tauxAugmentationAbonnements: 'Augmentation annuelle des abonnements (%)',
   // Facturation automatique des contrats récurrents (lots K-2a et K-2b) : jour d'activation, vide quand elle est désactivée.
   facturationAutomatiqueDepuis: 'Facturation automatique depuis',
+  // Calendrier de la société (lot K-2c) : jours de la semaine ouvrés et jours fériés retenus.
+  joursOuvres: 'Jours ouvrés',
+  joursFeries: 'Jours fériés retenus',
   // Texte de la mention de régularisation d'une facture d'échéance (lot (k), K-1b-1 ; libellé de K-1b-3, choix C13).
   mentionRegularisation: 'Mention de régularisation de fin d’année',
   pasTempsPasseMinutes: 'Pas du temps passé (minutes)',
@@ -188,6 +192,8 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   if ((champ === 'couleurInterfaceFoncee' || champ === 'couleurInterfacePrincipale' || champ === 'couleurInterfaceAccent')
     && (valeur === null || valeur === undefined || valeur === '')) return 'couleur d’Iris';
   if (champ === 'facturationAutomatiqueDepuis' && (valeur === null || valeur === undefined || valeur === '')) return 'désactivée';
+  if (champ === 'joursOuvres' && Array.isArray(valeur)) return libelleJoursOuvres(valeur.filter((v): v is number => typeof v === 'number'));
+  if (champ === 'joursFeries' && Array.isArray(valeur)) return libelleJoursFeries(valeur.filter((v): v is string => typeof v === 'string'));
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (champ === 'modeEnvoi' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_MODE_ENVOI, valeur) ? LIBELLES_MODE_ENVOI[valeur] : valeur;
   if (champ === 'categorieEntreprise' && typeof valeur === 'string') return libelleCategorieEntreprise(valeur);

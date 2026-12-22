@@ -353,3 +353,23 @@ test('au journal, le réglage de la facturation automatique se lit « Facturatio
   for (const champ of ['anticipationVisitesJours', 'nom', undefined]) assert.equal(lisible(null, champ), '—', String(champ));
   assert.equal(lisible('2026-12-22T00:00:00.000Z', 'motif'), '2026-12-22T00:00:00.000Z');
 });
+
+// Lot K-2c (PR #986) : le calendrier de la société, journalisé par PUT /api/parametres (type PARAMETRES, avant et après, listes
+// rangées par le serveur), se lit au journal sous « Jours ouvrés » et « Jours fériés retenus », en clair : « du lundi au
+// vendredi », « lundi, mercredi et vendredi », « tous les jours » ; jours fériés énumérés dans l'ordre de la liste, « aucun »
+// pour une liste vide (et non « — », qui laisserait croire à une valeur absente). Lectures écartées : la clé technique faute de
+// libellé ; la liste brute (« 1, 2, 3, 4, 5 » ou les codes « JOUR_DE_L_AN, NOEL ») ; « — » pour une liste vide.
+test('au journal, le calendrier de la société se lit « Jours ouvrés » et « Jours fériés retenus », en clair, « aucun » pour une liste vide (K-2c)', () => {
+  assert.equal(CHAMPS_JOURNAL.joursOuvres, 'Jours ouvrés');
+  assert.equal(CHAMPS_JOURNAL.joursFeries, 'Jours fériés retenus');
+  assert.equal(lisible([1, 2, 3, 4, 5], 'joursOuvres'), 'du lundi au vendredi');
+  assert.equal(lisible([1, 2, 3, 4, 5, 6, 7], 'joursOuvres'), 'tous les jours');
+  assert.equal(lisible([1, 3, 5], 'joursOuvres'), 'lundi, mercredi et vendredi');
+  assert.equal(lisible(['JOUR_DE_L_AN', 'NOEL', 'SAINT_ETIENNE'], 'joursFeries'), '1er janvier, 25 décembre et 26 décembre (Alsace-Moselle)');
+  assert.equal(lisible([], 'joursFeries'), 'aucun');
+  assert.equal(`${CHAMPS_JOURNAL.joursOuvres} : ${lisible([1, 2, 3, 4, 5, 6, 7], 'joursOuvres')} → ${lisible([1, 3, 5], 'joursOuvres')}`, 'Jours ouvrés : tous les jours → lundi, mercredi et vendredi');
+  assert.equal(`${CHAMPS_JOURNAL.joursFeries} : ${lisible(['JOUR_DE_L_AN', 'NOEL', 'SAINT_ETIENNE'], 'joursFeries')} → ${lisible([], 'joursFeries')}`, 'Jours fériés retenus : 1er janvier, 25 décembre et 26 décembre (Alsace-Moselle) → aucun');
+  // Une autre liste garde sa lecture (témoin).
+  assert.equal(lisible([], 'permissions'), 'aucune');
+  for (const texte of [CHAMPS_JOURNAL.joursOuvres, CHAMPS_JOURNAL.joursFeries]) assert.ok(!texte.includes('\''), texte);
+});

@@ -4,21 +4,22 @@ import { ReceiptText } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { formatCompanyDateTime } from '../lib/dateFormatting';
-import { jourDe } from '../lib/contratsRecurrents';
+import { jourDe, periodeLisible } from '../lib/contratsRecurrents';
 import { libelleStatutFacturation } from '../lib/factureEcheance';
 import { fmtMontantDocument } from '../lib/formats';
 import {
-  MESSAGE_LECTURE_IMPOSSIBLE, NOTE_TRANSMISSION, TEXTE_ACTIVATION, TITRE_PERIODES_REFUSEES, bilanFacturation, etatActivation,
-  libelleDeclenchement, montantPeriode, periodeDe, refuseeAuDernierPassage, suitePeriode, type EtatFacturationAutomatique,
-  type ExecutionFacturation,
+  MESSAGE_LECTURE_IMPOSSIBLE, NOTE_TRANSMISSION, TEXTE_ACTIVATION, bilanFacturation, etatActivation, libelleDeclenchement,
+  montantPeriode, noteJourNonOuvre, periodeDe, refuseeAuDernierPassage, suitePeriode, titrePeriodesRefusees,
+  type EtatFacturationAutomatique, type ExecutionFacturation,
 } from '../lib/facturationAutomatique';
+import { CalendrierSociete } from './CalendrierSociete';
 
 // ---------------------------------------------------------------------------
 // Facturation automatique des contrats récurrents (lot K-2b, écrans de K-2a, #981) : réglage, dernier passage, factures
 // émises par Iris à transmettre, périodes dues sans facture, alerte et passage lancé à la main. Sur le modèle de la génération
 // des visites (GenerationVisites.tsx). Ouverte aux comptes qui gèrent les contrats récurrents et les factures (administration
 // et assistante technique, gardes de GET /api/contrats-recurrents/facturation-automatique) ; le réglage reste à
-// l'administration (PUT /api/parametres), comme le serveur.
+// l'administration (PUT /api/parametres), comme le serveur, ainsi que le calendrier de la société (lot K-2c : jours ouvrés).
 // ---------------------------------------------------------------------------
 async function lireEtat(): Promise<EtatFacturationAutomatique> {
   const res = await apiFetch('/contrats-recurrents/facturation-automatique');
@@ -44,14 +45,14 @@ export function AlerteFacturationAutomatique() {
   return alerte ? <Alerte texte={alerte} lien /> : null;
 }
 
-function DernierPassage({ execution }: { execution: ExecutionFacturation }) {
+function DernierPassage({ execution, active }: { execution: ExecutionFacturation; active: boolean }) {
   const fuseau = useCompanyTimezone();
   return <div className="text-sm text-gray-700 space-y-2">
     <p>
       Dernier passage : {formatCompanyDateTime(execution.debut, fuseau)} ({libelleDeclenchement(execution)}, périodes prévues jusqu’au {jourDe(execution.jour)})
       {execution.statut === 'EN_COURS' ? ' : en cours.' : ` : ${bilanFacturation(execution)}${execution.statut === 'ECHEC' ? ', en échec' : ''}.`}
     </p>
-    {execution.periodesRefusees.length > 0 && <div><p className="font-medium">{TITRE_PERIODES_REFUSEES}</p>
+    {execution.periodesRefusees.length > 0 && <div><p className="font-medium">{titrePeriodesRefusees(active)}</p>
       <ul className="list-disc pl-5">{execution.periodesRefusees.map((p, index) => <li key={`${p.contratId}-${p.periodeDebut ?? index}`}>
         {p.libelle} ({p.client}{p.periodeDebut ? `, ${periodeDe(p.periodeDebut)}` : ''}) : {p.motif}
       </li>)}</ul></div>}
@@ -62,7 +63,8 @@ function DernierPassage({ execution }: { execution: ExecutionFacturation }) {
   </div>;
 }
 
-// `regleActivation` : activation et désactivation (administration) ; `lancePassage` : « Lancer la facturation maintenant ».
+// `regleActivation` : activation, désactivation et jours ouvrés (administration) ; `lancePassage` : « Lancer la facturation
+// maintenant », refusé un jour non ouvré.
 export function FacturationAutomatique({ regleActivation, lancePassage }: { regleActivation: boolean; lancePassage: boolean }) {
   const [etat, setEtat] = useState<EtatFacturationAutomatique | null>(null);
   const [erreur, setErreur] = useState('');
@@ -116,17 +118,18 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
   const depuis = etat?.facturationAutomatiqueDepuis ?? null;
   return <section aria-labelledby="titre-facturation-automatique" className="rounded-xl border bg-white p-5 shadow-sm space-y-4 break-words">
     <h2 id="titre-facturation-automatique" className="flex items-center gap-2 font-semibold text-gray-900"><ReceiptText size={18} /> Facturation automatique</h2>
-    <p className="text-sm text-gray-600">Une fois activée, Iris crée et émet chaque jour la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.</p>
+    <p className="text-sm text-gray-600">Une fois activée, Iris crée et émet chaque jour ouvré la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation ; une période prévue un jour non ouvré est facturée le jour ouvré suivant. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.</p>
     {etat?.alerte && <Alerte texte={etat.alerte} />}
     {erreur && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{erreur}</div>}
     {succes && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-700">{succes}</div>}
     {etat && <>
       {(depuis || confirmation) && !etat.minuteurActif && <p className="text-sm text-amber-700">La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.</p>}
+      {(depuis || confirmation) && !etat.jourOuvre && <p className="text-sm text-amber-700">{noteJourNonOuvre(etat.prochainJourOuvre)}</p>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <p className="text-sm text-gray-700">{etatActivation(depuis)}{!regleActivation && ' Réglée par l’administration.'}</p>
         {regleActivation && !depuis && !confirmation && <button type="button" className="btn btn-secondary" disabled={enCours} onClick={() => setConfirmation(true)}>Activer…</button>}
         {regleActivation && depuis && <button type="button" className="btn btn-secondary" disabled={enCours} onClick={() => regler(false)}>Désactiver</button>}
-        {lancePassage && <button type="button" className="btn btn-primary" disabled={enCours || !depuis} onClick={lancer}>{enCours ? 'Facturation…' : 'Lancer la facturation maintenant'}</button>}
+        {lancePassage && <button type="button" className="btn btn-primary" disabled={enCours || !depuis || !etat.jourOuvre} onClick={lancer}>{enCours ? 'Facturation…' : 'Lancer la facturation maintenant'}</button>}
       </div>
       {confirmation && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 space-y-2">
         <p>{TEXTE_ACTIVATION}</p>
@@ -135,7 +138,8 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
           <button type="button" className="btn btn-secondary" disabled={enCours} onClick={() => setConfirmation(false)}>Annuler</button>
         </div>
       </div>}
-      {etat.derniereExecution && <DernierPassage execution={etat.derniereExecution} />}
+      <CalendrierSociete calendrier={etat.calendrier} modifiable={regleActivation} onEnregistre={async (message) => { setSucces(message); await charger(); }} />
+      {etat.derniereExecution && <DernierPassage execution={etat.derniereExecution} active={!!depuis} />}
 
       <div className="space-y-2">
         <h3 className="font-medium text-gray-900">Factures émises par Iris à transmettre au client</h3>
@@ -152,7 +156,7 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
         <h3 className="font-medium text-gray-900">Périodes dues sans facture</h3>
         {etat.periodesSansFacture.length === 0 ? <p className="text-sm text-gray-500">Aucune période due sans facture.</p>
           : <ul className="divide-y rounded-lg border text-sm">{etat.periodesSansFacture.map((p) => <li key={`${p.contrat.id}-${p.periodeDebut}`} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-            <span><Link to={`/contrats-recurrents/${encodeURIComponent(p.contrat.id)}`} className="font-medium underline">{p.contrat.libelle}</Link> · {p.client.raisonSociale} · du {jourDe(p.periodeDebut)} au {jourDe(p.periodeFin)}, prévue le {jourDe(p.dateFacturationPrevue)} · {libelleStatutFacturation(p.statutFacturation)}</span>
+            <span><Link to={`/contrats-recurrents/${encodeURIComponent(p.contrat.id)}`} className="font-medium underline">{p.contrat.libelle}</Link> · {p.client.raisonSociale} · {periodeLisible(p.periodeDebut, p.periodeFin)}, prévue le {jourDe(p.dateFacturationPrevue)} · {libelleStatutFacturation(p.statutFacturation)}</span>
             <span className="flex flex-col sm:items-end"><span>{montantPeriode(p)}</span><span className={p.repriseAutomatique && !refuseeAuDernierPassage(p, etat.derniereExecution) ? 'text-gray-500' : 'text-amber-700'}>{suitePeriode(p, refuseeAuDernierPassage(p, etat.derniereExecution))}</span></span>
           </li>)}</ul>}
       </div>
