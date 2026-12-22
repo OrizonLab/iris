@@ -185,10 +185,16 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerContratRecurrent(tx, paramId(req));
         const contrat = await tx.contratRecurrent.findUnique({
-          where: { id: paramId(req) }, select: { id: true, statut: true, dateDebut: true, type: true, terme: true, periodiciteFacturationMois: true },
+          where: { id: paramId(req) }, select: { id: true, statut: true, dateDebut: true, type: true, terme: true, periodiciteFacturationMois: true, resiliationEffetLe: true },
         });
         if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne se modifie plus.');
+        // « Oui, la date d'effet arrête tout » (lot K-3a-2a) : aucune ligne ne commence après la date d'effet d'une résiliation
+        // notée (même garde en base).
+        if (contrat.resiliationEffetLe && new Date(ligne.dateDebut).getTime() > contrat.resiliationEffetLe.getTime()) {
+          const effet = contrat.resiliationEffetLe.toISOString().slice(0, 10).split('-').reverse().join('-');
+          return refus(409, `Une résiliation est notée au ${effet} : aucune ligne ne commence après cette date.`);
+        }
         const facturee = await refusAjoutLigneFacturee(tx, contrat, ligne.dateDebut);
         if (facturee) return refus(409, facturee);
         const [creee] = await creerLignes(tx, contrat, [ligne], req.user!.id);

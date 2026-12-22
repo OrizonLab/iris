@@ -60,8 +60,10 @@ const anneeDe = (jour: string) => Number(jour.slice(0, 4));
 // de son début, ou cet anniversaire lui-même s'il tombe un 1er janvier (« 1er janvier, après 12 mois au moins », choix 2).
 export const premiereAnneeAugmentable = (debut: string): number => anneeDe(debut) + (debut.slice(5) === '01-01' ? 1 : 2);
 
-export type RaisonSansAugmentation = 'DATE_DE_FIN' | 'FIN_ENGAGEMENT' | 'PERIODE_FACTUREE' | 'PRIX_INCHANGE' | 'PRIX_HORS_LIMITES';
+export type RaisonSansAugmentation = 'RESILIATION' | 'DATE_DE_FIN' | 'FIN_ENGAGEMENT' | 'PERIODE_FACTUREE' | 'PRIX_INCHANGE' | 'PRIX_HORS_LIMITES';
 export const MESSAGES_SANS_AUGMENTATION: Record<RaisonSansAugmentation, string> = {
+  // Lot K-3a-2a : réponse de Nelson du 22-12-2026, « Non, prix gelé à la résiliation » (texte : choix par défaut, à confirmer).
+  RESILIATION: 'Une résiliation est notée sur ce contrat : son prix est gelé, aucune augmentation n’est posée.',
   DATE_DE_FIN: 'Ligne avec une date de fin : elle n’est pas augmentée.',
   FIN_ENGAGEMENT: 'Le contrat s’arrête à la fin de son engagement, sans reconduction tacite : aucune augmentation après cette date.',
   // Texte de l'avis de l'expert-comptable du 21-12-2026 sur #976 (réserve 2 ; BOI-TVA-DECLA-30-20-20-20, § 180).
@@ -80,6 +82,8 @@ export type ContratPourAugmentation = {
   // Jour civil du dernier changement de taux (création comprise, choix 1), fin de la facturation sans reconduction (choix 3)
   // et premier jour de la dernière période facturée du contrat (borne de l'ajout d'une ligne, CR-S3).
   jourTauxDepuis: string | null; finFacturation: string | null; premierJourDernierePeriodeFacturee: string | null;
+  // Vrai quand une résiliation est notée (lot K-3a-2a) : prix gelé, quel que soit le jour de la demande.
+  resiliationNotee?: boolean;
 };
 export type Augmentation = {
   ligneId: string; dateEffet: string; tauxCentiemes: bigint;
@@ -109,6 +113,9 @@ export function evaluerAugmentation(ligne: LignePourAugmentation, contrat: Contr
   // date d'effet au plus tôt le jour de son dernier changement (la question ne portait que sur la ligne).
   if (dateEffet <= ligne.jourCreation || (contrat.jourTauxDepuis !== null && dateEffet < contrat.jourTauxDepuis)) return { statut: 'NON_CONCERNEE' };
   if (ligne.dateFin !== null) return ligne.dateFin >= dateEffet ? { statut: 'SANS_AUGMENTATION', raison: 'DATE_DE_FIN' } : { statut: 'NON_CONCERNEE' };
+  // Prix gelé dès qu'une résiliation est notée (« Non, prix gelé à la résiliation ») : la tâche, la création d'une facture,
+  // l'aperçu, l'échéancier et la liste des augmentations à venir suivent cette évaluation. Les augmentations déjà posées restent.
+  if (contrat.resiliationNotee) return { statut: 'SANS_AUGMENTATION', raison: 'RESILIATION' };
   if (contrat.finFacturation !== null && dateEffet > contrat.finFacturation) return { statut: 'SANS_AUGMENTATION', raison: 'FIN_ENGAGEMENT' };
   if ((ligne.dernierJourFacture !== null && ligne.dernierJourFacture >= dateEffet)
     || (contrat.premierJourDernierePeriodeFacturee !== null && contrat.premierJourDernierePeriodeFacturee > dateEffet)) {

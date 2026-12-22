@@ -40,10 +40,14 @@ export type EcartConcordance = { ligneId: string; designation: string; periodeDe
 // période de même début, avec les mêmes montant net, base, remise, drapeau de régularisation, et jours couverts. La fin
 // de la période et la date prévue ne sont pas comparées : un horizon allongé par une ligne ajoutée peut les déplacer
 // sans toucher aux montants. Rend le premier écart (période la plus ancienne, puis désignation), ou null.
-export function ecartConcordance(periodes: PeriodeEcheancier[], figees: EcheanceFigee[]): EcartConcordance | null {
+// Résiliation notée (lot K-3a-2a, B2 du contrôle du cadrage) : une échéance qui couvre un jour après la date d'effet
+// (`finResiliation`) n'est pas un écart ; elle est listée à part (facturée au-delà de la date d'effet) jusqu'à l'avoir total de
+// sa facture ou l'abandon de son brouillon. Les autres échéances restent comparées.
+export function ecartConcordance(periodes: PeriodeEcheancier[], figees: EcheanceFigee[], finResiliation: string | null = null): EcartConcordance | null {
   const parPeriode = new Map(periodes.map((p) => [p.debut, new Map(p.lignes.map((l) => [l.ligneId, l]))]));
   const triees = [...figees].sort((a, b) => (a.periodeDebut === b.periodeDebut ? a.designation.localeCompare(b.designation, 'fr') : a.periodeDebut < b.periodeDebut ? -1 : 1));
   for (const figee of triees) {
+    if (finResiliation !== null && figee.fin > finResiliation) continue;
     const calculee: LigneEcheance | undefined = parPeriode.get(figee.periodeDebut)?.get(figee.contratRecurrentLigneId);
     const concorde = calculee !== undefined
       && centimesDe(calculee.montantHt) === centimesDe(figee.montantHt)
@@ -56,6 +60,11 @@ export function ecartConcordance(periodes: PeriodeEcheancier[], figees: Echeance
   }
   return null;
 }
+
+// Échéance facturée au-delà de la date d'effet d'une résiliation notée (lot K-3a-2a) : texte de l'échéancier et du refus de
+// l'émission de son brouillon (choix par défaut, à confirmer). La liste et l'avoir partiel viendront avec K-3a-2b.
+export const factureeAuDelaResiliation = (finResiliation: string) => `Facturée au-delà de la date d’effet de la résiliation (${jourFr(finResiliation)}) : annulez la facture par un avoir total, ou abandonnez son brouillon, puis créez la facture de la période raccourcie.`;
+export const refusEmissionAuDelaResiliation = (finResiliation: string) => `Ce brouillon couvre des jours après la date d’effet de la résiliation (${jourFr(finResiliation)}) : la facture n’est pas émise. Abandonnez ce brouillon, puis créez la facture de la période raccourcie.`;
 
 // Message du refus de concordance (409), sans numéro de facture : à la création, aucune facture n'est créée ; à
 // l'émission, le brouillon reste brouillon.

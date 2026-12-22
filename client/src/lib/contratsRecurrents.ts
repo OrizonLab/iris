@@ -38,8 +38,31 @@ export type ContratRecurrent = {
   tauxAugmentation?: number | null;
   // Options du cycle de vie (lot K-3a-1) : null sur un contrat créé avant le lot (« non renseigné »).
   preavisMois?: number | null; dureeReconductionMois?: number | null; regimeConsommateur?: boolean | null;
+  // Résiliation notée (lot K-3a-2a) : toutes vides sans résiliation, toutes renseignées sinon (garde en base).
+  resiliationDemandeLe?: string | null; resiliationInitiative?: InitiativeResiliation | null; resiliationNature?: NatureResiliation | null;
+  resiliationEffetLe?: string | null; resiliationMotif?: string | null; resiliationNoteeLe?: string | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
+
+// Résiliation d'un contrat récurrent (lot K-3a-2a) : libellés de l'initiative et de la nature, affichés sur la fiche et dans
+// l'historique (choix d'affichage par défaut, à confirmer).
+export type InitiativeResiliation = 'CLIENT' | 'SOCIETE';
+export type NatureResiliation = 'ORDINAIRE' | 'DEFAUT_INFORMATION' | 'RETRACTATION' | 'FAUTE_PRESTATAIRE' | 'MOTIF_CONTRAT';
+export const LIBELLES_INITIATIVE_RESILIATION: Record<InitiativeResiliation, string> = { CLIENT: 'Le client', SOCIETE: 'La société' };
+export const LIBELLES_NATURE_RESILIATION: Record<NatureResiliation, string> = {
+  ORDINAIRE: 'Ordinaire, avec le préavis du contrat', DEFAUT_INFORMATION: 'Défaut d’information avant reconduction (L215-1)',
+  RETRACTATION: 'Rétractation', FAUTE_PRESTATAIRE: 'Faute du prestataire', MOTIF_CONTRAT: 'Motif prévu au contrat',
+};
+export const resiliationNotee = (c: Pick<ContratRecurrent, 'resiliationEffetLe'>) => Boolean(c.resiliationEffetLe);
+// Lignes de la fiche pour une résiliation notée (vide sans résiliation).
+export function lignesResiliation(c: ContratRecurrent): [string, string][] {
+  if (!c.resiliationEffetLe) return [];
+  return [
+    ['Date d’effet (dernier jour du service, inclus)', jourDe(c.resiliationEffetLe)], ['Date de la demande', jourDe(c.resiliationDemandeLe ?? '')],
+    ['Initiative', c.resiliationInitiative ? LIBELLES_INITIATIVE_RESILIATION[c.resiliationInitiative] : '—'],
+    ['Nature', c.resiliationNature ? LIBELLES_NATURE_RESILIATION[c.resiliationNature] : '—'], ['Motif', c.resiliationMotif ?? '—'],
+  ];
+}
 
 // Échéancier de facturation prévisionnel rendu par le serveur (lot K-1a-4) : montants HT au centime, dates seules. Base et
 // remise de chaque ligne d'échéance depuis le correctif des montants (base = montant hors d'un abonnement remisable) ;
@@ -60,9 +83,13 @@ export type PeriodeEcheancier = {
 export type Echeancier = {
   aujourdhui: string; finEngagement: string | null; finFacturation: string | null; calculeJusquAu: string | null;
   sansFinConnue: boolean; periodes: PeriodeEcheancier[]; ecartConcordance?: string | null;
+  // Depuis K-3a-2a : date d'effet d'une résiliation notée (null sans résiliation), qui borne la facturation, et périodes déjà
+  // facturées au-delà, listées jusqu'à leur avoir total ou l'abandon de leur brouillon (« La lister jusqu'à son avoir »).
+  finResiliation?: string | null; periodesFactureesAuDelaResiliation?: PeriodeFactureeAuDelaResiliation[];
   // Depuis K-4b : augmentation annuelle d'un abonnement actif à taux non nul (null sinon).
   augmentation?: InfoAugmentation | null;
 };
+export type PeriodeFactureeAuDelaResiliation = { periodeDebut: string; fin: string; factures: FactureDeLaPeriode[]; message: string };
 // Augmentation annuelle vue par l'échéancier (K-4b) : taux du contrat, prochaine date d'effet, augmentations dues de l'année
 // que l'échéancier montre déjà au nouveau prix (posées au prochain passage de la tâche ou à la prochaine facture), et lignes
 // exclues cette année par un choix, avec le message du serveur.
@@ -91,6 +118,7 @@ export const LIBELLES_ACTION: Record<string, string> = {
   RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
   AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne',
   MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle', AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne',
+  RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation',
 };
 // Statuts d'un contrat de maintenance (visites), affichés à côté du contrat récurrent qui le facture.
 export const LIBELLES_STATUT_MAINTENANCE: Record<string, string> = {
@@ -493,6 +521,15 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
     }
     case 'MODIFICATION_TAUX_AUGMENTATION':
       return [`${LIBELLE_AUGMENTATION} : ${augmentationLisible(nombreOuNul(avant?.tauxAugmentation))} → ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))}`];
+    case 'RESILIATION': {
+      const initiative = LIBELLES_INITIATIVE_RESILIATION[apres?.resiliationInitiative as InitiativeResiliation] ?? '—';
+      const nature = LIBELLES_NATURE_RESILIATION[apres?.resiliationNature as NatureResiliation] ?? '—';
+      return [`Résiliation demandée le ${jourDe(texte(apres?.resiliationDemandeLe))}, à effet du ${jourDe(texte(apres?.resiliationEffetLe))} inclus`, `Initiative : ${initiative} ; nature : ${nature}`];
+    }
+    case 'ANNULATION_RESILIATION': {
+      const accord = objet(apres?.accordClient);
+      return [`Résiliation à effet du ${jourDe(texte(avant?.resiliationEffetLe))} annulée`, `Accord du client du ${jourDe(texte(accord?.date))} : ${texte(accord?.moyen)}`];
+    }
     default:
       return [];
   }

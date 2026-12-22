@@ -13,7 +13,7 @@ import { AugmentationContrat } from '../components/AugmentationContrat';
 import {
   augmentationLisible, contratActif, contratRemisable, jourDe, LIBELLE_AUGMENTATION, LIBELLE_REMISE, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat,
   LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME, libelleDureeReconduction, libellePreavis, libelleRegime,
-  LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE, type ContratRecurrent, type Echeancier, type EntreeJournalContrat,
+  LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE, lignesResiliation, resiliationNotee, type ContratRecurrent, type Echeancier, type EntreeJournalContrat,
 } from '../lib/contratsRecurrents';
 
 // ---------------------------------------------------------------------------
@@ -25,7 +25,9 @@ import {
 // (seule la fiche porte les lignes). Facture d'une échéance (K-1b-3) : « Préparer la facture » dans l'échéancier, pour un
 // compte qui gère aussi les factures (gereLesFactures, miroir de la garde du serveur) ; fiche et échéancier relus après une
 // création ou un refus. Augmentation annuelle d'un abonnement (K-4a) : affichée avec les options, modifiable sur un
-// abonnement actif par sa propre action, avec un motif (AugmentationContrat).
+// abonnement actif par sa propre action, avec un motif (AugmentationContrat). Résiliation notée (K-3a-2a) : affichée en lecture
+// sous les options ; les options ne se modifient plus tant qu'elle l'est (refus du serveur), d'où l'action masquée ; noter et
+// annuler une résiliation se font par l'API, leurs formulaires viennent avec K-3b.
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -72,6 +74,7 @@ export default function ContratRecurrentDetail() {
   if (!contrat) return <div className="space-y-3"><p role="alert" className="text-red-700">{erreur || 'Contrat récurrent introuvable.'}</p><Link to="/contrats-recurrents" className="underline">Retour aux contrats récurrents</Link></div>;
 
   const actif = contratActif(contrat);
+  const resilie = resiliationNotee(contrat);
   const options: [string, string][] = [
     ['Client', contrat.client.raisonSociale], ['Type', LIBELLES_TYPE[contrat.type]], ['Statut', LIBELLES_STATUT[contrat.statut]],
     ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
@@ -95,8 +98,13 @@ export default function ContratRecurrentDetail() {
     <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{options.map(([terme, valeur]) => (
         <div key={terme} className="min-w-0"><dt className="text-sm text-gray-500">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
+      {resilie && <div aria-labelledby="titre-resiliation" className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2">
+        <h2 id="titre-resiliation" className="text-base font-semibold text-amber-900 m-0">Résiliation notée</h2>
+        <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{lignesResiliation(contrat).map(([terme, valeur]) => (
+          <div key={terme} className="min-w-0"><dt className="text-sm text-gray-600">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
+      </div>}
       {actif && !edition && <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>
+        {!resilie && <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>}
         {contrat.type === 'ABONNEMENT' && !editionAugmentation
           && <button type="button" className="btn btn-secondary" onClick={() => setEditionAugmentation(true)}>Modifier l’augmentation annuelle</button>}
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
@@ -114,7 +122,9 @@ export default function ContratRecurrentDetail() {
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
-      aide={dialogue === 'TERMINE'
+      aide={dialogue === 'TERMINE' && resilie
+        ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
+        : dialogue === 'TERMINE'
         ? 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, et son dernier jour facturé doit être atteint. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : 'Le contrat passera « Annulé » et ne se modifiera plus. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'}
       libelleConfirmer={dialogue === 'TERMINE' ? 'Clôturer le contrat' : 'Annuler le contrat'}

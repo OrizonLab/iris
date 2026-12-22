@@ -54,6 +54,8 @@ export type ContratPourEcheancier = {
   terme: string;
   dureeEngagementMois: number | null;
   reconductionTacite: boolean | null;
+  // Date d'effet d'une résiliation notée (lot K-3a-2a) : dernier jour du service, inclus ; absente ou vide sans résiliation.
+  resiliationEffetLe: Date | string | null;
 };
 
 export type LignePourEcheancier = {
@@ -92,7 +94,10 @@ export type PeriodeEcheancier = {
 
 export type Echeancier = {
   finEngagement: string | null;
+  // Fin de la facturation du contrat (finFacturationContrat) ; `finResiliation` : la date d'effet d'une résiliation notée
+  // (lot K-3a-2a), qui est alors cette fin.
   finFacturation: string | null;
+  finResiliation: string | null;
   calculeJusquAu: string | null;
   sansFinConnue: boolean;
   periodes: PeriodeEcheancier[];
@@ -141,11 +146,21 @@ export function finEngagement(dateDebut: Date | string, dureeEngagementMois: num
   return ajouterJoursCivils(anniversaire.toISOString().slice(0, 10), -1);
 }
 
-// Dernier jour facturé d'une ligne : sa date de fin, bornée par la fin de l'engagement sans reconduction (question 3a).
-// null : la ligne court sans fin connue. Une ligne retirée (aucun jour couvert) ou entièrement hors de l'engagement
-// sans reconduction n'a aucun jour facturé (`debut` > `fin`).
+// Fin de la facturation du contrat, seule borne que lisent l'échéancier, la facture d'une échéance, la facturation automatique,
+// la clôture et les augmentations : la plus proche de la fin de l'engagement sans reconduction tacite (question 3a) et de la
+// date d'effet d'une résiliation notée (lot K-3a-2a ; réponse de Nelson du 22-12-2026, « Oui, la date d'effet arrête tout »).
+// null : aucune des deux.
+export function finFacturationContrat(contrat: Pick<ContratPourEcheancier, 'dateDebut' | 'dureeEngagementMois' | 'reconductionTacite' | 'resiliationEffetLe'>): string | null {
+  const engagement = contrat.reconductionTacite === false ? finEngagement(contrat.dateDebut, contrat.dureeEngagementMois) : null;
+  const resiliation = contrat.resiliationEffetLe ? jour(contrat.resiliationEffetLe) : null;
+  return engagement && resiliation ? min(engagement, resiliation) : (engagement ?? resiliation);
+}
+
+// Dernier jour facturé d'une ligne : sa date de fin, bornée par la fin de la facturation du contrat (finFacturationContrat).
+// null : la ligne court sans fin connue. Une ligne retirée (aucun jour couvert) ou entièrement hors de cette borne n'a aucun
+// jour facturé (`debut` > `fin`).
 export function intervalleFactureLigne(contrat: ContratPourEcheancier, ligne: Pick<LignePourEcheancier, 'dateDebut' | 'dateFin'>): { debut: string; fin: string | null } {
-  const finContrat = contrat.reconductionTacite === false ? finEngagement(contrat.dateDebut, contrat.dureeEngagementMois) : null;
+  const finContrat = finFacturationContrat(contrat);
   const debut = max(jour(ligne.dateDebut), jour(contrat.dateDebut));
   const finLigne = ligne.dateFin ? jour(ligne.dateFin) : null;
   const fin = finLigne && finContrat ? min(finLigne, finContrat) : (finLigne ?? finContrat);
@@ -186,8 +201,9 @@ export function fractionMensuelle(debut: string, fin: string): [bigint, bigint] 
 
 export function calculerEcheancier(contrat: ContratPourEcheancier, lignes: LignePourEcheancier[], aujourdhui: string): Echeancier {
   const engagement = finEngagement(contrat.dateDebut, contrat.dureeEngagementMois);
-  const finFacturation = contrat.reconductionTacite === false ? engagement : null;
-  const vide = (calculeJusquAu: string | null, sansFinConnue: boolean): Echeancier => ({ finEngagement: engagement, finFacturation, calculeJusquAu, sansFinConnue, periodes: [] });
+  const finFacturation = finFacturationContrat(contrat);
+  const finResiliation = contrat.resiliationEffetLe ? jour(contrat.resiliationEffetLe) : null;
+  const vide = (calculeJusquAu: string | null, sansFinConnue: boolean): Echeancier => ({ finEngagement: engagement, finFacturation, finResiliation, calculeJusquAu, sansFinConnue, periodes: [] });
   if (contrat.statut === 'ANNULE') return vide(null, false);
   const periodicite = contrat.periodiciteFacturationMois;
   const debutContrat = jour(contrat.dateDebut);
@@ -277,5 +293,5 @@ export function calculerEcheancier(contrat: ContratPourEcheancier, lignes: Ligne
     if (bloc.fin >= horizon) break;
     debutPeriode = ajouterJoursCivils(bloc.fin, 1);
   }
-  return { finEngagement: engagement, finFacturation, calculeJusquAu: horizon, sansFinConnue, periodes };
+  return { finEngagement: engagement, finFacturation, finResiliation, calculeJusquAu: horizon, sansFinConnue, periodes };
 }

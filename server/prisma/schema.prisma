@@ -1592,6 +1592,17 @@ model ContratRecurrent {
   // Client consommateur ou non-professionnel (droit de la consommation) : imposé pour un particulier, proposé pour une
   // association, au choix sinon (« Oui, association proposée »).
   regimeConsommateur         Boolean?
+  // Résiliation notée (lot K-3a-2a ; réponses de Nelson du 22-12-2026, issue #995) : toutes vides sans résiliation (CHECK en
+  // base) ; une annulation les vide, le journal du contrat garde l'historique. Dates seules à minuit UTC. Initiative CLIENT |
+  // SOCIETE ; nature ORDINAIRE (préavis du contrat) ou motif légal, sans préavis : DEFAUT_INFORMATION | RETRACTATION |
+  // FAUTE_PRESTATAIRE | MOTIF_CONTRAT. Date d'effet : dernier jour du service, inclus ; elle borne toute la facturation.
+  resiliationDemandeLe       DateTime?
+  resiliationInitiative      String?
+  resiliationNature          String?
+  resiliationEffetLe         DateTime?
+  resiliationMotif           String?
+  resiliationNoteeParId      String?
+  resiliationNoteeLe         DateTime?
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
