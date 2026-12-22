@@ -34,6 +34,19 @@
 // Dates : tout se déduit du jour civil J de la société (Europe/Paris) ; les factures « d'avant » sont datées de J − 10 et émises
 // les premières (chronologie de la numérotation), toutes les autres de J.
 //
+// Lot K-2e (bloc « Lot K-2e », en fin de fichier) : raison obligatoire quand un avertissement de transmission est confirmé.
+// - Réponse de Nelson du 22-12-2026 à 18:25:20 UTC à Q-989-1, carte « Exiger une raison quand un avertissement de transmission
+//   est confirmé ? », mot pour mot : « Oui, une raison obligatoire » ; elle retient l'option (c) de Q-989-1 de l'avis de
+//   l'expert-comptable sur #989 (N-989-6) : « une précision obligatoire, de 3 à 500 caractères, gardée avec la transmission et
+//   conservée de même » (bornes : lecture retenue, commentaire de #990).
+// - Cadrage du lot : avec avertissement, la confirmation exacte d'abord (409 inchangé), puis la raison de 3 à 500 caractères sans
+//   caractère de contrôle (400) ; raison d'un autre type qu'un texte : 400 avant la transaction ; sans avertissement, la raison
+//   est ignorée et non enregistrée (D1, choix par défaut, à confirmer) ; forme exposée `raisonAvertissement` (nulle sans
+//   avertissement) ; en base (migration 20261222190000_raison_avertissement_transmission) : CHECK « raison nulle, ou avertissement
+//   et 3 à 500 caractères après btrim », ajout d'un avertissement sans raison refusé, raison inchangée à l'annulation ; les
+//   transmissions déjà notées ne sont pas reprises (règle 4).
+// - Textes relus dans server/src/domaines/factures/transmissions.ts (REFUS_RAISON_AVERTISSEMENT) et dans la migration.
+//
 // Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -47,8 +60,8 @@ const TABLE = 'TransmissionFacture';
 const CANAUX = ['PLATEFORME_AGREEE', 'CHORUS_PRO', 'COURRIER', 'REMISE_EN_MAIN_PROPRE', 'COURRIEL_HORS_IRIS'];
 const CODE_AVERTISSEMENT = 'AVERTISSEMENT_A_CONFIRMER';
 // Clés d'une transmission rendue (POST, GET, annulation), triées : ni l'identifiant de l'auteur ni celui de l'auteur de
-// l'annulation (corps de la PR : « Lecture… sans auteurId »).
-const CLES_TRANSMISSION = ['annulation', 'apresEmission', 'auteurNom', 'avertissement', 'canal', 'createdAt', 'dateTransmission', 'id'];
+// l'annulation (corps de la PR : « Lecture… sans auteurId »). Lot K-2e : la raison de l'avertissement, nulle sans lui.
+const CLES_TRANSMISSION = ['annulation', 'apresEmission', 'auteurNom', 'avertissement', 'canal', 'createdAt', 'dateTransmission', 'id', 'raisonAvertissement'];
 const CLES_ANNULATION = ['le', 'motif', 'parNom'];
 
 // Messages des routes (apostrophe typographique), relus dans server/src/domaines/factures/transmissions.ts.
@@ -62,6 +75,8 @@ const MSG = {
   transmissionIntrouvable: 'Transmission introuvable.',
   dejaAnnulee: 'Cette transmission est déjà annulée.',
   confirmation: 'Confirmation de l’avertissement invalide : rouvrez le formulaire.',
+  // Lot K-2e (REFUS_RAISON_AVERTISSEMENT).
+  raison: 'Indiquez la raison de la transmission malgré l’avertissement (3 à 500 caractères, sans caractère de contrôle).',
 };
 // Messages de la base (migration 20261222160000 ; PostgreSQL, apostrophe droite).
 const BASE = {
@@ -71,7 +86,12 @@ const BASE = {
   date: 'Transmission d\'une facture : la date est comprise entre la date d\'émission de la pièce et aujourd\'hui.',
   suppression: 'Transmission d\'une facture : une transmission ne se supprime qu\'une fois sa durée de conservation échue.',
   vidage: 'Vidage de « TransmissionFacture » interdit (TRUNCATE) : une entrée ne se supprime qu\'une fois sa durée de conservation échue.',
+  // Lot K-2e (migration 20261222190000).
+  raisonExigee: 'Transmission d\'une facture : un avertissement confirmé exige la raison de la transmission.',
 };
+// Lot K-2e : contrainte de la raison (migration 20261222190000) ; raison valide jointe à toute confirmation d'un avertissement.
+const CONTRAINTE_RAISON = 'TransmissionFacture_raison_avertissement_check';
+const RAISON = 'TEST K-2e : plateforme agréée du client indisponible, facture remise en main propre au comptable';
 // Avertissements (choix 6), textes de l'avis de l'expert-comptable sur #989, recopiés mot pour mot (apostrophe typographique) :
 // « B2B France » daté, N-989-2 (guide pratique de la DGFiP, réponses 9, 10, 13 et 14 : Chorus Pro cité parmi les autres canaux,
 // copie de continuité) ; sans date d'obligation, N-989-3 (réponse 21 : avant la date, l'envoi habituel reste admis ; invite à
@@ -136,10 +156,10 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // --- Lecture en base (SQL brut, dates en texte) ---
     const enBase = async (factureId) => (await b.sql.query(`SELECT "id", "factureId", "canal", "dateTransmission"::text AS "dateTransmission", "avertissement",
-      "auteurId", "auteurNom", "createdAt", "motifAnnulation", "annuleeLe", "annuleeParId", "annuleeParNom"
+      "raisonAvertissement", "auteurId", "auteurNom", "createdAt", "motifAnnulation", "annuleeLe", "annuleeParId", "annuleeParNom"
       FROM "${TABLE}" WHERE "factureId" = $1 ORDER BY "createdAt", "id"`, [factureId])).rows;
     const uneEnBase = async (id) => (await b.sql.query(`SELECT "id", "factureId", "canal", "dateTransmission"::text AS "dateTransmission", "avertissement",
-      "auteurId", "auteurNom", "createdAt", "motifAnnulation", "annuleeLe", "annuleeParId", "annuleeParNom" FROM "${TABLE}" WHERE "id" = $1`, [id])).rows[0];
+      "raisonAvertissement", "auteurId", "auteurNom", "createdAt", "motifAnnulation", "annuleeLe", "annuleeParId", "annuleeParNom" FROM "${TABLE}" WHERE "id" = $1`, [id])).rows[0];
     const horlogeBase = async () => (await b.sql.query('SELECT clock_timestamp() AS t')).rows[0].t;
     const pieceEnBase = async (id) => (await b.sql.query('SELECT "statut", "type", "numero", "dateEmission"::date::text AS "dateEmission", "clientTypeClient", "creeParType" FROM "Facture" WHERE "id" = $1', [id])).rows[0];
 
@@ -529,11 +549,12 @@ if (!process.env.TEST_DATABASE_URL) {
     test('avertissement « B2B France » sans date d’obligation : 409 AVERTISSEMENT_A_CONFIRMER au texte qui invite à renseigner la date, sans écriture ; confirmé par le texte exact, 201 et texte gardé ; un autre texte ou celui d’avant l’avis, 409 ; plateforme agréée, aucun', async () => {
       const avertissement = await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()) }), 409, AVERTISSEMENT.b2bSansDate, 'courrier, sans date d’obligation');
       assert.deepEqual(avertissement.body, { error: AVERTISSEMENT.b2bSansDate, code: CODE_AVERTISSEMENT, avertissement: AVERTISSEMENT.b2bSansDate }, 'corps de la réponse');
+      // Une raison valide jointe n'y change rien (K-2e, D3 : la confirmation exacte d'abord).
       for (const autre of [AVERTISSEMENT.b2b(fr(JM10())), AVERTISSEMENT.entitePublique, `${AVERTISSEMENT.b2bSansDate} `, AVERTISSEMENT.b2bSansDate.replaceAll('’', '\''), ANCIENS_AVERTISSEMENTS.b2bSansDate, '']) {
-        const res = await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: autre }), 409, AVERTISSEMENT.b2bSansDate, `confirmation d’un autre texte : ${autre.slice(0, 30)}`);
+        const res = await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: autre, raisonAvertissement: RAISON }), 409, AVERTISSEMENT.b2bSansDate, `confirmation d’un autre texte : ${autre.slice(0, 30)}`);
         assert.equal(res.body.code, CODE_AVERTISSEMENT);
       }
-      const confirmee = await notee(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate });
+      const confirmee = await notee(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate, raisonAvertissement: RAISON });
       assert.equal(confirmee.avertissement, AVERTISSEMENT.b2bSansDate, 'texte confirmé rendu');
       assert.equal((await uneEnBase(confirmee.id)).avertissement, AVERTISSEMENT.b2bSansDate, 'texte confirmé gardé en base');
       // Les autres canaux hors plateforme, Chorus Pro compris (choix 6 : « canal hors plateforme »).
@@ -563,7 +584,7 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: ANCIENS_AVERTISSEMENTS.b2b(fr(JM10())) }), 409, AVERTISSEMENT.b2b(fr(JM10())), 'texte daté d’avant l’avis confirmé');
         // Chorus Pro, cité par le texte daté parmi les autres canaux (N-989-2), est averti du même texte.
         await b.refuse(() => noter(f.b2b.id, { canal: 'CHORUS_PRO', dateTransmission: fr(J()) }), 409, AVERTISSEMENT.b2b(fr(JM10())), 'Chorus Pro, obligation le jour de l’émission');
-        const confirmee = await notee(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2b(fr(JM10())) });
+        const confirmee = await notee(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2b(fr(JM10())), raisonAvertissement: RAISON });
         assert.equal((await uneEnBase(confirmee.id)).avertissement, AVERTISSEMENT.b2b(fr(JM10())));
         // Pièce émise avant l'obligation : J − 10 < J − 9.
         await reglerObligation(decaler(JM10(), 1));
@@ -597,7 +618,7 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal((await notee(f.public.id, { canal, dateTransmission: fr(J()) })).avertissement, null, `${canal} : aucun avertissement`);
       }
       await b.refuse(() => noter(f.public.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: ANCIENS_AVERTISSEMENTS.entitePublique }), 409, AVERTISSEMENT.entitePublique, 'texte d’avant l’avis (R-989-1) confirmé');
-      const confirmee = await notee(f.public.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.entitePublique });
+      const confirmee = await notee(f.public.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.entitePublique, raisonAvertissement: RAISON });
       assert.equal((await uneEnBase(confirmee.id)).avertissement, AVERTISSEMENT.entitePublique, 'texte confirmé gardé');
       try {
         await reglerObligation(JM10());
@@ -628,15 +649,16 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Copie figée (C6) : l'avertissement confirmé et le nom de l'auteur restent ceux de la saisie, après un changement de la date
-    // d'obligation et un changement du nom du compte. Lecture écartée : un avertissement ou un nom recalculés à la lecture.
-    test('copie figée : l’avertissement confirmé et le nom de l’auteur restent ceux de la saisie après un changement de la date d’obligation et du nom du compte', async () => {
-      const t = await notee(f.b2bJour.id, { canal: 'REMISE_EN_MAIN_PROPRE', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate }, b.par('AD'));
+    // d'obligation et un changement du nom du compte. Lecture écartée : un avertissement ou un nom recalculés à la lecture. Lot K-2e :
+    // la raison confirmée reste aussi celle de la saisie (gardée avec la transmission).
+    test('copie figée : l’avertissement confirmé, sa raison et le nom de l’auteur restent ceux de la saisie après un changement de la date d’obligation et du nom du compte', async () => {
+      const t = await notee(f.b2bJour.id, { canal: 'REMISE_EN_MAIN_PROPRE', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate, raisonAvertissement: RAISON }, b.par('AD'));
       const nom = b.comptes.AD.name.trim();
       try {
         await reglerObligation(JM10());
         await b.sql.query('UPDATE "User" SET "name" = $2 WHERE "id" = $1', [b.comptes.AD.id, 'TEST K-2d nom changé']);
         const relue = (await lues(f.b2bJour.id)).find((x) => x.id === t.id);
-        assert.deepEqual([relue.avertissement, relue.auteurNom], [AVERTISSEMENT.b2bSansDate, nom]);
+        assert.deepEqual([relue.avertissement, relue.raisonAvertissement, relue.auteurNom], [AVERTISSEMENT.b2bSansDate, RAISON, nom]);
       } finally {
         await b.sql.query('UPDATE "User" SET "name" = $2 WHERE "id" = $1', [b.comptes.AD.id, b.comptes.AD.name]);
         await reglerObligation(null);
@@ -881,7 +903,8 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await message(ligne({ dateTransmission: lendemain(jourDans('Europe/Paris')) })), ['P0001', BASE.date], 'lendemain');
       assert.deepEqual(await message(ligne({ canal: 'AUTRE' })), ['23514', 'TransmissionFacture_canal_check'], 'canal hors liste');
       assert.deepEqual(await message(ligne({ auteurNom: '   ' })), ['23514', 'TransmissionFacture_auteur_nomme'], 'auteur sans nom');
-      assert.deepEqual(await message(ligne({ avertissement: '  ' })), ['23514', 'TransmissionFacture_avertissement_renseigne'], 'avertissement vide');
+      // Avec sa raison (K-2e : sans elle, le déclencheur refuse l'ajout avant la contrainte de l'avertissement).
+      assert.deepEqual(await message(ligne({ avertissement: '  ', raisonAvertissement: RAISON })), ['23514', 'TransmissionFacture_avertissement_renseigne'], 'avertissement vide');
       for (const piece of [f.annulee, f.avoir, f.reglee]) assert.equal(await b.essaiSql([inserer(ligne({ factureId: piece.id }))]), null, `${piece.id} : pièce numérotée admise`);
       const cree = await dansTransactionAnnulee(async (cx) => {
         const { rows: [{ debut }] } = await cx.query('SELECT clock_timestamp() AS debut');
@@ -976,6 +999,269 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await presentes([gelee])).size, 0);
       assert.equal((await presentes(gardees)).size, gardees.length);
       assert.equal((await conservation.purgerDonneesEchues())[TABLE], 0, 'une seconde purge ne supprime rien');
+    });
+
+    // ==================================================================================================================
+    // Lot K-2e : raison obligatoire quand un avertissement de transmission est confirmé (sources : en-tête du fichier)
+    // ==================================================================================================================
+
+    describe('Lot K-2e : raison obligatoire quand un avertissement de transmission est confirmé (réponse de Nelson du 22-12-2026 à Q-989-1, « Oui, une raison obligatoire » ; 3 à 500 caractères, option (c) de l’avis sur #989)', () => {
+      // Saisie confirmée type : courrier daté du jour, avertissement « B2B France » sans date d'obligation (la société n'en a pas,
+      // témoin du `before`), confirmé par son texte exact ; `extra` ajoute ou remplace la raison et la confirmation.
+      const confirmee = (extra = {}) => ({ canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate, ...extra });
+
+      // Raison absente, vide, faite d'espaces, ou de deux caractères après retrait des espaces, avec la confirmation exacte de
+      // l'avertissement « B2B France » comme de l'avertissement « Entité publique » : 400 au message exact, rien d'écrit (empreinte
+      // de toute la base). Lectures écartées : une raison facultative (option « Une raison facultative » de la carte, non retenue) ;
+      // une raison exigée pour un seul des deux avertissements ; une borne basse de 1 ou 2 caractères ; une longueur comptée avant
+      // le retrait des espaces (« ␣␣ab␣␣ » en compte 6) ; une longueur en unités UTF-16 (deux émojis en font 4).
+      test('K-2e : avec la confirmation exacte de l’avertissement, une raison absente, vide, faite d’espaces ou de deux caractères après retrait des espaces est refusée (400 « Indiquez la raison… »), sans écriture, pour l’avertissement « B2B France » comme « Entité publique »', async () => {
+        const pieceB2b = await emise(c.b2b);
+        const piecePublique = await emise(c.public);
+        for (const [quoi, extra] of [
+          ['raison absente', {}], ['raison vide', { raisonAvertissement: '' }], ['espaces seuls', { raisonAvertissement: '     ' }],
+          ['deux caractères', { raisonAvertissement: 'ab' }], ['deux caractères entourés d’espaces', { raisonAvertissement: '  ab  ' }],
+          ['deux émojis (quatre unités UTF-16)', { raisonAvertissement: '😀😀' }],
+        ]) {
+          await b.refuse(() => noter(pieceB2b.id, confirmee(extra)), 400, MSG.raison, `B2B France, ${quoi}`);
+          await b.refuse(() => noter(piecePublique.id, { canal: 'REMISE_EN_MAIN_PROPRE', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.entitePublique, ...extra }), 400, MSG.raison, `Entité publique, ${quoi}`);
+        }
+        assert.deepEqual([await enBase(pieceB2b.id), await enBase(piecePublique.id)], [[], []], 'aucune transmission écrite');
+        // Témoin : les mêmes saisies, avec une raison, sont notées avec leur avertissement et leur raison.
+        const b2b = await notee(pieceB2b.id, confirmee({ raisonAvertissement: RAISON }));
+        const publique = await notee(piecePublique.id, { canal: 'REMISE_EN_MAIN_PROPRE', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.entitePublique, raisonAvertissement: RAISON });
+        assert.deepEqual([b2b.avertissement, b2b.raisonAvertissement], [AVERTISSEMENT.b2bSansDate, RAISON], 'B2B France : réponse');
+        assert.deepEqual([publique.avertissement, publique.raisonAvertissement], [AVERTISSEMENT.entitePublique, RAISON], 'Entité publique : réponse');
+        assert.deepEqual((await enBase(pieceB2b.id)).map((l) => [l.id, l.avertissement, l.raisonAvertissement]), [[b2b.id, AVERTISSEMENT.b2bSansDate, RAISON]], 'B2B France : en base');
+        assert.deepEqual((await enBase(piecePublique.id)).map((l) => [l.id, l.avertissement, l.raisonAvertissement]), [[publique.id, AVERTISSEMENT.entitePublique, RAISON]], 'Entité publique : en base');
+      });
+
+      // Bornes (option (c) de l'avis sur #989 : 3 à 500 caractères), comptées en points de code après retrait des espaces de bord,
+      // comme le motif d'une annulation et comme la contrainte en base (char_length(btrim(…))) : 3 et 500 admis, 501 refusé ; 500
+      // émojis (1 000 unités UTF-16) admis, 501 refusés ; 500 caractères entourés d'espaces admis, enregistrés sans eux.
+      // Lectures écartées : une borne haute de 255 ou de 1 000 ; une longueur en unités UTF-16 (`.length` : 500 émojis en font
+      // 1 000, et seraient refusés) ; la longueur brute (500 caractères et 4 espaces refusés) ; les espaces de bord gardés ; une
+      // raison tronquée à 500 au lieu d'être refusée ; l'espace insécable (Zs) prise pour un caractère de contrôle.
+      test('K-2e : raison de 3 et de 500 caractères admise, de 501 refusée (400, sans écriture) ; longueur en points de code après retrait des espaces de bord ; raison enregistrée et rendue sans ces espaces', async () => {
+        const piece = await emise(c.b2b);
+        for (const [quoi, envoyee, gardee] of [
+          ['trois caractères entourés d’espaces', '  abc  ', 'abc'],
+          ['trois émojis', '😀😀😀', '😀😀😀'],
+          ['500 caractères accentués', 'é'.repeat(500), 'é'.repeat(500)],
+          ['500 émojis (1 000 unités UTF-16)', '😀'.repeat(500), '😀'.repeat(500)],
+          ['500 caractères entourés d’espaces', `  ${'r'.repeat(500)}  `, 'r'.repeat(500)],
+          ['espace insécable intérieure', 'Plateforme\u00a0indisponible', 'Plateforme\u00a0indisponible'],
+        ]) {
+          const t = await notee(piece.id, confirmee({ raisonAvertissement: envoyee }));
+          assert.equal(t.raisonAvertissement, gardee, `${quoi} : raison rendue`);
+          const l = await uneEnBase(t.id);
+          assert.deepEqual([l.avertissement, l.raisonAvertissement], [AVERTISSEMENT.b2bSansDate, gardee], `${quoi} : en base`);
+        }
+        for (const [quoi, envoyee] of [['501 caractères', 'é'.repeat(501)], ['501 émojis', '😀'.repeat(501)], ['501 caractères entourés d’espaces', `  ${'r'.repeat(501)}  `]]) {
+          await b.refuse(() => noter(piece.id, confirmee({ raisonAvertissement: envoyee })), 400, MSG.raison, quoi);
+        }
+      });
+
+      // Sans caractère de contrôle ni de format (texteSansControle : \p{Cc} et \p{Cf}), comme le motif d'une annulation : retour à
+      // la ligne, tabulation, sonnerie, espace sans chasse, trait d'union conditionnel, inversion de sens : 400, sans écriture.
+      // Lectures écartées : une raison sur plusieurs lignes admise ; un texte masqué par un caractère invisible ou une inversion de
+      // sens (la raison doit rester lisible dans la piste d'audit).
+      test('K-2e : une raison qui porte un caractère de contrôle ou de format (retour à la ligne, tabulation, sonnerie, espace sans chasse, trait d’union conditionnel, inversion de sens) est refusée (400), sans écriture', async () => {
+        const piece = await emise(c.b2b);
+        for (const raison of ['Plateforme\nindisponible', 'Plateforme\tindisponible', 'Plateforme\u0007indisponible', 'Plateforme\u200bindisponible', 'Plateforme\u00adindisponible', 'Plateforme\u202eindisponible']) {
+          await b.refuse(() => noter(piece.id, confirmee({ raisonAvertissement: raison })), 400, MSG.raison, JSON.stringify(raison));
+        }
+        assert.deepEqual(await enBase(piece.id), [], 'aucune transmission écrite');
+      });
+
+      // Cadrage, point 2 : une raison d'un autre type qu'un texte est refusée avant la transaction (comme une confirmation non texte) ;
+      // le code borne aussi la taille reçue à 2 000 caractères. Donc 400 au message de la raison avant le 404 d'une pièce
+      // inexistante, avant le 409 d'un brouillon, avant le contrôle de la date, et même sans avertissement ; 2 000 caractères
+      // passent ce contrôle (et sont ignorés sans avertissement, D1). Lectures écartées : une raison nulle valant « pas de raison »
+      // (nulle comprise : refus) ; un nombre converti en texte ; une liste dont le premier élément serait pris.
+      test('K-2e : raison nulle, nombre, booléen, liste, objet ou de plus de 2 000 caractères : 400 « Indiquez la raison… » avant le 404 d’une pièce inexistante, le 409 d’un brouillon et la date, même sans avertissement, sans écriture ; 2 000 caractères passent ce contrôle', async () => {
+        const piece = await emise(c.b2b);
+        for (const [quoi, raison] of [['nulle', null], ['nombre', 12345], ['booléen', true], ['liste', [RAISON]], ['objet', { texte: RAISON }], ['2 001 caractères', 'x'.repeat(2001)]]) {
+          await b.refuse(() => noter(piece.id, confirmee({ raisonAvertissement: raison })), 400, MSG.raison, `${quoi}, avertissement confirmé`);
+          await b.refuse(() => noter(f.asso.id, { canal: 'COURRIER', dateTransmission: fr(J()), raisonAvertissement: raison }), 400, MSG.raison, `${quoi}, sans avertissement`);
+          await b.refuse(() => noter(randomUUID(), confirmee({ raisonAvertissement: raison })), 400, MSG.raison, `${quoi}, pièce inexistante (400 avant 404)`);
+          await b.refuse(() => noter(f.brouillon.id, confirmee({ raisonAvertissement: raison })), 400, MSG.raison, `${quoi}, brouillon (400 avant 409)`);
+          await b.refuse(() => noter(f.b2b.id, confirmee({ dateTransmission: fr(veille(JM10())), raisonAvertissement: raison })), 400, MSG.raison, `${quoi}, date avant l’émission (400 de la saisie avant celui de la date)`);
+        }
+        assert.deepEqual(await enBase(piece.id), [], 'aucune transmission écrite');
+        // Témoin de la borne : 2 000 caractères passent le contrôle de la saisie ; sans avertissement, la raison est ignorée.
+        const deuxMille = await notee(f.asso.id, { canal: 'COURRIER', dateTransmission: fr(J()), raisonAvertissement: 'x'.repeat(2000) });
+        assert.deepEqual([deuxMille.avertissement, deuxMille.raisonAvertissement], [null, null], '2 000 caractères sans avertissement : rien de gardé');
+        assert.equal((await uneEnBase(deuxMille.id)).raisonAvertissement, null);
+        // Avec l'avertissement, 2 000 caractères dépassent les 500 de la raison : 400.
+        await b.refuse(() => noter(piece.id, confirmee({ raisonAvertissement: 'x'.repeat(2000) })), 400, MSG.raison, '2 000 caractères, avertissement confirmé');
+      });
+
+      // D3 (cadrage, choix par défaut, à confirmer) : la confirmation exacte se contrôle avant la raison. Une confirmation absente ou
+      // fausse, avec une raison absente, invalide ou valide, reçoit le 409 de l'avertissement (son texte en vigueur), et non le 400 de
+      // la raison ; la date hors bornes et la pièce non émise passent avant les deux. Lectures écartées : la raison contrôlée avant
+      // la confirmation (400 au lieu de 409, l'écran n'afficherait jamais l'avertissement) ; une raison valide qui dispenserait de la
+      // confirmation exacte.
+      test('K-2e (D3) : confirmation absente ou fausse, avec ou sans raison valide : 409 AVERTISSEMENT_A_CONFIRMER (et non 400) ; date hors bornes et brouillon refusés avant la confirmation et la raison ; sans écriture', async () => {
+        const piece = await emise(c.b2b);
+        for (const [quoi, extra] of [
+          ['sans confirmation, raison invalide', { avertissementConfirme: undefined, raisonAvertissement: 'ab' }],
+          ['sans confirmation, raison valide', { avertissementConfirme: undefined, raisonAvertissement: RAISON }],
+          ['confirmation d’avant l’avis, raison absente', { avertissementConfirme: ANCIENS_AVERTISSEMENTS.b2bSansDate }],
+          ['confirmation d’un autre avertissement, raison invalide', { avertissementConfirme: AVERTISSEMENT.entitePublique, raisonAvertissement: ' a ' }],
+          ['confirmation d’un autre avertissement, raison valide', { avertissementConfirme: AVERTISSEMENT.entitePublique, raisonAvertissement: RAISON }],
+        ]) {
+          const res = await b.refuse(() => noter(piece.id, confirmee(extra)), 409, AVERTISSEMENT.b2bSansDate, quoi);
+          assert.deepEqual(res.body, { error: AVERTISSEMENT.b2bSansDate, code: CODE_AVERTISSEMENT, avertissement: AVERTISSEMENT.b2bSansDate }, `${quoi} : corps de la réponse`);
+        }
+        await b.refuse(() => noter(f.b2b.id, confirmee({ dateTransmission: fr(veille(JM10())), raisonAvertissement: 'ab' })), 400, MSG.avantEmission(fr(JM10())), 'date avant l’émission, raison invalide : la date d’abord');
+        await b.refuse(() => noter(f.brouillon.id, confirmee({ raisonAvertissement: 'ab' })), 409, MSG.nonEmise, 'brouillon, raison invalide : la pièce d’abord');
+        assert.deepEqual(await enBase(piece.id), [], 'aucune transmission écrite');
+      });
+
+      // D1 (cadrage, choix par défaut, à confirmer) : sans avertissement, une raison envoyée est ignorée et non enregistrée, comme la
+      // confirmation, même une raison qui serait refusée avec un avertissement (deux caractères, caractère de contrôle, 501
+      // caractères). Client « Association » (jamais averti) et plateforme agréée d'un client « B2B France ». Lectures écartées : une
+      // raison gardée sans avertissement (la contrainte la refuserait : 500) ; un refus (400) d'une raison superflue.
+      test('K-2e (D1) : sans avertissement (client « Association » ; plateforme agréée d’un client « B2B France »), une raison envoyée, valide ou non, est ignorée : 201, raison nulle dans la réponse et en base', async () => {
+        for (const [quoi, piece, canal] of [['Association, courrier', f.asso, 'COURRIER'], ['B2B France, plateforme agréée', f.b2b, 'PLATEFORME_AGREEE']]) {
+          for (const raison of [RAISON, 'ab', 'Plateforme\u0007indisponible', 'é'.repeat(501)]) {
+            const t = await notee(piece.id, { canal, dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate, raisonAvertissement: raison });
+            assert.deepEqual([t.avertissement, t.raisonAvertissement], [null, null], `${quoi}, ${JSON.stringify(raison.slice(0, 30))} : réponse`);
+            const l = await uneEnBase(t.id);
+            assert.deepEqual([l.avertissement, l.raisonAvertissement], [null, null], `${quoi}, ${JSON.stringify(raison.slice(0, 30))} : en base`);
+          }
+        }
+      });
+
+      // Forme exposée (cadrage, point 3) : `raisonAvertissement` dans la réponse de la saisie, de la lecture et de l'annulation,
+      // nulle sans avertissement ; l'annulation motivée d'une transmission avertie garde sa raison, en base comme dans la réponse ;
+      // rien d'autre ne change. Lectures écartées : une raison rendue à la saisie seulement ; une raison effacée, ou remplacée par
+      // le motif, à l'annulation.
+      test('K-2e : la saisie, la lecture et l’annulation exposent la raison (nulle sans avertissement) ; l’annulation d’une transmission avertie la garde, rien d’autre ne change', async () => {
+        const piece = await emise(c.b2b);
+        const avertie = await notee(piece.id, confirmee({ raisonAvertissement: `  ${RAISON}  ` }));
+        assert.equal(avertie.raisonAvertissement, RAISON, 'raison rendue sans ses espaces de bord');
+        const simple = await notee(piece.id, { canal: 'PLATEFORME_AGREEE', dateTransmission: fr(J()) });
+        assert.equal(simple.raisonAvertissement, null, 'sans avertissement : raison nulle');
+        const lu = await lues(piece.id);
+        for (const t of lu) assert.deepEqual(trie(Object.keys(t)), CLES_TRANSMISSION, 'clés de chaque transmission lue');
+        assert.deepEqual(lu.map((t) => [t.id, t.avertissement, t.raisonAvertissement]), [[simple.id, null, null], [avertie.id, AVERTISSEMENT.b2bSansDate, RAISON]], 'lecture');
+        assert.deepEqual(lu[1], avertie, 'la transmission relue est celle rendue à la saisie');
+        const avant = await uneEnBase(avertie.id);
+        const annulee = await b.ok(annuler(piece.id, avertie.id, { motif: 'TEST K-2e canal saisi par erreur' }));
+        assert.deepEqual(trie(Object.keys(annulee)), CLES_TRANSMISSION, 'clés de la réponse de l’annulation');
+        assert.deepEqual([annulee.avertissement, annulee.raisonAvertissement, annulee.annulation.motif], [AVERTISSEMENT.b2bSansDate, RAISON, 'TEST K-2e canal saisi par erreur'], 'réponse de l’annulation');
+        const apres = await uneEnBase(avertie.id);
+        assert.deepEqual({ ...apres, motifAnnulation: null, annuleeLe: null, annuleeParId: null, annuleeParNom: null }, avant, 'rien d’autre ne change, raison comprise');
+        assert.deepEqual((await lues(piece.id)).find((t) => t.id === avertie.id), annulee, 'relue après l’annulation, avec sa raison');
+      });
+
+      // Droits inchangés (cadrage : « aucun droit nouveau », droits de K-2d : requireGestionFactures et pieceVisible). L'assistante
+      // technique confirme un avertissement avec sa raison sur une pièce de son poste (l'autre assistante la lit) ; sur une pièce de
+      // l'administration, 404 même avec une raison trop courte (la pièce se contrôle avant la raison : le refus ne la révèle pas) ;
+      // les sept autres types de compte, 403 ; une clé d'intégration et l'absence de session, 401, même avec une raison non texte
+      // (les gardes passent avant la saisie). Lectures écartées : un 400 de la raison qui révélerait une pièce hors périmètre ; un
+      // droit nouveau pour confirmer un avertissement.
+      test('K-2e, droits : l’assistante technique confirme un avertissement avec sa raison sur une pièce de son poste ; hors périmètre, 404 même avec une raison trop courte ; les sept autres types de compte 403, une clé d’intégration ou l’absence de session 401, même avec une raison non texte ; sans écriture', async () => {
+        const pieceAt = await emise(c.b2b, { auth: b.par('AT') });
+        assert.equal((await pieceEnBase(pieceAt.id)).creeParType, 'ASSISTANTE_TECHNIQUE', 'témoin : pièce du poste d’assistante technique');
+        await b.refuse(() => noter(pieceAt.id, confirmee({ raisonAvertissement: 'ab' }), b.par('AT')), 400, MSG.raison, 'AT, pièce de son poste, raison trop courte');
+        const t = await notee(pieceAt.id, confirmee({ raisonAvertissement: RAISON }), b.par('AT'));
+        assert.deepEqual([t.avertissement, t.raisonAvertissement, t.auteurNom], [AVERTISSEMENT.b2bSansDate, RAISON, b.comptes.AT.name.trim()]);
+        assert.deepEqual((await lues(pieceAt.id, b.par('AT2'))).map((x) => [x.id, x.raisonAvertissement]), [[t.id, RAISON]], 'l’autre assistante technique la lit, avec sa raison');
+        const pieceAdmin = await emise(c.b2b);
+        for (const code of ASSISTANTES) {
+          await b.refuse(() => noter(pieceAdmin.id, confirmee({ raisonAvertissement: 'ab' }), b.par(code)), 404, REFUS.factureIntrouvable, `${code} : hors périmètre, raison trop courte`);
+          await b.refuse(() => noter(pieceAdmin.id, confirmee({ raisonAvertissement: RAISON }), b.par(code)), 404, REFUS.factureIntrouvable, `${code} : hors périmètre, raison valide`);
+        }
+        const avant = await b.empreinte();
+        for (const code of AUTRES_TYPES) {
+          for (const raison of [null, 'ab', RAISON]) {
+            const res = await noter(pieceAdmin.id, confirmee({ raisonAvertissement: raison }), b.par(code));
+            assert.deepEqual([res.status, res.body?.error], [403, REFUS.garde], `${code}, raison ${JSON.stringify(raison)}`);
+          }
+        }
+        assert.deepEqual(tablesChangees(avant, await b.empreinte()), [], 'aucune écriture par les sept autres types de compte');
+        const cle = await o.cleIntegration();
+        await b.refuse(() => noter(pieceAdmin.id, confirmee({ raisonAvertissement: null }), b.entete(cle.apiKey)), 401, REFUS.session, 'clé d’intégration, raison nulle');
+        await b.refuse(() => noter(pieceAdmin.id, confirmee({ raisonAvertissement: RAISON }), b.entete(cle.apiKey)), 401, REFUS.session, 'clé d’intégration, raison valide');
+        await b.refuse(() => noter(pieceAdmin.id, confirmee({ raisonAvertissement: null }), null), 401, REFUS.authentification, 'sans session, raison nulle');
+        assert.deepEqual(await enBase(pieceAdmin.id), [], 'aucune transmission sur la pièce de l’administration');
+      });
+
+      // Gardes en base (migration 20261222190000). À l'ajout : un avertissement sans raison est refusé par le déclencheur (colonne
+      // omise ou nulle) ; une raison sans avertissement, ou de moins de 3 ou de plus de 500 caractères après btrim, par la
+      // contrainte ; 3 et 500 caractères (émojis compris), espaces de bord autour, admis. À la modification : la raison ne change ni
+      // seule, ni avec l'annulation (réécrite, effacée ou ajoutée à une transmission sans avertissement) ; l'annulation qui la
+      // garde est admise. Lectures écartées : une raison exigée par la seule route (un client SQL noterait un avertissement sans
+      // raison) ; une raison réécrite ou effacée après coup ; une contrainte qui compterait les espaces de bord ou les octets.
+      test('K-2e, base : ajout d’un avertissement sans raison refusé (déclencheur) ; raison sans avertissement, vide, de 2 ou de 501 caractères refusée (contrainte) ; 3 et 500 admis ; raison inchangeable, seule ou avec l’annulation ; annulation qui la garde admise', async () => {
+        const ligne = (extra = {}) => ({ id: randomUUID(), factureId: f.gardes.id, canal: 'COURRIER', dateTransmission: J(), auteurId: b.secours.id, auteurNom: 'TEST SQL K-2e', ...extra });
+        const averti = (extra = {}) => ligne({ avertissement: 'TEST avertissement SQL K-2e', ...extra });
+        const inserer = (l) => [`INSERT INTO "${TABLE}" (${Object.keys(l).map((col) => `"${col}"`).join(', ')}) VALUES (${Object.keys(l).map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(l)];
+        const erreurDe = async (l) => {
+          const erreur = await b.essaiSql([inserer(l)]);
+          return erreur && [erreur.code, erreur.constraint ?? erreur.message];
+        };
+        assert.deepEqual(await erreurDe(averti()), ['P0001', BASE.raisonExigee], 'avertissement, colonne de la raison omise');
+        assert.deepEqual(await erreurDe(averti({ raisonAvertissement: null })), ['P0001', BASE.raisonExigee], 'avertissement, raison nulle');
+        assert.deepEqual(await erreurDe(ligne({ raisonAvertissement: RAISON })), ['23514', CONTRAINTE_RAISON], 'raison sans avertissement');
+        for (const [quoi, raison] of [
+          ['vide', ''], ['espaces seuls', '     '], ['deux caractères', 'ab'], ['deux caractères entourés d’espaces', '   ab   '],
+          ['501 caractères', 'é'.repeat(501)], ['501 émojis', '😀'.repeat(501)],
+        ]) {
+          assert.deepEqual(await erreurDe(averti({ raisonAvertissement: raison })), ['23514', CONTRAINTE_RAISON], quoi);
+        }
+        for (const [quoi, raison] of [
+          ['trois caractères', 'abc'], ['trois caractères entourés d’espaces', '  abc  '], ['500 caractères accentués', 'é'.repeat(500)],
+          ['500 émojis', '😀'.repeat(500)], ['500 caractères entourés d’espaces', ` ${'r'.repeat(500)} `],
+        ]) {
+          assert.equal(await b.essaiSql([inserer(averti({ raisonAvertissement: raison }))]), null, `${quoi} : admis (essai annulé)`);
+        }
+
+        // Modification : une transmission avertie (raison posée par l'API) et une sans avertissement, sur une pièce « B2B France ».
+        const piece = await emise(c.b2b);
+        const avertie = await notee(piece.id, confirmee({ raisonAvertissement: RAISON }));
+        const simple = await notee(piece.id, { canal: 'PLATEFORME_AGREEE', dateTransmission: fr(J()) });
+        const annulation = `"motifAnnulation" = 'TEST motif SQL K-2e', "annuleeParId" = '${b.secours.id}', "annuleeParNom" = 'TEST secours'`;
+        for (const [quoi, id, set] of [
+          ['raison réécrite', avertie.id, '"raisonAvertissement" = \'TEST raison réécrite\''],
+          ['raison effacée', avertie.id, '"raisonAvertissement" = NULL'],
+          ['raison complétée d’espaces', avertie.id, '"raisonAvertissement" = "raisonAvertissement" || \'  \''],
+          ['annulation et raison réécrite', avertie.id, `${annulation}, "raisonAvertissement" = 'TEST raison réécrite'`],
+          ['annulation et raison effacée', avertie.id, `${annulation}, "raisonAvertissement" = NULL`],
+          ['raison ajoutée sans avertissement', simple.id, '"raisonAvertissement" = \'TEST raison ajoutée\''],
+          ['annulation et raison ajoutée sans avertissement', simple.id, `${annulation}, "raisonAvertissement" = 'TEST raison ajoutée'`],
+          ['avertissement et raison ajoutés avec l’annulation', simple.id, `${annulation}, "avertissement" = 'TEST', "raisonAvertissement" = 'TEST raison ajoutée'`],
+        ]) {
+          const erreur = await b.essaiSql([[`UPDATE "${TABLE}" SET ${set} WHERE "id" = $1`, [id]]]);
+          assert.deepEqual(erreur && [erreur.code, erreur.message], ['P0001', BASE.annulationSeule], quoi);
+        }
+        // L'annulation qui garde la raison est admise (essai annulé) ; rien n'a changé ensuite.
+        const gardee = await dansTransactionAnnulee(async (cx) => {
+          await cx.query(`UPDATE "${TABLE}" SET ${annulation} WHERE "id" = $1`, [avertie.id]);
+          return (await cx.query(`SELECT "avertissement", "raisonAvertissement", "motifAnnulation" FROM "${TABLE}" WHERE "id" = $1`, [avertie.id])).rows[0];
+        });
+        assert.deepEqual(gardee, { avertissement: AVERTISSEMENT.b2bSansDate, raisonAvertissement: RAISON, motifAnnulation: 'TEST motif SQL K-2e' }, 'annulation SQL qui garde la raison');
+        const relue = await uneEnBase(avertie.id);
+        assert.deepEqual([relue.raisonAvertissement, relue.motifAnnulation], [RAISON, null], 'essais annulés : rien n’a changé');
+      });
+
+      // Cadrage, point 1, et règle 4 de la méthode : les transmissions averties notées avant le lot, sans raison, ne sont pas
+      // reprises. La contrainte les admet (raison nulle) ; elles se lisent avec une raison nulle et s'annulent encore, sans raison
+      // ajoutée. Ligne posée déclencheur suspendu, comme les transmissions antidatées. Lecture écartée : une contrainte
+      // « avertissement ⇒ raison » qui rendrait ces lignes impossibles à annuler (la base refuserait l'annulation : 500).
+      test('K-2e, règle 4 : une transmission avertie notée avant le lot, sans raison, se lit avec une raison nulle et s’annule encore, sans raison ajoutée', async () => {
+        const piece = await emise(c.b2b);
+        const [ancienne] = await insererAntidatees([{ ...antidatee(piece, D.recent), avertissement: AVERTISSEMENT.b2bSansDate }]);
+        const lue = (await lues(piece.id)).find((t) => t.id === ancienne.id);
+        assert.deepEqual([lue.avertissement, lue.raisonAvertissement], [AVERTISSEMENT.b2bSansDate, null], 'lecture : raison nulle');
+        const annulee = await b.ok(annuler(piece.id, ancienne.id, { motif: 'TEST K-2e transmission d’avant le lot annulée' }));
+        assert.deepEqual([annulee.avertissement, annulee.raisonAvertissement, annulee.annulation.motif], [AVERTISSEMENT.b2bSansDate, null, 'TEST K-2e transmission d’avant le lot annulée']);
+        const l = await uneEnBase(ancienne.id);
+        assert.deepEqual([l.avertissement, l.raisonAvertissement, l.motifAnnulation], [AVERTISSEMENT.b2bSansDate, null, 'TEST K-2e transmission d’avant le lot annulée']);
+      });
     });
   });
 }

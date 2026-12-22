@@ -11,7 +11,11 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // (choix 6 ; texte daté de N-989-2 de l'avis de l'expert-comptable sur #989) ; une facture d'Iris notée transmise sort de la liste
 // « à transmettre » de la facturation automatique. Avis sur #989, notes appliquées par le code : date de la transmission vide par
 // défaut, exigée par l'écran avant tout envoi, vidée après une saisie réussie (N-989-8, option (a), choix d'affichage par défaut,
-// à confirmer) ; rappel des doubles quand la pièce a déjà une transmission non annulée (N-989-7). Serveur :
+// à confirmer) ; rappel des doubles quand la pièce a déjà une transmission non annulée (N-989-7). Lot K-2e : réponse de Nelson du
+// 22-12-2026 (18:25:20 UTC) à Q-989-1, mot pour mot : « Oui, une raison obligatoire » ; la confirmation d'un avertissement exige une
+// raison de 3 à 500 caractères (option (c) de l'avis sur #989), refusée par l'écran avant tout envoi si elle est invalide, envoyée
+// sans ses espaces de bord, effacée avec l'avertissement quand le canal ou la date changent, et affichée sous l'avertissement
+// confirmé dans la liste (textes : D2 du cadrage, choix par défaut, à confirmer). Serveur :
 // server/src/domaines/factures/transmissions.ts ; écrans : components/TransmissionsFacture.tsx, ouvert depuis l'écran « Factures »
 // et depuis la liste « à transmettre ».
 //
@@ -36,11 +40,16 @@ const refusFuture = (aujourdhui: string) => `La transmission ne peut pas être d
 // d'avant l'avis, « un envoi direct (courrier, courriel, remise en main propre) n’est plus conforme ».
 const avertissementB2bFrance = (obligation: string) => `Depuis le ${obligation}, date à laquelle la société doit émettre ses factures électroniques, une facture à un client assujetti établi en France se transmet par une plateforme agréée : une transmission par un autre canal (Chorus Pro, courrier, courriel, remise en main propre) ne satisfait plus à cette obligation, même quand elle sert à assurer la continuité (plateforme indisponible, facture rejetée, destinataire introuvable). Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.`;
 const TITRE_FACTURES_A_TRANSMETTRE = 'Factures émises par Iris à transmettre au client';
+// Lot K-2e (client/src/lib/transmissionFacture.ts) : libellé du champ, refus de l'écran, ligne de la liste.
+const LIBELLE_RAISON = 'Raison de la transmission malgré l’avertissement (obligatoire)';
+const REFUS_RAISON_ECRAN = 'La raison doit compter de 3 à 500 caractères, sans caractère de contrôle.';
+const ligneRaison = (raison: string) => `Raison de la transmission malgré l’avertissement : ${raison}`;
 
 type Compte = { id: string; name: string };
 type Piece = { id: string; numero: string | null; statut: string; type: string };
 type Transmission = {
-  id: string; canal: string; dateTransmission: string; apresEmission: boolean; avertissement: string | null; auteurNom: string; createdAt: string;
+  id: string; canal: string; dateTransmission: string; apresEmission: boolean; avertissement: string | null; raisonAvertissement: string | null;
+  auteurNom: string; createdAt: string;
   annulation: { motif: string; le: string; parNom: string } | null;
 };
 type Etat = { facturesAEnvoyer: { id: string; numero: string | null; contrat: { id: string } | null }[] };
@@ -289,7 +298,7 @@ test('écran Factures : l’administration note la transmission par courrier d�
   }
 });
 
-test('écran Factures : pour un client « B2B France » à partir de la date d’obligation, un canal hors plateforme affiche l’avertissement, que l’administration confirme ; la transmission le garde ; la plateforme agréée n’en appelle aucun', async ({ connexion, request, session, creerClient }) => {
+test('écran Factures : pour un client « B2B France » à partir de la date d’obligation, un canal hors plateforme affiche l’avertissement, que l’administration confirme avec sa raison obligatoire (refusée par l’écran si trop courte, effacée quand le canal ou la date changent) ; la transmission garde l’avertissement et la raison, affichés dans la liste ; la plateforme agréée n’en appelle aucun', async ({ connexion, request, session, creerClient }) => {
   test.slow();
   await horsDuPassageDeMinuit();
   const a = outilsApi(request, session.token);
@@ -318,50 +327,81 @@ test('écran Factures : pour un client « B2B France » à partir de la date d�
     const date = formulaire.getByLabel('Date de la transmission');
     const noter = formulaire.getByRole('button', { name: 'Noter la transmission', exact: true });
     const confirmer = formulaire.getByRole('button', { name: 'Confirmer et noter la transmission', exact: true });
+    const raison = formulaire.getByLabel(LIBELLE_RAISON);
     const texte = avertissementB2bFrance(aujourdhui);
+    const raisonTexte = `TEST K2E plateforme agréée du client indisponible ${suffixe}`;
 
-    // 1. Courriel envoyé hors d'Iris, daté du jour (champ vide par défaut, N-989-8) : 409, l'avertissement daté s'affiche ;
-    // « Noter la transmission » attend la confirmation.
+    // 1. Courriel envoyé hors d'Iris, daté du jour (champ vide par défaut, N-989-8) : 409, l'avertissement daté s'affiche, avec le
+    // champ de la raison, vide (K-2e) ; « Noter la transmission » attend la confirmation.
     await expect(date).toHaveValue('');
+    await expect(raison, 'aucun champ de raison sans avertissement').toHaveCount(0);
     await canal.selectOption({ label: 'Courriel envoyé hors d’Iris' });
     await date.fill(aujourdhui);
     let reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
     expect(reponse.status()).toBe(409);
     expect(await reponse.json()).toMatchObject({ code: 'AVERTISSEMENT_A_CONFIRMER', avertissement: texte });
-    await expect(formulaire.getByRole('alert').locator('p')).toHaveText(texte);
+    await expect(formulaire.getByRole('alert')).toHaveText([texte]);
+    await expect(raison).toBeVisible();
+    await expect(raison).toHaveValue('');
+    await expect(raison).toHaveAttribute('placeholder', 'De 3 à 500 caractères');
     await expect(confirmer).toBeEnabled();
     await expect(noter).toBeDisabled();
     expect((await a.lire<{ transmissions: Transmission[] }>(`/factures/${facture.id}/transmissions`)).transmissions, 'rien d’écrit avant la confirmation').toEqual([]);
-    // 2. Changer de canal, ou de date, efface l'avertissement, qui ne vaut que pour la saisie qui l'a fait naître.
+    // 2. Changer de canal, ou de date, efface l'avertissement, qui ne vaut que pour la saisie qui l'a fait naître, et la raison
+    // saisie (K-2e) : l'avertissement suivant repart d'une raison vide.
+    await raison.fill(raisonTexte);
     await canal.selectOption({ label: 'Courrier' });
     await expect(formulaire.getByRole('alert')).toHaveCount(0);
+    await expect(raison, 'canal changé : champ de la raison retiré').toHaveCount(0);
     await expect(noter).toBeEnabled();
     reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
     expect(reponse.status()).toBe(409);
-    await expect(formulaire.getByRole('alert').locator('p')).toHaveText(texte);
+    await expect(formulaire.getByRole('alert')).toHaveText([texte]);
+    await expect(raison, 'canal changé : raison effacée').toHaveValue('');
+    await raison.fill(raisonTexte);
     await date.fill('');
     await expect(formulaire.getByRole('alert'), 'date changée : avertissement effacé').toHaveCount(0);
     await date.fill(aujourdhui);
     reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
     expect(reponse.status()).toBe(409);
-    await expect(formulaire.getByRole('alert').locator('p')).toHaveText(texte);
-    // 3. Confirmation : la saisie est renvoyée avec le texte exact de l'avertissement, et notée avec lui.
+    await expect(formulaire.getByRole('alert')).toHaveText([texte]);
+    await expect(raison, 'date changée : raison effacée').toHaveValue('');
+    // 3. Raison vide, de deux caractères après retrait des espaces, ou qui porte une tabulation (caractère de contrôle) : refus de
+    // l'écran sous l'avertissement, qui reste affiché ; rien n'est envoyé (K-2e). Le champ tient sur une ligne, comme le motif
+    // d'une annulation : Entrée n'y insère pas de retour à la ligne, que la règle refuserait, et n'envoie rien.
+    const envoisAvantRaison = corpsEnvoyes.length;
+    await expect(raison, 'champ d’une ligne').toHaveJSProperty('tagName', 'INPUT');
+    await raison.fill('Plateforme indisponible');
+    await raison.press('Enter');
+    await expect(raison, 'Entrée : aucun retour à la ligne').toHaveValue('Plateforme indisponible');
+    for (const saisie of ['', '  ab  ', 'Plateforme\tindisponible']) {
+      await raison.fill(saisie);
+      await confirmer.click();
+      await expect(formulaire.getByRole('alert'), `raison ${JSON.stringify(saisie)}`).toHaveText([texte, REFUS_RAISON_ECRAN]);
+      await expect(confirmer).toBeEnabled();
+    }
+    expect(corpsEnvoyes.length, 'aucun envoi pour une raison invalide').toBe(envoisAvantRaison);
+    // 4. Confirmation : la saisie est renvoyée avec le texte exact de l'avertissement et la raison sans ses espaces de bord, et
+    // notée avec eux.
+    await raison.fill(`   ${raisonTexte}  `);
     reponse = await cliquerEtAttendre(page, confirmer, cheminTransmissions);
     expect(reponse.status(), await reponse.text()).toBe(201);
-    expect(corpsEnvoyes.at(-1)).toEqual({ canal: 'COURRIER', dateTransmission: aujourdhui, avertissementConfirme: texte });
-    expect(corpsEnvoyes.slice(0, -1).every((corps) => !('avertissementConfirme' in corps)), 'aucune confirmation envoyée avant le clic').toBe(true);
+    expect(corpsEnvoyes.at(-1)).toEqual({ canal: 'COURRIER', dateTransmission: aujourdhui, avertissementConfirme: texte, raisonAvertissement: raisonTexte });
+    expect(corpsEnvoyes.slice(0, -1).every((corps) => !('avertissementConfirme' in corps) && !('raisonAvertissement' in corps)), 'aucune confirmation ni raison envoyée avant le clic').toBe(true);
     await expect(formulaire.getByRole('status')).toHaveText(`Transmission de ${libelle} notée.`);
     await expect(formulaire.getByRole('alert')).toHaveCount(0);
+    await expect(raison, 'champ de la raison retiré après la saisie confirmée').toHaveCount(0);
     await expect(canal, 'canal vidé après la saisie confirmée').toHaveValue('');
     await expect(date, 'date vidée après la saisie confirmée').toHaveValue('');
     const [courrier] = (await a.lire<{ transmissions: Transmission[] }>(`/factures/${facture.id}/transmissions`)).transmissions;
-    expect([courrier.canal, courrier.avertissement, courrier.auteurNom]).toEqual(['COURRIER', texte, admin.name]);
+    expect([courrier.canal, courrier.avertissement, courrier.raisonAvertissement, courrier.auteurNom]).toEqual(['COURRIER', texte, raisonTexte, admin.name]);
     await expect(elements(zone)).toHaveCount(1);
     await expect(elements(zone).first().locator('p').nth(1)).toHaveText(`Avertissement confirmé à la saisie : ${texte}`);
+    await expect(elements(zone).first().locator('p').nth(2), 'la raison suit l’avertissement confirmé').toHaveText(ligneRaison(raisonTexte));
     await expect(formulaire.getByText(RAPPEL_DOUBLE, { exact: true }), 'rappel des doubles après la première transmission').toBeVisible();
 
-    // 4. Plateforme agréée : la date n'est pas reprise de la saisie précédente (refus de l'écran, rien n'est envoyé) ; datée du jour,
-    // aucun avertissement, notée d'emblée ; la plus récente s'affiche en tête.
+    // 5. Plateforme agréée : la date n'est pas reprise de la saisie précédente (refus de l'écran, rien n'est envoyé) ; datée du jour,
+    // aucun avertissement ni raison, notée d'emblée ; la plus récente s'affiche en tête.
     await canal.selectOption({ label: 'Plateforme agréée' });
     const envoisAvant = corpsEnvoyes.length;
     await noter.click();
@@ -373,12 +413,23 @@ test('écran Factures : pour un client « B2B France » à partir de la date d�
     expect(corpsEnvoyes.at(-1)).toEqual({ canal: 'PLATEFORME_AGREEE', dateTransmission: aujourdhui });
     await expect(formulaire.getByRole('alert')).toHaveCount(0);
     const lues = (await a.lire<{ transmissions: Transmission[] }>(`/factures/${facture.id}/transmissions`)).transmissions;
-    expect(lues.map((t) => [t.canal, t.avertissement])).toEqual([['PLATEFORME_AGREEE', null], ['COURRIER', texte]]);
+    expect(lues.map((t) => [t.canal, t.avertissement, t.raisonAvertissement])).toEqual([['PLATEFORME_AGREEE', null, null], ['COURRIER', texte, raisonTexte]]);
     await expect(elements(zone)).toHaveCount(2);
     await expect(elements(zone).first().locator('p').first()).toHaveText(`Transmise le ${aujourdhui} par plateforme agréée ; notée le ${heureSociete(lues[0].createdAt)} par ${admin.name}`);
     await expect(elements(zone).first().getByText(/^Avertissement confirmé/)).toHaveCount(0);
+    await expect(elements(zone).first().getByText(/^Raison de la transmission/)).toHaveCount(0);
     await expect(elements(zone).nth(1).locator('p').first()).toHaveText(`Transmise le ${aujourdhui} par courrier ; notée le ${heureSociete(courrier.createdAt)} par ${admin.name}`);
+    await expect(elements(zone).nth(1).locator('p').nth(2)).toHaveText(ligneRaison(raisonTexte));
     await sansCodeNiDateIso(zone);
+
+    // 6. Relue après un rechargement : l'avertissement confirmé et sa raison restent affichés sous la transmission par courrier.
+    await page.reload({ waitUntil: 'networkidle' });
+    const ligneRelue = await ligneDe(page, client.raisonSociale, facture.numero!);
+    await ligneRelue.getByRole('button', { name: `Transmissions de ${libelle}`, exact: true }).click();
+    const zoneRelue = panneau(page, libelle);
+    await expect(elements(zoneRelue)).toHaveCount(2);
+    await expect(elements(zoneRelue).nth(1).locator('p').nth(1)).toHaveText(`Avertissement confirmé à la saisie : ${texte}`);
+    await expect(elements(zoneRelue).nth(1).locator('p').nth(2)).toHaveText(ligneRaison(raisonTexte));
   } finally {
     await retablirSociete(a, societe);
   }

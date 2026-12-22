@@ -168,8 +168,11 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     // nommées) ; un départ à la date de la transmission (saisie au passé) ou à l'émission de la pièce ; une transmission annulée
     // comptée depuis sa saisie ; une nature de réglage. Source : N-989-11 de l'avis de l'expert-comptable sur #989 (le BOFiP sur
     // la piste d'audit, puis le texte qui impose la conservation, écrit comme sur la ligne des passages) ; lecture écartée : la
-    // source d'avant l'avis, « BOI-TVA-DECLA-30-20-30-20 § 120 et 220 » seule.
-    donnee: 'Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)',
+    // source d'avant l'avis, « BOI-TVA-DECLA-30-20-30-20 § 120 et 220 » seule. Lot K-2e (réponse de Nelson du 22-12-2026 à
+    // 18:25:20 UTC à Q-989-1, « Oui, une raison obligatoire » ; option (c) de l'avis sur #989 : raison « gardée avec la transmission
+    // et conservée de même ») : la ligne nomme la raison de l'avertissement ; lecture écartée : la ligne d'avant K-2e, muette sur
+    // elle (« avertissement confirmé, annulation et son motif »).
+    donnee: 'Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé et sa raison, annulation et son motif)',
     duree: 'Dix ans (règle des dix ans)',
     depart: 'Date de la saisie ou, pour une transmission annulée, de son annulation',
     nature: 'Règle légale, non réglable',

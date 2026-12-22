@@ -1171,6 +1171,9 @@ model TransmissionFacture {
   // Texte de l'avertissement montré et confirmé à la saisie (canal hors plateforme pour un client « B2B France » ou
   // « Entité publique », choix 6), nul sans avertissement.
   avertissement    String?
+  // Raison de la transmission malgré l'avertissement (K-2e : 3 à 500 caractères), exigée avec lui à la saisie, nulle sans
+  // avertissement (CHECK et déclencheur en base) ; gardée et purgée avec la transmission.
+  raisonAvertissement String?
   // Compte qui a noté la transmission, sans clé étrangère, et son nom copié (comme EnvoiDocument) ; horodatage imposé.
   auteurId         String
   auteurNom        String
