@@ -12,7 +12,7 @@ import { pieceVisible } from './droits';
 // ---------------------------------------------------------------------------
 // Transmission d'une facture ou d'un avoir émis faite hors d'Iris, notée avec sa date et son canal (lot K-2d). Réponse de
 // Nelson du 22-12-2026 à 10:34:07 UTC à Q-981-5, « Oui, date et canal » ; huit choix du commentaire 7953976007 de #980,
-// soumis à Nelson (choix recommandés, appliqués en attendant sa réponse) ; section 7 de l'avis de l'expert-comptable sur #986 ;
+// retenus par Nelson le 22-12-2026 à 15:07:33 UTC, « Oui, les huit choix prudents » ; section 7 de l'avis de l'expert-comptable sur #986 ;
 // B3 du contrôle avant le code de K-2c (annulation motivée). Iris ne transmet rien par ces canaux : la ligne dit qu'un compte a
 // déclaré la pièce transmise. Une transmission non annulée sort la facture de la liste « à transmettre » de la facturation
 // automatique et éteint son alerte, comme un envoi par courriel (contratsRecurrents/facturationAutomatique.ts).

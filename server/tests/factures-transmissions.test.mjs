@@ -3,7 +3,7 @@
 // Sources appliquées :
 // - réponse de Nelson du 22-12-2026 à 10:34:07 UTC à Q-981-5, carte « Pouvoir noter dans Iris une facture remise hors d'Iris
 //   (courrier, Chorus Pro) ? », mot pour mot : « Oui, date et canal » ;
-// - huit choix prudents du commentaire 7953976007 de #980, soumis à Nelson le 22-12-2026, appliqués en attendant sa réponse :
+// - huit choix prudents du commentaire 7953976007 de #980, retenus par Nelson le 22-12-2026 à 15:07:33 UTC, « Oui, les huit choix prudents » :
 //   1 canaux en liste fermée (plateforme agréée, Chorus Pro, courrier, remise en main propre, courriel envoyé hors d'Iris), sans
 //   « autre » ; 2 date en JJ-MM-AAAA, au plus tôt la date d'émission de la pièce, au plus tard aujourd'hui, une date postérieure
 //   au jour d'émission admise et signalée ; auteur et heure de la saisie gardés à part ; 3 toute facture ou tout avoir émis ; la
