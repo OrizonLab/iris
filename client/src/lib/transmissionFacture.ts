@@ -68,8 +68,9 @@ export function motifAnnulationValide(motif: string): string | null {
 }
 
 // Raison de la transmission malgré l'avertissement (K-2e ; réponse de Nelson du 22-12-2026 à 18:25:20 UTC à Q-989-1, « Oui,
-// une raison obligatoire ») : exigée avec la confirmation, mêmes bornes et même règle que le motif d'une annulation (3 à 500
-// caractères, sans caractère de contrôle), contrôlées aussi par le serveur.
+// une raison obligatoire ») : exigée avec la confirmation ; bornes de l'option (c) de l'avis de l'expert-comptable sur #989
+// (lecture retenue, à confirmer), mêmes bornes et même règle que le motif d'une annulation (3 à 500 caractères, sans caractère
+// de contrôle), contrôlées aussi par le serveur.
 export const RAISON_AVERTISSEMENT_MIN = 3;
 export const RAISON_AVERTISSEMENT_MAX = 500;
 export const LIBELLE_CHAMP_RAISON_AVERTISSEMENT = 'Raison de la transmission malgré l’avertissement (obligatoire)';
