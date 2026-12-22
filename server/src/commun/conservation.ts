@@ -54,8 +54,9 @@ const PURGES: ReadonlyArray<{ table: string; requete: Prisma.Sql }> = [
   { table: 'ExecutionGenerationVisites', requete: Prisma.sql`DELETE FROM "ExecutionGenerationVisites"
     WHERE "jour" < CURRENT_DATE - interval '1 year' AND "conservation_sans_lien_echue_jour"("jour")` },
   // Passages de la facturation automatique des contrats récurrents (lot K-2a) : comme ceux de la génération des visites
-  // (choix par défaut, à confirmer ; V-K2-8 de l'avis de l'expert-comptable du 22-12-2026). Les factures émises gardent leur
-  // propre journal (création et émission au nom du compte système), conservé avec elles.
+  // (choix par défaut, à confirmer ; V-K2-8 de l'avis de l'expert-comptable du 22-12-2026 ; non conforme selon son avis sur
+  // #981, R-981-3 : six ans au moins, question Q-981-4 posée à Nelson, à trancher avant le 01-01-2029). Les factures émises
+  // gardent leur propre journal (création et émission au nom du compte système), conservé avec elles.
   { table: 'ExecutionFacturationAutomatique', requete: Prisma.sql`DELETE FROM "ExecutionFacturationAutomatique"
     WHERE "jour" < CURRENT_DATE - interval '1 year' AND "conservation_sans_lien_echue_jour"("jour")` },
 ];
