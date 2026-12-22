@@ -8,8 +8,9 @@ import { jourDe } from '../lib/contratsRecurrents';
 import { libelleStatutFacturation } from '../lib/factureEcheance';
 import { fmtMontantDocument } from '../lib/formats';
 import {
-  MESSAGE_LECTURE_IMPOSSIBLE, TEXTE_ACTIVATION, bilanFacturation, etatActivation, libelleDeclenchement, montantPeriode, periodeDe,
-  suitePeriode, type EtatFacturationAutomatique, type ExecutionFacturation,
+  MESSAGE_LECTURE_IMPOSSIBLE, NOTE_TRANSMISSION, TEXTE_ACTIVATION, TITRE_PERIODES_REFUSEES, bilanFacturation, etatActivation,
+  libelleDeclenchement, montantPeriode, periodeDe, refuseeAuDernierPassage, suitePeriode, type EtatFacturationAutomatique,
+  type ExecutionFacturation,
 } from '../lib/facturationAutomatique';
 
 // ---------------------------------------------------------------------------
@@ -50,7 +51,7 @@ function DernierPassage({ execution }: { execution: ExecutionFacturation }) {
       Dernier passage : {formatCompanyDateTime(execution.debut, fuseau)} ({libelleDeclenchement(execution)}, périodes prévues jusqu’au {jourDe(execution.jour)})
       {execution.statut === 'EN_COURS' ? ' : en cours.' : ` : ${bilanFacturation(execution)}${execution.statut === 'ECHEC' ? ', en échec' : ''}.`}
     </p>
-    {execution.periodesRefusees.length > 0 && <div><p className="font-medium">Périodes refusées, à facturer à la main après correction</p>
+    {execution.periodesRefusees.length > 0 && <div><p className="font-medium">{TITRE_PERIODES_REFUSEES}</p>
       <ul className="list-disc pl-5">{execution.periodesRefusees.map((p, index) => <li key={`${p.contratId}-${p.periodeDebut ?? index}`}>
         {p.libelle} ({p.client}{p.periodeDebut ? `, ${periodeDe(p.periodeDebut)}` : ''}) : {p.motif}
       </li>)}</ul></div>}
@@ -115,12 +116,12 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
   const depuis = etat?.facturationAutomatiqueDepuis ?? null;
   return <section aria-labelledby="titre-facturation-automatique" className="rounded-xl border bg-white p-5 shadow-sm space-y-4 break-words">
     <h2 id="titre-facturation-automatique" className="flex items-center gap-2 font-semibold text-gray-900"><ReceiptText size={18} /> Facturation automatique</h2>
-    <p className="text-sm text-gray-600">Chaque jour, Iris crée et émet la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.</p>
+    <p className="text-sm text-gray-600">Une fois activée, Iris crée et émet chaque jour la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.</p>
     {etat?.alerte && <Alerte texte={etat.alerte} />}
     {erreur && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{erreur}</div>}
     {succes && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-700">{succes}</div>}
     {etat && <>
-      {depuis && !etat.minuteurActif && <p className="text-sm text-amber-700">La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.</p>}
+      {(depuis || confirmation) && !etat.minuteurActif && <p className="text-sm text-amber-700">La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.</p>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <p className="text-sm text-gray-700">{etatActivation(depuis)}{!regleActivation && ' Réglée par l’administration.'}</p>
         {regleActivation && !depuis && !confirmation && <button type="button" className="btn btn-secondary" disabled={enCours} onClick={() => setConfirmation(true)}>Activer…</button>}
@@ -143,7 +144,7 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
             <span><span className="font-medium">{f.numero ?? 'Sans numéro'}</span> du {jourDe(f.dateEmission)} · {f.client.raisonSociale}{f.contrat ? ` · ${f.contrat.libelle}` : ''}</span>
             <span className="flex items-center gap-2">{fmtMontantDocument(f.totalTtc)} TTC{f.enRetard && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">Non transmise le jour de son émission</span>}</span>
           </li>)}</ul>
-          <p className="text-sm text-gray-600">Une facture sort de cette liste dès qu’un envoi est enregistré depuis l’écran <Link to="/factures" className="underline">Factures</Link>.</p>
+          <p className="text-sm text-gray-600">{NOTE_TRANSMISSION} <Link to="/factures" className="underline">Factures</Link></p>
         </>}
       </div>
 
@@ -152,7 +153,7 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
         {etat.periodesSansFacture.length === 0 ? <p className="text-sm text-gray-500">Aucune période due sans facture.</p>
           : <ul className="divide-y rounded-lg border text-sm">{etat.periodesSansFacture.map((p) => <li key={`${p.contrat.id}-${p.periodeDebut}`} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
             <span><Link to={`/contrats-recurrents/${encodeURIComponent(p.contrat.id)}`} className="font-medium underline">{p.contrat.libelle}</Link> · {p.client.raisonSociale} · du {jourDe(p.periodeDebut)} au {jourDe(p.periodeFin)}, prévue le {jourDe(p.dateFacturationPrevue)} · {libelleStatutFacturation(p.statutFacturation)}</span>
-            <span className="flex flex-col sm:items-end"><span>{montantPeriode(p)}</span><span className={p.repriseAutomatique ? 'text-gray-500' : 'text-amber-700'}>{suitePeriode(p)}</span></span>
+            <span className="flex flex-col sm:items-end"><span>{montantPeriode(p)}</span><span className={p.repriseAutomatique && !refuseeAuDernierPassage(p, etat.derniereExecution) ? 'text-gray-500' : 'text-amber-700'}>{suitePeriode(p, refuseeAuDernierPassage(p, etat.derniereExecution))}</span></span>
           </li>)}</ul>}
       </div>
     </>}

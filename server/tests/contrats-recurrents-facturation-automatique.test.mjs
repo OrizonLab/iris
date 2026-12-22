@@ -1383,5 +1383,30 @@ if (!process.env.TEST_DATABASE_URL) {
         await reglerDepuis(M0());
       }
     });
+
+    // K-2b, audit des montants de #984 (T1) : une période « d'avant l'activation » se lit sur sa date prévue, comme la sélection
+    // du passage (periodesAFacturer : date prévue au plus tôt le jour d'activation), et non sur son début. Abonnement mensuel à
+    // terme échu commencé le premier jour de M-1 : sa période de M-1 commence avant l'activation, réglée ici au dernier jour de
+    // M-1, mais elle est prévue ce jour-là (terme échu : date prévue = fin de période). L'état l'annonce reprise et le passage la
+    // facture. Lecture écartée : « avant l'activation » lu sur le début de la période (période annoncée « à facturer à la main »,
+    // et facturée quand même par Iris). Seule la période de M-1 est relue (le dernier jour du mois, celle de M0 est due aussi).
+    test('K-2b — état : une période à terme échu commencée avant l’activation et prévue le jour d’activation est annoncée reprise, et le passage la facture', async () => {
+      const s = b.suffixe();
+      const finMm1 = ajouterJours(M0(), -1);
+      const echu = await b.creerContrat({ ...ABO(Mm1(), { terme: 'ECHU' }), libelle: `TEST K-2b échu ${s}`, lignes: [ligne(`TEST K-2b échu ${s}`, '100', Mm1())] });
+      const periodeMm1 = async () => (await lireEtat()).periodesSansFacture.filter((p) => p.contrat.id === echu.id && p.periodeDebut === Mm1())
+        .map((p) => [p.periodeDebut, p.dateFacturationPrevue, p.statutFacturation, p.avantActivation, p.repriseAutomatique]);
+      try {
+        await reglerDepuis(finMm1);
+        assert.deepEqual(await periodeMm1(), [[Mm1(), finMm1, 'A_FACTURER', false, true]], 'période de M-1, prévue le jour d’activation : reprise par Iris');
+        const passage = await passageManuel();
+        assert.deepEqual(refuseesDe(passage, echu.id), [], 'échu : non refusé');
+        const facturees = (await toutesFacturesDuContrat(echu.id)).filter((f) => jourDe(f.echeanceDebut) === Mm1());
+        assert.deepEqual(facturees.map((f) => [f.type, f.statut, f.creeParType, f.createdById]), [['FACTURE', 'EMISE', COMPTE_SYSTEME.type, COMPTE_SYSTEME.id]], 'période de M-1 facturée par Iris');
+        assert.deepEqual(await periodeMm1(), [], 'période de M-1 sortie des périodes dues sans facture');
+      } finally {
+        await reglerDepuis(M0());
+      }
+    });
   });
 }
