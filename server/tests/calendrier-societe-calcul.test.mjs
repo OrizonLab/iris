@@ -148,11 +148,15 @@ describe(TITRE, () => {
       ['2028-12-22', installation, '2028-12-26', 'vendredi 22-12-2028 : Noël le lundi, mardi 26'],
       ['2028-12-22', alsace, '2028-12-27', 'Alsace-Moselle : Noël puis Saint-Étienne'],
       ['2026-12-31', installation, '2027-01-04', 'jeudi 31-12-2026 : 1er janvier un vendredi, puis le week-end'],
+      // Audit des montants de #986 (remarque T2) : départ en 2028, arrivée sur le 1er janvier 2029, un lundi : les jours fériés sont
+      // ceux de l'année du jour essayé, et non de l'année du départ.
+      ['2028-12-29', installation, '2029-01-02', 'vendredi 29-12-2028 : le week-end, puis le 1er janvier 2029, un lundi'],
       ['2027-05-05', installation, '2027-05-07', 'veille de l’Ascension'],
       ['2027-05-14', installation, '2027-05-18', 'vendredi avant la Pentecôte'],
     ]) assert.equal(jourOuvreSuivant(jour, calendrierDuCas), attendu, quoi);
     assert.equal(premierJourOuvre('2027-03-30', installation), '2027-03-30', 'premierJourOuvre : le jour donné, s’il est ouvré');
     assert.equal(premierJourOuvre('2027-03-27', installation), '2027-03-30');
+    assert.equal(premierJourOuvre('2028-12-30', installation), '2029-01-02', 'premierJourOuvre : samedi 30-12-2028, jusqu’au mardi 02-01-2029 (année du jour essayé)');
     assert.equal(jourOuvreSuivant('2027-03-30', installation), '2027-03-31', 'jourOuvreSuivant : jamais le jour donné');
     assert.equal(jourOuvreSuivant('2027-03-27', { joursOuvres: [7], joursFeries: [] }), '2027-03-28', 'dimanche seul retenu');
     assert.equal(premierJourOuvre('2027-03-27', { joursOuvres: [], joursFeries: [] }), null, 'aucun jour ouvré : null');

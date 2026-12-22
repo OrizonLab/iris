@@ -53,8 +53,10 @@ export type ErreurPeriode = { contratId: string | null; libelle: string | null; 
 export class FacturationAutomatiqueDesactivee extends Error {}
 export class JourNonOuvre extends Error {}
 export const refusJourNonOuvre = (aujourdhui: string, prochain: string | null) =>
-  `Aujourd’hui, ${dateFrancaise(enDate(aujourdhui))}, n’est pas un jour ouvré : Iris n’émet aucune facture ce jour-là.${prochain ? ` Prochain jour ouvré : ${dateFrancaise(enDate(prochain))}.` : ''}`;
-export const MOTIF_CLIENT_DESACTIVE = 'Client désactivé : Iris facturera cette période une fois le client réactivé.';
+  `Aujourd’hui, ${dateFrancaise(enDate(aujourdhui))}, n’est pas un jour ouvré : la facturation automatique n’émet aucune facture ce jour-là.${prochain ? ` Prochain jour ouvré : ${dateFrancaise(enDate(prochain))}.` : ''}`;
+// Textes de l'avis de l'expert-comptable sur #986 (N-986-6, N-986-7) : une prestation due se facture sans attendre ; en
+// automatique, tout signal bloque l'émission.
+export const MOTIF_CLIENT_DESACTIVE = 'Client désactivé : réactivez-le pour qu’Iris facture cette période ; une prestation due se facture sans attendre.';
 export const REFUS_FACTURATION_AUTOMATIQUE_DESACTIVEE = 'La facturation automatique des contrats récurrents est désactivée : un administrateur doit d’abord l’activer.';
 
 const MS_PAR_JOUR = 86_400_000;
@@ -121,7 +123,7 @@ async function periodesAFacturer(aujourdhui: string, depuis: string, refusees: P
 async function signalDuBrouillon(tx: Prisma.TransactionClient, id: string): Promise<string | null> {
   const [lu] = await avecSignalFactureElectronique(tx, await avecSignaux(tx, [{ id, statut: 'BROUILLON' }]));
   const signaux = [lu?.signalLieuTravaux, lu?.signalTypePays, lu?.signalFactureElectronique].filter((texte): texte is string => !!texte);
-  return signaux.length ? `Signal du brouillon, facture non émise : ${signaux.join(' ')}` : null;
+  return signaux.length ? `Iris n’émet pas une facture dont le brouillon porte un signal ; à corriger : ${signaux.join(' ')}` : null;
 }
 
 // Crée et émet la facture d'une période, dans sa propre transaction. Rend true si la facture est émise, false si la période

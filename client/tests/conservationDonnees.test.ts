@@ -151,14 +151,17 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
   },
   {
     // Lot K-2c (décision de Nelson du 22-12-2026, « Dix ans, comme les factures », question Q-981-4 ; réserve R-981-3 de l'avis de
-    // l'expert-comptable sur la PR 981). Lectures écartées : la ligne absente (passages gardés comme les données sans lien
-    // comptable, règle de K-2a) ; « Règle légale, non réglable » (la durée est un choix de la société, que le texte fixe à six ans
-    // au moins) ; un départ à la fin du passage ou au jour facturé. La nature ne cite pas la durée (« Dix ans, comme les
-    // factures », texte d'avant le correctif de la garde N3) : la durée vient de l'API, et la source l'écrit d'après elle.
+    // l'expert-comptable sur la PR 981). Nature : R-986-1 de l'avis de l'expert-comptable sur la PR 986 (les passages sont la
+    // trace des contrôles de la piste d'audit fiable, que le BOFiP impose de conserver, BOI-CF-COM-10-10-30 § 20 ; seule la
+    // durée, au-delà de six ans, est retenue par la décision du 22-12-2026). Lectures écartées : la ligne absente (passages
+    // gardés comme les données sans lien comptable, règle de K-2a) ; « Choix de la société (décision du 22-12-2026 : même durée
+    // que les factures) », nature d'avant R-986-1, qui taisait l'obligation légale ; un départ à la fin du passage ou au jour
+    // facturé. La nature ne cite pas la durée (« Dix ans, comme les factures », texte d'avant le correctif de la garde N3) : la
+    // durée vient de l'API, et la source l'écrit d'après elle.
     donnee: 'Passages de la facturation automatique des contrats récurrents (factures émises, périodes refusées et leur motif)',
     duree: 'Dix ans (règle des dix ans)',
     depart: 'Jour du début du passage',
-    nature: 'Choix de la société (décision du 22-12-2026 : même durée que les factures)',
+    nature: 'Règle légale, non réglable (piste d’audit fiable) ; durée retenue le 22-12-2026 : celle du journal des factures',
     source: 'Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) ; dix ans, comme le journal des factures',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
@@ -312,7 +315,7 @@ test('seule la signature d’un devis n’est pas encore appliquée ; seule la l
 // « nature : règle légale pour une intervention facturée, même durée par décision de Nelson du 19-12-2026 sinon » ; point 10 :
 // gel, « nature : choix de la société ») : le compte rendu non signé n'est plus une règle de prudence. Lectures écartées : « Règle de
 // prudence, fixée dans le code » gardée pour le compte rendu non signé ; le gel présenté comme une règle légale.
-test('les cinq durées légales de dix ans se lisent « Règle légale, non réglable » ; les comptes rendus signé et non signé distinguent l’intervention facturée (règle légale) de la non facturée (choix de la société), plancher non réglable et durée supplémentaire réglable ; les deux réglages, « Réglage de la société (valeur actuelle : …) » ; le gel, un choix de la société ; les autres natures sont celles de B3 et des lots C-a et C-b', () => {
+test('les cinq durées légales de dix ans se lisent « Règle légale, non réglable », et celle des passages de la facturation automatique s’ouvre sur ces mots (sixième nature légale, R-986-1) ; les comptes rendus signé et non signé distinguent l’intervention facturée (règle légale) de la non facturée (choix de la société), plancher non réglable et durée supplémentaire réglable ; les deux réglages, « Réglage de la société (valeur actuelle : …) » ; le gel, un choix de la société ; les autres natures sont celles de B3 et des lots C-a et C-b', () => {
   assert.equal(NATURE_LEGALE, 'Règle légale, non réglable');
   const lignes = lignesConservation(INSTALLATION);
   for (const rang of [RANG.journalFactures, RANG.envoisPieces, RANG.chantiersComptables, RANG.identiteFiscale, RANG.referentiels]) {
@@ -324,9 +327,13 @@ test('les cinq durées légales de dix ans se lisent « Règle légale, non rég
   );
   assert.equal(lignes[RANG.compteRenduNonSigne].nature, 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)');
   assert.equal(lignes[RANG.envoisComptesRendus].nature, 'Choix de la société, qui suit les comptes rendus');
-  // Lot K-2c : dix ans par décision de Nelson du 22-12-2026, et non par la loi. Lectures écartées : « Règle légale, non réglable » ;
-  // une nature qui écrit la durée en dur (« Dix ans, comme les factures », texte d'avant le correctif de la garde N3).
-  assert.equal(lignes[RANG.passagesFacturation].nature, 'Choix de la société (décision du 22-12-2026 : même durée que les factures)');
+  // Lot K-2c, R-986-1 de l'avis de l'expert-comptable sur la PR 986 : conservation imposée par la loi (piste d'audit fiable,
+  // BOI-CF-COM-10-10-30 § 20), durée de dix ans retenue par la décision de Nelson du 22-12-2026. Lectures écartées : « Choix de
+  // la société (décision du 22-12-2026 : même durée que les factures) », nature d'avant R-986-1 ; « Règle légale, non réglable »
+  // seule, muette sur la durée retenue ; une nature qui écrit la durée en dur (« Dix ans, comme les factures », texte d'avant le
+  // correctif de la garde N3).
+  assert.equal(lignes[RANG.passagesFacturation].nature, 'Règle légale, non réglable (piste d’audit fiable) ; durée retenue le 22-12-2026 : celle du journal des factures');
+  assert.ok(lignes[RANG.passagesFacturation].nature.startsWith(`${NATURE_LEGALE} `), 'passages : nature légale');
   // Lot QN-964-1 (B6) : la nature dit où vont la pose et la levée. Lecture écartée : la nature d'avant le lot, muette sur la trace.
   assert.equal(lignes[RANG.gel].nature, 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)');
   assert.equal(lignes[RANG.interventions].nature, 'Règle légale ou réglage de la société, selon la facturation');
@@ -334,7 +341,10 @@ test('les cinq durées légales de dix ans se lisent « Règle légale, non rég
   assert.equal(lignes[RANG.autreEntreeChantiers].nature, 'Règle de prudence, fixée dans le code');
   assert.ok(lignes[RANG.autresTypes].nature.startsWith('Réglage de la société (valeur actuelle : 90 jours)'));
   assert.equal(lignes[RANG.signatureDevis].nature, 'Règle légale, qualification à confirmer par un juriste');
-  assert.equal(lignes.filter((l) => l.nature === NATURE_LEGALE).length, 5, 'aucune autre ligne « Règle légale, non réglable »');
+  assert.equal(lignes.filter((l) => l.nature === NATURE_LEGALE).length, 5, 'aucune autre ligne « Règle légale, non réglable » seule');
+  assert.deepEqual(lignes.filter((l) => l.nature.startsWith(NATURE_LEGALE)).map((l) => l.donnee),
+    [RANG.journalFactures, RANG.envoisPieces, RANG.passagesFacturation, RANG.chantiersComptables, RANG.identiteFiscale, RANG.referentiels].map((rang) => lignes[rang].donnee),
+    'six natures légales non réglables, dont les passages de la facturation automatique (R-986-1)');
   assert.deepEqual(lignes.filter((l) => /fixée dans le code/.test(l.nature)).map((l) => l.nature), ['Règle de prudence, fixée dans le code']);
 });
 
@@ -353,10 +363,10 @@ test('les durées affichées sont celles que rend l’API : 37 jours, trois ans 
     assert.ok(lignes[rang].duree.startsWith(sept), `${lignes[rang].donnee} : ${lignes[rang].duree}`);
   }
   // Lot K-2c (garde N3) : la source des passages de la facturation automatique écrit la durée lue de l'API, et la nature, qui ne
-  // la cite pas, ne change pas. Lectures écartées : « dix ans, comme le journal des factures » écrit en dur ; une nature qui
-  // reprend la durée (« Dix ans, comme les factures »).
+  // la cite pas, ne change pas (R-986-1). Lectures écartées : « dix ans, comme le journal des factures » écrit en dur ; une nature
+  // qui reprend la durée (« Dix ans, comme les factures »).
   assert.equal(lignes[RANG.passagesFacturation].source, 'Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) ; sept ans, comme le journal des factures');
-  assert.equal(lignes[RANG.passagesFacturation].nature, 'Choix de la société (décision du 22-12-2026 : même durée que les factures)');
+  assert.equal(lignes[RANG.passagesFacturation].nature, 'Règle légale, non réglable (piste d’audit fiable) ; durée retenue le 22-12-2026 : celle du journal des factures');
   // Lot C-a : la règle des dix ans de l'envoi d'un rapport de chantier vient aussi de l'API.
   assert.ok(lignes[RANG.envoisComptesRendus].duree.includes('envoi d’un rapport de chantier : sept ans (règle des sept ans), et pas avant'), lignes[RANG.envoisComptesRendus].duree);
   assert.equal(lignes[RANG.journalFactures].duree, `${sept} ; jamais pour l’annulation d’une facture annulée sans avoir`);

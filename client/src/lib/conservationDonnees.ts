@@ -128,7 +128,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       donnee: 'Passages de la facturation automatique des contrats récurrents (factures émises, périodes refusées et leur motif)',
       duree: regleDix,
       depart: 'Jour du début du passage',
-      nature: 'Choix de la société (décision du 22-12-2026 : même durée que les factures)',
+      nature: 'Règle légale, non réglable (piste d’audit fiable) ; durée retenue le 22-12-2026 : celle du journal des factures',
       source: `Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) ; ${dix}, comme le journal des factures`,
       application: APPLICATION_APPLIQUEE,
     },

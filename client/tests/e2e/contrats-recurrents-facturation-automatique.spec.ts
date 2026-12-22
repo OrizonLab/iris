@@ -35,11 +35,11 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //     (N-984-2) : « Désactivée. », « Lancer la facturation maintenant » inactif, les deux périodes « À facturer à la main » ;
 //  2. « Activer… » montre le texte d'activation (N-984-1, N-984-3, N-984-4) et la note du minuteur arrêté (N-984-1) sans rien
 //     enregistrer (« Annuler » les referme) ; « Confirmer l'activation » donne « Activée depuis le JJ-MM-AAAA. », la note du
-//     minuteur arrêté, « Désactiver » ; les périodes du jour deviennent « Facturée par Iris au prochain passage » ;
+//     minuteur arrêté, « Désactiver » ; les périodes du jour deviennent « Facturée par Iris au prochain jour ouvré » ;
 //  3. « Lancer la facturation maintenant » émet la facture de la période du jour, au nom d'Iris, datée du jour : elle apparaît
 //     dans « Factures émises par Iris à transmettre au client » (numéro, date, client, contrat, TTC au format français), sous la
 //     note de R-984-1, et quitte les « Périodes dues sans facture » ; la période refusée y reste, « Refusée au dernier passage :
-//     corrigez la cause ; Iris la reprend à chaque passage », et figure, en JJ-MM-AAAA avec son motif, sous le titre des refus de
+//     corrigez la cause ; Iris la reprend chaque jour ouvré », et figure, en JJ-MM-AAAA avec son motif, sous le titre des refus de
 //     R-984-2 ; la période d'avant reste « À facturer à la main » ; un envoi enregistré fait sortir la facture de la liste ;
 //  4. l'assistante technique voit la section et « Lancer la facturation maintenant », sans « Activer… » ni « Désactiver » ;
 //     le directeur voit le réglage (« Désactiver ») et le passage, comme l'administration ;
@@ -53,20 +53,23 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Lot K-2c (PR #986) : réponses de Nelson du 22-12-2026 « Le jour ouvré suivant » (10:32:22 UTC) et « Ne pas l'émettre, la
 // lister » (10:32:11 UTC, signal du brouillon) ; décision Q-981-4 (conservation) hors de ce parcours. Adaptations :
 //  - calendrier : le parcours ne dépend pas du jour où il tourne (consigne de Claude Code) : tous les jours ouvrés et aucun jour
-//    férié retenu au départ, calendrier d'origine rétabli à la fin ; l'écran le dit (« Iris n’émet les factures que les jours
-//    ouvrés : tous les jours, hors jours fériés retenus (aucun). »). Le jour non ouvré a son propre parcours
+//    férié retenu au départ, calendrier d'origine rétabli à la fin ; l'écran le dit (« La facturation automatique n’émet les
+//    factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun). »). Le jour non ouvré a son propre parcours
 //    (contrats-recurrents-jours-ouvres.spec.ts) ;
 //  - clients « Association » (et non « B2B France ») pour les contrats facturés : un brouillon « B2B France » porte, dans la base
 //    des parcours, le signal des données de la facture électronique (identité de la société et adresse de facturation
 //    électronique du client non saisies), et K-2c ne l'émet plus ;
 //  - contrat « refusé » : refusé pour un signal du brouillon (client « B2B UE » dont le site de facturation est en France, signal
-//    du type et du pays), motif « Signal du brouillon, facture non émise : … », sans facture ni numéro ; il reste « Refusée au
-//    dernier passage » (R-984-2) ;
+//    du type et du pays), motif « Iris n’émet pas une facture dont le brouillon porte un signal ; à corriger : … », sans
+//    facture ni numéro ; il reste « Refusée au dernier passage » (R-984-2) ;
 //  - contrat « désactivé » : son client est désactivé après l'activation ; le passage refuse sa période sous le motif du client
 //    désactivé (texte du code, MOTIF_CLIENT_DESACTIVE) et l'écran dit « Client désactivé : réactivez-le pour la facturer » (et
-//    non « Refusée… Iris la reprend à chaque passage », faux tant que le client reste désactivé) ;
+//    non « Refusée… Iris la reprend chaque jour ouvré », faux tant que le client reste désactivé) ;
 //  - en-tête et texte d'activation de K-2c ; titre des refus une fois la facturation désactivée (N6 de #985) ; période d'un seul
 //    jour écrite « le JJ-MM-AAAA » (le dernier jour du mois, la période du jour n'a qu'un jour : le parcours en dépendait).
+//  - textes de l'avis de l'expert-comptable sur #986 : texte d'activation (procédure écrite, phrase du signal : N-986-9) ; texte
+//    du calendrier (« La facturation automatique n’émet… » : N-986-4) ; motif du client désactivé (N-986-6) ; motif d'un signal
+//    (N-986-7) ; « au prochain jour ouvré » et « chaque jour ouvré » (N-986-8). Lectures écartées : les textes d'avant l'avis.
 
 type Facture = { id: string; numero: string | null; statut: string; type: string; contratRecurrentId: string | null; totalHt: number; totalTva: number; totalTtc: number; dateEmission: string; createdById: string; creeParType: string; echeanceDebut: string | null };
 type FactureATransmettre = { id: string; numero: string | null; dateEmission: string; client: { id: string; raisonSociale: string }; contrat: { id: string; libelle: string } | null; totalTtc: number; enRetard: boolean };
@@ -80,29 +83,32 @@ const COMPTE_SYSTEME = { id: '00000000-0000-4000-8000-000000000001', type: 'SYST
 // factures à transmettre (R-984-1, seul texte de la section qui parle de courriel), suite d'une période refusée et titre des refus
 // (R-984-2).
 // Lot K-2c : en-tête et texte d'activation disent les jours ouvrés (« Le jour ouvré suivant ») et le refus d'un brouillon qui
-// porte un signal (« Ne pas l'émettre, la lister »). Lectures écartées : les textes de K-2b (« chaque jour », sans jour ouvré).
+// porte un signal (« Ne pas l'émettre, la lister ») ; le texte d'activation s'ouvre sur la procédure écrite et nomme les signaux
+// (N-986-9 de l'avis sur #986). Lectures écartées : les textes de K-2b (« chaque jour », sans jour ouvré) ; le texte
+// d'activation d'avant l'avis sur #986 (sans procédure écrite ; « Une facture dont le brouillon porte un signal à vérifier
+// n’est pas émise : sa période est listée parmi les refus. »).
 const EN_TETE = 'Une fois activée, Iris crée et émet chaque jour ouvré la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation ; une période prévue un jour non ouvré est facturée le jour ouvré suivant. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.';
-const TEXTE_ACTIVATION = 'Une fois activée, Iris crée et émet, les jours ouvrés, la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour si c’est un jour ouvré, puis chaque jour ouvré vers minuit, ou quand un passage est lancé ici. Une période prévue un jour non ouvré est facturée le jour ouvré suivant, à la date de ce jour. Une facture dont le brouillon porte un signal à vérifier n’est pas émise : sa période est listée parmi les refus. Le journal en donne pour auteur le compte « Iris (automatique) ». Les périodes prévues avant aujourd’hui restent à facturer à la main. Une facture émise ne se modifie plus : une erreur se corrige par un avoir et, au besoin, une nouvelle facture. Chaque facture se transmet au client le jour même, par le canal exigé pour ce client.';
+const TEXTE_ACTIVATION = 'Avant d’activer, adoptez une procédure écrite : qui transmet les factures chaque jour ouvré, et qui traite les périodes refusées. Une fois activée, Iris crée et émet, les jours ouvrés, la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour si c’est un jour ouvré, puis chaque jour ouvré vers minuit, ou quand un passage est lancé ici. Une période prévue un jour non ouvré est facturée le jour ouvré suivant, à la date de ce jour. Iris n’émet pas la facture d’une période dont le brouillon porterait un signal à vérifier (lieu des travaux, type de client et pays, données de la facture électronique) : il n’en garde rien et liste la période parmi les refus, chaque jour ouvré jusqu’à correction. Le journal en donne pour auteur le compte « Iris (automatique) ». Les périodes prévues avant aujourd’hui restent à facturer à la main. Une facture émise ne se modifie plus : une erreur se corrige par un avoir et, au besoin, une nouvelle facture. Chaque facture se transmet au client le jour même, par le canal exigé pour ce client.';
 // Calendrier du parcours (tous les jours ouvrés, aucun jour férié), tel que l'écran le dit (CalendrierSociete.tsx).
-const TEXTE_CALENDRIER = 'Iris n’émet les factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun).';
+const TEXTE_CALENDRIER = 'La facturation automatique n’émet les factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun).';
 const NOTE_MINUTEUR = 'La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.';
 const NOTE_TRANSMISSION = 'Seul un envoi par courriel enregistré depuis l’écran Factures retire aujourd’hui une facture de cette liste : ne l’utilisez que pour un client qui peut recevoir ses factures par courriel. Une transmission par un autre canal (plateforme agréée, Chorus Pro, courrier, remise en main propre) ne s’enregistre pas encore dans Iris.';
 const TITRE_FACTURES = 'Factures émises par Iris à transmettre au client';
 const TITRE_PERIODES = 'Périodes dues sans facture';
-const TITRE_PERIODES_REFUSEES = 'Périodes refusées : corrigez la cause ; Iris les reprend à chaque passage, ou facturez-les à la main';
+const TITRE_PERIODES_REFUSEES = 'Périodes refusées : corrigez la cause ; Iris les reprend chaque jour ouvré, ou facturez-les à la main';
 // Titre des mêmes refus une fois la facturation automatique désactivée (N6 de #985, lot K-2c).
 const TITRE_PERIODES_REFUSEES_DESACTIVEE = 'Périodes refusées au dernier passage : la facturation automatique est désactivée, facturez-les à la main';
 const A_LA_MAIN = 'À facturer à la main';
-const PAR_IRIS = 'Facturée par Iris au prochain passage';
-const REFUSEE = 'Refusée au dernier passage : corrigez la cause ; Iris la reprend à chaque passage';
+const PAR_IRIS = 'Facturée par Iris au prochain jour ouvré';
+const REFUSEE = 'Refusée au dernier passage : corrigez la cause ; Iris la reprend chaque jour ouvré';
 // Lot K-2c : période d'un client désactivé, ni facturée ni reprise avant sa réactivation (suitePeriode), et motif de son refus
 // au passage (serveur, MOTIF_CLIENT_DESACTIVE, texte du code). Lecture écartée : « Client introuvable. » (motif de K-2a).
 const CLIENT_DESACTIVE = 'Client désactivé : réactivez-le pour la facturer';
-const MOTIF_CLIENT_DESACTIVE = 'Client désactivé : Iris facturera cette période une fois le client réactivé.';
+const MOTIF_CLIENT_DESACTIVE = 'Client désactivé : réactivez-le pour qu’Iris facture cette période ; une prestation due se facture sans attendre.';
 // Signal du type et du pays d'un client « B2B UE » dont le site de facturation est en France (enTete.ts, signalTypePays), et
 // motif du refus d'une période dont le brouillon le porte (lot K-2c, signalDuBrouillon).
 const SIGNAL_UE_FRANCE = 'Type de client « B2B UE » et pays du site de facturation « France » incohérents : vérifiez la fiche client avant d’émettre.';
-const MOTIF_SIGNAL = `Signal du brouillon, facture non émise : ${SIGNAL_UE_FRANCE}`;
+const MOTIF_SIGNAL = `Iris n’émet pas une facture dont le brouillon porte un signal ; à corriger : ${SIGNAL_UE_FRANCE}`;
 // Alerte des factures non transmises le jour de leur émission (serveur, alerteFacturationAutomatique ; R-981-5, C4).
 const ALERTE_SINGULIER = 'Une facture émise par Iris n’a pas été transmise au client le jour de son émission : transmettez-la sans attendre, par le canal exigé pour ce client.';
 
@@ -277,7 +283,7 @@ test('facturation automatique : l’administration active le réglage après le 
     await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
 
     // Client du contrat « désactivé » désactivé (route de l'application) : le passage refusera sa période (C5 de K-2a, motif de
-    // K-2c) ; relu à la relecture de la page, la période n'est plus « Facturée par Iris au prochain passage ».
+    // K-2c) ; relu à la relecture de la page, la période n'est plus « Facturée par Iris au prochain jour ouvré ».
     await envoyer('delete', `/clients/${clientDesactive.id}`);
     await page.reload({ waitUntil: 'networkidle' });
     await attendrePeriode(rangPeriode(page, libelleDesactive, aujourdhui, finDuMois), texteDesactive, `${euros(htJour)} HT`, CLIENT_DESACTIVE);
@@ -315,12 +321,12 @@ test('facturation automatique : l’administration active le réglage après le 
     const avant = etat.periodesSansFacture.find((p) => p.contrat.id === contratAvant.id && p.periodeDebut === isoDe(debutMoisPrecedent));
     expect(avant && [avant.statutFacturation, avant.totalHt, avant.avantActivation, avant.repriseAutomatique]).toEqual(['A_FACTURER', 1234.5, true, false]);
     // Période refusée (R-984-2 ; lot K-2c, « Ne pas l'émettre, la lister ») : le brouillon de sa facture porte le signal du type
-    // et du pays ; le passage la refuse sous le motif « Signal du brouillon, facture non émise : … » sans rien garder (ni
-    // brouillon, ni facture, ni numéro) ; elle reste due et le serveur la dit toujours reprise par Iris (`repriseAutomatique`).
-    // L'écran rapproche le refus du dernier passage (même contrat, même début de période, AAAA-MM-JJ des deux côtés) et la dit
-    // « Refusée au dernier passage… », en orangé. La liste des refus du dernier passage porte le titre de R-984-2 et la période en
+    // et du pays ; le passage la refuse sous le motif « Iris n’émet pas une facture dont le brouillon porte un signal ; à
+    // corriger : … » sans rien garder (ni brouillon, ni facture, ni numéro) ; elle reste due et le serveur la dit toujours
+    // reprise par Iris (`repriseAutomatique`). L'écran rapproche le refus du dernier passage (même contrat, même début de
+    // période, AAAA-MM-JJ des deux côtés) et la dit « Refusée au dernier passage… », en orangé. La liste des refus du dernier passage porte le titre de R-984-2 et la période en
     // JJ-MM-AAAA, avec son motif. Lectures écartées : un brouillon à signal émis quand même (K-2b) ; un brouillon gardé ou une
-    // facture abandonnée ; « Facturée par Iris au prochain passage » pour une période refusée (écran d'avant l'avis) ; l'ancien
+    // facture abandonnée ; « Facturée par Iris au prochain jour ouvré » pour une période refusée (écran d'avant l'avis) ; l'ancien
     // titre « Périodes refusées, à facturer à la main après correction » ; un rapprochement qui ne trouve jamais la période.
     expect(execution.periodesRefusees.filter((p) => p.contratId === contratRefus.id).map((p) => [p.periodeDebut, p.motif]))
       .toEqual([[isoDe(aujourdhui), MOTIF_SIGNAL]]);
@@ -360,7 +366,7 @@ test('facturation automatique : l’administration active le réglage après le 
     // affiche aucun montant (son total HT serait celui de toute la période, et non le reste à facturer : N1 de l'audit des
     // montants de #981) et la renvoie à la main (`repriseAutomatique` faux, alors qu'elle est prévue le jour d'activation).
     // Lectures écartées par cet attendu : l'écran qui affiche le total HT de chaque période, complément compris ; la suite
-    // déduite de `avantActivation` (« Facturée par Iris au prochain passage »).
+    // déduite de `avantActivation` (« Facturée par Iris au prochain jour ouvré »).
     await envoyer('post', `/contrats-recurrents/${contratJour.id}/lignes`, {
       designation: `Ligne ajoutée ${libelleJour}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20',
       dateDebut: aujourdhui, motif: 'TEST K2B complément de la période du jour',
@@ -420,7 +426,7 @@ test('facturation automatique : l’administration active le réglage après le 
     expect((await lire<{ facturationAutomatiqueDepuis: string | null }>('/parametres')).facturationAutomatiqueDepuis).toBeNull();
     await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
     // La période refusée au dernier passage n'est plus reprise par Iris (réglage vide) : « À facturer à la main », même refusée.
-    // Lecture écartée : « Refusée… Iris la reprend à chaque passage » alors qu'aucun passage ne la reprendra. Titre des refus de
+    // Lecture écartée : « Refusée… Iris la reprend chaque jour ouvré » alors qu'aucun passage ne la reprendra. Titre des refus de
     // K-2c une fois la facturation désactivée (N6 de #985) ; lecture écartée : le titre qui dit qu'Iris les reprend.
     await expect(section(page).getByText(TITRE_PERIODES_REFUSEES_DESACTIVEE, { exact: true })).toBeVisible();
     await expect(section(page).getByText(TITRE_PERIODES_REFUSEES, { exact: true })).toHaveCount(0);

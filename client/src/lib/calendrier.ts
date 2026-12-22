@@ -12,10 +12,11 @@ export const JOURS_SEMAINE: ReadonlyArray<{ numero: number; libelle: string }> =
   { numero: 5, libelle: 'vendredi' }, { numero: 6, libelle: 'samedi' }, { numero: 7, libelle: 'dimanche' },
 ];
 
-// Liste fermée, dans l'ordre de l'année ; `legal` : jour férié légal, retenu à l'installation.
+// Liste fermée, dans l'ordre de l'année ; `legal` : jour férié légal, retenu à l'installation. Libellé du vendredi saint :
+// N-986-5 de l'avis de l'expert-comptable sur #986, d'après la fiche F2405 de Service-Public.
 export const JOURS_FERIES: ReadonlyArray<{ code: string; libelle: string; legal: boolean }> = [
   { code: 'JOUR_DE_L_AN', libelle: '1er janvier', legal: true },
-  { code: 'VENDREDI_SAINT', libelle: 'vendredi saint (Alsace-Moselle)', legal: false },
+  { code: 'VENDREDI_SAINT', libelle: 'vendredi saint (Alsace-Moselle, communes ayant un temple protestant ou une église mixte)', legal: false },
   { code: 'LUNDI_DE_PAQUES', libelle: 'lundi de Pâques', legal: true },
   { code: 'FETE_DU_TRAVAIL', libelle: '1er mai', legal: true },
   { code: 'VICTOIRE_1945', libelle: '8 mai', legal: true },

@@ -11,7 +11,8 @@
 // l'émettre, la lister » ; 10:32:15 UTC, Q-981-4 « Combien de temps garder l'historique des passages de la facturation
 // automatique ? » : « Dix ans, comme les factures ». Choix par défaut du corps de la PR, à confirmer : C1 (jours ouvrés réglables,
 // du lundi au vendredi à l'installation), C2 (liste fermée de treize jours fériés), C3 (passage manuel refusé un jour non ouvré,
-// passage automatique consigné sans facture), C4 (motif « Signal du brouillon, facture non émise : » suivi du texte du signal ;
+// passage automatique consigné sans facture), C4 (motif « Iris n’émet pas une facture dont le brouillon porte un signal ; à
+// corriger : » suivi du texte du signal, texte de N-986-7 de l'avis de l'expert-comptable sur #986 ;
 // le signal de la facture électronique compte même contrôle désactivé), C5 (passages gardés selon la règle (d) depuis leur
 // début), C6 (calendrier lu par l'assistante technique dans l'état, modifié par l'administration seule). Client désactivé (N2
 // de #985) : motif propre, `clientDesactive`, `repriseAutomatique` faux.
@@ -88,16 +89,19 @@ const DELAI_PAIEMENT = 45;
 // Relance proposée par une alerte d'échec ou d'interruption (lot K-2c) : un jour non ouvré, le prochain jour ouvré, en JJ-MM-AAAA.
 const relance = (prochainFr) => (prochainFr ? `relancez-la le ${prochainFr}, prochain jour ouvré` : 'relancez-la');
 const TEXTES = {
-  // Motif d'une période dont le client est désactivé, au passage (lot K-2c, N2 de #985 ; texte du corps de la PR #986, relu dans
-  // MOTIF_CLIENT_DESACTIVE). La création à la main garde son refus (404 « Client introuvable. », REFUS.clientIntrouvable).
-  // Lecture écartée : « Client introuvable. », motif de K-2a.
-  clientDesactive: 'Client désactivé : Iris facturera cette période une fois le client réactivé.',
+  // Motif d'une période dont le client est désactivé, au passage (lot K-2c, N2 de #985 ; texte de N-986-6 de l'avis de
+  // l'expert-comptable sur #986, relu dans MOTIF_CLIENT_DESACTIVE). La création à la main garde son refus (404 « Client
+  // introuvable. », REFUS.clientIntrouvable). Lectures écartées : « Client introuvable. », motif de K-2a ; « Iris facturera
+  // cette période une fois le client réactivé. », texte d'avant l'avis.
+  clientDesactive: 'Client désactivé : réactivez-le pour qu’Iris facture cette période ; une prestation due se facture sans attendre.',
   // Suite d'écran de la même période (client/src/lib/facturationAutomatique.ts, suitePeriode) : relue par les tests du client.
-  // Passage manuel un jour non ouvré (K-2c, C3) : 409, texte qui donne le prochain jour ouvré (refusJourNonOuvre).
-  jourNonOuvre: (jourFr, prochainFr) => `Aujourd’hui, ${jourFr}, n’est pas un jour ouvré : Iris n’émet aucune facture ce jour-là. Prochain jour ouvré : ${prochainFr}.`,
-  // Motif d'une période refusée pour un signal du brouillon (K-2c, C4) : préfixe, puis les signaux dans l'ordre de la liste des
-  // factures (lieu des travaux, type de client et pays, facture électronique), séparés par une espace.
-  signal: (...signaux) => `Signal du brouillon, facture non émise : ${signaux.join(' ')}`,
+  // Passage manuel un jour non ouvré (K-2c, C3) : 409, texte qui donne le prochain jour ouvré (refusJourNonOuvre ; « la
+  // facturation automatique n’émet aucune facture » : N-986-4 de l'avis de l'expert-comptable sur #986).
+  jourNonOuvre: (jourFr, prochainFr) => `Aujourd’hui, ${jourFr}, n’est pas un jour ouvré : la facturation automatique n’émet aucune facture ce jour-là. Prochain jour ouvré : ${prochainFr}.`,
+  // Motif d'une période refusée pour un signal du brouillon (K-2c, C4 ; préfixe de N-986-7 de l'avis de l'expert-comptable sur
+  // #986) : préfixe, puis les signaux dans l'ordre de la liste des factures (lieu des travaux, type de client et pays, facture
+  // électronique), séparés par une espace.
+  signal: (...signaux) => `Iris n’émet pas une facture dont le brouillon porte un signal ; à corriger : ${signaux.join(' ')}`,
   // Refus du réglage du calendrier (PUT /api/parametres ; server/src/commun/calendrier.ts).
   refusJoursOuvres: 'Les jours ouvrés se choisissent parmi les jours de la semaine (au moins un).',
   refusJoursFeries: 'Les jours fériés se choisissent dans la liste proposée par Iris.',
@@ -770,8 +774,8 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(await b.sequence(annee()), sequence + 1, 'un seul numéro, celui du voisin');
       assert.deepEqual((await passageEnBase(passage.id)).periodesRefusees.filter((p) => p.contratId === contrat.id).map((p) => p.motif), [TEXTES.clientDesactive], 'refus consigné en base');
 
-      // Client réactivé : la période redevient reprise, et le passage suivant la facture (« Iris facturera cette période une fois
-      // le client réactivé »).
+      // Client réactivé : la période redevient reprise, et le passage suivant la facture (« réactivez-le pour qu’Iris facture
+      // cette période »).
       await b.ok(b.appeler('put', `/clients/${client.id}`, { actif: true }));
       assert.deepEqual(await listee(), [[client.id, client.raisonSociale, false, false, 'A_FACTURER', true]], 'client réactivé : période reprise par Iris');
       const relance = await passageManuel();
@@ -1808,9 +1812,10 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Q-981-3 (« Ne pas l'émettre, la lister ») et C4 : le passage lit les signaux du brouillon qu'il vient de créer, avec les
     // fonctions de la liste des factures (lieu des travaux, type de client et pays, facture électronique) ; s'il en porte un, il
-    // ne l'émet pas : la période est refusée, motif « Signal du brouillon, facture non émise : » suivi des signaux, dans cet
-    // ordre, séparés par une espace ; rien n'est écrit que la ligne du passage (ni brouillon, ni numéro) ; le passage est réussi ;
-    // l'état liste la période, reprise (le passage suivant la retentera), pour l'administration comme pour l'assistante
+    // ne l'émet pas : la période est refusée, motif « Iris n’émet pas une facture dont le brouillon porte un signal ; à
+    // corriger : » (N-986-7 de l'avis de l'expert-comptable sur #986) suivi des signaux, dans cet ordre, séparés par une
+    // espace ; rien n'est écrit que la ligne du passage (ni brouillon, ni numéro) ; le passage est réussi ; l'état liste la
+    // période, reprise (le passage suivant la retentera), pour l'administration comme pour l'assistante
     // technique ; un second passage la refuse encore. Le signal levé (contrat de maintenance rattaché, adresse électronique de
     // facturation renseignée), le passage suivant émet la facture, au numéro suivant. Le signal de la facture électronique compte
     // même contrôle désactivé (témoin de `before`). Le signal ne bloque pas la facture émise à la main. Contrats mensuels à échoir
@@ -1823,7 +1828,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // période, créé à la main puis abandonné). Écarte : une facture émise malgré le signal ; un brouillon laissé par Iris ; un
     // numéro consommé ; le seul premier signal, ou un autre ordre ; le signal de la facture électronique ignoré quand le contrôle
     // est désactivé ; un passage en échec ; une période sortie de la liste (perdue) ou annoncée « à la main ».
-    test('K-2c — signal du brouillon : période refusée sans facture ni numéro, motif « Signal du brouillon, facture non émise : » suivi des signaux dans l’ordre de la liste ; passage réussi ; période listée, reprise, refusée de nouveau ; signal levé, facturée au numéro suivant ; facture à la main non bloquée', async () => {
+    test('K-2c — signal du brouillon : période refusée sans facture ni numéro, motif « Iris n’émet pas une facture dont le brouillon porte un signal ; à corriger : » suivi des signaux dans l’ordre de la liste ; passage réussi ; période listée, reprise, refusée de nouveau ; signal levé, facturée au numéro suivant ; facture à la main non bloquée', async () => {
       await reglerDepuis(M0());
       const s = b.suffixe();
       const particulier = await clientDeType('PARTICULIER', 'particulier signal');
@@ -1861,7 +1866,7 @@ if (!process.env.TEST_DATABASE_URL) {
         [lieu, TEXTES.signal(...signaux.lieu)],
         [pays, TEXTES.signal(...signaux.pays)],
         [fe, TEXTES.signal(...signaux.fe)],
-        [deux, `Signal du brouillon, facture non émise : ${signaux.deux[0]} ${signaux.deux[1]}`],
+        [deux, `Iris n’émet pas une facture dont le brouillon porte un signal ; à corriger : ${signaux.deux[0]} ${signaux.deux[1]}`],
       ];
       const sequence = await b.sequence(annee());
       const verifierRefus = async (passage, quoi) => {
@@ -1999,6 +2004,42 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(j4.alerte, TEXTES.alerteAbsent(fr(j2)), 'surlendemain : alerte datée du jour non ouvré');
       } else {
         assert.equal(j4.alerte, nonTransmises ? TEXTES.alerteNonEnvoyees(nonTransmises) : null, 'minuteur arrêté : pas d’alerte de passage manquant');
+      }
+    });
+
+    // Audit des montants de #986 (remarque T1) : le jour ouvré se lit au jour civil de la société (fuseau de CompanySettings), et
+    // non sur la date UTC de l'instant. Deux fuseaux où les deux dates diffèrent : Kiritimati (UTC+14 ; 12 h UTC le mardi
+    // 07-01-2020 est le mercredi 08-01-2020 à 2 h, heure locale) et la Martinique (UTC−4 ; 2 h UTC le mercredi 15-01-2020 est le
+    // mardi 14-01-2020 à 22 h, heure locale). Le jour de la semaine local est retiré du calendrier, celui de la date UTC reste
+    // ouvré : l'état dit « jour non ouvré » au jour local, et le passage automatique de cet instant est consigné « jour non ouvré »
+    // pour ce jour local, sans rien écrire d'autre. Jours passés (2020), sans période due : aucune clé du jour récente n'est
+    // consommée. Écarte un jour ouvré lu sur la date UTC (passage « réussi » qui chercherait des périodes à facturer un jour non
+    // ouvré ; état « ouvré »), en avance (UTC+14) comme en retard (UTC−4, fuseau négatif).
+    test('K-2c — jour ouvré lu au fuseau de la société (Kiritimati, UTC+14 ; Martinique, UTC−4), et non sur la date UTC : état « jour non ouvré » et passage automatique consigné « jour non ouvré » au jour local', async () => {
+      await reglerDepuis(M0());
+      const { rows: [societe] } = await b.sql.query('SELECT "fuseauHoraire" FROM "CompanySettings" WHERE "id" = \'singleton\'');
+      try {
+        for (const [fuseau, instantIso, jourLocal, jourUtc] of [
+          ['Pacific/Kiritimati', '2020-01-07T12:00:00.000Z', '2020-01-08', '2020-01-07'],
+          ['America/Martinique', '2020-01-15T02:00:00.000Z', '2020-01-14', '2020-01-15'],
+        ]) {
+          await b.sql.query('UPDATE "CompanySettings" SET "fuseauHoraire" = $1 WHERE "id" = \'singleton\'', [fuseau]);
+          const instant = new Date(instantIso);
+          assert.equal(instant.toISOString().slice(0, 10), jourUtc, `${fuseau} : témoin, date UTC`);
+          assert.notEqual(jourSemaine(jourLocal), jourSemaine(jourUtc), `${fuseau} : témoin, jours de la semaine différents`);
+          await sousCalendrier(sauf(jourLocal), [], async () => {
+            const e = await fa.etatFacturationAutomatique('SUPERADMIN', instant);
+            assert.deepEqual([e.aujourdhui, e.jourOuvre, e.prochainJourOuvre], [jourLocal, false, ajouterJours(jourLocal, 1)], `${fuseau} : état au jour local, non ouvré`);
+            assert.equal(await passagesDuJour(jourLocal), 0, `${fuseau} : témoin, aucun passage automatique de ce jour`);
+            const avant = await b.empreinte();
+            const p = normaliser(await automatique(instant));
+            assert.deepEqual(tablesChangees(avant, await b.empreinte()), [TABLE_PASSAGES], `${fuseau} : seule la ligne du passage est écrite`);
+            assert.deepEqual([p.statut, p.jour, jourDe(p.cleJourAutomatique), p.facturesEmises, p.periodesRefusees, p.erreurs],
+              ['JOUR_NON_OUVRE', jourLocal, jourLocal, 0, [], []], `${fuseau} : passage du jour local consigné « jour non ouvré »`);
+          });
+        }
+      } finally {
+        await b.sql.query('UPDATE "CompanySettings" SET "fuseauHoraire" = $1 WHERE "id" = \'singleton\'', [societe.fuseauHoraire]);
       }
     });
   });

@@ -55,8 +55,8 @@ const PURGES: ReadonlyArray<{ table: string; requete: Prisma.Sql }> = [
   { table: 'ExecutionGenerationVisites', requete: Prisma.sql`DELETE FROM "ExecutionGenerationVisites"
     WHERE "jour" < CURRENT_DATE - interval '1 year' AND "conservation_sans_lien_echue_jour"("jour")` },
   // Passages de la facturation automatique des contrats récurrents (lot K-2a) : dix ans, comme le journal des factures
-  // (réponse de Nelson du 22-12-2026 à Q-981-4, « Dix ans, comme les factures » ; lot K-2c, qui lève R-981-3 de l'avis de
-  // l'expert-comptable sur #981), comptés depuis le jour civil du début du passage au fuseau de la société (et non depuis
+  // (réponse de Nelson du 22-12-2026 à Q-981-4, « Dix ans, comme les factures » ; lot K-2c, qui répond à R-981-3 de l'avis
+  // de l'expert-comptable sur #981), comptés depuis le jour civil du début du passage au fuseau de la société (et non depuis
   // "jour", date déjà civile que la fonction lirait en UTC : B1 du contrôle avant le code de K-2c). Même fonction que le
   // déclencheur de la table, qui refuse toute autre suppression (migration 20261222120000). Un gel en cas de litige ne les
   // retient pas : ils ne sont rattachés à aucun client.

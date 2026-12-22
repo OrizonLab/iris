@@ -36,7 +36,7 @@ export function CalendrierSociete({ calendrier, modifiable, onEnregistre }: {
   return <div className="space-y-2 text-sm text-gray-700">
     <h3 className="font-medium text-gray-900">Jours ouvrés</h3>
     {!saisie && <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-      <p>Iris n’émet les factures que les jours ouvrés : {libelleJoursOuvres(calendrier.joursOuvres)}, hors jours fériés retenus ({libelleJoursFeries(calendrier.joursFeries)}).{!modifiable && ' Réglés par l’administration.'}</p>
+      <p>La facturation automatique n’émet les factures que les jours ouvrés : {libelleJoursOuvres(calendrier.joursOuvres)}, hors jours fériés retenus ({libelleJoursFeries(calendrier.joursFeries)}).{!modifiable && ' Réglés par l’administration.'}</p>
       {modifiable && <button type="button" className="btn btn-secondary shrink-0" onClick={() => { setErreur(''); setSaisie({ joursOuvres: [...calendrier.joursOuvres], joursFeries: [...calendrier.joursFeries] }); }}>Modifier les jours ouvrés…</button>}
     </div>}
     {saisie && <div className="rounded-lg border px-4 py-3 space-y-3">
@@ -53,7 +53,7 @@ export function CalendrierSociete({ calendrier, modifiable, onEnregistre }: {
           <input type="checkbox" checked={saisie.joursFeries.includes(f.code)} onChange={() => setSaisie({ ...saisie, joursFeries: basculer(saisie.joursFeries, f.code) as string[] })} />
           {f.libelle}
         </label>)}</div>
-        <p className="mt-1 text-gray-500">Les jours fériés propres aux départements d’outre-mer et les jours fériés locaux ne sont pas encore proposés.</p>
+        <p className="mt-1 text-gray-500">Décochez un jour férié travaillé par la société (le lundi de Pentecôte, journée de solidarité, par exemple). Les jours fériés propres à l’outre-mer (départements et régions d’outre-mer, Saint-Barthélemy, Saint-Martin) et les jours fériés locaux ne sont pas encore proposés.</p>
       </fieldset>
       {erreur && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700">{erreur}</div>}
       <div className="flex flex-wrap gap-2">

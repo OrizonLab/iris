@@ -32,10 +32,12 @@ const SERVEUR = readFileSync(path.join(racineServeur, 'src/domaines/contratsRecu
 // Composant de l'écran : ses textes écrits en ligne (en-tête, note du minuteur), relus pour R-984-1.
 const COMPOSANT = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src/components/FacturationAutomatique.tsx'), 'utf8');
 
-// Suites d'une période due sans facture, mot pour mot.
-const PAR_IRIS = 'Facturée par Iris au prochain passage';
+// Suites d'une période due sans facture, mot pour mot. « au prochain jour ouvré » et « chaque jour ouvré » : N-986-8 de l'avis
+// de l'expert-comptable sur #986 (le passage d'un jour non ouvré ne facture rien) ; textes d'avant l'avis écartés : « au
+// prochain passage », « à chaque passage ».
+const PAR_IRIS = 'Facturée par Iris au prochain jour ouvré';
 const A_LA_MAIN = 'À facturer à la main';
-const REFUSEE = 'Refusée au dernier passage : corrigez la cause ; Iris la reprend à chaque passage';
+const REFUSEE = 'Refusée au dernier passage : corrigez la cause ; Iris la reprend chaque jour ouvré';
 
 // Bilan d'un passage (« Dernier passage : … : bilan. » et « Facturation terminée : bilan. ») : factures émises et périodes
 // refusées, accordés au nombre comme le bilan de la génération des visites (pluriel au-delà de 1, « 0 facture émise »). Le
@@ -103,12 +105,12 @@ test('le montant d’une période due sans facture se lit au format des document
 // Suite d'une période due sans facture, d'après `repriseAutomatique` du serveur : le prochain passage la facture, ou elle se
 // facture à la main (réponse « Les lister, à facturer à la main »). R-984-2 de l'avis de l'expert-comptable sur #984 (levée (a)) :
 // une période que le passage reprend, mais qu'il a refusée au dernier passage, se lit « Refusée au dernier passage : corrigez la
-// cause ; Iris la reprend à chaque passage » (le passage suivant la reprend et la refuse tant que la cause demeure : N-7 de l'avis
-// sur #981). Une période que le passage ne reprend pas (prévue avant l'activation, réglage vide, complément) reste « À facturer
-// à la main », refusée ou non. Lectures écartées : une suite déduite d'autre chose que ce champ ; « Facturée par Iris au prochain
-// passage » pour une période refusée (texte d'avant l'avis) ; « Refusée… » pour une période que le passage ne reprend plus ; une
-// période tenue pour refusée par défaut.
-test('la suite d’une période due sans facture : « Facturée par Iris au prochain passage », « Refusée au dernier passage… » quand le dernier passage l’a refusée, ou « À facturer à la main » (R-984-2)', () => {
+// cause ; Iris la reprend chaque jour ouvré » (le passage suivant la reprend et la refuse tant que la cause demeure : N-7 de
+// l'avis sur #981 ; « chaque jour ouvré » : N-986-8 de l'avis sur #986). Une période que le passage ne reprend pas (prévue avant
+// l'activation, réglage vide, complément) reste « À facturer à la main », refusée ou non. Lectures écartées : une suite déduite
+// d'autre chose que ce champ ; « Facturée par Iris au prochain jour ouvré » pour une période refusée (texte d'avant l'avis sur
+// #984) ; « Refusée… » pour une période que le passage ne reprend plus ; une période tenue pour refusée par défaut.
+test('la suite d’une période due sans facture : « Facturée par Iris au prochain jour ouvré », « Refusée au dernier passage… » quand le dernier passage l’a refusée, ou « À facturer à la main » (R-984-2, N-986-8)', () => {
   assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }), PAR_IRIS);
   assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, false), PAR_IRIS);
   assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, true), REFUSEE);
@@ -140,11 +142,12 @@ test('une période est « refusée au dernier passage » si ce passage a refusé
   assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, refuseeAuDernierPassage({ ...periode, periodeDebut: '2027-01-01' }, derniere)), PAR_IRIS);
 });
 
-// R-984-2 (levée (b)) : titre de la liste des refus du dernier passage, mot pour mot. Lecture écartée : l'ancien titre « Périodes
-// refusées, à facturer à la main après correction », qui taisait que le passage les reprend tant qu'elles restent dues (N-7 de
-// l'avis sur #981).
-test('la liste des refus du dernier passage s’intitule « Périodes refusées : corrigez la cause ; Iris les reprend à chaque passage, ou facturez-les à la main » (R-984-2)', () => {
-  assert.equal(TITRE_PERIODES_REFUSEES, 'Périodes refusées : corrigez la cause ; Iris les reprend à chaque passage, ou facturez-les à la main');
+// R-984-2 (levée (b)) : titre de la liste des refus du dernier passage, mot pour mot (« chaque jour ouvré » : N-986-8 de l'avis
+// sur #986). Lectures écartées : l'ancien titre « Périodes refusées, à facturer à la main après correction », qui taisait que le
+// passage les reprend tant qu'elles restent dues (N-7 de l'avis sur #981) ; « Iris les reprend à chaque passage », alors que le
+// passage d'un jour non ouvré ne reprend rien (texte d'avant l'avis sur #986).
+test('la liste des refus du dernier passage s’intitule « Périodes refusées : corrigez la cause ; Iris les reprend chaque jour ouvré, ou facturez-les à la main » (R-984-2, N-986-8)', () => {
+  assert.equal(TITRE_PERIODES_REFUSEES, 'Périodes refusées : corrigez la cause ; Iris les reprend chaque jour ouvré, ou facturez-les à la main');
   assert.ok(!TITRE_PERIODES_REFUSEES.includes('après correction'), 'ancien titre retiré');
   assert.ok(!COMPOSANT.includes('à facturer à la main après correction'), 'ancien titre retiré du composant');
 });
@@ -182,11 +185,16 @@ test('la note de la liste des factures à transmettre dit que seul un envoi par 
 test('le texte d’activation dit ce que l’activation déclenche, « transmet » par le canal exigé, sans « envoyer » ni « courriel » (C2, C4 ; N-984-1, N-984-3, N-984-4)', () => {
   // Lot K-2c (réponses de Nelson du 22-12-2026 à Q-981-1, « Le jour ouvré suivant », et à Q-981-3, « Ne pas l'émettre, la
   // lister ») : les jours ouvrés seulement ; une période prévue un jour non ouvré facturée le jour ouvré suivant, à la date de
-  // ce jour ; un brouillon qui porte un signal n'est pas émis, sa période est listée parmi les refus. Lectures écartées : le
-  // texte de K-2b (« chaque jour vers minuit », sans jour ouvré) ; une période d'un jour non ouvré datée de sa date prévue.
-  assert.match(TEXTE_ACTIVATION, /^Une fois activée, Iris crée et émet, les jours ouvrés, la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour si c’est un jour ouvré, puis chaque jour ouvré vers minuit, ou quand un passage est lancé ici\. /);
+  // ce jour ; un brouillon qui porte un signal n'est pas émis, sa période est listée parmi les refus. Textes de N-986-9 de l'avis
+  // de l'expert-comptable sur #986 : le texte s'ouvre sur la procédure écrite à adopter avant d'activer (qui transmet, qui
+  // traite les refus) ; la phrase du signal nomme les signaux, dit qu'Iris n'en garde rien et que la période est refusée chaque
+  // jour ouvré jusqu'à correction. Lectures écartées : le texte de K-2b (« chaque jour vers minuit », sans jour ouvré) ; une
+  // période d'un jour non ouvré datée de sa date prévue ; un texte muet sur la procédure écrite ; l'ancienne phrase du signal
+  // (« Une facture dont le brouillon porte un signal à vérifier n’est pas émise : sa période est listée parmi les refus. »).
+  assert.match(TEXTE_ACTIVATION, /^Avant d’activer, adoptez une procédure écrite : qui transmet les factures chaque jour ouvré, et qui traite les périodes refusées\. Une fois activée, Iris crée et émet, les jours ouvrés, la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour si c’est un jour ouvré, puis chaque jour ouvré vers minuit, ou quand un passage est lancé ici\. /, 'N-986-9');
   assert.match(TEXTE_ACTIVATION, / Une période prévue un jour non ouvré est facturée le jour ouvré suivant, à la date de ce jour\. /, 'Q-981-1');
-  assert.match(TEXTE_ACTIVATION, / Une facture dont le brouillon porte un signal à vérifier n’est pas émise : sa période est listée parmi les refus\. /, 'Q-981-3');
+  assert.match(TEXTE_ACTIVATION, / Iris n’émet pas la facture d’une période dont le brouillon porterait un signal à vérifier \(lieu des travaux, type de client et pays, données de la facture électronique\) : il n’en garde rien et liste la période parmi les refus, chaque jour ouvré jusqu’à correction\. /, 'Q-981-3, N-986-9');
+  assert.doesNotMatch(TEXTE_ACTIVATION, /n’est pas émise : sa période est listée parmi les refus/, 'phrase du signal d’avant N-986-9 retirée');
   assert.doesNotMatch(TEXTE_ACTIVATION, /puis chaque jour vers minuit/, 'texte de K-2b retiré');
   assert.match(TEXTE_ACTIVATION, / Le journal en donne pour auteur le compte « Iris \(automatique\) »\. /, 'N-984-3');
   assert.doesNotMatch(TEXTE_ACTIVATION, /au nom du compte/, 'N-984-3 : la facture n’est pas émise au nom du compte');
@@ -226,7 +234,7 @@ test('la suite d’une période d’un client désactivé : « Client désactiv�
 
 // N6 de #985 (lot K-2c) : une fois la facturation automatique désactivée, aucun passage ne reprend les périodes refusées du
 // dernier passage : le titre de leur liste le dit, et renvoie à la facturation à la main. Lecture écartée : « Iris les reprend
-// à chaque passage » affiché alors qu'aucun passage n'aura lieu.
+// chaque jour ouvré » affiché alors qu'aucun passage n'aura lieu.
 test('le titre des périodes refusées du dernier passage, une fois la facturation automatique désactivée : « facturez-les à la main », sans reprise par Iris (N6 de #985)', () => {
   assert.equal(titrePeriodesRefusees(true), TITRE_PERIODES_REFUSEES);
   assert.equal(titrePeriodesRefusees(false), 'Périodes refusées au dernier passage : la facturation automatique est désactivée, facturez-les à la main');
@@ -236,14 +244,16 @@ test('le titre des périodes refusées du dernier passage, une fois la facturati
   assert.match(COMPOSANT, /titrePeriodesRefusees\(active\)/, 'le composant choisit le titre selon le réglage');
 });
 
-// Q-981-1 (« Le jour ouvré suivant ») et C3 de K-2c : un jour non ouvré, l'écran dit qu'Iris n'émet aucune facture, et jusqu'à
-// quel jour (le prochain jour ouvré, en JJ-MM-AAAA, lu tel qu'écrit : sous TZ=Pacific/Gambier, « 2027-01-04T00:00:00.000Z »
-// relu par Date serait le 03-01-2027) ; le bouton de lancement est grisé (le serveur refuse le passage ce jour-là). Lectures
-// écartées : la date ISO ; la veille ; « avant le » sans date quand le prochain jour ouvré n'est pas connu.
-test('un jour non ouvré : « Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture avant le JJ-MM-AAAA. », lancement grisé (K-2c)', () => {
-  assert.equal(noteJourNonOuvre('2027-01-04'), 'Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture avant le 04-01-2027.');
-  assert.equal(noteJourNonOuvre('2027-01-04T00:00:00.000Z'), 'Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture avant le 04-01-2027.');
-  assert.equal(noteJourNonOuvre(null), 'Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture.');
+// Q-981-1 (« Le jour ouvré suivant ») et C3 de K-2c : un jour non ouvré, l'écran dit que la facturation automatique n'émet
+// aucune facture (N-986-4 de l'avis de l'expert-comptable sur #986 : une facture à la main reste possible), et jusqu'à quel jour
+// (le prochain jour ouvré, en JJ-MM-AAAA, lu tel qu'écrit : sous TZ=Pacific/Gambier, « 2027-01-04T00:00:00.000Z » relu par
+// Date serait le 03-01-2027) ; le bouton de lancement est grisé (le serveur refuse le passage ce jour-là). Lectures écartées :
+// la date ISO ; la veille ; « avant le » sans date quand le prochain jour ouvré n'est pas connu ; « Iris n’émet aucune
+// facture », texte d'avant l'avis.
+test('un jour non ouvré : « Aujourd’hui n’est pas un jour ouvré : la facturation automatique n’émet aucune facture avant le JJ-MM-AAAA. », lancement grisé (K-2c, N-986-4)', () => {
+  assert.equal(noteJourNonOuvre('2027-01-04'), 'Aujourd’hui n’est pas un jour ouvré : la facturation automatique n’émet aucune facture avant le 04-01-2027.');
+  assert.equal(noteJourNonOuvre('2027-01-04T00:00:00.000Z'), 'Aujourd’hui n’est pas un jour ouvré : la facturation automatique n’émet aucune facture avant le 04-01-2027.');
+  assert.equal(noteJourNonOuvre(null), 'Aujourd’hui n’est pas un jour ouvré : la facturation automatique n’émet aucune facture.');
   assert.ok(!noteJourNonOuvre(null).includes('\''), 'apostrophe typographique');
   assert.match(COMPOSANT, /!etat\.jourOuvre && <p[^>]*>\{noteJourNonOuvre\(etat\.prochainJourOuvre\)\}/, 'note montrée un jour non ouvré');
   assert.match(COMPOSANT, /disabled=\{enCours \|\| !depuis \|\| !etat\.jourOuvre\}/, 'lancement grisé un jour non ouvré');
@@ -253,10 +263,12 @@ test('un jour non ouvré : « Aujourd’hui n’est pas un jour ouvré : Iris n�
 // libellés en français ; jours ouvrés lus « du lundi au vendredi » (trois jours au moins qui se suivent), « tous les jours »,
 // sinon énumérés (« lundi, mercredi et vendredi ») ; jours fériés énumérés dans l'ordre de la liste, « aucun » pour une liste
 // vide, un code inconnu gardé tel quel en fin de liste. Lectures écartées : l'ordre de la saisie ; un doublon répété ;
-// « du samedi au dimanche » pour deux jours ; une liste vide affichée vide ; un code inconnu perdu.
+// « du samedi au dimanche » pour deux jours ; une liste vide affichée vide ; un code inconnu perdu. Libellé du vendredi saint :
+// N-986-5 de l'avis de l'expert-comptable sur #986 (fiche F2405 de Service-Public) ; écarte l'ancien libellé, incomplet,
+// « vendredi saint (Alsace-Moselle) ».
 test('calendrier de la société : libellés des jours ouvrés et des jours fériés retenus (K-2c)', () => {
   assert.deepEqual(JOURS_SEMAINE.map((j) => [j.numero, j.libelle]), [[1, 'lundi'], [2, 'mardi'], [3, 'mercredi'], [4, 'jeudi'], [5, 'vendredi'], [6, 'samedi'], [7, 'dimanche']]);
-  assert.deepEqual(JOURS_FERIES.map((f) => f.libelle), ['1er janvier', 'vendredi saint (Alsace-Moselle)', 'lundi de Pâques', '1er mai', '8 mai', 'Ascension', 'lundi de Pentecôte',
+  assert.deepEqual(JOURS_FERIES.map((f) => f.libelle), ['1er janvier', 'vendredi saint (Alsace-Moselle, communes ayant un temple protestant ou une église mixte)', 'lundi de Pâques', '1er mai', '8 mai', 'Ascension', 'lundi de Pentecôte',
     '14 juillet', '15 août', '1er novembre', '11 novembre', '25 décembre', '26 décembre (Alsace-Moselle)']);
   for (const [jours, attendu] of [
     [[1, 2, 3, 4, 5], 'du lundi au vendredi'], [[5, 4, 3, 2, 1, 1], 'du lundi au vendredi'], [[1, 2, 3, 4, 5, 6], 'du lundi au samedi'],

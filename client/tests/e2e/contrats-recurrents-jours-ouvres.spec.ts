@@ -17,15 +17,20 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // dont il déduit lui-même le prochain jour ouvré. Il ne lance aucun passage qui émette : le seul passage demandé l'est un jour
 // non ouvré, et refusé.
 // Étapes :
-//  1. l'administration voit, dans la section « Facturation automatique » (réglage actif), « Iris n’émet les factures que les
-//     jours ouvrés : tous les jours, hors jours fériés retenus (aucun). », « Modifier les jours ouvrés… » et « Lancer la
-//     facturation maintenant » actif ;
-//  2. « Modifier les jours ouvrés… » : sept jours cochés, treize jours fériés décochés, note des jours fériés non proposés ;
-//     sans aucun jour, « Enregistrer les jours ouvrés » est inactif ; rien n'est enregistré avant de cliquer ;
+//  1. l'administration voit, dans la section « Facturation automatique » (réglage actif), « La facturation automatique n’émet
+//     les factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun). », « Modifier les jours ouvrés… »
+//     et « Lancer la facturation maintenant » actif ;
+//  2. « Modifier les jours ouvrés… » : sept jours cochés, treize jours fériés décochés, note des jours fériés (jour férié
+//     travaillé à décocher, jours fériés non proposés) ; sans aucun jour, « Enregistrer les jours ouvrés » est inactif ; rien
+//     n'est enregistré avant de cliquer ;
 //  3. le jour d'aujourd'hui décoché, le 1er janvier et le 25 décembre cochés, « Enregistrer les jours ouvrés » : « Calendrier de
-//     la société enregistré. », le texte du calendrier relu, la note « Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune
-//     facture avant le JJ-MM-AAAA. », « Lancer la facturation maintenant » grisé ; l'API rend le même calendrier et refuse le
-//     passage (409) sans rien écrire ;
+//     la société enregistré. », le texte du calendrier relu, la note « Aujourd’hui n’est pas un jour ouvré : la facturation
+//     automatique n’émet aucune facture avant le JJ-MM-AAAA. », « Lancer la facturation maintenant » grisé ; l'API rend le même
+//     calendrier et refuse le passage (409) sans rien écrire ;
+// Textes de l'avis de l'expert-comptable sur #986 : « la facturation automatique n’émet… » (N-986-4 : une facture à la main
+// reste possible un jour non ouvré ; écarte « Iris n’émet… », texte d'avant l'avis) ; libellé du vendredi saint et note des
+// jours fériés (N-986-5, d'après la fiche F2405 de Service-Public ; écarte « vendredi saint (Alsace-Moselle) » et la note
+// d'avant l'avis, muette sur le jour férié travaillé et limitée aux départements d'outre-mer).
 //  4. l'assistante technique lit le calendrier, « Réglés par l’administration. », sans bouton ; même note, bouton grisé ; ses
 //     appels du passage (409) et du réglage (403) ne changent rien ;
 //  5. l'administration recoche le jour : la note disparaît, le bouton revient ; le journal d'administration dit, en français,
@@ -37,7 +42,7 @@ type Etat = { facturationAutomatiqueDepuis: string | null; jourOuvre: boolean; p
 
 const TOUS_LES_JOURS = [1, 2, 3, 4, 5, 6, 7];
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-const JOURS_FERIES_ECRAN = ['1er janvier', 'vendredi saint (Alsace-Moselle)', 'lundi de Pâques', '1er mai', '8 mai', 'Ascension', 'lundi de Pentecôte', '14 juillet', '15 août', '1er novembre', '11 novembre', '25 décembre', '26 décembre (Alsace-Moselle)'];
+const JOURS_FERIES_ECRAN = ['1er janvier', 'vendredi saint (Alsace-Moselle, communes ayant un temple protestant ou une église mixte)', 'lundi de Pâques', '1er mai', '8 mai', 'Ascension', 'lundi de Pentecôte', '14 juillet', '15 août', '1er novembre', '11 novembre', '25 décembre', '26 décembre (Alsace-Moselle)'];
 // Libellé des six jours ouvrés qui restent quand le jour de numéro ISO `n` ne l'est plus (libelleJoursOuvres, écrit en clair
 // pour chaque cas : « du … au … » pour des jours qui se suivent, sinon la liste). Lectures écartées : les numéros ou les codes
 // à l'écran ; « du lundi au dimanche » malgré le jour retiré ; une liste sans « et ».
@@ -50,9 +55,10 @@ const SIX_JOURS: Record<number, string> = {
   6: 'lundi, mardi, mercredi, jeudi, vendredi et dimanche',
   7: 'du lundi au samedi',
 };
-const texteCalendrier = (jours: string, feries: string) => `Iris n’émet les factures que les jours ouvrés : ${jours}, hors jours fériés retenus (${feries}).`;
-const noteJourNonOuvre = (prochain: string) => `Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture avant le ${prochain}.`;
-const refusJourNonOuvre = (aujourdhui: string, prochain: string) => `Aujourd’hui, ${aujourdhui}, n’est pas un jour ouvré : Iris n’émet aucune facture ce jour-là. Prochain jour ouvré : ${prochain}.`;
+const texteCalendrier = (jours: string, feries: string) => `La facturation automatique n’émet les factures que les jours ouvrés : ${jours}, hors jours fériés retenus (${feries}).`;
+const noteJourNonOuvre = (prochain: string) => `Aujourd’hui n’est pas un jour ouvré : la facturation automatique n’émet aucune facture avant le ${prochain}.`;
+const refusJourNonOuvre = (aujourdhui: string, prochain: string) => `Aujourd’hui, ${aujourdhui}, n’est pas un jour ouvré : la facturation automatique n’émet aucune facture ce jour-là. Prochain jour ouvré : ${prochain}.`;
+const NOTE_JOURS_FERIES = 'Décochez un jour férié travaillé par la société (le lundi de Pentecôte, journée de solidarité, par exemple). Les jours fériés propres à l’outre-mer (départements et régions d’outre-mer, Saint-Barthélemy, Saint-Martin) et les jours fériés locaux ne sont pas encore proposés.';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const enJour = (d: Date) => `${pad(d.getUTCDate())}-${pad(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`;
@@ -121,7 +127,7 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
     await expect(feries.getByRole('checkbox')).toHaveCount(13);
     await expect(feries.locator('label')).toHaveText(JOURS_FERIES_ECRAN);
     for (const ferie of JOURS_FERIES_ECRAN) await expect(feries.getByRole('checkbox', { name: ferie, exact: true })).not.toBeChecked();
-    await expect(feries.getByText('Les jours fériés propres aux départements d’outre-mer et les jours fériés locaux ne sont pas encore proposés.', { exact: true })).toBeVisible();
+    await expect(feries.getByText(NOTE_JOURS_FERIES, { exact: true })).toBeVisible();
     const enregistrer = zone.getByRole('button', { name: 'Enregistrer les jours ouvrés', exact: true });
     for (const jour of JOURS) await semaine.getByRole('checkbox', { name: jour, exact: true }).uncheck();
     // Au moins un jour ouvré (REFUS_JOURS_OUVRES côté serveur) : l'écran ne propose pas d'enregistrer une semaine vide.
