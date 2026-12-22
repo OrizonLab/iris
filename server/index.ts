@@ -67,6 +67,7 @@ import { commissionBaremeProgressif } from './src/domaines/commissions/metier';
 import { enregistrerRoutesCommissions } from './src/domaines/commissions/routes';
 import { demarrerPurgeConservation } from './src/commun/conservation';
 import { demarrerAugmentationsAbonnements } from './src/domaines/contratsRecurrents/augmentationsPose';
+import { demarrerFacturationAutomatique } from './src/domaines/contratsRecurrents/facturationAutomatique';
 import { initDb, ensureSuperAdmins, reglerDelaisConnexion, verifierConfigurationDemarrage, proxysDeConfiance } from './src/demarrage';
 
 const port = process.env.PORT || 3001;
@@ -217,6 +218,9 @@ if (require.main === module) {
       demarrerPurgeConservation();
       // Augmentations annuelles des abonnements dues (lot K-4b) : au démarrage, puis toutes les heures.
       demarrerAugmentationsAbonnements();
+      // Facturation automatique des contrats récurrents (lot K-2a) : au démarrage, puis toutes les 15 minutes ; un passage par
+      // jour civil de la société, rien tant que l'administration ne l'a pas activée.
+      demarrerFacturationAutomatique();
       console.log(`Server running on port ${port}`);
     } catch (error) {
       console.error('[DÉMARRAGE] Initialisation impossible :', error);

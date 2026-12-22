@@ -11,6 +11,8 @@ export interface Parametres {
   tempsMinimumMinutes: number; modeEnvoi: string; engagementMinMois: number; engagementMaxMois: number;
   tauxRemiseTrimestrielle: number | null; tauxRemiseSemestrielle: number | null; tauxRemiseAnnuelle: number | null; tauxAugmentationAbonnements: number;
   mentionRegularisation: string; delaiPaiementJours: number; seuilEcheancePaiementJours: number | null;
+  // Jour d'activation de la facturation automatique (lot K-2a), au format AAAA-MM-JJ, ou null (désactivée).
+  facturationAutomatiqueDepuis: string | null;
 }
 
 // Réglage unique (singleton) créé à sa première lecture. Avec un `update` vide, Prisma
@@ -33,7 +35,13 @@ export async function getParametres(): Promise<Parametres> {
     update: {},
     create: { id: 'singleton' },
   }));
-  return decimalToNumber(p) as Parametres;
+  return parametresLisibles(p);
+}
+
+// Paramètres rendus par les routes : Decimal en nombres, jour d'activation de la facturation automatique en AAAA-MM-JJ.
+export function parametresLisibles(p: Prisma.ParametresGetPayload<object>): Parametres {
+  const { facturationAutomatiqueDepuis, ...reste } = p;
+  return { ...decimalToNumber(reste), facturationAutomatiqueDepuis: facturationAutomatiqueDepuis ? facturationAutomatiqueDepuis.toISOString().slice(0, 10) : null } as Parametres;
 }
 
 // Refus d'une saisie des règles de rémunération : son message est rendu en 400 ; toute autre erreur répond un message

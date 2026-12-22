@@ -152,6 +152,13 @@ if (!process.env.TEST_DATABASE_URL) {
       id: randomUUID(), jour, declenchement: 'MANUEL', auteurId: b.secours.id, auteurNom: auteurNom('passage'), anticipationJours: 0,
       ...(debut ? { debut } : {}), fin, statut,
     });
+    // Lot K-2a : passages de la facturation automatique des contrats récurrents, purgés comme ceux de la génération des visites
+    // (V-K2-8 de l'avis de l'expert-comptable du 22-12-2026, choix par défaut, à confirmer) ; la table n'a pas de délai d'anticipation.
+    const passageFacturation = (jour, options) => {
+      const { anticipationJours, ...ligne } = passage(jour, options);
+      return { ...ligne, auteurNom: auteurNom('passage de la facturation automatique') };
+    };
+    const TABLES_PASSAGES = new Set(['ExecutionGenerationVisites', 'ExecutionFacturationAutomatique']);
     const decrire = (l) => [l.detail ?? l.cible, l.detail ? null : l.action, l.objet, l.compteId && (l.type ?? 'compte'), l.statut, l.createdAt ?? l.jour, l.debut].filter(Boolean).join(' ');
 
     // Insertion antidatée : déclencheurs suspendus le temps d'une seule transaction ; témoins : horodatage demandé, déclencheurs
@@ -164,6 +171,7 @@ if (!process.env.TEST_DATABASE_URL) {
       JournalCompteComptable: ['journal_compte_comptable_horodatage'],
       JournalRegleComptable: ['journal_regle_comptable_horodatage', 'journal_regle_preuve'],
       ExecutionGenerationVisites: [],
+      ExecutionFacturationAutomatique: [],
     };
     const inserer = async (table, lignes) => {
       const cx = await b.pool.connect();
@@ -182,10 +190,10 @@ if (!process.env.TEST_DATABASE_URL) {
       } finally {
         cx.release();
       }
-      const texte = table === 'ExecutionGenerationVisites' ? 'to_char("jour", \'YYYY-MM-DD\')'
+      const texte = TABLES_PASSAGES.has(table) ? 'to_char("jour", \'YYYY-MM-DD\')'
         : table === 'EnvoiDocument' ? 'to_char("createdAt" AT TIME ZONE \'UTC\', \'YYYY-MM-DD HH24:MI:SS\')' : 'to_char("createdAt", \'YYYY-MM-DD HH24:MI:SS\')';
       const { rows } = await b.sql.query(`SELECT "id", ${texte} AS t FROM "${table}" WHERE "id" = ANY($1::text[])`, [lignes.map((l) => l.id)]);
-      assert.deepEqual(Object.fromEntries(rows.map((r) => [r.id, r.t])), Object.fromEntries(lignes.map((l) => [l.id, table === 'ExecutionGenerationVisites' ? l.jour : l.createdAt.replace('+00', '')])), `${table} : entrées écrites à l’horodatage demandé`);
+      assert.deepEqual(Object.fromEntries(rows.map((r) => [r.id, r.t])), Object.fromEntries(lignes.map((l) => [l.id, TABLES_PASSAGES.has(table) ? l.jour : l.createdAt.replace('+00', '')])), `${table} : entrées écrites à l’horodatage demandé`);
       if (SUSPENDUS[table].length) {
         const { rows: etats } = await b.sql.query('SELECT tgname::text AS nom, tgenabled::text AS etat FROM pg_trigger WHERE tgrelid = $1::regclass AND tgname = ANY($2::name[]) ORDER BY tgname', [`"${table}"`, SUSPENDUS[table]]);
         assert.deepEqual(etats.map((e) => [e.nom, e.etat]), [...SUSPENDUS[table]].sort().map((n) => [n, 'O']), `${table} : déclencheurs réactivés`);
@@ -669,6 +677,7 @@ if (!process.env.TEST_DATABASE_URL) {
         JournalCompteComptable: { purgees: [], gardees: [] },
         JournalRegleComptable: { purgees: [], gardees: [] },
         ExecutionGenerationVisites: { purgees: [], gardees: [] },
+        ExecutionFacturationAutomatique: { purgees: [], gardees: [] },
       };
       const s = jeu.JournalSaisieChantier;
       for (const [cible, action] of DIX_ANS) {
@@ -710,6 +719,14 @@ if (!process.env.TEST_DATABASE_URL) {
         passage(`${Y - 6}-03-01`, { debut: `${Y}-01-02 06:00:00`, fin: `${Y}-01-02 06:05:00` }),
       );
       v.gardees.push(passage(`${Y - 5}-01-01`), passage(`${Y - 5}-06-15`, { debut: `${Y - 8}-06-15 06:00:00`, fin: `${Y - 8}-06-15 06:05:00` }));
+      // Lot K-2a : passages de la facturation automatique, même règle et mêmes lectures écartées.
+      const fa = jeu.ExecutionFacturationAutomatique;
+      fa.purgees.push(
+        passageFacturation(`${Y - 6}-06-15`),
+        passageFacturation(`${Y - 6}-12-31`, { fin: null, statut: 'EN_COURS' }),
+        passageFacturation(`${Y - 6}-03-01`, { debut: `${Y}-01-02 06:00:00`, fin: `${Y}-01-02 06:05:00` }),
+      );
+      fa.gardees.push(passageFacturation(`${Y - 5}-01-01`), passageFacturation(`${Y - 5}-06-15`, { debut: `${Y - 8}-06-15 06:00:00`, fin: `${Y - 8}-06-15 06:05:00` }));
       return jeu;
     };
     const insererJeu = async (jeu) => {
@@ -734,9 +751,9 @@ if (!process.env.TEST_DATABASE_URL) {
       await insererJeu(jeu);
       const supprimees = await purger();
       assert.deepEqual(supprimees, Object.fromEntries(Object.entries(jeu).map(([table, { purgees }]) => [table, purgees.length])), 'nombre supprimé par table');
-      assert.deepEqual(supprimees, { InterventionRapport: 0, JournalSaisieChantier: 18, JournalFacture: 4, EnvoiDocument: 4, JournalCompteComptable: 1, JournalRegleComptable: 1, ExecutionGenerationVisites: 3 }, 'témoin : nombres écrits en dur');
+      assert.deepEqual(supprimees, { InterventionRapport: 0, JournalSaisieChantier: 18, JournalFacture: 4, EnvoiDocument: 4, JournalCompteComptable: 1, JournalRegleComptable: 1, ExecutionGenerationVisites: 3, ExecutionFacturationAutomatique: 3 }, 'témoin : nombres écrits en dur');
       // Lot C-a : ordre des tables (comptes rendus, puis journal des chantiers, puis envois), celui du résultat.
-      assert.deepEqual(Object.keys(supprimees), ['InterventionRapport', 'JournalSaisieChantier', 'JournalFacture', 'EnvoiDocument', 'JournalCompteComptable', 'JournalRegleComptable', 'ExecutionGenerationVisites'], 'ordre de la purge');
+      assert.deepEqual(Object.keys(supprimees), ['InterventionRapport', 'JournalSaisieChantier', 'JournalFacture', 'EnvoiDocument', 'JournalCompteComptable', 'JournalRegleComptable', 'ExecutionGenerationVisites', 'ExecutionFacturationAutomatique'], 'ordre de la purge');
       await verifierJeu(jeu, 'après la purge');
       assert.deepEqual(await purger(), Object.fromEntries(Object.keys(jeu).map((table) => [table, 0])), 'une seconde purge ne supprime rien');
 
@@ -896,13 +913,18 @@ if (!process.env.TEST_DATABASE_URL) {
       const dixAns = await inserer('JournalSaisieChantier', [saisie('HEURE', 'CREATION', `${Y - 4}-06-15 10:00:00`), saisie('CLIENT', 'MODIFICATION_IDENTITE_FISCALE', `${Y - 4}-06-15 10:00:00`)]);
       const passagesQuatre = await inserer('ExecutionGenerationVisites', [passage(`${Y - 4}-06-15`)]);
       const passagesTrois = await inserer('ExecutionGenerationVisites', [passage(`${Y - 3}-06-15`)]);
+      // Lot K-2a : les passages de la facturation automatique suivent le même réglage.
+      const facturationQuatre = await inserer('ExecutionFacturationAutomatique', [passageFacturation(`${Y - 4}-06-15`)]);
+      const facturationTrois = await inserer('ExecutionFacturationAutomatique', [passageFacturation(`${Y - 3}-06-15`)]);
       try {
         await b.ok(regler({ ans: 4 }));
         await verifierPresence('JournalSaisieChantier', [...quatreAns, ...troisAns, ...dixAns], [], 'à 4 ans');
         await verifierPresence('ExecutionGenerationVisites', [...passagesQuatre, ...passagesTrois], [], 'à 4 ans');
+        await verifierPresence('ExecutionFacturationAutomatique', [...facturationQuatre, ...facturationTrois], [], 'à 4 ans');
         await b.ok(regler({ ans: 3 }));
         await verifierPresence('JournalSaisieChantier', [...troisAns, ...dixAns], quatreAns, 'à 3 ans');
         await verifierPresence('ExecutionGenerationVisites', passagesTrois, passagesQuatre, 'à 3 ans');
+        await verifierPresence('ExecutionFacturationAutomatique', facturationTrois, facturationQuatre, 'à 3 ans');
       } finally {
         await b.ok(regler({ ans: 5 }));
       }

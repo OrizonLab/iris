@@ -2,14 +2,14 @@ import type { Express } from 'express';
 import { transactionVerifiee } from '../../db';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
-import { decimalToNumber } from '../../commun/montants';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { changementsJournal, journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
-import { getParametres, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
+import { getParametres, parametresLisibles, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
 import { lireMentionRegularisation } from '../contratsRecurrents/facturationCalcul';
 import { REFUS_TAUX_AUGMENTATION, lireTauxAugmentation } from '../contratsRecurrents/augmentation';
+import { aujourdhuiSociete } from '../contratsRecurrents/metier';
 
 // Le directeur a les droits de l'administration, réglages compris, mais voit la rentabilité des
 // chantiers selon le réglage de la société (décisions du 24-10-2026, points 14 et 17) : il ne lève pas
@@ -17,6 +17,7 @@ import { REFUS_TAUX_AUGMENTATION, lireTauxAugmentation } from '../contratsRecurr
 // l'écran des réglages envoyant toutes ses cases.
 const REFUS_REGLAGE_DIRECTEUR = 'Un directeur ne règle pas la rentabilité des directeurs.';
 const REFUS_BORNES_ENGAGEMENT = 'La durée d’engagement minimale ne peut pas dépasser la durée maximale.';
+export const REFUS_FACTURATION_AUTOMATIQUE = 'La facturation automatique des contrats récurrents se règle par oui ou non.';
 
 // Réglages de l'échéance de paiement des factures : un nombre entier de jours de 0 à 365, en nombre ou en chiffres seuls.
 export const REFUS_DELAI_PAIEMENT = 'Le délai de paiement par défaut doit être un nombre entier de jours entre 0 et 365.';
@@ -270,6 +271,17 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
           data.seuilEcheancePaiementJours = jours;
         }
       }
+      // Facturation automatique des contrats récurrents (lot K-2a ; réponses de Nelson du 22-12-2026, issue #980) : oui ou non,
+      // par un vrai booléen. Oui pose le jour civil de la société, sous le verrou du réglage, si elle était désactivée (une
+      // activation déjà en place garde son jour : seules les périodes dont la date prévue tombe à partir de ce jour sont
+      // facturées par Iris) ; non la désactive. Le jour est posé dans la transaction, plus bas.
+      let activerFacturationAutomatique: boolean | undefined;
+      if ('facturationAutomatique' in req.body) {
+        if (typeof req.body.facturationAutomatique !== 'boolean') {
+          return res.status(400).json({ error: REFUS_FACTURATION_AUTOMATIQUE });
+        }
+        activerFacturationAutomatique = req.body.facturationAutomatique;
+      }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une
       // chaîne « false » ne soit jamais lue comme une activation.
@@ -294,6 +306,10 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         const minimum = (data.engagementMinMois as number | undefined) ?? avant?.engagementMinMois ?? 12;
         const maximum = (data.engagementMaxMois as number | undefined) ?? avant?.engagementMaxMois ?? 60;
         if (minimum > maximum) throw Object.assign(new Error(REFUS_BORNES_ENGAGEMENT), { code: 'BORNES_ENGAGEMENT' });
+        if (activerFacturationAutomatique === false) data.facturationAutomatiqueDepuis = null;
+        else if (activerFacturationAutomatique === true && !avant?.facturationAutomatiqueDepuis) {
+          data.facturationAutomatiqueDepuis = new Date(`${await aujourdhuiSociete(tx)}T00:00:00.000Z`);
+        }
         const apres = await tx.parametres.upsert({
           where: { id: 'singleton' },
           update: data,
@@ -303,7 +319,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         if (changements) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'PARAMETRES', action: 'MODIFICATION', ...changements });
         return apres;
       });
-      res.json(decimalToNumber(p));
+      res.json(parametresLisibles(p));
     } catch (error) {
       if ((error as { code?: string })?.code === 'REGLAGE_DIRECTEUR') return res.status(403).json({ error: REFUS_REGLAGE_DIRECTEUR });
       if ((error as { code?: string })?.code === 'BORNES_ENGAGEMENT') return res.status(400).json({ error: REFUS_BORNES_ENGAGEMENT });

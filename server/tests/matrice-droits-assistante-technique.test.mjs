@@ -181,6 +181,11 @@ for (const route of ROUTES_COMME_AD_K4B) ROUTES_COMME_AD.add(route);
 // (ROUTES_FACTURES_AT3) : périmètre du poste.
 const ROUTES_COMME_AD_K1B1 = ['GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture', 'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture'];
 for (const route of ROUTES_COMME_AD_K1B1) ROUTES_COMME_AD.add(route);
+// Lot (k), K-2a (réponses de Nelson du 22-12-2026, issue #980 ; choix C6 de la conception, à confirmer) : l'état de la
+// facturation automatique et le passage lancé à la main, sous les gardes du registre et des factures, par AT comme par
+// l'administration ; le réglage (PUT /api/parametres) lui reste refusé (REFUS, plus bas).
+const ROUTES_COMME_AD_K2A = ['GET /api/contrats-recurrents/facturation-automatique', 'POST /api/contrats-recurrents/facturation-automatique/passages'];
+for (const route of ROUTES_COMME_AD_K2A) ROUTES_COMME_AD.add(route);
 // Journal des clients (réponse 3 de Nelson du 05-12-2026) : le journal des désactivations et réactivations d'une fiche client,
 // lu sous la garde de la gestion des clients (requireGestionClients), donc par AT comme par l'administration.
 const ROUTES_COMME_AD_JOURNAL_CLIENTS = ['GET /api/clients/:id/journal-saisies'];

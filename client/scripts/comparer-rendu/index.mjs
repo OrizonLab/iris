@@ -208,6 +208,8 @@ async function principal() {
       SUPERADMIN_EMAILS: 'secours@iris.test',
       // Données identiques d'un relevé à l'autre : aucun passage quotidien de la génération des visites.
       GENERATION_VISITES_AUTOMATIQUE: '0',
+      // Ni facture émise par la facturation automatique des contrats récurrents (lot K-2a).
+      FACTURATION_AUTOMATIQUE: '0',
     },
   }, path.join(options.sortie, 'serveur.log'));
   await attendre(`http://127.0.0.1:${ports.api}/api/health`, serveur);

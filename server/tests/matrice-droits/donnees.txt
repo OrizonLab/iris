@@ -690,6 +690,11 @@ AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AD | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
 AD | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
+AD | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés . | alerte, aujourdhui, derniereExecution, derniereExecutionAutomatique, facturationAutomatiqueDepuis, facturesAEnvoyer, minuteurActif, periodesSansFacture
+AD | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[] | avantActivation, client, contrat, dateFacturationPrevue, periodeDebut, periodeFin, statutFacturation, totalHt
+AD | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].client | id, raisonSociale
+AD | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].contrat | id, libelle, type
+AD | GET /api/contrats-recurrents/facturation-automatique | — | défaut | éléments .facturesAEnvoyer[] | (aucun)
 AD | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AD | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 AD | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
@@ -1211,7 +1216,7 @@ AD | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mention
 AD | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 AD | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 AD | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 AD | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 AD | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
@@ -1860,6 +1865,11 @@ AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-ac
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AD-COM | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
 AD-COM | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
+AD-COM | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés . | alerte, aujourdhui, derniereExecution, derniereExecutionAutomatique, facturationAutomatiqueDepuis, facturesAEnvoyer, minuteurActif, periodesSansFacture
+AD-COM | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[] | avantActivation, client, contrat, dateFacturationPrevue, periodeDebut, periodeFin, statutFacturation, totalHt
+AD-COM | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].client | id, raisonSociale
+AD-COM | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].contrat | id, libelle, type
+AD-COM | GET /api/contrats-recurrents/facturation-automatique | — | défaut | éléments .facturesAEnvoyer[] | (aucun)
 AD-COM | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AD-COM | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 AD-COM | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
@@ -2381,7 +2391,7 @@ AD-COM | GET /api/mentions-legales | — | défaut | éléments [] | « TEST men
 AD-COM | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 AD-COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 AD-COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD-COM | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 AD-COM | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 AD-COM | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
@@ -2938,6 +2948,11 @@ AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 AT | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
 AT | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
+AT | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés . | alerte, aujourdhui, derniereExecution, derniereExecutionAutomatique, facturationAutomatiqueDepuis, facturesAEnvoyer, minuteurActif, periodesSansFacture
+AT | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[] | avantActivation, client, contrat, dateFacturationPrevue, periodeDebut, periodeFin, statutFacturation, totalHt
+AT | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].client | id, raisonSociale
+AT | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].contrat | id, libelle, type
+AT | GET /api/contrats-recurrents/facturation-automatique | — | défaut | éléments .facturesAEnvoyer[] | (aucun)
 AT | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AT | GET /api/devis | — | défaut | clés [] | acompteConstateParId, acompteExige, acompteMontant, acompteRecuLe, acompteReference, annuleLe, annuleParId, auTempsPasse, client, clientId, conversions, createdAt, dossierId, heuresPrevues, id, lignes, motifAnnulation, numero, objet, origineDevisId, pasTempsPasseMinutes, signature, statut, tauxAcompte, tempsMinimumMinutes, totalHt, totalTtc, totalTva, updatedAt, version
 AT | GET /api/devis | — | défaut | clés [].client | actif, adresseFacturationElectronique, createdAt, email, id, nomCommercial, raisonSociale, siren, siret, telephone, tvaIntra, typeClient, updatedAt
@@ -5149,6 +5164,11 @@ DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 DIR | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
 DIR | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
+DIR | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés . | alerte, aujourdhui, derniereExecution, derniereExecutionAutomatique, facturationAutomatiqueDepuis, facturesAEnvoyer, minuteurActif, periodesSansFacture
+DIR | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[] | avantActivation, client, contrat, dateFacturationPrevue, periodeDebut, periodeFin, statutFacturation, totalHt
+DIR | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].client | id, raisonSociale
+DIR | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].contrat | id, libelle, type
+DIR | GET /api/contrats-recurrents/facturation-automatique | — | défaut | éléments .facturesAEnvoyer[] | (aucun)
 DIR | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 DIR | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 DIR | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
@@ -5670,7 +5690,7 @@ DIR | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mentio
 DIR | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 DIR | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 DIR | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 DIR | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 DIR | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 DIR | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
@@ -6616,6 +6636,11 @@ SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif 
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | éléments [].apres.lignes[] | ligne-contrat-recurrent-close
 SA | GET /api/contrats-recurrents/augmentations | — | défaut | clés . | aujourdhui, lignes
 SA | GET /api/contrats-recurrents/augmentations | — | défaut | éléments .lignes[] | (aucun)
+SA | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés . | alerte, aujourdhui, derniereExecution, derniereExecutionAutomatique, facturationAutomatiqueDepuis, facturesAEnvoyer, minuteurActif, periodesSansFacture
+SA | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[] | avantActivation, client, contrat, dateFacturationPrevue, periodeDebut, periodeFin, statutFacturation, totalHt
+SA | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].client | id, raisonSociale
+SA | GET /api/contrats-recurrents/facturation-automatique | — | défaut | clés .periodesSansFacture[].contrat | id, libelle, type
+SA | GET /api/contrats-recurrents/facturation-automatique | — | défaut | éléments .facturesAEnvoyer[] | (aucun)
 SA | GET /api/contrats-recurrents/remises | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 SA | GET /api/correspondances-unites | — | défaut | clés [] | createdAt, id, unite, uniteCode, updatedAt
 SA | GET /api/correspondances-unites | — | défaut | éléments [] | correspondance-unite
@@ -7140,7 +7165,7 @@ SA | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mention
 SA | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 SA | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 SA | GET /api/modules | — | planningActif=non | valeurs | planningActif=oui ; planningActifGlobal=non
-SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 SA | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 SA | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 SA | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine

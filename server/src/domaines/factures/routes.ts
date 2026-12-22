@@ -6,7 +6,7 @@ import { requireAdmin, requireGestionFactures } from '../../http/gardes';
 import { gereLesContratsRecurrents } from '../../droits/roles';
 import { paramId } from '../../http/requete';
 import {
-  FUSEAU_HORAIRE_PAR_DEFAUT, jourCivilEntreprise, dateEmissionEstFuture, dateSeuleEnJourCivil, dateIsoStricte, dateFrancaise,
+  FUSEAU_HORAIRE_PAR_DEFAUT, jourCivilEntreprise, dateEmissionEstFuture, dateSeuleEnJourCivil, dateIsoStricte,
 } from '../../commun/dates';
 import {
   decimalToNumber, PLAFOND_MONTANT, FactureInvalideError, tauxUtilises, baseHtDuTaux, tvaDuTaux, arrondiCommercialLigneHt,
@@ -17,14 +17,14 @@ import { estTauxTvaFrancais, REFUS_TAUX_TVA, tauxFr } from '../../commun/tva';
 import { csvComptable } from '../../commun/csv';
 import { getCompanySettings } from '../administration/metier';
 import { getParametres } from '../parametres/metier';
-import { CLES_COMPTABLES, verrouillerParametrageComptable, ImputationIncompletError, ecrituresPourPiece } from '../comptabilite/metier';
+import { CLES_COMPTABLES, ImputationIncompletError, ecrituresPourPiece } from '../comptabilite/metier';
 import {
-  factureInclude, formaterAdresseFacturation, FactureRattachementRefuse, ventilationTvaDerivee, ventilationFacture,
+  factureInclude, FactureRattachementRefuse, ventilationTvaDerivee, ventilationFacture,
   AvoirPlafondError, derniereDateFactureNumerotee, refusDocumentFacture, refuserOrigineAnnulee,
 } from './metier';
 import { tempsPasseDeLaChaine } from './tempsPasse';
-import { champsIdentiteManquants, figerIdentiteEmetteur, IdentiteEmetteurIncompleteError, verrouillerSocietePartage } from '../documents/identite';
-import { exigerIdentiteClient, IdentiteClientIncompleteError } from '../documents/identiteClient';
+import { champsIdentiteManquants, figerIdentiteEmetteur, IdentiteEmetteurIncompleteError } from '../documents/identite';
+import { IdentiteClientIncompleteError } from '../documents/identiteClient';
 import { avecSoldes, synchroniserStatutReglement } from '../reglements/metier';
 import { lireReglementsEtAvoirsDeLaFacture } from '../reglements/lectureFacture';
 import { FACTURE_A_ENVOYER, SaisieEnvoiInvalideError, lireDemandeEnvoi, lireEnvois, propositionDestinataire, repondreEnvoi, texteEnvoiFacture } from '../documents/envois';
@@ -35,15 +35,14 @@ import { envoiFacture } from './envois';
 import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
-import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
-import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
-import { DatePrestationManquanteError, avecSignaux, datesPreremplies, exigerDatePrestation } from './enTete';
+import { DatePrestationManquanteError, avecSignaux, datesPreremplies } from './enTete';
 import { avecSignalFactureElectronique, controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
-import { copiesAvoir, copiesEmissionFacture } from './copiesEmission';
+import { copiesAvoir } from './copiesEmission';
+import { REFUS_EMISSION_NUMERO_ATTRIBUE, emettreBrouillon, reponseRefusEmission } from './emission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
-import { casDistincts, copierLignesALEmission, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
+import { casDistincts, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 
 // Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
 const REFUS_AVOIR_PARTIEL = {
@@ -412,71 +411,26 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
   // Mentions légales et CGV (lot FE-2c-1 : indemnité forfaitaire, journal ; ./routesMentionsLegales.ts).
   enregistrerRoutesMentionsLegales(app);
 
-  // Émission : par l'administration, ou par l'assistante technique pour les brouillons créés par une
-  // assistante technique (réponse 6 du 06-11-2026) ; un brouillon de l'administration lui répond 404. Le brouillon est
-  // relu sous son verrou, que sa modification (PATCH /api/factures/:id/brouillon) prend aussi (K-1b-1). Une facture
-  // d'échéance d'un contrat récurrent passe en plus les contrôles et copies de `controlerEtFigerEcheance`
-  // (contratsRecurrents/facturation.ts), sur la version des mentions légales que l'émission attache (N6). Toute facture
-  // porte les copies du client, l'option pour les débits et le bloc paiement (FE-2a-2, ./copiesEmission.ts).
+  // Émission : par l'administration, ou par l'assistante technique pour les brouillons de son périmètre (./droits.ts ;
+  // réponse 6 du 06-11-2026) ; un brouillon hors de son périmètre lui répond 404. Contrôles, copies, numéro et journal :
+  // ./emission.ts, commun à la facturation automatique des contrats récurrents (lot K-2a).
   app.post('/api/factures/:id/emettre', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     try {
-      const resultat = await transactionVerifiee(async (tx) => {
-        await verrouillerParametrageComptable(tx);
-        await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
-        // FE-2a-2 : la société est lue sous ce verrou partagé, pris une fois, jusqu'aux copies (option, identité, paiement).
-        await verrouillerSocietePartage(tx);
-        const facture = await tx.facture.findFirst({ where: pieceVisible(paramId(req), req.user?.role), include: { lignes: true, ventilationTva: true } });
-        if (!facture) return { erreur: 'NOT_FOUND' as const };
-        if (facture.statut === STATUT_ABANDONNEE) return { erreur: 'ABANDONNEE' as const };
-        if (facture.statut !== 'BROUILLON') return { erreur: 'NOT_DRAFT' as const };
-        // Un brouillon dont l'origine a été annulée depuis sa création ne s'émet pas (choix par défaut validé
-        // par Nelson le 29-10-2026) ; faute de route qui l'abandonne, il reste brouillon.
-        await refuserOrigineAnnulee(tx, facture);
-        const annee = facture.dateEmission.getUTCFullYear();
-        const derniereEmise = await derniereDateFactureNumerotee(tx);
-        if (derniereEmise && facture.dateEmission < derniereEmise.dateEmission) return { erreur: 'CHRONOLOGY' as const, limite: derniereEmise.dateEmission };
-        const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { id: true, escompte: true } });
-        if (!mentions) return { erreur: 'LEGAL_MENTIONS_MISSING' as const };
-        // Facture d'échéance (K-1b-1) : concordance, escompte, option pour les débits, puis copies figées. Un refus
-        // laisse le brouillon en brouillon et ne consomme aucun numéro.
-        const copiesEcheance = await controlerEtFigerEcheance(tx, facture, mentions);
-        // FE-2b-1 : un cas de TVA à 0 % au plus (409), pas de mélange à 0 % avec et sans cas (409, FE-2b Q2 A), aucune ligne
-        // à 0 % sans cas (409, FE-2d-1), puis code d'unité et copies du cas sur les lignes, avant EMISE.
-        await copierLignesALEmission(tx, facture);
-        // Avant le numéro : un refus ne consomme aucun numéro de la séquence, et annule la copie de
-        // l'identité de la société. La société passe avant le client, comme à la signature d'un devis.
-        const identiteEmetteurId = await figerIdentiteEmetteur(tx);
-        // Lot 6a-2 bis : identité minimale du client (nom et adresse de facturation, plus le SIREN d'un client « B2B France »
-        // ou « Entité publique » depuis FE-2d-2, réponse Q1 A), relue dans la transaction.
-        // Le site retenu est celui dont l'adresse est copiée sur la facture.
-        const identiteClient = await exigerIdentiteClient(tx, facture.clientId, 'd’émettre une facture');
-        // FE-2c-1b (« Qf-4: A », « QF-4: ok », « QB-1: B ») : la facture d'un particulier porte la date de la prestation
-        // (./enTete.ts) ; l'erreur annule la transaction avant le numéro.
-        exigerDatePrestation(facture, identiteClient.identiteFiscale.typeClient);
-        const ecritures = await ecrituresPourPiece(tx, facture);
-        // FE-2d-2 (Q3 A) : un seul préfixe par année, refus avant le rang (./numerotation.ts).
-        const numero = await numeroterPiece(tx, 'FACTURE', annee);
-        const maj = await tx.facture.update({ where: { id: facture.id }, data: { statut: 'EMISE', annee, numero, emisLe: new Date(), mentionsLegalesVersionId: mentions.id, identiteEmetteurId, clientAdresse: formaterAdresseFacturation(identiteClient.siteFacturation), ...await copiesEmissionFacture(tx, facture, identiteClient), ...copiesEcheance }, include: factureInclude });
-        // FE-2d-3b : contrôle de la facture électronique (réglage) et RI-1 (toujours), sur la pièce telle qu'elle serait figée ;
-        // un refus annule toute la transaction, numéro compris (./controleFactureElectronique.ts).
-        await controlerPieceFigee(tx, facture.id, null);
-        await tx.ecritureFacture.createMany({ data: ecritures.map(e => ({ ...e, factureId: facture.id })) });
-        await tx.facture.update({ where: { id: facture.id }, data: { ecrituresScellees: true } });
-        await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: 'EMISSION', detail: `Numéro ${numero}, version légale ${mentions.id}, identité de l’émetteur ${identiteEmetteurId}` } });
-        return { facture: { ...maj, ecrituresScellees: true } };
-      });
+      const resultat = await transactionVerifiee((tx) => emettreBrouillon(tx, paramId(req), pieceVisible(paramId(req), req.user?.role), req.user!.id));
       if ('erreur' in resultat) {
-        if (resultat.erreur === 'NOT_FOUND') return res.status(404).json({ error: 'Facture introuvable.' });
-        if (resultat.erreur === 'ABANDONNEE') return res.status(409).json({ error: REFUS_PIECE_ABANDONNEE });
-        if (resultat.erreur === 'CHRONOLOGY') return res.status(409).json({ error: `La numérotation est chronologique : la dernière facture émise porte la date du ${dateFrancaise(resultat.limite)}. Ce brouillon ne peut plus être numéroté.` });
-        if (resultat.erreur === 'LEGAL_MENTIONS_MISSING') return res.status(409).json({ error: 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.' });
-        return res.status(409).json({ error: 'Seul un brouillon peut être émis.' });
+        const refus = reponseRefusEmission(resultat);
+        return res.status(refus.statut).json({ error: refus.message });
       }
       res.json(decimalToNumber(resultat.facture));
     } catch (error) {
-      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError || error instanceof DatePrestationManquanteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) return res.status(409).json({ error: error.message });
+      // Refus typés, nommés ici pour que le contrôle des messages d'erreur (tests/messages-erreur-serveur.test.mjs) les lise typés :
+      // les mêmes que reponseErreurEmission (./emission.ts), qui sert à la facturation automatique (lot K-2a).
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError
+        || error instanceof DatePrestationManquanteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) {
+        return res.status(409).json({ error: error.message });
+      }
       if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
-      if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: 'Numérotation de facture déjà attribuée, veuillez réessayer.' });
+      if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: REFUS_EMISSION_NUMERO_ATTRIBUE });
       res.status(500).json({ error: 'Émission de facture impossible.' });
     }
   });
