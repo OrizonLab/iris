@@ -15,9 +15,11 @@
 //   assistante technique sur les pièces de son périmètre), saisie comme annulation, en session seulement ; 8 conservation dix
 //   ans, règle (d), comme les envois, gel compris ;
 // - corps de la PR #989, choix par défaut C1 à C6, à confirmer : C1 route de lecture dédiée ; C2 la date d'obligation se compare
-//   à la date d'émission de la pièce (avertissement dès la pièce émise à partir de cette date) ; C3 texte « Entité publique » ;
-//   C4 texte sans date d'obligation, au conditionnel ; C5 toute pièce numérotée, annulée comprise ; C6 avertissement confirmé
-//   gardé avec la transmission ;
+//   à la date d'émission de la pièce (avertissement dès la pièce émise à partir de cette date) ; C3 avertissement « Entité
+//   publique » ; C4 avertissement sans date d'obligation renseignée ; C5 toute pièce numérotée, annulée comprise ; C6
+//   avertissement confirmé gardé avec la transmission ;
+// - avis de l'expert-comptable sur #989 : textes des trois avertissements (R-989-1 pour « Entité publique », N-989-2 pour
+//   « B2B France » daté, N-989-3 sans date d'obligation) ;
 // - ordre des refus écrit dans server/src/domaines/factures/transmissions.ts : garde (401, 403), saisie (400), pièce introuvable
 //   ou hors périmètre (404), pièce non émise (409), date hors bornes (400), avertissement non confirmé (409, code
 //   AVERTISSEMENT_A_CONFIRMER) ; textes des avertissements et des refus relus dans ce fichier et dans la migration
@@ -70,10 +72,20 @@ const BASE = {
   suppression: 'Transmission d\'une facture : une transmission ne se supprime qu\'une fois sa durée de conservation échue.',
   vidage: 'Vidage de « TransmissionFacture » interdit (TRUNCATE) : une entrée ne se supprime qu\'une fois sa durée de conservation échue.',
 };
-// Avertissements (choix 6). « B2B France » : texte proposé par l'avis de l'expert-comptable sur #986 (section 7, point 5) ; sans
-// date d'obligation : le même au conditionnel (C4) ; « Entité publique » : texte de Claude Code d'après EX-04 (C3). Textes à
-// relire par l'avis du lot : un changement de texte se voit ici.
+// Avertissements (choix 6), textes de l'avis de l'expert-comptable sur #989, recopiés mot pour mot (apostrophe typographique) :
+// « B2B France » daté, N-989-2 (guide pratique de la DGFiP, réponses 9, 10, 13 et 14 : Chorus Pro cité parmi les autres canaux,
+// copie de continuité) ; sans date d'obligation, N-989-3 (réponse 21 : avant la date, l'envoi habituel reste admis ; invite à
+// renseigner la date) ; « Entité publique », R-989-1 (réponse 17 : Chorus Pro, directement ou, pour une facture simple, par la
+// plateforme agréée ; module « facture de travaux »). Un changement de texte se voit ici. Textes écartés : ceux de K-2d avant
+// l'avis (« un envoi direct … n'est plus conforme », le texte au conditionnel, « par Chorus Pro ou par une plateforme agréée »),
+// gardés dans ANCIENS_AVERTISSEMENTS pour prouver qu'ils ne sont plus confirmables.
 const AVERTISSEMENT = {
+  b2b: (obligationFr) => `Depuis le ${obligationFr}, date à laquelle la société doit émettre ses factures électroniques, une facture à un client assujetti établi en France se transmet par une plateforme agréée : une transmission par un autre canal (Chorus Pro, courrier, courriel, remise en main propre) ne satisfait plus à cette obligation, même quand elle sert à assurer la continuité (plateforme indisponible, facture rejetée, destinataire introuvable). Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.`,
+  b2bSansDate: 'La date à laquelle la société doit émettre ses factures électroniques n’est pas renseignée dans Iris. À partir de cette date, une facture à un client assujetti établi en France se transmet par une plateforme agréée, et une transmission par un autre canal (Chorus Pro, courrier, courriel, remise en main propre) ne satisfait plus à cette obligation ; avant elle, l’envoi habituel reste admis. Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France, et faites renseigner cette date dans l’écran Société (section « Identité fiscale »).',
+  entitePublique: 'Une facture à une entité publique (services de l’État, collectivités locales, établissements publics) se transmet par Chorus Pro : par dépôt direct sur Chorus Pro ou, pour une facture simple, par la plateforme agréée de la société, qui l’achemine vers Chorus Pro. Une demande de paiement d’un marché de travaux passe par le module « facture de travaux » de Chorus Pro. Un envoi direct (courrier, courriel, remise en main propre) n’est pas conforme. Vérifiez le canal, ou le type du client s’il n’est pas une entité publique.',
+};
+// Textes d'avant l'avis sur #989 : une confirmation par l'un d'eux est refusée (409, texte en vigueur), sans écriture.
+const ANCIENS_AVERTISSEMENTS = {
   b2b: (obligationFr) => `Depuis le ${obligationFr}, date à laquelle la société doit émettre ses factures électroniques, une facture à un client assujetti établi en France se transmet par une plateforme agréée : un envoi direct (courrier, courriel, remise en main propre) n’est plus conforme. Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.`,
   b2bSansDate: 'Dès la date à laquelle la société doit émettre ses factures électroniques (date d’obligation non renseignée dans Iris), une facture à un client assujetti établi en France se transmet par une plateforme agréée : un envoi direct (courrier, courriel, remise en main propre) ne serait plus conforme. Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.',
   entitePublique: 'Une facture à une entité publique se transmet par Chorus Pro ou par une plateforme agréée : un envoi direct (courrier, courriel, remise en main propre) n’est pas conforme. Vérifiez le canal, ou le type du client s’il n’est pas une entité publique.',
@@ -509,14 +521,15 @@ if (!process.env.TEST_DATABASE_URL) {
     // ==================================================================================================================
 
     // Client « B2B France », canal hors plateforme : sans date d'obligation, 409 au code AVERTISSEMENT_A_CONFIRMER avec le texte
-    // au conditionnel (C4), sans écriture ; confirmé par son texte exact, 201, texte gardé avec la transmission (C6) ; confirmé par
-    // un autre texte (celui d'une autre situation), de nouveau 409, sans écriture ; plateforme agréée : aucun avertissement.
+    // sans date (C4, N-989-3 de l'avis sur #989), sans écriture ; confirmé par son texte exact, 201, texte gardé avec la
+    // transmission (C6) ; confirmé par un autre texte (celui d'une autre situation, ou le texte d'avant l'avis), de nouveau 409,
+    // sans écriture ; plateforme agréée : aucun avertissement.
     // Lectures écartées : un refus définitif (choix 6 : « et non un refus ») ; une confirmation booléenne ou approximative ;
     // l'avertissement perdu une fois confirmé ; un avertissement pour la plateforme agréée.
-    test('avertissement « B2B France » sans date d’obligation : 409 AVERTISSEMENT_A_CONFIRMER au texte conditionnel, sans écriture ; confirmé par le texte exact, 201 et texte gardé ; un autre texte, 409 ; plateforme agréée, aucun', async () => {
+    test('avertissement « B2B France » sans date d’obligation : 409 AVERTISSEMENT_A_CONFIRMER au texte qui invite à renseigner la date, sans écriture ; confirmé par le texte exact, 201 et texte gardé ; un autre texte ou celui d’avant l’avis, 409 ; plateforme agréée, aucun', async () => {
       const avertissement = await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()) }), 409, AVERTISSEMENT.b2bSansDate, 'courrier, sans date d’obligation');
       assert.deepEqual(avertissement.body, { error: AVERTISSEMENT.b2bSansDate, code: CODE_AVERTISSEMENT, avertissement: AVERTISSEMENT.b2bSansDate }, 'corps de la réponse');
-      for (const autre of [AVERTISSEMENT.b2b(fr(JM10())), AVERTISSEMENT.entitePublique, `${AVERTISSEMENT.b2bSansDate} `, AVERTISSEMENT.b2bSansDate.replaceAll('’', '\''), '']) {
+      for (const autre of [AVERTISSEMENT.b2b(fr(JM10())), AVERTISSEMENT.entitePublique, `${AVERTISSEMENT.b2bSansDate} `, AVERTISSEMENT.b2bSansDate.replaceAll('’', '\''), ANCIENS_AVERTISSEMENTS.b2bSansDate, '']) {
         const res = await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: autre }), 409, AVERTISSEMENT.b2bSansDate, `confirmation d’un autre texte : ${autre.slice(0, 30)}`);
         assert.equal(res.body.code, CODE_AVERTISSEMENT);
       }
@@ -539,14 +552,17 @@ if (!process.env.TEST_DATABASE_URL) {
     // transmission n'y entre pas (transmission datée de J, après une obligation au lendemain de l'émission : toujours aucun).
     // Lectures écartées : une comparaison stricte (« après » la date d'obligation : J − 10 = obligation, pas d'avertissement) ;
     // une comparaison à la date de la transmission ou au jour de la saisie (avertissement pour l'obligation à J − 9) ; le texte
-    // conditionnel gardé alors que la date est renseignée.
+    // sans date gardé alors que la date est renseignée ; le texte daté d'avant l'avis sur #989 encore confirmable.
     test('avertissement « B2B France » avec date d’obligation (C2) : pièce émise le jour même de l’obligation, texte daté en JJ-MM-AAAA ; obligation au lendemain de l’émission, aucun avertissement, quelle que soit la date de transmission', async () => {
       try {
         await reglerObligation(JM10());
         const res = await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()) }), 409, AVERTISSEMENT.b2b(fr(JM10())), 'obligation le jour de l’émission');
         assert.deepEqual([res.body.code, res.body.avertissement], [CODE_AVERTISSEMENT, AVERTISSEMENT.b2b(fr(JM10()))]);
-        // Le texte conditionnel ne vaut plus une fois la date renseignée.
-        await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate }), 409, AVERTISSEMENT.b2b(fr(JM10())), 'ancien texte confirmé');
+        // Le texte sans date ne vaut plus une fois la date renseignée, ni le texte daté d'avant l'avis sur #989.
+        await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2bSansDate }), 409, AVERTISSEMENT.b2b(fr(JM10())), 'texte sans date confirmé');
+        await b.refuse(() => noter(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: ANCIENS_AVERTISSEMENTS.b2b(fr(JM10())) }), 409, AVERTISSEMENT.b2b(fr(JM10())), 'texte daté d’avant l’avis confirmé');
+        // Chorus Pro, cité par le texte daté parmi les autres canaux (N-989-2), est averti du même texte.
+        await b.refuse(() => noter(f.b2b.id, { canal: 'CHORUS_PRO', dateTransmission: fr(J()) }), 409, AVERTISSEMENT.b2b(fr(JM10())), 'Chorus Pro, obligation le jour de l’émission');
         const confirmee = await notee(f.b2b.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.b2b(fr(JM10())) });
         assert.equal((await uneEnBase(confirmee.id)).avertissement, AVERTISSEMENT.b2b(fr(JM10())));
         // Pièce émise avant l'obligation : J − 10 < J − 9.
@@ -560,10 +576,11 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
-    // C3 : client « Entité publique », canal ni Chorus Pro ni plateforme agréée : avertissement, quelle que soit la date
-    // d'obligation (renseignée après l'émission, ou non) ; Chorus Pro et plateforme agréée : aucun. Client « Association » :
-    // aucun avertissement, quel que soit le canal. Lectures écartées : Chorus Pro averti pour une entité publique ; la règle de la
-    // date d'obligation appliquée aux entités publiques ; un avertissement pour un client d'un autre type.
+    // C3 : client « Entité publique », canal ni Chorus Pro ni plateforme agréée : avertissement au texte de R-989-1 (avis sur #989),
+    // quelle que soit la date d'obligation (renseignée après l'émission, ou non) ; Chorus Pro et plateforme agréée : aucun. Client
+    // « Association » : aucun avertissement, quel que soit le canal. Lectures écartées : Chorus Pro averti pour une entité
+    // publique ; la règle de la date d'obligation appliquée aux entités publiques ; un avertissement pour un client d'un autre
+    // type ; le texte d'avant l'avis (« par Chorus Pro ou par une plateforme agréée ») encore confirmable.
     test('avertissement « Entité publique » (C3) : courrier, remise en main propre et courriel hors d’Iris avertis, quelle que soit la date d’obligation ; Chorus Pro et plateforme agréée admis sans avertissement ; client « Association » jamais averti', async () => {
       try {
         for (const obligation of [null, lendemain(J())]) {
@@ -579,6 +596,7 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const canal of ['CHORUS_PRO', 'PLATEFORME_AGREEE']) {
         assert.equal((await notee(f.public.id, { canal, dateTransmission: fr(J()) })).avertissement, null, `${canal} : aucun avertissement`);
       }
+      await b.refuse(() => noter(f.public.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: ANCIENS_AVERTISSEMENTS.entitePublique }), 409, AVERTISSEMENT.entitePublique, 'texte d’avant l’avis (R-989-1) confirmé');
       const confirmee = await notee(f.public.id, { canal: 'COURRIER', dateTransmission: fr(J()), avertissementConfirme: AVERTISSEMENT.entitePublique });
       assert.equal((await uneEnBase(confirmee.id)).avertissement, AVERTISSEMENT.entitePublique, 'texte confirmé gardé');
       try {
@@ -701,6 +719,74 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(refusee.body.error, MSG.dejaAnnulee);
       const gagnante = reponses.find((r) => r.status === 200);
       assert.equal((await uneEnBase(t.id)).motifAnnulation, gagnante.body.annulation.motif);
+    });
+
+    // Audit des droits de #989, T1 : même cas, sans laisser la concurrence au hasard de l'ordonnancement. Une connexion du test
+    // tient le verrou de la ligne de la transmission ; les deux annulations l'attendent (deux attentes de verrou vues dans
+    // pg_stat_activity), puis il est rendu. Avec le verrou de la route (FOR UPDATE avant la relecture), la seconde relit une
+    // transmission annulée : 409. Sans lui, les deux relisent une transmission non annulée et la base refuse la seconde mise à
+    // jour : 500. Lecture écartée : un 409 obtenu parce que les deux requêtes se sont suivies sans se croiser.
+    test('annulation : deux annulations retenues sur le verrou de la transmission puis libérées ensemble : une seule réussit, l’autre reçoit 409 « déjà annulée »', async () => {
+      const t = await notee(f.annulations.id, { canal: 'COURRIER', dateTransmission: fr(J()) });
+      const cx = await b.pool.connect();
+      let reponses;
+      try {
+        await cx.query('BEGIN');
+        await cx.query(`SELECT 1 FROM "${TABLE}" WHERE "id" = $1 FOR UPDATE`, [t.id]);
+        const attentes = async () => (await b.sql.query(`SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> $1`, [cx.processID])).rows[0].n;
+        // `then` lance chaque requête tout de suite (supertest n'envoie rien avant).
+        const enCours = [
+          annuler(f.annulations.id, t.id, { motif: 'TEST première annulation retenue' }).then((r) => r),
+          annuler(f.annulations.id, t.id, { motif: 'TEST seconde annulation retenue' }, b.par('AD')).then((r) => r),
+        ];
+        const limite = Date.now() + 15_000;
+        while (await attentes() < 2) {
+          assert.ok(Date.now() < limite, 'les deux annulations attendent le verrou de la transmission');
+          await new Promise((fin) => setTimeout(fin, 20));
+        }
+        await cx.query('COMMIT');
+        reponses = await Promise.all(enCours);
+      } finally {
+        await cx.query('ROLLBACK').catch(() => {});
+        cx.release();
+      }
+      assert.deepEqual(reponses.map((r) => r.status).sort(), [200, 409], JSON.stringify(reponses.map((r) => r.body)));
+      assert.equal(reponses.find((r) => r.status === 409).body.error, MSG.dejaAnnulee);
+      assert.equal((await uneEnBase(t.id)).motifAnnulation, reponses.find((r) => r.status === 200).body.annulation.motif);
+    });
+
+    // Verrou de l'annulation restreint à la pièce du chemin (N4 de l'audit des droits de #989, appliqué au code : « AND
+    // "factureId" = … ») : une connexion du test tient le verrou d'une transmission de la pièce « Association » ; son annulation
+    // par le chemin d'une autre pièce, visible, répond 404 « Transmission introuvable. » sans attendre ce verrou (aucune attente de
+    // verrou dans pg_stat_activity tant que la réponse n'est pas arrivée), et rien n'est écrit. Lecture écartée : un verrou pris
+    // par le seul identifiant de la transmission (la requête attendrait la fin de la transaction du test, attente vue).
+    test('annulation : la transmission d’une autre pièce, verrouillée ailleurs, reçoit 404 « Transmission introuvable. » sans attendre son verrou, sans écriture', async () => {
+      const t = await notee(f.asso.id, { canal: 'COURRIER', dateTransmission: fr(J()) });
+      const avant = await b.empreinte();
+      const cx = await b.pool.connect();
+      let reponse = null;
+      try {
+        await cx.query('BEGIN');
+        await cx.query(`SELECT 1 FROM "${TABLE}" WHERE "id" = $1 FOR UPDATE`, [t.id]);
+        const attentes = async () => (await b.sql.query(`SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> $1`, [cx.processID])).rows[0].n;
+        const enCours = annuler(f.annulations.id, t.id, { motif: 'TEST chemin d’une autre pièce' }).then((r) => { reponse = r; });
+        const limite = Date.now() + 15_000;
+        while (reponse === null) {
+          assert.equal(await attentes(), 0, 'l’annulation par le chemin d’une autre pièce n’attend pas le verrou de la transmission');
+          assert.ok(Date.now() < limite, 'réponse attendue pendant que le verrou est tenu');
+          await new Promise((fin) => setTimeout(fin, 20));
+        }
+        await enCours;
+      } finally {
+        await cx.query('ROLLBACK').catch(() => {});
+        cx.release();
+      }
+      assert.equal(reponse.status, 404, JSON.stringify(reponse.body));
+      assert.equal(reponse.body.error, MSG.transmissionIntrouvable);
+      assert.deepEqual(tablesChangees(avant, await b.empreinte()), [], 'rien n’est écrit');
+      assert.equal((await uneEnBase(t.id)).motifAnnulation, null, 'la transmission reste non annulée');
     });
 
     // ==================================================================================================================

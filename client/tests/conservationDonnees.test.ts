@@ -45,16 +45,20 @@ import { dureeEnAns, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL,
 // tranchée par Claude Code le 21-12-2026 ; les listes de sigles admis restent inchangées). Lecture écartée : « (RGPD art. 5, 2) ».
 // Lot K-2c (décision de Nelson du 22-12-2026, « Dix ans, comme les factures », question Q-981-4 ; cadrage du lot, conservation des
 // passages) : quinze lignes ; une ligne « Passages de la facturation automatique des contrats récurrents », cinquième, après les
-// envois des pièces (place du tableau de docs/CONSERVATION-DONNEES.md), règle des dix ans depuis le jour du début du passage, choix
-// de la société, appliquée. Sa source cite « BOI-CF-COM-10-10-30 » : les deux gardes de codes (majuscules, réserves) lisent les
-// références BOI comme un tout, admis par B3, au lieu d'en prendre « COM » ou « COM-10 » pour un code interne.
+// envois des pièces (place du tableau de docs/CONSERVATION-DONNEES.md), règle des dix ans depuis le jour du début du passage,
+// appliquée ; nature « Règle légale, non réglable (piste d’audit fiable) ; durée retenue le 22-12-2026 : celle du journal des
+// factures » (R-986-1 de l'avis de l'expert-comptable sur #986, levée par l'avis sur #989 ; commentaire corrigé selon N-989-14 :
+// il disait encore « choix de la société », nature d'avant R-986-1). Sa source cite « BOI-CF-COM-10-10-30 » : les deux gardes de
+// codes (majuscules, réserves) lisent les références BOI comme un tout, admis par B3, au lieu d'en prendre « COM » ou « COM-10 »
+// pour un code interne.
 // Lot K-2d (transmission d'une facture ou d'un avoir faite hors d'Iris, notée avec sa date et son canal ; choix 8 du commentaire
 // 7953976007 de #980 : dix ans, règle (d), comme les envois, gel compris ; section 7, point 4, de l'avis de l'expert-comptable sur
 // #986) : seize lignes ; une ligne « Transmissions des factures et des avoirs faites hors d'Iris », cinquième, après les envois des
 // pièces et avant les passages de la facturation automatique (place que lui donne la bibliothèque ; le tableau de
 // docs/CONSERVATION-DONNEES.md doit la porter au même rang), règle des dix ans depuis la saisie ou l'annulation, nature légale,
-// appliquée ; la ligne du gel nomme les transmissions notées. Textes exacts : ceux du commit du code (72ced89), à relire par
-// l'expert-comptable.
+// appliquée ; la ligne du gel nomme les transmissions notées. Textes exacts : ceux du commit du code (72ced89), relus par l'avis de
+// l'expert-comptable sur #989 (P15 : conforme) ; source complétée selon N-989-11 de cet avis (« ; Livre des procédures fiscales,
+// art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) », texte qui impose la conservation, écrit comme sur la ligne des passages).
 
 // --- Sources du serveur : valeurs que rend GET /api/journal-administration à l'installation ---
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -162,12 +166,14 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     // ou, pour une transmission annulée, son annulation (le plus tardif des deux, transmission_facture_echue de la migration
     // 20261222160000). Lectures écartées : la ligne absente (transmissions gardées sans limite, ou comme les envois sans être
     // nommées) ; un départ à la date de la transmission (saisie au passé) ou à l'émission de la pièce ; une transmission annulée
-    // comptée depuis sa saisie ; une nature de réglage.
+    // comptée depuis sa saisie ; une nature de réglage. Source : N-989-11 de l'avis de l'expert-comptable sur #989 (le BOFiP sur
+    // la piste d'audit, puis le texte qui impose la conservation, écrit comme sur la ligne des passages) ; lecture écartée : la
+    // source d'avant l'avis, « BOI-TVA-DECLA-30-20-30-20 § 120 et 220 » seule.
     donnee: 'Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)',
     duree: 'Dix ans (règle des dix ans)',
     depart: 'Date de la saisie ou, pour une transmission annulée, de son annulation',
     nature: 'Règle légale, non réglable',
-    source: 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220',
+    source: 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220 ; Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20)',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {

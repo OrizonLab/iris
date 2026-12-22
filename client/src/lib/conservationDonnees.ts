@@ -131,7 +131,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       duree: regleDix,
       depart: 'Date de la saisie ou, pour une transmission annulée, de son annulation',
       nature: NATURE_LEGALE,
-      source: 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220',
+      source: 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220 ; Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20)',
       application: APPLICATION_APPLIQUEE,
     },
     {

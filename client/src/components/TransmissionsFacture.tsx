@@ -2,19 +2,21 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Truck } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useCompanyTimezone } from '../companyTimezoneContext';
-import { companyDateInputValue, jourFrancais } from '../lib/dateFormatting';
+import { jourFrancais } from '../lib/dateFormatting';
 import {
   CODE_AVERTISSEMENT_A_CONFIRMER, MOTIF_ANNULATION_MAX, MOTIF_ANNULATION_MIN, NOTE_SAISIE_TRANSMISSION, OPTIONS_CANAL_TRANSMISSION,
-  PASTILLE_APRES_EMISSION, libelleAnnulationTransmission, libelleTransmission, motifAnnulationValide,
+  PASTILLE_APRES_EMISSION, RAPPEL_DOUBLE_TRANSMISSION, libelleAnnulationTransmission, libelleTransmission, motifAnnulationValide,
   type CanalTransmission, type TransmissionNotee,
 } from '../lib/transmissionFacture';
 
 // ---------------------------------------------------------------------------
 // Panneau « Transmissions » d'une facture ou d'un avoir émis (lot K-2d), sous la liste des factures et sous la liste « à
 // transmettre » de la facturation automatique : les transmissions notées (annulées comprises, barrées, avec leur motif), la
-// saisie d'une transmission faite hors d'Iris (canal, date JJ-MM-AAAA, du jour par défaut) et l'annulation motivée d'une
+// saisie d'une transmission faite hors d'Iris (canal, date JJ-MM-AAAA, vide par défaut : N-989-8 de l'avis sur #989, choix
+// d'affichage par défaut, à confirmer) et l'annulation motivée d'une
 // transmission notée par erreur. Un avertissement du serveur (canal hors plateforme pour un client « B2B France » ou
-// « Entité publique », choix 6) s'affiche avec un bouton qui confirme la saisie ; changer le canal ou la date l'efface.
+// « Entité publique », choix 6) s'affiche avec un bouton qui confirme la saisie ; changer le canal ou la date l'efface. Une
+// pièce qui a déjà une transmission non annulée porte un rappel sur les doubles (N-989-7).
 // `onModifiee` : une transmission notée ou annulée, pour relire la liste qui a ouvert le panneau.
 // ---------------------------------------------------------------------------
 export function BoutonTransmissionsFacture({ libellePiece, ouvert, onBasculer }: { libellePiece: string; ouvert: boolean; onBasculer: () => void }) {
@@ -30,7 +32,7 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
   const [erreurLecture, setErreurLecture] = useState('');
   const [relecture, setRelecture] = useState(0);
   const [canal, setCanal] = useState<CanalTransmission | ''>('');
-  const [date, setDate] = useState(() => companyDateInputValue(fuseau));
+  const [date, setDate] = useState('');
   const [avertissement, setAvertissement] = useState<string | null>(null);
   const [erreur, setErreur] = useState('');
   const [succes, setSucces] = useState('');
@@ -79,7 +81,9 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
 
   const noter = async (e?: React.FormEvent, confirme?: string) => {
     e?.preventDefault();
+    setSucces('');
     if (!canal) { setErreur('Choisissez le canal de la transmission.'); return; }
+    if (!date.trim()) { setErreur('Indiquez la date de la transmission (JJ-MM-AAAA).'); return; }
     const resultat = await envoyer(`/factures/${encodeURIComponent(factureId)}/transmissions`, { canal, dateTransmission: date.trim(), ...(confirme ? { avertissementConfirme: confirme } : {}) });
     if (!resultat) return;
     const { reponse, data } = resultat;
@@ -90,6 +94,7 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
     if (!reponse.ok) { setErreur(data?.error || 'Enregistrement de la transmission impossible.'); return; }
     setAvertissement(null);
     setCanal('');
+    setDate('');
     setSucces(`Transmission de ${libellePiece} notée.`);
     setRelecture((n) => n + 1);
     onModifiee?.();
@@ -152,6 +157,7 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
 
       <form aria-label="Noter une transmission" onSubmit={(e) => void noter(e)} noValidate className="space-y-3 border-t pt-3">
         <h3 className="text-sm font-semibold m-0">Noter une transmission faite hors d’Iris</h3>
+        {transmissions?.some((transmission) => !transmission.annulation) && <p className="text-sm text-amber-800 m-0">{RAPPEL_DOUBLE_TRANSMISSION}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label htmlFor={`${id}-canal`} className="text-sm text-gray-700">Canal
             <select id={`${id}-canal`} className="form-input mt-1" value={canal} onChange={(e) => setCanal(e.target.value as CanalTransmission | '')}>

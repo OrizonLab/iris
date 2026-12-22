@@ -92,9 +92,9 @@ const TEXTE_ACTIVATION = 'Avant d’activer, adoptez une procédure écrite : qu
 // Calendrier du parcours (tous les jours ouvrés, aucun jour férié), tel que l'écran le dit (CalendrierSociete.tsx).
 const TEXTE_CALENDRIER = 'La facturation automatique n’émet les factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun).';
 const NOTE_MINUTEUR = 'La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.';
-// Lot K-2d : note de la liste, texte que client/src/lib/facturationAutomatique.ts attribue à l'avis de l'expert-comptable sur
-// #986 (section 7, point 6) ; il remplace celui de R-984-1 une fois livrée la transmission notée hors d'Iris.
-const NOTE_TRANSMISSION = 'Une facture sort de cette liste dès que sa transmission est enregistrée : envoi par courriel depuis l’écran Factures, ou transmission notée ici avec sa date et son canal (plateforme agréée, Chorus Pro, courrier, remise en main propre). Le courriel ne convient qu’à un client qui peut recevoir ses factures par courriel ; une facture à un client assujetti établi en France se transmet par une plateforme agréée à partir de la date d’obligation de la société.';
+// Lot K-2d : note de la liste, texte de N-989-1 de l'avis de l'expert-comptable sur #989 (cinq canaux, entité publique par Chorus
+// Pro), mot pour mot ; il remplace celui de l'avis sur #986 (section 7, point 6, quatre canaux), venu remplacer celui de R-984-1.
+const NOTE_TRANSMISSION = 'Une facture sort de cette liste dès que sa transmission est enregistrée : envoi par courriel depuis l’écran Factures, ou transmission notée ici avec sa date et son canal (plateforme agréée, Chorus Pro, courrier, remise en main propre, courriel envoyé hors d’Iris). Le courriel ne convient qu’à un client qui peut recevoir ses factures par courriel ; une facture à un client assujetti établi en France se transmet par une plateforme agréée à partir de la date d’obligation de la société, et une facture à une entité publique, par Chorus Pro.';
 const TITRE_FACTURES = 'Factures émises par Iris à transmettre au client';
 const TITRE_PERIODES = 'Périodes dues sans facture';
 const TITRE_PERIODES_REFUSEES = 'Périodes refusées : corrigez la cause ; Iris les reprend chaque jour ouvré, ou facturez-les à la main';
@@ -316,9 +316,10 @@ test('facturation automatique : l’administration active le réglage après le 
     await expect(montantFacture(rang).getByRole('button', { name: `Noter la transmission de la facture ${facture.numero}`, exact: true })).toHaveText(NOTER);
     await expect(rang.getByText('Non transmise le jour de son émission')).toHaveCount(0);
     await expect(zone.getByRole('alert')).toHaveCount(0);
-    // Note de la liste (lot K-2d, avis sur #986 ; R-984-1 avant lui), suivie du lien vers l'écran « Factures ». Lectures écartées :
-    // la note de R-984-1 (« ne s'enregistre pas encore dans Iris »), fausse depuis K-2d ; l'ancienne note « Une facture sort de
-    // cette liste dès qu'un envoi est enregistré… », muette sur la transmission notée.
+    // Note de la liste (lot K-2d, N-989-1 de l'avis sur #989 ; avis sur #986 et R-984-1 avant lui), suivie du lien vers l'écran
+    // « Factures ». Lectures écartées : la note de R-984-1 (« ne s'enregistre pas encore dans Iris »), fausse depuis K-2d ;
+    // l'ancienne note « Une facture sort de cette liste dès qu'un envoi est enregistré… », muette sur la transmission notée ; la
+    // note de l'avis sur #986, sans le courriel envoyé hors d'Iris ni l'entité publique.
     await expect(bloc(page, TITRE_FACTURES).locator('p')).toHaveText(`${NOTE_TRANSMISSION} Factures`);
     await expect(bloc(page, TITRE_FACTURES).getByRole('link', { name: 'Factures', exact: true })).toHaveAttribute('href', '/factures');
     // Périodes dues sans facture : celle du jour est sortie ; celle d'avant l'activation reste à la main.

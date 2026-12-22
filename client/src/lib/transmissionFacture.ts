@@ -42,6 +42,10 @@ export const PASTILLE_APRES_EMISSION = 'Transmise après le jour de son émissio
 // Rappel du panneau : ce que la saisie dit, et ce qu'elle ne fait pas (Iris ne transmet rien par ces canaux).
 export const NOTE_SAISIE_TRANSMISSION = 'Notez ici une transmission faite hors d’Iris, avec sa date et son canal : Iris ne transmet rien par ces canaux. Une transmission notée par erreur s’annule avec un motif ; elle reste visible, barrée.';
 
+// Rappel quand la pièce a déjà une transmission non annulée (N-989-7 de l'avis de l'expert-comptable sur #989 ; BOI-TVA-DECLA-
+// 30-20-30-20 § 120 ; guide pratique de la DGFiP, réponse 15).
+export const RAPPEL_DOUBLE_TRANSMISSION = 'Cette pièce a déjà une transmission notée : une seconde transmission est un double, à présenter au client comme « duplicata », « copie » ou « copie de continuité », et non comme une nouvelle facture.';
+
 const DATE_HEURE = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const;
 
 // « Transmise le JJ-MM-AAAA par courrier ; notée le JJ-MM-AAAA HH:MM par Nom ».

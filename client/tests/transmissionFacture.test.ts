@@ -14,13 +14,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CANAUX_TRANSMISSION, CODE_AVERTISSEMENT_A_CONFIRMER, LIBELLES_CANAL_TRANSMISSION, MOTIF_ANNULATION_MAX, MOTIF_ANNULATION_MIN,
-  OPTIONS_CANAL_TRANSMISSION, PASTILLE_APRES_EMISSION, libelleAnnulationTransmission, libelleTransmission, motifAnnulationValide,
-  type CanalTransmission,
+  OPTIONS_CANAL_TRANSMISSION, PASTILLE_APRES_EMISSION, RAPPEL_DOUBLE_TRANSMISSION, libelleAnnulationTransmission, libelleTransmission,
+  motifAnnulationValide, type CanalTransmission,
 } from '../src/lib/transmissionFacture.ts';
 
 // --- Source du serveur, pour vérifier que l'écran et l'API disent la même chose ---
 const racineServeur = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'server');
 const SOURCE_SERVEUR = readFileSync(path.join(racineServeur, 'src/domaines/factures/transmissions.ts'), 'utf8');
+const COMPOSANT = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src/components/TransmissionsFacture.tsx'), 'utf8');
 const constanteServeur = (nom: string): string => {
   const trouve = SOURCE_SERVEUR.match(new RegExp(`export const ${nom} = '([^']*)'`));
   assert.ok(trouve, `constante ${nom} introuvable dans server/src/domaines/factures/transmissions.ts`);
@@ -66,6 +67,36 @@ test('K-2d, choix 6 : le code de la réponse 409 qui demande de confirmer l’av
 
 test('K-2d : la pastille d’une transmission notée après le jour de l’émission (avis de l’expert-comptable sur #986, section 7, point 6)', () => {
   assert.equal(PASTILLE_APRES_EMISSION, 'Transmise après le jour de son émission');
+});
+
+// N-989-7 de l'avis de l'expert-comptable sur #989 (BOI-TVA-DECLA-30-20-30-20 § 120 : « veiller à ne pas envoyer accidentellement
+// des duplicatas » ; guide pratique de la DGFiP, réponse 15) : quand la pièce a déjà une transmission non annulée, le panneau
+// rappelle qu'une seconde transmission est un double. Texte de l'avis, mot pour mot (apostrophe typographique). Le panneau le prend
+// de la bibliothèque, sans le réécrire, au-dessus du formulaire de saisie ; il ne s'affiche que s'il reste une transmission non
+// annulée (le parcours factures-transmissions.spec.ts le vérifie dans le navigateur). Lectures écartées : un rappel affiché dès
+// la première saisie, ou encore affiché quand la seule transmission est annulée (compter les transmissions annulées).
+test('K-2d, N-989-7 : le rappel des doubles dit qu’une seconde transmission est un double, à présenter comme « duplicata », « copie » ou « copie de continuité », et le panneau ne le montre que si une transmission non annulée existe', () => {
+  assert.equal(RAPPEL_DOUBLE_TRANSMISSION, 'Cette pièce a déjà une transmission notée : une seconde transmission est un double, à présenter au client comme « duplicata », « copie » ou « copie de continuité », et non comme une nouvelle facture.');
+  assert.ok(!RAPPEL_DOUBLE_TRANSMISSION.includes('\''), 'apostrophe typographique');
+  assert.equal(COMPOSANT.split('{RAPPEL_DOUBLE_TRANSMISSION}').length, 2, 'le panneau affiche le rappel une fois, depuis la bibliothèque');
+  assert.ok(!COMPOSANT.includes('copie de continuité'), 'le panneau ne réécrit pas le texte');
+  assert.match(COMPOSANT, /\{transmissions\?\.some\(\(transmission\) => !transmission\.annulation\) && <p [^>]*>\{RAPPEL_DOUBLE_TRANSMISSION\}<\/p>\}/,
+    'condition : une transmission non annulée');
+});
+
+// N-989-8 de l'avis de l'expert-comptable sur #989, option (a) retenue par Claude Code (choix d'affichage par défaut, à
+// confirmer) : la date de la transmission n'est plus préremplie au jour ; sans date, le panneau refuse avant tout appel au
+// serveur ; après une saisie réussie, canal et date sont vidés. Lectures écartées : la date du jour proposée par défaut (une remise
+// de la veille saisie distraitement serait datée du jour, sans signal) ; la date gardée d'une saisie à la suivante. Le parcours
+// factures-transmissions.spec.ts le vérifie dans le navigateur (champ vide, refus sans requête, champs vidés).
+test('K-2d, N-989-8 : la date de la transmission est vide par défaut, exigée avant l’appel au serveur, et vidée après une saisie réussie', () => {
+  assert.match(COMPOSANT, /const \[date, setDate\] = useState\(''\);/, 'date vide par défaut');
+  assert.ok(!COMPOSANT.includes('companyDateInputValue'), 'aucune date du jour proposée');
+  const refus = 'if (!date.trim()) { setErreur(\'Indiquez la date de la transmission (JJ-MM-AAAA).\'); return; }';
+  const appel = 'const resultat = await envoyer(`/factures/${encodeURIComponent(factureId)}/transmissions`';
+  assert.ok(COMPOSANT.includes(refus), 'refus sans date');
+  assert.ok(COMPOSANT.indexOf(refus) < COMPOSANT.indexOf(appel), 'le refus précède l’appel au serveur');
+  assert.match(COMPOSANT, /setCanal\(''\);\n\s*setDate\(''\);\n\s*setSucces\(`Transmission de \$\{libellePiece\} notée\.`\);/, 'canal et date vidés après la saisie');
 });
 
 test('K-2d : une transmission se lit « Transmise le JJ-MM-AAAA par <canal> ; notée le JJ-MM-AAAA HH:MM par <auteur> », la date de transmission telle que saisie et l’heure de saisie au fuseau de la société', () => {

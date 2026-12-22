@@ -8,9 +8,12 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // du 22-12-2026 (10:34:07 UTC) à Q-981-5, mot pour mot : « Oui, date et canal » ; huit choix du commentaire 7953976007 de #980 :
 // liste fermée des canaux (choix 1) ; annulation motivée, la transmission restant visible et barrée ; avertissement à confirmer,
 // et non un refus, pour un canal hors plateforme d'un client « B2B France » à partir de la date d'obligation de la société
-// (choix 6 ; texte de l'avis de l'expert-comptable sur #986, section 7, point 5) ; une facture d'Iris notée transmise sort de la
-// liste « à transmettre » de la facturation automatique. Serveur : server/src/domaines/factures/transmissions.ts ; écrans :
-// components/TransmissionsFacture.tsx, ouvert depuis l'écran « Factures » et depuis la liste « à transmettre ».
+// (choix 6 ; texte daté de N-989-2 de l'avis de l'expert-comptable sur #989) ; une facture d'Iris notée transmise sort de la liste
+// « à transmettre » de la facturation automatique. Avis sur #989, notes appliquées par le code : date de la transmission vide par
+// défaut, exigée par l'écran avant tout envoi, vidée après une saisie réussie (N-989-8, option (a), choix d'affichage par défaut,
+// à confirmer) ; rappel des doubles quand la pièce a déjà une transmission non annulée (N-989-7). Serveur :
+// server/src/domaines/factures/transmissions.ts ; écrans : components/TransmissionsFacture.tsx, ouvert depuis l'écran « Factures »
+// et depuis la liste « à transmettre ».
 //
 // Parcours critique (pièces émises, droits de l'administration), dans Chromium : libellés français, dates JJ-MM-AAAA. Base
 // conservée : clients, comptes et libellés suffixés ; chaque parcours crée ses propres pièces, sans dépendre d'un autre fichier
@@ -21,12 +24,17 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const NOTE_SAISIE = 'Notez ici une transmission faite hors d’Iris, avec sa date et son canal : Iris ne transmet rien par ces canaux. Une transmission notée par erreur s’annule avec un motif ; elle reste visible, barrée.';
 const OPTIONS_CANAL = ['Choisir…', 'Plateforme agréée', 'Chorus Pro', 'Courrier', 'Remise en main propre', 'Courriel envoyé hors d’Iris'];
 const CANAL_ABSENT = 'Choisissez le canal de la transmission.';
+const DATE_ABSENTE = 'Indiquez la date de la transmission (JJ-MM-AAAA).';
+// N-989-7 de l'avis sur #989 (BOI-TVA-DECLA-30-20-30-20 § 120 ; guide pratique de la DGFiP, réponse 15).
+const RAPPEL_DOUBLE = 'Cette pièce a déjà une transmission notée : une seconde transmission est un double, à présenter au client comme « duplicata », « copie » ou « copie de continuité », et non comme une nouvelle facture.';
 const MOTIF_INVALIDE = 'Le motif doit compter de 3 à 500 caractères, sans caractère de contrôle.';
 const ANNULEE = 'Transmission annulée : elle reste visible, barrée, avec son motif.';
 const REFUS_DATE = 'La date de la transmission doit être valide au format JJ-MM-AAAA.';
 const refusAvantEmission = (emission: string) => `La transmission ne peut pas précéder l’émission de la pièce, le ${emission}.`;
 const refusFuture = (aujourdhui: string) => `La transmission ne peut pas être datée après aujourd’hui, le ${aujourdhui}.`;
-const avertissementB2bFrance = (obligation: string) => `Depuis le ${obligation}, date à laquelle la société doit émettre ses factures électroniques, une facture à un client assujetti établi en France se transmet par une plateforme agréée : un envoi direct (courrier, courriel, remise en main propre) n’est plus conforme. Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.`;
+// N-989-2 de l'avis sur #989 (guide pratique de la DGFiP, réponses 9, 10, 13 et 14), mot pour mot. Lecture écartée : le texte
+// d'avant l'avis, « un envoi direct (courrier, courriel, remise en main propre) n’est plus conforme ».
+const avertissementB2bFrance = (obligation: string) => `Depuis le ${obligation}, date à laquelle la société doit émettre ses factures électroniques, une facture à un client assujetti établi en France se transmet par une plateforme agréée : une transmission par un autre canal (Chorus Pro, courrier, courriel, remise en main propre) ne satisfait plus à cette obligation, même quand elle sert à assurer la continuité (plateforme indisponible, facture rejetée, destinataire introuvable). Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.`;
 const TITRE_FACTURES_A_TRANSMETTRE = 'Factures émises par Iris à transmettre au client';
 
 type Compte = { id: string; name: string };
@@ -138,7 +146,7 @@ async function sansCodeNiDateIso(zone: Locator) {
   expect(texte).not.toMatch(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)|PLATEFORME_AGREE|CHORUS_PRO|COURRIER|REMISE_EN_MAIN_PROPRE|COURRIEL_HORS_IRIS|AVERTISSEMENT_A_CONFIRMER|undefined|null|NaN|T\d{2}:\d{2}/);
 }
 
-test('écran Factures : l’administration note la transmission par courrier d’une facture émise, datée JJ-MM-AAAA, après les refus de saisie affichés tels quels, puis l’annule avec un motif : elle reste listée, barrée, avec son motif', async ({ connexion, request, session }) => {
+test('écran Factures : l’administration note la transmission par courrier d’une facture émise, datée JJ-MM-AAAA (champ vide par défaut, exigé par l’écran), après les refus de saisie affichés tels quels, voit le rappel des doubles, puis l’annule avec un motif : elle reste listée, barrée, avec son motif, et le rappel disparaît', async ({ connexion, request, session }) => {
   test.slow();
   await horsDuPassageDeMinuit();
   const a = outilsApi(request, session.token);
@@ -173,16 +181,26 @@ test('écran Factures : l’administration note la transmission par courrier d�
     const canal = formulaire.getByLabel('Canal');
     const date = formulaire.getByLabel('Date de la transmission');
     const noter = formulaire.getByRole('button', { name: 'Noter la transmission', exact: true });
-    // Liste fermée des canaux, en français (choix 1) ; date du jour de la société par défaut, au format JJ-MM-AAAA.
+    // Liste fermée des canaux, en français (choix 1) ; date vide par défaut, au format JJ-MM-AAAA indiqué (N-989-8 de l'avis sur
+    // #989 ; lecture écartée : la date du jour préremplie). Aucune transmission : pas de rappel des doubles (N-989-7).
     await expect(canal.locator('option')).toHaveText(OPTIONS_CANAL);
     await expect(canal).toHaveValue('');
-    await expect(date).toHaveValue(aujourdhui);
+    await expect(date).toHaveValue('');
     await expect(date).toHaveAttribute('placeholder', 'JJ-MM-AAAA');
+    await expect(zone.getByText(RAPPEL_DOUBLE, { exact: true })).toHaveCount(0);
 
-    // 2. Sans canal : refus de l'écran, rien n'est envoyé.
+    // 2. Sans canal : refus de l'écran, rien n'est envoyé. Avec un canal et sans date (ou des espaces seuls) : refus de l'écran,
+    // rien n'est envoyé (N-989-8).
     await noter.click();
     await expect(formulaire.getByRole('alert')).toHaveText(CANAL_ABSENT);
     expect(ecritures, 'aucune écriture sans canal').toEqual([]);
+    await canal.selectOption({ label: 'Courrier' });
+    for (const saisie of ['', '   ']) {
+      await date.fill(saisie);
+      await noter.click();
+      await expect(formulaire.getByRole('alert'), `date « ${saisie} »`).toHaveText(DATE_ABSENTE);
+    }
+    expect(ecritures, 'aucune écriture sans date').toEqual([]);
 
     // 3. Refus du serveur, affichés tels quels : date mal formée, date d'avant l'émission, date de demain ; rien n'est écrit.
     await canal.selectOption({ label: 'Courrier' });
@@ -199,13 +217,16 @@ test('écran Factures : l’administration note la transmission par courrier d�
     }
     expect((await a.lire<{ transmissions: Transmission[] }>(`/factures/${facture.id}/transmissions`)).transmissions, 'aucune transmission écrite par un refus').toEqual([]);
 
-    // 4. Transmission par courrier, datée du jour : notée, listée, sans avertissement ni pastille (même jour que l'émission).
+    // 4. Transmission par courrier, datée du jour : notée, listée, sans avertissement ni pastille (même jour que l'émission) ;
+    // canal et date vidés pour la saisie suivante (N-989-8) ; le rappel des doubles apparaît (N-989-7).
     await date.fill(aujourdhui);
     const reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
     expect(reponse.status(), await reponse.text()).toBe(201);
     await expect(formulaire.getByRole('status')).toHaveText(`Transmission de ${libelle} notée.`);
     await expect(formulaire.getByRole('alert')).toHaveCount(0);
     await expect(canal, 'canal remis à « Choisir… » après la saisie').toHaveValue('');
+    await expect(date, 'date vidée après la saisie').toHaveValue('');
+    await expect(formulaire.getByText(RAPPEL_DOUBLE, { exact: true }), 'rappel des doubles après une transmission notée').toBeVisible();
     const [lue] = (await a.lire<{ transmissions: Transmission[] }>(`/factures/${facture.id}/transmissions`)).transmissions;
     expect(lue && [lue.canal, lue.dateTransmission, lue.apresEmission, lue.avertissement, lue.auteurNom, lue.annulation])
       .toEqual(['COURRIER', isoDe(aujourdhui), false, null, admin.name, null]);
@@ -246,9 +267,11 @@ test('écran Factures : l’administration note la transmission par courrier d�
     await expect(element.locator('p').first()).toHaveText(`Transmise le ${aujourdhui} par courrier ; notée le ${heureSociete(lue.createdAt)} par ${admin.name}`);
     await expect(element.locator('p').nth(1)).toHaveText(`Annulée le ${heureSociete(annulee.annulation!.le)} par ${admin.name} : TEST Saisie en double K2D`);
     await expect(element.getByRole('button', { name: /^Annuler la transmission du / })).toHaveCount(0);
+    // La seule transmission est annulée : plus de rappel des doubles (lecture écartée : les annulées comptées).
+    await expect(zone.getByText(RAPPEL_DOUBLE, { exact: true }), 'aucun rappel quand la seule transmission est annulée').toHaveCount(0);
     await sansCodeNiDateIso(zone);
 
-    // 6. Relue après un rechargement : la même transmission, toujours barrée.
+    // 6. Relue après un rechargement : la même transmission, toujours barrée, sans rappel des doubles.
     await page.reload({ waitUntil: 'networkidle' });
     const ligneRelue = await ligneDe(page, client.raisonSociale, facture.numero!);
     await ligneRelue.getByRole('button', { name: `Transmissions de ${libelle}`, exact: true }).click();
@@ -256,6 +279,7 @@ test('écran Factures : l’administration note la transmission par courrier d�
     await expect(elements(zoneRelue)).toHaveCount(1);
     await expect(elements(zoneRelue).locator('p').first()).toHaveClass(/line-through/);
     await expect(elements(zoneRelue).locator('p').nth(1)).toHaveText(`Annulée le ${heureSociete(annulee.annulation!.le)} par ${admin.name} : TEST Saisie en double K2D`);
+    await expect(zoneRelue.getByText(RAPPEL_DOUBLE, { exact: true })).toHaveCount(0);
     // « Fermer » referme le panneau.
     await zoneRelue.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(zoneRelue).toHaveCount(0);
@@ -291,12 +315,16 @@ test('écran Factures : pour un client « B2B France » à partir de la date d�
     const zone = panneau(page, libelle);
     const formulaire = formulaireSaisie(zone);
     const canal = formulaire.getByLabel('Canal');
+    const date = formulaire.getByLabel('Date de la transmission');
     const noter = formulaire.getByRole('button', { name: 'Noter la transmission', exact: true });
     const confirmer = formulaire.getByRole('button', { name: 'Confirmer et noter la transmission', exact: true });
     const texte = avertissementB2bFrance(aujourdhui);
 
-    // 1. Courriel envoyé hors d'Iris : 409, l'avertissement daté s'affiche ; « Noter la transmission » attend la confirmation.
+    // 1. Courriel envoyé hors d'Iris, daté du jour (champ vide par défaut, N-989-8) : 409, l'avertissement daté s'affiche ;
+    // « Noter la transmission » attend la confirmation.
+    await expect(date).toHaveValue('');
     await canal.selectOption({ label: 'Courriel envoyé hors d’Iris' });
+    await date.fill(aujourdhui);
     let reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
     expect(reponse.status()).toBe(409);
     expect(await reponse.json()).toMatchObject({ code: 'AVERTISSEMENT_A_CONFIRMER', avertissement: texte });
@@ -304,10 +332,16 @@ test('écran Factures : pour un client « B2B France » à partir de la date d�
     await expect(confirmer).toBeEnabled();
     await expect(noter).toBeDisabled();
     expect((await a.lire<{ transmissions: Transmission[] }>(`/factures/${facture.id}/transmissions`)).transmissions, 'rien d’écrit avant la confirmation').toEqual([]);
-    // 2. Changer de canal efface l'avertissement, qui ne vaut que pour la saisie qui l'a fait naître.
+    // 2. Changer de canal, ou de date, efface l'avertissement, qui ne vaut que pour la saisie qui l'a fait naître.
     await canal.selectOption({ label: 'Courrier' });
     await expect(formulaire.getByRole('alert')).toHaveCount(0);
     await expect(noter).toBeEnabled();
+    reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
+    expect(reponse.status()).toBe(409);
+    await expect(formulaire.getByRole('alert').locator('p')).toHaveText(texte);
+    await date.fill('');
+    await expect(formulaire.getByRole('alert'), 'date changée : avertissement effacé').toHaveCount(0);
+    await date.fill(aujourdhui);
     reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
     expect(reponse.status()).toBe(409);
     await expect(formulaire.getByRole('alert').locator('p')).toHaveText(texte);
@@ -318,13 +352,22 @@ test('écran Factures : pour un client « B2B France » à partir de la date d�
     expect(corpsEnvoyes.slice(0, -1).every((corps) => !('avertissementConfirme' in corps)), 'aucune confirmation envoyée avant le clic').toBe(true);
     await expect(formulaire.getByRole('status')).toHaveText(`Transmission de ${libelle} notée.`);
     await expect(formulaire.getByRole('alert')).toHaveCount(0);
+    await expect(canal, 'canal vidé après la saisie confirmée').toHaveValue('');
+    await expect(date, 'date vidée après la saisie confirmée').toHaveValue('');
     const [courrier] = (await a.lire<{ transmissions: Transmission[] }>(`/factures/${facture.id}/transmissions`)).transmissions;
     expect([courrier.canal, courrier.avertissement, courrier.auteurNom]).toEqual(['COURRIER', texte, admin.name]);
     await expect(elements(zone)).toHaveCount(1);
     await expect(elements(zone).first().locator('p').nth(1)).toHaveText(`Avertissement confirmé à la saisie : ${texte}`);
+    await expect(formulaire.getByText(RAPPEL_DOUBLE, { exact: true }), 'rappel des doubles après la première transmission').toBeVisible();
 
-    // 4. Plateforme agréée : aucun avertissement, notée d'emblée ; la plus récente s'affiche en tête.
+    // 4. Plateforme agréée : la date n'est pas reprise de la saisie précédente (refus de l'écran, rien n'est envoyé) ; datée du jour,
+    // aucun avertissement, notée d'emblée ; la plus récente s'affiche en tête.
     await canal.selectOption({ label: 'Plateforme agréée' });
+    const envoisAvant = corpsEnvoyes.length;
+    await noter.click();
+    await expect(formulaire.getByRole('alert')).toHaveText(DATE_ABSENTE);
+    expect(corpsEnvoyes.length, 'aucun envoi sans date').toBe(envoisAvant);
+    await date.fill(aujourdhui);
     reponse = await cliquerEtAttendre(page, noter, cheminTransmissions);
     expect(reponse.status(), await reponse.text()).toBe(201);
     expect(corpsEnvoyes.at(-1)).toEqual({ canal: 'PLATEFORME_AGREEE', dateTransmission: aujourdhui });
@@ -341,7 +384,7 @@ test('écran Factures : pour un client « B2B France » à partir de la date d�
   }
 });
 
-test('facturation automatique : « Noter la transmission » d’une facture émise par Iris, dans la liste à transmettre, la sort de la liste ; la transmission annulée, la facture y revient', async ({ connexion, request, session }) => {
+test('facturation automatique : « Noter la transmission » d’une facture émise par Iris, dans la liste à transmettre, la sort de la liste et fait paraître le rappel des doubles ; la transmission annulée, la facture y revient et le rappel disparaît', async ({ connexion, request, session }) => {
   test.slow();
   await horsDuPassageDeMinuit();
   const a = outilsApi(request, session.token);
@@ -387,9 +430,13 @@ test('facturation automatique : « Noter la transmission » d’une facture émi
     const zone = panneau(page, libelle);
     await expect(zone.getByText('Aucune transmission notée.', { exact: true })).toBeVisible();
     const formulaire = formulaireSaisie(zone);
-    await expect(formulaire.getByLabel('Date de la transmission')).toHaveValue(aujourdhui);
-    // 2. Remise en main propre, datée du jour : la facture sort de la liste à transmettre ; le panneau reste ouvert.
+    // Date vide par défaut (N-989-8 de l'avis sur #989) ; aucun rappel des doubles avant la première transmission (N-989-7).
+    await expect(formulaire.getByLabel('Date de la transmission')).toHaveValue('');
+    await expect(zone.getByText(RAPPEL_DOUBLE, { exact: true })).toHaveCount(0);
+    // 2. Remise en main propre, datée du jour : la facture sort de la liste à transmettre ; le panneau reste ouvert, avec le
+    // rappel des doubles.
     await formulaire.getByLabel('Canal').selectOption({ label: 'Remise en main propre' });
+    await formulaire.getByLabel('Date de la transmission').fill(aujourdhui);
     const reponse = await cliquerEtAttendre(page, formulaire.getByRole('button', { name: 'Noter la transmission', exact: true }), `/api/factures/${facture.id}/transmissions`);
     expect(reponse.status(), await reponse.text()).toBe(201);
     await expect(formulaire.getByRole('status')).toHaveText(`Transmission de ${libelle} notée.`);
@@ -397,7 +444,8 @@ test('facturation automatique : « Noter la transmission » d’une facture émi
     await expect(elements(zone)).toHaveCount(1);
     await expect(elements(zone).locator('p').first()).toHaveText(new RegExp(`^Transmise le ${aujourdhui} par remise en main propre ; notée le ${aujourdhui} \\d{2}:\\d{2} par K2D Liste ${suffixe}$`));
     expect((await a.lire<Etat>('/contrats-recurrents/facturation-automatique')).facturesAEnvoyer.map((f) => f.id), 'facture sortie de la liste de l’API').not.toContain(facture.id);
-    // 3. Transmission annulée (saisie par erreur) : la facture revient dans la liste à transmettre.
+    await expect(formulaire.getByText(RAPPEL_DOUBLE, { exact: true })).toBeVisible();
+    // 3. Transmission annulée (saisie par erreur) : la facture revient dans la liste à transmettre ; plus de rappel des doubles.
     await elements(zone).getByRole('button', { name: `Annuler la transmission du ${aujourdhui}`, exact: true }).click();
     const formAnnulation = zone.getByRole('form', { name: 'Annuler la transmission' });
     await formAnnulation.getByLabel('Motif de l’annulation (obligatoire)').fill('TEST Remise notée sur la mauvaise facture K2D');
@@ -407,6 +455,7 @@ test('facturation automatique : « Noter la transmission » d’une facture émi
     await expect(zone.getByRole('status')).toHaveText(ANNULEE);
     await expect(rang).toHaveCount(1);
     await expect(elements(zone).locator('p').first()).toHaveClass(/line-through/);
+    await expect(zone.getByText(RAPPEL_DOUBLE, { exact: true }), 'aucun rappel quand la seule transmission est annulée').toHaveCount(0);
     expect((await a.lire<Etat>('/contrats-recurrents/facturation-automatique')).facturesAEnvoyer.map((f) => f.id), 'facture revenue dans la liste de l’API').toContain(facture.id);
     await sansCodeNiDateIso(zone);
   } finally {

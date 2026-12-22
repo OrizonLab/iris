@@ -87,7 +87,7 @@ const jours = (n: number) => `${n} ${n === 1 ? 'jour' : 'jours'}`;
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 const enFrancais = (noms: string[]) => (noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
 
-// Quinze lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
+// Seize lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
 function lignesAttendues(v: Valeurs): string[][] {
   const dix = ans(v.conservationReferentielsAns);
   const regleDix = `${majuscule(dix)} (règle des ${dix})`;
@@ -105,9 +105,11 @@ function lignesAttendues(v: Valeurs): string[][] {
     ['Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers', dureeComptesRendus, `Plus tardive de la création du compte rendu et des factures ou avoirs émis rattachés à l’intervention, ${RATTACHEMENTS}`, 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)', 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490) ; intervention non facturée : aucune durée légale, durée choisie par la société (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste', APPLIQUEE],
     ['Journal des factures et des avoirs, du plan comptable et des règles comptables', `${regleDix} ; jamais pour l’annulation d’une facture annulée sans avoir`, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 220 et 480', APPLIQUEE],
     ['Envois des factures, avoirs, devis et contrats de maintenance', regleDix, 'Date de l’envoi', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 70 et 120 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
-    // Lot K-2d : transmissions notées hors d'Iris, dix ans lus de l'API, depuis la saisie ou l'annulation. Lectures écartées : la
-    // ligne absente ; « dix ans » écrit en dur quand l'API rend une autre durée (N3) ; un départ à la date de la transmission.
-    ['Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)', regleDix, 'Date de la saisie ou, pour une transmission annulée, de son annulation', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220', APPLIQUEE],
+    // Lot K-2d : transmissions notées hors d'Iris, dix ans lus de l'API, depuis la saisie ou l'annulation ; source complétée selon
+    // N-989-11 de l'avis de l'expert-comptable sur #989. Lectures écartées : la ligne absente ; « dix ans » écrit en dur quand l'API
+    // rend une autre durée (N3) ; un départ à la date de la transmission ; la source d'avant l'avis, sans le Livre des procédures
+    // fiscales.
+    ['Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)', regleDix, 'Date de la saisie ou, pour une transmission annulée, de son annulation', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220 ; Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20)', APPLIQUEE],
     // Lot K-2c : passages de la facturation automatique ; nature légale (piste d'audit fiable) et durée retenue le 22-12-2026 :
     // R-986-1 de l'avis de l'expert-comptable sur #986. Lectures écartées : la ligne absente ; « Choix de la société (décision du
     // 22-12-2026 : même durée que les factures) », nature d'avant R-986-1 ; un départ à la fin du passage ; « dix ans » écrit en

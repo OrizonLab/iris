@@ -45,14 +45,14 @@ export const REFUS_TRANSMISSION_DEJA_ANNULEE = 'Cette transmission est déjà an
 export const REFUS_CONFIRMATION_INVALIDE = 'Confirmation de l’avertissement invalide : rouvrez le formulaire.';
 export const CODE_AVERTISSEMENT_A_CONFIRMER = 'AVERTISSEMENT_A_CONFIRMER';
 
-// Textes de l'avertissement (choix 6). Client « B2B France » : texte proposé par l'avis de l'expert-comptable sur #986
-// (section 7, point 5), et, sans date d'obligation renseignée, le même au conditionnel. Client « Entité publique » : même
-// principe (EX-04 de docs/FACTURATION-ELECTRONIQUE-CIBLE.md, « Secteur public : Chorus Pro ou PA »), texte de Claude Code, à
-// relire par l'avis du lot.
+// Textes de l'avertissement (choix 6), ceux de l'avis de l'expert-comptable sur #989 (guide pratique de la DGFiP sur la
+// facturation électronique, mise à jour de décembre 2026, réponses 9, 10, 13, 14, 17 et 21). Client « B2B France » : texte daté
+// (N-989-2) et, sans date d'obligation renseignée, texte qui invite à la renseigner (N-989-3). Client « Entité publique » :
+// R-989-1 (Chorus Pro, directement ou, pour une facture simple, par la plateforme agréée ; module « facture de travaux »).
 export const avertissementB2bFrance = (dateObligation: string) =>
-  `Depuis le ${jourFr(dateObligation)}, date à laquelle la société doit émettre ses factures électroniques, une facture à un client assujetti établi en France se transmet par une plateforme agréée : un envoi direct (courrier, courriel, remise en main propre) n’est plus conforme. Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.`;
-export const AVERTISSEMENT_B2B_FRANCE_SANS_DATE = 'Dès la date à laquelle la société doit émettre ses factures électroniques (date d’obligation non renseignée dans Iris), une facture à un client assujetti établi en France se transmet par une plateforme agréée : un envoi direct (courrier, courriel, remise en main propre) ne serait plus conforme. Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.';
-export const AVERTISSEMENT_ENTITE_PUBLIQUE = 'Une facture à une entité publique se transmet par Chorus Pro ou par une plateforme agréée : un envoi direct (courrier, courriel, remise en main propre) n’est pas conforme. Vérifiez le canal, ou le type du client s’il n’est pas une entité publique.';
+  `Depuis le ${jourFr(dateObligation)}, date à laquelle la société doit émettre ses factures électroniques, une facture à un client assujetti établi en France se transmet par une plateforme agréée : une transmission par un autre canal (Chorus Pro, courrier, courriel, remise en main propre) ne satisfait plus à cette obligation, même quand elle sert à assurer la continuité (plateforme indisponible, facture rejetée, destinataire introuvable). Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France.`;
+export const AVERTISSEMENT_B2B_FRANCE_SANS_DATE = 'La date à laquelle la société doit émettre ses factures électroniques n’est pas renseignée dans Iris. À partir de cette date, une facture à un client assujetti établi en France se transmet par une plateforme agréée, et une transmission par un autre canal (Chorus Pro, courrier, courriel, remise en main propre) ne satisfait plus à cette obligation ; avant elle, l’envoi habituel reste admis. Vérifiez le canal, ou le type du client s’il n’est pas un assujetti établi en France, et faites renseigner cette date dans l’écran Société (section « Identité fiscale »).';
+export const AVERTISSEMENT_ENTITE_PUBLIQUE = 'Une facture à une entité publique (services de l’État, collectivités locales, établissements publics) se transmet par Chorus Pro : par dépôt direct sur Chorus Pro ou, pour une facture simple, par la plateforme agréée de la société, qui l’achemine vers Chorus Pro. Une demande de paiement d’un marché de travaux passe par le module « facture de travaux » de Chorus Pro. Un envoi direct (courrier, courriel, remise en main propre) n’est pas conforme. Vérifiez le canal, ou le type du client s’il n’est pas une entité publique.';
 
 // JJ-MM-AAAA d'un jour AAAA-MM-JJ.
 function jourFr(jour: string): string {
@@ -183,7 +183,7 @@ export function enregistrerRoutesTransmissionsFactures(app: Express): void {
     try {
       const transmission = await transactionVerifiee(async (tx) => {
         const piece = await pieceATransmettre(tx, paramId(req), req.user?.role);
-        await tx.$queryRaw`SELECT 1 FROM "TransmissionFacture" WHERE "id" = ${transmissionId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT 1 FROM "TransmissionFacture" WHERE "id" = ${transmissionId} AND "factureId" = ${piece.id} FOR UPDATE`;
         const existante = await tx.transmissionFacture.findFirst({ where: { id: transmissionId, factureId: piece.id }, select: { id: true, motifAnnulation: true } });
         if (!existante) return refuser(404, REFUS_TRANSMISSION_INTROUVABLE);
         if (existante.motifAnnulation) return refuser(409, REFUS_TRANSMISSION_DEJA_ANNULEE);
