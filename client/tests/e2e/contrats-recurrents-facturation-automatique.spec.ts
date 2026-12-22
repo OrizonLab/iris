@@ -200,8 +200,11 @@ test('facturation automatique : l’administration active le réglage après le 
     const client = await creerClientDeType('ASSOCIATION', 'facturation automatique K2B');
     const libelleJour = `Télésurveillance du jour K2B ${suffixe}`;
     const libelleAvant = `Télésurveillance d’avant K2B ${suffixe}`;
-    const contrat = (libelle: string, dateDebut: string, quantite: string, prix: string, clientId = client.id) => envoyer<{ id: string }>('post', '/contrats-recurrents', {
-      clientId, type: 'ABONNEMENT', libelle, dateDebut, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+    // Lot K-3a-1 : le préavis est exigé ; le régime de consommation l'est pour le client « B2B UE » (non pour une association,
+    // où « oui » est proposé si la clé est absente).
+    const contrat = (libelle: string, dateDebut: string, quantite: string, prix: string, clientId = client.id, regimeConsommateur?: boolean) => envoyer<{ id: string }>('post', '/contrats-recurrents', {
+      clientId, type: 'ABONNEMENT', libelle, dateDebut, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1,
+      ...(regimeConsommateur === undefined ? {} : { regimeConsommateur }),
       lignes: [{ designation: `Ligne ${libelle}`, nature: 'PRESTATION', quantite, prixUnitaireHt: prix, periodePrix: 'MOIS', tauxTva: '20', dateDebut }],
     });
     const contratJour = await contrat(libelleJour, aujourdhui, '30', saisie(joursDuMois * parJour));
@@ -209,7 +212,7 @@ test('facturation automatique : l’administration active le réglage après le 
     // Contrat « refusé » (R-984-2 ; lot K-2c) : client « B2B UE » au site de facturation en France, son brouillon porte un signal.
     const clientRefus = await creerClientDeType('B2B_UE', 'facturation automatique refusée K2C');
     const libelleRefus = `Télésurveillance refusée K2C ${suffixe}`;
-    const contratRefus = await contrat(libelleRefus, aujourdhui, '30', saisie(joursDuMois * parJour), clientRefus.id);
+    const contratRefus = await contrat(libelleRefus, aujourdhui, '30', saisie(joursDuMois * parJour), clientRefus.id, false);
     // Contrat « désactivé » (lot K-2c) : son client sera désactivé après l'activation, avant le passage.
     const clientDesactive = await creerClientDeType('ASSOCIATION', 'facturation automatique désactivée K2C');
     const libelleDesactive = `Télésurveillance désactivée K2C ${suffixe}`;

@@ -76,6 +76,12 @@ const REFUS_PERIODICITE = 'Choisissez la périodicité de facturation : mensuell
 const REFUS_TERME = 'Choisissez le terme de facturation : à échoir ou échu.';
 const REFUS_RECONDUCTION_EXIGEE = 'Avec un engagement, choisissez la reconduction tacite : oui ou non.';
 const REFUS_RECONDUCTION_SANS_ENGAGEMENT = 'Un contrat sans engagement court jusqu’à sa résiliation : il n’a pas de reconduction tacite.';
+// Options du cycle de vie (lot K-3a-1 ; réponses de Nelson du 22-12-2026, issue #995).
+const REFUS_PREAVIS_EXIGE = 'Indiquez le préavis de résiliation, en mois entiers (0 pour aucun préavis).';
+const REFUS_DUREE_RECONDUCTION_EXIGEE = 'Avec une reconduction tacite, indiquez la durée de chaque reconduction, en mois.';
+const REFUS_DUREE_RECONDUCTION_SANS_RECONDUCTION = 'Sans reconduction tacite, le contrat n’a pas de durée de reconduction.';
+export const REFUS_REGIME_EXIGE = 'Indiquez si le client relève du droit de la consommation (consommateur ou non-professionnel) : oui ou non.';
+export const REFUS_REGIME_PARTICULIER = 'Un client particulier relève toujours du droit de la consommation.';
 
 function lirePeriodicite(value: unknown): number {
   const periodicite = entier(value);
@@ -95,6 +101,45 @@ function lireDureeEngagement(value: unknown, bornes: Bornes): number | null {
     throw new SaisieContratRecurrentInvalide(`La durée d’engagement doit être un nombre entier de mois entre ${bornes.engagementMinMois} et ${bornes.engagementMaxMois}, ou aucune pour un contrat sans engagement.`);
   }
   return duree;
+}
+
+// Préavis de résiliation (réponse de Nelson du 22-12-2026, « Saisi sur chaque contrat ») : un seul pour les deux parties
+// (avis de l'expert-comptable, R-K3-5), en mois entiers, de 0 (aucun préavis) à la durée d'engagement la plus longue des
+// paramètres (borne haute : choix par défaut, à confirmer, sans nouveau paramètre). Aucune valeur proposée.
+function lirePreavis(value: unknown, bornes: Bornes): number {
+  if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) throw new SaisieContratRecurrentInvalide(REFUS_PREAVIS_EXIGE);
+  const preavis = entier(value);
+  if (!Number.isInteger(preavis) || preavis < 0 || preavis > bornes.engagementMaxMois) {
+    throw new SaisieContratRecurrentInvalide(`Le préavis de résiliation doit être un nombre entier de mois entre 0 (aucun préavis) et ${bornes.engagementMaxMois}.`);
+  }
+  return preavis;
+}
+
+// Durée de chaque reconduction tacite (réponse de Nelson du 22-12-2026, « De 12 à 60 mois » ; conséquence affichée : « Mêmes
+// bornes que l'engagement, sans durée indéterminée ») : un entier entre les bornes de l'engagement des paramètres. Aucune
+// valeur proposée (NK-04, « pas de valeurs par defaut »).
+function lireDureeReconduction(value: unknown, bornes: Bornes): number {
+  if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) throw new SaisieContratRecurrentInvalide(REFUS_DUREE_RECONDUCTION_EXIGEE);
+  const duree = entier(value);
+  if (!Number.isInteger(duree) || duree < bornes.engagementMinMois || duree > bornes.engagementMaxMois) {
+    throw new SaisieContratRecurrentInvalide(`La durée de chaque reconduction doit être un nombre entier de mois entre ${bornes.engagementMinMois} et ${bornes.engagementMaxMois}.`);
+  }
+  return duree;
+}
+
+// Régime du client (réponse de Nelson du 22-12-2026, « Oui, association proposée » ; avis de l'expert-comptable, R-K3-1) :
+// vrai si le client relève du droit de la consommation, comme consommateur ou non-professionnel. Imposé pour un particulier
+// (faux refusé) ; sans la clé, vrai pour un particulier ou une association (valeur proposée, comme le formulaire) ; pour
+// toute autre personne morale, au choix : la clé est exigée. Seule une modification qui l'envoie le relit.
+export function lireRegimeConsommateur(body: Record<string, unknown>, typeClient: string): boolean {
+  if (!aLaCle(body, 'regimeConsommateur')) {
+    if (typeClient === 'PARTICULIER' || typeClient === 'ASSOCIATION') return true;
+    throw new SaisieContratRecurrentInvalide(REFUS_REGIME_EXIGE);
+  }
+  const regime = body.regimeConsommateur;
+  if (typeof regime !== 'boolean') throw new SaisieContratRecurrentInvalide(REFUS_REGIME_EXIGE);
+  if (!regime && typeClient === 'PARTICULIER') throw new SaisieContratRecurrentInvalide(REFUS_REGIME_PARTICULIER);
+  return regime;
 }
 
 // Remise pour paiement d'avance saisie (correctif des montants du 05-12-2026) : vide (absente, null ou chaîne vide) veut
@@ -119,6 +164,8 @@ export function lireTauxRemise(value: unknown): number | null {
 // abonnement, le formulaire le préremplit depuis les paramètres et envoie toujours la clé ; un appel qui l'omet reçoit le
 // taux de la société. Toujours renseigné (0 : aucune augmentation). Vide sur un contrat de maintenance : un taux envoyé est
 // refusé.
+// Options du cycle de vie (lot K-3a-1) : le préavis est exigé ; avec une reconduction tacite, sa durée l'est aussi, et elle est
+// refusée sans. Le régime du client se lit dans la route, une fois le client trouvé (`lireRegimeConsommateur`).
 export function lireSaisieCreation(body: Record<string, unknown>, reglages: Bornes & RemisesSociete & { tauxAugmentationAbonnements: number }) {
   const bornes = reglages;
   const type = String(body.type ?? '');
@@ -138,6 +185,12 @@ export function lireSaisieCreation(body: Record<string, unknown>, reglages: Born
   } else if (body.reconductionTacite !== undefined && body.reconductionTacite !== null) {
     throw new SaisieContratRecurrentInvalide(REFUS_RECONDUCTION_SANS_ENGAGEMENT);
   }
+  let dureeReconductionMois: number | null = null;
+  if (reconductionTacite === true) dureeReconductionMois = lireDureeReconduction(body.dureeReconductionMois, bornes);
+  else if (body.dureeReconductionMois !== undefined && body.dureeReconductionMois !== null) {
+    throw new SaisieContratRecurrentInvalide(REFUS_DUREE_RECONDUCTION_SANS_RECONDUCTION);
+  }
+  const preavisMois = lirePreavis(body.preavisMois, bornes);
   const remisable = contratRemisable({ type, terme, periodiciteFacturationMois });
   let tauxRemise: number | null;
   if (aLaCle(body, 'tauxRemise')) {
@@ -157,7 +210,10 @@ export function lireSaisieCreation(body: Record<string, unknown>, reglages: Born
   } else if (body.tauxAugmentation !== undefined && body.tauxAugmentation !== null && !(typeof body.tauxAugmentation === 'string' && body.tauxAugmentation.trim() === '')) {
     throw new SaisieContratRecurrentInvalide(REFUS_TAUX_AUGMENTATION_MAINTENANCE);
   }
-  return { type, libelle, dateDebut, dateSignature, periodiciteFacturationMois, terme, dureeEngagementMois, reconductionTacite, tauxRemise, tauxAugmentation };
+  return {
+    type, libelle, dateDebut, dateSignature, periodiciteFacturationMois, terme, dureeEngagementMois, reconductionTacite, tauxRemise, tauxAugmentation,
+    dureeReconductionMois, preavisMois,
+  };
 }
 
 // Ce qui reste figé après la création (déclencheur contrat_recurrent_fige) : une demande qui le touche est
@@ -175,13 +231,19 @@ export const CHAMPS_FIGES = ['clientId', 'type', 'dateDebut'] as const;
 // modification. Quand la périodicité ou le terme d'un abonnement change, elle est exigée (400 sans la clé) si le contrat
 // est remisable après le changement, qu'il le soit déjà ou le devienne (lecture retenue, la plus restrictive : le taux de
 // la société ne préremplit que la création) ; sinon elle est vidée (le formulaire envoie vide ; une valeur est refusée).
+// Options du cycle de vie (lot K-3a-1), avec les mêmes règles : le préavis envoyé est relu (il ne redevient pas vide) ; la
+// durée de reconduction suit la reconduction résultante : exigée quand elle devient tacite, gardée quand elle le reste, vidée
+// quand elle ne l'est plus (une durée envoyée est alors refusée) ; le régime envoyé est relu selon le type du client
+// (`typeClient`, lu par la route seulement dans ce cas).
 type ContratModifie = {
   type: string; periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null; reconductionTacite: boolean | null;
+  dureeReconductionMois: number | null;
 };
-export function lireModification(body: Record<string, unknown>, actuel: ContratModifie, bornes: Bornes) {
+export function lireModification(body: Record<string, unknown>, actuel: ContratModifie, bornes: Bornes, typeClient: string | null = null) {
   const donnees: {
     libelle?: string; dateSignature?: string | null; periodiciteFacturationMois?: number; terme?: string;
     dureeEngagementMois?: number | null; reconductionTacite?: boolean | null; tauxRemise?: number | null;
+    preavisMois?: number; dureeReconductionMois?: number | null; regimeConsommateur?: boolean;
   } = {};
   if (aLaCle(body, 'libelle')) donnees.libelle = lireLibelle(body.libelle);
   if (aLaCle(body, 'dateSignature')) donnees.dateSignature = lireDateSignature(body.dateSignature);
@@ -208,6 +270,17 @@ export function lireModification(body: Record<string, unknown>, actuel: ContratM
       donnees.reconductionTacite = reconduction;
     }
   }
+  const reconductionApres = donnees.reconductionTacite !== undefined ? donnees.reconductionTacite : actuel.reconductionTacite;
+  const dureeReconductionEnvoyee = aLaCle(body, 'dureeReconductionMois');
+  if (reconductionApres === true) {
+    if (dureeReconductionEnvoyee) donnees.dureeReconductionMois = lireDureeReconduction(body.dureeReconductionMois, bornes);
+    else if (actuel.reconductionTacite !== true) throw new SaisieContratRecurrentInvalide(REFUS_DUREE_RECONDUCTION_EXIGEE);
+  } else {
+    if (dureeReconductionEnvoyee && body.dureeReconductionMois !== null) throw new SaisieContratRecurrentInvalide(REFUS_DUREE_RECONDUCTION_SANS_RECONDUCTION);
+    if (dureeReconductionEnvoyee || actuel.dureeReconductionMois !== null) donnees.dureeReconductionMois = null;
+  }
+  if (aLaCle(body, 'preavisMois')) donnees.preavisMois = lirePreavis(body.preavisMois, bornes);
+  if (aLaCle(body, 'regimeConsommateur')) donnees.regimeConsommateur = lireRegimeConsommateur(body, typeClient ?? '');
   const periodicite = donnees.periodiciteFacturationMois ?? actuel.periodiciteFacturationMois;
   const terme = donnees.terme ?? actuel.terme;
   const changement = periodicite !== actuel.periodiciteFacturationMois || terme !== actuel.terme;
@@ -234,7 +307,8 @@ export function modificationSansEffet(
   donnees: ReturnType<typeof lireModification>,
   contrat: {
     libelle: string; dateSignature: Date | null; periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null;
-    reconductionTacite: boolean | null; tauxRemise: unknown;
+    reconductionTacite: boolean | null; tauxRemise: unknown; preavisMois: number | null; dureeReconductionMois: number | null;
+    regimeConsommateur: boolean | null;
   },
 ): boolean {
   const tauxEnPlace = contrat.tauxRemise === null || contrat.tauxRemise === undefined ? null : Number(String(contrat.tauxRemise));
@@ -244,7 +318,10 @@ export function modificationSansEffet(
     && (donnees.terme === undefined || donnees.terme === contrat.terme)
     && (donnees.dureeEngagementMois === undefined || donnees.dureeEngagementMois === contrat.dureeEngagementMois)
     && (donnees.reconductionTacite === undefined || donnees.reconductionTacite === contrat.reconductionTacite)
-    && (donnees.tauxRemise === undefined || donnees.tauxRemise === tauxEnPlace);
+    && (donnees.tauxRemise === undefined || donnees.tauxRemise === tauxEnPlace)
+    && (donnees.preavisMois === undefined || donnees.preavisMois === contrat.preavisMois)
+    && (donnees.dureeReconductionMois === undefined || donnees.dureeReconductionMois === contrat.dureeReconductionMois)
+    && (donnees.regimeConsommateur === undefined || donnees.regimeConsommateur === contrat.regimeConsommateur);
 }
 
 export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE'

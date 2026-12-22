@@ -94,7 +94,7 @@ async function abonnementTrimestrielRemise(a: Api, client: Client, suffixe: stri
   const designation = `Télésurveillance PDF ${suffixe}`;
   const contrat = await a.envoyer<Omit<Contrat, 'designation'>>('post', '/contrats-recurrents', {
     clientId: client.id, type: 'ABONNEMENT', libelle: `Abonnement trimestriel PDF ${suffixe}`, dateDebut: '01-01-2025',
-    periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '3',
+    periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '3', preavisMois: 1, regimeConsommateur: false,
     lignes: [{ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025' }],
   });
   await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin de l’abonnement du parcours' });

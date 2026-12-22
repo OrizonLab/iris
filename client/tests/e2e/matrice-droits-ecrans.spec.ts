@@ -145,7 +145,7 @@ async function preparer(appel: Appel, creerClient: (libelle: string) => Promise<
   // Lot (k), sous-lot K-1a-3 : un contrat récurrent du client, cible de la route /contrats-recurrents/:id (choix par défaut
   // du rédacteur des tests : sans ligne de prix, aucun montant n'étant lu par la matrice).
   const contratRecurrent = await appel('post', '/contrats-recurrents', {
-    clientId: client.id, type: 'ABONNEMENT', libelle: `Écrans contrat récurrent ${s}`, dateDebut: dateDuJour(), periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null,
+    clientId: client.id, type: 'ABONNEMENT', libelle: `Écrans contrat récurrent ${s}`, dateDebut: dateDuJour(), periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false,
   }) as { id: string };
   return {
     comptes,

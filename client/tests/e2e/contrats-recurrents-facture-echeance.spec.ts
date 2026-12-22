@@ -175,7 +175,7 @@ async function abonnementTrimestriel(a: Api, client: Client, suffixe: string, pr
   const designation = `Télésurveillance K1B3 ${suffixe}`;
   const contrat = await a.envoyer<Omit<Contrat, 'designation'>>('post', '/contrats-recurrents', {
     clientId: client.id, type: 'ABONNEMENT', libelle: `Abonnement trimestriel K1B3 ${suffixe}`, dateDebut: '01-01-2025',
-    periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '3',
+    periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '3', preavisMois: 1, regimeConsommateur: false,
     lignes: [{ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: prixMensuel, periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025' }],
   });
   await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin de l’abonnement du parcours' });
@@ -185,7 +185,7 @@ async function maintenanceMensuelle(a: Api, client: Client, suffixe: string): Pr
   const designation = `Maintenance du système K1B3 ${suffixe}`;
   const contrat = await a.envoyer<Omit<Contrat, 'designation'>>('post', '/contrats-recurrents', {
     clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance mensuelle K1B3 ${suffixe}`, dateDebut: '01-01-2025',
-    periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, tauxRemise: null,
+    periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1, regimeConsommateur: false,
     lignes: [{ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-01-2025' }],
   });
   await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin de la maintenance du parcours' });
@@ -838,7 +838,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const ligne = (designation: string, dateDebut: string) => ({ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut });
       const contrat = await a.envoyer<Omit<Contrat, 'designation'>>('post', '/contrats-recurrents', {
         clientId: client.id, type: 'ABONNEMENT', libelle: `Abonnement QN1 ${suffixe}`, dateDebut: '01-01-2025',
-        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1, regimeConsommateur: false,
         lignes: [ligne(`Ligne A QN1 ${suffixe}`, '01-01-2025'), ligne(`Ligne B QN1 ${suffixe}`, '01-04-2025')],
       });
       await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '15-03-2025', motif: 'Fin de la ligne A du parcours' });
@@ -1044,7 +1044,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const ligneOrigine = (designation: string, dateDebut: string) => ({ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut });
       const contrat = await a.envoyer<Omit<Contrat, 'designation'>>('post', '/contrats-recurrents', {
         clientId: client.id, type: 'ABONNEMENT', libelle: `Abonnement trimestriel K1B3 ${suffixe}`, dateDebut: '01-01-2025',
-        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '3',
+        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '3', preavisMois: 1, regimeConsommateur: false,
         lignes: [ligneOrigine(`Télésurveillance K1B3 ${suffixe}`, '02-01-2025'), ligneOrigine(`Télésurveillance suite K1B3 ${suffixe}`, '01-04-2025')],
       });
       await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '30-03-2025', motif: 'Fin de la première ligne du parcours' });
@@ -1290,7 +1290,7 @@ test.describe('contrats récurrents : facture d’une échéance, de l’aperçu
       const designations = [`Maintenance A K1B3 ${suffixe}`, `Maintenance B K1B3 ${suffixe}`, `Option C K1B3 ${suffixe}`];
       const contrat = await a.envoyer<{ id: string; lignes: { id: string }[] }>('post', '/contrats-recurrents', {
         clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance à trois lignes K1B3 ${suffixe}`, dateDebut: '01-01-2025',
-        periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, tauxRemise: null,
+        periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1, regimeConsommateur: false,
         lignes: [
           { designation: designations[0], nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-01-2025' },
           { designation: designations[1], nature: 'PRESTATION', quantite: '2', prixUnitaireHt: '500', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-01-2025' },

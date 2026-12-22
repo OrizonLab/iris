@@ -411,8 +411,8 @@ AD | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défa
 AD | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
-AD | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
-AD | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+AD | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 404 « Client introuvable. » inchangé
 AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
@@ -761,8 +761,8 @@ AD-COM | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | d
 AD-COM | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AD-COM | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
-AD-COM | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
-AD-COM | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+AD-COM | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 404 « Client introuvable. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
@@ -1068,8 +1068,8 @@ AT | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défa
 AT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 AT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 AT | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
-AT | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
-AT | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+AT | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 404 « Client introuvable. » inchangé
 AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
@@ -2590,8 +2590,8 @@ DIR | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | déf
 DIR | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 DIR | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
-DIR | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
-DIR | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+DIR | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 404 « Client introuvable. » inchangé
 DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)
@@ -3425,8 +3425,8 @@ SA | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-actif | défa
 SA | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument)
 SA | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention)
 SA | POST /api/contrats-maintenance/:id/site | contrat-actif | défaut, corps site du client | 200 écrit (ContratMaintenance,JournalSaisieChantier)
-SA | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 201 écrit (ContratRecurrent,JournalSaisieChantier)
-SA | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement | 404 « Client introuvable. » inchangé
+SA | POST /api/contrats-recurrents | clientId=client-actif | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 201 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents | clientId=client-desactive | défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime | 404 « Client introuvable. » inchangé
 SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | défaut, corps motif | 409 « Aucun contrat de maintenance n’est rattaché à ce contrat récurrent. » inchangé
 SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-rattache | défaut, corps motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut, corps ligne libre et motif | 201 écrit (ContratRecurrentLigne,JournalSaisieChantier)

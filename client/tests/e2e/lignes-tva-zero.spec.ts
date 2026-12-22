@@ -522,7 +522,7 @@ test.describe('unité et cas de TVA à 0 % des lignes de facture : écrans (FE-2
       const clientContrat = await creerClient(`AT échéance TVA zéro E2E ${suffixe}`);
       const contrat = await a.envoyer<{ id: string; lignes: { id: string }[] }>('post', '/contrats-recurrents', {
         clientId: clientContrat.id, type: 'ABONNEMENT', libelle: `Abonnement FE-2b-2 ${suffixe}`, dateDebut: '01-01-2025',
-        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+        periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1, regimeConsommateur: false,
         lignes: [{ designation: `Prestation export E2E ${suffixe}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '0', dateDebut: '01-01-2025' }],
       });
       await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin du contrat du parcours' });

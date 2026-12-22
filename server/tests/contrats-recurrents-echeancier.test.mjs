@@ -49,6 +49,7 @@ import { fileURLToPath } from 'node:url';
 import test, { after, before, describe, mock } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 
 const TITRE = 'Lot K-1a-4 : échéancier de facturation prévisionnel et clôture d’un contrat récurrent (réponses de Nelson du 29-11-2026)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -174,10 +175,11 @@ if (!TEST_DATABASE_URL) {
     // Ligne valide, chaque champ écrit (aucune valeur par défaut) ; chaque test donne ses prix et ses dates (JJ-MM-AAAA).
     const corpsLigne = (extra = {}) => ({ designation: `TEST Ligne K-1a-4 ${suffixe()}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '30', periodePrix: 'MOIS', tauxTva: '20', ...extra });
     // Contrat mensuel à échoir sans engagement, début le 15-03-2027, avec ses lignes (créées dans la même transaction).
-    const creerRecurrent = async (clientId, extra = {}, lignes = []) => ok(appeler('post', '/contrats-recurrents', {
+    // Lot K-3a-1 : options du cycle de vie complétées (aides/options-cycle-de-vie.mjs).
+    const creerRecurrent = async (clientId, extra = {}, lignes = []) => ok(appeler('post', '/contrats-recurrents', avecOptionsCycleDeVie({
       clientId, type: 'ABONNEMENT', libelle: `TEST Abonnement K-1a-4 ${suffixe()}`, dateDebut: '15-03-2027',
       periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, ...extra, lignes,
-    }), 201);
+    })), 201);
     const cloturerLigne = (id, ligneId, dateFin, auth = admin()) => appeler('post', `/contrats-recurrents/${id}/lignes/${ligneId}/cloture`, { dateFin, motif: 'TEST clôture de la ligne' }, auth);
     const fermerLigne = async (id, ligneId, dateFin) => ok(cloturerLigne(id, ligneId, dateFin));
     const ajouterLigne = async (id, ligne) => ok(appeler('post', `/contrats-recurrents/${id}/lignes`, { ...ligne, motif: 'TEST ajout de la ligne' }), 201);
@@ -381,7 +383,8 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([e.finEngagement, e.finFacturation, e.calculeJusquAu, e.sansFinConnue, e.periodes.length], ['2028-03-14', '2028-03-14', '2028-03-14', false, 13]);
         assert.deepEqual(resume(e).at(-1), ['2028-03-01', '2028-03-14', '2028-03-14', 13.55, [['Télésurveillance', '2028-03-01', '2028-03-14', 13.55, 20, false]]]);
         // Reconduction tacite (3b) : la même ligne continue jusqu'à l'horizon.
-        await ok(appeler('patch', `/contrats-recurrents/${contrat.id}`, { reconductionTacite: true, motif: 'TEST reconduction tacite' }));
+        // Lot K-3a-1 : la reconduction qui devient tacite exige la durée de chaque reconduction.
+        await ok(appeler('patch', `/contrats-recurrents/${contrat.id}`, { reconductionTacite: true, dureeReconductionMois: 12, motif: 'TEST reconduction tacite' }));
         const reconduit = await echeancier(contrat.id);
         assert.deepEqual([reconduit.finEngagement, reconduit.finFacturation, reconduit.calculeJusquAu, reconduit.sansFinConnue], ['2028-03-14', null, '2028-06-30', true]);
       });

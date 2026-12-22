@@ -40,6 +40,7 @@ import { randomBytes } from 'node:crypto';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 
 const TITRE = 'Paramètres de facturation : délai de paiement par défaut et seuil d’avertissement de l’échéance de paiement (RC-17, QN-4)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -168,11 +169,12 @@ if (!TEST_DATABASE_URL) {
     const datesEnBase = async (id) => (await sql.query(`SELECT to_char("dateEmission", 'DD-MM-YYYY') AS e, to_char("dateEcheance", 'DD-MM-YYYY') AS d FROM "Facture" WHERE "id" = $1`, [id])).rows[0];
     // Abonnement mensuel à échoir, sans remise, une ligne de 100 € par mois du 01-01-2025 au 31-12-2025.
     const creerContratRecurrent = async (clientId) => {
-      const contrat = await ok(appeler('post', '/contrats-recurrents', {
+      // Lot K-3a-1 : options du cycle de vie complétées (aides/options-cycle-de-vie.mjs).
+      const contrat = await ok(appeler('post', '/contrats-recurrents', avecOptionsCycleDeVie({
         clientId, type: 'ABONNEMENT', libelle: `TEST Abonnement échéance ${suffixe()}`, dateDebut: '01-01-2025', periodiciteFacturationMois: 1,
         terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
         lignes: [{ designation: `TEST Ligne échéance ${suffixe()}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025' }],
-      }), 201);
+      })), 201);
       await ok(appeler('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2025', motif: 'TEST fin de la ligne' }));
       return contrat;
     };

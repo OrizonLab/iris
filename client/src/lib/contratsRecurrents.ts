@@ -36,6 +36,8 @@ export type ContratRecurrent = {
   reconductionTacite: boolean | null; tauxRemise: number | null; contratMaintenance: MaintenanceRattachee | null;
   // Taux d'augmentation annuelle (lot K-4a) : renseigné sur un abonnement (0 : aucune augmentation), null sur une maintenance.
   tauxAugmentation?: number | null;
+  // Options du cycle de vie (lot K-3a-1) : null sur un contrat créé avant le lot (« non renseigné »).
+  preavisMois?: number | null; dureeReconductionMois?: number | null; regimeConsommateur?: boolean | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
 
@@ -106,6 +108,33 @@ export const libelleEngagement = (c: Pick<ContratRecurrent, 'dureeEngagementMois
 export const libelleReconduction = (c: Pick<ContratRecurrent, 'dureeEngagementMois' | 'reconductionTacite'>) =>
   c.dureeEngagementMois === null ? '—' : c.reconductionTacite ? 'Oui' : 'Non';
 export const libellePeriodicite = (mois: number) => LIBELLES_PERIODICITE[mois] ?? `${mois} mois`;
+
+// Options du cycle de vie (lot K-3a-1 ; réponses de Nelson du 22-12-2026). Un contrat créé avant le lot les a vides :
+// « Non renseigné ». Préavis : un seul pour les deux parties, en mois entiers, 0 pour aucun.
+export const LIBELLE_PREAVIS = 'Préavis de résiliation';
+export const LIBELLE_DUREE_RECONDUCTION = 'Durée de chaque reconduction';
+export const LIBELLE_REGIME = 'Client consommateur ou non-professionnel';
+export const MOTIF_PREAVIS = String.raw`\d{1,3}`;
+export const TITRE_PREAVIS = 'Un nombre entier de mois, 0 pour aucun préavis';
+export const AIDE_REGIME_PARTICULIER = 'Imposé pour un client particulier.';
+export const AIDE_REGIME_ASSOCIATION = 'Proposé pour une association : modifiable.';
+// Avertissement d'affichage (avis de l'expert-comptable du 22-12-2026 sur K-3 ; choix par défaut, à confirmer) : aucune
+// durée n'est refusée entre les bornes de l'engagement.
+export const AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR =
+  'Pour un consommateur ou un non-professionnel, une reconduction de plus de 12 mois peut être jugée abusive : faites vérifier cette durée par un juriste.';
+export const libellePreavis = (c: Pick<ContratRecurrent, 'preavisMois'>) =>
+  c.preavisMois === null || c.preavisMois === undefined ? 'Non renseigné' : c.preavisMois === 0 ? 'Aucun préavis' : `${c.preavisMois} mois`;
+// La durée de reconduction n'existe qu'avec une reconduction tacite.
+export const libelleDureeReconduction = (c: Pick<ContratRecurrent, 'reconductionTacite' | 'dureeReconductionMois'>) =>
+  c.reconductionTacite !== true ? '—' : c.dureeReconductionMois === null || c.dureeReconductionMois === undefined ? 'Non renseignée' : `${c.dureeReconductionMois} mois`;
+export const libelleRegime = (c: Pick<ContratRecurrent, 'regimeConsommateur'>) =>
+  c.regimeConsommateur === null || c.regimeConsommateur === undefined ? 'Non renseigné' : c.regimeConsommateur ? 'Oui' : 'Non';
+// Régime proposé à la saisie selon le type du client : imposé pour un particulier, proposé pour une association, à choisir
+// sinon (réponse de Nelson du 22-12-2026, « Oui, association proposée »).
+export const regimePropose = (typeClient: string | null): 'OUI' | '' => (typeClient === 'PARTICULIER' || typeClient === 'ASSOCIATION' ? 'OUI' : '');
+// Avertissement affiché sous la durée de reconduction : régime « Oui » et plus de 12 mois saisis.
+export const reconductionLongueConsommateur = (o: Pick<OptionsSaisies, 'regimeConsommateur' | 'dureeReconductionMois'>) =>
+  o.regimeConsommateur === 'OUI' && /^\d+$/.test(o.dureeReconductionMois.trim()) && Number(o.dureeReconductionMois.trim()) > 12;
 
 // Prix unitaire HT tel que saisi : « 1 234,56 € par an ». Jamais multiplié par la quantité ni converti.
 export const prixUnitaireLisible = (l: Pick<LigneContratRecurrent, 'prixUnitaireHt' | 'periodePrix'>) =>
@@ -305,15 +334,21 @@ export function corpsLigne(l: LigneSaisie, contexte?: ContexteLigne): Record<str
 export type OptionsSaisies = {
   libelle: string; dateSignature: string; periodiciteFacturationMois: string; terme: TermeContrat | '';
   engagement: 'SANS' | 'AVEC' | ''; dureeEngagementMois: string; reconductionTacite: 'OUI' | 'NON' | ''; tauxRemise: string;
+  // Lot K-3a-1 : préavis et durée de reconduction en mois, tels que tapés ; régime vide tant qu'il n'est pas choisi.
+  preavisMois: string; dureeReconductionMois: string; regimeConsommateur: 'OUI' | 'NON' | '';
 };
 export const optionsVides = (): OptionsSaisies => ({
   libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
+  preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
 });
 export const optionsDe = (c: ContratRecurrent): OptionsSaisies => ({
   libelle: c.libelle, dateSignature: saisieDe(c.dateSignature), periodiciteFacturationMois: String(c.periodiciteFacturationMois),
   terme: c.terme, engagement: c.dureeEngagementMois === null ? 'SANS' : 'AVEC',
   dureeEngagementMois: c.dureeEngagementMois === null ? '' : String(c.dureeEngagementMois),
   reconductionTacite: c.reconductionTacite === null ? '' : c.reconductionTacite ? 'OUI' : 'NON', tauxRemise: valeurSaisie(c.tauxRemise),
+  preavisMois: c.preavisMois === null || c.preavisMois === undefined ? '' : String(c.preavisMois),
+  dureeReconductionMois: c.dureeReconductionMois === null || c.dureeReconductionMois === undefined ? '' : String(c.dureeReconductionMois),
+  regimeConsommateur: c.regimeConsommateur === null || c.regimeConsommateur === undefined ? '' : c.regimeConsommateur ? 'OUI' : 'NON',
 });
 // Remise envoyée : la saisie telle que tapée, ou null (vide : sans remise) ; null hors d'un contrat remisable.
 const remiseEnvoyee = (o: OptionsSaisies, type: TypeContratRecurrent | '') =>
@@ -330,6 +365,9 @@ function engagementEnvoye(o: OptionsSaisies): { dureeEngagementMois: string | nu
 // sans remise, ou contrat non remisable) : le serveur ne prend le taux de la société que si elle manque. L'augmentation
 // annuelle (K-4a), saisie par le formulaire, part telle que tapée pour un abonnement seulement (vide : le serveur la refuse et
 // dit pourquoi) ; sans saisie fournie, la clé manque et le serveur copie le taux des paramètres.
+// Options du cycle de vie (K-3a-1) : le préavis part toujours, tel que tapé (vide : le serveur dit qu'il manque) ; la durée de
+// reconduction part avec une reconduction tacite ; le régime part s'il est choisi (sans la clé, le serveur l'impose pour un
+// particulier, le propose pour une association et l'exige sinon).
 export function corpsCreation(
   entete: { clientId: string; type: TypeContratRecurrent | ''; dateDebut: string; tauxAugmentation?: string }, o: OptionsSaisies, lignes: LigneSaisie[],
 ) {
@@ -344,14 +382,19 @@ export function corpsCreation(
   else if (o.engagement === 'AVEC') {
     corps.dureeEngagementMois = o.dureeEngagementMois;
     if (o.reconductionTacite) corps.reconductionTacite = o.reconductionTacite === 'OUI';
+    if (o.reconductionTacite === 'OUI') corps.dureeReconductionMois = o.dureeReconductionMois;
   }
+  corps.preavisMois = o.preavisMois;
+  if (o.regimeConsommateur) corps.regimeConsommateur = o.regimeConsommateur === 'OUI';
   if (lignes.length) corps.lignes = lignes.map((l) => corpsLigne(l, contexte));
   return corps;
 }
 
 // Corps de la modification : seuls les champs changés sont envoyés (le serveur revérifie une durée d'engagement
 // envoyée, même inchangée, contre les bornes en vigueur). Quand la périodicité ou le terme d'un abonnement changent, la
-// remise est toujours envoyée (le serveur l'exige si le contrat est remisable, et la vide sinon).
+// remise est toujours envoyée (le serveur l'exige si le contrat est remisable, et la vide sinon). Lot K-3a-1 : la durée de
+// reconduction part quand la reconduction devient tacite (le serveur l'exige) ou quand elle change ; sans reconduction, le
+// serveur la vide. Le préavis et le régime partent s'ils changent.
 export function corpsModification(avant: OptionsSaisies, apres: OptionsSaisies, type: TypeContratRecurrent | '' = ''): Record<string, unknown> {
   const corps: Record<string, unknown> = {};
   if (apres.libelle !== avant.libelle) corps.libelle = apres.libelle;
@@ -364,6 +407,12 @@ export function corpsModification(avant: OptionsSaisies, apres: OptionsSaisies, 
   if (apres.engagement === 'AVEC' && (e2.reconductionTacite !== e1.reconductionTacite || apres.engagement !== avant.engagement) && e2.reconductionTacite !== null) {
     corps.reconductionTacite = e2.reconductionTacite;
   }
+  if (apres.engagement === 'AVEC' && apres.reconductionTacite === 'OUI'
+    && (avant.engagement !== 'AVEC' || avant.reconductionTacite !== 'OUI' || apres.dureeReconductionMois.trim() !== avant.dureeReconductionMois.trim())) {
+    corps.dureeReconductionMois = apres.dureeReconductionMois;
+  }
+  if (apres.preavisMois.trim() !== avant.preavisMois.trim()) corps.preavisMois = apres.preavisMois;
+  if (apres.regimeConsommateur && apres.regimeConsommateur !== avant.regimeConsommateur) corps.regimeConsommateur = apres.regimeConsommateur === 'OUI';
   const periodiciteOuTerme = apres.periodiciteFacturationMois !== avant.periodiciteFacturationMois || apres.terme !== avant.terme;
   if ((periodiciteOuTerme && type === 'ABONNEMENT') || (apres.tauxRemise ?? '').trim() !== (avant.tauxRemise ?? '').trim()) corps.tauxRemise = remiseEnvoyee(apres, type);
   return corps;
@@ -384,12 +433,16 @@ function valeurOption(cle: string, v: unknown): string {
     case 'dureeEngagementMois': return `${Number(v)} mois`;
     case 'reconductionTacite': return v === true ? 'Oui' : 'Non';
     case 'tauxRemise': return fmtPourcentage(Number(v), 2);
+    case 'preavisMois': return Number(v) === 0 ? 'Aucun préavis' : `${Number(v)} mois`;
+    case 'dureeReconductionMois': return `${Number(v)} mois`;
+    case 'regimeConsommateur': return v === true ? 'Oui' : 'Non';
     default: return String(v);
   }
 }
 const LIBELLES_OPTION: Record<string, string> = {
   libelle: 'Libellé', dateSignature: 'Date de signature', periodiciteFacturationMois: 'Périodicité de facturation',
   terme: 'Terme', dureeEngagementMois: 'Engagement', reconductionTacite: 'Reconduction tacite', tauxRemise: LIBELLE_REMISE,
+  dureeReconductionMois: LIBELLE_DUREE_RECONDUCTION, preavisMois: LIBELLE_PREAVIS, regimeConsommateur: LIBELLE_REGIME,
 };
 
 function ligneLisible(l: Instantane): string {

@@ -40,6 +40,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc } from './aides/facture-echeance.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
 
@@ -58,9 +59,9 @@ const K4A = {
 };
 const ACTION = 'MODIFICATION_TAUX_AUGMENTATION';
 // Clés d'un contrat rendu par le registre (sans ses lignes) depuis K-4a : celles de K-1a-1 et du correctif des montants, et le
-// taux d'augmentation du contrat.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle',
-  'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// taux d'augmentation du contrat. Lot K-3a-1 : options du cycle de vie (contrats-recurrents-cycle-de-vie.test.mjs).
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle',
+  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_REMISES = ['tauxAugmentationAbonnements', 'tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle'];
 const trie = (liste) => [...liste].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
@@ -79,10 +80,11 @@ if (!process.env.TEST_DATABASE_URL) {
     const regler = (corps, code = 'SA') => b.appeler('put', '/parametres', corps, b.par(code));
     const reglerTaux = (valeur, code = 'SA') => b.ok(regler({ tauxAugmentationAbonnements: valeur }, code));
     const remises = (auth) => b.appeler('get', '/contrats-recurrents/remises', undefined, auth);
-    const creer = (corps, auth = b.par('SA')) => b.appeler('post', '/contrats-recurrents', {
+    // Lot K-3a-1 : options du cycle de vie complétées (aides/options-cycle-de-vie.mjs).
+    const creer = (corps, auth = b.par('SA')) => b.appeler('post', '/contrats-recurrents', avecOptionsCycleDeVie({
       clientId: b.client.id, type: 'ABONNEMENT', libelle: `TEST Abonnement K-4a ${b.suffixe()}`, dateDebut: '01-01-2025',
       periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, ...corps,
-    }, auth);
+    }), auth);
     const nouveau = async (corps = {}, auth = b.par('SA')) => b.ok(creer(corps, auth), 201);
     const changerTaux = (id, corps, auth = b.par('SA')) => b.appeler('patch', `/contrats-recurrents/${id}/taux-augmentation`, corps, auth);
     const journalContrat = (id) => b.prisma.journalSaisieChantier.findMany({ where: { contratRecurrentId: id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });

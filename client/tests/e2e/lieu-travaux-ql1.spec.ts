@@ -70,7 +70,7 @@ const brouillonHorsAffaire = (a: Api, clientId: string, motif: string) => a.envo
 // lu, création au total HT de l'aperçu, comme l'écran).
 async function brouillonEcheance(a: Api, clientId: string, type: 'MAINTENANCE' | 'ABONNEMENT', libelle: string) {
   const contrat = await a.envoyer<{ id: string }>('post', '/contrats-recurrents', {
-    clientId, type, libelle, dateDebut: '01-01-2025', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+    clientId, type, libelle, dateDebut: '01-01-2025', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1,
     lignes: [{ designation: `Visites ${libelle}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025' }],
   }, 201);
   const apercu = await a.lire<{ totalHt: number }>(`/contrats-recurrents/${contrat.id}/echeances/2025-04-01/apercu-facture`);

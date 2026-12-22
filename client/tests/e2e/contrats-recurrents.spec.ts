@@ -97,16 +97,20 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await page.getByRole('button', { name: 'Nouveau contrat récurrent' }).click();
   const formulaire = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouveau contrat récurrent' }) });
   await expect(formulaire).toBeVisible();
-  // Neuf champs : recherche et choix du client, type, date de début, libellé, date de signature, périodicité, terme, engagement.
+  // Onze champs : recherche et choix du client, type, date de début, libellé, date de signature, périodicité, terme, engagement,
+  // préavis de résiliation et régime du client (lot K-3a-1 : exigés à la création, sans valeur préremplie tant qu'aucun client
+  // n'est choisi). La durée de chaque reconduction n'apparaît qu'avec une reconduction tacite.
   const champsCreation = await valeurs(formulaire);
-  expect(champsCreation.length, JSON.stringify(champsCreation)).toBe(9);
+  expect(champsCreation.length, JSON.stringify(champsCreation)).toBe(11);
   for (const [nom, valeur] of champsCreation) expect(valeur, `création : ${nom} non prérempli`).toBe('');
   expect(await options(liste(formulaire, 'Type'))).toEqual(['Choisir…', 'Abonnement', 'Maintenance']);
   expect(await options(liste(formulaire, 'Périodicité de facturation'))).toEqual(['Choisir…', 'Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle']);
   expect(await options(liste(formulaire, 'Terme'))).toEqual(['Choisir…', 'À échoir', 'Échu']);
   expect(await options(liste(formulaire, 'Engagement'))).toEqual(['Choisir…', 'Sans engagement', 'Avec engagement']);
+  expect(await options(liste(formulaire, 'Client consommateur ou non-professionnel'))).toEqual(['Choisir…', 'Oui', 'Non']);
   await expect(zone(formulaire, 'Durée d’engagement (mois)')).toHaveCount(0);
   await expect(liste(formulaire, 'Reconduction tacite')).toHaveCount(0);
+  await expect(zone(formulaire, 'Durée de chaque reconduction (mois)')).toHaveCount(0);
   await expect(formulaire.locator('fieldset')).toHaveCount(0);
   await liste(formulaire, 'Engagement').selectOption({ label: 'Avec engagement' });
   await expect(zone(formulaire, 'Durée d’engagement (mois)')).toHaveValue('');
@@ -177,8 +181,11 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await liste(seconde, 'Base du prix').selectOption({ label: 'par an' });
   await zone(seconde, 'Taux de TVA (%)').fill('5,5');
   await zone(seconde, 'Date de début (JJ-MM-AAAA)').fill('01-02-2025');
-  // En-tête du contrat.
+  // En-tête du contrat. Le type du client est relu au choix du client (lot K-3a-1) : attendu avant de choisir le régime, que
+  // sa lecture remplace par la valeur proposée (aucune pour une entreprise).
+  const typeDuClient = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/clients/${client.id}` && r.request().method() === 'GET');
   await choisirClient(page, client);
+  await typeDuClient;
   const libelle = `Télésurveillance du siège K1A3 ${suffixe}`;
   await liste(formulaire, 'Type').selectOption({ label: 'Maintenance' });
   await zone(formulaire, 'Date de début (JJ-MM-AAAA)').first().fill('15-01-2025');
@@ -188,6 +195,11 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await liste(formulaire, 'Terme').selectOption({ label: 'À échoir' });
   await zone(formulaire, 'Durée d’engagement (mois)').fill('24');
   await liste(formulaire, 'Reconduction tacite').selectOption({ label: 'Oui' });
+  await expect(zone(formulaire, 'Durée de chaque reconduction (mois)')).toHaveValue('');
+  await zone(formulaire, 'Durée de chaque reconduction (mois)').fill('36');
+  await expect(liste(formulaire, 'Client consommateur ou non-professionnel')).toHaveValue('');
+  await formulaire.getByRole('textbox', { name: 'Préavis de résiliation (mois)' }).fill('3');
+  await liste(formulaire, 'Client consommateur ou non-professionnel').selectOption({ label: 'Non' });
   const creation = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/contrats-recurrents' && r.request().method() === 'POST');
   await formulaire.getByRole('button', { name: 'Créer le contrat' }).click();
   const reponseCreation = await creation;
@@ -195,7 +207,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   // Corps envoyé : les saisies telles que tapées ; la ligne reprise porte la trace du catalogue, sans référence ni prix de la fiche.
   expect(reponseCreation.request().postDataJSON()).toEqual({
     clientId: client.id, type: 'MAINTENANCE', libelle, dateDebut: '15-01-2025', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', tauxRemise: null,
-    dateSignature: '20-12-2024', dureeEngagementMois: '24', reconductionTacite: true,
+    dateSignature: '20-12-2024', dureeEngagementMois: '24', reconductionTacite: true, dureeReconductionMois: '36', preavisMois: '3', regimeConsommateur: false,
     lignes: [
       { designation: prestation.nom, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '49,90', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-01-2025', unite: 'mois', catalogueFamille: 'prestations', catalogueId: prestation.id },
       { designation: supervision, nature: 'ARTICLE', quantite: '2,5', prixUnitaireHt: '1234,56', periodePrix: 'AN', tauxTva: '5,5', dateDebut: '01-02-2025' },
@@ -212,6 +224,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   expect(await enTete()).toEqual({
     Client: client.raisonSociale, Type: 'Maintenance', Statut: 'Actif', 'Date de début': '15-01-2025', 'Date de signature': '20-12-2024',
     'Périodicité de facturation': 'Trimestrielle', Terme: 'À échoir', Engagement: '24 mois', 'Reconduction tacite': 'Oui',
+    'Durée de chaque reconduction': '36 mois', 'Préavis de résiliation': '3 mois', 'Client consommateur ou non-professionnel': 'Non',
   });
   const sectionLignes = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Lignes de prix', exact: true }) });
   const tableau = async () => sectionLignes.locator('tbody tr').evaluateAll((rangs) => rangs.map((r) => [...r.querySelectorAll('td')].slice(0, 7).map((c) => c.textContent ?? '')));
@@ -248,7 +261,9 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await expect(edition).toHaveCount(0);
   await expect.poll(async () => (await enTete()).Engagement).toBe('Sans engagement');
   expect((await enTete())['Reconduction tacite']).toBe('—');
-  expect(await lire(`/contrats-recurrents/${contratId}`)).toMatchObject({ dureeEngagementMois: null, reconductionTacite: null });
+  // Lot K-3a-1 : sans reconduction, le serveur vide la durée de reconduction ; le préavis et le régime restent.
+  expect((await enTete())['Durée de chaque reconduction']).toBe('—');
+  expect(await lire(`/contrats-recurrents/${contratId}`)).toMatchObject({ dureeEngagementMois: null, reconductionTacite: null, dureeReconductionMois: null, preavisMois: 3, regimeConsommateur: false });
 
   // 6. Audit des montants de #715, R1 : l'éditeur fige les valeurs et la version lues à son ouverture. Il est ouvert ; un autre
   // poste change la périodicité (par l'API) ; une ligne est ajoutée depuis l'écran, ce qui relit la fiche ; l'enregistrement du
@@ -410,7 +425,8 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
     [3, `Ligne « ${supervision} » : jusqu’au 31-12-2025 inclus`], [5, `Ligne « ${astreinte} » : retirée (aucun jour couvert)`],
     [6, `Ligne ajoutée : ${astreinte} · Prestation · quantité 1 · prix unitaire HT 15,00${NBSP}€ par mois · TVA 10 % · à partir du 01-03-2025`],
     [7, 'Périodicité de facturation : Trimestrielle → Annuelle'], [7, 'Motif : Périodicité changée par un autre poste'],
-    [8, 'Engagement : 24 mois → Sans engagement'], [8, 'Reconduction tacite : Oui → —'], [8, 'Motif : Client passé sans engagement'],
+    [8, 'Engagement : 24 mois → Sans engagement'], [8, 'Reconduction tacite : Oui → —'], [8, 'Durée de chaque reconduction : 36 mois → —'],
+    [8, 'Motif : Client passé sans engagement'],
     [9, `Contrat « ${libelle} » créé, avec 2 lignes.`],
   ] as const) {
     expect(await entrees.nth(rang).textContent(), `entrée ${rang + 1}`).toContain(contenu);
@@ -488,7 +504,7 @@ test('contrats récurrents : un contrat de maintenance rattaché puis annulé av
   await envoyer('post', `/devis/${devis.id}/signature`, { signataire: 'Client E2E', confirme: true });
   const maintenance = await envoyer('post', `/devis/${devis.id}/convertir`, { cible: 'CONTRAT', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-01-2099' }) as { id: string; titre: string };
   const libelle = `Maintenance au forfait K1A3 ${suffixe}`;
-  const contrat = await envoyer('post', '/contrats-recurrents', { clientId: client.id, type: 'MAINTENANCE', libelle, dateDebut: '01-01-2027', periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null }) as { id: string };
+  const contrat = await envoyer('post', '/contrats-recurrents', { clientId: client.id, type: 'MAINTENANCE', libelle, dateDebut: '01-01-2027', periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }) as { id: string };
   await envoyer('post', `/contrats-recurrents/${contrat.id}/rattachement`, { contratMaintenanceId: maintenance.id, motif: 'Visites facturées par ce contrat' });
   await envoyer('post', `/devis/${devis.id}/annulation`, { motif: 'Annulation E2E du devis du contrat de maintenance' });
   const relu = await (await request.get(`${api}/contrats-recurrents/${contrat.id}`, { headers })).json();

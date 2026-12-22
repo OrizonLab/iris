@@ -48,6 +48,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 
 const TITRE = 'Lot K-1a-1 : registre des contrats récurrents (réponses de Nelson du 28-11-2026)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -102,7 +103,9 @@ const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // (`tauxRemise`), éprouvée par contrats-recurrents-remises.test.mjs. Lot K-4a (réponse de Nelson du 21-12-2026, « Copié sur
 // chaque contrat ») : taux d'augmentation annuelle du contrat (`tauxAugmentation`), éprouvé par
 // contrats-recurrents-augmentation.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Lot K-3a-1 (réponses de Nelson du 22-12-2026, issue #995) : options du cycle de vie (`dureeReconductionMois`, `preavisMois`,
+// `regimeConsommateur`), éprouvées par contrats-recurrents-cycle-de-vie.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix.
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
@@ -246,8 +249,9 @@ if (!TEST_DATABASE_URL) {
       clientId, titre: `TEST Maintenance K-1a ${libelle} ${suffixe()}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-03-2099', ...extra,
     }), 201);
     // Corps valide d'une création : abonnement trimestriel à échoir, engagé 24 mois avec reconduction tacite. Les dates
-    // sont distinctes du jour de tout passage : une date du jour écrite à la place de la date saisie se voit.
-    const corpsCreation = (clientId, extra = {}) => ({
+    // sont distinctes du jour de tout passage : une date du jour écrite à la place de la date saisie se voit. Lot K-3a-1 :
+    // préavis, durée de reconduction et régime du client complétés (valeurs de banc, aides/options-cycle-de-vie.mjs).
+    const corpsCreation = (clientId, extra = {}) => avecOptionsCycleDeVie({
       clientId, type: 'ABONNEMENT', libelle: `TEST Abonnement K-1a ${suffixe()}`, dateDebut: '15-01-2027',
       periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true, ...extra,
     });
@@ -415,22 +419,24 @@ if (!TEST_DATABASE_URL) {
     // d'administration, contrat de maintenance) ; une seconde entrée.
     test('création par chaque compte admis (SA, AD, AD-COM, DIR, AT) : 201, contrat ACTIF à son nom, options et dates telles que saisies, une seule entrée CONTRAT_RECURRENT CREATION (avant vide, après = le contrat, sans motif), seuls le contrat et le journal écrits', async () => {
       const client = await creerClient('création');
+      // Lot K-3a-1 : chaque variante porte aussi ses options du cycle de vie, différentes d'une variante à l'autre (préavis en
+      // nombre ou en chiffres, durée de reconduction distincte de l'engagement, régime oui ou non).
       const variantes = [
-        { type: 'ABONNEMENT', dateDebut: '15-01-2027', dateSignature: '20-12-2026', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true },
-        { type: 'MAINTENANCE', dateDebut: '2027-02-28', dateSignature: '', periodiciteFacturationMois: '6', terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false },
-        { type: 'ABONNEMENT', dateDebut: '01-03-2027', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null },
-        { type: 'MAINTENANCE', dateDebut: '31-12-2026', periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: '36', reconductionTacite: true },
-        { type: 'ABONNEMENT', dateDebut: '29-02-2028', periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null },
+        { type: 'ABONNEMENT', dateDebut: '15-01-2027', dateSignature: '20-12-2026', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 24, preavisMois: 0, regimeConsommateur: false },
+        { type: 'MAINTENANCE', dateDebut: '2027-02-28', dateSignature: '', periodiciteFacturationMois: '6', terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false, preavisMois: '3', regimeConsommateur: true },
+        { type: 'ABONNEMENT', dateDebut: '01-03-2027', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, preavisMois: 2, regimeConsommateur: false },
+        { type: 'MAINTENANCE', dateDebut: '31-12-2026', periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: '36', reconductionTacite: true, dureeReconductionMois: '12', preavisMois: 1, regimeConsommateur: true },
+        { type: 'ABONNEMENT', dateDebut: '29-02-2028', periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, preavisMois: 6, regimeConsommateur: false },
       ];
       // Correctif du 05-12-2026 : aucune de ces variantes n'est remisable (mensuel, échu ou maintenance) ; leur remise reste vide.
       // Lot K-4a : chaque abonnement reçoit le taux d'augmentation de la société, 0 à l'installation (« 0 » : décimal lu en texte dans
       // la ligne Prisma) ; une maintenance n'en a aucun.
       const attendus = [
-        { type: 'ABONNEMENT', dateDebut: '2027-01-15T00:00:00.000Z', dateSignature: '2026-12-20T00:00:00.000Z', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, tauxRemise: null, tauxAugmentation: '0' },
-        { type: 'MAINTENANCE', dateDebut: '2027-02-28T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 6, terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false, tauxRemise: null, tauxAugmentation: null },
-        { type: 'ABONNEMENT', dateDebut: '2027-03-01T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null, tauxAugmentation: '0' },
-        { type: 'MAINTENANCE', dateDebut: '2026-12-31T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: true, tauxRemise: null, tauxAugmentation: null },
-        { type: 'ABONNEMENT', dateDebut: '2028-02-29T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null, tauxAugmentation: '0' },
+        { type: 'ABONNEMENT', dateDebut: '2027-01-15T00:00:00.000Z', dateSignature: '2026-12-20T00:00:00.000Z', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, tauxRemise: null, tauxAugmentation: '0', dureeReconductionMois: 24, preavisMois: 0, regimeConsommateur: false },
+        { type: 'MAINTENANCE', dateDebut: '2027-02-28T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 6, terme: 'ECHU', dureeEngagementMois: 60, reconductionTacite: false, tauxRemise: null, tauxAugmentation: null, dureeReconductionMois: null, preavisMois: 3, regimeConsommateur: true },
+        { type: 'ABONNEMENT', dateDebut: '2027-03-01T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 12, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null, tauxAugmentation: '0', dureeReconductionMois: null, preavisMois: 2, regimeConsommateur: false },
+        { type: 'MAINTENANCE', dateDebut: '2026-12-31T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: true, tauxRemise: null, tauxAugmentation: null, dureeReconductionMois: 12, preavisMois: 1, regimeConsommateur: true },
+        { type: 'ABONNEMENT', dateDebut: '2028-02-29T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null, tauxAugmentation: '0', dureeReconductionMois: null, preavisMois: 6, regimeConsommateur: false },
       ];
       const admis = ADMIS();
       for (let i = 0; i < admis.length; i += 1) {
@@ -645,7 +651,8 @@ if (!TEST_DATABASE_URL) {
         ['AD-COM', { periodiciteFacturationMois: '12', tauxRemise: '' }, { periodiciteFacturationMois: 12 }],
         ['DIR', { terme: 'ECHU' }, { terme: 'ECHU' }],
         ['AT', { dureeEngagementMois: 48 }, { dureeEngagementMois: 48 }],
-        ['AT', { reconductionTacite: false }, { reconductionTacite: false }],
+        // Lot K-3a-1 : sans reconduction tacite, la durée de chaque reconduction est vidée avec elle.
+        ['AT', { reconductionTacite: false }, { reconductionTacite: false, dureeReconductionMois: null }],
         ['SA', { dateSignature: '' }, { dateSignature: null }],
       ];
       const parCle = Object.fromEntries(ADMIS().map(([compte, auth, auteur]) => [compte, { auth, auteur }]));
@@ -1357,7 +1364,10 @@ if (!TEST_DATABASE_URL) {
       for (const [quoi, ensemble, valeurs] of [
         ['libellé', '"libelle" = $2', ['TEST Libellé changé en base']], ['date de signature', '"dateSignature" = $2', ['2026-11-02T00:00:00.000Z']],
         ['périodicité', '"periodiciteFacturationMois" = $2', [12]], ['terme', '"terme" = $2', ['ECHU']],
-        ['engagement et reconduction', '"dureeEngagementMois" = NULL, "reconductionTacite" = NULL', []], ['statut', '"statut" = $2', ['TERMINE']],
+        // Lot K-3a-1 : la durée de reconduction se vide avec la reconduction (CHECK ContratRecurrent_duree_reconduction_check) ;
+        // préavis et régime restent des options modifiables (le déclencheur contrat_recurrent_fige ne les fige pas).
+        ['engagement et reconduction', '"dureeEngagementMois" = NULL, "reconductionTacite" = NULL, "dureeReconductionMois" = NULL', []],
+        ['préavis et régime', '"preavisMois" = 4, "regimeConsommateur" = TRUE', []], ['statut', '"statut" = $2', ['TERMINE']],
         ['date de mise à jour', '"updatedAt" = $2', ['2030-01-01T00:00:00.000Z']],
       ]) assert.equal(await essai(`UPDATE "ContratRecurrent" SET ${ensemble} WHERE "id" = $1`, [actif.id, ...valeurs]), null, `${quoi} modifiable sur un contrat actif`);
       for (const statut of ['TERMINE', 'ANNULE']) {

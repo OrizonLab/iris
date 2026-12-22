@@ -399,7 +399,7 @@ if (!TEST_DATABASE_URL) {
       // maintenance actif du même client, comme la cible propre de D1a-5b (son détachement écrit aux deux journaux). Son
       // début, dans deux cents jours, le tient hors de l'anticipation de trente jours de la génération des visites.
       const maintenanceRattachee = await api(SA, 'POST', '/api/contrats-maintenance', { clientId: d.clientActif, titre: 'TEST Contrat rattaché de la matrice des journaux', periodiciteMois: 6, dureePrevisionnelleMinutes: 60, dateDebut: jourSociete(200) }, 201);
-      const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true }, 201);
+      const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, regimeConsommateur: false }, 201);
       await api(SA, 'POST', `/api/contrats-recurrents/${recurrentRattache.id}/rattachement`, { contratMaintenanceId: maintenanceRattachee.id, motif: 'TEST rattachement préalable de la matrice des journaux' });
       CIBLES_PROPRES['contrat-recurrent-rattache'] = { ids: { id: recurrentRattache.id } };
       // Intervention terminée marquée « à suivre » (retrait de la marque), comme D1a-5b.
@@ -439,7 +439,7 @@ if (!TEST_DATABASE_URL) {
       const mmEcheance = String(moisEcheance).padStart(2, '0');
       const recurrentFacture = await api(SA, 'POST', '/api/contrats-recurrents', {
         clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Abonnement facturé de la matrice des journaux', dateDebut: `01-${mmEcheance}-${anneeEcheance}`,
-        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false,
         lignes: [{ designation: 'TEST Ligne facturée de la matrice des journaux', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 40, periodePrix: 'MOIS', tauxTva: 20, dateDebut: `01-${mmEcheance}-${anneeEcheance}` }],
       }, 201);
       const periodeEcheance = `${anneeEcheance}-${mmEcheance}-01`;
@@ -760,7 +760,7 @@ if (!TEST_DATABASE_URL) {
       // CONTRAT). Joués par l'administration et l'assistante technique, entrées à leur nom ; lus par l'administration,
       // l'assistante technique, et refusés au conducteur (403).
       for (const compte of [SA, 'AD', 'DIR', 'AT']) {
-        ajouter(compte, 'POST /api/contrats-recurrents', 'clientId=client-actif', 'défaut, corps type, libellé, début, périodicité, terme, sans engagement', () => ({ clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent créé par la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: null }));
+        ajouter(compte, 'POST /api/contrats-recurrents', 'clientId=client-actif', 'défaut, corps type, libellé, début, périodicité, terme, sans engagement, préavis, régime', () => ({ clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent créé par la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }));
         ajouter(compte, 'PATCH /api/contrats-recurrents/:id', 'contrat-recurrent-actif', 'défaut, corps libellé, terme et motif', () => ({ libelle: 'TEST Abonnement renommé par la matrice des journaux', terme: 'ECHU', motif: motif('modification') }));
         ajouter(compte, 'PATCH /api/contrats-recurrents/:id/statut', 'contrat-recurrent-actif', 'défaut, corps statut=TERMINE et motif', () => ({ statut: 'TERMINE', motif: motif('clôture') }));
         ajouter(compte, 'PATCH /api/contrats-recurrents/:id/statut', 'contrat-recurrent-actif', 'défaut, corps statut=ANNULE et motif', () => ({ statut: 'ANNULE', motif: motif('annulation') }));

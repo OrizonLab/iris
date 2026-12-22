@@ -6,6 +6,8 @@ import { MOTIF_ENTIER_POSITIF, MOTIF_TAUX_REMISE, TITRE_ENTIER_POSITIF, TITRE_TA
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import { valeurSaisie } from '../lib/mainOeuvre';
 import {
+  AIDE_REGIME_ASSOCIATION, AIDE_REGIME_PARTICULIER, AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME,
+  MOTIF_PREAVIS, reconductionLongueConsommateur, regimePropose, TITRE_PREAVIS,
   contratRemisable, corpsCreation, corpsModification, LIBELLE_AUGMENTATION, LIBELLE_REMISE, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION, LIBELLES_PERIODICITE, LIBELLES_TERME, LIBELLES_TYPE, ligneVide, optionsDe,
   optionsVides, tauxRemiseSociete, type ContexteLigne, type ContratRecurrent, type LigneSaisie, type OptionsSaisies, type RemisesSociete,
   type TypeContratRecurrent,
@@ -27,6 +29,11 @@ import {
 // Augmentation annuelle (lot K-4a ; réponse de Nelson du 21-12-2026, « Copié sur chaque contrat ») : à la création d'un
 // abonnement seulement, préremplie depuis le taux des paramètres (même lecture que les remises), toujours envoyée, avec le
 // rappel de la clause du contrat signé. Elle ne se modifie pas ici : la fiche a sa propre action, avec un motif.
+// Options du cycle de vie (lot K-3a-1 ; réponses de Nelson du 22-12-2026) : préavis (mois entiers, 0 pour aucun) et régime du
+// client toujours saisis, durée de chaque reconduction avec une reconduction tacite, sans valeur proposée. Le régime est
+// imposé pour un particulier et proposé pour une association, d'après le type du client lu à son choix (GET /api/clients/:id) ;
+// sans cette lecture, il reste libre et le serveur tranche. Au-delà de 12 mois de reconduction pour un consommateur, un
+// avertissement s'affiche, sans refus.
 // ---------------------------------------------------------------------------
 export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   contrat?: ContratRecurrent; onFait: (contrat: ContratRecurrent) => void; onAnnuler: () => void;
@@ -47,6 +54,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   const [envoi, setEnvoi] = useState(false);
   const [remises, setRemises] = useState<RemisesSociete | null>(null);
   const [erreurRemises, setErreurRemises] = useState('');
+  const [typeClient, setTypeClient] = useState<string | null>(null);
   // Vrai dès que l'utilisateur a saisi la remise : l'arrivée tardive des taux de la société ne l'écrase pas.
   const remiseSaisie = useRef(false);
   const [tauxAugmentation, setTauxAugmentation] = useState('');
@@ -99,6 +107,28 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
     })();
     return () => { actif = false; };
   }, []); // lecture unique à l'ouverture du formulaire
+
+  // Type du client du contrat (lot K-3a-1), relu à chaque choix du client à la création, une fois en modification. À la
+  // création, le régime reprend la valeur proposée pour ce client ; en modification, la valeur en place est gardée.
+  const clientDuContrat = contrat ? contrat.clientId : clientId;
+  useEffect(() => {
+    let actif = true;
+    setTypeClient(null);
+    if (!clientDuContrat) return () => { actif = false; };
+    (async () => {
+      try {
+        const reponse = await apiFetch(`/clients/${encodeURIComponent(clientDuContrat)}`);
+        const data = await reponse.json().catch(() => null);
+        if (!actif || !reponse.ok) return;
+        const lu = typeof data?.typeClient === 'string' ? data.typeClient as string : null;
+        setTypeClient(lu);
+        if (!modification) setOptions((o) => ({ ...o, regimeConsommateur: regimePropose(lu) }));
+      } catch {
+        // Type inconnu : le régime reste libre, le serveur l'impose ou le refuse.
+      }
+    })();
+    return () => { actif = false; };
+  }, [clientDuContrat, modification]);
 
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,6 +232,24 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
             </select>
           </label>
         </>}
+        {options.engagement === 'AVEC' && options.reconductionTacite === 'OUI' && <label className="text-sm text-gray-700">{LIBELLE_DUREE_RECONDUCTION} (mois)
+          <input required inputMode="numeric" pattern={MOTIF_ENTIER_POSITIF} title={TITRE_ENTIER_POSITIF} className="form-input mt-1" value={options.dureeReconductionMois} onChange={(e) => option('dureeReconductionMois', e.target.value)} />
+          {reconductionLongueConsommateur(options) && <span className="block text-xs text-amber-800 mt-1">{AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR}</span>}
+        </label>}
+        <label className="text-sm text-gray-700">{LIBELLE_PREAVIS} (mois)
+          <input required inputMode="numeric" pattern={MOTIF_PREAVIS} title={TITRE_PREAVIS} className="form-input mt-1" value={options.preavisMois} onChange={(e) => option('preavisMois', e.target.value)} />
+          <span className="block text-xs text-gray-500 mt-1">Un seul préavis pour le client et la société ; 0 : aucun préavis.</span>
+        </label>
+        <label className="text-sm text-gray-700">{LIBELLE_REGIME}
+          <select required disabled={typeClient === 'PARTICULIER' && options.regimeConsommateur === 'OUI'} className="form-input mt-1" value={options.regimeConsommateur}
+            onChange={(e) => option('regimeConsommateur', e.target.value as OptionsSaisies['regimeConsommateur'])}>
+            <option value="">Choisir…</option>
+            <option value="OUI">Oui</option>
+            <option value="NON" disabled={typeClient === 'PARTICULIER'}>Non</option>
+          </select>
+          {typeClient === 'PARTICULIER' && <span className="block text-xs text-gray-500 mt-1">{AIDE_REGIME_PARTICULIER}</span>}
+          {typeClient === 'ASSOCIATION' && <span className="block text-xs text-gray-500 mt-1">{AIDE_REGIME_ASSOCIATION}</span>}
+        </label>
       </div>
       {!modification && <div className="space-y-2">
         <h3 className="font-medium text-gray-800 m-0">Lignes de prix (facultatives)</h3>
