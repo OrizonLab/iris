@@ -4,8 +4,9 @@ import { purgerJournalAdministration } from './journal-administration';
 
 // --- Durées de conservation : purge des entrées échues (lots B, C-a et C-b, docs/CONSERVATION-DONNEES.md) ---
 // Un seul point de purge (purgerDonneesEchues) : le journal des paramètres et des droits (purge existante), puis les
-// comptes rendus, les journaux en ajout seul et les passages de la génération des visites. Le classement de chaque
-// entrée est en base (migrations 20261218170000, 20261219140000, 20261219200000 et 20261221090000 : compte_rendu_echu,
+// comptes rendus, les journaux en ajout seul et les passages de la génération des visites et de la facturation automatique.
+// Le classement de chaque entrée est en base (migrations 20261218170000, 20261219140000, 20261219200000, 20261221090000 et
+// 20261222120000 : compte_rendu_echu,
 // journal_saisie_echue, journal_facture_echue, envoi_document_echu, conservation_dix_ans_echue, conservation_sans_lien_echue_jour,
 // trace_gel_echue pour les entrées d'un gel du journal des paramètres et des droits), le même que
 // celui des déclencheurs qui refusent toute suppression non échue : la purge
@@ -53,12 +54,14 @@ const PURGES: ReadonlyArray<{ table: string; requete: Prisma.Sql }> = [
     WHERE "createdAt" < ${PREFILTRE_DIX_ANS} AND "conservation_dix_ans_echue"("createdAt")` },
   { table: 'ExecutionGenerationVisites', requete: Prisma.sql`DELETE FROM "ExecutionGenerationVisites"
     WHERE "jour" < CURRENT_DATE - interval '1 year' AND "conservation_sans_lien_echue_jour"("jour")` },
-  // Passages de la facturation automatique des contrats récurrents (lot K-2a) : comme ceux de la génération des visites
-  // (choix par défaut, à confirmer ; V-K2-8 de l'avis de l'expert-comptable du 22-12-2026 ; non conforme selon son avis sur
-  // #981, R-981-3 : six ans au moins, question Q-981-4 posée à Nelson, à trancher avant le 01-01-2029). Les factures émises
-  // gardent leur propre journal (création et émission au nom du compte système), conservé avec elles.
+  // Passages de la facturation automatique des contrats récurrents (lot K-2a) : dix ans, comme le journal des factures
+  // (réponse de Nelson du 22-12-2026 à Q-981-4, « Dix ans, comme les factures » ; lot K-2c, qui lève R-981-3 de l'avis de
+  // l'expert-comptable sur #981), comptés depuis le jour civil du début du passage au fuseau de la société (et non depuis
+  // "jour", date déjà civile que la fonction lirait en UTC : B1 du contrôle avant le code de K-2c). Même fonction que le
+  // déclencheur de la table, qui refuse toute autre suppression (migration 20261222120000). Un gel en cas de litige ne les
+  // retient pas : ils ne sont rattachés à aucun client.
   { table: 'ExecutionFacturationAutomatique', requete: Prisma.sql`DELETE FROM "ExecutionFacturationAutomatique"
-    WHERE "jour" < CURRENT_DATE - interval '1 year' AND "conservation_sans_lien_echue_jour"("jour")` },
+    WHERE "debut" < ${PREFILTRE_DIX_ANS} AND "conservation_dix_ans_echue"("debut")` },
 ];
 
 // Supprime les entrées échues, table par table : l'échec d'une table n'empêche pas les autres ; il est levé à la fin

@@ -97,7 +97,7 @@ GET /api/contrats-recurrents requireAuth#a7a161b93d66 > requireGestionContratsRe
 GET /api/contrats-recurrents/remises requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#aaf98939bdd1
 GET /api/contrats-recurrents/augmentations requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#104c65d80b49
 GET /api/contrats-recurrents/facturation-automatique requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#de64f67e16cb
-POST /api/contrats-recurrents/facturation-automatique/passages requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#bfd31f128913
+POST /api/contrats-recurrents/facturation-automatique/passages requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#104b2d41be33
 GET /api/contrats-recurrents/:id requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#0b578ad97986
 GET /api/contrats-recurrents/:id/echeancier requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#520d388dba0b
 GET /api/contrats-recurrents/:id/journal-saisies requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#e524e4339e28
@@ -286,7 +286,7 @@ PUT /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 
 DELETE /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#a0ed659f0e66
 GET /api/parametres/remuneration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#605e262dfbeb
 PUT /api/parametres/remuneration requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#280f75cd23b1
-PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c3c0fcf3b8f2
+PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9bc7e726a8e5
 GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#18f1d1bdff55
 PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#d4741a4c3bd5
 GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9e850ae0409c

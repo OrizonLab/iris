@@ -125,6 +125,14 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_APPLIQUEE,
     },
     {
+      donnee: 'Passages de la facturation automatique des contrats récurrents (factures émises, périodes refusées et leur motif)',
+      duree: regleDix,
+      depart: 'Jour du début du passage',
+      nature: 'Choix de la société (décision du 22-12-2026, « Dix ans, comme les factures »)',
+      source: 'Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) ; dix ans, comme le journal des factures',
+      application: APPLICATION_APPLIQUEE,
+    },
+    {
       donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
       duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`,
       depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',

@@ -4,6 +4,7 @@ import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { changementsJournal, journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
+import { REFUS_JOURS_FERIES, REFUS_JOURS_OUVRES, lireJoursFeries, lireJoursOuvres } from '../../commun/calendrier';
 import { getParametres, parametresLisibles, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
@@ -281,6 +282,19 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
           return res.status(400).json({ error: REFUS_FACTURATION_AUTOMATIQUE });
         }
         activerFacturationAutomatique = req.body.facturationAutomatique;
+      }
+      // Calendrier de la société (lot K-2c ; réponse de Nelson du 22-12-2026 à Q-981-1, « Le jour ouvré suivant ») : jours ouvrés
+      // (au moins un, de 1 = lundi à 7 = dimanche) et jours fériés retenus parmi la liste fermée de commun/calendrier.ts (liste
+      // vide admise : aucun jour férié). Rangés et dédoublonnés avant l'écriture et le journal ; CHECK en base.
+      if ('joursOuvres' in req.body) {
+        const jours = lireJoursOuvres(req.body.joursOuvres);
+        if (jours === null) return res.status(400).json({ error: REFUS_JOURS_OUVRES });
+        data.joursOuvres = jours;
+      }
+      if ('joursFeries' in req.body) {
+        const feries = lireJoursFeries(req.body.joursFeries);
+        if (feries === null) return res.status(400).json({ error: REFUS_JOURS_FERIES });
+        data.joursFeries = feries;
       }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une
