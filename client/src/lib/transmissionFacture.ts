@@ -73,6 +73,8 @@ export function motifAnnulationValide(motif: string): string | null {
 export const RAISON_AVERTISSEMENT_MIN = 3;
 export const RAISON_AVERTISSEMENT_MAX = 500;
 export const LIBELLE_CHAMP_RAISON_AVERTISSEMENT = 'Raison de la transmission malgré l’avertissement (obligatoire)';
+// Aide sous le champ (N-993-2 de l'avis de l'expert-comptable sur #993, d'après le guide pratique de la DGFiP, réponse 14).
+export const AIDE_RAISON_AVERTISSEMENT = 'Précisez la difficulté rencontrée et, s’il y a lieu, les échanges avec le client et la régularisation prévue.';
 export const REFUS_RAISON_AVERTISSEMENT_ECRAN = `La raison doit compter de ${RAISON_AVERTISSEMENT_MIN} à ${RAISON_AVERTISSEMENT_MAX} caractères, sans caractère de contrôle.`;
 export function raisonAvertissementValide(raison: string): string | null {
   const texte = raison.trim();

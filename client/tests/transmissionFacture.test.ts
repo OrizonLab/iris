@@ -212,8 +212,8 @@ test('K-2e : la raison est rendue sans ses espaces de bord, et acceptée de 3 à
   assert.equal(raisonAvertissementValide(`  ${'a'.repeat(500)}  `), 'a'.repeat(500));
 });
 
-// Sans caractère de contrôle ni de format (\p{Cc}, \p{Cf}), comme le serveur : retour à la ligne (le champ est une zone de texte :
-// un retour à la ligne saisi est refusé), tabulation, sonnerie, espace sans chasse, trait d'union conditionnel, inversion de sens.
+// Sans caractère de contrôle ni de format (\p{Cc}, \p{Cf}), comme le serveur : retour à la ligne (le champ de l'écran tient sur
+// une ligne ; envoyé à l'API, il est refusé), tabulation, sonnerie, espace sans chasse, trait d'union conditionnel, inversion de sens.
 // Une espace insécable (Zs) et les lettres accentuées restent permises.
 test('K-2e : une raison qui porte un caractère de contrôle ou de format est refusée ; espace insécable et accents permis', () => {
   for (const raison of ['Plateforme\nindisponible', 'Plateforme\r\nindisponible', 'Plateforme\tindisponible', 'Plateforme\u0007indisponible', 'Plateforme\u200bindisponible', 'Plateforme\u00adindisponible', 'Plateforme\u202eindisponible']) {

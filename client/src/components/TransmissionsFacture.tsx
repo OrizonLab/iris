@@ -6,7 +6,7 @@ import { jourFrancais } from '../lib/dateFormatting';
 import {
   CODE_AVERTISSEMENT_A_CONFIRMER, MOTIF_ANNULATION_MAX, MOTIF_ANNULATION_MIN, NOTE_SAISIE_TRANSMISSION, OPTIONS_CANAL_TRANSMISSION,
   PASTILLE_APRES_EMISSION, RAPPEL_DOUBLE_TRANSMISSION, libelleAnnulationTransmission, libelleTransmission, motifAnnulationValide,
-  LIBELLE_CHAMP_RAISON_AVERTISSEMENT, RAISON_AVERTISSEMENT_MAX, RAISON_AVERTISSEMENT_MIN, REFUS_RAISON_AVERTISSEMENT_ECRAN,
+  AIDE_RAISON_AVERTISSEMENT, LIBELLE_CHAMP_RAISON_AVERTISSEMENT, RAISON_AVERTISSEMENT_MAX, RAISON_AVERTISSEMENT_MIN, REFUS_RAISON_AVERTISSEMENT_ECRAN,
   libelleRaisonAvertissement, raisonAvertissementValide, type CanalTransmission, type TransmissionNotee,
 } from '../lib/transmissionFacture';
 
@@ -16,7 +16,8 @@ import {
 // saisie d'une transmission faite hors d'Iris (canal, date JJ-MM-AAAA, vide par défaut : N-989-8 de l'avis sur #989, choix
 // d'affichage par défaut, à confirmer) et l'annulation motivée d'une
 // transmission notée par erreur. Un avertissement du serveur (canal hors plateforme pour un client « B2B France » ou
-// « Entité publique », choix 6) s'affiche avec la raison à saisir (K-2e, obligatoire) et un bouton qui confirme la saisie ;
+// « Entité publique », choix 6) s'affiche avec la raison à saisir (K-2e, obligatoire ; champ d'une ligne, comme le motif d'une
+// annulation : la règle refuse le retour à la ligne) et un bouton qui confirme la saisie ;
 // changer le canal ou la date efface l'avertissement et la raison, gardée sinon si le serveur renvoie un autre avertissement. Une
 // pièce qui a déjà une transmission non annulée porte un rappel sur les doubles (N-989-7).
 // `onModifiee` : une transmission notée ou annulée, pour relire la liste qui a ouvert le panneau.
@@ -182,9 +183,10 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
           <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-2">
             <p role="alert" className="m-0">{avertissement}</p>
             <label htmlFor={`${id}-raison`} className="block text-sm text-gray-700">{LIBELLE_CHAMP_RAISON_AVERTISSEMENT}
-              <textarea id={`${id}-raison`} className="form-input mt-1 w-full" rows={2} value={raison} onChange={(e) => setRaison(e.target.value)}
-                placeholder={`De ${RAISON_AVERTISSEMENT_MIN} à ${RAISON_AVERTISSEMENT_MAX} caractères`} />
+              <input id={`${id}-raison`} className="form-input mt-1 w-full" value={raison} onChange={(e) => setRaison(e.target.value)}
+                aria-describedby={`${id}-raison-aide`} placeholder={`De ${RAISON_AVERTISSEMENT_MIN} à ${RAISON_AVERTISSEMENT_MAX} caractères`} />
             </label>
+            <p id={`${id}-raison-aide`} className="m-0 text-xs text-gray-600">{AIDE_RAISON_AVERTISSEMENT}</p>
             <button type="button" className="btn btn-secondary" disabled={envoi} onClick={() => void noter(undefined, avertissement)}>Confirmer et noter la transmission</button>
           </div>
         )}

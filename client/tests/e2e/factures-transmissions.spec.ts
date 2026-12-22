@@ -366,10 +366,15 @@ test('écran Factures : pour un client « B2B France » à partir de la date d�
     expect(reponse.status()).toBe(409);
     await expect(formulaire.getByRole('alert')).toHaveText([texte]);
     await expect(raison, 'date changée : raison effacée').toHaveValue('');
-    // 3. Raison vide, de deux caractères après retrait des espaces, ou sur deux lignes (retour à la ligne : caractère de contrôle) :
-    // refus de l'écran sous l'avertissement, qui reste affiché ; rien n'est envoyé (K-2e).
+    // 3. Raison vide, de deux caractères après retrait des espaces, ou qui porte une tabulation (caractère de contrôle) : refus de
+    // l'écran sous l'avertissement, qui reste affiché ; rien n'est envoyé (K-2e). Le champ tient sur une ligne, comme le motif
+    // d'une annulation : Entrée n'y insère pas de retour à la ligne, que la règle refuserait, et n'envoie rien.
     const envoisAvantRaison = corpsEnvoyes.length;
-    for (const saisie of ['', '  ab  ', 'Plateforme\nindisponible']) {
+    await expect(raison, 'champ d’une ligne').toHaveJSProperty('tagName', 'INPUT');
+    await raison.fill('Plateforme indisponible');
+    await raison.press('Enter');
+    await expect(raison, 'Entrée : aucun retour à la ligne').toHaveValue('Plateforme indisponible');
+    for (const saisie of ['', '  ab  ', 'Plateforme\tindisponible']) {
       await raison.fill(saisie);
       await confirmer.click();
       await expect(formulaire.getByRole('alert'), `raison ${JSON.stringify(saisie)}`).toHaveText([texte, REFUS_RAISON_ECRAN]);
