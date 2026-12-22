@@ -26,9 +26,15 @@ import { pieceVisible } from './droits';
 // - Avertissement à confirmer (choix 6), gardé avec la transmission, et non un refus : canal hors plateforme pour un client
 //   « B2B France » quand la pièce est émise à partir de la date d'obligation de la société (ou sans date renseignée), et canal
 //   ni Chorus Pro ni plateforme pour une « Entité publique ».
+// - Raison de la transmission malgré l'avertissement (K-2e) : réponse de Nelson du 22-12-2026 à 18:25:20 UTC à Q-989-1, « Oui,
+//   une raison obligatoire » ; 3 à 500 caractères sans caractère de contrôle (option (c) de l'avis de l'expert-comptable sur
+//   #989, lecture retenue), exigée avec la confirmation, gardée avec la transmission ; sans avertissement, une raison envoyée
+//   est ignorée, comme la confirmation (choix par défaut, à confirmer). Règle gardée dans le code et en base, sans paramètre
+//   (traçabilité de la piste d'audit ; choix par défaut, à confirmer).
 // - Conservation (choix 8) : dix ans, règle (d), gel compris, en base (migration 20261222160000_transmission_facture_hors_iris).
 // - Ordre des refus : garde (401, 403), saisie (400), pièce introuvable ou hors périmètre (404), pièce non émise (409), date
-//   hors bornes (400), avertissement non confirmé (409, code AVERTISSEMENT_A_CONFIRMER).
+//   hors bornes (400), avertissement non confirmé (409, code AVERTISSEMENT_A_CONFIRMER), raison de l'avertissement absente ou
+//   invalide (400).
 // - Verrous : la pièce en partage (FOR SHARE, comme son envoi) ; pour l'annulation, puis la transmission (FOR UPDATE).
 // ---------------------------------------------------------------------------
 export const CANAUX_TRANSMISSION = ['PLATEFORME_AGREEE', 'CHORUS_PRO', 'COURRIER', 'REMISE_EN_MAIN_PROPRE', 'COURRIEL_HORS_IRIS'] as const;
@@ -43,6 +49,7 @@ export const REFUS_MOTIF_ANNULATION_TRANSMISSION = 'Indiquez le motif de l’ann
 export const REFUS_TRANSMISSION_INTROUVABLE = 'Transmission introuvable.';
 export const REFUS_TRANSMISSION_DEJA_ANNULEE = 'Cette transmission est déjà annulée.';
 export const REFUS_CONFIRMATION_INVALIDE = 'Confirmation de l’avertissement invalide : rouvrez le formulaire.';
+export const REFUS_RAISON_AVERTISSEMENT = 'Indiquez la raison de la transmission malgré l’avertissement (3 à 500 caractères, sans caractère de contrôle).';
 export const CODE_AVERTISSEMENT_A_CONFIRMER = 'AVERTISSEMENT_A_CONFIRMER';
 
 // Textes de l'avertissement (choix 6), ceux de l'avis de l'expert-comptable sur #989 (guide pratique de la DGFiP sur la
@@ -81,7 +88,7 @@ export class AvertissementTransmissionNonConfirme extends Error {
 const refuser = (statut: number, message: string): never => { throw new TransmissionRefusee(statut, message); };
 
 const TRANSMISSION_LUE = {
-  id: true, canal: true, dateTransmission: true, avertissement: true, auteurNom: true, createdAt: true,
+  id: true, canal: true, dateTransmission: true, avertissement: true, raisonAvertissement: true, auteurNom: true, createdAt: true,
   motifAnnulation: true, annuleeLe: true, annuleeParNom: true,
 } as const;
 type TransmissionLue = Prisma.TransmissionFactureGetPayload<{ select: typeof TRANSMISSION_LUE }>;
@@ -92,7 +99,8 @@ function exposer(transmission: TransmissionLue, dateEmission: string) {
   const jour = dateSeuleEnJourCivil(transmission.dateTransmission);
   return {
     id: transmission.id, canal: transmission.canal, dateTransmission: jour, apresEmission: jour > dateEmission,
-    avertissement: transmission.avertissement, auteurNom: transmission.auteurNom, createdAt: transmission.createdAt,
+    avertissement: transmission.avertissement, raisonAvertissement: transmission.raisonAvertissement,
+    auteurNom: transmission.auteurNom, createdAt: transmission.createdAt,
     annulation: transmission.motifAnnulation
       ? { motif: transmission.motifAnnulation, le: transmission.annuleeLe, parNom: transmission.annuleeParNom }
       : null,
@@ -138,8 +146,9 @@ export function enregistrerRoutesTransmissionsFactures(app: Express): void {
     }
   });
 
-  // Transmission notée : { canal, dateTransmission (JJ-MM-AAAA ou AAAA-MM-JJ), avertissementConfirme? } ; l'avertissement se
-  // confirme par son texte exact, relu sous le verrou de la pièce (comme la confirmation d'une double saisie de règlement).
+  // Transmission notée : { canal, dateTransmission (JJ-MM-AAAA ou AAAA-MM-JJ), avertissementConfirme?, raisonAvertissement? } ;
+  // l'avertissement se confirme par son texte exact, relu sous le verrou de la pièce (comme la confirmation d'une double saisie
+  // de règlement), avec sa raison (K-2e).
   app.post('/api/factures/:id/transmissions', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     const corps = req.body ?? {};
     const canal = (CANAUX_TRANSMISSION as readonly string[]).includes(corps.canal) ? corps.canal as CanalTransmission : null;
@@ -149,6 +158,8 @@ export function enregistrerRoutesTransmissionsFactures(app: Express): void {
     const jour = dateSeuleEnJourCivil(dateIso);
     const confirme = corps.avertissementConfirme;
     if (confirme !== undefined && (typeof confirme !== 'string' || confirme.length > 1000)) return res.status(400).json({ error: REFUS_CONFIRMATION_INVALIDE });
+    const raisonEnvoyee = corps.raisonAvertissement;
+    if (raisonEnvoyee !== undefined && (typeof raisonEnvoyee !== 'string' || raisonEnvoyee.length > 2000)) return res.status(400).json({ error: REFUS_RAISON_AVERTISSEMENT });
     try {
       const transmission = await transactionVerifiee(async (tx) => {
         const piece = await pieceATransmettre(tx, paramId(req), req.user?.role);
@@ -161,8 +172,10 @@ export function enregistrerRoutesTransmissionsFactures(app: Express): void {
         const obligation = societe?.dateObligation ? dateSeuleEnJourCivil(societe.dateObligation) : null;
         const avertissement = avertissementTransmission(piece.clientTypeClient ?? piece.client.typeClient, canal, emission, obligation);
         if (avertissement && confirme !== avertissement) throw new AvertissementTransmissionNonConfirme(avertissement);
+        const raisonAvertissement = avertissement ? texteSansControle(raisonEnvoyee, 3, 500) : null;
+        if (avertissement && !raisonAvertissement) return refuser(400, REFUS_RAISON_AVERTISSEMENT);
         const cree = await tx.transmissionFacture.create({
-          data: { factureId: piece.id, canal, dateTransmission: new Date(`${jour}T00:00:00.000Z`), avertissement, auteurId: req.user!.id, auteurNom: await nomAuteur(tx, req.user!) },
+          data: { factureId: piece.id, canal, dateTransmission: new Date(`${jour}T00:00:00.000Z`), avertissement, raisonAvertissement, auteurId: req.user!.id, auteurNom: await nomAuteur(tx, req.user!) },
           select: TRANSMISSION_LUE,
         });
         return exposer(cree, emission);

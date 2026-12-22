@@ -126,8 +126,9 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
     },
     {
       // Lot K-2d : transmissions faites hors d'Iris, notées à la main (choix 8 du commentaire 7953976007 de #980 : dix ans,
-      // règle (d), comme les envois, gel compris ; section 7, point 4, de l'avis de l'expert-comptable sur #986).
-      donnee: 'Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)',
+      // règle (d), comme les envois, gel compris ; section 7, point 4, de l'avis de l'expert-comptable sur #986). Lot K-2e : la
+      // raison de l'avertissement, gardée avec la transmission (réponse de Nelson du 22-12-2026 à Q-989-1).
+      donnee: 'Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé et sa raison, annulation et son motif)',
       duree: regleDix,
       depart: 'Date de la saisie ou, pour une transmission annulée, de son annulation',
       nature: NATURE_LEGALE,

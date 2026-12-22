@@ -6,7 +6,8 @@ import { jourFrancais } from '../lib/dateFormatting';
 import {
   CODE_AVERTISSEMENT_A_CONFIRMER, MOTIF_ANNULATION_MAX, MOTIF_ANNULATION_MIN, NOTE_SAISIE_TRANSMISSION, OPTIONS_CANAL_TRANSMISSION,
   PASTILLE_APRES_EMISSION, RAPPEL_DOUBLE_TRANSMISSION, libelleAnnulationTransmission, libelleTransmission, motifAnnulationValide,
-  type CanalTransmission, type TransmissionNotee,
+  LIBELLE_CHAMP_RAISON_AVERTISSEMENT, RAISON_AVERTISSEMENT_MAX, RAISON_AVERTISSEMENT_MIN, REFUS_RAISON_AVERTISSEMENT_ECRAN,
+  libelleRaisonAvertissement, raisonAvertissementValide, type CanalTransmission, type TransmissionNotee,
 } from '../lib/transmissionFacture';
 
 // ---------------------------------------------------------------------------
@@ -15,7 +16,8 @@ import {
 // saisie d'une transmission faite hors d'Iris (canal, date JJ-MM-AAAA, vide par défaut : N-989-8 de l'avis sur #989, choix
 // d'affichage par défaut, à confirmer) et l'annulation motivée d'une
 // transmission notée par erreur. Un avertissement du serveur (canal hors plateforme pour un client « B2B France » ou
-// « Entité publique », choix 6) s'affiche avec un bouton qui confirme la saisie ; changer le canal ou la date l'efface. Une
+// « Entité publique », choix 6) s'affiche avec la raison à saisir (K-2e, obligatoire) et un bouton qui confirme la saisie ;
+// changer le canal ou la date efface l'avertissement et la raison, gardée sinon si le serveur renvoie un autre avertissement. Une
 // pièce qui a déjà une transmission non annulée porte un rappel sur les doubles (N-989-7).
 // `onModifiee` : une transmission notée ou annulée, pour relire la liste qui a ouvert le panneau.
 // ---------------------------------------------------------------------------
@@ -34,6 +36,7 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
   const [canal, setCanal] = useState<CanalTransmission | ''>('');
   const [date, setDate] = useState('');
   const [avertissement, setAvertissement] = useState<string | null>(null);
+  const [raison, setRaison] = useState('');
   const [erreur, setErreur] = useState('');
   const [succes, setSucces] = useState('');
   const [annulationId, setAnnulationId] = useState<string | null>(null);
@@ -58,7 +61,7 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
   }, [factureId, relecture]);
 
   // Une saisie changée efface l'avertissement : il ne vaut que pour le canal et la date qui l'ont fait naître.
-  useEffect(() => { setAvertissement(null); }, [canal, date]);
+  useEffect(() => { setAvertissement(null); setRaison(''); }, [canal, date]);
 
   const envoyer = async (chemin: string, corps: unknown) => {
     if (envoiEnCours.current) return null;
@@ -84,7 +87,11 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
     setSucces('');
     if (!canal) { setErreur('Choisissez le canal de la transmission.'); return; }
     if (!date.trim()) { setErreur('Indiquez la date de la transmission (JJ-MM-AAAA).'); return; }
-    const resultat = await envoyer(`/factures/${encodeURIComponent(factureId)}/transmissions`, { canal, dateTransmission: date.trim(), ...(confirme ? { avertissementConfirme: confirme } : {}) });
+    const raisonValide = confirme ? raisonAvertissementValide(raison) : null;
+    if (confirme && !raisonValide) { setErreur(REFUS_RAISON_AVERTISSEMENT_ECRAN); return; }
+    const resultat = await envoyer(`/factures/${encodeURIComponent(factureId)}/transmissions`, {
+      canal, dateTransmission: date.trim(), ...(confirme ? { avertissementConfirme: confirme, raisonAvertissement: raisonValide } : {}),
+    });
     if (!resultat) return;
     const { reponse, data } = resultat;
     if (reponse.status === 409 && data?.code === CODE_AVERTISSEMENT_A_CONFIRMER && typeof data.avertissement === 'string') {
@@ -93,6 +100,7 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
     }
     if (!reponse.ok) { setErreur(data?.error || 'Enregistrement de la transmission impossible.'); return; }
     setAvertissement(null);
+    setRaison('');
     setCanal('');
     setDate('');
     setSucces(`Transmission de ${libellePiece} notée.`);
@@ -135,6 +143,7 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
                 {transmission.apresEmission && <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 no-underline">{PASTILLE_APRES_EMISSION}</span>}
               </p>
               {transmission.avertissement && <p className="m-0 text-xs text-amber-800">Avertissement confirmé à la saisie : {transmission.avertissement}</p>}
+              {transmission.raisonAvertissement && <p className="m-0 text-xs text-amber-800">{libelleRaisonAvertissement(transmission.raisonAvertissement)}</p>}
               {transmission.annulation
                 ? <p className="m-0 text-xs text-red-700">{libelleAnnulationTransmission(transmission.annulation, fuseau)}</p>
                 : annulationId !== transmission.id && <button type="button" className="mt-1 text-xs font-medium text-blue-700" disabled={envoi}
@@ -170,8 +179,12 @@ export default function TransmissionsFacture({ factureId, libellePiece, onFermer
           </label>
         </div>
         {avertissement && (
-          <div role="alert" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-2">
-            <p className="m-0">{avertissement}</p>
+          <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-2">
+            <p role="alert" className="m-0">{avertissement}</p>
+            <label htmlFor={`${id}-raison`} className="block text-sm text-gray-700">{LIBELLE_CHAMP_RAISON_AVERTISSEMENT}
+              <textarea id={`${id}-raison`} className="form-input mt-1 w-full" rows={2} value={raison} onChange={(e) => setRaison(e.target.value)}
+                placeholder={`De ${RAISON_AVERTISSEMENT_MIN} à ${RAISON_AVERTISSEMENT_MAX} caractères`} />
+            </label>
             <button type="button" className="btn btn-secondary" disabled={envoi} onClick={() => void noter(undefined, avertissement)}>Confirmer et noter la transmission</button>
           </div>
         )}

@@ -25,6 +25,7 @@ export const OPTIONS_CANAL_TRANSMISSION: { valeur: CanalTransmission; libelle: s
 
 export type TransmissionNotee = {
   id: string; canal: CanalTransmission; dateTransmission: string; apresEmission: boolean; avertissement: string | null;
+  raisonAvertissement: string | null;
   auteurNom: string; createdAt: string;
   annulation: { motif: string; le: string; parNom: string } | null;
 };
@@ -64,4 +65,22 @@ export function motifAnnulationValide(motif: string): string | null {
   const texte = motif.trim();
   const longueur = [...texte].length;
   return longueur >= MOTIF_ANNULATION_MIN && longueur <= MOTIF_ANNULATION_MAX && !/[\p{Cc}\p{Cf}]/u.test(texte) ? texte : null;
+}
+
+// Raison de la transmission malgré l'avertissement (K-2e ; réponse de Nelson du 22-12-2026 à 18:25:20 UTC à Q-989-1, « Oui,
+// une raison obligatoire ») : exigée avec la confirmation, mêmes bornes et même règle que le motif d'une annulation (3 à 500
+// caractères, sans caractère de contrôle), contrôlées aussi par le serveur.
+export const RAISON_AVERTISSEMENT_MIN = 3;
+export const RAISON_AVERTISSEMENT_MAX = 500;
+export const LIBELLE_CHAMP_RAISON_AVERTISSEMENT = 'Raison de la transmission malgré l’avertissement (obligatoire)';
+export const REFUS_RAISON_AVERTISSEMENT_ECRAN = `La raison doit compter de ${RAISON_AVERTISSEMENT_MIN} à ${RAISON_AVERTISSEMENT_MAX} caractères, sans caractère de contrôle.`;
+export function raisonAvertissementValide(raison: string): string | null {
+  const texte = raison.trim();
+  const longueur = [...texte].length;
+  return longueur >= RAISON_AVERTISSEMENT_MIN && longueur <= RAISON_AVERTISSEMENT_MAX && !/[\p{Cc}\p{Cf}]/u.test(texte) ? texte : null;
+}
+
+// « Raison de la transmission malgré l'avertissement : … », sous l'avertissement confirmé d'une transmission notée.
+export function libelleRaisonAvertissement(raison: string): string {
+  return `Raison de la transmission malgré l’avertissement : ${raison}`;
 }
