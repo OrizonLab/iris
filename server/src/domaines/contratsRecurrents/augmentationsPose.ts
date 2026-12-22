@@ -108,8 +108,11 @@ export async function avecAugmentationsDues<C extends ContratLu>(tx: Prisma.Tran
 }
 
 // Pose les augmentations dues d'un contrat, dans la transaction de l'appelant, qui a pris le verrou du contrat. `req` null :
-// la tâche (compte système). Rend le nombre de lignes augmentées.
-export async function poserAugmentations(tx: Prisma.TransactionClient, contratId: string, aujourdhui: string, req: AuthRequest | null): Promise<number> {
+// le compte système, pour la tâche des augmentations ou, `origine` FACTURATION_AUTOMATIQUE, à la création d'une facture par
+// la facturation automatique (lot K-2a ; N11 du contrôle avant le code de K-2). Rend le nombre de lignes augmentées.
+export async function poserAugmentations(
+  tx: Prisma.TransactionClient, contratId: string, aujourdhui: string, req: AuthRequest | null, origine?: 'FACTURATION_AUTOMATIQUE',
+): Promise<number> {
   const contrat = await tx.contratRecurrent.findUnique({ where: { id: contratId }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
   if (!contrat || contrat.type !== 'ABONNEMENT' || contrat.statut !== 'ACTIF') return 0;
   const { dues } = await augmentationsDues(tx, contrat, aujourdhui, await fuseauSociete(tx));
@@ -129,7 +132,7 @@ export async function poserAugmentations(tx: Prisma.TransactionClient, contratId
       tauxTva: ancienne.tauxTva, unite: ancienne.unite, reference: ancienne.reference, catalogueFamille: ancienne.catalogueFamille,
       catalogueId: ancienne.catalogueId, dateDebut: enDate(a.dateEffet), createdById: auteurId,
     } });
-    const motif = `Augmentation annuelle de ${pourcentFr(a.tauxCentiemes)} au ${jourFr(a.dateEffet)} (taux du contrat), posée ${req ? 'à la création d’une facture d’échéance' : 'par la tâche des augmentations'}.`;
+    const motif = `Augmentation annuelle de ${pourcentFr(a.tauxCentiemes)} au ${jourFr(a.dateEffet)} (taux du contrat), posée ${req ? 'à la création d’une facture d’échéance' : origine === 'FACTURATION_AUTOMATIQUE' ? 'par la facturation automatique' : 'par la tâche des augmentations'}.`;
     await journaliserContratRecurrent(tx, req, 'AUGMENTATION_LIGNE', contrat.id, ancienne, {
       tauxAugmentation: Number(a.tauxCentiemes) / 100, dateEffet: a.dateEffet, ligneCloturee: close, nouvelleLigne: nouvelle,
     }, motif);

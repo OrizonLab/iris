@@ -519,6 +519,13 @@ model Parametres {
   // (GET /api/factures/reglages-paiement). Le serveur n'en déduit rien : il exige toujours les deux dates d'une facture.
   delaiPaiementJours         Int      @default(30)
   seuilEcheancePaiementJours Int?
+  // Facturation automatique des contrats récurrents (lot (k), K-2a ; réponses de Nelson du 22-12-2026, issue #980) : jour civil
+  // de la société où l'administration l'a activée ; vide (null), désactivée, ce qui est le cas à l'installation (« Tous les
+  // contrats récurrents », un seul réglage vide à l'installation). Chaque jour, Iris crée et émet la facture de chaque période
+  // dont la date de facturation prévue est arrivée et tombe à partir de ce jour (« Les lister, à facturer à la main » pour les
+  // autres), si la période n'a jamais porté de facture. Réglé par l'administration (PUT /api/parametres, facturationAutomatique
+  // oui ou non), journalisé ; une nouvelle activation après une coupure prend le jour de la réactivation.
+  facturationAutomatiqueDepuis DateTime? @db.Date
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1415,6 +1422,29 @@ model ExecutionGenerationVisites {
   visitesCreees      Int       @default(0)
   echeancesAvancees  Int       @default(0)
   contratsIgnores    Json      @default("[]")
+  erreurs            Json      @default("[]")
+
+  @@index([debut])
+}
+
+// Passages de la facturation automatique des contrats récurrents (lot (k), K-2a ; contratsRecurrents/facturationAutomatique.ts),
+// sur le modèle de ceux de la génération des visites : au plus un passage automatique par jour civil de la société (clé du jour
+// unique), au nom du compte système ; un passage lancé à la main par l'administration ou l'assistante technique, à son nom.
+// Factures émises ; périodes refusées, avec leur motif (aucune facture ni numéro : la période se facture à la main) ;
+// erreurs techniques, sans détail. Pas de clé étrangère vers User (comme ExecutionGenerationVisites). Purgés comme ceux de la
+// génération des visites (commun/conservation.ts ; choix par défaut, à confirmer). CHECK de cohérence en base.
+model ExecutionFacturationAutomatique {
+  id                 String    @id @default(uuid())
+  jour               DateTime  @db.Date
+  declenchement      String    // AUTOMATIQUE | MANUEL
+  cleJourAutomatique String?   @unique
+  auteurId           String
+  auteurNom          String
+  debut              DateTime  @default(now())
+  fin                DateTime?
+  statut             String    @default("EN_COURS") // EN_COURS | REUSSIE | ECHEC
+  facturesEmises     Int       @default(0)
+  periodesRefusees   Json      @default("[]")
   erreurs            Json      @default("[]")
 
   @@index([debut])

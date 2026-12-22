@@ -51,7 +51,7 @@ function environnement(trustProxy, extra = {}) {
   for (const nom of ['TRUST_PROXY', 'MICROSOFT_GRAPH_URL', 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'BREAK_GLASS_EMAIL', 'BREAK_GLASS_TOKEN']) delete env[nom];
   Object.assign(env, {
     PORT: '0', SUPERADMIN_EMAILS: '', DATABASE_URL: BASE_INJOIGNABLE, NODE_ENV: 'test', JWT_SECRET: 'secret-de-test-trust-proxy',
-    GENERATION_VISITES_AUTOMATIQUE: '0', ...extra,
+    GENERATION_VISITES_AUTOMATIQUE: '0', FACTURATION_AUTOMATIQUE: '0', ...extra,
   });
   if (trustProxy !== undefined) env.TRUST_PROXY = trustProxy;
   return env;

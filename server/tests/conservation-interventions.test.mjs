@@ -1321,10 +1321,12 @@ if (!process.env.TEST_DATABASE_URL) {
       ajouter('EnvoiDocument', 'gardees', cEnvoi, dEnvoi, eEnvoiRecent, f5Envoi);
 
       const supprimees = await conservation.purgerDonneesEchues();
-      assert.deepEqual(Object.keys(supprimees), ['InterventionRapport', 'JournalSaisieChantier', 'JournalFacture', 'EnvoiDocument', 'JournalCompteComptable', 'JournalRegleComptable', 'ExecutionGenerationVisites'], 'ordre des tables de la purge');
+      // Lot K-2a : les passages de la facturation automatique des contrats récurrents ferment la purge (aucun ici).
+      assert.deepEqual(Object.keys(supprimees), ['InterventionRapport', 'JournalSaisieChantier', 'JournalFacture', 'EnvoiDocument', 'JournalCompteComptable', 'JournalRegleComptable', 'ExecutionGenerationVisites', 'ExecutionFacturationAutomatique'], 'ordre des tables de la purge');
       assert.deepEqual(supprimees, {
         InterventionRapport: jeu.InterventionRapport.purgees.length, JournalSaisieChantier: jeu.JournalSaisieChantier.purgees.length, JournalFacture: 0,
         EnvoiDocument: jeu.EnvoiDocument.purgees.length, JournalCompteComptable: 0, JournalRegleComptable: 0, ExecutionGenerationVisites: 0,
+        ExecutionFacturationAutomatique: 0,
       }, 'nombre supprimé par table');
       assert.deepEqual([supprimees.InterventionRapport, supprimees.JournalSaisieChantier, supprimees.EnvoiDocument], [5, 12, 4], 'témoin : nombres écrits en dur (lot C-b : le compte rendu non signé B et son entrée RAPPORT en plus)');
       for (const [table, { purgees, gardees }] of Object.entries(jeu)) await verifierPresence(table, gardees, purgees, 'après une purge');

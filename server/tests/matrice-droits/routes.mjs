@@ -166,6 +166,14 @@ export const ROUTES_SESSION = {
   // ni de périmètre après la garde. Ses droits, ses états et sa lecture sans écriture sont éprouvés par
   // contrats-recurrents-augmentation-pose.test.mjs.
   'GET /api/contrats-recurrents/augmentations': L(),
+  // Facturation automatique des contrats récurrents (lot (k), K-2a ; réponses de Nelson du 22-12-2026, issue #980 ; choix C6 de
+  // la conception, à confirmer) : état et passage lancé à la main, sous les gardes du registre et des factures (administration
+  // et assistante technique), en session seulement, déclarés avant /:id ; aucun contrôle de droit ni de périmètre après elles.
+  // Le passage est une action sans corps ni paramètre (c) : le réglage est vide dans le jeu de la matrice (vide à
+  // l'installation), il répond 409 sans écriture. Le passage qui écrit, l'état et leurs droits sont éprouvés par
+  // contrats-recurrents-facturation-automatique.test.mjs.
+  'GET /api/contrats-recurrents/facturation-automatique': L(),
+  'POST /api/contrats-recurrents/facturation-automatique/passages': C3(),
   'GET /api/contrats-recurrents/:id': L('contrat-recurrent'),
   'GET /api/contrats-recurrents/:id/journal-saisies': L('contrat-recurrent'),
   'POST /api/contrats-recurrents': A(),

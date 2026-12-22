@@ -14,6 +14,7 @@ import { uniteLigneEcheance } from '../factures/lignesTva';
 import { optionDebitsEmission as optionDebitsEmissionDe } from '../factures/copiesEmission';
 import { STATUT_ABANDONNEE } from '../factures/abandon';
 import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
+import { COMPTE_SYSTEME_ID, ROLE_SYSTEME } from '../../droits/roles';
 import { avecAugmentationsDues, poserAugmentations } from './augmentationsPose';
 import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, calculerEcheancier } from './echeancier';
 import {
@@ -57,6 +58,9 @@ export const REFUS_ESCOMPTE = 'Les mentions légales en vigueur ne portent pas d
 export const RAPPEL_MENTION_DEBITS = 'La société a opté pour le paiement de la TVA d’après les débits : vérifiez que les mentions légales en vigueur portent la mention « Option pour le paiement de la taxe d’après les débits ».';
 export const REFUS_DEBITS_NON_RENSEIGNE = 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.';
 const REFUS_MENTIONS_ABSENTES = 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.';
+// Délai de paiement par défaut du schéma (Parametres.delaiPaiementJours, 30 jours, décision de Nelson RC-17), si la ligne de
+// paramètres n'existe pas encore.
+const DELAI_PAIEMENT_PAR_DEFAUT = 30;
 const REFUS_DATES = 'Les dates doivent être valides au format JJ-MM-AAAA.';
 // Mots des écrans de K-1b (« Date de la facture », « Échéance de paiement ») : N3 de #822, routes d'échéance seulement
 // (K-1b-3, P2 a, choix par défaut, à confirmer) ; POST /api/factures et la facture au temps passé gardent le leur.
@@ -326,6 +330,90 @@ export async function controlerEtFigerEcheance(
   return { optionDebitsEmission, mentionRegularisation: parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT };
 }
 
+// --- Création du brouillon d'une échéance (§ 3.2.4) ---
+
+// Auteur de la facture : le compte de la session (POST …/echeances/:periodeDebut/facture), ou le compte système « Iris
+// (automatique) » pour la facturation automatique (lot K-2a, ./facturationAutomatique.ts, qui l'émet dans la même
+// transaction). Le brouillon porte le type de son auteur (creeParType : le type du compte, ou SYSTEME), figé, qui décide de
+// qui le voit (factures/droits.ts).
+export type AuteurFactureEcheance = { req: AuthRequest } | { systeme: true };
+// Saisie de la route : dates au format AAAA-MM-JJ, déjà lues, et total HT de l'aperçu lu par l'auteur. Facturation
+// automatique : aucune saisie ni aperçu ; la facture est datée du jour civil de la société, lu sous le verrou du contrat (le
+// jour de son émission, réponse de Nelson du 22-12-2026 à 07:07:01 UTC), et son échéance de paiement est ce jour plus le délai
+// de paiement des paramètres (RC-17 ; choix C2 de K-2, à confirmer).
+export type SaisieFactureEcheance = { dateEmission: string; dateEcheance: string; totalHtAttendu: Prisma.Decimal | string | number } | { automatique: true };
+const ajouterJours = (j: string, jours: number) => new Date(enDate(j).getTime() + jours * 86_400_000).toISOString().slice(0, 10);
+
+// Crée le brouillon de la facture d'une période, dans la transaction de l'appelant, contrôles dans l'ordre ; un refus est levé
+// (FactureRattachementRefuse ou FactureInvalideError) avant toute écriture de la facture. Rend la facture créée, avec ses lignes.
+export async function creerFactureEcheance(
+  tx: Prisma.TransactionClient, contratId: string, periodeDebut: string, saisie: SaisieFactureEcheance, auteur: AuteurFactureEcheance,
+) {
+  const req = 'req' in auteur ? auteur.req : null;
+  const auteurId = req ? req.user!.id : COMPTE_SYSTEME_ID;
+  const auteurType = req ? req.user!.role : ROLE_SYSTEME;
+  if ('dateEmission' in saisie) {
+    const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
+    if (dateEmissionEstFuture(saisie.dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
+  }
+  // 2. et 3. Contrat, client, échéancier, période, sous le verrou du contrat (celui de l'ajout et de la clôture d'une ligne).
+  // Depuis K-4b (choix 5 de #971), les augmentations dues de l'année sont posées d'abord, par le compte qui crée la
+  // facture ; un refus plus bas annule aussi leur pose.
+  await verrouillerContratRecurrent(tx, contratId);
+  const jourSociete = await aujourdhuiSociete(tx);
+  await poserAugmentations(tx, contratId, jourSociete, req, req ? undefined : 'FACTURATION_AUTOMATIQUE');
+  const { contrat, aujourdhui, echeancier, periode } = await lirePeriode(tx, contratId, periodeDebut, jourSociete);
+  const parametres = await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true, delaiPaiementJours: true } });
+  const dateEmission = 'dateEmission' in saisie ? saisie.dateEmission : jourSociete;
+  const dateEcheance = 'dateEmission' in saisie ? saisie.dateEcheance : ajouterJours(jourSociete, parametres?.delaiPaiementJours ?? DELAI_PAIEMENT_PAR_DEFAUT);
+  const totalHtAttendu = 'dateEmission' in saisie ? saisie.totalHtAttendu : null;
+  // 4. Concordance V-1 : aucune écriture en cas d'écart.
+  const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));
+  if (ecart) return refuser(409, messageEcartConcordance(ecart, 'creation'));
+  // Lignes de la période sans facture vivante (règle « une ligne et une période, une seule facture », K-1b Q3 A).
+  const etat = etatDePeriode(periode, await facturesDuContrat(tx, contrat.id, auteurType, periode.debut), aujourdhui);
+  // 5. Pas avant la date de facturation prévue (lecture retenue de NK-04) ; une facture complémentaire, pas avant le
+  // premier jour facturé de ses lignes (K-1b Q3 A : « datée au plus tôt du 10-04 »).
+  if (dateEmission < etat.dateAuPlusTot) {
+    return refuser(400, etat.dateAuPlusTot !== periode.dateFacturationPrevue ? refusAvantDateComplement(etat.dateAuPlusTot) : refusAvantDatePrevue(periode.dateFacturationPrevue));
+  }
+  // 6. Il reste au moins une ligne sans facture (l'index du registre le garde aussi en base).
+  if (!etat.lignesAFacturer.length) return refuser(409, REFUS_DEJA_FACTUREE);
+  const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
+  const couverte = etat.complementaire ? joursFacturesDe(etat.lignesAFacturer) : { debut: periode.debut, fin: periode.fin };
+  // 7. Total HT inchangé depuis l'aperçu, comparé en centimes (création à la demande seulement).
+  if (totalHtAttendu !== null && centimesDe(prepare.totalHt) !== centimesDe(totalHtAttendu)) {
+    return refuser(409, `L’échéance a changé depuis l’aperçu (total HT ${formatMontantFacture(prepare.totalHt)} au lieu de ${formatMontantFacture(totalHtAttendu)}) : relisez l’aperçu.`);
+  }
+  // 8. Taux de TVA français et plafonds, comme POST /api/factures ; désignation de 500 caractères au plus.
+  for (const ligne of prepare.lignesFacture) {
+    if (!estTauxTvaFrancais(ligne.tauxTva)) throw new FactureInvalideError(REFUS_TAUX_TVA);
+    if (ligne.totalTtc > PLAFOND_MONTANT) throw new FactureInvalideError('Montant de ligne hors des limites acceptées.');
+    if ([...ligne.designation].length > DESIGNATION_MAX) throw new FactureInvalideError(`La désignation de la ligne « ${ligne.designation.slice(0, 60)}… » dépasserait ${DESIGNATION_MAX} caractères avec sa période : raccourcissez la désignation de la ligne du contrat.`);
+  }
+  if (prepare.totalTtc > PLAFOND_MONTANT) throw new FactureInvalideError('Montant de facture hors des limites acceptées.');
+  // 9. Écriture : facture, lignes, ventilation, une échéance facturée par ligne, journal. Facture complémentaire :
+  // période couverte du premier au dernier jour facturé de ses lignes (C3) ; sa date au plus tôt sur ses échéances (C2).
+  const creee = await tx.facture.create({ data: {
+    clientId: contrat.client.id, clientRaisonSociale: contrat.client.raisonSociale, origine: 'CONTRAT_RECURRENT', contratRecurrentId: contrat.id,
+    echeanceDebut: enDate(periode.debut), periodeDebut: enDate(couverte.debut), periodeFin: enDate(couverte.fin), datePrestation: enDate(prepare.datePrestation),
+    dateEmission: enDate(dateEmission), dateEcheance: enDate(dateEcheance), totalHt: prepare.totalHt, totalTva: prepare.totalTva, totalTtc: prepare.totalTtc,
+    createdById: auteurId, creeParType: auteurType, lignes: { create: prepare.lignesFacture }, ventilationTva: { create: prepare.ventilationTva },
+  }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
+  await tx.echeanceFacturee.createMany({ data: prepare.lignes.map(({ echeance, contrat: ligne, prixAnnuelHt }, ordre) => ({
+    contratRecurrentId: contrat.id, contratRecurrentLigneId: echeance.ligneId, factureId: creee.id, factureLigneId: creee.lignes[ordre].id,
+    periodeDebut: enDate(periode.debut), periodeFin: enDate(periode.fin), dateFacturationPrevue: enDate(etat.dateAuPlusTot),
+    debut: enDate(echeance.debut), fin: enDate(echeance.fin), montantBaseHt: echeance.montantBaseHt, remiseHt: echeance.remiseHt, montantHt: echeance.montantHt,
+    regularisation: echeance.regularisation, quantite: ligne.quantite, unite: ligne.unite, prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix,
+    prixAnnuelHt, createdById: auteurId,
+  })) });
+  await tx.journalFacture.create({ data: {
+    factureId: creee.id, acteurId: auteurId, action: 'CREATION_BROUILLON',
+    detail: `Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, échéance du ${jourFr(periode.debut)} au ${jourFr(periode.fin)}${etat.complementaire ? ', facture complémentaire' : ''}${req ? '' : ', facturation automatique'}`,
+  } });
+  return creee;
+}
+
 // --- Routes ---
 
 const repondreRefus = (res: Response, error: unknown): boolean => {
@@ -405,8 +493,9 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
     }
   });
 
-  // Création du brouillon (§ 3.2.4, contrôles dans l'ordre), sous le verrou du contrat : le total HT de l'aperçu lu par
-  // son auteur est exigé ; un changement entre l'aperçu et la création refuse la facture au lieu de la changer en silence.
+  // Création du brouillon (§ 3.2.4, contrôles dans l'ordre, creerFactureEcheance), sous le verrou du contrat : le total HT
+  // de l'aperçu lu par son auteur est exigé ; un changement entre l'aperçu et la création refuse la facture au lieu de la
+  // changer en silence.
   app.post('/api/contrats-recurrents/:id/echeances/:periodeDebut/facture', requireAuth, requireGestionContratsRecurrents, requireGestionFactures, async (req: AuthRequest, res) => {
     const periodeDebut = lireJour(req.params.periodeDebut);
     if (!periodeDebut) return res.status(400).json({ error: REFUS_PERIODE_INVALIDE });
@@ -419,60 +508,7 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
       const totalHtAttendu = nombreDecimalNonNegatif(req.body?.totalHtAttendu, 10, true);
       if (totalHtAttendu === null) return res.status(400).json({ error: 'Le total HT de l’aperçu (totalHtAttendu) est requis : relisez l’aperçu de la facture de l’échéance.' });
       const facture = await transactionVerifiee(async (tx) => {
-        const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
-        if (dateEmissionEstFuture(dateEmission, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) return refuser(400, REFUS_EMISSION_FUTURE);
-        // 2. et 3. Contrat, client, échéancier, période, sous le verrou du contrat (celui de l'ajout et de la clôture d'une ligne).
-        // Depuis K-4b (choix 5 de #971), les augmentations dues de l'année sont posées d'abord, par le compte qui crée la
-        // facture ; un refus plus bas annule aussi leur pose.
-        await verrouillerContratRecurrent(tx, paramId(req));
-        const jourSociete = await aujourdhuiSociete(tx);
-        await poserAugmentations(tx, paramId(req), jourSociete, req);
-        const { contrat, aujourdhui, echeancier, periode } = await lirePeriode(tx, paramId(req), periodeDebut, jourSociete);
-        // 4. Concordance V-1 : aucune écriture en cas d'écart.
-        const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));
-        if (ecart) return refuser(409, messageEcartConcordance(ecart, 'creation'));
-        // Lignes de la période sans facture vivante (règle « une ligne et une période, une seule facture », K-1b Q3 A).
-        const etat = etatDePeriode(periode, await facturesDuContrat(tx, contrat.id, req.user?.role, periode.debut), aujourdhui);
-        // 5. Pas avant la date de facturation prévue (lecture retenue de NK-04) ; une facture complémentaire, pas avant le
-        // premier jour facturé de ses lignes (K-1b Q3 A : « datée au plus tôt du 10-04 »).
-        if (dateEmission < etat.dateAuPlusTot) {
-          return refuser(400, etat.dateAuPlusTot !== periode.dateFacturationPrevue ? refusAvantDateComplement(etat.dateAuPlusTot) : refusAvantDatePrevue(periode.dateFacturationPrevue));
-        }
-        // 6. Il reste au moins une ligne sans facture (l'index du registre le garde aussi en base).
-        if (!etat.lignesAFacturer.length) return refuser(409, REFUS_DEJA_FACTUREE);
-        const parametres = await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true } });
-        const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
-        const couverte = etat.complementaire ? joursFacturesDe(etat.lignesAFacturer) : { debut: periode.debut, fin: periode.fin };
-        // 7. Total HT inchangé depuis l'aperçu, comparé en centimes.
-        if (centimesDe(prepare.totalHt) !== centimesDe(totalHtAttendu)) {
-          return refuser(409, `L’échéance a changé depuis l’aperçu (total HT ${formatMontantFacture(prepare.totalHt)} au lieu de ${formatMontantFacture(totalHtAttendu)}) : relisez l’aperçu.`);
-        }
-        // 8. Taux de TVA français et plafonds, comme POST /api/factures ; désignation de 500 caractères au plus.
-        for (const ligne of prepare.lignesFacture) {
-          if (!estTauxTvaFrancais(ligne.tauxTva)) throw new FactureInvalideError(REFUS_TAUX_TVA);
-          if (ligne.totalTtc > PLAFOND_MONTANT) throw new FactureInvalideError('Montant de ligne hors des limites acceptées.');
-          if ([...ligne.designation].length > DESIGNATION_MAX) throw new FactureInvalideError(`La désignation de la ligne « ${ligne.designation.slice(0, 60)}… » dépasserait ${DESIGNATION_MAX} caractères avec sa période : raccourcissez la désignation de la ligne du contrat.`);
-        }
-        if (prepare.totalTtc > PLAFOND_MONTANT) throw new FactureInvalideError('Montant de facture hors des limites acceptées.');
-        // 9. Écriture : facture, lignes, ventilation, une échéance facturée par ligne, journal. Facture complémentaire :
-        // période couverte du premier au dernier jour facturé de ses lignes (C3) ; sa date au plus tôt sur ses échéances (C2).
-        const creee = await tx.facture.create({ data: {
-          clientId: contrat.client.id, clientRaisonSociale: contrat.client.raisonSociale, origine: 'CONTRAT_RECURRENT', contratRecurrentId: contrat.id,
-          echeanceDebut: enDate(periode.debut), periodeDebut: enDate(couverte.debut), periodeFin: enDate(couverte.fin), datePrestation: enDate(prepare.datePrestation),
-          dateEmission: enDate(dateEmission), dateEcheance: enDate(dateEcheance), totalHt: prepare.totalHt, totalTva: prepare.totalTva, totalTtc: prepare.totalTtc,
-          createdById: req.user!.id, creeParType: req.user!.role, lignes: { create: prepare.lignesFacture }, ventilationTva: { create: prepare.ventilationTva },
-        }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
-        await tx.echeanceFacturee.createMany({ data: prepare.lignes.map(({ echeance, contrat: ligne, prixAnnuelHt }, ordre) => ({
-          contratRecurrentId: contrat.id, contratRecurrentLigneId: echeance.ligneId, factureId: creee.id, factureLigneId: creee.lignes[ordre].id,
-          periodeDebut: enDate(periode.debut), periodeFin: enDate(periode.fin), dateFacturationPrevue: enDate(etat.dateAuPlusTot),
-          debut: enDate(echeance.debut), fin: enDate(echeance.fin), montantBaseHt: echeance.montantBaseHt, remiseHt: echeance.remiseHt, montantHt: echeance.montantHt,
-          regularisation: echeance.regularisation, quantite: ligne.quantite, unite: ligne.unite, prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix,
-          prixAnnuelHt, createdById: req.user!.id,
-        })) });
-        await tx.journalFacture.create({ data: {
-          factureId: creee.id, acteurId: req.user!.id, action: 'CREATION_BROUILLON',
-          detail: `Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, échéance du ${jourFr(periode.debut)} au ${jourFr(periode.fin)}${etat.complementaire ? ', facture complémentaire' : ''}`,
-        } });
+        const creee = await creerFactureEcheance(tx, paramId(req), periodeDebut, { dateEmission, dateEcheance, totalHtAttendu }, { req });
         return tx.facture.findUniqueOrThrow({ where: { id: creee.id }, include: { ...factureInclude, echeancesFacturees: { orderBy: { factureLigne: { ordre: 'asc' } } } } });
       });
       return res.status(201).json(decimalToNumber(facture));

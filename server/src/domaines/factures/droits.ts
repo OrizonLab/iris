@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { ROLE_ASSISTANTE_TECHNIQUE, isAdminRole } from '../../droits/roles';
+import { ROLE_ASSISTANTE_TECHNIQUE, ROLE_SYSTEME, isAdminRole } from '../../droits/roles';
 
 // Factures de l'assistante technique (lot « Assistante technique », AT-3 et AT-4 ; décisions de Nelson du
 // 24-10-2026, points 27, 30, 33 et 34, réponse 6 du 06-11-2026, réponse 1 du 09-11-2026 sur AT-3 et
@@ -10,14 +10,21 @@ import { ROLE_ASSISTANTE_TECHNIQUE, isAdminRole } from '../../droits/roles';
 // technique (AT-4). Le périmètre est celui du poste, et non de la personne : toute assistante technique voit
 // les pièces de toutes (point 33, « non nomminative »). Une pièce hors de ce périmètre lui répond 404, comme
 // un chantier hors du sien, en lecture comme pour un avoir, une annulation ou un envoi.
+// Facturation automatique des contrats récurrents (lot K-2a) : les factures d'échéance créées et émises par le compte système
+// (creeParType SYSTEME) sont aussi au poste d'assistante technique, qui facture déjà ces échéances à la main (K-1b, choix 1 ;
+// point 27 d'AT-3) et doit pouvoir les envoyer au client le jour même ; les avoirs portés sur elles aussi (choix C4 de K-2,
+// micro-arbitrage de droits, à confirmer).
 // L'administration voit toutes les pièces ; tout autre type de compte, qu'une garde a déjà refusé, n'en
 // verrait aucune.
+const FACTURE_SYSTEME_ECHEANCE: Prisma.FactureWhereInput = { creeParType: ROLE_SYSTEME, type: 'FACTURE', origine: 'CONTRAT_RECURRENT' };
 export function facturesVisibles(role: string | undefined | null): Prisma.FactureWhereInput {
   if (isAdminRole(role)) return {};
   if (role !== ROLE_ASSISTANTE_TECHNIQUE) return { id: { in: [] } };
   return { OR: [
     { creeParType: ROLE_ASSISTANTE_TECHNIQUE },
     { type: 'AVOIR', factureOrigine: { creeParType: ROLE_ASSISTANTE_TECHNIQUE } },
+    FACTURE_SYSTEME_ECHEANCE,
+    { type: 'AVOIR', factureOrigine: FACTURE_SYSTEME_ECHEANCE },
   ] };
 }
 

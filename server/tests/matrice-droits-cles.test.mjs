@@ -444,8 +444,10 @@ if (!TEST_DATABASE_URL) {
       // litige (lot C-b : liste, pose et levée ; super administrateur seul, session seulement, aucune route /api/v1), plus
       // PATCH /api/contrats-recurrents/:id/taux-augmentation (lot K-4a : taux d'augmentation annuelle d'un abonnement, garde du
       // registre, session seulement, aucune route /api/v1), plus GET /api/contrats-recurrents/augmentations (lot K-4b : liste des
-      // augmentations annuelles à venir, garde du registre, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 238, 'routes de session de la table de D1a-1');
+      // augmentations annuelles à venir, garde du registre, session seulement, aucune route /api/v1), plus les 2 routes de la
+      // facturation automatique des contrats récurrents (lot K-2a : état et passage lancé à la main, gardes du registre et des
+      // factures, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 240, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];
