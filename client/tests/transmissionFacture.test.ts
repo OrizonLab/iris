@@ -1,0 +1,140 @@
+// Lot K-2d : transmission d'une facture ou d'un avoir émis faite hors d'Iris, notée avec sa date et son canal, règles d'affichage
+// du client (client/src/lib/transmissionFacture.ts). Réponse de Nelson du 22-12-2026 (10:34:07 UTC) à Q-981-5, mot pour mot :
+// « Oui, date et canal » ; huit choix du commentaire 7953976007 de #980 (liste fermée des canaux, choix 1 ; annulation motivée,
+// la transmission restant visible et barrée ; avertissement à confirmer, choix 6) ; pastille « après le jour d'émission »
+// (section 7, point 6, de l'avis de l'expert-comptable sur #986).
+//
+// Ce fichier doit être inscrit au script `test:unit` de client/package.json, sans quoi il n'est pas lancé (demande faite à Claude
+// Code : le rédacteur des tests ne modifie pas package.json). `test:unit` tourne sous TZ=Pacific/Gambier (UTC−9) : une date lue
+// au fuseau du processus, et non au fuseau de la société, y changerait de jour ou d'heure.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  CANAUX_TRANSMISSION, CODE_AVERTISSEMENT_A_CONFIRMER, LIBELLES_CANAL_TRANSMISSION, MOTIF_ANNULATION_MAX, MOTIF_ANNULATION_MIN,
+  OPTIONS_CANAL_TRANSMISSION, PASTILLE_APRES_EMISSION, libelleAnnulationTransmission, libelleTransmission, motifAnnulationValide,
+  type CanalTransmission,
+} from '../src/lib/transmissionFacture.ts';
+
+// --- Source du serveur, pour vérifier que l'écran et l'API disent la même chose ---
+const racineServeur = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'server');
+const SOURCE_SERVEUR = readFileSync(path.join(racineServeur, 'src/domaines/factures/transmissions.ts'), 'utf8');
+const constanteServeur = (nom: string): string => {
+  const trouve = SOURCE_SERVEUR.match(new RegExp(`export const ${nom} = '([^']*)'`));
+  assert.ok(trouve, `constante ${nom} introuvable dans server/src/domaines/factures/transmissions.ts`);
+  return trouve[1];
+};
+
+test('K-2d, choix 1 : la liste fermée des canaux est celle du serveur, dans le même ordre, et chaque canal a son libellé en français', () => {
+  const ligneServeur = SOURCE_SERVEUR.match(/export const CANAUX_TRANSMISSION = \[([^\]]*)\] as const;/);
+  assert.ok(ligneServeur, 'liste des canaux introuvable côté serveur');
+  const canauxServeur = [...ligneServeur[1].matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...CANAUX_TRANSMISSION], canauxServeur);
+  assert.deepEqual([...CANAUX_TRANSMISSION], ['PLATEFORME_AGREEE', 'CHORUS_PRO', 'COURRIER', 'REMISE_EN_MAIN_PROPRE', 'COURRIEL_HORS_IRIS']);
+  assert.deepEqual(LIBELLES_CANAL_TRANSMISSION, {
+    PLATEFORME_AGREEE: 'plateforme agréée',
+    CHORUS_PRO: 'Chorus Pro',
+    COURRIER: 'courrier',
+    REMISE_EN_MAIN_PROPRE: 'remise en main propre',
+    // Le courriel noté ici est envoyé hors d'Iris : le libellé le dit, pour ne pas le confondre avec l'envoi par Iris.
+    COURRIEL_HORS_IRIS: 'courriel envoyé hors d’Iris',
+  });
+  // Le refus du serveur (canal absent ou inconnu) énumère les mêmes libellés, dans le même ordre : l'écran et le refus
+  // nomment les canaux de la même façon.
+  const libelles = CANAUX_TRANSMISSION.map((canal) => LIBELLES_CANAL_TRANSMISSION[canal]);
+  assert.equal(constanteServeur('REFUS_CANAL_TRANSMISSION'),
+    `Choisissez le canal de la transmission : ${libelles.slice(0, -1).join(', ')} ou ${libelles.at(-1)}.`);
+});
+
+test('K-2d, choix 1 : la liste de choix reprend chaque canal avec une majuscule initiale, sans changer le reste du libellé', () => {
+  assert.deepEqual(OPTIONS_CANAL_TRANSMISSION, [
+    { valeur: 'PLATEFORME_AGREEE', libelle: 'Plateforme agréée' },
+    { valeur: 'CHORUS_PRO', libelle: 'Chorus Pro' },
+    { valeur: 'COURRIER', libelle: 'Courrier' },
+    { valeur: 'REMISE_EN_MAIN_PROPRE', libelle: 'Remise en main propre' },
+    // « d’Iris » garde sa majuscule et son apostrophe typographique : seule l'initiale change.
+    { valeur: 'COURRIEL_HORS_IRIS', libelle: 'Courriel envoyé hors d’Iris' },
+  ]);
+});
+
+test('K-2d, choix 6 : le code de la réponse 409 qui demande de confirmer l’avertissement est celui du serveur', () => {
+  assert.equal(CODE_AVERTISSEMENT_A_CONFIRMER, 'AVERTISSEMENT_A_CONFIRMER');
+  assert.equal(CODE_AVERTISSEMENT_A_CONFIRMER, constanteServeur('CODE_AVERTISSEMENT_A_CONFIRMER'));
+});
+
+test('K-2d : la pastille d’une transmission notée après le jour de l’émission (avis de l’expert-comptable sur #986, section 7, point 6)', () => {
+  assert.equal(PASTILLE_APRES_EMISSION, 'Transmise après le jour de son émission');
+});
+
+test('K-2d : une transmission se lit « Transmise le JJ-MM-AAAA par <canal> ; notée le JJ-MM-AAAA HH:MM par <auteur> », la date de transmission telle que saisie et l’heure de saisie au fuseau de la société', () => {
+  // Saisie le 21-12-2026 à 23:30 UTC, soit le 22-12-2026 à 00:30 à Paris (UTC+1 en hiver). Lectures écartées : l'heure UTC
+  // (« 21-12-2026 23:30 »), le fuseau du processus Pacific/Gambier (« 21-12-2026 14:30 »), le format à barres obliques
+  // (« 22/12/2026 »), le jour de transmission relu comme un instant au fuseau du processus (« 20-12-2026 »).
+  const courrier = { canal: 'COURRIER' as const, dateTransmission: '2026-12-21', auteurNom: 'TEST Alice Martin', createdAt: '2026-12-21T23:30:00.000Z' };
+  assert.equal(libelleTransmission(courrier, 'Europe/Paris'),
+    'Transmise le 21-12-2026 par courrier ; notée le 22-12-2026 00:30 par TEST Alice Martin');
+  // Même saisie à Tahiti (UTC−10) : le jour de la transmission ne bouge pas, l'heure de saisie suit le fuseau de la société.
+  assert.equal(libelleTransmission(courrier, 'Pacific/Tahiti'),
+    'Transmise le 21-12-2026 par courrier ; notée le 21-12-2026 13:30 par TEST Alice Martin');
+  // Chaque canal en minuscules dans la phrase (le libellé de la liste de choix porte, lui, une majuscule).
+  const attendus: Record<CanalTransmission, string> = {
+    PLATEFORME_AGREEE: 'par plateforme agréée',
+    CHORUS_PRO: 'par Chorus Pro',
+    COURRIER: 'par courrier',
+    REMISE_EN_MAIN_PROPRE: 'par remise en main propre',
+    COURRIEL_HORS_IRIS: 'par courriel envoyé hors d’Iris',
+  };
+  for (const canal of CANAUX_TRANSMISSION) {
+    assert.equal(libelleTransmission({ ...courrier, canal }, 'Europe/Paris'),
+      `Transmise le 21-12-2026 ${attendus[canal]} ; notée le 22-12-2026 00:30 par TEST Alice Martin`, canal);
+  }
+  // Un 1er janvier et une heure d'été (UTC+2) : ni décalage d'un jour, ni d'une heure.
+  assert.equal(libelleTransmission({ canal: 'CHORUS_PRO', dateTransmission: '2027-01-01', auteurNom: 'TEST Bruno', createdAt: '2027-07-14T21:59:00.000Z' }, 'Europe/Paris'),
+    'Transmise le 01-01-2027 par Chorus Pro ; notée le 14-07-2027 23:59 par TEST Bruno');
+});
+
+test('K-2d : un canal que l’écran ne connaît pas s’affiche par son code, jamais par « undefined »', () => {
+  const inconnu = { canal: 'FAX' as unknown as CanalTransmission, dateTransmission: '2026-12-21', auteurNom: 'TEST Alice', createdAt: '2026-12-21T10:00:00.000Z' };
+  assert.equal(libelleTransmission(inconnu, 'Europe/Paris'), 'Transmise le 21-12-2026 par FAX ; notée le 21-12-2026 11:00 par TEST Alice');
+});
+
+test('K-2d : une annulation se lit « Annulée le JJ-MM-AAAA HH:MM par <auteur> : <motif> », à l’heure du fuseau de la société', () => {
+  // Annulée le 30-06-2026 à 22:15 UTC, soit le 01-07-2026 à 00:15 à Paris (UTC+2 en été). Lectures écartées : l'heure UTC
+  // (« 30-06-2026 22:15 »), le fuseau du processus (« 30-06-2026 13:15 »), l'heure d'hiver appliquée toute l'année (« 23:15 »).
+  const annulation = { motif: 'TEST Saisie en double', le: '2026-06-30T22:15:00.000Z', parNom: 'TEST Bruno Petit' };
+  assert.equal(libelleAnnulationTransmission(annulation, 'Europe/Paris'), 'Annulée le 01-07-2026 00:15 par TEST Bruno Petit : TEST Saisie en double');
+  assert.equal(libelleAnnulationTransmission(annulation, 'America/Martinique'), 'Annulée le 30-06-2026 18:15 par TEST Bruno Petit : TEST Saisie en double');
+});
+
+test('K-2d : le motif d’une annulation est rendu sans ses espaces de bord, et accepté de 3 à 500 caractères comptés en points de code (même règle que le serveur)', () => {
+  assert.equal(MOTIF_ANNULATION_MIN, 3);
+  assert.equal(MOTIF_ANNULATION_MAX, 500);
+  // Le serveur applique texteSansControle(motif, 3, 500) : mêmes bornes que l'écran.
+  assert.match(SOURCE_SERVEUR, /const motif = texteSansControle\(\(req\.body \?\? \{\}\)\.motif, 3, 500\);/);
+  assert.equal(motifAnnulationValide('abc'), 'abc');
+  assert.equal(motifAnnulationValide('   Saisie en double  '), 'Saisie en double');
+  // Bornes comptées après retrait des espaces : « ab » entouré d'espaces reste trop court (lecture écartée : longueur brute).
+  assert.equal(motifAnnulationValide('  ab  '), null);
+  assert.equal(motifAnnulationValide('ab'), null);
+  assert.equal(motifAnnulationValide(''), null);
+  assert.equal(motifAnnulationValide('     '), null);
+  assert.equal(motifAnnulationValide('é'.repeat(500)), 'é'.repeat(500));
+  assert.equal(motifAnnulationValide('é'.repeat(501)), null);
+  // Points de code et non unités UTF-16 (lecture écartée : `.length`) : 500 émojis font 1 000 unités, et passent ; 2 émojis
+  // font 4 unités, et ne suffisent pas.
+  assert.equal(motifAnnulationValide('😀'.repeat(500)), '😀'.repeat(500));
+  assert.equal(motifAnnulationValide('😀'.repeat(501)), null);
+  assert.equal(motifAnnulationValide('😀😀'), null);
+  // 500 caractères utiles entourés d'espaces : acceptés, les espaces ne comptent pas.
+  assert.equal(motifAnnulationValide(`  ${'a'.repeat(500)}  `), 'a'.repeat(500));
+});
+
+test('K-2d : un motif qui porte un caractère de contrôle ou de format (retour à la ligne, tabulation, espace sans chasse) est refusé', () => {
+  for (const motif of ['Saisie\nen double', 'Saisie\ten double', 'Saisie\u0007en double', 'Saisie\u200ben double', 'Saisie\u00aden double', 'Saisie\u202een double']) {
+    assert.equal(motifAnnulationValide(motif), null, JSON.stringify(motif));
+  }
+  // Une espace insécable (Zs, et non Cc ni Cf) et les lettres accentuées restent permises.
+  assert.equal(motifAnnulationValide('Saisie\u00a0en double, erronée'), 'Saisie\u00a0en double, erronée');
+});

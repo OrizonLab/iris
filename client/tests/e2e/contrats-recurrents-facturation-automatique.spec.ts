@@ -92,7 +92,9 @@ const TEXTE_ACTIVATION = 'Avant d’activer, adoptez une procédure écrite : qu
 // Calendrier du parcours (tous les jours ouvrés, aucun jour férié), tel que l'écran le dit (CalendrierSociete.tsx).
 const TEXTE_CALENDRIER = 'La facturation automatique n’émet les factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun).';
 const NOTE_MINUTEUR = 'La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.';
-const NOTE_TRANSMISSION = 'Seul un envoi par courriel enregistré depuis l’écran Factures retire aujourd’hui une facture de cette liste : ne l’utilisez que pour un client qui peut recevoir ses factures par courriel. Une transmission par un autre canal (plateforme agréée, Chorus Pro, courrier, remise en main propre) ne s’enregistre pas encore dans Iris.';
+// Lot K-2d : note de la liste, texte que client/src/lib/facturationAutomatique.ts attribue à l'avis de l'expert-comptable sur
+// #986 (section 7, point 6) ; il remplace celui de R-984-1 une fois livrée la transmission notée hors d'Iris.
+const NOTE_TRANSMISSION = 'Une facture sort de cette liste dès que sa transmission est enregistrée : envoi par courriel depuis l’écran Factures, ou transmission notée ici avec sa date et son canal (plateforme agréée, Chorus Pro, courrier, remise en main propre). Le courriel ne convient qu’à un client qui peut recevoir ses factures par courriel ; une facture à un client assujetti établi en France se transmet par une plateforme agréée à partir de la date d’obligation de la société.';
 const TITRE_FACTURES = 'Factures émises par Iris à transmettre au client';
 const TITRE_PERIODES = 'Périodes dues sans facture';
 const TITRE_PERIODES_REFUSEES = 'Périodes refusées : corrigez la cause ; Iris les reprend chaque jour ouvré, ou facturez-les à la main';
@@ -130,6 +132,9 @@ const periodeTexte = (du: string, au: string) => (du === au ? `le ${du}` : `du $
 const rangPeriode = (page: Page, libelle: string, du: string, au: string) => bloc(page, TITRE_PERIODES).locator('li')
   .filter({ has: page.getByRole('link', { name: libelle, exact: true }) }).filter({ hasText: periodeTexte(du, au) });
 const rangFacture = (page: Page, libelle: string) => bloc(page, TITRE_FACTURES).locator('li').filter({ hasText: libelle });
+// Second élément d'une facture à transmettre : le TTC, puis (lot K-2d) le bouton « Noter la transmission » de la facture.
+const montantFacture = (rang: Locator) => rang.locator(':scope > span').nth(1);
+const NOTER = 'Noter la transmission';
 // Rang d'une période : [contrat · client · période, date prévue · statut], puis [montant, suite].
 async function attendrePeriode(rang: Locator, texte: string, montant: string, suite: string) {
   await expect(rang).toHaveCount(1);
@@ -307,12 +312,13 @@ test('facturation automatique : l’administration active le réglage après le 
     const rang = rangFacture(page, libelleJour);
     await expect(rang).toHaveCount(1);
     await expect(rang.locator(':scope > span').first()).toHaveText(`${facture.numero} du ${aujourdhui} · ${client.raisonSociale} · ${libelleJour}`);
-    await expect(rang.locator(':scope > span').nth(1)).toHaveText(`${euros(ttcJour)} TTC`);
+    await expect(montantFacture(rang)).toHaveText(`${euros(ttcJour)} TTC${NOTER}`);
+    await expect(montantFacture(rang).getByRole('button', { name: `Noter la transmission de la facture ${facture.numero}`, exact: true })).toHaveText(NOTER);
     await expect(rang.getByText('Non transmise le jour de son émission')).toHaveCount(0);
     await expect(zone.getByRole('alert')).toHaveCount(0);
-    // Note de la liste (R-984-1 de l'avis sur #984, texte qu'il proposait), suivie du lien vers l'écran « Factures ». Lecture
-    // écartée : l'ancienne note « Une facture sort de cette liste dès qu'un envoi est enregistré… », muette sur le seul canal
-    // qui s'enregistre.
+    // Note de la liste (lot K-2d, avis sur #986 ; R-984-1 avant lui), suivie du lien vers l'écran « Factures ». Lectures écartées :
+    // la note de R-984-1 (« ne s'enregistre pas encore dans Iris »), fausse depuis K-2d ; l'ancienne note « Une facture sort de
+    // cette liste dès qu'un envoi est enregistré… », muette sur la transmission notée.
     await expect(bloc(page, TITRE_FACTURES).locator('p')).toHaveText(`${NOTE_TRANSMISSION} Factures`);
     await expect(bloc(page, TITRE_FACTURES).getByRole('link', { name: 'Factures', exact: true })).toHaveAttribute('href', '/factures');
     // Périodes dues sans facture : celle du jour est sortie ; celle d'avant l'activation reste à la main.
@@ -378,7 +384,7 @@ test('facturation automatique : l’administration active le réglage après le 
     await expect(rangComplement).not.toContainText('€');
     const complement = (await lire<Etat>('/contrats-recurrents/facturation-automatique')).periodesSansFacture.filter((p) => p.contrat.id === contratJour.id);
     expect(complement.map((p) => [p.periodeDebut, p.statutFacturation, p.avantActivation, p.repriseAutomatique])).toEqual([[isoDe(aujourdhui), 'COMPLEMENT_A_FACTURER', false, false]]);
-    await expect(rangFacture(page, libelleJour).locator(':scope > span').nth(1)).toHaveText(`${euros(ttcJour)} TTC`);
+    await expect(montantFacture(rangFacture(page, libelleJour))).toHaveText(`${euros(ttcJour)} TTC${NOTER}`);
 
     // 4. Assistante technique : la section et le passage, sans le réglage ; elle voit la facture émise par Iris (C4 de K-2a).
     const pageAssistante = await connexion(assistante);
@@ -392,7 +398,7 @@ test('facturation automatique : l’administration active le réglage après le 
     // Lot K-2c : le calendrier en lecture seule (« Réglés par l’administration. »), sans bouton de modification.
     await expect(zoneAssistante.getByText(`${TEXTE_CALENDRIER} Réglés par l’administration.`, { exact: true })).toBeVisible();
     await expect(zoneAssistante.getByRole('button', { name: 'Modifier les jours ouvrés…' })).toHaveCount(0);
-    await expect(rangFacture(pageAssistante, libelleJour).locator(':scope > span').nth(1)).toHaveText(`${euros(ttcJour)} TTC`);
+    await expect(montantFacture(rangFacture(pageAssistante, libelleJour))).toHaveText(`${euros(ttcJour)} TTC${NOTER}`);
     await expect(suiteDe(rangPeriode(pageAssistante, libelleRefus, aujourdhui, finDuMois))).toHaveText(REFUSEE);
 
     // 4 bis. Directeur (droits de l'administration : isAdminRole côté client, requireAdmin côté serveur) : la section, le réglage

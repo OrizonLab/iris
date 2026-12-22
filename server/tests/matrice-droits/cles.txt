@@ -1082,6 +1082,7 @@ CLE-TOUS-SCOPES | GET /api/factures/:id/envois | inexistant | défaut | 401 « S
 CLE-TOUS-SCOPES | GET /api/factures/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/factures/:id/transmissions | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/a-regler | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/chronologie | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/deja-facturee | — | défaut | 401 « Session expirée ou invalide »
@@ -1195,6 +1196,8 @@ CLE-TOUS-SCOPES | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « 
 CLE-TOUS-SCOPES | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/regler | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/factures/:id/transmissions | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/fournisseurs | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/heures | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/heures/:id/restaurer | inexistant | défaut | 401 « Session expirée ou invalide »

@@ -172,6 +172,18 @@ AC | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Ac
 AC | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 AC | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 AC | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
@@ -440,6 +452,18 @@ AD | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écri
 AD | POST /api/factures/:id/emettre | facture-at-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD | POST /api/factures/:id/emettre | facture-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
 AD | POST /api/factures/:id/emettre | facture-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
+AD | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
 AD | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 409 « Cette affaire est annulée : plus aucune saisie n’y est possible. » inchangé
@@ -708,6 +732,18 @@ AD-COM | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 �
 AD-COM | POST /api/factures/:id/emettre | facture-at-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD-COM | POST /api/factures/:id/emettre | facture-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
 AD-COM | POST /api/factures/:id/emettre | facture-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
+AD-COM | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD-COM | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD-COM | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD-COM | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD-COM | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD-COM | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
 AD-COM | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD-COM | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD-COM | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 409 « Cette affaire est annulée : plus aucune saisie n’y est possible. » inchangé
@@ -976,6 +1012,18 @@ AT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écri
 AT | POST /api/factures/:id/emettre | facture-at-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AT | POST /api/factures/:id/emettre | facture-brouillon | défaut | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/emettre | facture-emise | défaut | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AT | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AT | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+AT | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 404 « Facture introuvable. » inchangé
 AT | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AT | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 AT | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 409 « Cette affaire est annulée : plus aucune saisie n’y est possible. » inchangé
@@ -1244,6 +1292,18 @@ COM | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « A
 COM | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 COM | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 COM | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
@@ -1512,6 +1572,18 @@ CPT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « A
 CPT | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
@@ -1780,6 +1852,18 @@ CPT-FINANCE | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 
 CPT-FINANCE | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT-FINANCE | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 CPT-FINANCE | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
@@ -2048,6 +2132,18 @@ CT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Ac
 CT | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 409 « Cette affaire est annulée : plus aucune saisie n’y est possible. » inchangé
@@ -2316,6 +2412,18 @@ CT-N1 | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 «
 CT-N1 | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT-N1 | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 404 « Chantier introuvable » inchangé
 CT-N1 | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 404 « Chantier introuvable » inchangé
@@ -2584,6 +2692,18 @@ DC | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Ac
 DC | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 DC | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 DC | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
@@ -2852,6 +2972,18 @@ DIR | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écr
 DIR | POST /api/factures/:id/emettre | facture-at-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 DIR | POST /api/factures/:id/emettre | facture-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
 DIR | POST /api/factures/:id/emettre | facture-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
+DIR | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+DIR | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+DIR | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+DIR | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+DIR | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+DIR | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
 DIR | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 DIR | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 DIR | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 409 « Cette affaire est annulée : plus aucune saisie n’y est possible. » inchangé
@@ -3120,6 +3252,18 @@ RESP | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « 
 RESP | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 404 « Chantier introuvable » inchangé
 RESP | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 404 « Chantier introuvable » inchangé
 RESP | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 404 « Chantier introuvable » inchangé
@@ -3388,6 +3532,18 @@ RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | facture-at-brouillon | déf
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 404 « Chantier introuvable » inchangé
@@ -3656,6 +3812,18 @@ SA | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écri
 SA | POST /api/factures/:id/emettre | facture-at-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 SA | POST /api/factures/:id/emettre | facture-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
 SA | POST /api/factures/:id/emettre | facture-emise | défaut | 409 « Seul un brouillon peut être émis. » inchangé
+SA | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+SA | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+SA | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+SA | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+SA | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+SA | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 201 écrit (TransmissionFacture)
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 409 « Seule une facture ou un avoir émis se transmet. » inchangé
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 404 « Transmission introuvable. » inchangé
 SA | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 SA | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure)
 SA | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 409 « Cette affaire est annulée : plus aucune saisie n’y est possible. » inchangé
@@ -3924,6 +4092,18 @@ TECH | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « 
 TECH | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
@@ -4192,6 +4372,18 @@ TECH-SANS-FICHE | POST /api/factures/:id/emettre | facture-at-brouillon | défau
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | avoir-emis | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | avoir-facture-at | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-at-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-brouillon | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-emise | défaut, corps canal plateforme agréée, date du jour | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/heures | chantierId=chantier-ac | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH-SANS-FICHE | POST /api/heures | chantierId=chantier-ad | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé
 TECH-SANS-FICHE | POST /api/heures | chantierId=chantier-annule | défaut, corps heures | 403 « Permission requise : chantiers:write » inchangé

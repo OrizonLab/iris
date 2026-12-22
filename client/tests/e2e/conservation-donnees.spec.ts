@@ -41,6 +41,12 @@ import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 // appliquée. Sa source cite « BOI-CF-COM-10-10-30 » : la garde des codes lit une référence BOI d'un bloc (admise par B3). Texte de
 // la source : la durée « comme le journal des factures » vient de l'API (N3, seule source), comme sur les autres lignes.
 //
+// Lot K-2d (transmission d'une facture ou d'un avoir faite hors d'Iris ; choix 8 du commentaire 7953976007 de #980 : dix ans, règle
+// (d), comme les envois, gel compris) : seize lignes ; une ligne « Transmissions des factures et des avoirs faites hors d'Iris »,
+// cinquième, entre les envois des pièces et les passages de la facturation automatique, règle des dix ans lue de l'API depuis la
+// saisie ou l'annulation, nature légale, appliquée ; la ligne du gel nomme les transmissions notées. Textes : ceux du commit du
+// code (72ced89).
+//
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre.
 // Il efface les dates de l'exercice avant et après chaque parcours qui en saisit un (aucune clôture n'y devient passée), comme
 // exercice-comptable.spec.ts et archives-catalogue.spec.ts, et rend aux deux durées leur valeur d'avant.
@@ -99,6 +105,9 @@ function lignesAttendues(v: Valeurs): string[][] {
     ['Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers', dureeComptesRendus, `Plus tardive de la création du compte rendu et des factures ou avoirs émis rattachés à l’intervention, ${RATTACHEMENTS}`, 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)', 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490) ; intervention non facturée : aucune durée légale, durée choisie par la société (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste', APPLIQUEE],
     ['Journal des factures et des avoirs, du plan comptable et des règles comptables', `${regleDix} ; jamais pour l’annulation d’une facture annulée sans avoir`, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 220 et 480', APPLIQUEE],
     ['Envois des factures, avoirs, devis et contrats de maintenance', regleDix, 'Date de l’envoi', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 70 et 120 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
+    // Lot K-2d : transmissions notées hors d'Iris, dix ans lus de l'API, depuis la saisie ou l'annulation. Lectures écartées : la
+    // ligne absente ; « dix ans » écrit en dur quand l'API rend une autre durée (N3) ; un départ à la date de la transmission.
+    ['Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)', regleDix, 'Date de la saisie ou, pour une transmission annulée, de son annulation', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220', APPLIQUEE],
     // Lot K-2c : passages de la facturation automatique ; nature légale (piste d'audit fiable) et durée retenue le 22-12-2026 :
     // R-986-1 de l'avis de l'expert-comptable sur #986. Lectures écartées : la ligne absente ; « Choix de la société (décision du
     // 22-12-2026 : même durée que les factures) », nature d'avant R-986-1 ; un départ à la fin du passage ; « dix ans » écrit en
@@ -113,16 +122,17 @@ function lignesAttendues(v: Valeurs): string[][] {
     [`Journal des paramètres et des droits : ${enFrancais(v.typesReferentielsFacturation.map((t) => NOMS_TYPES[t]))}`, regleDix, 'Date de l’entrée', LEGALE, 'Tables de paramétrage et fichiers référentiels liés à la facture : BOI-BIC-DECLA-30-10-20-40 § 230, 490 et 590', APPLIQUEE],
     [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`, `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`, APPLIQUEE],
     ['Signature d’un devis : nom saisi du signataire, empreinte, compte qui l’enregistre, identité de l’émetteur et nom et adresse du client recopiés à la signature', `${regleDix} pour un devis qui a conduit à une facture (à confirmer) ; sans facture, à fixer avec la qualification`, 'À confirmer avec la qualification ; pour un devis conclu par voie électronique avec un consommateur, à partir de 120 € : livraison ou prestation', 'Règle légale, qualification à confirmer par un juriste', 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de Service Public Entreprendre', A_VENIR],
-    ['Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)', 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt', 'Pose du gel par le super administrateur, dans l’onglet « Journal »', 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)', 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)', GEL],
+    ['Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois, transmissions notées hors d’Iris)', 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt', 'Pose du gel par le super administrateur, dans l’onglet « Journal »', 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)', 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)', GEL],
   ];
 }
 const RANG_COMPTE_RENDU_SIGNE = 0;
 const RANG_COMPTE_RENDU_NON_SIGNE = 1;
 // Lot K-2c : la ligne des passages de la facturation automatique, cinquième, décale les suivantes d'un rang.
-const RANG_INTERVENTIONS = 8;
-const RANG_SANS_LIEN = 9;
-const RANG_REFERENTIELS = 11;
-const RANG_AUTRES_TYPES = 12;
+// Lot K-2d : la ligne des transmissions notées hors d'Iris, cinquième à son tour, les décale d'un rang de plus.
+const RANG_INTERVENTIONS = 9;
+const RANG_SANS_LIEN = 10;
+const RANG_REFERENTIELS = 12;
+const RANG_AUTRES_TYPES = 13;
 
 // --- Appels ---
 async function lireJournal(request: APIRequestContext, token: string) {
@@ -220,7 +230,7 @@ async function verifierOnglet(page: Page, quoi: string, v: Valeurs) {
   await expect(vue.getByText(REGLAGES, { exact: true }), quoi).toBeVisible();
   await expect(vue.getByText(JURISTE, { exact: true }), quoi).toBeVisible();
   await expect(tableau(page).getByRole('columnheader'), quoi).toHaveText(COLONNES);
-  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(15);
+  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(16);
   expect(await lignesAffichees(page), quoi).toEqual(lignesAttendues(v));
   // En lecture seule (C1 : les réglages restent dans l'onglet « Journal ») : aucun champ, aucun bouton, aucun formulaire.
   await expect(vue.locator('input, select, textarea, button, form'), quoi).toHaveCount(0);
@@ -238,7 +248,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // actuelle (90 jours et 5 ans à l'installation) ; les données encore conservées sans limite ». Lectures écartées : un onglet
   // réservé au super administrateur (comme le réglage), ou fermé au directeur ; un tableau partiel ; un champ de réglage dans
   // l'onglet ; une écriture envoyée au serveur par la simple consultation ; une valeur de réglage autre que celle de l'API.
-  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : quinze lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
+  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : seize lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
     const valeurs = await lireJournal(request, session.token);
     // Témoin : durée légale et types protégés de l'API à l'installation (sources du serveur).
     expect(valeurs.conservationReferentielsAns).toBe(10);
@@ -332,7 +342,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
         expect((await exercices.json() as { renseigne: boolean }).renseigne, quoi).toBe(false);
         const note = onglet(page).getByRole('note');
         await expect(note, quoi).toHaveText(AVERTISSEMENT);
-        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(15);
+        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(16);
       }
 
       const T = await aujourdhuiSociete(request, session.token);
@@ -344,7 +354,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       await page.goto('/admin', { waitUntil: 'networkidle' });
       let lecture = await ouvrirConservation(page);
       expect((await lecture.exercices.json() as { renseigne: boolean }).renseigne).toBe(true);
-      await expect(tableau(page).getByRole('rowheader')).toHaveCount(15);
+      await expect(tableau(page).getByRole('rowheader')).toHaveCount(16);
       await laisserRendre(page);
       await expect(onglet(page).getByRole('note')).toHaveCount(0);
       await expect(page.getByText(AVERTISSEMENT)).toHaveCount(0);
@@ -373,7 +383,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       const { exercices } = await ouvrirConservation(vue);
       expect(exercices.status()).toBe(500);
       expect(refusees).toBeGreaterThan(0);
-      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(15);
+      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(16);
       await laisserRendre(vue);
       await expect(onglet(vue).getByRole('note')).toHaveCount(0);
       await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
@@ -504,7 +514,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     await page.unroute(lectureJournal);
     await vue.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await ouvrirConservation(vue);
-    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(15);
+    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(16);
     await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
   });
 });

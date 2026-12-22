@@ -210,6 +210,13 @@ AC | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « Acc
 AC | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -625,6 +632,20 @@ AC | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accès 
 AC | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+AC | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/fournisseurs | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/heures | — | défaut | 403 « Permission requise : chantiers:write »
 AC | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -1076,6 +1097,13 @@ AD | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 200
 AD | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 200
 AD | GET /api/factures/:id/tracabilite | facture-emise | défaut | 200
 AD | GET /api/factures/:id/tracabilite | inexistant | défaut | 404 « Facture introuvable. »
+AD | GET /api/factures/:id/transmissions | avoir-emis | défaut | 200
+AD | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 200
+AD | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 200
+AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 200
+AD | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 200
+AD | GET /api/factures/:id/transmissions | facture-emise | défaut | 200
+AD | GET /api/factures/:id/transmissions | inexistant | défaut | 404 « Facture introuvable. »
 AD | GET /api/factures/a-regler | — | défaut | 200
 AD | GET /api/factures/chronologie | — | défaut | 200
 AD | GET /api/factures/deja-facturee | — | défaut | 400
@@ -1491,6 +1519,20 @@ AD | POST /api/factures/:id/regler | facture-at-emise | défaut | 410 « Une fac
 AD | POST /api/factures/:id/regler | facture-brouillon | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 AD | POST /api/factures/:id/regler | facture-emise | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 AD | POST /api/factures/:id/regler | inexistant | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
+AD | POST /api/factures/:id/transmissions | avoir-emis | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions | facture-emise | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions | inexistant | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 400 validation-avant-droit
+AD | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 400 validation-avant-droit
 AD | POST /api/fournisseurs | — | défaut | 400
 AD | POST /api/heures | — | défaut | 400 validation-avant-droit
 AD | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 400
@@ -1942,6 +1984,13 @@ AD-COM | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 200
 AD-COM | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 200
 AD-COM | GET /api/factures/:id/tracabilite | facture-emise | défaut | 200
 AD-COM | GET /api/factures/:id/tracabilite | inexistant | défaut | 404 « Facture introuvable. »
+AD-COM | GET /api/factures/:id/transmissions | avoir-emis | défaut | 200
+AD-COM | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 200
+AD-COM | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 200
+AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 200
+AD-COM | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 200
+AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | 200
+AD-COM | GET /api/factures/:id/transmissions | inexistant | défaut | 404 « Facture introuvable. »
 AD-COM | GET /api/factures/a-regler | — | défaut | 200
 AD-COM | GET /api/factures/chronologie | — | défaut | 200
 AD-COM | GET /api/factures/deja-facturee | — | défaut | 400
@@ -2357,6 +2406,20 @@ AD-COM | POST /api/factures/:id/regler | facture-at-emise | défaut | 410 « Une
 AD-COM | POST /api/factures/:id/regler | facture-brouillon | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 AD-COM | POST /api/factures/:id/regler | facture-emise | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 AD-COM | POST /api/factures/:id/regler | inexistant | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
+AD-COM | POST /api/factures/:id/transmissions | avoir-emis | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions | facture-emise | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions | inexistant | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 400 validation-avant-droit
+AD-COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 400 validation-avant-droit
 AD-COM | POST /api/fournisseurs | — | défaut | 400
 AD-COM | POST /api/heures | — | défaut | 400 validation-avant-droit
 AD-COM | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 400
@@ -2670,6 +2733,7 @@ ANONYME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Authentif
 ANONYME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Authentification requise »
+ANONYME | GET /api/factures/:id/transmissions | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/a-regler | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/chronologie | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/deja-facturee | — | défaut | 401 « Authentification requise »
@@ -2783,6 +2847,8 @@ ANONYME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Authenti
 ANONYME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/envois | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/regler | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/factures/:id/transmissions | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/fournisseurs | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/heures | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/heures/:id/restaurer | inexistant | défaut | 401 « Authentification requise »
@@ -3048,6 +3114,13 @@ AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 200
 AT | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/tracabilite | facture-emise | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/tracabilite | inexistant | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/transmissions | avoir-emis | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 200
+AT | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 200
+AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 200
+AT | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/transmissions | facture-emise | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/transmissions | inexistant | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/factures/chronologie | — | défaut | 200
 AT | GET /api/factures/deja-facturee | — | défaut | 400
@@ -3463,6 +3536,20 @@ AT | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accès 
 AT | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+AT | POST /api/factures/:id/transmissions | avoir-emis | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions | facture-emise | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions | inexistant | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 400 validation-avant-droit
+AT | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 400 validation-avant-droit
 AT | POST /api/fournisseurs | — | défaut | 400
 AT | POST /api/heures | — | défaut | 400 validation-avant-droit
 AT | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -3914,6 +4001,13 @@ COM | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « Ac
 COM | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -4329,6 +4423,20 @@ COM | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accès
 COM | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+COM | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/fournisseurs | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/heures | — | défaut | 403 « Permission requise : chantiers:write »
 COM | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -4780,6 +4888,13 @@ CPT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « Ac
 CPT | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5195,6 +5310,20 @@ CPT | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accès
 CPT | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CPT | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/fournisseurs | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/heures | — | défaut | 403 « Permission requise : chantiers:write »
 CPT | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -5646,6 +5775,13 @@ CPT-FINANCE | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 4
 CPT-FINANCE | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6061,6 +6197,20 @@ CPT-FINANCE | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 �
 CPT-FINANCE | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/fournisseurs | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/heures | — | défaut | 403 « Permission requise : chantiers:write »
 CPT-FINANCE | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -6512,6 +6662,13 @@ CT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « Acc
 CT | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6927,6 +7084,20 @@ CT | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accès 
 CT | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CT | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/fournisseurs | — | défaut | 400
 CT | POST /api/heures | — | défaut | 400 validation-avant-droit
 CT | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -7378,6 +7549,13 @@ CT-N1 | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « 
 CT-N1 | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7793,6 +7971,20 @@ CT-N1 | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Acc�
 CT-N1 | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/fournisseurs | — | défaut | 400
 CT-N1 | POST /api/heures | — | défaut | 400 validation-avant-droit
 CT-N1 | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -8244,6 +8436,13 @@ DC | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « Acc
 DC | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8659,6 +8858,20 @@ DC | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accès 
 DC | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+DC | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/fournisseurs | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/heures | — | défaut | 403 « Permission requise : chantiers:write »
 DC | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -8972,6 +9185,7 @@ DESACTIVE | GET /api/factures/:id/envois | inexistant | défaut | 401 COMPTE_DES
 DESACTIVE | GET /api/factures/:id/journal | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/reglements | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/factures/:id/transmissions | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/a-regler | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/chronologie | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/deja-facturee | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9085,6 +9299,8 @@ DESACTIVE | POST /api/factures/:id/avoirs | inexistant | défaut | 401 COMPTE_DE
 DESACTIVE | POST /api/factures/:id/emettre | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/regler | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/factures/:id/transmissions | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/fournisseurs | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/heures | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/heures/:id/restaurer | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9350,6 +9566,13 @@ DIR | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 200
 DIR | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 200
 DIR | GET /api/factures/:id/tracabilite | facture-emise | défaut | 200
 DIR | GET /api/factures/:id/tracabilite | inexistant | défaut | 404 « Facture introuvable. »
+DIR | GET /api/factures/:id/transmissions | avoir-emis | défaut | 200
+DIR | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 200
+DIR | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 200
+DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 200
+DIR | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 200
+DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | 200
+DIR | GET /api/factures/:id/transmissions | inexistant | défaut | 404 « Facture introuvable. »
 DIR | GET /api/factures/a-regler | — | défaut | 200
 DIR | GET /api/factures/chronologie | — | défaut | 200
 DIR | GET /api/factures/deja-facturee | — | défaut | 400
@@ -9765,6 +9988,20 @@ DIR | POST /api/factures/:id/regler | facture-at-emise | défaut | 410 « Une fa
 DIR | POST /api/factures/:id/regler | facture-brouillon | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 DIR | POST /api/factures/:id/regler | facture-emise | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 DIR | POST /api/factures/:id/regler | inexistant | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
+DIR | POST /api/factures/:id/transmissions | avoir-emis | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions | facture-emise | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions | inexistant | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 400 validation-avant-droit
+DIR | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 400 validation-avant-droit
 DIR | POST /api/fournisseurs | — | défaut | 400
 DIR | POST /api/heures | — | défaut | 400 validation-avant-droit
 DIR | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 400
@@ -10078,6 +10315,7 @@ JETON-INVALIDE | GET /api/factures/:id/envois | inexistant | défaut | 401 « Se
 JETON-INVALIDE | GET /api/factures/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/factures/:id/transmissions | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/a-regler | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/chronologie | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/deja-facturee | — | défaut | 401 « Session expirée ou invalide »
@@ -10191,6 +10429,8 @@ JETON-INVALIDE | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « S
 JETON-INVALIDE | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/regler | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/factures/:id/transmissions | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/fournisseurs | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/heures | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/heures/:id/restaurer | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10460,6 +10700,13 @@ RESP | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « A
 RESP | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -10875,6 +11122,20 @@ RESP | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accè
 RESP | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+RESP | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/fournisseurs | — | défaut | 400
 RESP | POST /api/heures | — | défaut | 400 validation-avant-droit
 RESP | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
@@ -11326,6 +11587,13 @@ RESP-SANS-BRANCHE | GET /api/factures/:id/tracabilite | facture-at-emise | défa
 RESP-SANS-BRANCHE | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11741,6 +12009,20 @@ RESP-SANS-BRANCHE | POST /api/factures/:id/regler | facture-at-emise | défaut |
 RESP-SANS-BRANCHE | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/fournisseurs | — | défaut | 400
 RESP-SANS-BRANCHE | POST /api/heures | — | défaut | 400 validation-avant-droit
 RESP-SANS-BRANCHE | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 404 « Chantier introuvable »
@@ -12192,6 +12474,13 @@ SA | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 200
 SA | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 200
 SA | GET /api/factures/:id/tracabilite | facture-emise | défaut | 200
 SA | GET /api/factures/:id/tracabilite | inexistant | défaut | 404 « Facture introuvable. »
+SA | GET /api/factures/:id/transmissions | avoir-emis | défaut | 200
+SA | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 200
+SA | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 200
+SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 200
+SA | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 200
+SA | GET /api/factures/:id/transmissions | facture-emise | défaut | 200
+SA | GET /api/factures/:id/transmissions | inexistant | défaut | 404 « Facture introuvable. »
 SA | GET /api/factures/a-regler | — | défaut | 200
 SA | GET /api/factures/chronologie | — | défaut | 200
 SA | GET /api/factures/deja-facturee | — | défaut | 400
@@ -12607,6 +12896,20 @@ SA | POST /api/factures/:id/regler | facture-at-emise | défaut | 410 « Une fac
 SA | POST /api/factures/:id/regler | facture-brouillon | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 SA | POST /api/factures/:id/regler | facture-emise | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
 SA | POST /api/factures/:id/regler | inexistant | défaut | 410 « Une facture n’est plus marquée réglée à la main : enregistrez le règlement reçu (montant, date, moyen), elle passe à « réglée » quand elle est soldée. »
+SA | POST /api/factures/:id/transmissions | avoir-emis | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions | facture-emise | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions | inexistant | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 400 validation-avant-droit
+SA | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 400 validation-avant-droit
 SA | POST /api/fournisseurs | — | défaut | 400
 SA | POST /api/heures | — | défaut | 400 validation-avant-droit
 SA | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 400
@@ -12920,6 +13223,7 @@ SUPPRIME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Compte i
 SUPPRIME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/factures/:id/transmissions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/a-regler | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/chronologie | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/deja-facturee | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13033,6 +13337,8 @@ SUPPRIME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Compte 
 SUPPRIME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/regler | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/factures/:id/transmissions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/fournisseurs | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/heures | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/heures/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13160,6 +13466,7 @@ SYSTEME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Compte in
 SYSTEME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/factures/:id/transmissions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/a-regler | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/chronologie | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/deja-facturee | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13273,6 +13580,8 @@ SYSTEME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Compte i
 SYSTEME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/regler | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/factures/:id/transmissions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/fournisseurs | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/heures | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/heures/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13538,6 +13847,13 @@ TECH | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | 403 « A
 TECH | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -13953,6 +14269,20 @@ TECH | POST /api/factures/:id/regler | facture-at-emise | défaut | 403 « Accè
 TECH | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+TECH | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/fournisseurs | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | POST /api/heures | — | défaut | 403 « Permission requise : chantiers:write »
 TECH | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
@@ -14404,6 +14734,13 @@ TECH-SANS-FICHE | GET /api/factures/:id/tracabilite | facture-at-emise | défaut
 TECH-SANS-FICHE | GET /api/factures/:id/tracabilite | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/tracabilite | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/tracabilite | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/a-regler | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/factures/chronologie | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/deja-facturee | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14819,6 +15156,20 @@ TECH-SANS-FICHE | POST /api/factures/:id/regler | facture-at-emise | défaut | 4
 TECH-SANS-FICHE | POST /api/factures/:id/regler | facture-brouillon | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/factures/:id/regler | facture-emise | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/factures/:id/regler | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/transmissions/:transmissionId/annulation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/fournisseurs | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | POST /api/heures | — | défaut | 403 « Permission requise : chantiers:write »
 TECH-SANS-FICHE | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »

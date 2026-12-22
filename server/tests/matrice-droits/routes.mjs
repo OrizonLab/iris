@@ -62,6 +62,15 @@ export const ROUTES_SESSION = {
   'GET /api/factures/:id/document.pdf': L('facture'),
   'GET /api/factures/:id/envois': L('facture'),
   'POST /api/factures/:id/envois': A('facture'),
+  // Transmissions d'une pièce faites hors d'Iris, notées à la main (lot K-2d, PR #989 ; réponse de Nelson du 22-12-2026 à
+  // Q-981-5, « Oui, date et canal » ; choix 7 du commentaire 7953976007 de #980 : droits de l'envoi d'une facture, en session
+  // seulement) : gardes requireGestionFactures, périmètre pieceVisible (404 hors périmètre) dans le gestionnaire. La saisie et
+  // l'annulation valident leur corps (canal, date, confirmation ; motif) avant ce 404 : marquées validation-avant-droit. Le
+  // paramètre :transmissionId de l'annulation prend sa valeur fixe (VALEURS_FIXES, identifiant absent) : la matrice y enregistre
+  // les refus ; l'annulation admise, ses droits et ses refus sont éprouvés par factures-transmissions.test.mjs.
+  'GET /api/factures/:id/transmissions': L('facture'),
+  'POST /api/factures/:id/transmissions': A('facture', VAD),
+  'POST /api/factures/:id/transmissions/:transmissionId/annulation': A('facture', VAD),
   'GET /api/factures/:id/journal': L('facture'),
   // Règlements reçus par une pièce, en lecture (AT-3 : l'administration, et l'assistante technique sur les pièces de son poste).
   'GET /api/factures/:id/reglements': L('facture'),

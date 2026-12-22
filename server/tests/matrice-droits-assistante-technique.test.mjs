@@ -287,6 +287,11 @@ ROUTES_FACTURES_AT3.add('POST /api/factures/:id/abandon');
 // confirmer) : le délai de paiement par défaut et le seuil d'avertissement de l'échéance, lus sous requireGestionFactures, sans
 // pièce désignée, pour préremplir l'échéance d'une nouvelle facture ; AT ne lit toujours pas GET /api/parametres.
 ROUTES_FACTURES_AT3.add('GET /api/factures/reglages-paiement');
+// Lot K-2d (PR #989 ; choix 7 du commentaire 7953976007 de #980 : « ceux de l'envoi d'une facture aujourd'hui (administration ;
+// assistante technique sur les pièces de son périmètre), pour la saisie comme pour l'annulation ; en session seulement ») : les
+// transmissions d'une pièce notées hors d'Iris, sous requireGestionFactures, dans le périmètre du poste (pieceVisible) ; le corps
+// est contrôlé avant la pièce (400 du corps vide, comme l'administration), le 404 précède tout refus propre à la pièce.
+for (const route of ['GET /api/factures/:id/transmissions', 'POST /api/factures/:id/transmissions', 'POST /api/factures/:id/transmissions/:transmissionId/annulation']) ROUTES_FACTURES_AT3.add(route);
 // Références qui jouent un corps valide sur les routes des pièces : un 400 de l'administration y est propre à la pièce, et AT,
 // hors de son poste, reçoit le 404 qui le précède. factures.txt depuis AT-4 (taux absent de la facture) ; ecritures-actions.txt
 // depuis CR-S2 (garde de nature de l'abandon, corps « motif » valide), seule route des pièces où l'administration y reçoit un 400.
