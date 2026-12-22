@@ -3,6 +3,7 @@ import { Ban, Download, FilePlus2, HandCoins, Mail, Receipt, Send } from 'lucide
 import { BoutonIdentiteEmission } from './IdentiteEmission';
 import { BoutonLignesEtTva } from './LignesEtTva';
 import { BoutonEnTeteFacture } from './EnTeteFacture';
+import { BoutonTransmissionsFacture } from './TransmissionsFacture';
 import { libelleOrigineFacture, libelleStatutPiece } from '../lib/libellesFacture';
 import { situationReglement } from '../lib/reglements';
 import { fmtEuroCentime } from '../lib/formats';
@@ -18,7 +19,7 @@ const suiteEcheance = (facture: Facture) => (facture.origine === 'CONTRAT_RECURR
 // Pièce numérotée : ni brouillon, ni brouillon abandonné (lot CR-S2 : sans numéro, ni PDF, ni règlement, ni envoi).
 const estNumerotee = (facture: Facture) => facture.statut !== 'BROUILLON' && facture.statut !== 'ABANDONNEE';
 
-export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTrace, emissionImpossible, derniereDateEmission, emettre, abandonner, factureMentionsId, setFactureMentionsId, chargement, ouvrirAvoirPartiel, administration, annuler, telechargerDocument, factureReglements, setFactureReglements, libellePiece, ouvrirEnvoi, factureIdentite, setFactureIdentite, factureLignesId, setFactureLignesId, factureEnTeteId, setFactureEnTeteId, erreurListe }: {
+export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTrace, emissionImpossible, derniereDateEmission, emettre, abandonner, factureMentionsId, setFactureMentionsId, chargement, ouvrirAvoirPartiel, administration, annuler, telechargerDocument, factureReglements, setFactureReglements, libellePiece, ouvrirEnvoi, factureIdentite, setFactureIdentite, factureLignesId, setFactureLignesId, factureEnTeteId, setFactureEnTeteId, factureTransmissionsId, setFactureTransmissionsId, erreurListe }: {
   factures: Facture[];
   factureTraceId: string | null;
   fermerTrace: () => void;
@@ -47,6 +48,9 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
   // Panneau « En-tête de la facture » (lot FE-2c-2) : toute pièce, brouillon ou non (MC-23).
   factureEnTeteId: string | null;
   setFactureEnTeteId: React.Dispatch<React.SetStateAction<string | null>>;
+  // Panneau « Transmissions » (lot K-2d) : pièce numérotée seulement.
+  factureTransmissionsId: string | null;
+  setFactureTransmissionsId: React.Dispatch<React.SetStateAction<string | null>>;
   erreurListe: string;
 }) {
   return (
@@ -93,6 +97,7 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                   {estNumerotee(facture) && <button className="btn btn-secondary" onClick={() => void telechargerDocument(facture)}><Download size={16} /> PDF</button>}
                   {facture.type === 'FACTURE' && estNumerotee(facture) && <button className="btn btn-secondary" aria-expanded={factureReglements?.id === facture.id} aria-controls="reglements-facture" onClick={() => setFactureReglements(factureReglements?.id === facture.id ? null : facture)}><Receipt size={16} /> Règlements</button>}
                   {estNumerotee(facture) && <button className="btn btn-secondary" aria-label={`Envoyer ${libellePiece(facture)}`} onClick={() => ouvrirEnvoi(facture)}><Mail size={16} /> Envoyer</button>}
+                  {estNumerotee(facture) && <BoutonTransmissionsFacture libellePiece={libellePiece(facture)} ouvert={factureTransmissionsId === facture.id} onBasculer={() => setFactureTransmissionsId(factureTransmissionsId === facture.id ? null : facture.id)} />}
                   <BoutonEnTeteFacture libellePiece={libellePiece(facture)} ouvert={factureEnTeteId === facture.id} onBasculer={() => setFactureEnTeteId(factureEnTeteId === facture.id ? null : facture.id)} />
                   <BoutonLignesEtTva libellePiece={libellePiece(facture)} ouvert={factureLignesId === facture.id} onBasculer={() => setFactureLignesId(factureLignesId === facture.id ? null : facture.id)} />
                   <BoutonIdentiteEmission piece={facture} ouvert={factureIdentite?.id === facture.id} onBasculer={() => setFactureIdentite(factureIdentite?.id === facture.id ? null : facture)} />

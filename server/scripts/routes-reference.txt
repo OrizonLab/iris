@@ -45,6 +45,9 @@ GET /api/factures/:id/reglements requireAuth#a7a161b93d66 > requireGestionFactur
 GET /api/factures/:id/tracabilite requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#cd1e65256df3
 POST /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#bd698b14e358
 GET /api/facturation/prete-a-facturer requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#88e65f84e02e
+GET /api/factures/:id/transmissions requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#fb635c794f92
+POST /api/factures/:id/transmissions requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#a643756165ff
+POST /api/factures/:id/transmissions/:transmissionId/annulation requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#1eb166822849
 GET /api/comptabilite requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#13e90d7b003f
 POST /api/comptabilite/comptes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#6b69dfe1117a
 PATCH /api/comptabilite/comptes/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#62c34363c7c5

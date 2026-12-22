@@ -57,6 +57,7 @@ import { enregistrerRoutesPlanning } from './src/domaines/planning/routes';
 export { libelleComptableValide } from './src/domaines/comptabilite/metier';
 import { enregistrerRoutesFactures, enregistrerRoutesEmissionFactures } from './src/domaines/factures/routes';
 import { enregistrerRoutesFactureTempsPasse } from './src/domaines/factures/routesTempsPasse';
+import { enregistrerRoutesTransmissionsFactures } from './src/domaines/factures/transmissions';
 import { enregistrerRoutesLignesFacture } from './src/domaines/factures/routesLignes';
 import { enregistrerRoutesTvaZeroUnites } from './src/domaines/tvaZeroUnites/routes';
 import { enregistrerRoutesReglements } from './src/domaines/reglements/routes';
@@ -93,6 +94,8 @@ app.use((error: Error & { type?: string }, req: express.Request, res: express.Re
 
 // --- Factures : lecture, création, prêtes à facturer (src/domaines/factures/routes.ts) ---
 enregistrerRoutesFactures(app);
+// Transmissions d'une facture ou d'un avoir faites hors d'Iris, notées à la main (lot K-2d, src/domaines/factures/transmissions.ts).
+enregistrerRoutesTransmissionsFactures(app);
 
 // --- Comptabilité : plan comptable, import, règles et TVA (src/domaines/comptabilite/routes.ts) ---
 enregistrerRoutesComptabilite(app);

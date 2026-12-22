@@ -5,9 +5,9 @@ import { purgerJournalAdministration } from './journal-administration';
 // --- Durées de conservation : purge des entrées échues (lots B, C-a et C-b, docs/CONSERVATION-DONNEES.md) ---
 // Un seul point de purge (purgerDonneesEchues) : le journal des paramètres et des droits (purge existante), puis les
 // comptes rendus, les journaux en ajout seul et les passages de la génération des visites et de la facturation automatique.
-// Le classement de chaque entrée est en base (migrations 20261218170000, 20261219140000, 20261219200000, 20261221090000 et
-// 20261222120000 : compte_rendu_echu,
-// journal_saisie_echue, journal_facture_echue, envoi_document_echu, conservation_dix_ans_echue, conservation_sans_lien_echue_jour,
+// Le classement de chaque entrée est en base (migrations 20261218170000, 20261219140000, 20261219200000, 20261221090000,
+// 20261222120000 et 20261222160000 : compte_rendu_echu,
+// journal_saisie_echue, journal_facture_echue, envoi_document_echu, transmission_facture_echue, conservation_dix_ans_echue, conservation_sans_lien_echue_jour,
 // trace_gel_echue pour les entrées d'un gel du journal des paramètres et des droits), le même que
 // celui des déclencheurs qui refusent toute suppression non échue : la purge
 // ne peut rien supprimer que ces déclencheurs refuseraient, ni rien d'un client gelé en cas de litige (lot C-b). Les préfiltres ne servent qu'à ne pas évaluer les entrées
@@ -48,6 +48,11 @@ const PURGES: ReadonlyArray<{ table: string; requete: Prisma.Sql }> = [
   { table: 'EnvoiDocument', requete: Prisma.sql`DELETE FROM "EnvoiDocument"
     WHERE "createdAt" < CURRENT_TIMESTAMP - interval '1 year'
       AND "envoi_document_echu"("factureId", "devisId", "contratMaintenanceId", "interventionId", "chantierId", "createdAt")` },
+  // Transmissions d'une facture ou d'un avoir faites hors d'Iris (lot K-2d) : dix ans, règle (d), comme les envois, depuis la
+  // saisie ou, pour une transmission annulée, depuis son annulation ; jamais pendant un gel du client de la pièce (migration
+  // 20261222160000, transmission_facture_echue, la fonction de son déclencheur).
+  { table: 'TransmissionFacture', requete: Prisma.sql`DELETE FROM "TransmissionFacture"
+    WHERE "createdAt" < ${PREFILTRE_DIX_ANS} AND "transmission_facture_echue"("factureId", "createdAt", "annuleeLe")` },
   { table: 'JournalCompteComptable', requete: Prisma.sql`DELETE FROM "JournalCompteComptable"
     WHERE "createdAt" < ${PREFILTRE_DIX_ANS} AND "conservation_dix_ans_echue"("createdAt")` },
   { table: 'JournalRegleComptable', requete: Prisma.sql`DELETE FROM "JournalRegleComptable"
