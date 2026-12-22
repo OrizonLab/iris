@@ -654,6 +654,14 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   ['lib/factureEcheance.ts', 'forme des documents'],
   ['components/PreparationFactureEcheance.tsx', 'forme des documents'],
   ['components/ReglageMentionRegularisation.tsx', 'forme des documents'],
+  // Lot (k), sous-lot K-2b (PR #984, écrans de la facturation automatique ; consigne de Claude Code du 22-12-2026 : « les deux
+  // emploient fmtMontantDocument ») : la section « Facturation automatique » de la liste des contrats récurrents
+  // (FacturationAutomatique.tsx : TTC de chaque facture émise par Iris à transmettre) et ses fonctions (facturationAutomatique.ts,
+  // montantPeriode : total HT d'une période due sans facture), à la forme des documents, comme l'échéancier de la fiche
+  // (EcheancierContrat.tsx, plus haut), dont ce total est celui de la période, et le PDF de la facture émise. Lecture écartée :
+  // le centime en devise de la liste des factures (FacturesListe.tsx : une espace insécable avant « € »).
+  ['components/FacturationAutomatique.tsx', 'forme des documents'],
+  ['lib/facturationAutomatique.ts', 'forme des documents'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CalendarRange, FilePlus2 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
+import { FacturationAutomatique } from '../components/FacturationAutomatique';
+import { gereLesFactures } from '../lib/droits';
+import { isAdminRole, useCurrentRole } from '../roles';
 import {
   jourDe, libelleEngagement, libellePeriodicite, LIBELLES_STATUT, LIBELLES_TYPE, type ContratRecurrent, type StatutContratRecurrent,
 } from '../lib/contratsRecurrents';
@@ -12,10 +15,12 @@ import {
 // d'abord), filtre facultatif par statut, réglé au départ sur « Tous les statuts » (choix par défaut, à confirmer),
 // et création. Ouvert à l'administration et à l'assistante technique (route et menu, ROLES_CONTRATS_RECURRENTS).
 // La liste ne porte aucun prix : les lignes se lisent sur la fiche. Depuis K-4b, un lien mène à la liste des augmentations
-// annuelles à venir des abonnements.
+// annuelles à venir des abonnements. Depuis K-2b, la section « Facturation automatique » (réglage, passages, factures à
+// transmettre, périodes dues sans facture) suit la liste, pour les comptes qui gèrent aussi les factures.
 // ---------------------------------------------------------------------------
 export default function ContratsRecurrents() {
   const navigate = useNavigate();
+  const role = useCurrentRole();
   const [contrats, setContrats] = useState<ContratRecurrent[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
@@ -71,5 +76,6 @@ export default function ContratsRecurrents() {
             <span className={`self-start rounded-full px-3 py-1 text-sm font-medium ${c.statut === 'ACTIF' ? 'bg-emerald-50 text-emerald-700' : c.statut === 'ANNULE' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>{LIBELLES_STATUT[c.statut]}</span>
           </div>
         </article>))}</div>}
+    {gereLesFactures(role) && <FacturationAutomatique regleActivation={isAdminRole(role)} lancePassage />}
   </div>;
 }
