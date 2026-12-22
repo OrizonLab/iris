@@ -1,5 +1,9 @@
 // Lot (k), sous-lot K-2a : facturation automatique des contrats récurrents, côté serveur (conception de K-2a du 22-12-2026 ;
 // cadrage et décisions : issue #980, corps et commentaire 7940746532). Écrans et parcours de bout en bout : sous-lot K-2b.
+// K-2b (PR #984) change aussi le serveur : texte de l'alerte des factures non transmises le jour de leur émission (R-981-5 de
+// l'avis de l'expert-comptable sur #981 ; TEXTES.alerteNonEnvoyees) et champ `repriseAutomatique` de chaque période due sans
+// facture (N4 du contrôle avant fusion de #981 ; dernier test du fichier). Parcours des écrans :
+// client/tests/e2e/contrats-recurrents-facturation-automatique.spec.ts.
 //
 // Décisions de Nelson du 22-12-2026 appliquées (cartes du cadrage, mot pour mot) :
 //  - 07:06:41 UTC, « Que doit faire Iris à la date de facturation d'un contrat récurrent ? » : « Préparer et émettre » (Iris
@@ -74,14 +78,18 @@ const TEXTES = {
   alerteEchec: (jourFr, n) => `La facturation automatique du ${jourFr} est en échec (${n} erreur${n > 1 ? 's' : ''}) : des factures peuvent manquer. Relancez-la une fois la cause corrigée.`,
   alerteInterrompu: (jourFr) => `La facturation automatique du ${jourFr} s’est interrompue avant la fin : relancez-la.`,
   alerteAbsent: (jourFr) => `La facturation automatique n’a pas tourné depuis le ${jourFr} : vérifiez que le serveur fonctionne.`,
+  // Texte de K-2b (PR #984, choix C4) : « transmettre », « par le canal exigé pour ce client », et non « envoyer » (réserve
+  // R-981-5 de l'avis de l'expert-comptable sur #981, texte qu'il proposait). Mot pour mot, singulier et pluriel ; écarte
+  // l'ancien texte de K-2a (« n’ont pas été envoyées […] : envoyez-les sans attendre. »).
   alerteNonEnvoyees: (n) => (n > 1
-    ? `${n} factures émises par Iris n’ont pas été envoyées au client le jour de leur émission : envoyez-les sans attendre.`
-    : 'Une facture émise par Iris n’a pas été envoyée au client le jour de son émission : envoyez-la sans attendre.'),
+    ? `${n} factures émises par Iris n’ont pas été transmises au client le jour de leur émission : transmettez-les sans attendre, par le canal exigé pour chaque client.`
+    : 'Une facture émise par Iris n’a pas été transmise au client le jour de son émission : transmettez-la sans attendre, par le canal exigé pour ce client.'),
 };
 // Clés de l'état, triées (les clés lues sont comparées triées).
 const CLES_ETAT = ['alerte', 'aujourdhui', 'derniereExecution', 'derniereExecutionAutomatique', 'facturationAutomatiqueDepuis', 'facturesAEnvoyer', 'minuteurActif', 'periodesSansFacture'];
 const CLES_A_ENVOYER = ['client', 'contrat', 'dateEmission', 'enRetard', 'id', 'numero', 'totalTtc'];
-const CLES_SANS_FACTURE = ['avantActivation', 'client', 'contrat', 'dateFacturationPrevue', 'periodeDebut', 'periodeFin', 'statutFacturation', 'totalHt'];
+// `repriseAutomatique` : ajoutée par K-2b (PR #984 ; N4 du contrôle avant fusion de #981).
+const CLES_SANS_FACTURE = ['avantActivation', 'client', 'contrat', 'dateFacturationPrevue', 'periodeDebut', 'periodeFin', 'repriseAutomatique', 'statutFacturation', 'totalHt'];
 const trie = (liste) => [...liste].sort();
 
 // Contrats et lignes (chaque champ écrit ; dates en AAAA-MM-JJ, envoyées en JJ-MM-AAAA).
@@ -1275,6 +1283,104 @@ if (!process.env.TEST_DATABASE_URL) {
         }
       } finally {
         if (variable === undefined) delete process.env.FACTURATION_AUTOMATIQUE; else process.env.FACTURATION_AUTOMATIQUE = variable;
+      }
+    });
+
+    // ==================================================================================================================
+    // Lot K-2b (PR #984) : suite de chaque période due sans facture (`repriseAutomatique`).
+    // ==================================================================================================================
+
+    // Cadrage de K-2b (corps de la PR #984, « Serveur » ; N4 du contrôle avant fusion de #981) : chaque période due sans facture de
+    // l'état porte `repriseAutomatique`, vrai si le passage la facturera (réglage actif, date prévue au plus tôt le jour
+    // d'activation, statut « À facturer », aucune facture de tout statut sur la période : même lecture que la sélection du
+    // passage), faux sinon, à facturer à la main (réponse de Nelson du 22-12-2026, 07:07:11 UTC : « Les lister, à facturer à la
+    // main » ; choix C1 et C3 de K-2). Contrats du test, tous abonnements mensuels à échoir à 100 € :
+    //  - BORD, du dernier jour de M-1 : sa première période (un jour), prévue la veille de l'activation, reste à la main ; sa période
+    //    de M0, prévue le jour même de l'activation (M0), est reprise par Iris (bord admis) ;
+    //  - ABANDONNÉ : brouillon de M0 abandonné, statut « À facturer », jamais repris (une facture a existé) ;
+    //  - ANNULÉ : facture de M0 émise puis annulée par un avoir total, « Annulée, à refacturer » ;
+    //  - PARTIELLE : facture de M0 émise puis ligne ajoutée, « Complément à facturer » ;
+    //  - BROUILLON : brouillon de M0 en cours, non listé (ni repris).
+    // L'état est lu avant le passage, réglage vide puis réglage au premier jour de M0, par l'administration et par chaque
+    // assistante technique (même lecture : `repriseAutomatique` ne dépend pas du périmètre du lecteur) ; puis un passage manuel
+    // facture exactement les périodes annoncées « reprises », et aucune autre de ces contrats.
+    // Lectures écartées (chacune ferait échouer un attendu) : `!avantActivation` seul (ABANDONNÉ, ANNULÉ et PARTIELLE seraient
+    // repris) ; le statut « À facturer » sans la recherche d'une facture de tout statut (ABANDONNÉ repris) ; une comparaison
+    // stricte à la date d'activation (BORD M0 non repris) ou large dans l'autre sens (BORD du dernier jour de M-1 repris) ; un
+    // réglage vide lu comme une activation sans date (toute période reprise).
+    test('K-2b — état : « repriseAutomatique » vraie pour une période « À facturer » prévue au plus tôt le jour d’activation (bord compris) et jamais facturée, fausse sinon (réglage vide, prévue avant l’activation, brouillon abandonné, « Annulée, à refacturer », « Complément à facturer ») ; même lecture pour l’assistante technique ; le passage suivant facture exactement les périodes annoncées reprises', async () => {
+      const s = b.suffixe();
+      const veilleM0 = ajouterJours(M0(), -1);
+      const nouveau = (nom, debut = M0()) => b.creerContrat({ ...ABO(debut), libelle: `TEST K-2b ${nom} ${s}`, lignes: [ligne(`TEST K-2b ${nom} ${s}`, '100', debut)] });
+      const bord = await nouveau('bord', veilleM0);
+      const abandonne = await nouveau('abandonné');
+      const brouillonAbandonne = await b.facturer(abandonne.id, M0());
+      await b.ok(b.appeler('post', `/factures/${brouillonAbandonne.id}/abandon`, { motif: 'TEST abandon du brouillon K-2b' }));
+      const annule = await nouveau('annulé');
+      const emiseAnnulee = await b.facturer(annule.id, M0());
+      await b.emise(emiseAnnulee.id);
+      await b.ok(b.avoirTotal(emiseAnnulee.id));
+      const partielle = await nouveau('partielle');
+      await b.emise((await b.facturer(partielle.id, M0())).id);
+      await b.ok(b.ajouterLigne(partielle.id, ligne(`TEST K-2b ligne ajoutée ${s}`, '20', M0())), 201);
+      const brouillon = await nouveau('brouillon');
+      await b.facturer(brouillon.id, M0());
+      const noms = new Map([[bord.id, 'BORD'], [abandonne.id, 'ABANDONNÉ'], [annule.id, 'ANNULÉ'], [partielle.id, 'PARTIELLE'], [brouillon.id, 'BROUILLON']]);
+      const contrats = [bord, abandonne, annule, partielle, brouillon];
+      // [contrat, début, date prévue, statut, avant l'activation, reprise automatique], triées par contrat puis début.
+      const cle = (p) => `${p[0]} ${p[1]}`;
+      const lire = async (auth) => (await lireEtat(auth)).periodesSansFacture.filter((p) => noms.has(p.contrat.id))
+        .map((p) => [noms.get(p.contrat.id), p.periodeDebut, p.dateFacturationPrevue, p.statutFacturation, p.avantActivation, p.repriseAutomatique])
+        .sort((x, y) => (cle(x) < cle(y) ? -1 : cle(x) > cle(y) ? 1 : 0));
+      const ligneAttendue = (nom, debut, statut, avant, reprise) => [nom, debut, debut, statut, avant, reprise];
+      try {
+        // 1. Réglage vide : rien n'est repris, tout est « avant l'activation ».
+        await reglerDepuis(null);
+        const attenduVide = [
+          ligneAttendue('ABANDONNÉ', M0(), 'A_FACTURER', true, false),
+          ligneAttendue('ANNULÉ', M0(), 'ANNULEE_A_REFACTURER', true, false),
+          ligneAttendue('BORD', veilleM0, 'A_FACTURER', true, false),
+          ligneAttendue('BORD', M0(), 'A_FACTURER', true, false),
+          ligneAttendue('PARTIELLE', M0(), 'COMPLEMENT_A_FACTURER', true, false),
+        ];
+        assert.deepEqual(await lire(), attenduVide, 'réglage vide : aucune période reprise par Iris');
+        for (const code of ASSISTANTES) assert.deepEqual(await lire(b.par(code)), attenduVide, `${code} : réglage vide`);
+
+        // 2. Réglage au premier jour de M0 : seule la période de M0 de BORD (prévue le jour d'activation, jamais facturée) est reprise.
+        await reglerDepuis(M0());
+        const attenduActif = [
+          ligneAttendue('ABANDONNÉ', M0(), 'A_FACTURER', false, false),
+          ligneAttendue('ANNULÉ', M0(), 'ANNULEE_A_REFACTURER', false, false),
+          ligneAttendue('BORD', veilleM0, 'A_FACTURER', true, false),
+          ligneAttendue('BORD', M0(), 'A_FACTURER', false, true),
+          ligneAttendue('PARTIELLE', M0(), 'COMPLEMENT_A_FACTURER', false, false),
+        ];
+        assert.deepEqual(await lire(), attenduActif, 'réglage actif depuis M0 : seule BORD de M0 est reprise');
+        for (const code of ASSISTANTES) assert.deepEqual(await lire(b.par(code)), attenduActif, `${code} : même lecture que l’administration`);
+
+        // 3. Le passage facture exactement les périodes annoncées reprises (BORD de M0), sans refus ni erreur pour ces contrats.
+        const avant = new Map();
+        for (const c of contrats) avant.set(c.id, await toutesFacturesDuContrat(c.id));
+        assert.equal(avant.get(bord.id).length, 0, 'BORD : aucune facture avant le passage');
+        const passage = await passageManuel();
+        assert.equal(passage.statut, 'REUSSIE', `passage réussi : ${JSON.stringify(passage.erreurs)}`);
+        for (const c of contrats) {
+          assert.deepEqual(refuseesDe(passage, c.id), [], `${noms.get(c.id)} : non refusé`);
+          assert.deepEqual(passage.erreurs.filter((e) => e.contratId === c.id), [], `${noms.get(c.id)} : sans erreur`);
+        }
+        const facturesBord = await toutesFacturesDuContrat(bord.id);
+        assert.deepEqual(facturesBord.map((f) => [f.type, f.statut, f.creeParType, f.createdById, jourDe(f.echeanceDebut)]),
+          [['FACTURE', 'EMISE', COMPTE_SYSTEME.type, COMPTE_SYSTEME.id, M0()]], 'BORD : une seule facture, celle de M0, créée et émise par Iris ; rien pour le dernier jour de M-1');
+        for (const c of [abandonne, annule, partielle, brouillon]) {
+          assert.deepEqual(await toutesFacturesDuContrat(c.id), avant.get(c.id), `${noms.get(c.id)} : aucune facture de plus`);
+        }
+
+        // 4. Après le passage : BORD de M0 n'est plus listée ; les autres restent à facturer à la main.
+        assert.deepEqual(await lire(), attenduActif.filter((p) => !(p[0] === 'BORD' && p[1] === M0())), 'après le passage');
+      } finally {
+        // Réglage des tests précédents. Les contrats restent : aucun n'a de période refusée, et ceux qui portent une facture ne
+        // s'annulent pas (REFUS_ANNULATION_FACTUREE).
+        await reglerDepuis(M0());
       }
     });
   });

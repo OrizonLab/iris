@@ -1,0 +1,319 @@
+import { randomInt } from 'node:crypto';
+import type { Locator, Page } from '@playwright/test';
+import { test, expect, dateDuJour, horsDuPassageDeMinuit, jetonPour } from './fixtures';
+
+const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
+
+// Lot (k), sous-lot K-2b (PR #984) : écrans de la facturation automatique des contrats récurrents (serveur : K-2a, #981).
+// Réponses de Nelson du 22-12-2026 aux cartes du cadrage de K-2 (#980), mot pour mot : « Préparer et émettre » (07:06:41 UTC),
+// « Le jour de la date prévue » (07:06:48), « La date du jour de l'émission » (07:07:01), « Tous les contrats récurrents »
+// (07:07:06), « Les lister, à facturer à la main » (07:07:11). Choix par défaut de K-2b, à confirmer (corps de la PR) : C1 (la
+// section suit la liste des contrats récurrents ; l'alerte seule s'affiche aussi en tête de l'écran « Factures ») ; C2 (l'activation
+// demande une confirmation après le texte qui dit ce qu'elle déclenche ; la désactivation n'en demande pas) ; C4 (« transmettre »,
+// « par le canal exigé pour ce client », jamais « envoyer par courriel ») ; réglage par l'administration, état et passage lancé à
+// la main par l'administration et l'assistante technique (gardes de GET /api/contrats-recurrents/facturation-automatique ; C6 de
+// K-2a).
+//
+// Parcours critique (factures émises et leurs montants, droits), dans Chromium. Le serveur des parcours tourne avec
+// FACTURATION_AUTOMATIQUE=0 (playwright.config.ts) : aucun passage automatique, et la section le dit une fois le réglage actif.
+// Données créées par l'API, libellés suffixés (base conservée entre deux passages). Les dates se déduisent du jour de la
+// société (Europe/Paris, dateDuJour) : le parcours ne dépend pas de la date réelle.
+//  - Contrat « du jour » : abonnement mensuel à échoir commencé aujourd'hui (J), une ligne de 30 × (jours du mois × 41,15 €) HT
+//    par mois, TVA 20 % ; sa période du J à la fin du mois est due aujourd'hui (date prévue = début de période, à échoir). Prix
+//    choisi pour que le prorata des jours du mois tombe juste : HT = 30 × 41,15 × jours couverts = jours couverts × 1 234,50 €,
+//    TVA = HT × 20 % exacte (HT multiple de 5 centimes), TTC = jours couverts × 1 481,40 € (au moins 1 481,40 € : séparateur
+//    des milliers toujours présent). Lectures écartées par l'attendu du TTC : le HT affiché comme TTC (jours couverts ×
+//    1 234,50 €) ; le mois entier sans prorata (jours du mois × 1 481,40 €, égal seulement un 1er du mois) ; le prix unitaire ; le
+//    point décimal, une seule décimale ou l'absence de séparateur des milliers.
+//  - Contrat « d'avant » : abonnement mensuel à échoir commencé le premier jour du mois précédent, 2 × 617,25 € HT par mois : sa
+//    période du mois précédent (mois entier : 1 234,50 € HT) est prévue avant le jour d'activation (aujourd'hui) et reste « À
+//    facturer à la main ». Lectures écartées : le TTC (1 481,40 €) ou le prix unitaire (617,25 €) affichés comme total HT.
+// Étapes :
+//  1. l'administration voit, sous la liste, la section « Facturation automatique » : « Désactivée. », « Lancer la facturation
+//     maintenant » inactif, les deux périodes « À facturer à la main » ;
+//  2. « Activer… » montre le texte d'activation sans rien enregistrer (« Annuler » le referme) ; « Confirmer l'activation » donne
+//     « Activée depuis le JJ-MM-AAAA. », la note du minuteur arrêté, « Désactiver » ; la période du jour devient « Facturée par
+//     Iris au prochain passage » ;
+//  3. « Lancer la facturation maintenant » émet la facture de la période du jour, au nom d'Iris, datée du jour : elle apparaît
+//     dans « Factures émises par Iris à transmettre au client » (numéro, date, client, contrat, TTC au format français) et quitte
+//     les « Périodes dues sans facture » ; la période d'avant reste « À facturer à la main » ; un envoi enregistré la fait sortir
+//     de la liste ;
+//  4. l'assistante technique voit la section et « Lancer la facturation maintenant », sans « Activer… » ni « Désactiver » ;
+//  5. « Désactiver », sans confirmation : « Désactivée. », passage inactif ; le journal d'administration dit « Facturation
+//     automatique depuis : désactivée » → « … : JJ-MM-AAAA » et l'inverse ;
+//  6. un technicien n'a ni l'écran (retour à l'accueil, aucune lecture de l'état) ni la route (403).
+// État partagé (les autres parcours partagent la base) : le réglage est remis à vide à la fin, l'option pour les débits de la
+// société rétablie, et chaque facture émise par Iris encore à transmettre reçoit un envoi enregistré (sinon l'alerte des factures
+// non transmises s'afficherait le lendemain sur une base conservée ; seul ce parcours lance la facturation automatique).
+
+type Facture = { id: string; numero: string | null; statut: string; type: string; contratRecurrentId: string | null; totalHt: number; totalTva: number; totalTtc: number; dateEmission: string; createdById: string; creeParType: string; echeanceDebut: string | null };
+type FactureATransmettre = { id: string; numero: string | null; dateEmission: string; client: { id: string; raisonSociale: string }; contrat: { id: string; libelle: string } | null; totalTtc: number; enRetard: boolean };
+type PeriodeSansFacture = { contrat: { id: string }; periodeDebut: string; dateFacturationPrevue: string; statutFacturation: string; totalHt: number; avantActivation: boolean; repriseAutomatique: boolean };
+type Etat = { facturationAutomatiqueDepuis: string | null; minuteurActif: boolean; alerte: string | null; facturesAEnvoyer: FactureATransmettre[]; periodesSansFacture: PeriodeSansFacture[] };
+
+const COMPTE_SYSTEME = { id: '00000000-0000-4000-8000-000000000001', type: 'SYSTEME' };
+// Textes de l'écran (client/src/lib/facturationAutomatique.ts et components/FacturationAutomatique.tsx), mot pour mot.
+const TEXTE_ACTIVATION = 'Une fois activée, Iris crée et émet, au nom du compte « Iris (automatique) », la facture de chaque période dont la date prévue arrive : celles d’aujourd’hui dans les 15 minutes, puis chaque jour vers minuit. Une facture émise ne se modifie plus : une erreur se corrige par un avoir. Chaque facture se transmet au client le jour même, par le canal exigé pour ce client.';
+const NOTE_MINUTEUR = 'La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.';
+const TITRE_FACTURES = 'Factures émises par Iris à transmettre au client';
+const TITRE_PERIODES = 'Périodes dues sans facture';
+const A_LA_MAIN = 'À facturer à la main';
+const PAR_IRIS = 'Facturée par Iris au prochain passage';
+// Alerte des factures non transmises le jour de leur émission (serveur, alerteFacturationAutomatique ; R-981-5, C4).
+const ALERTE_SINGULIER = 'Une facture émise par Iris n’a pas été transmise au client le jour de son émission : transmettez-la sans attendre, par le canal exigé pour ce client.';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const enJour = (d: Date) => `${pad(d.getUTCDate())}-${pad(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`;
+const isoDe = (jjmmaaaa: string) => `${jjmmaaaa.slice(6, 10)}-${jjmmaaaa.slice(3, 5)}-${jjmmaaaa.slice(0, 2)}`;
+// Montant au format français des documents : séparateur des milliers, virgule, deux décimales, « € » (espaces insécables lues
+// comme des espaces par les comparaisons de texte de Playwright, qui normalisent les blancs).
+const euros = (centimes: number) => `${String(Math.floor(centimes / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${pad(centimes % 100)} €`;
+// Prix saisi : « 1275,65 » (virgule décimale, comme à la saisie).
+const saisie = (centimes: number) => `${Math.floor(centimes / 100)},${pad(centimes % 100)}`;
+// Nom d'un compte lu tel quel dans une expression régulière.
+const echapper = (texte: string) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const section = (page: Page) => page.getByRole('region', { name: 'Facturation automatique' });
+const bloc = (page: Page, titre: string) => section(page).locator('div', { has: page.getByRole('heading', { level: 3, name: titre, exact: true }) });
+const rangPeriode = (page: Page, libelle: string, du: string, au: string) => bloc(page, TITRE_PERIODES).locator('li')
+  .filter({ has: page.getByRole('link', { name: libelle, exact: true }) }).filter({ hasText: `du ${du} au ${au}` });
+const rangFacture = (page: Page, libelle: string) => bloc(page, TITRE_FACTURES).locator('li').filter({ hasText: libelle });
+// Rang d'une période : [contrat · client · période, date prévue · statut], puis [montant, suite].
+async function attendrePeriode(rang: Locator, texte: string, montant: string, suite: string) {
+  await expect(rang).toHaveCount(1);
+  await expect(rang.locator(':scope > span').first()).toHaveText(texte);
+  await expect(rang.locator(':scope > span').nth(1).locator('span')).toHaveText([montant, suite]);
+}
+
+test('facturation automatique : l’administration active le réglage après le texte d’activation, lance la facturation, retrouve la facture émise par Iris à transmettre (TTC au format français) et la période d’avant l’activation à facturer à la main, puis désactive ; l’assistante technique voit la section et lance sans régler ; un technicien n’a pas l’écran', async ({ connexion, request, session, creerClient }) => {
+  test.slow();
+  await horsDuPassageDeMinuit();
+  const headers = { Authorization: `Bearer ${session.token}` };
+  const envoyer = async <T>(methode: 'post' | 'put', path: string, data?: object, statut?: number) => {
+    const reponse = await request[methode](`${api}${path}`, { headers, data });
+    if (statut) expect(reponse.status(), `${path} : ${await reponse.text()}`).toBe(statut);
+    else expect(reponse.ok(), `${path} : ${await reponse.text()}`).toBeTruthy();
+    return reponse.json() as Promise<T>;
+  };
+  const lire = async <T>(path: string) => {
+    const reponse = await request.get(`${api}${path}`, { headers });
+    expect(reponse.ok(), `${path} : ${reponse.status()}`).toBeTruthy();
+    return reponse.json() as Promise<T>;
+  };
+
+  // --- Jours et montants (voir l'en-tête) ---
+  const aujourdhui = dateDuJour();
+  const [jj, mm, aaaa] = aujourdhui.split('-').map(Number);
+  const joursDuMois = new Date(Date.UTC(aaaa, mm, 0)).getUTCDate();
+  const finDuMois = enJour(new Date(Date.UTC(aaaa, mm, 0)));
+  const debutMoisPrecedent = enJour(new Date(Date.UTC(aaaa, mm - 2, 1)));
+  const finMoisPrecedent = enJour(new Date(Date.UTC(aaaa, mm - 1, 0)));
+  const couverts = joursDuMois - jj + 1;
+  const parJour = 4115; // 41,15 € par jour du mois, pour chacune des 30 unités
+  const htJour = 30 * couverts * parJour; // centimes
+  const tvaJour = htJour / 5; // 20 %, exacte en centimes
+  const ttcJour = htJour + tvaJour;
+  expect(htJour % 5, 'HT multiple de 5 centimes : TVA à 20 % exacte').toBe(0);
+  expect(ttcJour).toBeGreaterThanOrEqual(148_140);
+
+  // --- État partagé, lu puis préparé ---
+  const societe = await lire<{ optionDebits: boolean | null }>('/company');
+  expect(Object.hasOwn(societe, 'optionDebits'), 'GET /api/company rend l’option pour les débits').toBe(true);
+  const optionDebits = societe.optionDebits;
+  try {
+    // Émission possible : l'option pour les débits renseignée (K-1b Q1 A ; la version active des mentions légales porte
+    // l'escompte, fixture session).
+    await envoyer('put', '/company', { optionDebits: false });
+    // Réglage vide au départ, comme à l'installation (un passage interrompu de ce parcours peut l'avoir laissé actif).
+    await envoyer('put', '/parametres', { facturationAutomatique: false });
+
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const client = await creerClient(`facturation automatique K2B ${suffixe}`);
+    const libelleJour = `Télésurveillance du jour K2B ${suffixe}`;
+    const libelleAvant = `Télésurveillance d’avant K2B ${suffixe}`;
+    const contrat = (libelle: string, dateDebut: string, quantite: string, prix: string) => envoyer<{ id: string }>('post', '/contrats-recurrents', {
+      clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+      lignes: [{ designation: `Ligne ${libelle}`, nature: 'PRESTATION', quantite, prixUnitaireHt: prix, periodePrix: 'MOIS', tauxTva: '20', dateDebut }],
+    });
+    const contratJour = await contrat(libelleJour, aujourdhui, '30', saisie(joursDuMois * parJour));
+    const contratAvant = await contrat(libelleAvant, debutMoisPrecedent, '2', '617,25');
+    // Hypothèses du parcours, relues sur l'échéancier du serveur (qui fait foi) : période du jour due aujourd'hui, au HT attendu.
+    const echeancier = await lire<{ periodes: { debut: string; fin: string; dateFacturationPrevue: string; totalHt: number }[] }>(`/contrats-recurrents/${contratJour.id}/echeancier`);
+    expect(echeancier.periodes[0]).toMatchObject({ debut: isoDe(aujourdhui), fin: isoDe(finDuMois), dateFacturationPrevue: isoDe(aujourdhui), totalHt: htJour / 100 });
+    const assistante = await envoyer<{ id: string; name: string }>('post', '/users', { email: `k2b.at.${suffixe}@iris.test`, name: `Assistante technique K2B ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' });
+    const technicien = await envoyer<{ id: string }>('post', '/users', { email: `k2b.tech.${suffixe}@iris.test`, name: `Technicien K2B ${suffixe}`, role: 'TECHNICIEN' });
+    const moi = await lire<{ name: string }>('/me');
+
+    const texteJour = `${libelleJour} · ${client.raisonSociale} · du ${aujourdhui} au ${finDuMois}, prévue le ${aujourdhui} · À facturer`;
+    const texteAvant = `${libelleAvant} · ${client.raisonSociale} · du ${debutMoisPrecedent} au ${finMoisPrecedent}, prévue le ${debutMoisPrecedent} · À facturer`;
+
+    // 1. Administration : la section, sous la liste, réglage vide.
+    const page = await connexion('SA');
+    const reglages: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'PUT' && new URL(r.url()).pathname === '/api/parametres') reglages.push(r.postData() ?? ''); });
+    await page.goto('/contrats-recurrents', { waitUntil: 'networkidle' });
+    const zone = section(page);
+    await expect(zone.getByRole('heading', { level: 2, name: 'Facturation automatique' })).toBeVisible();
+    // Sous la liste (C1) : après la carte du contrat du jour dans le document.
+    const carte = page.locator('article').filter({ has: page.getByRole('link', { name: libelleJour, exact: true }) });
+    await expect(carte).toHaveCount(1);
+    expect(await carte.evaluate((article) => {
+      const zoneSection = document.querySelector('section[aria-labelledby="titre-facturation-automatique"]');
+      return !!zoneSection && !!(article.compareDocumentPosition(zoneSection) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), 'la section suit la liste des contrats').toBe(true);
+    await expect(zone.getByText('Désactivée.', { exact: true })).toBeVisible();
+    await expect(zone.getByRole('button', { name: 'Lancer la facturation maintenant' })).toBeDisabled();
+    await expect(zone.getByRole('button', { name: 'Désactiver' })).toHaveCount(0);
+    await expect(zone.getByText(NOTE_MINUTEUR)).toHaveCount(0);
+    await attendrePeriode(rangPeriode(page, libelleJour, aujourdhui, finDuMois), texteJour, `${euros(htJour)} HT`, A_LA_MAIN);
+    await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
+
+    // 2. Activation : le texte d'abord, sans rien enregistrer ; « Annuler » le referme ; puis « Confirmer l'activation ».
+    await zone.getByRole('button', { name: 'Activer…', exact: true }).click();
+    await expect(zone.getByText(TEXTE_ACTIVATION, { exact: true })).toBeVisible();
+    await zone.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect(zone.getByText(TEXTE_ACTIVATION, { exact: true })).toHaveCount(0);
+    await expect(zone.getByText('Désactivée.', { exact: true })).toBeVisible();
+    expect(reglages, 'aucun réglage enregistré avant la confirmation').toEqual([]);
+    await zone.getByRole('button', { name: 'Activer…', exact: true }).click();
+    const activation = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/parametres');
+    await zone.getByRole('button', { name: 'Confirmer l’activation', exact: true }).click();
+    expect((await activation).status()).toBe(200);
+    expect(reglages.map((corps) => JSON.parse(corps))).toEqual([{ facturationAutomatique: true }]);
+    await expect(zone.getByRole('status')).toHaveText(`Facturation automatique activée depuis le ${aujourdhui}.`);
+    await expect(zone.getByText(`Activée depuis le ${aujourdhui}.`, { exact: true })).toBeVisible();
+    await expect(zone.getByText(TEXTE_ACTIVATION, { exact: true })).toHaveCount(0);
+    await expect(zone.getByText(NOTE_MINUTEUR, { exact: true })).toBeVisible();
+    await expect(zone.getByRole('button', { name: 'Activer…', exact: true })).toHaveCount(0);
+    await expect(zone.getByRole('button', { name: 'Désactiver', exact: true })).toBeEnabled();
+    await expect(zone.getByRole('button', { name: 'Lancer la facturation maintenant' })).toBeEnabled();
+    expect((await lire<{ facturationAutomatiqueDepuis: string | null }>('/parametres')).facturationAutomatiqueDepuis).toBe(isoDe(aujourdhui));
+    // La période du jour (prévue le jour d'activation) sera facturée par Iris ; celle d'avant l'activation reste à la main.
+    await attendrePeriode(rangPeriode(page, libelleJour, aujourdhui, finDuMois), texteJour, `${euros(htJour)} HT`, PAR_IRIS);
+    await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
+
+    // 3. Passage lancé à la main : la facture de la période du jour, créée et émise par Iris, datée du jour.
+    const passage = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/contrats-recurrents/facturation-automatique/passages');
+    await zone.getByRole('button', { name: 'Lancer la facturation maintenant' }).click();
+    const reponsePassage = await passage;
+    expect(reponsePassage.status(), await reponsePassage.text()).toBe(201);
+    const { execution, etat } = await reponsePassage.json() as { execution: { statut: string; declenchement: string; auteurNom: string }; etat: Etat };
+    expect([execution.statut, execution.declenchement, execution.auteurNom]).toEqual(['REUSSIE', 'MANUEL', moi.name]);
+    await expect(zone.getByRole('status')).toHaveText(/^Facturation terminée : \d+ factures? émises?, \d+ périodes? refusées?\.$/);
+    await expect(zone.getByText(/^Dernier passage : /)).toHaveText(new RegExp(`^Dernier passage : ${aujourdhui} \\d{2}:\\d{2}:\\d{2} \\(lancé par ${echapper(moi.name)}, périodes prévues jusqu’au ${aujourdhui}\\) : \\d+ factures? émises?, \\d+ périodes? refusées?\\.$`));
+    const factures = (await lire<Facture[]>('/factures')).filter((f) => f.contratRecurrentId === contratJour.id);
+    expect(factures.map((f) => [f.type, f.statut, f.creeParType, f.createdById, f.echeanceDebut?.slice(0, 10), f.dateEmission.slice(0, 10), f.totalHt, f.totalTva, f.totalTtc]))
+      .toEqual([['FACTURE', 'EMISE', COMPTE_SYSTEME.type, COMPTE_SYSTEME.id, isoDe(aujourdhui), isoDe(aujourdhui), htJour / 100, tvaJour / 100, ttcJour / 100]]);
+    const facture = factures[0];
+    expect(facture.numero, 'facture numérotée').toBeTruthy();
+    expect(etat.facturesAEnvoyer.filter((f) => f.contrat?.id === contratJour.id).map((f) => [f.id, f.numero, f.totalTtc, f.enRetard])).toEqual([[facture.id, facture.numero, ttcJour / 100, false]]);
+    // Factures à transmettre : numéro, date JJ-MM-AAAA, client, contrat, TTC au format français ; pas « Non transmise » le jour même.
+    const rang = rangFacture(page, libelleJour);
+    await expect(rang).toHaveCount(1);
+    await expect(rang.locator(':scope > span').first()).toHaveText(`${facture.numero} du ${aujourdhui} · ${client.raisonSociale} · ${libelleJour}`);
+    await expect(rang.locator(':scope > span').nth(1)).toHaveText(`${euros(ttcJour)} TTC`);
+    await expect(rang.getByText('Non transmise le jour de son émission')).toHaveCount(0);
+    await expect(zone.getByRole('alert')).toHaveCount(0);
+    await expect(bloc(page, TITRE_FACTURES).getByRole('link', { name: 'Factures', exact: true })).toHaveAttribute('href', '/factures');
+    // Périodes dues sans facture : celle du jour est sortie ; celle d'avant l'activation reste à la main.
+    await expect(rangPeriode(page, libelleJour, aujourdhui, finDuMois)).toHaveCount(0);
+    await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
+    const avant = etat.periodesSansFacture.find((p) => p.contrat.id === contratAvant.id && p.periodeDebut === isoDe(debutMoisPrecedent));
+    expect(avant && [avant.statutFacturation, avant.totalHt, avant.avantActivation, avant.repriseAutomatique]).toEqual(['A_FACTURER', 1234.5, true, false]);
+    // Ni date ISO, ni point décimal, ni code technique dans ce que la section dit du réglage, du passage et des rangs de ce parcours
+    // (la section liste aussi les contrats des autres parcours, dont les libellés ne sont pas relus ici).
+    const textes = await Promise.all([zone.locator(':scope > p').allInnerTexts(), zone.getByText(/^Dernier passage : /).allInnerTexts(),
+      rang.allInnerTexts(), rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent).allInnerTexts()]);
+    expect(textes.flat().join('\n').replace(/[\u00a0\u202f]/g, ' ')).not.toMatch(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)|\d\.\d{2}(?!\d)|NaN|undefined|null|A_FACTURER|REUSSIE|MANUEL|envoy|courriel/);
+
+    // 4. Assistante technique : la section et le passage, sans le réglage ; elle voit la facture émise par Iris (C4 de K-2a).
+    const pageAssistante = await connexion(assistante);
+    await pageAssistante.goto('/contrats-recurrents', { waitUntil: 'networkidle' });
+    const zoneAssistante = section(pageAssistante);
+    await expect(zoneAssistante.getByText(`Activée depuis le ${aujourdhui}. Réglée par l’administration.`, { exact: true })).toBeVisible();
+    await expect(zoneAssistante.getByRole('button', { name: 'Lancer la facturation maintenant' })).toBeEnabled();
+    await expect(zoneAssistante.getByRole('button', { name: 'Activer…' })).toHaveCount(0);
+    await expect(zoneAssistante.getByRole('button', { name: 'Désactiver' })).toHaveCount(0);
+    await expect(zoneAssistante.getByText(NOTE_MINUTEUR, { exact: true })).toBeVisible();
+    await expect(rangFacture(pageAssistante, libelleJour).locator(':scope > span').nth(1)).toHaveText(`${euros(ttcJour)} TTC`);
+
+    // Envoi enregistré (hors de cet écran) : la facture sort de la liste à la relecture.
+    await envoyer('post', `/factures/${facture.id}/envois`, { destinataire: 'compta@client-k2b.test', canal: 'MESSAGERIE' }, 201);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(section(page).getByText(`Activée depuis le ${aujourdhui}.`, { exact: true })).toBeVisible();
+    await expect(rangFacture(page, libelleJour)).toHaveCount(0);
+
+    // 5. Désactivation, sans confirmation (C2).
+    reglages.length = 0;
+    const desactivation = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/parametres');
+    await section(page).getByRole('button', { name: 'Désactiver', exact: true }).click();
+    expect((await desactivation).status()).toBe(200);
+    expect(reglages.map((corps) => JSON.parse(corps))).toEqual([{ facturationAutomatique: false }]);
+    await expect(section(page).getByRole('status')).toHaveText('Facturation automatique désactivée.');
+    await expect(section(page).getByText('Désactivée.', { exact: true })).toBeVisible();
+    await expect(section(page).getByRole('button', { name: 'Lancer la facturation maintenant' })).toBeDisabled();
+    await expect(section(page).getByRole('button', { name: 'Activer…', exact: true })).toBeVisible();
+    await expect(section(page).getByText(NOTE_MINUTEUR)).toHaveCount(0);
+    expect((await lire<{ facturationAutomatiqueDepuis: string | null }>('/parametres')).facturationAutomatiqueDepuis).toBeNull();
+    await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
+    // Journal d'administration : le réglage sous son libellé, la date en JJ-MM-AAAA, « désactivée » quand il est vide.
+    await page.goto('/admin', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Journal', exact: true }).click();
+    const lignesJournal = page.getByRole('table', { name: 'Entrées du journal' }).locator('tbody tr');
+    const entree = (avantTexte: string, apresTexte: string) => lignesJournal
+      .filter({ has: page.locator('td:nth-child(6)', { hasText: `Facturation automatique depuis : ${avantTexte}` }) })
+      .filter({ has: page.locator('td:nth-child(7)', { hasText: `Facturation automatique depuis : ${apresTexte}` }) });
+    await expect(entree('désactivée', aujourdhui).first()).toBeVisible();
+    await expect(entree(aujourdhui, 'désactivée').first()).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Entrées du journal' })).not.toContainText('facturationAutomatiqueDepuis');
+
+    // 6. Technicien : ni l'écran (retour à l'accueil, aucune lecture de l'état) ni la route (403).
+    const pageTechnicien = await connexion(technicien);
+    const lectures: string[] = [];
+    pageTechnicien.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/api/contrats-recurrents')) lectures.push(r.url()); });
+    await pageTechnicien.goto('/contrats-recurrents', { waitUntil: 'networkidle' });
+    await expect.poll(() => new URL(pageTechnicien.url()).pathname).toBe('/');
+    await expect(pageTechnicien.getByRole('region', { name: 'Facturation automatique' })).toHaveCount(0);
+    expect(lectures, 'aucune lecture des contrats récurrents ni de l’état pour le technicien').toEqual([]);
+    const refus = await request.get(`${api}/contrats-recurrents/facturation-automatique`, { headers: { Authorization: `Bearer ${jetonPour(technicien.id)}` } });
+    expect(refus.status()).toBe(403);
+  } finally {
+    // État partagé rétabli : réglage vide, factures d'Iris transmises, option pour les débits d'origine.
+    const retour = await request.put(`${api}/parametres`, { headers, data: { facturationAutomatique: false } });
+    expect(retour.ok(), await retour.text()).toBeTruthy();
+    const restantes = await request.get(`${api}/contrats-recurrents/facturation-automatique`, { headers });
+    expect(restantes.ok(), await restantes.text()).toBeTruthy();
+    for (const f of (await restantes.json() as Etat).facturesAEnvoyer) {
+      const envoi = await request.post(`${api}/factures/${f.id}/envois`, { headers, data: { destinataire: 'compta@client-k2b.test', canal: 'MESSAGERIE' } });
+      expect(envoi.status(), await envoi.text()).toBe(201);
+    }
+    const societeRetablie = await request.put(`${api}/company`, { headers, data: { optionDebits } });
+    expect(societeRetablie.ok(), await societeRetablie.text()).toBeTruthy();
+  }
+});
+
+// C1 : l'alerte seule s'affiche en tête de l'écran « Factures », avec un lien vers « Contrats récurrents », pour les comptes qui
+// gèrent les contrats récurrents et les factures (comme celle de la génération des visites en tête des interventions). L'alerte
+// est calculée par le serveur, qui la teste (server/tests/contrats-recurrents-facturation-automatique.test.mjs, texte de K-2b) :
+// ici, la réponse de l'état est complétée de son texte au singulier, mot pour mot, et l'écran la montre.
+test('l’alerte des factures émises par Iris non transmises s’affiche en tête de l’écran « Factures », avec un lien vers « Contrats récurrents », pour l’administration et l’assistante technique', async ({ connexion, request, session }) => {
+  const headers = { Authorization: `Bearer ${session.token}` };
+  const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+  const creation = await request.post(`${api}/users`, { headers, data: { email: `k2b.alerte.${suffixe}@iris.test`, name: `Assistante alerte K2B ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' } });
+  expect(creation.status(), await creation.text()).toBe(201);
+  const assistante = await creation.json() as { id: string };
+  for (const compte of ['SA', assistante] as const) {
+    const page = await connexion(compte);
+    await page.route('**/api/contrats-recurrents/facturation-automatique', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const reponse = await route.fetch();
+      await route.fulfill({ response: reponse, json: { ...(await reponse.json()), alerte: ALERTE_SINGULIER } });
+    });
+    await page.goto('/factures', { waitUntil: 'networkidle' });
+    const alerte = page.getByRole('alert').filter({ hasText: ALERTE_SINGULIER });
+    await expect(alerte).toHaveText(`${ALERTE_SINGULIER} Contrats récurrents`);
+    await alerte.getByRole('link', { name: 'Contrats récurrents', exact: true }).click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/contrats-recurrents');
+    await expect(section(page).getByRole('alert')).toHaveText(ALERTE_SINGULIER);
+  }
+});

@@ -326,3 +326,30 @@ test('au journal, un gel en cas de litige se lit en clair : action « Levée »,
   assert.equal(lisible('TEST Litige sur la facture de mars', 'motif', 'Europe/Paris'), 'TEST Litige sur la facture de mars');
   for (const texte of [ACTIONS_JOURNAL.LEVEE, CHAMPS_JOURNAL.clientId, CHAMPS_JOURNAL.motif, CHAMPS_JOURNAL.poseLe]) assert.ok(!texte.includes('\''), texte);
 });
+
+// Lot (k), sous-lot K-2b (PR #984, « Journal d'administration » : « la clé `facturationAutomatiqueDepuis` s'affiche « Facturation
+// automatique depuis », en JJ-MM-AAAA, « désactivée » quand elle est vide » ; N1 du contrôle avant fusion de #981). Le réglage,
+// journalisé par PUT /api/parametres sous le type PARAMETRES, porte le jour d'activation en ISO à minuit UTC
+// (« 2026-12-22T00:00:00.000Z », réponse (e) de Claude Code du 22-12-2026 sur K-2a), ou null une fois désactivé. Sous
+// TZ=Pacific/Gambier (UTC−9), une date relue au fuseau du poste reculerait d'un jour (22-12-2026 → 21-12-2026). Lectures
+// écartées : la clé technique affichée faute de libellé ; la date ISO brute ou AAAA-MM-JJ ; le jour de la veille ; un réglage
+// vide affiché « — » (le lecteur ne verrait pas que la facturation automatique a été désactivée) ; « désactivée » étendu à
+// un autre champ vide.
+test('au journal, le réglage de la facturation automatique se lit « Facturation automatique depuis », sa date en JJ-MM-AAAA, « désactivée » quand il est vide (K-2b)', () => {
+  assert.equal(CHAMPS_JOURNAL.facturationAutomatiqueDepuis, 'Facturation automatique depuis');
+  assert.deepEqual(Object.keys(CHAMPS_JOURNAL).filter((champ) => CHAMPS_JOURNAL[champ] === CHAMPS_JOURNAL.facturationAutomatiqueDepuis), ['facturationAutomatiqueDepuis'], 'libellé propre à ce champ');
+  assert.ok(!CHAMPS_JOURNAL.facturationAutomatiqueDepuis.includes('\''), 'pas d’apostrophe droite');
+  assert.equal(lisible('2026-12-22T00:00:00.000Z', 'facturationAutomatiqueDepuis'), '22-12-2026');
+  assert.equal(lisible('2027-01-01T00:00:00.000Z', 'facturationAutomatiqueDepuis'), '01-01-2027');
+  assert.equal(lisible('2026-12-22', 'facturationAutomatiqueDepuis'), '22-12-2026', 'AAAA-MM-JJ de GET /api/parametres');
+  for (const vide of [null, undefined, '']) assert.equal(lisible(vide, 'facturationAutomatiqueDepuis'), 'désactivée', JSON.stringify(vide) ?? 'undefined');
+  // « Facturation automatique depuis : désactivée → 22-12-2026 » : libellé du champ, valeur avant, valeur après (activation), et
+  // l'inverse à la désactivation.
+  assert.equal(`${CHAMPS_JOURNAL.facturationAutomatiqueDepuis} : ${lisible(null, 'facturationAutomatiqueDepuis')} → ${lisible('2026-12-22T00:00:00.000Z', 'facturationAutomatiqueDepuis')}`,
+    'Facturation automatique depuis : désactivée → 22-12-2026');
+  assert.equal(`${CHAMPS_JOURNAL.facturationAutomatiqueDepuis} : ${lisible('2026-12-22T00:00:00.000Z', 'facturationAutomatiqueDepuis')} → ${lisible(null, 'facturationAutomatiqueDepuis')}`,
+    'Facturation automatique depuis : 22-12-2026 → désactivée');
+  // Les autres champs vides gardent le tiret ; une autre date ISO hors des champs de date reste telle quelle.
+  for (const champ of ['anticipationVisitesJours', 'nom', undefined]) assert.equal(lisible(null, champ), '—', String(champ));
+  assert.equal(lisible('2026-12-22T00:00:00.000Z', 'motif'), '2026-12-22T00:00:00.000Z');
+});
