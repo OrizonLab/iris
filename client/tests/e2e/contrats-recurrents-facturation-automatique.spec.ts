@@ -49,29 +49,60 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // État partagé (les autres parcours partagent la base) : le réglage est remis à vide à la fin, l'option pour les débits de la
 // société rétablie, et chaque facture émise par Iris encore à transmettre reçoit un envoi enregistré (sinon l'alerte des factures
 // non transmises s'afficherait le lendemain sur une base conservée ; seul ce parcours lance la facturation automatique).
+//
+// Lot K-2c (PR #986) : réponses de Nelson du 22-12-2026 « Le jour ouvré suivant » (10:32:22 UTC) et « Ne pas l'émettre, la
+// lister » (10:32:11 UTC, signal du brouillon) ; décision Q-981-4 (conservation) hors de ce parcours. Adaptations :
+//  - calendrier : le parcours ne dépend pas du jour où il tourne (consigne de Claude Code) : tous les jours ouvrés et aucun jour
+//    férié retenu au départ, calendrier d'origine rétabli à la fin ; l'écran le dit (« Iris n’émet les factures que les jours
+//    ouvrés : tous les jours, hors jours fériés retenus (aucun). »). Le jour non ouvré a son propre parcours
+//    (contrats-recurrents-jours-ouvres.spec.ts) ;
+//  - clients « Association » (et non « B2B France ») pour les contrats facturés : un brouillon « B2B France » porte, dans la base
+//    des parcours, le signal des données de la facture électronique (identité de la société et adresse de facturation
+//    électronique du client non saisies), et K-2c ne l'émet plus ;
+//  - contrat « refusé » : refusé pour un signal du brouillon (client « B2B UE » dont le site de facturation est en France, signal
+//    du type et du pays), motif « Signal du brouillon, facture non émise : … », sans facture ni numéro ; il reste « Refusée au
+//    dernier passage » (R-984-2) ;
+//  - contrat « désactivé » : son client est désactivé après l'activation ; le passage refuse sa période sous le motif du client
+//    désactivé (texte du code, MOTIF_CLIENT_DESACTIVE) et l'écran dit « Client désactivé : réactivez-le pour la facturer » (et
+//    non « Refusée… Iris la reprend à chaque passage », faux tant que le client reste désactivé) ;
+//  - en-tête et texte d'activation de K-2c ; titre des refus une fois la facturation désactivée (N6 de #985) ; période d'un seul
+//    jour écrite « le JJ-MM-AAAA » (le dernier jour du mois, la période du jour n'a qu'un jour : le parcours en dépendait).
 
 type Facture = { id: string; numero: string | null; statut: string; type: string; contratRecurrentId: string | null; totalHt: number; totalTva: number; totalTtc: number; dateEmission: string; createdById: string; creeParType: string; echeanceDebut: string | null };
 type FactureATransmettre = { id: string; numero: string | null; dateEmission: string; client: { id: string; raisonSociale: string }; contrat: { id: string; libelle: string } | null; totalTtc: number; enRetard: boolean };
-type PeriodeSansFacture = { contrat: { id: string }; periodeDebut: string; dateFacturationPrevue: string; statutFacturation: string; totalHt: number; avantActivation: boolean; repriseAutomatique: boolean };
-type Etat = { facturationAutomatiqueDepuis: string | null; minuteurActif: boolean; alerte: string | null; facturesAEnvoyer: FactureATransmettre[]; periodesSansFacture: PeriodeSansFacture[] };
+type PeriodeSansFacture = { contrat: { id: string }; periodeDebut: string; dateFacturationPrevue: string; statutFacturation: string; totalHt: number; avantActivation: boolean; repriseAutomatique: boolean; clientDesactive: boolean };
+type Calendrier = { joursOuvres: number[]; joursFeries: string[] };
+type Etat = { facturationAutomatiqueDepuis: string | null; minuteurActif: boolean; alerte: string | null; facturesAEnvoyer: FactureATransmettre[]; periodesSansFacture: PeriodeSansFacture[]; jourOuvre: boolean; prochainJourOuvre: string | null; calendrier: Calendrier };
 
 const COMPTE_SYSTEME = { id: '00000000-0000-4000-8000-000000000001', type: 'SYSTEME' };
 // Textes de l'écran (client/src/lib/facturationAutomatique.ts et components/FacturationAutomatique.tsx), mot pour mot ; ceux de
 // l'avis de l'expert-comptable sur #984 : en-tête (N-984-2), texte d'activation (N-984-1, N-984-3, N-984-4), note de la liste des
 // factures à transmettre (R-984-1, seul texte de la section qui parle de courriel), suite d'une période refusée et titre des refus
 // (R-984-2).
-const EN_TETE = 'Une fois activée, Iris crée et émet chaque jour la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.';
-const TEXTE_ACTIVATION = 'Une fois activée, Iris crée et émet la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour, puis chaque jour vers minuit, ou quand un passage est lancé ici. Le journal en donne pour auteur le compte « Iris (automatique) ». Les périodes prévues avant aujourd’hui restent à facturer à la main. Une facture émise ne se modifie plus : une erreur se corrige par un avoir et, au besoin, une nouvelle facture. Chaque facture se transmet au client le jour même, par le canal exigé pour ce client.';
+// Lot K-2c : en-tête et texte d'activation disent les jours ouvrés (« Le jour ouvré suivant ») et le refus d'un brouillon qui
+// porte un signal (« Ne pas l'émettre, la lister »). Lectures écartées : les textes de K-2b (« chaque jour », sans jour ouvré).
+const EN_TETE = 'Une fois activée, Iris crée et émet chaque jour ouvré la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation ; une période prévue un jour non ouvré est facturée le jour ouvré suivant. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.';
+const TEXTE_ACTIVATION = 'Une fois activée, Iris crée et émet, les jours ouvrés, la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour si c’est un jour ouvré, puis chaque jour ouvré vers minuit, ou quand un passage est lancé ici. Une période prévue un jour non ouvré est facturée le jour ouvré suivant, à la date de ce jour. Une facture dont le brouillon porte un signal à vérifier n’est pas émise : sa période est listée parmi les refus. Le journal en donne pour auteur le compte « Iris (automatique) ». Les périodes prévues avant aujourd’hui restent à facturer à la main. Une facture émise ne se modifie plus : une erreur se corrige par un avoir et, au besoin, une nouvelle facture. Chaque facture se transmet au client le jour même, par le canal exigé pour ce client.';
+// Calendrier du parcours (tous les jours ouvrés, aucun jour férié), tel que l'écran le dit (CalendrierSociete.tsx).
+const TEXTE_CALENDRIER = 'Iris n’émet les factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun).';
 const NOTE_MINUTEUR = 'La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.';
 const NOTE_TRANSMISSION = 'Seul un envoi par courriel enregistré depuis l’écran Factures retire aujourd’hui une facture de cette liste : ne l’utilisez que pour un client qui peut recevoir ses factures par courriel. Une transmission par un autre canal (plateforme agréée, Chorus Pro, courrier, remise en main propre) ne s’enregistre pas encore dans Iris.';
 const TITRE_FACTURES = 'Factures émises par Iris à transmettre au client';
 const TITRE_PERIODES = 'Périodes dues sans facture';
 const TITRE_PERIODES_REFUSEES = 'Périodes refusées : corrigez la cause ; Iris les reprend à chaque passage, ou facturez-les à la main';
+// Titre des mêmes refus une fois la facturation automatique désactivée (N6 de #985, lot K-2c).
+const TITRE_PERIODES_REFUSEES_DESACTIVEE = 'Périodes refusées au dernier passage : la facturation automatique est désactivée, facturez-les à la main';
 const A_LA_MAIN = 'À facturer à la main';
 const PAR_IRIS = 'Facturée par Iris au prochain passage';
 const REFUSEE = 'Refusée au dernier passage : corrigez la cause ; Iris la reprend à chaque passage';
-// Motif d'une période dont le client est désactivé (refus de la création manuelle, repris par le passage : C5 de K-2a).
-const MOTIF_CLIENT_DESACTIVE = 'Client introuvable.';
+// Lot K-2c : période d'un client désactivé, ni facturée ni reprise avant sa réactivation (suitePeriode), et motif de son refus
+// au passage (serveur, MOTIF_CLIENT_DESACTIVE, texte du code). Lecture écartée : « Client introuvable. » (motif de K-2a).
+const CLIENT_DESACTIVE = 'Client désactivé : réactivez-le pour la facturer';
+const MOTIF_CLIENT_DESACTIVE = 'Client désactivé : Iris facturera cette période une fois le client réactivé.';
+// Signal du type et du pays d'un client « B2B UE » dont le site de facturation est en France (enTete.ts, signalTypePays), et
+// motif du refus d'une période dont le brouillon le porte (lot K-2c, signalDuBrouillon).
+const SIGNAL_UE_FRANCE = 'Type de client « B2B UE » et pays du site de facturation « France » incohérents : vérifiez la fiche client avant d’émettre.';
+const MOTIF_SIGNAL = `Signal du brouillon, facture non émise : ${SIGNAL_UE_FRANCE}`;
 // Alerte des factures non transmises le jour de leur émission (serveur, alerteFacturationAutomatique ; R-981-5, C4).
 const ALERTE_SINGULIER = 'Une facture émise par Iris n’a pas été transmise au client le jour de son émission : transmettez-la sans attendre, par le canal exigé pour ce client.';
 
@@ -88,8 +119,10 @@ const echapper = (texte: string) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const section = (page: Page) => page.getByRole('region', { name: 'Facturation automatique' });
 const bloc = (page: Page, titre: string) => section(page).locator('div', { has: page.getByRole('heading', { level: 3, name: titre, exact: true }) });
+// Période écrite comme l'écran (periodeLisible) : « le JJ-MM-AAAA » pour un seul jour (période du jour un dernier jour du mois).
+const periodeTexte = (du: string, au: string) => (du === au ? `le ${du}` : `du ${du} au ${au}`);
 const rangPeriode = (page: Page, libelle: string, du: string, au: string) => bloc(page, TITRE_PERIODES).locator('li')
-  .filter({ has: page.getByRole('link', { name: libelle, exact: true }) }).filter({ hasText: `du ${du} au ${au}` });
+  .filter({ has: page.getByRole('link', { name: libelle, exact: true }) }).filter({ hasText: periodeTexte(du, au) });
 const rangFacture = (page: Page, libelle: string) => bloc(page, TITRE_FACTURES).locator('li').filter({ hasText: libelle });
 // Rang d'une période : [contrat · client · période, date prévue · statut], puis [montant, suite].
 async function attendrePeriode(rang: Locator, texte: string, montant: string, suite: string) {
@@ -98,7 +131,7 @@ async function attendrePeriode(rang: Locator, texte: string, montant: string, su
   await expect(rang.locator(':scope > span').nth(1).locator('span')).toHaveText([montant, suite]);
 }
 
-test('facturation automatique : l’administration active le réglage après le texte d’activation, lance la facturation, retrouve la facture émise par Iris à transmettre (TTC au format français), la période refusée « Refusée au dernier passage » et la période d’avant l’activation à facturer à la main, puis désactive ; l’assistante technique voit la section et lance sans régler ; un technicien n’a pas l’écran', async ({ connexion, request, session, creerClient }) => {
+test('facturation automatique : l’administration active le réglage après le texte d’activation, lance la facturation, retrouve la facture émise par Iris à transmettre (TTC au format français), la période refusée pour un signal du brouillon « Refusée au dernier passage », sans facture ni numéro, celle d’un client désactivé à réactiver et la période d’avant l’activation à facturer à la main, puis désactive ; l’assistante technique voit la section et lance sans régler ; un technicien n’a pas l’écran', async ({ connexion, request, session }) => {
   test.slow();
   await horsDuPassageDeMinuit();
   const headers = { Authorization: `Bearer ${session.token}` };
@@ -133,15 +166,27 @@ test('facturation automatique : l’administration active le réglage après le 
   const societe = await lire<{ optionDebits: boolean | null }>('/company');
   expect(Object.hasOwn(societe, 'optionDebits'), 'GET /api/company rend l’option pour les débits').toBe(true);
   const optionDebits = societe.optionDebits;
+  // Lot K-2c : calendrier d'origine, rétabli à la fin.
+  const calendrierOrigine = await lire<Calendrier>('/parametres');
+  expect(Array.isArray(calendrierOrigine.joursOuvres) && Array.isArray(calendrierOrigine.joursFeries), 'GET /api/parametres rend le calendrier').toBe(true);
   try {
     // Émission possible : l'option pour les débits renseignée (K-1b Q1 A ; la version active des mentions légales porte
     // l'escompte, fixture session).
     await envoyer('put', '/company', { optionDebits: false });
     // Réglage vide au départ, comme à l'installation (un passage interrompu de ce parcours peut l'avoir laissé actif).
     await envoyer('put', '/parametres', { facturationAutomatique: false });
+    // Lot K-2c : tous les jours ouvrés, aucun jour férié retenu : aujourd'hui est ouvré, quel que soit le jour du parcours.
+    await envoyer('put', '/parametres', { joursOuvres: [1, 2, 3, 4, 5, 6, 7], joursFeries: [] });
 
     const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
-    const client = await creerClient(`facturation automatique K2B ${suffixe}`);
+    // Client d'un type donné, avec son site de facturation (en France) : « Association » pour les contrats facturés (aucun
+    // signal du brouillon), « B2B UE » pour le contrat refusé (signal du type et du pays).
+    const creerClientDeType = async (typeClient: 'ASSOCIATION' | 'B2B_UE', libelle: string) => {
+      const cree = await envoyer<{ id: string; raisonSociale: string }>('post', '/clients', { raisonSociale: `E2E ${libelle} ${suffixe}`, typeClient }, 201);
+      await envoyer('post', `/clients/${cree.id}/sites`, { nom: 'Facturation', adresse: '2 rue du Parcours', codePostal: '14000', ville: 'Caen', codePays: 'FR', estSiteFacturation: true }, 201);
+      return cree;
+    };
+    const client = await creerClientDeType('ASSOCIATION', 'facturation automatique K2B');
     const libelleJour = `Télésurveillance du jour K2B ${suffixe}`;
     const libelleAvant = `Télésurveillance d’avant K2B ${suffixe}`;
     const contrat = (libelle: string, dateDebut: string, quantite: string, prix: string, clientId = client.id) => envoyer<{ id: string }>('post', '/contrats-recurrents', {
@@ -150,10 +195,14 @@ test('facturation automatique : l’administration active le réglage après le 
     });
     const contratJour = await contrat(libelleJour, aujourdhui, '30', saisie(joursDuMois * parJour));
     const contratAvant = await contrat(libelleAvant, debutMoisPrecedent, '2', '617,25');
-    // Contrat « refusé » (R-984-2) : son client sera désactivé après l'activation, avant le passage.
-    const clientRefus = await creerClient(`facturation automatique refusée K2B ${suffixe}`);
-    const libelleRefus = `Télésurveillance refusée K2B ${suffixe}`;
+    // Contrat « refusé » (R-984-2 ; lot K-2c) : client « B2B UE » au site de facturation en France, son brouillon porte un signal.
+    const clientRefus = await creerClientDeType('B2B_UE', 'facturation automatique refusée K2C');
+    const libelleRefus = `Télésurveillance refusée K2C ${suffixe}`;
     const contratRefus = await contrat(libelleRefus, aujourdhui, '30', saisie(joursDuMois * parJour), clientRefus.id);
+    // Contrat « désactivé » (lot K-2c) : son client sera désactivé après l'activation, avant le passage.
+    const clientDesactive = await creerClientDeType('ASSOCIATION', 'facturation automatique désactivée K2C');
+    const libelleDesactive = `Télésurveillance désactivée K2C ${suffixe}`;
+    const contratDesactive = await contrat(libelleDesactive, aujourdhui, '30', saisie(joursDuMois * parJour), clientDesactive.id);
     // Hypothèses du parcours, relues sur l'échéancier du serveur (qui fait foi) : période du jour due aujourd'hui, au HT attendu.
     const echeancier = await lire<{ periodes: { debut: string; fin: string; dateFacturationPrevue: string; totalHt: number }[] }>(`/contrats-recurrents/${contratJour.id}/echeancier`);
     expect(echeancier.periodes[0]).toMatchObject({ debut: isoDe(aujourdhui), fin: isoDe(finDuMois), dateFacturationPrevue: isoDe(aujourdhui), totalHt: htJour / 100 });
@@ -161,9 +210,10 @@ test('facturation automatique : l’administration active le réglage après le 
     const technicien = await envoyer<{ id: string }>('post', '/users', { email: `k2b.tech.${suffixe}@iris.test`, name: `Technicien K2B ${suffixe}`, role: 'TECHNICIEN' });
     const moi = await lire<{ name: string }>('/me');
 
-    const texteJour = `${libelleJour} · ${client.raisonSociale} · du ${aujourdhui} au ${finDuMois}, prévue le ${aujourdhui} · À facturer`;
+    const texteJour = `${libelleJour} · ${client.raisonSociale} · ${periodeTexte(aujourdhui, finDuMois)}, prévue le ${aujourdhui} · À facturer`;
     const texteAvant = `${libelleAvant} · ${client.raisonSociale} · du ${debutMoisPrecedent} au ${finMoisPrecedent}, prévue le ${debutMoisPrecedent} · À facturer`;
-    const texteRefus = `${libelleRefus} · ${clientRefus.raisonSociale} · du ${aujourdhui} au ${finDuMois}, prévue le ${aujourdhui} · À facturer`;
+    const texteRefus = `${libelleRefus} · ${clientRefus.raisonSociale} · ${periodeTexte(aujourdhui, finDuMois)}, prévue le ${aujourdhui} · À facturer`;
+    const texteDesactive = `${libelleDesactive} · ${clientDesactive.raisonSociale} · ${periodeTexte(aujourdhui, finDuMois)}, prévue le ${aujourdhui} · À facturer`;
     // Suite d'une période (second texte de la colonne de droite d'un rang).
     const suiteDe = (rang: Locator) => rang.locator(':scope > span').nth(1).locator('span').nth(1);
 
@@ -184,6 +234,10 @@ test('facturation automatique : l’administration active le réglage après le 
     // En-tête (N-984-2 de l'avis sur #984) : « Une fois activée, … », réglage vide compris. Lecture écartée : « Chaque jour,
     // Iris crée et émet… », qui laisse croire que la facturation tourne alors qu'elle est désactivée.
     await expect(zone.getByText(EN_TETE, { exact: true })).toBeVisible();
+    // Lot K-2c : le calendrier de la société, sous le réglage, modifiable par l'administration ; aujourd'hui ouvré, pas de note.
+    await expect(zone.getByText(TEXTE_CALENDRIER, { exact: true })).toBeVisible();
+    await expect(zone.getByRole('button', { name: 'Modifier les jours ouvrés…', exact: true })).toBeVisible();
+    await expect(zone.getByText(/^Aujourd’hui n’est pas un jour ouvré/)).toHaveCount(0);
     await expect(zone.getByText('Désactivée.', { exact: true })).toBeVisible();
     await expect(zone.getByRole('button', { name: 'Lancer la facturation maintenant' })).toBeDisabled();
     await expect(zone.getByRole('button', { name: 'Désactiver' })).toHaveCount(0);
@@ -219,10 +273,14 @@ test('facturation automatique : l’administration active le réglage après le 
     // La période du jour (prévue le jour d'activation) sera facturée par Iris ; celle d'avant l'activation reste à la main.
     await attendrePeriode(rangPeriode(page, libelleJour, aujourdhui, finDuMois), texteJour, `${euros(htJour)} HT`, PAR_IRIS);
     await attendrePeriode(rangPeriode(page, libelleRefus, aujourdhui, finDuMois), texteRefus, `${euros(htJour)} HT`, PAR_IRIS);
+    await attendrePeriode(rangPeriode(page, libelleDesactive, aujourdhui, finDuMois), texteDesactive, `${euros(htJour)} HT`, PAR_IRIS);
     await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
 
-    // Client du contrat « refusé » désactivé (route de l'application) : le passage refusera sa période (C5 de K-2a).
-    await envoyer('delete', `/clients/${clientRefus.id}`);
+    // Client du contrat « désactivé » désactivé (route de l'application) : le passage refusera sa période (C5 de K-2a, motif de
+    // K-2c) ; relu à la relecture de la page, la période n'est plus « Facturée par Iris au prochain passage ».
+    await envoyer('delete', `/clients/${clientDesactive.id}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await attendrePeriode(rangPeriode(page, libelleDesactive, aujourdhui, finDuMois), texteDesactive, `${euros(htJour)} HT`, CLIENT_DESACTIVE);
 
     // 3. Passage lancé à la main : la facture de la période du jour, créée et émise par Iris, datée du jour.
     const passage = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/contrats-recurrents/facturation-automatique/passages');
@@ -256,28 +314,45 @@ test('facturation automatique : l’administration active le réglage après le 
     await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
     const avant = etat.periodesSansFacture.find((p) => p.contrat.id === contratAvant.id && p.periodeDebut === isoDe(debutMoisPrecedent));
     expect(avant && [avant.statutFacturation, avant.totalHt, avant.avantActivation, avant.repriseAutomatique]).toEqual(['A_FACTURER', 1234.5, true, false]);
-    // Période refusée (R-984-2) : le passage l'a refusée (« Client introuvable. ») sans la facturer ; elle reste due et le serveur
-    // la dit toujours reprise par Iris (`repriseAutomatique`). L'écran rapproche le refus du dernier passage (même contrat, même
-    // début de période, AAAA-MM-JJ des deux côtés) et la dit « Refusée au dernier passage… », en orangé. La liste des refus du
-    // dernier passage porte le titre de R-984-2 et la période en JJ-MM-AAAA, avec son motif. Lectures écartées : « Facturée par
-    // Iris au prochain passage » pour une période refusée (écran d'avant l'avis) ; l'ancien titre « Périodes refusées, à facturer
-    // à la main après correction » ; un rapprochement qui ne trouve jamais la période (débuts écrits sous deux formes).
+    // Période refusée (R-984-2 ; lot K-2c, « Ne pas l'émettre, la lister ») : le brouillon de sa facture porte le signal du type
+    // et du pays ; le passage la refuse sous le motif « Signal du brouillon, facture non émise : … » sans rien garder (ni
+    // brouillon, ni facture, ni numéro) ; elle reste due et le serveur la dit toujours reprise par Iris (`repriseAutomatique`).
+    // L'écran rapproche le refus du dernier passage (même contrat, même début de période, AAAA-MM-JJ des deux côtés) et la dit
+    // « Refusée au dernier passage… », en orangé. La liste des refus du dernier passage porte le titre de R-984-2 et la période en
+    // JJ-MM-AAAA, avec son motif. Lectures écartées : un brouillon à signal émis quand même (K-2b) ; un brouillon gardé ou une
+    // facture abandonnée ; « Facturée par Iris au prochain passage » pour une période refusée (écran d'avant l'avis) ; l'ancien
+    // titre « Périodes refusées, à facturer à la main après correction » ; un rapprochement qui ne trouve jamais la période.
     expect(execution.periodesRefusees.filter((p) => p.contratId === contratRefus.id).map((p) => [p.periodeDebut, p.motif]))
-      .toEqual([[isoDe(aujourdhui), MOTIF_CLIENT_DESACTIVE]]);
+      .toEqual([[isoDe(aujourdhui), MOTIF_SIGNAL]]);
+    const facturesApres = await lire<Facture[]>('/factures');
+    expect(facturesApres.filter((f) => f.contratRecurrentId === contratRefus.id || f.contratRecurrentId === contratDesactive.id), 'aucune pièce pour les périodes refusées').toEqual([]);
     const refusee = etat.periodesSansFacture.filter((p) => p.contrat.id === contratRefus.id);
-    expect(refusee.map((p) => [p.periodeDebut, p.statutFacturation, p.avantActivation, p.repriseAutomatique])).toEqual([[isoDe(aujourdhui), 'A_FACTURER', false, true]]);
+    expect(refusee.map((p) => [p.periodeDebut, p.statutFacturation, p.avantActivation, p.repriseAutomatique, p.clientDesactive])).toEqual([[isoDe(aujourdhui), 'A_FACTURER', false, true, false]]);
     const rangRefus = rangPeriode(page, libelleRefus, aujourdhui, finDuMois);
     await attendrePeriode(rangRefus, texteRefus, `${euros(htJour)} HT`, REFUSEE);
     await expect(suiteDe(rangRefus)).toHaveClass(/text-amber-700/);
     const titreRefus = zone.getByText(TITRE_PERIODES_REFUSEES, { exact: true });
     await expect(titreRefus).toBeVisible();
     const refusListe = titreRefus.locator('xpath=following-sibling::ul[1]/li').filter({ hasText: libelleRefus });
-    await expect(refusListe).toHaveText(`${libelleRefus} (${clientRefus.raisonSociale}, période du ${aujourdhui}) : ${MOTIF_CLIENT_DESACTIVE}`);
+    await expect(refusListe).toHaveText(`${libelleRefus} (${clientRefus.raisonSociale}, période du ${aujourdhui}) : ${MOTIF_SIGNAL}`);
+    // Client désactivé (lot K-2c ; N2 et N5 de #985) : sa période est refusée sous le motif du client désactivé, reste due, n'est
+    // plus reprise par Iris (`repriseAutomatique` faux, `clientDesactive` vrai) ; l'écran dit de réactiver le client, en orangé.
+    // Lectures écartées : « Client introuvable. » (motif de K-2a) ; « Refusée au dernier passage : … Iris la reprend à chaque
+    // passage », faux tant que le client reste désactivé.
+    expect(execution.periodesRefusees.filter((p) => p.contratId === contratDesactive.id).map((p) => [p.periodeDebut, p.motif]))
+      .toEqual([[isoDe(aujourdhui), MOTIF_CLIENT_DESACTIVE]]);
+    const desactivee = etat.periodesSansFacture.filter((p) => p.contrat.id === contratDesactive.id);
+    expect(desactivee.map((p) => [p.periodeDebut, p.statutFacturation, p.avantActivation, p.repriseAutomatique, p.clientDesactive])).toEqual([[isoDe(aujourdhui), 'A_FACTURER', false, false, true]]);
+    const rangDesactive = rangPeriode(page, libelleDesactive, aujourdhui, finDuMois);
+    await attendrePeriode(rangDesactive, texteDesactive, `${euros(htJour)} HT`, CLIENT_DESACTIVE);
+    await expect(suiteDe(rangDesactive)).toHaveClass(/text-amber-700/);
+    await expect(titreRefus.locator('xpath=following-sibling::ul[1]/li').filter({ hasText: libelleDesactive }))
+      .toHaveText(`${libelleDesactive} (${clientDesactive.raisonSociale}, période du ${aujourdhui}) : ${MOTIF_CLIENT_DESACTIVE}`);
     // Ni date ISO, ni point décimal, ni code technique dans ce que la section dit du réglage, du passage et des rangs de ce parcours
     // (la section liste aussi les contrats des autres parcours, dont les libellés ne sont pas relus ici).
     const textes = await Promise.all([zone.locator(':scope > p').allInnerTexts(), zone.getByText(/^Dernier passage : /).allInnerTexts(),
       rang.allInnerTexts(), rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent).allInnerTexts(),
-      rangRefus.allInnerTexts(), titreRefus.allInnerTexts(), refusListe.allInnerTexts()]);
+      rangRefus.allInnerTexts(), rangDesactive.allInnerTexts(), titreRefus.allInnerTexts(), refusListe.allInnerTexts()]);
     expect(textes.flat().join('\n').replace(/[\u00a0\u202f]/g, ' ')).not.toMatch(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)|\d\.\d{2}(?!\d)|NaN|undefined|null|A_FACTURER|REUSSIE|MANUEL|envoy|courriel/);
 
     // Complément (C3 de K-2b ; audit des montants de #984) : une ligne ajoutée aujourd'hui dans la période du jour, déjà facturée
@@ -292,7 +367,7 @@ test('facturation automatique : l’administration active le réglage après le 
     }, 201);
     await page.reload({ waitUntil: 'networkidle' });
     const rangComplement = rangPeriode(page, libelleJour, aujourdhui, finDuMois);
-    await attendrePeriode(rangComplement, `${libelleJour} · ${client.raisonSociale} · du ${aujourdhui} au ${finDuMois}, prévue le ${aujourdhui} · Complément à facturer`,
+    await attendrePeriode(rangComplement, `${libelleJour} · ${client.raisonSociale} · ${periodeTexte(aujourdhui, finDuMois)}, prévue le ${aujourdhui} · Complément à facturer`,
       'Complément : voir la fiche', A_LA_MAIN);
     await expect(rangComplement).not.toContainText('€');
     const complement = (await lire<Etat>('/contrats-recurrents/facturation-automatique')).periodesSansFacture.filter((p) => p.contrat.id === contratJour.id);
@@ -308,6 +383,9 @@ test('facturation automatique : l’administration active le réglage après le 
     await expect(zoneAssistante.getByRole('button', { name: 'Activer…' })).toHaveCount(0);
     await expect(zoneAssistante.getByRole('button', { name: 'Désactiver' })).toHaveCount(0);
     await expect(zoneAssistante.getByText(NOTE_MINUTEUR, { exact: true })).toBeVisible();
+    // Lot K-2c : le calendrier en lecture seule (« Réglés par l’administration. »), sans bouton de modification.
+    await expect(zoneAssistante.getByText(`${TEXTE_CALENDRIER} Réglés par l’administration.`, { exact: true })).toBeVisible();
+    await expect(zoneAssistante.getByRole('button', { name: 'Modifier les jours ouvrés…' })).toHaveCount(0);
     await expect(rangFacture(pageAssistante, libelleJour).locator(':scope > span').nth(1)).toHaveText(`${euros(ttcJour)} TTC`);
     await expect(suiteDe(rangPeriode(pageAssistante, libelleRefus, aujourdhui, finDuMois))).toHaveText(REFUSEE);
 
@@ -342,9 +420,13 @@ test('facturation automatique : l’administration active le réglage après le 
     expect((await lire<{ facturationAutomatiqueDepuis: string | null }>('/parametres')).facturationAutomatiqueDepuis).toBeNull();
     await attendrePeriode(rangPeriode(page, libelleAvant, debutMoisPrecedent, finMoisPrecedent), texteAvant, '1 234,50 € HT', A_LA_MAIN);
     // La période refusée au dernier passage n'est plus reprise par Iris (réglage vide) : « À facturer à la main », même refusée.
-    // Lecture écartée : « Refusée… Iris la reprend à chaque passage » alors qu'aucun passage ne la reprendra.
-    await expect(section(page).getByText(TITRE_PERIODES_REFUSEES, { exact: true })).toBeVisible();
+    // Lecture écartée : « Refusée… Iris la reprend à chaque passage » alors qu'aucun passage ne la reprendra. Titre des refus de
+    // K-2c une fois la facturation désactivée (N6 de #985) ; lecture écartée : le titre qui dit qu'Iris les reprend.
+    await expect(section(page).getByText(TITRE_PERIODES_REFUSEES_DESACTIVEE, { exact: true })).toBeVisible();
+    await expect(section(page).getByText(TITRE_PERIODES_REFUSEES, { exact: true })).toHaveCount(0);
     await attendrePeriode(rangPeriode(page, libelleRefus, aujourdhui, finDuMois), texteRefus, `${euros(htJour)} HT`, A_LA_MAIN);
+    // Client désactivé : la même suite, réglage actif ou non (lot K-2c).
+    await attendrePeriode(rangPeriode(page, libelleDesactive, aujourdhui, finDuMois), texteDesactive, `${euros(htJour)} HT`, CLIENT_DESACTIVE);
     // Journal d'administration : le réglage sous son libellé, la date en JJ-MM-AAAA, « désactivée » quand il est vide.
     await page.goto('/admin', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Journal', exact: true }).click();
@@ -378,6 +460,8 @@ test('facturation automatique : l’administration active le réglage après le 
     }
     const societeRetablie = await request.put(`${api}/company`, { headers, data: { optionDebits } });
     expect(societeRetablie.ok(), await societeRetablie.text()).toBeTruthy();
+    const calendrierRetabli = await request.put(`${api}/parametres`, { headers, data: { joursOuvres: calendrierOrigine.joursOuvres, joursFeries: calendrierOrigine.joursFeries } });
+    expect(calendrierRetabli.ok(), await calendrierRetabli.text()).toBeTruthy();
   }
 });
 

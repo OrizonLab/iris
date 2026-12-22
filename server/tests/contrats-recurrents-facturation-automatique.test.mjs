@@ -5,6 +5,27 @@
 // facture (N4 du contrôle avant fusion de #981 ; dernier test du fichier). Parcours des écrans :
 // client/tests/e2e/contrats-recurrents-facturation-automatique.spec.ts.
 //
+// Lot K-2c (PR #986) : règles du passage. Réponses de Nelson du 22-12-2026 (issue #980, commentaire 7948021876), mot pour mot :
+// 10:32:22 UTC, Q-981-1 « Quand émettre la facture d'une période prévue un week-end ou un jour férié ? » : « Le jour ouvré
+// suivant » ; 10:32:11 UTC, Q-981-3 « Que faire quand une facture préparée par Iris porte un signal à vérifier ? » : « Ne pas
+// l'émettre, la lister » ; 10:32:15 UTC, Q-981-4 « Combien de temps garder l'historique des passages de la facturation
+// automatique ? » : « Dix ans, comme les factures ». Choix par défaut du corps de la PR, à confirmer : C1 (jours ouvrés réglables,
+// du lundi au vendredi à l'installation), C2 (liste fermée de treize jours fériés), C3 (passage manuel refusé un jour non ouvré,
+// passage automatique consigné sans facture), C4 (motif « Signal du brouillon, facture non émise : » suivi du texte du signal ;
+// le signal de la facture électronique compte même contrôle désactivé), C5 (passages gardés selon la règle (d) depuis leur
+// début), C6 (calendrier lu par l'assistante technique dans l'état, modifié par l'administration seule). Client désactivé (N2
+// de #985) : motif propre, `clientDesactive`, `repriseAutomatique` faux.
+// Le fichier ne dépend jamais du jour où il tourne (la CI tourne aussi le week-end et les jours fériés) : `before` rend ouvrés
+// les sept jours de la semaine et ne retient aucun jour férié ; un test qui éprouve un jour non ouvré retire de la liste le
+// jour de la semaine en cause, puis la rétablit. La société et le client du banc sont complétés pour la facture électronique
+// (SIREN, numéro de TVA et adresse de réception des statuts de la société, adresse électronique de facturation du client, code
+// d'unité de « période ») : sans quoi chaque brouillon porterait un signal et K-2c refuserait chaque période (constaté sur la
+// tête a8a1153 avant cette préparation). Les refus de l'émission (critère 8) passent par un client « Association », qui ne
+// porte aucun signal ; un client « B2B France » y montre que le signal, lu avant l'émission, donne le motif. Les déclencheurs
+// de la table des passages (K-2c) refusent la suppression d'un passage non échu : le test du minuteur ne supprime plus le
+// passage du jour, il fige l'horloge du processus (`mock.timers`, `Date` seulement) à un jour passé rendu non ouvré. La purge à
+// dix ans et le fuseau de la Martinique (B1 du contrôle) sont éprouvés par conservation-journaux.test.mjs, qui a des exercices.
+//
 // Décisions de Nelson du 22-12-2026 appliquées (cartes du cadrage, mot pour mot) :
 //  - 07:06:41 UTC, « Que doit faire Iris à la date de facturation d'un contrat récurrent ? » : « Préparer et émettre » (Iris
 //    crée et émet la facture, numérotée, sans relecture ; aucun brouillon laissé) ;
@@ -50,8 +71,8 @@
 // TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import test, { before, describe } from 'node:test';
-import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc, centimes, exact, fr, jourDe } from './aides/facture-echeance.mjs';
+import test, { before, describe, mock } from 'node:test';
+import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc, centimes, exact, fr, jourDe, jourSociete } from './aides/facture-echeance.mjs';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
 
@@ -64,9 +85,22 @@ const REFUS_ADMINISTRATEURS = 'Accès réservé aux administrateurs';
 const TABLE_PASSAGES = 'ExecutionFacturationAutomatique';
 const DELAI_PAIEMENT = 45;
 // Textes du lot (conception : « motif (texte du refus de la route manuelle) ») ; à aligner sur le code s'il les écrit autrement.
+// Relance proposée par une alerte d'échec ou d'interruption (lot K-2c) : un jour non ouvré, le prochain jour ouvré, en JJ-MM-AAAA.
+const relance = (prochainFr) => (prochainFr ? `relancez-la le ${prochainFr}, prochain jour ouvré` : 'relancez-la');
 const TEXTES = {
-  // Motif d'une période dont le client est désactivé : refus de la création manuelle (404 « Client introuvable. »).
-  clientDesactive: REFUS.clientIntrouvable,
+  // Motif d'une période dont le client est désactivé, au passage (lot K-2c, N2 de #985 ; texte du corps de la PR #986, relu dans
+  // MOTIF_CLIENT_DESACTIVE). La création à la main garde son refus (404 « Client introuvable. », REFUS.clientIntrouvable).
+  // Lecture écartée : « Client introuvable. », motif de K-2a.
+  clientDesactive: 'Client désactivé : Iris facturera cette période une fois le client réactivé.',
+  // Suite d'écran de la même période (client/src/lib/facturationAutomatique.ts, suitePeriode) : relue par les tests du client.
+  // Passage manuel un jour non ouvré (K-2c, C3) : 409, texte qui donne le prochain jour ouvré (refusJourNonOuvre).
+  jourNonOuvre: (jourFr, prochainFr) => `Aujourd’hui, ${jourFr}, n’est pas un jour ouvré : Iris n’émet aucune facture ce jour-là. Prochain jour ouvré : ${prochainFr}.`,
+  // Motif d'une période refusée pour un signal du brouillon (K-2c, C4) : préfixe, puis les signaux dans l'ordre de la liste des
+  // factures (lieu des travaux, type de client et pays, facture électronique), séparés par une espace.
+  signal: (...signaux) => `Signal du brouillon, facture non émise : ${signaux.join(' ')}`,
+  // Refus du réglage du calendrier (PUT /api/parametres ; server/src/commun/calendrier.ts).
+  refusJoursOuvres: 'Les jours ouvrés se choisissent parmi les jours de la semaine (au moins un).',
+  refusJoursFeries: 'Les jours fériés se choisissent dans la liste proposée par Iris.',
   // Refus de l'émission sans version publiée active des mentions légales (refus rendu par emettreBrouillon, factures/emission.ts).
   mentionsAbsentes: 'Aucune version publiée des mentions légales et CGV n’est active : l’administration doit en publier une (écran Mentions & CGV) avant d’émettre une facture.',
   // Refus de l'émission d'un client sans site de facturation (exigerIdentiteClient, documents/identiteClient.ts).
@@ -75,8 +109,10 @@ const TEXTES = {
   motifAugmentation: (taux, jourFr) => `Augmentation annuelle de ${taux} % au ${jourFr} (taux du contrat), posée par la facturation automatique.`,
   // Alertes de l'état, par ordre de priorité (conception : échec, interruption, passage automatique absent, factures non envoyées
   // le jour de leur émission) ; textes relus dans alerteFacturationAutomatique (facturationAutomatique.ts).
-  alerteEchec: (jourFr, n) => `La facturation automatique du ${jourFr} est en échec (${n} erreur${n > 1 ? 's' : ''}) : des factures peuvent manquer. Relancez-la une fois la cause corrigée.`,
-  alerteInterrompu: (jourFr) => `La facturation automatique du ${jourFr} s’est interrompue avant la fin : relancez-la.`,
+  // Lot K-2c : « Une fois la cause corrigée, relancez-la. » (texte de K-2a : « Relancez-la une fois la cause corrigée. ») ; un
+  // jour non ouvré, « relancez-la le JJ-MM-AAAA, prochain jour ouvré » (le passage manuel est refusé ce jour-là).
+  alerteEchec: (jourFr, n, prochainFr = null) => `La facturation automatique du ${jourFr} est en échec (${n} erreur${n > 1 ? 's' : ''}) : des factures peuvent manquer. Une fois la cause corrigée, ${relance(prochainFr)}.`,
+  alerteInterrompu: (jourFr, prochainFr = null) => `La facturation automatique du ${jourFr} s’est interrompue avant la fin : ${relance(prochainFr)}.`,
   alerteAbsent: (jourFr) => `La facturation automatique n’a pas tourné depuis le ${jourFr} : vérifiez que le serveur fonctionne.`,
   // Texte de K-2b (PR #984, choix C4) : « transmettre », « par le canal exigé pour ce client », et non « envoyer » (réserve
   // R-981-5 de l'avis de l'expert-comptable sur #981, texte qu'il proposait). Mot pour mot, singulier et pluriel ; écarte
@@ -86,10 +122,16 @@ const TEXTES = {
     : 'Une facture émise par Iris n’a pas été transmise au client le jour de son émission : transmettez-la sans attendre, par le canal exigé pour ce client.'),
 };
 // Clés de l'état, triées (les clés lues sont comparées triées).
-const CLES_ETAT = ['alerte', 'aujourdhui', 'derniereExecution', 'derniereExecutionAutomatique', 'facturationAutomatiqueDepuis', 'facturesAEnvoyer', 'minuteurActif', 'periodesSansFacture'];
+// `calendrier`, `jourOuvre` et `prochainJourOuvre` : ajoutées par K-2c (PR #986 ; C6 et N2 du contrôle avant le code).
+const CLES_ETAT = ['alerte', 'aujourdhui', 'calendrier', 'derniereExecution', 'derniereExecutionAutomatique', 'facturationAutomatiqueDepuis', 'facturesAEnvoyer', 'jourOuvre', 'minuteurActif', 'periodesSansFacture', 'prochainJourOuvre'];
 const CLES_A_ENVOYER = ['client', 'contrat', 'dateEmission', 'enRetard', 'id', 'numero', 'totalTtc'];
-// `repriseAutomatique` : ajoutée par K-2b (PR #984 ; N4 du contrôle avant fusion de #981).
-const CLES_SANS_FACTURE = ['avantActivation', 'client', 'contrat', 'dateFacturationPrevue', 'periodeDebut', 'periodeFin', 'repriseAutomatique', 'statutFacturation', 'totalHt'];
+// `repriseAutomatique` : ajoutée par K-2b (PR #984 ; N4 du contrôle avant fusion de #981) ; `clientDesactive` : par K-2c (N2 de #985).
+const CLES_SANS_FACTURE = ['avantActivation', 'client', 'clientDesactive', 'contrat', 'dateFacturationPrevue', 'periodeDebut', 'periodeFin', 'repriseAutomatique', 'statutFacturation', 'totalHt'];
+// Calendrier de la société (K-2c) : jours de la semaine numérotés comme la norme ISO (1 = lundi … 7 = dimanche).
+const TOUS_LES_JOURS = [1, 2, 3, 4, 5, 6, 7];
+// Les onze jours fériés légaux, retenus à l'installation (C2), et les treize de la liste fermée, dans l'ordre de la liste.
+const FERIES_LEGAUX = ['JOUR_DE_L_AN', 'LUNDI_DE_PAQUES', 'FETE_DU_TRAVAIL', 'VICTOIRE_1945', 'ASCENSION', 'LUNDI_DE_PENTECOTE', 'FETE_NATIONALE', 'ASSOMPTION', 'TOUSSAINT', 'ARMISTICE', 'NOEL'];
+const FERIES_TOUS = ['JOUR_DE_L_AN', 'VENDREDI_SAINT', 'LUNDI_DE_PAQUES', 'FETE_DU_TRAVAIL', 'VICTOIRE_1945', 'ASCENSION', 'LUNDI_DE_PENTECOTE', 'FETE_NATIONALE', 'ASSOMPTION', 'TOUSSAINT', 'ARMISTICE', 'NOEL', 'SAINT_ETIENNE'];
 const trie = (liste) => [...liste].sort();
 
 // Contrats et lignes (chaque champ écrit ; dates en AAAA-MM-JJ, envoyées en JJ-MM-AAAA).
@@ -129,7 +171,9 @@ if (!process.env.TEST_DATABASE_URL) {
 } else {
   describe(TITRE, () => {
     const b = banc('k2a');
-    let fa; let conservation; let refusReglage;
+    let fa; let conservation; let refusReglage; let enTete;
+    // Calendrier relu en base à l'ouverture du fichier, avant que `before` ne le règle : valeurs de l'installation (C1, C2).
+    let calendrierInstallation;
     before(async () => {
       // Même module que celui de l'application montée par le banc (cache des modules CommonJS) : même client Prisma, même base.
       fa = await import('../dist/src/domaines/contratsRecurrents/facturationAutomatique.js');
@@ -142,7 +186,73 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(db.prisma, b.appPrisma, 'le passage écrit dans la base du banc');
       assert.equal(typeof fa.executerFacturationAutomatique, 'function', 'executerFacturationAutomatique exportée');
       assert.equal(typeof fa.etatFacturationAutomatique, 'function', 'etatFacturationAutomatique exportée');
+      enTete = await import('../dist/src/domaines/factures/enTete.js');
+      assert.equal(typeof enTete.SIGNAL_LIEU_TRAVAUX?.ECHEANCE_SANS_CONTRAT_MAINTENANCE, 'string', 'texte du signal du lieu des travaux exporté');
+      // Lot K-2c : valeurs de l'installation relues, puis sept jours ouvrés et aucun jour férié (le fichier ne dépend pas du jour où
+      // il tourne).
+      calendrierInstallation = await calendrierEnBase();
+      await reglerCalendrierSql(TOUS_LES_JOURS, []);
+      // Facture électronique complète pour la société du banc (SIRET 73282932000074, d'où le SIREN), le client du banc et l'unité
+      // des lignes d'échéance (modèle : fe2d3c-pret-a-facturer.test.mjs) : sans quoi chaque brouillon porterait un signal.
+      await b.ok(b.appeler('put', '/company', { siren: SIREN_SOCIETE, tvaIntra: `FR44${SIREN_SOCIETE}`, adresseReceptionStatuts: `${SIREN_SOCIETE}_STATUTS` }));
+      await completerFe(b.client);
+      await b.ok(b.appeler('post', '/correspondances-unites', { unite: 'période', uniteCode: 'C62' }), 201);
+      const societe = await b.ok(b.appeler('get', '/company'));
+      assert.equal(societe.controleFactureElectronique, false, 'témoin : contrôle de la facture électronique désactivé (C4 : le signal compte quand même)');
     });
+
+    // --- Calendrier de la société (lot K-2c) et facture électronique ---
+    const SIREN_SOCIETE = '732829320';
+    const calendrierEnBase = async () => {
+      const { rows } = await b.sql.query('SELECT "joursOuvres", "joursFeries" FROM "Parametres" WHERE "id" = \'singleton\'');
+      return { joursOuvres: rows[0].joursOuvres.map(Number), joursFeries: rows[0].joursFeries };
+    };
+    const reglerCalendrierSql = (joursOuvres, joursFeries) => b.sql.query(
+      'UPDATE "Parametres" SET "joursOuvres" = $1::int[], "joursFeries" = $2::text[] WHERE "id" = \'singleton\'', [joursOuvres, joursFeries]);
+    // Jour de la semaine ISO (1 = lundi … 7 = dimanche) d'un jour AAAA-MM-JJ, recalculé ici (et non importé du code).
+    const jourSemaine = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay() || 7;
+    // Les sept jours, sauf celui de la semaine de chacun des jours donnés.
+    const sauf = (...jours) => TOUS_LES_JOURS.filter((j) => !jours.map(jourSemaine).includes(j));
+    // Midi à Paris (11 h UTC en hiver, 10 h UTC en été) : même jour civil à Paris et en UTC.
+    const midi = (iso) => new Date(`${iso}T11:00:00.000Z`);
+    // Calendrier réglé le temps d'un parcours, puis remis à sept jours ouvrés sans jour férié, même en cas d'échec.
+    const sousCalendrier = async (joursOuvres, joursFeries, parcours) => {
+      await reglerCalendrierSql(joursOuvres, joursFeries);
+      try { return await parcours(); } finally { await reglerCalendrierSql(TOUS_LES_JOURS, []); }
+    };
+    // Adresse électronique de facturation (BT-49) d'un client « B2B France » : son SIREN, comme fe2d3c-pret-a-facturer.test.mjs.
+    const completerFe = (client) => b.ok(b.appeler('put', `/clients/${client.id}`, { adresseFacturationElectronique: client.siren }));
+    const nouveauClientFe = async (libelle) => {
+      const client = await b.nouveauClient(libelle);
+      await completerFe(client);
+      return client;
+    };
+    // Client du type donné, avec un site de facturation (pays : France, sauf `codePays`) ou sans (`site: false`) ; un SIREN tiré
+    // au hasard pour le type « B2B France », qui l'exige.
+    const clientDeType = async (typeClient, libelle, { site = true, codePays } = {}) => {
+      let client;
+      for (let essai = 1; ; essai += 1) {
+        const res = await b.appeler('post', '/clients', { raisonSociale: `TEST K-2c ${libelle} ${b.suffixe()}`, typeClient, ...(typeClient === 'B2B_FRANCE' ? { siren: b.sirenLibre() } : {}) });
+        if (res.status === 409 && essai < 5) continue;
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        client = res.body;
+        break;
+      }
+      if (site) {
+        client.site = await b.ok(b.appeler('post', `/clients/${client.id}/sites`, {
+          nom: `TEST Facturation ${libelle}`, adresse: '5 rue des Passages', codePostal: codePays === 'BE' ? '1000' : '14000', ville: codePays === 'BE' ? 'Bruxelles' : 'Caen',
+          estSiteFacturation: true, ...(codePays ? { codePays } : {}),
+        }), 201);
+      }
+      return client;
+    };
+    // Signaux d'un brouillon, tels que les montre la liste des factures (même lecture que le passage), dans l'ordre du motif.
+    const signauxDeLaListe = async (factureId) => {
+      const f = (await b.ok(b.appeler('get', '/factures'))).find((x) => x.id === factureId);
+      assert.ok(f, `brouillon ${factureId} dans la liste`);
+      return [f.signalLieuTravaux, f.signalTypePays, f.signalFactureElectronique].filter(Boolean);
+    };
+    const compterPassages = async () => Number((await b.sql.query(`SELECT count(*)::int AS n FROM "${TABLE_PASSAGES}"`)).rows[0].n);
 
     // --- Jours, déduits du jour civil J de la société ---
     const J = () => b.jour;
@@ -326,6 +436,8 @@ if (!process.env.TEST_DATABASE_URL) {
       const lu = await lireEtat();
       assert.deepEqual(trie(Object.keys(lu)), CLES_ETAT, 'clés de l’état');
       assert.deepEqual([lu.aujourdhui, lu.facturationAutomatiqueDepuis, lu.alerte, lu.derniereExecution, lu.derniereExecutionAutomatique, lu.facturesAEnvoyer], [J(), null, null, null, null, []]);
+      // K-2c : calendrier réglé par `before` (sept jours ouvrés, aucun jour férié) : aujourd'hui est ouvré.
+      assert.deepEqual([lu.jourOuvre, lu.prochainJourOuvre, lu.calendrier], [true, null, { joursOuvres: TOUS_LES_JOURS, joursFeries: [] }], 'K-2c : calendrier de l’état');
       const dues = lu.periodesSansFacture.filter((p) => p.contrat.id === contrat.id);
       assert.ok(dues.some((p) => p.periodeDebut === Mm1()), `période de M-1 listée : ${JSON.stringify(dues)}`);
       for (const p of dues) {
@@ -626,28 +738,48 @@ if (!process.env.TEST_DATABASE_URL) {
     // Critère 7 : client désactivé.
     // ==================================================================================================================
 
-    // C5 : la période d'un contrat dont le client est désactivé est refusée, consignée avec son motif (texte du refus de la route
-    // manuelle), sans facture ; le passage est réussi et facture le contrat voisin. Écarte un passage en échec, ou arrêté, pour un
-    // client désactivé, et une facture émise à un client désactivé.
-    test('client désactivé : période refusée avec son motif, sans facture ni numéro ; passage réussi, contrat voisin facturé', async () => {
+    // C5 : la période d'un contrat dont le client est désactivé est refusée, consignée avec son motif, sans facture ; le passage
+    // est réussi et facture le contrat voisin. Lot K-2c (N2 de #985) : motif propre (« Client désactivé : Iris facturera cette
+    // période une fois le client réactivé. », et non plus « Client introuvable. », que garde la création à la main) ; l'état
+    // liste la période avec `clientDesactive` vrai et `repriseAutomatique` faux ; le client réactivé, l'état l'annonce reprise
+    // et le passage suivant la facture, au numéro suivant. Écarte un passage en échec, ou arrêté, pour un client désactivé ; une
+    // facture émise à un client désactivé ; une période annoncée « reprise » tant que le client est désactivé (le passage la
+    // refuserait) ; une période perdue après la réactivation.
+    test('client désactivé : période refusée avec son motif propre, sans facture ni numéro ; état « client désactivé », non reprise ; passage réussi, contrat voisin facturé ; client réactivé, période reprise puis facturée', async () => {
       await reglerDepuis(M0());
       const s = b.suffixe();
-      const client = await b.nouveauClient('désactivé K-2a');
+      const client = await nouveauClientFe('désactivé K-2a');
       const contrat = await b.creerContrat({ ...ABO(M0()), client, libelle: `TEST K-2a client désactivé ${s}`, lignes: [ligne(`TEST Client désactivé ${s}`, '100', M0())] });
       const voisin = await b.creerContrat({ ...ABO(M0()), libelle: `TEST K-2a voisin ${s}`, lignes: [ligne(`TEST Voisin ${s}`, '100', M0())] });
       await b.ok(b.appeler('delete', `/clients/${client.id}`));
-      await b.refuse(() => b.creer(contrat.id, M0(), { totalHtAttendu: 100 }), 404, TEXTES.clientDesactive, 'création manuelle : texte du refus');
+      await b.refuse(() => b.creer(contrat.id, M0(), { totalHtAttendu: 100 }), 404, REFUS.clientIntrouvable, 'création manuelle : texte du refus (inchangé)');
+      const listee = async (code = 'SA') => (await lireEtat(b.par(code))).periodesSansFacture.filter((p) => p.contrat.id === contrat.id && p.periodeDebut === M0())
+        .map((p) => [p.client.id, p.client.raisonSociale, p.clientDesactive, p.avantActivation, p.statutFacturation, p.repriseAutomatique]);
+      for (const code of ['SA', 'AT']) {
+        assert.deepEqual(await listee(code), [[client.id, client.raisonSociale, true, false, 'A_FACTURER', false]], `${code} : client désactivé, période non reprise par Iris`);
+      }
       const sequence = await b.sequence(annee());
       const passage = await passageManuel();
       assert.deepEqual([passage.statut, passage.facturesEmises, passage.erreurs], ['REUSSIE', 1, []]);
       const refusees = refuseesDe(passage, contrat.id);
       assert.equal(refusees.length, 1, JSON.stringify(passage.periodesRefusees));
-      assert.deepEqual([refusees[0].periodeDebut, refusees[0].libelle, refusees[0].motif], [M0(), contrat.libelle, TEXTES.clientDesactive]);
+      assert.deepEqual([refusees[0].periodeDebut, refusees[0].libelle, refusees[0].client, refusees[0].motif], [M0(), contrat.libelle, client.raisonSociale, TEXTES.clientDesactive]);
+      assert.equal(fa.MOTIF_CLIENT_DESACTIVE, TEXTES.clientDesactive, 'texte exporté');
       assert.deepEqual(await toutesFacturesDuContrat(contrat.id), [], 'aucune facture, pas même un brouillon');
       assert.equal((await factureDePeriode(voisin.id, M0())).length, 1, 'voisin facturé');
       assert.equal(await b.sequence(annee()), sequence + 1, 'un seul numéro, celui du voisin');
       assert.deepEqual((await passageEnBase(passage.id)).periodesRefusees.filter((p) => p.contratId === contrat.id).map((p) => p.motif), [TEXTES.clientDesactive], 'refus consigné en base');
-      await annuler(contrat);
+
+      // Client réactivé : la période redevient reprise, et le passage suivant la facture (« Iris facturera cette période une fois
+      // le client réactivé »).
+      await b.ok(b.appeler('put', `/clients/${client.id}`, { actif: true }));
+      assert.deepEqual(await listee(), [[client.id, client.raisonSociale, false, false, 'A_FACTURER', true]], 'client réactivé : période reprise par Iris');
+      const relance = await passageManuel();
+      assert.deepEqual([relance.statut, relance.facturesEmises, refuseesDe(relance, contrat.id), relance.erreurs], ['REUSSIE', 1, [], []], 'client réactivé : facturé');
+      const [id] = await factureDePeriode(contrat.id, M0());
+      const f = await factureEnBase(id);
+      assert.deepEqual([f.statut, f.creeParType, f.dateEmission, rang(f.numero)], ['EMISE', COMPTE_SYSTEME.type, J(), sequence + 2], 'facture d’Iris, datée du jour, numéro suivant');
+      assert.deepEqual(await listee(), [], 'facturée : plus listée');
     });
 
     // ==================================================================================================================
@@ -713,43 +845,61 @@ if (!process.env.TEST_DATABASE_URL) {
     // option pour les débits non renseignée, identité du client incomplète. Le refus levé, le passage suivant facture la période
     // au numéro suivant, sans trou ; une émission manuelle prend aussi le numéro suivant. Écarte un brouillon laissé par Iris, un
     // numéro consommé par un refus (trou dans la numérotation), un refus qui arrêterait le passage.
-    test('refus à l’émission (escompte absent, mentions légales absentes, option pour les débits non renseignée, identité du client incomplète) : aucune facture ni numéro, période consignée avec le motif ; refus levé, numéro suivant sans trou', async () => {
+    // Lot K-2c : le signal du brouillon est lu avant l'émission (C4) ; pour un client « B2B France », les mentions sans escompte,
+    // l'option pour les débits non renseignée, ou l'adresse absente donnent un signal de la facture électronique, qui devient le
+    // motif. Les quatre refus de l'émission passent donc par un client « Association » (aucun signal : ni SIREN exigé, ni données
+    // de la facture électronique, ni lieu des travaux, ni incohérence du type et du pays) ; le cas « escompte absent » porte en
+    // plus un contrat du client « B2B France » du banc, refusé avec le texte du signal, celui que la liste des factures montre sur
+    // un brouillon jumeau (écarte une émission tentée avant la lecture du signal, dont le refus deviendrait le motif).
+    test('refus à l’émission (escompte absent, mentions légales absentes, option pour les débits non renseignée, identité du client incomplète) : aucune facture ni numéro, période consignée avec le motif ; refus levé, numéro suivant sans trou ; client « B2B France » : le signal du brouillon, lu d’abord, donne le motif', async () => {
       await reglerDepuis(M0());
       const s = b.suffixe();
-      const seulRefus = async (contrat, motif, quoi) => {
+      const association = await clientDeType('ASSOCIATION', 'association refus');
+      const seulRefus = async (attendus, quoi) => {
         const sequence = await b.sequence(annee());
         const avant = await b.empreinte();
         const passage = await passageManuel();
         assert.deepEqual(tablesChangees(avant, await b.empreinte()), [TABLE_PASSAGES], `${quoi} : seule la ligne du passage est écrite`);
         assert.deepEqual([passage.statut, passage.facturesEmises, passage.erreurs], ['REUSSIE', 0, []], `${quoi} : passage`);
-        assert.deepEqual(refuseesDe(passage, contrat.id).map((p) => [p.periodeDebut, p.libelle, p.motif]), [[M0(), contrat.libelle, motif]], `${quoi} : période consignée`);
-        assert.deepEqual(await toutesFacturesDuContrat(contrat.id), [], `${quoi} : aucune facture`);
+        for (const [contrat, motif] of attendus) {
+          assert.deepEqual(refuseesDe(passage, contrat.id).map((p) => [p.periodeDebut, p.libelle, p.motif]), [[M0(), contrat.libelle, motif]], `${quoi} : période consignée`);
+          assert.deepEqual(await toutesFacturesDuContrat(contrat.id), [], `${quoi} : aucune facture`);
+        }
         assert.equal(await b.sequence(annee()), sequence, `${quoi} : aucun numéro consommé`);
         return sequence;
       };
 
       // 1. Mentions légales sans conditions d'escompte.
-      const escompte = await b.creerContrat({ ...ABO(M0()), libelle: `TEST K-2a escompte ${s}`, lignes: [ligne(`TEST Escompte ${s}`, '100', M0())] });
+      const escompte = await b.creerContrat({ ...ABO(M0()), client: association, libelle: `TEST K-2a escompte ${s}`, lignes: [ligne(`TEST Escompte ${s}`, '100', M0())] });
+      const escompteB2b = await b.creerContrat({ ...ABO(M0()), libelle: `TEST K-2c escompte B2B France ${s}`, lignes: [ligne(`TEST Escompte B2B ${s}`, '100', M0())] });
+      const jumeau = await b.creerContrat({ ...ABO(M0()), libelle: `TEST K-2c jumeau escompte ${s}`, lignes: [ligne(`TEST Jumeau escompte ${s}`, '100', M0())] });
       await b.publierMentions({ escompte: null, nom: 'sans escompte K-2a' });
       let sequence;
       try {
-        sequence = await seulRefus(escompte, REFUS.escompte, 'escompte absent');
+        // Brouillon jumeau (même client, même période, créé à la main) : les signaux que montre la liste des factures.
+        const brouillonJumeau = await b.facturer(jumeau.id, M0());
+        const signaux = await signauxDeLaListe(brouillonJumeau.id);
+        assert.equal(signaux.length, 1, `un seul signal, celui de la facture électronique : ${JSON.stringify(signaux)}`);
+        assert.match(signaux[0], /conditions d’escompte \(note AAB\)/, 'le signal nomme les conditions d’escompte');
+        await b.ok(b.appeler('post', `/factures/${brouillonJumeau.id}/abandon`, { motif: 'TEST abandon du brouillon jumeau K-2c' }));
+        sequence = await seulRefus([[escompte, REFUS.escompte], [escompteB2b, TEXTES.signal(...signaux)]], 'escompte absent');
       } finally {
         await b.republier(b.mentions);
       }
       let passage = await passageManuel();
-      assert.deepEqual([passage.statut, passage.facturesEmises], ['REUSSIE', 1]);
+      assert.deepEqual([passage.statut, passage.facturesEmises, passage.periodesRefusees], ['REUSSIE', 2, []]);
       let [id] = await factureDePeriode(escompte.id, M0());
-      assert.equal(rang((await factureEnBase(id)).numero), sequence + 1, 'escompte : numéro suivant, sans trou');
+      const [idB2b] = await factureDePeriode(escompteB2b.id, M0());
+      assert.deepEqual(trie([rang((await factureEnBase(id)).numero), rang((await factureEnBase(idB2b)).numero)].map(String)), trie([sequence + 1, sequence + 2].map(String)), 'escompte : numéros suivants, sans trou');
 
       // 1 bis. Aucune version publiée active des mentions légales : refus rendu (et non levé) par l'émission, après la création du
       // brouillon dans la même transaction. Écarte un brouillon laissé par Iris quand l'émission refuse sans lever d'erreur.
-      const sansMentions = await b.creerContrat({ ...ABO(M0()), libelle: `TEST K-2a mentions absentes ${s}`, lignes: [ligne(`TEST Mentions absentes ${s}`, '100', M0())] });
+      const sansMentions = await b.creerContrat({ ...ABO(M0()), client: association, libelle: `TEST K-2a mentions absentes ${s}`, lignes: [ligne(`TEST Mentions absentes ${s}`, '100', M0())] });
       const actives = (await b.sql.query('SELECT "id" FROM "MentionsLegalesVersion" WHERE "actif"')).rows.map((r) => r.id);
       assert.ok(actives.length, 'témoin : une version publiée est active avant le refus');
       await b.sql.query('UPDATE "MentionsLegalesVersion" SET "actif" = false WHERE "actif"');
       try {
-        sequence = await seulRefus(sansMentions, TEXTES.mentionsAbsentes, 'mentions légales absentes');
+        sequence = await seulRefus([[sansMentions, TEXTES.mentionsAbsentes]], 'mentions légales absentes');
       } finally {
         await b.sql.query('UPDATE "MentionsLegalesVersion" SET "actif" = true WHERE "id" = ANY($1::text[])', [actives]);
       }
@@ -759,10 +909,10 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(rang((await factureEnBase(id)).numero), sequence + 1, 'mentions : numéro suivant, sans trou');
 
       // 2. Option pour les débits non renseignée.
-      const debits = await b.creerContrat({ ...ABO(M0()), libelle: `TEST K-2a débits ${s}`, lignes: [ligne(`TEST Débits ${s}`, '100', M0())] });
+      const debits = await b.creerContrat({ ...ABO(M0()), client: association, libelle: `TEST K-2a débits ${s}`, lignes: [ligne(`TEST Débits ${s}`, '100', M0())] });
       await b.reglerDebits(null);
       try {
-        sequence = await seulRefus(debits, REFUS.debitsNonRenseigne, 'option pour les débits non renseignée');
+        sequence = await seulRefus([[debits, REFUS.debitsNonRenseigne]], 'option pour les débits non renseignée');
       } finally {
         await b.reglerDebits(false);
       }
@@ -772,12 +922,12 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(rang((await factureEnBase(id)).numero), sequence + 1, 'débits : numéro suivant, sans trou');
 
       // 3. Identité du client incomplète (aucun site de facturation) ; le texte est celui de l'émission manuelle.
-      const sansSite = await b.ok(b.appeler('post', '/clients', { raisonSociale: `TEST K-2a client sans site ${s}`, siren: b.sirenLibre() }), 201);
+      const sansSite = await clientDeType('ASSOCIATION', 'client sans site', { site: false });
       // Abonnement à 2,5 % commencé le 01-01 de l'année précédente, vieilli : l'augmentation du 01-01 est due. Le refus de l'émission
       // annule aussi sa pose, faite dans la même transaction (seulRefus : seule la ligne du passage est écrite).
       const identite = await b.creerContrat({ ...ABO(`${A() - 1}-01-01`), tauxAugmentation: '2,5', client: sansSite, libelle: `TEST K-2a identité ${s}`, lignes: [ligne(`TEST Identité ${s}`, '100', `${A() - 1}-01-01`)] });
       await vieillir(identite.id, `${A() - 1}-06-01 10:00:00`);
-      sequence = await seulRefus(identite, TEXTES.identiteSansAdresse, 'identité du client incomplète');
+      sequence = await seulRefus([[identite, TEXTES.identiteSansAdresse]], 'identité du client incomplète');
       const lignesIdentite = (await b.sql.query('SELECT "prixUnitaireHt"::text AS prix, "dateFin" FROM "ContratRecurrentLigne" WHERE "contratRecurrentId" = $1', [identite.id])).rows;
       assert.deepEqual(lignesIdentite.map((l) => [l.prix, l.dateFin]), [['100.00', null]], 'augmentation due non posée : le refus l’a annulée');
       // Le numéro suivant d'une émission manuelle reste continu.
@@ -1217,29 +1367,59 @@ if (!process.env.TEST_DATABASE_URL) {
     // Critère 15 : purge.
     // ==================================================================================================================
 
-    // V-K2-8 (choix par défaut, à confirmer) : les passages sont purgés comme ceux de la génération des visites, selon la durée des
-    // données sans lien comptable (cinq ans à l'installation), comptée depuis le 31-12 de l'année de leur jour : un passage de
-    // l'année A-6 est supprimé, un passage de l'année A-5 et un passage du jour restent ; une seconde purge ne supprime rien.
-    // Écarte une table oubliée par la purge, une durée comptée depuis le début du passage, et une purge des passages récents.
-    test('purge : passages échus selon la durée des données sans lien comptable supprimés (année A-6), les autres gardés (A-5, du jour) ; seconde purge sans effet', async () => {
-      const ans = Number((await b.sql.query('SELECT "conservationSansLienComptableAns" AS ans FROM "Parametres" WHERE "id" = \'singleton\'')).rows[0].ans);
-      assert.equal(ans, 5, 'cinq ans à l’installation');
-      const inserer = async (jour, extra = {}) => {
+    // Lot K-2c (réponse de Nelson du 22-12-2026 à Q-981-4, 10:32:15 UTC : « Dix ans, comme les factures » ; C5 : règle (d),
+    // comptée depuis le début du passage) : un passage n'est plus purgé selon la durée des données sans lien comptable (V-K2-8 de
+    // K-2a, remplacé). Sa conservation de dix ans se compte comme celle du journal des factures (conservation_dix_ans_echue) :
+    // elle n'échoit jamais tant que l'exercice de son jour n'est pas connu. La base de ce fichier n'a aucun exercice comptable :
+    // ni un passage de l'année A-6 (purgé par la règle de K-2a), ni un passage de l'année A-12 (purgé par une règle de dix ans
+    // qui se passerait de l'exercice) ne sont purgés, et chacun refuse sa suppression en base. Les déclencheurs de K-2c sont
+    // éprouvés ici sur des passages réels : un passage terminé ne se modifie plus ; un passage en cours ne reçoit que sa fin, son
+    // statut et son bilan ; la table ne se vide pas. La purge à dix ans, avec des exercices, et le fuseau de la Martinique (B1 du
+    // contrôle avant le code) : conservation-journaux.test.mjs.
+    test('purge (K-2c) : sans exercice comptable connu, aucun passage n’est échu, ni de l’année A-6 (règle de K-2a écartée) ni de l’année A-12 ; suppression refusée en base ; passage terminé non modifiable, passage en cours limité à sa fin, son statut et son bilan ; table non vidable', async () => {
+      assert.ok(nominal.passageAutomatique, 'dépend du passage automatique du critère 3');
+      assert.equal(Number((await b.sql.query('SELECT count(*)::int AS n FROM "ExerciceComptable"')).rows[0].n), 0, 'témoin : aucun exercice comptable dans la base du banc');
+      const inserer = async (jour, statut = 'REUSSIE') => {
         const id = randomUUID();
         await b.sql.query(`INSERT INTO "${TABLE_PASSAGES}" ("id", "jour", "declenchement", "auteurId", "auteurNom", "statut", "debut", "fin")
-          VALUES ($1, $2::date, 'MANUEL', $3, $4, 'REUSSIE', $5::timestamp, $6::timestamp)`, [id, jour, b.secours.id, b.secours.name, extra.debut ?? `${jour} 06:00:00`, extra.fin ?? `${jour} 06:05:00`]);
+          VALUES ($1, $2::date, 'MANUEL', $3, $4, $5, $6::timestamp, $7::timestamp)`, [id, jour, b.secours.id, b.secours.name, statut, `${jour} 06:00:00`, statut === 'EN_COURS' ? null : `${jour} 06:05:00`]);
         return id;
       };
-      const echu = await inserer(`${A() - 6}-06-15`);
-      const echuDebutRecent = await inserer(`${A() - 6}-03-01`, { debut: `${A()}-01-02 06:00:00`, fin: `${A()}-01-02 06:05:00` });
-      const garde = await inserer(`${A() - 5}-01-01`);
-      const gardeDebutAncien = await inserer(`${A() - 5}-06-15`, { debut: `${A() - 8}-06-15 06:00:00`, fin: `${A() - 8}-06-15 06:05:00` });
-      const presents = async () => new Set((await b.sql.query(`SELECT "id" FROM "${TABLE_PASSAGES}" WHERE "id" = ANY($1::text[])`, [[echu, echuDebutRecent, garde, gardeDebutAncien, nominal.passageAutomatique?.id].filter(Boolean)])).rows.map((r) => r.id));
+      const a6 = await inserer(`${A() - 6}-06-15`);
+      const a12 = await inserer(`${A() - 12}-06-15`);
+      const enCours = await inserer(`${A() - 12}-03-01`, 'EN_COURS');
+      const ids = [a6, a12, enCours, nominal.passageAutomatique.id];
+      const echus = (await b.sql.query(`SELECT "id", "conservation_dix_ans_echue"("debut") AS echu FROM "${TABLE_PASSAGES}" WHERE "id" = ANY($1::text[])`, [ids])).rows;
+      assert.deepEqual(echus.map((r) => r.echu), ids.map(() => false), 'exercice inconnu : conservation non échue');
       const supprimees = await conservation.purgerDonneesEchues();
-      assert.equal(supprimees[TABLE_PASSAGES], 2, `passages purgés : ${JSON.stringify(supprimees)}`);
-      const restent = await presents();
-      assert.deepEqual([restent.has(echu), restent.has(echuDebutRecent), restent.has(garde), restent.has(gardeDebutAncien)], [false, false, true, true]);
-      if (nominal.passageAutomatique) assert.ok(restent.has(nominal.passageAutomatique.id), 'passage du jour gardé');
+      assert.equal(supprimees[TABLE_PASSAGES], 0, `aucun passage purgé : ${JSON.stringify(supprimees)}`);
+      const presents = (await b.sql.query(`SELECT "id" FROM "${TABLE_PASSAGES}" WHERE "id" = ANY($1::text[])`, [ids])).rows.map((r) => r.id);
+      assert.deepEqual(trie(presents), trie(ids), 'tous gardés');
+
+      // Déclencheurs (essais annulés : rien ne reste).
+      const refus = async (requete, valeurs, message, quoi) => {
+        const r = await b.essaiSql([[requete, valeurs]]);
+        assert.ok(r, `${quoi} : refusé`);
+        assert.deepEqual([r.code, r.message], ['P0001', message], `${quoi} : refusé par le déclencheur`);
+      };
+      const SUPPRESSION = 'Passage de la facturation automatique : il ne se supprime qu\'une fois sa durée de conservation échue.';
+      const TERMINE = 'Passage de la facturation automatique terminé : il ne se modifie plus.';
+      const IDENTITE = 'Passage de la facturation automatique : seuls sa fin, son statut et son bilan se renseignent.';
+      for (const id of ids) await refus(`DELETE FROM "${TABLE_PASSAGES}" WHERE "id" = $1`, [id], SUPPRESSION, `suppression de ${id}`);
+      for (const [quoi, set] of [['statut', '"statut" = \'ECHEC\''], ['bilan', '"facturesEmises" = 9'], ['refus', '"periodesRefusees" = \'[]\'::jsonb'], ['fin', '"fin" = now()']]) {
+        await refus(`UPDATE "${TABLE_PASSAGES}" SET ${set} WHERE "id" = $1`, [nominal.passageAutomatique.id], TERMINE, `passage terminé, ${quoi}`);
+      }
+      // Passage en cours : sa fin, son statut et son bilan se renseignent (témoin admis) ; ce qui l'identifie, non.
+      assert.equal(await b.essaiSql([[`UPDATE "${TABLE_PASSAGES}" SET "fin" = now(), "statut" = 'ECHEC', "facturesEmises" = 2,
+        "periodesRefusees" = '[{"motif":"TEST"}]'::jsonb, "erreurs" = '[{"message":"TEST"}]'::jsonb WHERE "id" = $1`, [enCours]]]), null, 'passage en cours : fin, statut et bilan admis');
+      for (const [quoi, set] of [['jour', `"jour" = '${A() - 12}-03-02'::date`], ['auteur', '"auteurId" = \'un-autre\''], ['nom de l’auteur', '"auteurNom" = \'Un autre\''],
+        ['début', '"debut" = now()'], ['identifiant', `"id" = '${randomUUID()}'`], ['déclenchement', `"declenchement" = 'AUTOMATIQUE', "cleJourAutomatique" = '${A() - 12}-03-01', "auteurId" = '${COMPTE_SYSTEME.id}'`]]) {
+        await refus(`UPDATE "${TABLE_PASSAGES}" SET ${set} WHERE "id" = $1`, [enCours], IDENTITE, `passage en cours, ${quoi}`);
+      }
+      const vidage = await b.essaiSql([[`TRUNCATE "${TABLE_PASSAGES}"`, []]]);
+      assert.equal(vidage?.code, 'P0001', `vidage refusé par le déclencheur : ${JSON.stringify(vidage)}`);
+      assert.match(vidage.message, new RegExp(`Vidage de « ${TABLE_PASSAGES} » interdit`));
+      assert.equal((await passageEnBase(enCours)).statut, 'EN_COURS', 'essais annulés');
       assert.equal((await conservation.purgerDonneesEchues())[TABLE_PASSAGES], 0, 'seconde purge : rien');
     });
 
@@ -1251,17 +1431,22 @@ if (!process.env.TEST_DATABASE_URL) {
     // l'état le dit ; le passage manuel reste possible. Sans la variable, le minuteur fait une vérification dès son démarrage :
     // le passage automatique du jour est enregistré. Écarte un minuteur qui tournerait malgré la variable, et une variable qui
     // bloquerait aussi le passage manuel.
+    // Lot K-2c : le passage automatique du jour J (critère 3) ne se supprime plus (déclencheur : conservation de dix ans non échue).
+    // Le minuteur est donc démarré sous une horloge figée (`mock.timers`, `Date` seulement : les minuteries et la base restent
+    // réelles) au midi de J-2, jour rendu non ouvré le temps du test : sa vérification immédiate consigne le passage automatique
+    // de J-2, sans rien émettre (une facture datée de J-2 après celles de J romprait la chronologie de la numérotation).
     test('FACTURATION_AUTOMATIQUE=0 : minuteur arrêté (aucun passage automatique), état « minuteur inactif », passage manuel possible ; sans elle, passage automatique dès le démarrage du minuteur', async () => {
       const variable = process.env.FACTURATION_AUTOMATIQUE;
+      const j2 = ajouterJours(J(), -2);
       await reglerDepuis(M0());
       try {
         process.env.FACTURATION_AUTOMATIQUE = '0';
         assert.equal(fa.minuteurFacturationActif(), false);
         assert.equal((await lireEtat()).minuteurActif, false);
-        await b.sql.query(`DELETE FROM "${TABLE_PASSAGES}" WHERE "cleJourAutomatique" = $1`, [J()]);
+        const passagesAvant = await compterPassages();
         assert.equal(fa.demarrerFacturationAutomatique(), null, 'aucun minuteur');
         await new Promise((fin) => setTimeout(fin, 300));
-        assert.equal(await passagesDuJour(J()), 0, 'aucun passage automatique');
+        assert.equal(await compterPassages(), passagesAvant, 'aucun passage automatique');
         const manuel = await passageManuel();
         assert.equal(manuel.statut, 'REUSSIE', 'passage manuel possible');
         process.env.FACTURATION_AUTOMATIQUE = ' 1 ';
@@ -1269,18 +1454,26 @@ if (!process.env.TEST_DATABASE_URL) {
         delete process.env.FACTURATION_AUTOMATIQUE;
         assert.equal(fa.minuteurFacturationActif(), true);
         assert.equal((await lireEtat()).minuteurActif, true);
-        const minuteur = fa.demarrerFacturationAutomatique();
-        try {
-          assert.ok(minuteur, 'minuteur démarré');
-          let passage = null;
-          for (let tour = 0; tour < 200 && !passage?.fin; tour += 1) {
-            await new Promise((fin) => setTimeout(fin, 50));
-            passage = (await b.sql.query(`SELECT "declenchement", "fin" FROM "${TABLE_PASSAGES}" WHERE "cleJourAutomatique" = $1`, [J()])).rows[0] ?? null;
+        assert.equal(await passagesDuJour(j2), 0, 'témoin : aucun passage automatique de J-2');
+        const sequence = await b.sequence(annee());
+        await sousCalendrier(sauf(j2), [], async () => {
+          let minuteur = null;
+          mock.timers.enable({ apis: ['Date'], now: midi(j2) });
+          try {
+            minuteur = fa.demarrerFacturationAutomatique();
+            assert.ok(minuteur, 'minuteur démarré');
+            let passage = null;
+            for (let tour = 0; tour < 200 && !passage?.fin; tour += 1) {
+              await new Promise((fin) => setTimeout(fin, 50));
+              passage = (await b.sql.query(`SELECT "declenchement", "statut", "facturesEmises", "fin" FROM "${TABLE_PASSAGES}" WHERE "cleJourAutomatique" = $1`, [j2])).rows[0] ?? null;
+            }
+            assert.deepEqual([passage?.declenchement, passage?.statut, passage?.facturesEmises], ['AUTOMATIQUE', 'JOUR_NON_OUVRE', 0], 'passage du jour enregistré dès le démarrage');
+          } finally {
+            if (minuteur) clearInterval(minuteur);
+            mock.timers.reset();
           }
-          assert.equal(passage?.declenchement, 'AUTOMATIQUE', 'passage du jour enregistré dès le démarrage');
-        } finally {
-          clearInterval(minuteur);
-        }
+        });
+        assert.equal(await b.sequence(annee()), sequence, 'aucun numéro consommé');
       } finally {
         if (variable === undefined) delete process.env.FACTURATION_AUTOMATIQUE; else process.env.FACTURATION_AUTOMATIQUE = variable;
       }
@@ -1406,6 +1599,406 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual(await periodeMm1(), [], 'période de M-1 sortie des périodes dues sans facture');
       } finally {
         await reglerDepuis(M0());
+      }
+    });
+
+    // ==================================================================================================================
+    // Lot K-2c (PR #986) : calendrier de la société, jour non ouvré, signal du brouillon, alertes.
+    // ==================================================================================================================
+
+    // C1 et C2 (choix par défaut, à confirmer) : à l'installation, du lundi au vendredi et les onze jours fériés légaux (relus en
+    // base par `before`, avant le réglage du fichier) ; `PUT /api/parametres` accepte `joursOuvres` (au moins un jour, entiers de
+    // 1 à 7) et `joursFeries` (codes de la liste fermée, liste vide admise), rangés dans l'ordre de la semaine et de la liste, sans
+    // doublon ; chaque refus en 400 avec son texte, sans écriture ; administration seule (403 à l'assistante technique et aux
+    // autres types, 401 par clé ou sans session) ; chaque changement journalisé avec sa valeur d'avant et d'après
+    // (REGLAGES/PARAMETRES/MODIFICATION), rien si rien ne change ; CHECK en base. Écarte : une liste vide de jours ouvrés admise
+    // (plus aucune facture ne s'émettrait) ; un jour 0 ou 8, une chaîne « 1 », un nombre décimal ; un code de jour férié inventé
+    // ou en minuscules ; l'ordre ou les doublons de la saisie gardés (et journalisés comme un changement) ; un réglage ouvert à
+    // l'assistante technique.
+    test('K-2c — calendrier : valeurs de l’installation ; réglage par l’administration seule (400 hors liste, sans écriture ; 403 ; 401) ; rangé sans doublon ; liste vide de jours fériés admise ; journal avant et après ; CHECK en base', async () => {
+      assert.deepEqual(calendrierInstallation, { joursOuvres: [1, 2, 3, 4, 5], joursFeries: FERIES_LEGAUX }, 'installation : du lundi au vendredi, onze jours fériés légaux');
+      const calendrierLu = async () => {
+        const p = await b.ok(b.appeler('get', '/parametres'));
+        return { joursOuvres: p.joursOuvres, joursFeries: p.joursFeries };
+      };
+      assert.deepEqual(await calendrierLu(), { joursOuvres: TOUS_LES_JOURS, joursFeries: [] }, 'GET /api/parametres');
+      const regler = (corps, auth = b.par('SA')) => b.appeler('put', '/parametres', corps, auth);
+      for (const valeur of [[], [0], [8], [1, 8], ['1'], [1.5], [null], [1, '2'], '1', 1, null, {}, true]) {
+        await b.refuse(() => regler({ joursOuvres: valeur }), 400, TEXTES.refusJoursOuvres, `joursOuvres ${JSON.stringify(valeur)}`);
+      }
+      for (const valeur of [['PAQUES'], ['NOEL', 'noel'], [null], [1], ['JOUR_DE_L_AN', 'FETE_DES_MERES'], 'NOEL', null, {}, true]) {
+        await b.refuse(() => regler({ joursFeries: valeur }), 400, TEXTES.refusJoursFeries, `joursFeries ${JSON.stringify(valeur)}`);
+      }
+      // Un champ refusé annule aussi l'autre champ du même corps.
+      await b.refuse(() => regler({ joursOuvres: [1, 2], joursFeries: ['INCONNU'] }), 400, TEXTES.refusJoursFeries, 'jours ouvrés admis, jours fériés refusés');
+      for (const code of [...ASSISTANTES, ...AUTRES_TYPES]) {
+        await b.refuse(() => regler({ joursOuvres: [1, 2, 3] }, b.par(code)), 403, REFUS_ADMINISTRATEURS, `${code} : réglage du calendrier`);
+      }
+      const cleAuth = await cle();
+      await b.refuse(() => regler({ joursOuvres: [1, 2, 3] }, cleAuth), 401, REFUS.session, 'clé d’intégration');
+      await b.refuse(() => regler({ joursOuvres: [1, 2, 3] }, null), 401, REFUS.authentification, 'sans session');
+      // C6 : les paramètres restent fermés à l'assistante technique, qui lit le calendrier dans l'état (test suivant).
+      await b.refuse(() => b.appeler('get', '/parametres', undefined, b.par('AT')), 403, REFUS_ADMINISTRATEURS, 'AT : lecture des paramètres');
+      assert.deepEqual(await calendrierEnBase(), { joursOuvres: TOUS_LES_JOURS, joursFeries: [] }, 'rien n’a changé');
+
+      const journalCalendrier = async () => (await b.sql.query(`SELECT "auteurId", "domaine", "type", "action", "avant", "apres" FROM "JournalAdministration"
+        WHERE "type" = 'PARAMETRES' AND ("apres" ? 'joursOuvres' OR "apres" ? 'joursFeries') ORDER BY "createdAt", "id"`)).rows;
+      const nombre = (await journalCalendrier()).length;
+      try {
+        // Saisie dans le désordre, avec doublons : rangée et dédoublonnée, rendue, écrite et journalisée ainsi.
+        const rendu = await b.ok(regler({ joursOuvres: [5, 1, 3, 3], joursFeries: ['NOEL', 'JOUR_DE_L_AN', 'NOEL', 'SAINT_ETIENNE'] }, b.par('AD')));
+        const range = { joursOuvres: [1, 3, 5], joursFeries: ['JOUR_DE_L_AN', 'NOEL', 'SAINT_ETIENNE'] };
+        assert.deepEqual({ joursOuvres: rendu.joursOuvres, joursFeries: rendu.joursFeries }, range, 'réponse : rangée, sans doublon');
+        assert.deepEqual(await calendrierEnBase(), range, 'en base');
+        assert.deepEqual(await calendrierLu(), range, 'GET /api/parametres');
+        let journal = await journalCalendrier();
+        assert.equal(journal.length, nombre + 1, 'changement journalisé');
+        assert.deepEqual(journal.at(-1), { auteurId: b.comptes.AD.id, domaine: 'REGLAGES', type: 'PARAMETRES', action: 'MODIFICATION',
+          avant: { joursOuvres: TOUS_LES_JOURS, joursFeries: [] }, apres: range }, 'avant et après');
+        // La même valeur, saisie autrement : rien ne change, rien n'est journalisé.
+        await b.ok(regler({ joursOuvres: [3, 5, 1], joursFeries: ['SAINT_ETIENNE', 'NOEL', 'JOUR_DE_L_AN'] }, b.par('DIR')));
+        assert.equal((await journalCalendrier()).length, nombre + 1, 'rien ne change : rien au journal');
+        // Un seul champ : l'autre garde sa valeur ; aucun jour férié : admis ; seul le champ changé est journalisé.
+        await b.ok(regler({ joursFeries: [] }, b.par('AD-COM')));
+        assert.deepEqual(await calendrierEnBase(), { joursOuvres: [1, 3, 5], joursFeries: [] });
+        journal = await journalCalendrier();
+        assert.deepEqual([journal.length, journal.at(-1).auteurId, journal.at(-1).avant, journal.at(-1).apres],
+          [nombre + 2, b.comptes['AD-COM'].id, { joursFeries: range.joursFeries }, { joursFeries: [] }], 'aucun jour férié : journalisé');
+        // Un seul jour ouvré, puis les sept et les treize jours fériés : admis.
+        await b.ok(regler({ joursOuvres: [7] }));
+        assert.deepEqual((await calendrierEnBase()).joursOuvres, [7], 'un seul jour ouvré (le dimanche)');
+        await b.ok(regler({ joursOuvres: [7, 6, 5, 4, 3, 2, 1], joursFeries: [...FERIES_TOUS].reverse() }));
+        assert.deepEqual(await calendrierEnBase(), { joursOuvres: TOUS_LES_JOURS, joursFeries: FERIES_TOUS }, 'sept jours, treize jours fériés, rangés');
+      } finally {
+        await reglerCalendrierSql(TOUS_LES_JOURS, []);
+      }
+
+      // CHECK en base : témoin admis, puis chaque valeur hors règle refusée par la contrainte du calendrier (et non par une autre).
+      const essai = (ouvres, feries) => b.essaiSql([['UPDATE "Parametres" SET "joursOuvres" = $1::int[], "joursFeries" = $2::text[] WHERE "id" = \'singleton\'', [ouvres, feries]]]);
+      assert.equal(await essai([1], FERIES_TOUS), null, 'témoin : un jour ouvré, les treize jours fériés');
+      assert.equal(await essai(TOUS_LES_JOURS, []), null, 'témoin : sept jours ouvrés, aucun jour férié');
+      for (const [quoi, ouvres, feries] of [
+        ['aucun jour ouvré', [], []], ['jour 0', [0, 1], []], ['jour 8', [1, 8], []], ['jour nul', [1, null], []], ['huit jours (doublon)', [1, 1, 2, 3, 4, 5, 6, 7], []],
+        ['jour férié inventé', [1], ['PAQUES']], ['jour férié en minuscules', [1], ['noel']], ['jour férié nul', [1], [null]],
+      ]) {
+        const refus = await essai(ouvres, feries);
+        assert.equal(refus?.constraint, 'Parametres_calendrier_check', `${quoi} : refusé par la contrainte du calendrier (${JSON.stringify(refus)})`);
+      }
+    });
+
+    // C3 (choix par défaut, à confirmer) et C6 : un jour non ouvré, le passage manuel est refusé en 409, avec le texte qui donne le
+    // prochain jour ouvré, sans rien écrire (pas même la ligne du passage), pour chaque compte qui peut le lancer ; l'état dit
+    // « jour non ouvré », donne le prochain jour ouvré et le calendrier, à l'administration comme aux assistantes techniques, qui
+    // le lisent là (les paramètres leur restent fermés). Aujourd'hui est rendu non ouvré en retirant son jour de la semaine, puis
+    // aussi celui du lendemain (le prochain jour ouvré est alors le surlendemain). Écarte un passage manuel admis un jour non
+    // ouvré (factures émises un dimanche) ; un refus qui écrirait la ligne du passage ; un prochain jour ouvré pris au lendemain
+    // sans lire le calendrier.
+    test('K-2c — jour non ouvré : passage manuel refusé en 409 avec le prochain jour ouvré, sans écriture (administration, assistantes techniques) ; état « jour non ouvré », prochain jour ouvré et calendrier lus par chacun', async () => {
+      await reglerDepuis(M0());
+      const demain = ajouterJours(J(), 1);
+      const surlendemain = ajouterJours(J(), 2);
+      for (const [ouvres, prochain] of [[sauf(J()), demain], [sauf(J(), demain), surlendemain]]) {
+        await sousCalendrier(ouvres, [], async () => {
+          for (const code of [...ADMINISTRATION, ...ASSISTANTES]) {
+            await b.refuse(() => lancer(b.par(code)), 409, TEXTES.jourNonOuvre(fr(J()), fr(prochain)), `${code} : passage manuel un jour non ouvré`);
+            const lu = await lireEtat(b.par(code));
+            assert.deepEqual([lu.aujourdhui, lu.jourOuvre, lu.prochainJourOuvre, lu.calendrier], [J(), false, prochain, { joursOuvres: ouvres, joursFeries: [] }], `${code} : état d’un jour non ouvré`);
+          }
+        });
+      }
+      // De nouveau ouvré : passage manuel admis, état « ouvré ».
+      const lu = await lireEtat(b.par('AT'));
+      assert.deepEqual([lu.jourOuvre, lu.prochainJourOuvre], [true, null]);
+      assert.equal((await passageManuel(b.par('AT'))).statut, 'REUSSIE', 'jour ouvré : passage manuel admis');
+    });
+
+    // Q-981-1 (« Le jour ouvré suivant ») et C3 : un jour non ouvré, le passage automatique est consigné (statut JOUR_NON_OUVRE, au
+    // nom du compte système, clé du jour consommée, clos, sans bilan : ni facture, ni refus, ni erreur), sans rien écrire d'autre ;
+    // un second appel ce jour-là ne fait rien. La période prévue ce jour-là est facturée au passage du jour ouvré suivant, et datée
+    // de ce jour (décision 3, « La date du jour de l'émission »). Ici, J-1 est rendu non ouvré (comme un samedi) et J reste ouvré
+    // (comme le lundi) ; le passage automatique de J-1 est joué maintenant, avec l'instant de midi de J-1 en argument ; celui du
+    // jour ouvré est un passage manuel (la clé de J est consommée par le critère 3), qui facture exactement les périodes que l'état
+    // annonce reprises, dont celle de J-1. Écarte une facture émise le jour non ouvré ; une facture datée de sa date prévue (J-1) ;
+    // une période d'un jour non ouvré jamais facturée ; un passage du jour non ouvré non consigné (l'alerte du minuteur sonnerait)
+    // ou laissé « en cours » (alerte d'interruption).
+    test('K-2c — jour non ouvré : passage automatique consigné sans bilan ni facture (« jour non ouvré », clé du jour consommée, clos) ; la période prévue ce jour-là est facturée au jour ouvré suivant, datée de ce jour', async () => {
+      const veille = ajouterJours(J(), -1);
+      const s = b.suffixe();
+      const contrat = await b.creerContrat({ ...ABO(veille), libelle: `TEST K-2c période du jour non ouvré ${s}`, lignes: [ligne(`TEST K-2c jour non ouvré ${s}`, '100', veille)] });
+      try {
+        // Activation la veille : la période prévue la veille est due, même si J est le premier jour du mois.
+        await reglerDepuis(veille);
+        const sequence = await b.sequence(annee());
+        assert.equal(await passagesDuJour(veille), 0, 'témoin : aucun passage automatique de J-1');
+        await sousCalendrier(sauf(veille), [], async () => {
+          const avant = await b.empreinte();
+          const passage = normaliser(await automatique(midi(veille)));
+          assert.deepEqual(tablesChangees(avant, await b.empreinte()), [TABLE_PASSAGES], 'seule la ligne du passage est écrite');
+          assert.deepEqual(
+            [passage.declenchement, jourDe(passage.cleJourAutomatique), passage.jour, passage.auteurId, passage.auteurNom, passage.statut, passage.facturesEmises, passage.periodesRefusees, passage.erreurs],
+            ['AUTOMATIQUE', veille, veille, COMPTE_SYSTEME.id, COMPTE_SYSTEME.nom, 'JOUR_NON_OUVRE', 0, [], []], 'passage consigné sans bilan');
+          assert.ok(passage.fin && passage.debut && passage.fin >= passage.debut, 'passage clos (jamais « interrompu »)');
+          const enBase = await passageEnBase(passage.id);
+          assert.deepEqual([enBase.statut, enBase.cleJourAutomatique, enBase.facturesEmises, enBase.periodesRefusees, enBase.erreurs, !!enBase.fin], ['JOUR_NON_OUVRE', veille, 0, [], [], true], 'consigné en base');
+          const apres = await b.empreinte();
+          assert.equal(await automatique(midi(veille)), null, 'second appel du jour : rien');
+          assert.equal(await automatique(new Date(midi(veille).getTime() + 3_600_000)), null, 'une heure plus tard : rien');
+          assert.deepEqual(tablesChangees(apres, await b.empreinte()), [], 'rien n’est écrit');
+        });
+        assert.deepEqual(await toutesFacturesDuContrat(contrat.id), [], 'rien le jour non ouvré');
+        assert.equal(await b.sequence(annee()), sequence, 'aucun numéro consommé le jour non ouvré');
+        // Jour ouvré suivant (J) : la période de J-1 est annoncée reprise, puis facturée, datée de J.
+        const annoncees = (await lireEtat()).periodesSansFacture.filter((p) => p.repriseAutomatique);
+        assert.ok(annoncees.some((p) => p.contrat.id === contrat.id && p.periodeDebut === veille && p.dateFacturationPrevue === veille), `période de J-1 annoncée reprise : ${JSON.stringify(annoncees.map((p) => [p.contrat.libelle, p.periodeDebut]))}`);
+        const suivant = await passageManuel();
+        assert.deepEqual([suivant.statut, suivant.facturesEmises, suivant.periodesRefusees, suivant.erreurs], ['REUSSIE', annoncees.length, [], []], 'le passage du jour ouvré facture les périodes annoncées');
+        assert.equal(await b.sequence(annee()), sequence + annoncees.length);
+        const [id] = await factureDePeriode(contrat.id, veille);
+        assert.ok(id, 'période de J-1 facturée');
+        const f = await factureEnBase(id);
+        assert.deepEqual([f.statut, f.creeParType, f.periodeDebut, f.dateEmission, f.dateEcheance], ['EMISE', COMPTE_SYSTEME.type, veille, J(), ajouterJours(J(), DELAI_PAIEMENT)], 'facture du jour ouvré suivant, datée de ce jour');
+      } finally {
+        await reglerDepuis(M0());
+      }
+    });
+
+    // C2 (choix par défaut, à confirmer) : un jour férié retenu n'est pas ouvré, même un jour ouvré de la semaine ; un jour férié
+    // non retenu l'est. Passage automatique du 11-11 de l'année précédente (instant de midi passé en argument), « Armistice »
+    // retenu : consigné « jour non ouvré » (non retenu, il serait ouvré : témoin lu dans l'état, sans passage, qui émettrait des
+    // factures datées de ce jour passé). Jours de 2027 et 2028 lus par l'état (instant passé en argument, lecture seule), au
+    // calendrier de l'installation (Pâques 2027 : dimanche 28-03), puis aux treize jours fériés (Alsace-Moselle). Écarte : les
+    // jours fériés ignorés, ou les mobiles calculés sur une autre date de Pâques ; le vendredi saint retenu hors Alsace-Moselle ;
+    // un prochain jour ouvré qui ne saute que le week-end (lundi de Pâques, 29-03-2027) ou que le jour férié (Noël le lundi
+    // 25-12-2028, suivi de la Saint-Étienne).
+    test('K-2c — jours fériés : un jour férié retenu n’est pas ouvré (passage automatique du 11-11 consigné « jour non ouvré ») ; jours mobiles de Pâques, jours fixes, Alsace-Moselle ; prochain jour ouvré au-delà d’un week-end et d’un jour férié', async () => {
+      await reglerDepuis(M0());
+      const armistice = `${A() - 1}-11-11`;
+      const lire = async (iso) => {
+        const e = await fa.etatFacturationAutomatique('SUPERADMIN', midi(iso));
+        return [e.aujourdhui, e.jourOuvre, e.prochainJourOuvre];
+      };
+      assert.deepEqual(await lire(armistice), [armistice, true, null], 'témoin : Armistice non retenu, jour ouvré');
+      await sousCalendrier(TOUS_LES_JOURS, ['ARMISTICE'], async () => {
+        assert.deepEqual(await lire(armistice), [armistice, false, ajouterJours(armistice, 1)], 'Armistice retenu : non ouvré');
+        assert.equal(await passagesDuJour(armistice), 0, 'témoin : aucun passage de ce jour');
+        const avant = await b.empreinte();
+        const p = normaliser(await automatique(midi(armistice)));
+        assert.deepEqual(tablesChangees(avant, await b.empreinte()), [TABLE_PASSAGES], 'seule la ligne du passage est écrite');
+        assert.deepEqual([p.statut, p.jour, jourDe(p.cleJourAutomatique), p.facturesEmises, p.periodesRefusees, p.erreurs], ['JOUR_NON_OUVRE', armistice, armistice, 0, [], []], 'passage du jour férié consigné');
+      });
+      await sousCalendrier([1, 2, 3, 4, 5], FERIES_LEGAUX, async () => {
+        for (const [jour, ouvre, prochain, quoi] of [
+          ['2027-03-26', true, null, 'vendredi saint : non retenu à l’installation'],
+          ['2027-03-27', false, '2027-03-30', 'samedi : prochain jour ouvré après le lundi de Pâques'],
+          ['2027-05-06', false, '2027-05-07', 'Ascension (jeudi 06-05-2027)'],
+          ['2027-05-17', false, '2027-05-18', 'lundi de Pentecôte (17-05-2027)'],
+          ['2027-07-14', false, '2027-07-15', '14 juillet (mercredi)'],
+          ['2027-12-24', true, null, 'vendredi 24-12-2027 : ouvré'],
+          ['2027-12-25', false, '2027-12-27', 'Noël, un samedi'],
+          ['2027-01-01', false, '2027-01-04', '1er janvier, un vendredi'],
+          ['2028-12-25', false, '2028-12-26', 'Noël, un lundi : la Saint-Étienne n’est pas retenue'],
+        ]) assert.deepEqual(await lire(jour), [jour, ouvre, prochain], quoi);
+      });
+      await sousCalendrier([1, 2, 3, 4, 5], FERIES_TOUS, async () => {
+        assert.deepEqual(await lire('2027-03-26'), ['2027-03-26', false, '2027-03-30'], 'Alsace-Moselle : vendredi saint retenu');
+        assert.deepEqual(await lire('2028-12-25'), ['2028-12-25', false, '2028-12-27'], 'Alsace-Moselle : Noël, puis Saint-Étienne');
+      });
+      assert.deepEqual(await lire('2028-12-25'), ['2028-12-25', true, null], 'sept jours ouvrés, aucun jour férié : Noël ouvré');
+    });
+
+    // Q-981-3 (« Ne pas l'émettre, la lister ») et C4 : le passage lit les signaux du brouillon qu'il vient de créer, avec les
+    // fonctions de la liste des factures (lieu des travaux, type de client et pays, facture électronique) ; s'il en porte un, il
+    // ne l'émet pas : la période est refusée, motif « Signal du brouillon, facture non émise : » suivi des signaux, dans cet
+    // ordre, séparés par une espace ; rien n'est écrit que la ligne du passage (ni brouillon, ni numéro) ; le passage est réussi ;
+    // l'état liste la période, reprise (le passage suivant la retentera), pour l'administration comme pour l'assistante
+    // technique ; un second passage la refuse encore. Le signal levé (contrat de maintenance rattaché, adresse électronique de
+    // facturation renseignée), le passage suivant émet la facture, au numéro suivant. Le signal de la facture électronique compte
+    // même contrôle désactivé (témoin de `before`). Le signal ne bloque pas la facture émise à la main. Contrats mensuels à échoir
+    // du jour J, 100 € HT :
+    //  - LIEU : maintenance d'un client particulier, sans contrat de maintenance rattaché (signal du lieu des travaux seul) ;
+    //  - PAYS : client « B2B UE » dont le site de facturation est en France (signal du type et du pays seul) ;
+    //  - FE : client « B2B France » sans adresse électronique de facturation (signal de la facture électronique seul, BT-49) ;
+    //  - DEUX : client « B2B France » sans BT-49, site en Belgique (type et pays, puis facture électronique).
+    // Chaque motif attendu est comparé aux signaux que la liste des factures montre sur un brouillon jumeau (même client, même
+    // période, créé à la main puis abandonné). Écarte : une facture émise malgré le signal ; un brouillon laissé par Iris ; un
+    // numéro consommé ; le seul premier signal, ou un autre ordre ; le signal de la facture électronique ignoré quand le contrôle
+    // est désactivé ; un passage en échec ; une période sortie de la liste (perdue) ou annoncée « à la main ».
+    test('K-2c — signal du brouillon : période refusée sans facture ni numéro, motif « Signal du brouillon, facture non émise : » suivi des signaux dans l’ordre de la liste ; passage réussi ; période listée, reprise, refusée de nouveau ; signal levé, facturée au numéro suivant ; facture à la main non bloquée', async () => {
+      await reglerDepuis(M0());
+      const s = b.suffixe();
+      const particulier = await clientDeType('PARTICULIER', 'particulier signal');
+      const b2bUe = await clientDeType('B2B_UE', 'B2B UE site en France');
+      const sansBt49 = await clientDeType('B2B_FRANCE', 'B2B France sans BT-49');
+      const belge = await clientDeType('B2B_FRANCE', 'B2B France site en Belgique', { codePays: 'BE' });
+      const contrat = (nom, client, type = ABO) => b.creerContrat({ ...type(J()), client, libelle: `TEST K-2c ${nom} ${s}`, lignes: [ligne(`TEST K-2c ${nom} ${s}`, '100', J())] });
+      const signauxJumeau = async (nom, client, type) => {
+        const jumeau = await contrat(`jumeau ${nom}`, client, type);
+        const brouillon = await b.facturer(jumeau.id, J());
+        const signaux = await signauxDeLaListe(brouillon.id);
+        await b.ok(b.appeler('post', `/factures/${brouillon.id}/abandon`, { motif: 'TEST abandon du brouillon jumeau K-2c' }));
+        return signaux;
+      };
+      const typePays = (type, pays) => `Type de client « ${type} » et pays du site de facturation « ${pays} » incohérents : vérifiez la fiche client avant d’émettre.`;
+      const signaux = {
+        lieu: await signauxJumeau('lieu', particulier, MAINT),
+        pays: await signauxJumeau('pays', b2bUe),
+        fe: await signauxJumeau('FE', sansBt49),
+        deux: await signauxJumeau('deux signaux', belge),
+      };
+      assert.deepEqual(signaux.lieu, [enTete.SIGNAL_LIEU_TRAVAUX.ECHEANCE_SANS_CONTRAT_MAINTENANCE], 'LIEU : signal du lieu des travaux seul');
+      assert.deepEqual(signaux.pays, [typePays('B2B UE', 'France')], 'PAYS : signal du type et du pays seul');
+      assert.equal(signaux.fe.length, 1, `FE : un signal : ${JSON.stringify(signaux.fe)}`);
+      assert.match(signaux.fe[0], /^Données manquantes pour la facture électronique : adresse électronique de facturation du client \(BT-49\)\./, 'FE : BT-49 seule');
+      assert.equal(signaux.deux.length, 2, `DEUX : deux signaux : ${JSON.stringify(signaux.deux)}`);
+      assert.equal(signaux.deux[0], typePays('B2B France', 'Belgique'), 'DEUX : type et pays d’abord');
+      assert.match(signaux.deux[1], /^Données manquantes pour la facture électronique : adresse électronique de facturation du client \(BT-49\)/, 'DEUX : facture électronique ensuite');
+
+      const lieu = await contrat('lieu', particulier, MAINT);
+      const pays = await contrat('pays', b2bUe);
+      const fe = await contrat('FE', sansBt49);
+      const deux = await contrat('deux signaux', belge);
+      const attendus = [
+        [lieu, TEXTES.signal(...signaux.lieu)],
+        [pays, TEXTES.signal(...signaux.pays)],
+        [fe, TEXTES.signal(...signaux.fe)],
+        [deux, `Signal du brouillon, facture non émise : ${signaux.deux[0]} ${signaux.deux[1]}`],
+      ];
+      const sequence = await b.sequence(annee());
+      const verifierRefus = async (passage, quoi) => {
+        assert.deepEqual([passage.statut, passage.facturesEmises, passage.erreurs], ['REUSSIE', 0, []], `${quoi} : passage réussi, rien d’émis`);
+        for (const [c, motif] of attendus) {
+          assert.deepEqual(refuseesDe(passage, c.id).map((p) => [p.periodeDebut, p.libelle, p.motif]), [[J(), c.libelle, motif]], `${quoi} : ${c.libelle}`);
+          assert.deepEqual(await toutesFacturesDuContrat(c.id), [], `${quoi} : ${c.libelle}, aucune facture, pas même un brouillon`);
+        }
+        assert.deepEqual((await passageEnBase(passage.id)).periodesRefusees.filter((p) => attendus.some(([c]) => c.id === p.contratId)).map((p) => p.motif).sort(),
+          attendus.map(([, motif]) => motif).sort(), `${quoi} : motifs consignés en base`);
+        assert.equal(await b.sequence(annee()), sequence, `${quoi} : aucun numéro consommé`);
+      };
+      const avant = await b.empreinte();
+      await verifierRefus(await passageManuel(b.par('AT')), 'premier passage');
+      assert.deepEqual(tablesChangees(avant, await b.empreinte()), [TABLE_PASSAGES], 'seule la ligne du passage est écrite');
+      for (const code of ['SA', 'AT']) {
+        const listees = (await lireEtat(b.par(code))).periodesSansFacture.filter((p) => attendus.some(([c]) => c.id === p.contrat.id));
+        assert.deepEqual(trie(listees.map((p) => [p.contrat.id, p.periodeDebut, p.statutFacturation, p.avantActivation, p.clientDesactive, p.repriseAutomatique].join(' '))),
+          trie(attendus.map(([c]) => [c.id, J(), 'A_FACTURER', false, false, true].join(' '))), `${code} : périodes listées, reprises au passage suivant`);
+      }
+      await verifierRefus(await passageManuel(), 'second passage');
+
+      // Signaux levés : contrat de maintenance rattaché (site du particulier) ; adresse électronique de facturation renseignée.
+      const maintenance = await b.ok(b.appeler('post', '/contrats-maintenance', {
+        clientId: particulier.id, titre: `TEST K-2c contrat de maintenance ${s}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-01-2025', siteId: particulier.site.id,
+      }), 201);
+      await b.ok(b.appeler('post', `/contrats-recurrents/${lieu.id}/rattachement`, { contratMaintenanceId: maintenance.id, motif: 'TEST K-2c rattachement du contrat de maintenance' }));
+      await completerFe(sansBt49);
+      // PAYS : facturé à la main malgré le signal (il n'empêche que la facture émise par Iris) ; DEUX : annulé.
+      const aLaMain = await b.emise((await b.facturer(pays.id, J())).id);
+      assert.equal(rang(aLaMain.numero), sequence + 1, 'PAYS : émise à la main, numéro suivant');
+      await annuler(deux);
+      const leve = await passageManuel();
+      assert.deepEqual([leve.statut, leve.facturesEmises, leve.periodesRefusees, leve.erreurs], ['REUSSIE', 2, [], []], 'signaux levés : LIEU et FE facturés');
+      const rangs = [];
+      for (const c of [lieu, fe]) {
+        const ids = await factureDePeriode(c.id, J());
+        assert.equal(ids.length, 1, `${c.libelle} : une facture`);
+        const f = await factureEnBase(ids[0]);
+        assert.deepEqual([f.statut, f.creeParType, f.dateEmission], ['EMISE', COMPTE_SYSTEME.type, J()], `${c.libelle} : émise par Iris, datée du jour`);
+        rangs.push(String(rang(f.numero)));
+      }
+      assert.deepEqual(trie(rangs), trie([sequence + 2, sequence + 3].map(String)), 'numéros suivants, sans trou');
+    });
+
+    // Contrainte de cohérence de la table des passages (migration de K-2c) : le statut « jour non ouvré » n'est admis que pour un
+    // passage automatique sans bilan (aucune facture, aucune période refusée, aucune erreur) ; jamais pour un passage manuel (C3 :
+    // refusé ce jour-là). Chaque refus a son témoin admis, qui ne diffère que par le statut ou le déclenchement. Écarte un passage
+    // « jour non ouvré » qui porterait des factures (bilan d'un jour où rien ne s'émet).
+    test('K-2c — table des passages : « jour non ouvré » admis pour un passage automatique sans bilan ; refusé avec une facture, une période refusée ou une erreur, ou pour un passage manuel', async () => {
+      const jour = '2001-03-04';
+      const passage = ({ declenchement = 'AUTOMATIQUE', statut = 'JOUR_NON_OUVRE', facturesEmises = 0, periodesRefusees = '[]', erreurs = '[]' } = {}) => {
+        const auto = declenchement === 'AUTOMATIQUE';
+        return [`INSERT INTO "${TABLE_PASSAGES}" ("id", "jour", "declenchement", "cleJourAutomatique", "auteurId", "auteurNom", "statut", "facturesEmises", "periodesRefusees", "erreurs", "fin")
+          VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, now())`,
+        [randomUUID(), jour, declenchement, auto ? jour : null, auto ? COMPTE_SYSTEME.id : b.secours.id, auto ? COMPTE_SYSTEME.nom : b.secours.name, statut, facturesEmises, periodesRefusees, erreurs]];
+      };
+      const refusee = '[{"contratId":"x","motif":"TEST"}]';
+      const erreur = '[{"contratId":"x","message":"TEST"}]';
+      assert.equal(await b.essaiSql([passage()]), null, 'jour non ouvré, passage automatique sans bilan : admis');
+      for (const [quoi, extra] of [['avec une facture', { facturesEmises: 1 }], ['avec une période refusée', { periodesRefusees: refusee }], ['avec une erreur', { erreurs: erreur }], ['passage manuel', { declenchement: 'MANUEL' }]]) {
+        assert.equal(await b.essaiSql([passage({ ...extra, statut: extra.declenchement ? 'REUSSIE' : 'ECHEC' })]), null, `${quoi} : témoin admis sous un autre statut`);
+        const refus = await b.essaiSql([passage(extra)]);
+        assert.equal(refus?.constraint, 'ExecutionFacturationAutomatique_coherence_check', `${quoi} : refusé par la contrainte de cohérence (${JSON.stringify(refus)})`);
+      }
+    });
+
+    // Lot K-2c : un jour non ouvré, le passage manuel est refusé ; l'alerte d'un passage en échec ou interrompu propose donc la
+    // relance le prochain jour ouvré (« relancez-la le JJ-MM-AAAA, prochain jour ouvré »), et non le jour même ; un jour ouvré,
+    // « relancez-la ». Passage interrompu : ligne « en cours » écrite en base, lue deux heures plus tard (instant passé à l'état) ;
+    // passage en échec : ligne « échec » à deux erreurs écrite en base, devenue le dernier passage. Le jour lu est rendu non
+    // ouvré, ainsi que son lendemain (le prochain jour ouvré n'est pas le lendemain). Écarte une alerte qui propose une relance
+    // que le passage manuel refuserait ; un prochain jour ouvré pris au lendemain ; une date au format AAAA-MM-JJ.
+    test('K-2c — alertes un jour non ouvré : échec et interruption proposent la relance le prochain jour ouvré (JJ-MM-AAAA) ; un jour ouvré, « relancez-la »', async () => {
+      await reglerDepuis(M0());
+      const interrompu = randomUUID();
+      await b.sql.query(`INSERT INTO "${TABLE_PASSAGES}" ("id", "jour", "declenchement", "auteurId", "auteurNom", "statut") VALUES ($1, $2::date, 'MANUEL', $3, $4, 'EN_COURS')`, [interrompu, J(), b.secours.id, b.secours.name]);
+      const plusTard = new Date(Date.now() + 2 * 3_600_000);
+      const jourLu = jourSociete(plusTard);
+      let lu = await fa.etatFacturationAutomatique('SUPERADMIN', plusTard);
+      assert.deepEqual([lu.derniereExecution?.id, lu.jourOuvre, lu.alerte], [interrompu, true, TEXTES.alerteInterrompu(fr(J()))], 'jour ouvré : « relancez-la »');
+      await sousCalendrier(sauf(jourLu, ajouterJours(jourLu, 1)), [], async () => {
+        lu = await fa.etatFacturationAutomatique('SUPERADMIN', plusTard);
+        const prochain = ajouterJours(jourLu, 2);
+        assert.deepEqual([lu.jourOuvre, lu.prochainJourOuvre, lu.alerte], [false, prochain, TEXTES.alerteInterrompu(fr(J()), fr(prochain))], 'jour non ouvré : relance le prochain jour ouvré');
+      });
+
+      const echec = randomUUID();
+      await b.sql.query(`INSERT INTO "${TABLE_PASSAGES}" ("id", "jour", "declenchement", "auteurId", "auteurNom", "statut", "fin", "erreurs")
+        VALUES ($1, $2::date, 'MANUEL', $3, $4, 'ECHEC', now(), $5::jsonb)`, [echec, J(), b.secours.id, b.secours.name, JSON.stringify([
+        { contratId: null, libelle: null, periodeDebut: null, message: 'TEST erreur 1' }, { contratId: null, libelle: null, periodeDebut: null, message: 'TEST erreur 2' }])]);
+      lu = await lireEtat();
+      assert.deepEqual([lu.derniereExecution?.id, lu.alerte], [echec, TEXTES.alerteEchec(fr(J()), 2)], 'jour ouvré : « Une fois la cause corrigée, relancez-la. »');
+      await sousCalendrier(sauf(J(), ajouterJours(J(), 1)), [], async () => {
+        const prochain = ajouterJours(J(), 2);
+        for (const code of ['SA', 'AT']) {
+          lu = await lireEtat(b.par(code));
+          assert.deepEqual([lu.jourOuvre, lu.prochainJourOuvre, lu.alerte], [false, prochain, TEXTES.alerteEchec(fr(J()), 2, fr(prochain))], `${code} : jour non ouvré, relance le prochain jour ouvré`);
+        }
+      });
+      // Un passage suivant devient le dernier passage : plus d'alerte.
+      await passageManuel();
+      assert.equal((await lireEtat()).alerte, null);
+    });
+
+    // B2 du contrôle avant le code de K-2c : le passage consigné d'un jour non ouvré n'est jamais le « dernier passage » affiché
+    // (il n'a rien tenté : son bilan vide masquerait un échec ou des refus), même s'il est le plus récent ; il compte en revanche
+    // comme passage automatique pour l'alerte du minuteur (sinon, chaque lundi, l'alerte « n'a pas tourné depuis » sonnerait pour
+    // le vendredi). Passage automatique de J+2, jour rendu non ouvré, joué maintenant (instant de midi de J+2 en argument) : sa
+    // ligne est la plus récente de la table. Le lendemain (J+3), aucune alerte de passage manquant (seule reste, le cas échéant,
+    // celle des factures non transmises) ; le surlendemain (J+4), l'alerte date du jour non ouvré. Dernier test du fichier : la clé
+    // de J+2 reste consommée. Écarte un dernier passage lu sans exclure ce statut ; un passage du jour non ouvré ignoré par
+    // l'alerte du minuteur (alerte datée de J dès J+3).
+    test('K-2c — passage d’un jour non ouvré : jamais affiché comme dernier passage, même le plus récent ; compté comme passage automatique pour l’alerte du minuteur', async () => {
+      await reglerDepuis(M0());
+      const dernier = await passageManuel();
+      const j2 = ajouterJours(J(), 2);
+      let jno;
+      await sousCalendrier(sauf(j2), [], async () => {
+        jno = normaliser(await automatique(midi(j2)));
+      });
+      assert.deepEqual([jno.statut, jno.jour, jno.declenchement], ['JOUR_NON_OUVRE', j2, 'AUTOMATIQUE'], 'passage du jour non ouvré consigné');
+      assert.ok(jno.debut >= dernier.debut, 'témoin : la ligne du jour non ouvré est la plus récente');
+      for (const code of ['SA', 'AT']) {
+        const lu = await lireEtat(b.par(code));
+        assert.equal(lu.derniereExecution?.id, dernier.id, `${code} : dernier passage affiché, celui qui a tenté de facturer`);
+        assert.equal(lu.derniereExecutionAutomatique?.id, jno.id, `${code} : dernier passage automatique, jour non ouvré compris`);
+      }
+      const nonTransmises = (await lireEtat()).facturesAEnvoyer.length;
+      const auJour = async (iso) => fa.etatFacturationAutomatique('SUPERADMIN', midi(iso));
+      const j3 = await auJour(ajouterJours(J(), 3));
+      assert.equal(j3.alerte, nonTransmises ? TEXTES.alerteNonEnvoyees(nonTransmises) : null, 'lendemain du jour non ouvré : aucune alerte de passage manquant');
+      const j4 = await auJour(ajouterJours(J(), 4));
+      if (process.env.FACTURATION_AUTOMATIQUE?.trim() !== '0') {
+        assert.equal(j4.alerte, TEXTES.alerteAbsent(fr(j2)), 'surlendemain : alerte datée du jour non ouvré');
+      } else {
+        assert.equal(j4.alerte, nonTransmises ? TEXTES.alerteNonEnvoyees(nonTransmises) : null, 'minuteur arrêté : pas d’alerte de passage manquant');
       }
     });
   });

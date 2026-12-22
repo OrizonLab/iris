@@ -18,9 +18,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fmtEuroCentime, fmtMontantDocument } from '../src/lib/formats.ts';
 import {
-  MESSAGE_LECTURE_IMPOSSIBLE, NOTE_TRANSMISSION, TEXTE_ACTIVATION, TITRE_PERIODES_REFUSEES, bilanFacturation, etatActivation, libelleDeclenchement,
-  montantPeriode, periodeDe, refuseeAuDernierPassage, suitePeriode, type PeriodeRefusee,
+  MESSAGE_LECTURE_IMPOSSIBLE, NOTE_TRANSMISSION, TEXTE_ACTIVATION, TITRE_PERIODES_REFUSEES, TITRE_PERIODES_REFUSEES_DESACTIVEE, bilanFacturation, etatActivation,
+  libelleDeclenchement, montantPeriode, noteJourNonOuvre, periodeDe, refuseeAuDernierPassage, suitePeriode, titrePeriodesRefusees, type PeriodeRefusee,
 } from '../src/lib/facturationAutomatique.ts';
+import { JOURS_FERIES, JOURS_SEMAINE, libelleJoursFeries, libelleJoursOuvres } from '../src/lib/calendrier.ts';
 
 const NNBSP = '\u202f'; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
 const NBSP = '\u00a0'; // espace insécable, avant « € » au centime en devise
@@ -108,12 +109,12 @@ test('le montant d’une période due sans facture se lit au format des document
 // passage » pour une période refusée (texte d'avant l'avis) ; « Refusée… » pour une période que le passage ne reprend plus ; une
 // période tenue pour refusée par défaut.
 test('la suite d’une période due sans facture : « Facturée par Iris au prochain passage », « Refusée au dernier passage… » quand le dernier passage l’a refusée, ou « À facturer à la main » (R-984-2)', () => {
-  assert.equal(suitePeriode({ repriseAutomatique: true }), PAR_IRIS);
-  assert.equal(suitePeriode({ repriseAutomatique: true }, false), PAR_IRIS);
-  assert.equal(suitePeriode({ repriseAutomatique: true }, true), REFUSEE);
-  assert.equal(suitePeriode({ repriseAutomatique: false }), A_LA_MAIN);
-  assert.equal(suitePeriode({ repriseAutomatique: false }, false), A_LA_MAIN);
-  assert.equal(suitePeriode({ repriseAutomatique: false }, true), A_LA_MAIN, 'non reprise par Iris : à la main, même refusée');
+  assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }), PAR_IRIS);
+  assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, false), PAR_IRIS);
+  assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, true), REFUSEE);
+  assert.equal(suitePeriode({ repriseAutomatique: false, clientDesactive: false }), A_LA_MAIN);
+  assert.equal(suitePeriode({ repriseAutomatique: false, clientDesactive: false }, false), A_LA_MAIN);
+  assert.equal(suitePeriode({ repriseAutomatique: false, clientDesactive: false }, true), A_LA_MAIN, 'non reprise par Iris : à la main, même refusée');
   assert.ok(!REFUSEE.includes('\''), 'apostrophe typographique');
 });
 
@@ -135,8 +136,8 @@ test('une période est « refusée au dernier passage » si ce passage a refusé
   assert.equal(refuseeAuDernierPassage(periode, { periodesRefusees: [refus('c2', '2026-12-01'), refus('c1', '2026-11-01'), refus('c1', '2026-12-01')] }), true, 'refus après d’autres');
   // L'écran en tire la suite de la période, comme ci-dessus.
   const derniere = { periodesRefusees: [refus('c1', '2026-12-01')] };
-  assert.equal(suitePeriode({ repriseAutomatique: true }, refuseeAuDernierPassage(periode, derniere)), REFUSEE);
-  assert.equal(suitePeriode({ repriseAutomatique: true }, refuseeAuDernierPassage({ ...periode, periodeDebut: '2027-01-01' }, derniere)), PAR_IRIS);
+  assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, refuseeAuDernierPassage(periode, derniere)), REFUSEE);
+  assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, refuseeAuDernierPassage({ ...periode, periodeDebut: '2027-01-01' }, derniere)), PAR_IRIS);
 });
 
 // R-984-2 (levée (b)) : titre de la liste des refus du dernier passage, mot pour mot. Lecture écartée : l'ancien titre « Périodes
@@ -159,7 +160,7 @@ test('la note de la liste des factures à transmettre dit que seul un envoi par 
   assert.ok(!NOTE_TRANSMISSION.includes('dès qu’un envoi est enregistré'), 'ancienne note retirée');
   assert.ok(!COMPOSANT.includes('dès qu’un envoi est enregistré'), 'ancienne note retirée du composant');
   for (const texte of [TEXTE_ACTIVATION, TITRE_PERIODES_REFUSEES, MESSAGE_LECTURE_IMPOSSIBLE, PAR_IRIS, A_LA_MAIN, REFUSEE,
-    suitePeriode({ repriseAutomatique: true }, true), montantPeriode({ statutFacturation: 'COMPLEMENT_A_FACTURER', totalHt: 1 })]) {
+    suitePeriode({ repriseAutomatique: true, clientDesactive: false }, true), montantPeriode({ statutFacturation: 'COMPLEMENT_A_FACTURER', totalHt: 1 })]) {
     assert.doesNotMatch(texte, /courriel|e-mail|mail|envo[iy]/i, texte);
   }
   // Le composant n'écrit « courriel » nulle part lui-même : la note vient de NOTE_TRANSMISSION.
@@ -179,7 +180,14 @@ test('la note de la liste des factures à transmettre dit que seul un envoi par 
 // (N-984-3) ; « celles d'aujourd'hui dans les 15 minutes », promesse ferme (N-984-1) ; un texte muet sur les périodes d'avant
 // l'activation (N-984-1) ; « une erreur se corrige par un avoir. », sans la nouvelle facture (N-984-4).
 test('le texte d’activation dit ce que l’activation déclenche, « transmet » par le canal exigé, sans « envoyer » ni « courriel » (C2, C4 ; N-984-1, N-984-3, N-984-4)', () => {
-  assert.match(TEXTE_ACTIVATION, /^Une fois activée, Iris crée et émet la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour, puis chaque jour vers minuit, ou quand un passage est lancé ici\. /);
+  // Lot K-2c (réponses de Nelson du 22-12-2026 à Q-981-1, « Le jour ouvré suivant », et à Q-981-3, « Ne pas l'émettre, la
+  // lister ») : les jours ouvrés seulement ; une période prévue un jour non ouvré facturée le jour ouvré suivant, à la date de
+  // ce jour ; un brouillon qui porte un signal n'est pas émis, sa période est listée parmi les refus. Lectures écartées : le
+  // texte de K-2b (« chaque jour vers minuit », sans jour ouvré) ; une période d'un jour non ouvré datée de sa date prévue.
+  assert.match(TEXTE_ACTIVATION, /^Une fois activée, Iris crée et émet, les jours ouvrés, la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour si c’est un jour ouvré, puis chaque jour ouvré vers minuit, ou quand un passage est lancé ici\. /);
+  assert.match(TEXTE_ACTIVATION, / Une période prévue un jour non ouvré est facturée le jour ouvré suivant, à la date de ce jour\. /, 'Q-981-1');
+  assert.match(TEXTE_ACTIVATION, / Une facture dont le brouillon porte un signal à vérifier n’est pas émise : sa période est listée parmi les refus\. /, 'Q-981-3');
+  assert.doesNotMatch(TEXTE_ACTIVATION, /puis chaque jour vers minuit/, 'texte de K-2b retiré');
   assert.match(TEXTE_ACTIVATION, / Le journal en donne pour auteur le compte « Iris \(automatique\) »\. /, 'N-984-3');
   assert.doesNotMatch(TEXTE_ACTIVATION, /au nom du compte/, 'N-984-3 : la facture n’est pas émise au nom du compte');
   assert.doesNotMatch(TEXTE_ACTIVATION, /celles d’aujourd’hui dans les 15 minutes/, 'N-984-1 : pas de promesse ferme');
@@ -192,4 +200,74 @@ test('le texte d’activation dit ce que l’activation déclenche, « transmet 
   assert.ok(SERVEUR.includes('transmettez-la sans attendre, par le canal exigé pour ce client.'), 'alerte du serveur au singulier');
   assert.ok(SERVEUR.includes('transmettez-les sans attendre, par le canal exigé pour chaque client.'), 'alerte du serveur au pluriel');
   assert.ok(!/envoyez-l[ae]s? sans attendre/.test(SERVEUR), 'ancien texte « envoyez-la sans attendre » retiré');
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Lot K-2c (PR #986) : jour non ouvré, client désactivé, titre des refus une fois désactivée, calendrier de la société.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+// N2 et N5 de #985 (lot K-2c) : une période d'un client désactivé (le serveur la rend `clientDesactive: true`,
+// `repriseAutomatique: false`) se lit « Client désactivé : réactivez-le pour la facturer », avant toute autre suite. Lectures
+// écartées : « À facturer à la main » (la facture à la main est refusée tant que le client est désactivé) ; « Refusée au
+// dernier passage… » (le passage la refuse tant que le client est désactivé, et la reprend une fois réactivé).
+test('la suite d’une période d’un client désactivé : « Client désactivé : réactivez-le pour la facturer », avant toute autre (K-2c)', () => {
+  const DESACTIVE = 'Client désactivé : réactivez-le pour la facturer';
+  for (const repriseAutomatique of [false, true]) {
+    for (const refusee of [false, true]) {
+      assert.equal(suitePeriode({ repriseAutomatique, clientDesactive: true }, refusee), DESACTIVE, `reprise ${repriseAutomatique}, refusée ${refusee}`);
+    }
+  }
+  // Client actif : suites de K-2b, inchangées (témoins).
+  assert.equal(suitePeriode({ repriseAutomatique: false, clientDesactive: false }, true), A_LA_MAIN);
+  assert.equal(suitePeriode({ repriseAutomatique: true, clientDesactive: false }, true), REFUSEE);
+  assert.ok(!DESACTIVE.includes('\''), 'apostrophe typographique');
+  assert.doesNotMatch(DESACTIVE, /courriel|e-mail|envo[iy]/i);
+});
+
+// N6 de #985 (lot K-2c) : une fois la facturation automatique désactivée, aucun passage ne reprend les périodes refusées du
+// dernier passage : le titre de leur liste le dit, et renvoie à la facturation à la main. Lecture écartée : « Iris les reprend
+// à chaque passage » affiché alors qu'aucun passage n'aura lieu.
+test('le titre des périodes refusées du dernier passage, une fois la facturation automatique désactivée : « facturez-les à la main », sans reprise par Iris (N6 de #985)', () => {
+  assert.equal(titrePeriodesRefusees(true), TITRE_PERIODES_REFUSEES);
+  assert.equal(titrePeriodesRefusees(false), 'Périodes refusées au dernier passage : la facturation automatique est désactivée, facturez-les à la main');
+  assert.equal(TITRE_PERIODES_REFUSEES_DESACTIVEE, titrePeriodesRefusees(false));
+  assert.doesNotMatch(titrePeriodesRefusees(false), /reprend/);
+  assert.ok(!TITRE_PERIODES_REFUSEES_DESACTIVEE.includes('\''), 'apostrophe typographique');
+  assert.match(COMPOSANT, /titrePeriodesRefusees\(active\)/, 'le composant choisit le titre selon le réglage');
+});
+
+// Q-981-1 (« Le jour ouvré suivant ») et C3 de K-2c : un jour non ouvré, l'écran dit qu'Iris n'émet aucune facture, et jusqu'à
+// quel jour (le prochain jour ouvré, en JJ-MM-AAAA, lu tel qu'écrit : sous TZ=Pacific/Gambier, « 2027-01-04T00:00:00.000Z »
+// relu par Date serait le 03-01-2027) ; le bouton de lancement est grisé (le serveur refuse le passage ce jour-là). Lectures
+// écartées : la date ISO ; la veille ; « avant le » sans date quand le prochain jour ouvré n'est pas connu.
+test('un jour non ouvré : « Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture avant le JJ-MM-AAAA. », lancement grisé (K-2c)', () => {
+  assert.equal(noteJourNonOuvre('2027-01-04'), 'Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture avant le 04-01-2027.');
+  assert.equal(noteJourNonOuvre('2027-01-04T00:00:00.000Z'), 'Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture avant le 04-01-2027.');
+  assert.equal(noteJourNonOuvre(null), 'Aujourd’hui n’est pas un jour ouvré : Iris n’émet aucune facture.');
+  assert.ok(!noteJourNonOuvre(null).includes('\''), 'apostrophe typographique');
+  assert.match(COMPOSANT, /!etat\.jourOuvre && <p[^>]*>\{noteJourNonOuvre\(etat\.prochainJourOuvre\)\}/, 'note montrée un jour non ouvré');
+  assert.match(COMPOSANT, /disabled=\{enCours \|\| !depuis \|\| !etat\.jourOuvre\}/, 'lancement grisé un jour non ouvré');
+});
+
+// Calendrier de la société (client/src/lib/calendrier.ts, C1 et C2 de K-2c) : jours de la semaine numérotés comme la norme ISO,
+// libellés en français ; jours ouvrés lus « du lundi au vendredi » (trois jours au moins qui se suivent), « tous les jours »,
+// sinon énumérés (« lundi, mercredi et vendredi ») ; jours fériés énumérés dans l'ordre de la liste, « aucun » pour une liste
+// vide, un code inconnu gardé tel quel en fin de liste. Lectures écartées : l'ordre de la saisie ; un doublon répété ;
+// « du samedi au dimanche » pour deux jours ; une liste vide affichée vide ; un code inconnu perdu.
+test('calendrier de la société : libellés des jours ouvrés et des jours fériés retenus (K-2c)', () => {
+  assert.deepEqual(JOURS_SEMAINE.map((j) => [j.numero, j.libelle]), [[1, 'lundi'], [2, 'mardi'], [3, 'mercredi'], [4, 'jeudi'], [5, 'vendredi'], [6, 'samedi'], [7, 'dimanche']]);
+  assert.deepEqual(JOURS_FERIES.map((f) => f.libelle), ['1er janvier', 'vendredi saint (Alsace-Moselle)', 'lundi de Pâques', '1er mai', '8 mai', 'Ascension', 'lundi de Pentecôte',
+    '14 juillet', '15 août', '1er novembre', '11 novembre', '25 décembre', '26 décembre (Alsace-Moselle)']);
+  for (const [jours, attendu] of [
+    [[1, 2, 3, 4, 5], 'du lundi au vendredi'], [[5, 4, 3, 2, 1, 1], 'du lundi au vendredi'], [[1, 2, 3, 4, 5, 6], 'du lundi au samedi'],
+    [[1, 2, 3, 4, 5, 6, 7], 'tous les jours'], [[1, 3, 5], 'lundi, mercredi et vendredi'], [[6, 7], 'samedi et dimanche'], [[7], 'dimanche'],
+    [[2, 3, 4], 'du mardi au jeudi'], [[1, 2, 4], 'lundi, mardi et jeudi'], [[], 'aucun'],
+  ] as Array<[number[], string]>) assert.equal(libelleJoursOuvres(jours), attendu, JSON.stringify(jours));
+  const LEGAUX = JOURS_FERIES.filter((f) => f.legal).map((f) => f.code);
+  assert.equal(libelleJoursFeries(LEGAUX), '1er janvier, lundi de Pâques, 1er mai, 8 mai, Ascension, lundi de Pentecôte, 14 juillet, 15 août, 1er novembre, 11 novembre et 25 décembre');
+  assert.equal(libelleJoursFeries(['NOEL', 'JOUR_DE_L_AN']), '1er janvier et 25 décembre', 'ordre de la liste');
+  assert.equal(libelleJoursFeries(['SAINT_ETIENNE']), '26 décembre (Alsace-Moselle)');
+  assert.equal(libelleJoursFeries([]), 'aucun');
+  assert.equal(libelleJoursFeries(['NOEL', 'CODE_INCONNU']), '25 décembre et CODE_INCONNU', 'code inconnu gardé');
+  for (const texte of [...JOURS_FERIES.map((f) => f.libelle), libelleJoursFeries(LEGAUX)]) assert.ok(!texte.includes('\''), `apostrophe typographique : ${texte}`);
 });

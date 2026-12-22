@@ -35,6 +35,12 @@ import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 // entrées du journal des paramètres et des droits (liste et source) et rejoint la ligne des données sans lien comptable (donnée et
 // source complétées) ; la nature de la ligne du gel dit que pose et levée sont gardées comme les données sans lien comptable.
 //
+// Lot K-2c (PR #986 ; décision de Nelson du 22-12-2026, « Dix ans, comme les factures », question Q-981-4) : quinze lignes ; une
+// ligne « Passages de la facturation automatique des contrats récurrents », cinquième, après les envois des pièces (place du
+// tableau de docs/CONSERVATION-DONNEES.md), règle des dix ans lue de l'API depuis le jour du début du passage, choix de la société,
+// appliquée. Sa source cite « BOI-CF-COM-10-10-30 » : la garde des codes lit une référence BOI d'un bloc (admise par B3). Texte de
+// la source : la durée « comme le journal des factures » vient de l'API (N3, seule source), comme sur les autres lignes.
+//
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre.
 // Il efface les dates de l'exercice avant et après chaque parcours qui en saisit un (aucune clôture n'y devient passée), comme
 // exercice-comptable.spec.ts et archives-catalogue.spec.ts, et rend aux deux durées leur valeur d'avant.
@@ -75,7 +81,7 @@ const jours = (n: number) => `${n} ${n === 1 ? 'jour' : 'jours'}`;
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 const enFrancais = (noms: string[]) => (noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
 
-// Quatorze lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
+// Quinze lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
 function lignesAttendues(v: Valeurs): string[][] {
   const dix = ans(v.conservationReferentielsAns);
   const regleDix = `${majuscule(dix)} (règle des ${dix})`;
@@ -93,6 +99,9 @@ function lignesAttendues(v: Valeurs): string[][] {
     ['Compte rendu d’intervention non signé : texte et auteur, et son entrée du journal des chantiers', dureeComptesRendus, `Plus tardive de la création du compte rendu et des factures ou avoirs émis rattachés à l’intervention, ${RATTACHEMENTS}`, 'Règle légale pour une intervention facturée ; même durée que le compte rendu signé, par choix de la société (décision du 19-12-2026), pour une intervention non facturée ; plancher non réglable, durée supplémentaire réglable (aucune à l’installation)', 'Intervention facturée : piste d’audit fiable, comme le compte rendu signé (BOI-TVA-DECLA-30-20-30-20 § 130 et 170 ; BOI-BIC-DECLA-30-10-20-40 § 490) ; intervention non facturée : aucune durée légale, durée choisie par la société (règlement général sur la protection des données, art. 5, 1, e), à valider par le juriste', APPLIQUEE],
     ['Journal des factures et des avoirs, du plan comptable et des règles comptables', `${regleDix} ; jamais pour l’annulation d’une facture annulée sans avoir`, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 220 et 480', APPLIQUEE],
     ['Envois des factures, avoirs, devis et contrats de maintenance', regleDix, 'Date de l’envoi', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 70 et 120 ; BOI-BIC-DECLA-30-10-20-40 § 490', APPLIQUEE],
+    // Lot K-2c : passages de la facturation automatique (lectures écartées : la ligne absente ; « Règle légale, non réglable » ;
+    // un départ à la fin du passage ; « dix ans » écrit en dur dans la source quand l'API rend une autre durée, N3).
+    ['Passages de la facturation automatique des contrats récurrents (factures émises, périodes refusées et leur motif)', regleDix, 'Jour du début du passage', 'Choix de la société (décision du 22-12-2026 : même durée que les factures)', `Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) ; ${dix}, comme le journal des factures`, APPLIQUEE],
     ['Envois des comptes rendus d’intervention et des rapports de chantier', `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`, 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi', 'Choix de la société, qui suit les comptes rendus', 'Celle des comptes rendus (deux premières lignes), qu’elle suit', APPLIQUEE],
     ['Journal des chantiers : heures, achats, coûts des interventions, contrats de maintenance, contrats récurrents, chantiers et devis', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 70, 90 et 130', APPLIQUEE],
     ['Journal des chantiers : changement de l’identité fiscale ou du pays de facturation d’un client', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 120', APPLIQUEE],
@@ -107,10 +116,11 @@ function lignesAttendues(v: Valeurs): string[][] {
 }
 const RANG_COMPTE_RENDU_SIGNE = 0;
 const RANG_COMPTE_RENDU_NON_SIGNE = 1;
-const RANG_INTERVENTIONS = 7;
-const RANG_SANS_LIEN = 8;
-const RANG_REFERENTIELS = 10;
-const RANG_AUTRES_TYPES = 11;
+// Lot K-2c : la ligne des passages de la facturation automatique, cinquième, décale les suivantes d'un rang.
+const RANG_INTERVENTIONS = 8;
+const RANG_SANS_LIEN = 9;
+const RANG_REFERENTIELS = 11;
+const RANG_AUTRES_TYPES = 12;
 
 // --- Appels ---
 async function lireJournal(request: APIRequestContext, token: string) {
@@ -190,7 +200,9 @@ async function lignesAffichees(page: Page) {
 // Codes et noms techniques qui ne doivent pas paraître à l'écran (B3 : références admises LPF, C. com., C. civ., C. consom.,
 // BOI, CNIL, fiche F10029 ; ni nom de table, ni code interne QN-, RB-, #). Consigne de Claude Code du 19-12-2026 sur la PR 958 :
 // ni lot (« lot C »), ni PR, ni issue, ni réserve (« RT-958-1 ») ou remarque (« E10 ») de la relecture.
-function codesAffiches(texte: string): string[] {
+function codesAffiches(brut: string): string[] {
+  // Lot K-2c : une référence BOI (« BOI-CF-COM-10-10-30 ») est admise d'un bloc ; le reste du texte reste contrôlé.
+  const texte = brut.replace(/\bBOI(?:-[A-Z0-9]+)+\b/g, 'BOI');
   const admis = new Set(['LPF', 'BOI', 'TVA', 'DECLA', 'BIC', 'CNIL']);
   return [
     ...(texte.match(/#|`|\b(?:QN|QC|QK|RB|RT|NC|R|N|C|E|T)-[A-Z]?\d\S*|\b[A-Z]+_[A-Z_]+\b|\b[a-z]+[A-Z]\w*\b|\b[A-Z][a-z]+[A-Z]\w*\b/g) ?? []),
@@ -206,7 +218,7 @@ async function verifierOnglet(page: Page, quoi: string, v: Valeurs) {
   await expect(vue.getByText(REGLAGES, { exact: true }), quoi).toBeVisible();
   await expect(vue.getByText(JURISTE, { exact: true }), quoi).toBeVisible();
   await expect(tableau(page).getByRole('columnheader'), quoi).toHaveText(COLONNES);
-  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(14);
+  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(15);
   expect(await lignesAffichees(page), quoi).toEqual(lignesAttendues(v));
   // En lecture seule (C1 : les réglages restent dans l'onglet « Journal ») : aucun champ, aucun bouton, aucun formulaire.
   await expect(vue.locator('input, select, textarea, button, form'), quoi).toHaveCount(0);
@@ -224,7 +236,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // actuelle (90 jours et 5 ans à l'installation) ; les données encore conservées sans limite ». Lectures écartées : un onglet
   // réservé au super administrateur (comme le réglage), ou fermé au directeur ; un tableau partiel ; un champ de réglage dans
   // l'onglet ; une écriture envoyée au serveur par la simple consultation ; une valeur de réglage autre que celle de l'API.
-  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : quatorze lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
+  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : quinze lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
     const valeurs = await lireJournal(request, session.token);
     // Témoin : durée légale et types protégés de l'API à l'installation (sources du serveur).
     expect(valeurs.conservationReferentielsAns).toBe(10);
@@ -318,7 +330,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
         expect((await exercices.json() as { renseigne: boolean }).renseigne, quoi).toBe(false);
         const note = onglet(page).getByRole('note');
         await expect(note, quoi).toHaveText(AVERTISSEMENT);
-        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(14);
+        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(15);
       }
 
       const T = await aujourdhuiSociete(request, session.token);
@@ -330,7 +342,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       await page.goto('/admin', { waitUntil: 'networkidle' });
       let lecture = await ouvrirConservation(page);
       expect((await lecture.exercices.json() as { renseigne: boolean }).renseigne).toBe(true);
-      await expect(tableau(page).getByRole('rowheader')).toHaveCount(14);
+      await expect(tableau(page).getByRole('rowheader')).toHaveCount(15);
       await laisserRendre(page);
       await expect(onglet(page).getByRole('note')).toHaveCount(0);
       await expect(page.getByText(AVERTISSEMENT)).toHaveCount(0);
@@ -359,7 +371,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       const { exercices } = await ouvrirConservation(vue);
       expect(exercices.status()).toBe(500);
       expect(refusees).toBeGreaterThan(0);
-      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(14);
+      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(15);
       await laisserRendre(vue);
       await expect(onglet(vue).getByRole('note')).toHaveCount(0);
       await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
@@ -490,7 +502,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     await page.unroute(lectureJournal);
     await vue.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await ouvrirConservation(vue);
-    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(14);
+    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(15);
     await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
   });
 });
