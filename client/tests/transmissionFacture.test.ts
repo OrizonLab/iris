@@ -16,6 +16,8 @@ import {
   CANAUX_TRANSMISSION, CODE_AVERTISSEMENT_A_CONFIRMER, LIBELLES_CANAL_TRANSMISSION, MOTIF_ANNULATION_MAX, MOTIF_ANNULATION_MIN,
   OPTIONS_CANAL_TRANSMISSION, PASTILLE_APRES_EMISSION, RAPPEL_DOUBLE_TRANSMISSION, libelleAnnulationTransmission, libelleTransmission,
   motifAnnulationValide, type CanalTransmission,
+  LIBELLE_CHAMP_RAISON_AVERTISSEMENT, RAISON_AVERTISSEMENT_MAX, RAISON_AVERTISSEMENT_MIN, REFUS_RAISON_AVERTISSEMENT_ECRAN,
+  libelleRaisonAvertissement, raisonAvertissementValide,
 } from '../src/lib/transmissionFacture.ts';
 
 // --- Source du serveur, pour vérifier que l'écran et l'API disent la même chose ---
@@ -168,4 +170,63 @@ test('K-2d : un motif qui porte un caractère de contrôle ou de format (retour 
   }
   // Une espace insécable (Zs, et non Cc ni Cf) et les lettres accentuées restent permises.
   assert.equal(motifAnnulationValide('Saisie\u00a0en double, erronée'), 'Saisie\u00a0en double, erronée');
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Lot K-2e : raison obligatoire quand un avertissement de transmission est confirmé. Réponse de Nelson du 22-12-2026 à
+// 18:25:20 UTC à Q-989-1, carte « Exiger une raison quand un avertissement de transmission est confirmé ? », mot pour mot :
+// « Oui, une raison obligatoire » ; option (c) de l'avis de l'expert-comptable sur #989 (N-989-6) : « une précision obligatoire,
+// de 3 à 500 caractères, gardée avec la transmission et conservée de même ». Textes du champ et des refus : D2 du cadrage (choix
+// par défaut, à confirmer, à relire par l'expert-comptable).
+// ---------------------------------------------------------------------------------------------------------------------------
+
+// L'écran et le serveur appliquent les mêmes bornes (3 à 500) et la même règle (texteSansControle) ; le refus du serveur les nomme.
+// Lectures écartées : une borne de l'écran qui différerait de celle du serveur (l'écran laisserait partir une raison que le
+// serveur refuse, ou l'inverse) ; un libellé sans « (obligatoire) » ; l'apostrophe droite.
+test('K-2e : bornes de la raison (3 à 500) et textes du champ et des refus, identiques côté écran et côté serveur', () => {
+  assert.equal(RAISON_AVERTISSEMENT_MIN, 3);
+  assert.equal(RAISON_AVERTISSEMENT_MAX, 500);
+  assert.match(SOURCE_SERVEUR, /const raisonAvertissement = avertissement \? texteSansControle\(raisonEnvoyee, 3, 500\) : null;/,
+    'le serveur contrôle la raison par texteSansControle, de 3 à 500 caractères, avec l’avertissement seulement');
+  assert.equal(LIBELLE_CHAMP_RAISON_AVERTISSEMENT, 'Raison de la transmission malgré l’avertissement (obligatoire)');
+  assert.equal(REFUS_RAISON_AVERTISSEMENT_ECRAN, 'La raison doit compter de 3 à 500 caractères, sans caractère de contrôle.');
+  assert.equal(constanteServeur('REFUS_RAISON_AVERTISSEMENT'),
+    'Indiquez la raison de la transmission malgré l’avertissement (3 à 500 caractères, sans caractère de contrôle).');
+  for (const texte of [LIBELLE_CHAMP_RAISON_AVERTISSEMENT, REFUS_RAISON_AVERTISSEMENT_ECRAN, constanteServeur('REFUS_RAISON_AVERTISSEMENT')]) {
+    assert.ok(!texte.includes('\''), `apostrophe typographique : ${texte}`);
+  }
+});
+
+// Même règle que le serveur (texteSansControle) et que le motif d'une annulation : espaces de bord retirés, 3 à 500 caractères
+// comptés en points de code. Lectures écartées : une longueur brute (« ␣␣ab␣␣ » admise) ; `.length` en unités UTF-16 (500 émojis
+// refusés, deux émojis admis) ; une borne haute de 255 ; une raison tronquée au lieu d'être refusée ; les espaces gardés.
+test('K-2e : la raison est rendue sans ses espaces de bord, et acceptée de 3 à 500 caractères comptés en points de code', () => {
+  assert.equal(raisonAvertissementValide('abc'), 'abc');
+  assert.equal(raisonAvertissementValide('   Plateforme du client indisponible  '), 'Plateforme du client indisponible');
+  for (const raison of ['', '   ', 'ab', '  ab  ', '😀😀']) assert.equal(raisonAvertissementValide(raison), null, JSON.stringify(raison));
+  assert.equal(raisonAvertissementValide('😀😀😀'), '😀😀😀');
+  assert.equal(raisonAvertissementValide('é'.repeat(500)), 'é'.repeat(500));
+  assert.equal(raisonAvertissementValide('é'.repeat(501)), null);
+  assert.equal(raisonAvertissementValide('😀'.repeat(500)), '😀'.repeat(500));
+  assert.equal(raisonAvertissementValide('😀'.repeat(501)), null);
+  assert.equal(raisonAvertissementValide(`  ${'a'.repeat(500)}  `), 'a'.repeat(500));
+});
+
+// Sans caractère de contrôle ni de format (\p{Cc}, \p{Cf}), comme le serveur : retour à la ligne (le champ est une zone de texte :
+// un retour à la ligne saisi est refusé), tabulation, sonnerie, espace sans chasse, trait d'union conditionnel, inversion de sens.
+// Une espace insécable (Zs) et les lettres accentuées restent permises.
+test('K-2e : une raison qui porte un caractère de contrôle ou de format est refusée ; espace insécable et accents permis', () => {
+  for (const raison of ['Plateforme\nindisponible', 'Plateforme\r\nindisponible', 'Plateforme\tindisponible', 'Plateforme\u0007indisponible', 'Plateforme\u200bindisponible', 'Plateforme\u00adindisponible', 'Plateforme\u202eindisponible']) {
+    assert.equal(raisonAvertissementValide(raison), null, JSON.stringify(raison));
+  }
+  assert.equal(raisonAvertissementValide('Plateforme\u00a0indisponible, facture rejetée'), 'Plateforme\u00a0indisponible, facture rejetée');
+  // Un retour à la ligne final est un espace de bord : retiré, la raison passe.
+  assert.equal(raisonAvertissementValide('Plateforme indisponible\n'), 'Plateforme indisponible');
+});
+
+// Liste des transmissions : la raison suit l'avertissement confirmé, « Raison de la transmission malgré l’avertissement : … »,
+// telle qu'enregistrée (le parcours factures-transmissions.spec.ts le vérifie dans le navigateur).
+test('K-2e : la raison d’une transmission notée se lit « Raison de la transmission malgré l’avertissement : <raison> »', () => {
+  assert.equal(libelleRaisonAvertissement('TEST Plateforme du client indisponible'), 'Raison de la transmission malgré l’avertissement : TEST Plateforme du client indisponible');
+  assert.equal(libelleRaisonAvertissement('😀😀😀'), 'Raison de la transmission malgré l’avertissement : 😀😀😀');
 });

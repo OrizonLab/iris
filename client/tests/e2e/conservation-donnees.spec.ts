@@ -108,8 +108,9 @@ function lignesAttendues(v: Valeurs): string[][] {
     // Lot K-2d : transmissions notées hors d'Iris, dix ans lus de l'API, depuis la saisie ou l'annulation ; source complétée selon
     // N-989-11 de l'avis de l'expert-comptable sur #989. Lectures écartées : la ligne absente ; « dix ans » écrit en dur quand l'API
     // rend une autre durée (N3) ; un départ à la date de la transmission ; la source d'avant l'avis, sans le Livre des procédures
-    // fiscales.
-    ['Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)', regleDix, 'Date de la saisie ou, pour une transmission annulée, de son annulation', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220 ; Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20)', APPLIQUEE],
+    // fiscales. Lot K-2e (réponse de Nelson du 22-12-2026 à Q-989-1, « Oui, une raison obligatoire ») : la raison de
+    // l'avertissement est nommée ; lecture écartée : la ligne d'avant K-2e, muette sur elle.
+    ['Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé et sa raison, annulation et son motif)', regleDix, 'Date de la saisie ou, pour une transmission annulée, de son annulation', LEGALE, 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220 ; Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20)', APPLIQUEE],
     // Lot K-2c : passages de la facturation automatique ; nature légale (piste d'audit fiable) et durée retenue le 22-12-2026 :
     // R-986-1 de l'avis de l'expert-comptable sur #986. Lectures écartées : la ligne absente ; « Choix de la société (décision du
     // 22-12-2026 : même durée que les factures) », nature d'avant R-986-1 ; un départ à la fin du passage ; « dix ans » écrit en

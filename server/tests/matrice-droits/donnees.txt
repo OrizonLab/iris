@@ -852,12 +852,12 @@ AD | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | élémen
 AD | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
 AD | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
 AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
-AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
 AD | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
 AD | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
 AD | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
-AD | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 AD | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
 AD | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 AD | GET /api/factures/a-regler | — | défaut | clés . | factures
@@ -2043,12 +2043,12 @@ AD-COM | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | él�
 AD-COM | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
 AD-COM | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
 AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
-AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
 AD-COM | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
 AD-COM | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
 AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
-AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
 AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 AD-COM | GET /api/factures/a-regler | — | défaut | clés . | factures
@@ -3098,7 +3098,7 @@ AT | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | élémen
 AT | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
 AT | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
 AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
-AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
 AT | GET /api/factures/chronologie | — | défaut | clés . | derniereDateEmission
 AT | GET /api/factures/reglages-paiement | — | défaut | clés . | delaiPaiementJours, seuilEcheancePaiementJours
@@ -5366,12 +5366,12 @@ DIR | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | éléme
 DIR | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
 DIR | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
 DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
-DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
 DIR | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
 DIR | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
 DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
-DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
 DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 DIR | GET /api/factures/a-regler | — | défaut | clés . | factures
@@ -6854,12 +6854,12 @@ SA | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | élémen
 SA | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
 SA | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
 SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
-SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
 SA | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
 SA | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
 SA | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
-SA | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+SA | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id, raisonAvertissement
 SA | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
 SA | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 SA | GET /api/factures/a-regler | — | défaut | clés . | factures
