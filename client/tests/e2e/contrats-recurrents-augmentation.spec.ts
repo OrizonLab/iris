@@ -107,7 +107,10 @@ test('augmentation annuelle des abonnements : l’administrateur règle 2,5 %, l
     expect(Object.keys(remises).sort()).toEqual(['tauxAugmentationAbonnements', 'tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle']);
     expect(remises.tauxAugmentationAbonnements).toBe(2.5);
     const formulaire = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouveau contrat récurrent' }) });
+    // Lot K-3a-1 : le type du client, relu à son choix, remplace le régime par la valeur proposée ; attendu avant de le choisir.
+    const typeDuClient = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/clients/${client.id}` && r.request().method() === 'GET');
     await choisirClient(page, client);
+    await typeDuClient;
     const libelle = `Télésurveillance augmentée ${suffixe}`;
     await expect(champAugmentation(formulaire), 'type non choisi : pas de taux').toHaveCount(0);
     await liste(formulaire, 'Type').selectOption({ label: 'Maintenance' });
@@ -121,6 +124,8 @@ test('augmentation annuelle des abonnements : l’administrateur règle 2,5 %, l
     await liste(formulaire, 'Périodicité de facturation').selectOption({ label: 'Mensuelle' });
     await liste(formulaire, 'Terme').selectOption({ label: 'À échoir' });
     await liste(formulaire, 'Engagement').selectOption({ label: 'Sans engagement' });
+    await formulaire.getByRole('textbox', { name: 'Préavis de résiliation (mois)' }).fill('2');
+    await liste(formulaire, 'Client consommateur ou non-professionnel').selectOption({ label: 'Non' });
     const creation = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/contrats-recurrents' && r.request().method() === 'POST');
     await formulaire.getByRole('button', { name: 'Créer le contrat' }).click();
     const reponseCreation = await creation;
@@ -128,7 +133,7 @@ test('augmentation annuelle des abonnements : l’administrateur règle 2,5 %, l
     // Corps : le taux prérempli, tel qu'affiché.
     expect(reponseCreation.request().postDataJSON()).toEqual({
       clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: '01-02-2099', periodiciteFacturationMois: '1', terme: 'A_ECHOIR', tauxRemise: null,
-      tauxAugmentation: '2,5', dureeEngagementMois: null,
+      tauxAugmentation: '2,5', dureeEngagementMois: null, preavisMois: '2', regimeConsommateur: false,
     });
     const contratId = (await reponseCreation.json()).id as string;
     expect((await lire(`/contrats-recurrents/${contratId}`)).tauxAugmentation).toBe(2.5);
@@ -137,6 +142,7 @@ test('augmentation annuelle des abonnements : l’administrateur règle 2,5 %, l
     expect(await enTete(page)).toEqual({
       Client: client.raisonSociale, Type: 'Abonnement', Statut: 'Actif', 'Date de début': '01-02-2099', 'Date de signature': '—',
       'Périodicité de facturation': 'Mensuelle', Terme: 'À échoir', Engagement: 'Sans engagement', 'Reconduction tacite': '—',
+      'Durée de chaque reconduction': '—', 'Préavis de résiliation': '2 mois', 'Client consommateur ou non-professionnel': 'Non',
       'Remise pour paiement d’avance': '—', 'Augmentation annuelle': '2,5 %',
     });
 
@@ -194,7 +200,7 @@ test('augmentation annuelle des abonnements : l’administrateur règle 2,5 %, l
     // 4. Contrat de maintenance : ni ligne « Augmentation annuelle », ni bouton (le taux n'existe que pour un abonnement).
     const maintenance = await envoyer('post', '/contrats-recurrents', {
       clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance sans augmentation ${suffixe}`, dateDebut: '01-02-2099', periodiciteFacturationMois: '12',
-      terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+      terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1, regimeConsommateur: false,
     }) as { id: string; tauxAugmentation: unknown };
     expect(maintenance.tauxAugmentation).toBeNull();
     await page.goto(`/contrats-recurrents/${maintenance.id}`, { waitUntil: 'networkidle' });

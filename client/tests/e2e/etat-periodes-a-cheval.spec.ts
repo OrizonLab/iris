@@ -98,7 +98,7 @@ test.describe('État des périodes à cheval sur la clôture (page Société)', 
       const libelle = `E2E Contrat état ${suffixe}`;
       const designation = `E2E Abonnement état ${suffixe}`;
       const contrat = await ok<{ id: string }>(request, token, 'post', '/contrats-recurrents', {
-        clientId: clientCree.id, type: 'ABONNEMENT', libelle, dateDebut: fr(`${Y}-01-01`), periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+        clientId: clientCree.id, type: 'ABONNEMENT', libelle, dateDebut: fr(`${Y}-01-01`), periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1, regimeConsommateur: false,
         lignes: [{ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: fr(`${Y}-01-01`) }],
       }, 201);
       const apercu = await ok<{ totalHt: number }>(request, token, 'get', `/contrats-recurrents/${contrat.id}/echeances/${Y}-01-01/apercu-facture`);

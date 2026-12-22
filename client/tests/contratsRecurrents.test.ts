@@ -40,6 +40,8 @@ import {
   natureDeFamille, optionsDe, optionsVides, periodeLisible, prixPeriodeAEnvoyer, prixPeriodePrerempli, prixUnitaireLisible, quantiteLisible,
   remiseLisible, resumeEntree, saisieDe, tauxRemiseSociete, tvaLisible,
   LIBELLE_AUGMENTATION, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION, LIBELLES_ETAT_AUGMENTATION, phrasesAugmentation,
+  AIDE_REGIME_ASSOCIATION, AIDE_REGIME_PARTICULIER, AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME, MOTIF_PREAVIS,
+  TITRE_PREAVIS, libelleDureeReconduction, libellePreavis, libelleRegime, reconductionLongueConsommateur, regimePropose,
   type ContexteLigne, type ContratRecurrent, type EntreeJournalContrat, type LigneSaisie, type OptionsSaisies,
 } from '../src/lib/contratsRecurrents.ts';
 
@@ -294,9 +296,10 @@ test('corps d’une ligne : saisies telles que tapées, unité seulement si écr
   assert.equal('reference' in corpsLigne(copiee), false);
 });
 
+// Lot K-3a-1 : préavis, durée de chaque reconduction et régime du client, vides tant qu'ils ne sont pas saisis.
 const options = (extra: Partial<OptionsSaisies> = {}): OptionsSaisies => ({
   libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '',
-  tauxRemise: '', ...extra,
+  tauxRemise: '', preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '', ...extra,
 });
 const entete = { clientId: 'client-1', type: 'ABONNEMENT' as const, dateDebut: '15-01-2027' };
 
@@ -306,21 +309,27 @@ const entete = { clientId: 'client-1', type: 'ABONNEMENT' as const, dateDebut: '
 // posée à la place d'un choix non fait ; une date de signature vide envoyée.
 test('création : sans engagement, dureeEngagementMois null sans reconduction ; avec engagement, la durée et la reconduction choisies ; un choix non fait n’est pas comblé ; lignes envoyées telles que saisies', () => {
   // Correctif du 05-12-2026 : remise vide dans les options ; la clé tauxRemise est toujours envoyée (null : sans remise).
-  assert.deepEqual(optionsVides(), { libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '' });
+  // Lot K-3a-1 : trois options vides de plus ; le préavis part toujours, tel que tapé (vide : le serveur dit qu'il manque).
+  assert.deepEqual(optionsVides(), {
+    libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
+    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
+  });
   assert.deepEqual(corpsCreation(entete, options(), []), {
     clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', tauxRemise: null, dureeEngagementMois: null,
+    preavisMois: '',
   });
   // Sans engagement, une reconduction restée dans la saisie (après un aller-retour) n'est pas envoyée.
   assert.equal('reconductionTacite' in corpsCreation(entete, options({ reconductionTacite: 'NON', dureeEngagementMois: '24' }), []), false);
   assert.equal(corpsCreation(entete, options({ reconductionTacite: 'NON', dureeEngagementMois: '24' }), []).dureeEngagementMois, null);
+  // Lot K-3a-1 : avec une reconduction tacite, la durée de chaque reconduction part, telle que tapée (vide ici).
   assert.deepEqual(corpsCreation(entete, options({ engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI', dateSignature: '20-12-2026' }), []), {
     clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
-    tauxRemise: null, dateSignature: '20-12-2026', dureeEngagementMois: '24', reconductionTacite: true,
+    tauxRemise: null, dateSignature: '20-12-2026', dureeEngagementMois: '24', reconductionTacite: true, dureeReconductionMois: '', preavisMois: '',
   });
   assert.equal(corpsCreation(entete, options({ engagement: 'AVEC', dureeEngagementMois: '12', reconductionTacite: 'NON' }), []).reconductionTacite, false);
   // Choix non faits : rien n'est comblé, le serveur dit ce qui manque.
   const sansChoix = corpsCreation({ clientId: '', type: '', dateDebut: '' }, optionsVides(), []);
-  assert.deepEqual(sansChoix, { clientId: '', type: '', libelle: '', dateDebut: '', periodiciteFacturationMois: '', terme: '', tauxRemise: null });
+  assert.deepEqual(sansChoix, { clientId: '', type: '', libelle: '', dateDebut: '', periodiciteFacturationMois: '', terme: '', tauxRemise: null, preavisMois: '' });
   assert.equal('reconductionTacite' in corpsCreation(entete, options({ engagement: 'AVEC', dureeEngagementMois: '24' }), []), false, 'reconduction non choisie : non envoyée');
   // Lignes : chacune par corpsLigne, dans l'ordre de saisie.
   // Correctif du 05-12-2026 : sur un abonnement, chaque ligne part « par mois » (le choix « par an » disparaît, une base restée
@@ -355,10 +364,15 @@ const contrat = (extra: Partial<ContratRecurrent> = {}): ContratRecurrent => ({
 // date de signature effacée envoyée vide au lieu de null.
 test('modification : rien si rien ne change ; seuls les champs changés ; avec → sans engagement (null, sans reconduction), sans → avec (durée et reconduction) ; date de signature effacée envoyée null', () => {
   const avant = optionsDe(contrat());
-  // Correctif du 05-12-2026 : la remise du contrat fait partie des options (vide : sans remise).
-  assert.deepEqual(avant, { libelle: 'Télésurveillance du siège', dateSignature: '20-12-2026', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI', tauxRemise: '' });
+  // Correctif du 05-12-2026 : la remise du contrat fait partie des options (vide : sans remise). Lot K-3a-1 : un contrat créé avant
+  // le lot (options du cycle de vie absentes) donne trois saisies vides.
+  assert.deepEqual(avant, {
+    libelle: 'Télésurveillance du siège', dateSignature: '20-12-2026', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI', tauxRemise: '',
+    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
+  });
   assert.deepEqual(optionsDe(contrat({ dureeEngagementMois: null, reconductionTacite: null, dateSignature: null })), {
     libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
+    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
   });
   assert.deepEqual(corpsModification(avant, { ...avant }), {});
   assert.deepEqual(corpsModification(avant, { ...avant, libelle: 'Télésurveillance et astreinte' }), { libelle: 'Télésurveillance et astreinte' });
@@ -373,7 +387,8 @@ test('modification : rien si rien ne change ; seuls les champs changés ; avec �
   const sans = optionsDe(contrat({ dureeEngagementMois: null, reconductionTacite: null }));
   assert.deepEqual(corpsModification(sans, { ...sans }), {});
   assert.deepEqual(corpsModification(sans, { ...sans, engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'NON' }), { dureeEngagementMois: '24', reconductionTacite: false });
-  assert.deepEqual(corpsModification(sans, { ...sans, engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI' }), { dureeEngagementMois: '24', reconductionTacite: true });
+  // Lot K-3a-1 : la reconduction qui devient tacite emporte la durée de chaque reconduction (exigée par le serveur).
+  assert.deepEqual(corpsModification(sans, { ...sans, engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI', dureeReconductionMois: '12' }), { dureeEngagementMois: '24', reconductionTacite: true, dureeReconductionMois: '12' });
   // Reconduction non choisie : seule la durée part, le serveur dit que la reconduction manque.
   assert.deepEqual(corpsModification(sans, { ...sans, engagement: 'AVEC', dureeEngagementMois: '24' }), { dureeEngagementMois: '24' });
 });
@@ -750,7 +765,7 @@ test('augmentation annuelle lisible : « — » sans taux, « Aucune (0 %) » po
 test('création : l’augmentation annuelle d’un abonnement part telle que tapée et rognée, zéro et vide compris ; sans saisie fournie, pas de clé (copie des paramètres) ; jamais pour une maintenance ni sans type', () => {
   assert.deepEqual(corpsCreation({ ...entete, tauxAugmentation: '2,5' }, options(), []), {
     clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
-    tauxRemise: null, tauxAugmentation: '2,5', dureeEngagementMois: null,
+    tauxRemise: null, tauxAugmentation: '2,5', dureeEngagementMois: null, preavisMois: '',
   });
   const envoye = (tauxAugmentation: string | undefined, type: ContratRecurrent['type'] | '' = 'ABONNEMENT') => {
     const corps = corpsCreation({ ...entete, type, tauxAugmentation }, options(), []);
@@ -940,4 +955,147 @@ test('écran des augmentations à venir : textes français sans sigle, route gar
   // émises intactes, clause du contrat signé ou des conditions générales).
   assert.match(aide, /Chaque 1er janvier, Iris augmente, du taux propre à chaque abonnement actif, le prix unitaire hors taxes des lignes sans date de fin commencées douze mois au moins avant cette date, au centime le plus proche ; aucune facture émise n’est modifiée\./);
   assert.match(aide, /Un taux ne s’applique que si le contrat signé, ou les conditions générales acceptées par le client, prévoit l’augmentation\./);
+});
+
+// --- Lot (k), K-3a-1 : options du cycle de vie d'un contrat récurrent (réponses de Nelson du 22-12-2026 aux cartes de K-3,
+// issue #995 : préavis « Saisi sur chaque contrat », durée de reconduction « De 12 à 60 mois », régime « Oui, association
+// proposée ») ---
+
+// Fiche du contrat : trois lignes, « Non renseigné » sur un contrat créé avant le lot (colonnes vides), « Aucun préavis » pour
+// 0, « — » pour la durée d'un contrat sans reconduction tacite. Écarte : 0 lu comme vide (test de vérité : « Non renseigné » au
+// lieu de « Aucun préavis ») ; « 0 mois » ; une durée affichée sur un contrat sans reconduction tacite ; « Non renseignée »
+// au lieu de « — » sans reconduction ; un régime absent lu « Non » ; une valeur brute (null, true).
+test('fiche : préavis « Non renseigné », « Aucun préavis », « 3 mois » ; durée de chaque reconduction « — » sans reconduction tacite, « Non renseignée » ou « 24 mois » avec ; régime « Non renseigné », « Oui », « Non »', () => {
+  assert.deepEqual([LIBELLE_PREAVIS, LIBELLE_DUREE_RECONDUCTION, LIBELLE_REGIME], ['Préavis de résiliation', 'Durée de chaque reconduction', 'Client consommateur ou non-professionnel']);
+  assert.deepEqual([null, undefined, 0, 1, 3, 60].map((preavisMois) => libellePreavis({ preavisMois })), ['Non renseigné', 'Non renseigné', 'Aucun préavis', '1 mois', '3 mois', '60 mois']);
+  assert.deepEqual([
+    { reconductionTacite: null, dureeReconductionMois: null }, { reconductionTacite: false, dureeReconductionMois: null }, { reconductionTacite: false, dureeReconductionMois: 24 },
+    { reconductionTacite: true, dureeReconductionMois: null }, { reconductionTacite: true, dureeReconductionMois: undefined }, { reconductionTacite: true, dureeReconductionMois: 24 },
+    { reconductionTacite: true, dureeReconductionMois: 12 },
+  ].map(libelleDureeReconduction), ['—', '—', '—', 'Non renseignée', 'Non renseignée', '24 mois', '12 mois']);
+  assert.deepEqual([null, undefined, true, false].map((regimeConsommateur) => libelleRegime({ regimeConsommateur })), ['Non renseigné', 'Non renseigné', 'Oui', 'Non']);
+  // La fiche les affiche, dans cet ordre, après la reconduction tacite.
+  const fiche = readFileSync(path.join(SOURCES_CLIENT, 'pages/ContratRecurrentDetail.tsx'), 'utf8');
+  assert.ok(fiche.includes("['Reconduction tacite', libelleReconduction(contrat)],\n    // Options du cycle de vie (lot K-3a-1) : « Non renseigné » sur un contrat créé avant le lot.\n    [LIBELLE_DUREE_RECONDUCTION, libelleDureeReconduction(contrat)], [LIBELLE_PREAVIS, libellePreavis(contrat)], [LIBELLE_REGIME, libelleRegime(contrat)],"), 'trois lignes de la fiche');
+});
+
+// Régime proposé à la saisie, d'après le type du client lu à son choix. Écarte : un régime proposé pour une entreprise ou une
+// entité publique (au choix : rien de présélectionné, NK-04) ; un particulier ou une association sans proposition ; un type
+// inconnu ou non lu (null) qui proposerait « Oui ». Les six types sont ceux du serveur.
+test('régime proposé : « Oui » pour un particulier et une association, rien pour les quatre autres types du serveur ni pour un type non lu', () => {
+  const types = listeDuServeur(source('src/domaines/clients/metier.ts'), 'TYPES_CLIENT');
+  assert.deepEqual(triees(types), triees(['B2B_FRANCE', 'B2B_UE', 'B2B_HORS_UE', 'PARTICULIER', 'ENTITE_PUBLIQUE', 'ASSOCIATION']));
+  const attendus: Record<string, 'OUI' | ''> = { PARTICULIER: 'OUI', ASSOCIATION: 'OUI', B2B_FRANCE: '', B2B_UE: '', B2B_HORS_UE: '', ENTITE_PUBLIQUE: '' };
+  for (const type of types) assert.equal(regimePropose(String(type)), attendus[String(type)], String(type));
+  assert.equal(regimePropose(null), '', 'type non lu');
+  assert.equal(regimePropose('particulier'), '', 'type écrit autrement que le serveur');
+});
+
+// Avertissement sans refus (avis de l'expert-comptable du 22-12-2026 sur K-3 ; choix par défaut, à confirmer) : régime « Oui » et
+// plus de 12 mois saisis. Écarte : un seuil inclusif (12 averti) ; un avertissement sans régime « Oui » (« Non » ou non choisi) ;
+// une saisie illisible (décimale, texte, vide) lue comme un nombre ; une saisie entourée de blancs non reconnue.
+test('avertissement de reconduction longue : seulement avec le régime « Oui » et plus de 12 mois saisis (13, « 24 », « 60 ») ; ni à 12, ni avec « Non » ou sans régime, ni pour une saisie vide ou illisible', () => {
+  for (const [regime, duree, attendu] of [
+    ['OUI', '13', true], ['OUI', '24', true], ['OUI', ' 60 ', true], ['OUI', '12', false], ['OUI', '1', false], ['OUI', '', false], ['OUI', '24,5', false], ['OUI', 'deux ans', false],
+    ['NON', '24', false], ['', '24', false],
+  ] as const) assert.equal(reconductionLongueConsommateur({ regimeConsommateur: regime, dureeReconductionMois: duree }), attendu, `${regime || 'non choisi'}, ${JSON.stringify(duree)}`);
+  assert.match(AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, /consommateur ou un non-professionnel, une reconduction de plus de 12 mois peut être jugée abusive/);
+  assert.match(AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, /juriste/);
+});
+
+// Création (« Saisi sur chaque contrat » : aucune valeur proposée ; NK-04). Écarte : un préavis omis quand il est vide (le serveur
+// ne dirait plus qu'il manque… il le dit de toute façon, mais un préavis par défaut comblerait le vide) ; un préavis converti ;
+// une durée de reconduction envoyée sans reconduction tacite (le serveur la refuse) ou omise avec (il l'exige) ; un régime
+// non choisi envoyé (« non » par défaut, ce que le serveur refuserait pour un particulier) ; un régime envoyé en texte.
+test('création : préavis toujours envoyé tel que tapé (vide compris) ; durée de reconduction envoyée avec une reconduction tacite seulement ; régime envoyé en booléen s’il est choisi, absent sinon', () => {
+  const corps = (o: Partial<OptionsSaisies>) => corpsCreation(entete, options(o), []);
+  assert.equal(corps({ preavisMois: '3' }).preavisMois, '3');
+  assert.equal(corps({ preavisMois: '0' }).preavisMois, '0', 'zéro envoyé : aucun préavis');
+  assert.equal(corps({ preavisMois: '' }).preavisMois, '', 'vide envoyé : le serveur dit qu’il manque');
+  assert.equal(corps({ regimeConsommateur: 'OUI' }).regimeConsommateur, true);
+  assert.equal(corps({ regimeConsommateur: 'NON' }).regimeConsommateur, false);
+  assert.equal('regimeConsommateur' in corps({ regimeConsommateur: '' }), false, 'régime non choisi : pas de clé');
+  const avec = { engagement: 'AVEC', dureeEngagementMois: '24' } as const;
+  assert.deepEqual(corps({ ...avec, reconductionTacite: 'OUI', dureeReconductionMois: '36', preavisMois: '2', regimeConsommateur: 'NON' }), {
+    clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR',
+    tauxRemise: null, dureeEngagementMois: '24', reconductionTacite: true, dureeReconductionMois: '36', preavisMois: '2', regimeConsommateur: false,
+  });
+  assert.equal(corps({ ...avec, reconductionTacite: 'OUI', dureeReconductionMois: '' }).dureeReconductionMois, '', 'durée vide envoyée : le serveur l’exige');
+  for (const [quoi, o] of [
+    ['reconduction non', { ...avec, reconductionTacite: 'NON', dureeReconductionMois: '36' }], ['reconduction non choisie', { ...avec, reconductionTacite: '', dureeReconductionMois: '36' }],
+    ['sans engagement', { engagement: 'SANS', dureeEngagementMois: '24', reconductionTacite: 'OUI', dureeReconductionMois: '36' }],
+  ] as const) assert.equal('dureeReconductionMois' in corps(o), false, `${quoi} : durée restée dans la saisie, non envoyée`);
+});
+
+// Modification (le serveur exige la durée quand la reconduction devient tacite, la vide quand elle ne l'est plus, et répond 409
+// à une demande sans effet). Écarte : une durée omise quand la reconduction devient tacite (refus du serveur) ; une durée
+// envoyée quand rien ne change (409) ou sans reconduction (refus) ; un préavis comparé sans rogner (« 2 » et « 2 » entouré de
+// blancs) ; un régime remis à « non choisi » envoyé ; un préavis 0 lu comme vide par optionsDe (test de vérité).
+test('modification : préavis et régime envoyés s’ils changent ; durée envoyée quand la reconduction devient tacite ou que la durée change, jamais sans reconduction tacite ; optionsDe lit 0, la durée et le régime d’un contrat', () => {
+  const avant = optionsDe(contrat({ preavisMois: 2, dureeReconductionMois: 24, regimeConsommateur: false }));
+  assert.deepEqual([avant.preavisMois, avant.dureeReconductionMois, avant.regimeConsommateur], ['2', '24', 'NON']);
+  assert.deepEqual([optionsDe(contrat({ preavisMois: 0, regimeConsommateur: true })).preavisMois, optionsDe(contrat({ regimeConsommateur: true })).regimeConsommateur], ['0', 'OUI']);
+  assert.deepEqual(corpsModification(avant, { ...avant }), {});
+  assert.deepEqual(corpsModification(avant, { ...avant, preavisMois: '0' }), { preavisMois: '0' });
+  assert.deepEqual(corpsModification(avant, { ...avant, preavisMois: ' 2 ' }), {}, 'même préavis entouré de blancs');
+  assert.deepEqual(corpsModification(avant, { ...avant, preavisMois: '' }), { preavisMois: '' }, 'préavis effacé : envoyé vide, le serveur le refuse');
+  assert.deepEqual(corpsModification(avant, { ...avant, regimeConsommateur: 'OUI' }), { regimeConsommateur: true });
+  assert.deepEqual(corpsModification(avant, { ...avant, regimeConsommateur: '' }), {}, 'régime remis à « non choisi » : rien envoyé');
+  assert.deepEqual(corpsModification(avant, { ...avant, dureeReconductionMois: '36' }), { dureeReconductionMois: '36' });
+  assert.deepEqual(corpsModification(avant, { ...avant, dureeReconductionMois: ' 24 ' }), {}, 'même durée entourée de blancs');
+  assert.deepEqual(corpsModification(avant, { ...avant, reconductionTacite: 'NON' }), { reconductionTacite: false }, 'reconduction retirée : le serveur vide la durée');
+  assert.deepEqual(corpsModification(avant, { ...avant, engagement: 'SANS' }), { dureeEngagementMois: null }, 'engagement retiré : ni reconduction ni durée');
+  const nonTacite = optionsDe(contrat({ reconductionTacite: false, preavisMois: 2, regimeConsommateur: false }));
+  assert.deepEqual(corpsModification(nonTacite, { ...nonTacite, reconductionTacite: 'OUI', dureeReconductionMois: '12' }), { reconductionTacite: true, dureeReconductionMois: '12' });
+  assert.deepEqual(corpsModification(nonTacite, { ...nonTacite, reconductionTacite: 'OUI' }), { reconductionTacite: true, dureeReconductionMois: '' }, 'durée non saisie : envoyée vide, le serveur l’exige');
+  assert.deepEqual(corpsModification(nonTacite, { ...nonTacite, dureeReconductionMois: '12' }), {}, 'durée saisie sans reconduction tacite : non envoyée');
+  // Contrat d'avant le lot (options vides) : un libellé changé n'envoie aucune option vide ; un préavis saisi part.
+  const ancien = optionsDe(contrat());
+  assert.deepEqual([ancien.preavisMois, ancien.dureeReconductionMois, ancien.regimeConsommateur], ['', '', '']);
+  assert.deepEqual(corpsModification(ancien, { ...ancien, libelle: 'Télésurveillance et astreinte' }), { libelle: 'Télésurveillance et astreinte' });
+  assert.deepEqual(corpsModification(ancien, { ...ancien, preavisMois: '1', regimeConsommateur: 'OUI', dureeReconductionMois: '24' }), { preavisMois: '1', regimeConsommateur: true, dureeReconductionMois: '24' });
+});
+
+// Historique (« historique MODIFICATION lisible pour les trois clés ») : libellés de la fiche, valeurs au format de la fiche.
+// Écarte : une option changée absente du résumé ; une valeur brute (« 0 », « true », « null ») ; 0 affiché « 0 mois » ou « — » ;
+// une option inchangée listée.
+test('historique : « Durée de chaque reconduction : 24 mois → 36 mois », « Préavis de résiliation : 2 mois → Aucun préavis », « Client consommateur ou non-professionnel : Non → Oui » ; option vide « — » ; option inchangée absente', () => {
+  const modifie = (avant: Record<string, unknown>, apres: Record<string, unknown>) => resumeEntree(entree('MODIFICATION', enBase(avant), enBase({ ...apres, updatedAt: '2026-11-29T09:00:00.000Z' })));
+  assert.deepEqual(modifie({ preavisMois: 2, dureeReconductionMois: 24, regimeConsommateur: false }, { preavisMois: 0, dureeReconductionMois: 36, regimeConsommateur: true }), [
+    'Durée de chaque reconduction : 24 mois → 36 mois', 'Préavis de résiliation : 2 mois → Aucun préavis', 'Client consommateur ou non-professionnel : Non → Oui',
+  ]);
+  assert.deepEqual(modifie({ preavisMois: 0 }, { preavisMois: 6 }), ['Préavis de résiliation : Aucun préavis → 6 mois']);
+  assert.deepEqual(modifie({ preavisMois: null, regimeConsommateur: null }, { preavisMois: 3, regimeConsommateur: false }), ['Préavis de résiliation : — → 3 mois', 'Client consommateur ou non-professionnel : — → Non']);
+  assert.deepEqual(modifie({ reconductionTacite: true, dureeReconductionMois: 24 }, { reconductionTacite: false, dureeReconductionMois: null }), ['Reconduction tacite : Oui → Non', 'Durée de chaque reconduction : 24 mois → —']);
+  assert.deepEqual(modifie({ preavisMois: 2, dureeReconductionMois: 24, regimeConsommateur: true }, { preavisMois: 2, dureeReconductionMois: 24, regimeConsommateur: true, libelle: 'Télésurveillance et astreinte' }), [
+    'Libellé : Télésurveillance du siège → Télésurveillance et astreinte',
+  ]);
+});
+
+// Formulaire (cadrage : « Champs du formulaire : Durée de chaque reconduction (mois) (avec reconduction tacite Oui), Préavis de
+// résiliation (mois), Client consommateur ou non-professionnel » ; régime imposé pour un particulier, proposé pour une
+// association). Écarte : un champ sans libellé ou avec un sigle ; un préavis sans motif d'entier ; une durée proposée ; un « Non »
+// sélectionnable pour un particulier ; un avertissement qui bloquerait l'envoi (il n'est qu'un texte sous le champ).
+test('formulaire : trois champs libellés en français, préavis au motif d’un entier (0 compris), aides du régime imposé et proposé, avertissement affiché sous la durée sans refus ; régime lu du type du client', () => {
+  const formulaire = readFileSync(path.join(SOURCES_CLIENT, 'components/FormulaireContratRecurrent.tsx'), 'utf8');
+  for (const morceau of [
+    '{LIBELLE_DUREE_RECONDUCTION} (mois)', '{LIBELLE_PREAVIS} (mois)', '{LIBELLE_REGIME}', 'pattern={MOTIF_PREAVIS} title={TITRE_PREAVIS}',
+    "options.engagement === 'AVEC' && options.reconductionTacite === 'OUI' && <label",
+    '{reconductionLongueConsommateur(options) && <span className="block text-xs text-amber-800 mt-1">{AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR}</span>}',
+    '<option value="NON" disabled={typeClient === \'PARTICULIER\'}>Non</option>',
+    "{typeClient === 'PARTICULIER' && <span className=\"block text-xs text-gray-500 mt-1\">{AIDE_REGIME_PARTICULIER}</span>}",
+    "{typeClient === 'ASSOCIATION' && <span className=\"block text-xs text-gray-500 mt-1\">{AIDE_REGIME_ASSOCIATION}</span>}",
+    'apiFetch(`/clients/${encodeURIComponent(clientDuContrat)}`)', 'regimeConsommateur: regimePropose(lu)',
+  ]) assert.ok(formulaire.includes(morceau), `formulaire : « ${morceau} »`);
+  assert.equal(formulaire.match(/AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR/g)?.length, 2, 'avertissement importé et affiché, jamais repris dans un refus');
+  assert.deepEqual([AIDE_REGIME_PARTICULIER, AIDE_REGIME_ASSOCIATION], ['Imposé pour un client particulier.', 'Proposé pour une association : modifiable.']);
+  assert.ok(textesDEcran('components/FormulaireContratRecurrent.tsx').includes('Un seul préavis pour le client et la société ; 0 : aucun préavis.'));
+  const motif = new RegExp(`^(?:${MOTIF_PREAVIS})$`, 'v');
+  assert.deepEqual(['0', '3', '12', '60'].map((s) => motif.test(s)), [true, true, true, true]);
+  assert.deepEqual(['-1', '2,5', '2.5', '', 'trois', ' 3'].map((s) => motif.test(s)), [false, false, false, false, false, false]);
+  assert.match(TITRE_PREAVIS, /0 pour aucun préavis/);
+  for (const t of [LIBELLE_PREAVIS, LIBELLE_DUREE_RECONDUCTION, LIBELLE_REGIME, TITRE_PREAVIS, AIDE_REGIME_PARTICULIER, AIDE_REGIME_ASSOCIATION, AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR]) {
+    assert.doesNotMatch(t, /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, `sigle dans « ${t} »`);
+    assert.doesNotMatch(t, /\b(?:null|undefined|NaN|PARTICULIER|ASSOCIATION|OUI|NON)\b/, `valeur brute dans « ${t} »`);
+  }
 });

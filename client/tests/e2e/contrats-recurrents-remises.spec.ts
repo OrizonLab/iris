@@ -157,7 +157,10 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
     // parcours ne le laisse changé).
     expect(await reponseRemises.json()).toEqual({ tauxRemiseTrimestrielle: 3, tauxRemiseSemestrielle: 5, tauxRemiseAnnuelle: 10, tauxAugmentationAbonnements: 0 });
     const formulaire = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouveau contrat récurrent' }) });
+    // Lot K-3a-1 : le type du client, relu à son choix, remplace le régime par la valeur proposée ; attendu avant de le choisir.
+    const typeDuClient = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/clients/${client.id}` && r.request().method() === 'GET');
     await choisirClient(page, client);
+    await typeDuClient;
     const libelle = `Télésurveillance annuelle remisée ${suffixe}`;
     await liste(formulaire, 'Type').selectOption({ label: 'Abonnement' });
     await zone(formulaire, 'Date de début (JJ-MM-AAAA)').first().fill('15-03-2099');
@@ -181,6 +184,10 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
     await liste(formulaire, 'Engagement').selectOption({ label: 'Avec engagement' });
     await zone(formulaire, 'Durée d’engagement (mois)').fill('24');
     await liste(formulaire, 'Reconduction tacite').selectOption({ label: 'Non' });
+    // Lot K-3a-1 : préavis (0 : aucun préavis) et régime du client ; sans reconduction tacite, aucune durée de reconduction.
+    await expect(zone(formulaire, 'Durée de chaque reconduction (mois)')).toHaveCount(0);
+    await formulaire.getByRole('textbox', { name: 'Préavis de résiliation (mois)' }).fill('0');
+    await liste(formulaire, 'Client consommateur ou non-professionnel').selectOption({ label: 'Non' });
 
     // Deux lignes : « par mois » sans choix ; prix de la période d'une unité prérempli ; aperçu des trois chiffres et de la remise.
     await formulaire.getByRole('button', { name: 'Ajouter une ligne de prix' }).click();
@@ -228,7 +235,7 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
     // changé (C7). Lot K-4a : l'augmentation annuelle préremplie depuis les paramètres (0 par défaut), telle qu'affichée.
     expect(reponseCreation.request().postDataJSON()).toEqual({
       clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: '15-03-2099', periodiciteFacturationMois: '12', terme: 'A_ECHOIR', tauxRemise: '10', tauxAugmentation: '0',
-      dureeEngagementMois: '24', reconductionTacite: false,
+      dureeEngagementMois: '24', reconductionTacite: false, preavisMois: '0', regimeConsommateur: false,
       lignes: [
         { designation: l1, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', prixPeriodeHt: '1000', tauxTva: '20', dateDebut: '15-03-2099' },
         { designation: l2, nature: 'PRESTATION', quantite: '1,5', prixUnitaireHt: '29,95', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-03-2099' },
@@ -242,6 +249,7 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
     expect(await enTete(page)).toEqual({
       Client: client.raisonSociale, Type: 'Abonnement', Statut: 'Actif', 'Date de début': '15-03-2099', 'Date de signature': '—',
       'Périodicité de facturation': 'Annuelle', Terme: 'À échoir', Engagement: '24 mois', 'Reconduction tacite': 'Non',
+      'Durée de chaque reconduction': '—', 'Préavis de résiliation': 'Aucun préavis', 'Client consommateur ou non-professionnel': 'Non',
       'Remise pour paiement d’avance': '10 %', 'Augmentation annuelle': 'Aucune (0 %)',
     });
     expect(await sectionLignes(page).locator('thead th').allTextContents()).toEqual(['Désignation', 'Nature', 'Quantité', 'Prix unitaire HT', 'Prix de la ligne HT', 'TVA', 'Début', 'Fin', 'Actions']);

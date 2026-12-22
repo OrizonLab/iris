@@ -104,7 +104,7 @@ test('augmentations annuelles des abonnements : la liste « Augmentations à ven
   const d2 = `Option vidéo K4B ${suffixe}`;
   const contrat = await envoyer<{ id: string; tauxAugmentation: number; lignes: { id: string; designation: string }[] }>('post', '/contrats-recurrents', {
     clientId: client.id, type: 'ABONNEMENT', libelle, dateDebut: `01-01-${A - 1}`, periodiciteFacturationMois: 1, terme: 'A_ECHOIR',
-    dureeEngagementMois: null, tauxRemise: null, tauxAugmentation: '2,5',
+    dureeEngagementMois: null, tauxRemise: null, tauxAugmentation: '2,5', preavisMois: 1, regimeConsommateur: false,
     lignes: [
       { designation: d1, nature: 'PRESTATION', quantite: '3', prixUnitaireHt: '49,80', periodePrix: 'MOIS', tauxTva: '20', dateDebut: `01-01-${A - 1}` },
       { designation: d2, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '20', periodePrix: 'MOIS', tauxTva: '20', dateDebut: `01-01-${A - 1}` },

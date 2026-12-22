@@ -39,6 +39,7 @@
 import assert from 'node:assert/strict';
 import test, { before, describe, mock } from 'node:test';
 import { banc, fr } from './aides/facture-echeance.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
 
 const TITRE = 'Lot 6 (E5 A) : état des périodes à cheval sur la clôture — sélection (a) et (b), bornes, annulations, avoirs (i) et (ii), colonnes, refus et droits';
@@ -367,9 +368,10 @@ if (!process.env.TEST_DATABASE_URL) {
       return client;
     };
     const ligneContrat = (designation, prix, { periodePrix = 'MOIS', tauxTva = '20', dateDebut }) => ({ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: String(prix), periodePrix, tauxTva, dateDebut });
-    const contrat = (client, { type = 'ABONNEMENT', periodicite, terme = 'A_ECHOIR', tauxRemise = null, debut, libelle, lignes }) => b.ok(b.appeler('post', '/contrats-recurrents', {
+    // Lot K-3a-1 : options du cycle de vie complétées (aides/options-cycle-de-vie.mjs).
+    const contrat = (client, { type = 'ABONNEMENT', periodicite, terme = 'A_ECHOIR', tauxRemise = null, debut, libelle, lignes }) => b.ok(b.appeler('post', '/contrats-recurrents', avecOptionsCycleDeVie({
       clientId: client.id, type, libelle, dateDebut: debut, periodiciteFacturationMois: periodicite, terme, dureeEngagementMois: null, tauxRemise, lignes,
-    }), 201);
+    }, client.typeClient)), 201);
     // Facture de la période (début AAAA-MM-JJ), datée du jour donné, émise sauf demande contraire ; relue en base. Échéance de
     // paiement : le jour de la facture, ou celle donnée (date de la pièce = dateEmission, et non dateEcheance).
     const facturer = async (contratCree, periode, jour, { emettre = true, echeance = jour } = {}) => {

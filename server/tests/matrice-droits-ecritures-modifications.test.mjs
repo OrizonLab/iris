@@ -254,7 +254,8 @@ const CORPS = {
   // libellé avec un motif, clôture et annulation motivées, rattachement de contrat-actif (même client, actif, libre) et
   // détachement (sur contrat-recurrent-actif, sans contrat rattaché : 409 ; sur la cible propre contrat-recurrent-rattache :
   // écrit) ---
-  'POST /api/contrats-recurrents': (cible, d) => [{ nom: 'type, libellé, début, périodicité, terme, sans engagement', corps: () => ({ clientId: cible.ids.id, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent créé par la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: null }) }],
+  // Lot K-3a-1 : préavis et régime du client (une entreprise) exigés à la création.
+  'POST /api/contrats-recurrents': (cible, d) => [{ nom: 'type, libellé, début, périodicité, terme, sans engagement, préavis, régime', corps: () => ({ clientId: cible.ids.id, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent créé par la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 3, terme: 'ECHU', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }) }],
   'PATCH /api/contrats-recurrents/:id': () => [{ nom: 'libellé, terme et motif', corps: () => ({ libelle: 'TEST Abonnement renommé par la matrice', terme: 'ECHU', motif: motif('modification') }) }],
   'PATCH /api/contrats-recurrents/:id/statut': () => [
     { nom: 'statut=TERMINE et motif', corps: () => ({ statut: 'TERMINE', motif: motif('clôture') }) },
@@ -651,7 +652,7 @@ if (!TEST_DATABASE_URL) {
       // Registre des contrats récurrents (lot (k), K-1a-1) : un contrat récurrent auquel est rattaché un contrat de
       // maintenance actif du même client (son détachement écrit aux deux journaux).
       const maintenanceRattachee = await api(SA, 'POST', '/api/contrats-maintenance', { clientId: d.clientActif, titre: 'TEST Contrat rattaché de la matrice', periodiciteMois: 6, dureePrevisionnelleMinutes: 60, dateDebut: d.aujourdhui }, 201);
-      const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true }, 201);
+      const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, regimeConsommateur: false }, 201);
       await api(SA, 'POST', `/api/contrats-recurrents/${recurrentRattache.id}/rattachement`, { contratMaintenanceId: maintenanceRattachee.id, motif: 'TEST rattachement préalable de la matrice' });
       CIBLES_PROPRES['POST /api/contrats-recurrents/:id/detachement'] = [{ nom: 'contrat-recurrent-rattache', ids: { id: recurrentRattache.id }, relations: {} }];
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice' }, 201);

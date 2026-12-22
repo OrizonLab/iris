@@ -57,6 +57,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 
 const TITRE = 'Lot K-1a-2 : lignes de prix des contrats récurrents (réponses de Nelson du 28-11-2026, cadrage v2)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -102,7 +103,8 @@ const FUSEAU = 'Europe/Paris';
 // (avec ses lignes).
 // Correctif du 05-12-2026 : remise pour paiement d'avance du contrat (`tauxRemise`). Lot K-4a : taux d'augmentation annuelle
 // du contrat (`tauxAugmentation`), éprouvé par contrats-recurrents-augmentation.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'id', 'libelle', 'periodiciteFacturationMois', 'reconductionTacite', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Lot K-3a-1 : options du cycle de vie du contrat (éprouvées par contrats-recurrents-cycle-de-vie.test.mjs).
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 // Clés exactes d'une ligne : aucun total, aucun montant dérivé, aucun prix d'achat (cadrage v2, Q7 et N12).
 // Correctif du 05-12-2026 : prix d'une période saisi à la main (`prixPeriodeHt`), facultatif.
@@ -219,8 +221,8 @@ if (!TEST_DATABASE_URL) {
       clientId, titre: `TEST Maintenance K-1a-2 ${libelle} ${suffixe()}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-03-2099', ...extra,
     }), 201);
     // Contrat valide : abonnement trimestriel à échoir, engagé 24 mois avec reconduction tacite, début le 15-01-2027
-    // (distinct du jour de tout passage).
-    const corpsCreation = (clientId, extra = {}) => ({
+    // (distinct du jour de tout passage). Lot K-3a-1 : options du cycle de vie complétées (aides/options-cycle-de-vie.mjs).
+    const corpsCreation = (clientId, extra = {}) => avecOptionsCycleDeVie({
       clientId, type: 'ABONNEMENT', libelle: `TEST Abonnement K-1a-2 ${suffixe()}`, dateDebut: '15-01-2027',
       periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true, ...extra,
     });

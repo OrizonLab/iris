@@ -51,6 +51,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 
 const TITRE = 'Correctif des montants des contrats récurrents : remise pour paiement d’avance, prix de période saisi, gardes (cadrage v2 du 05-12-2026)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -192,8 +193,9 @@ if (!TEST_DATABASE_URL) {
     // --- Données ---
     const creerClient = async (libelle) => ok(appeler('post', '/clients', { raisonSociale: `TEST Client remises ${libelle} ${suffixe()}` }), 201);
     // Contrat par défaut : abonnement annuel à échoir (remisable), du 01-01-2027, engagé 24 mois sans reconduction tacite :
-    // l'échéancier s'arrête au 31-12-2028 (deux années civiles entières). Aucune clé tauxRemise : chaque test l'écrit.
-    const corpsCreation = (clientId, extra = {}) => ({
+    // l'échéancier s'arrête au 31-12-2028 (deux années civiles entières). Aucune clé tauxRemise : chaque test l'écrit. Lot
+    // K-3a-1 : options du cycle de vie complétées (aides/options-cycle-de-vie.mjs).
+    const corpsCreation = (clientId, extra = {}) => avecOptionsCycleDeVie({
       clientId, type: 'ABONNEMENT', libelle: `TEST Abonnement remises ${suffixe()}`, dateDebut: '01-01-2027',
       periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: false, ...extra,
     });

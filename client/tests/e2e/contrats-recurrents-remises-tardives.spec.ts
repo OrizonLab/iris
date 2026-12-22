@@ -29,7 +29,7 @@ test('modification d’un abonnement remisable : les taux de la société arriv�
     const client = await creerClient(`remises tardives ${suffixe}`, false);
     const contrat = await envoyer('post', '/contrats-recurrents', {
       clientId: client.id, type: 'ABONNEMENT', libelle: `Remises tardives ${suffixe}`, dateDebut: '01-01-2099', periodiciteFacturationMois: '12',
-      terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '10',
+      terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: '10', preavisMois: 1, regimeConsommateur: false,
     }) as { id: string };
     const page = await connexion('SA');
     // Lecture des taux de la société retardée de 3 s : elle arrive après le changement de périodicité.

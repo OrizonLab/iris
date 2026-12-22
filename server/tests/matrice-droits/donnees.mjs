@@ -599,10 +599,11 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('contrat', 'contrat-actif', { id: contrat.id });
   // Contrat récurrent (lot (k), K-1a-1) : abonnement actif de client-actif, mensuel, à échoir, engagé 12 mois sans
   // reconduction tacite, sans contrat de maintenance rattaché. Lot K-1a-2 : créé avec une ligne de prix, close ensuite
-  // (dernier jour couvert : hier) ; un second contrat de client-actif porte une ligne ouverte.
+  // (dernier jour couvert : hier) ; un second contrat de client-actif porte une ligne ouverte. Lot K-3a-1 : préavis et régime du
+  // client (une entreprise) exigés à la création.
   const contratRecurrent = await api(SA, 'POST', '/api/contrats-recurrents', {
     clientId: clientActif.id, type: 'ABONNEMENT', libelle: 'TEST Abonnement matrice', dateDebut: ilYAUnMois,
-    periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: false,
+    periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: false, preavisMois: 1, regimeConsommateur: false,
     lignes: [{ designation: 'TEST Ligne close matrice', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 25, periodePrix: 'MOIS', tauxTva: 20, dateDebut: ilYAUnMois }],
   }, 201);
   const ligneClose = contratRecurrent.lignes[0];
@@ -614,7 +615,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('contrat-recurrent', 'contrat-recurrent-actif', { id: contratRecurrent.id, periodeDebut: echeancierRecurrent.periodes[0].debut });
   const contratALigne = await api(SA, 'POST', '/api/contrats-recurrents', {
     clientId: clientActif.id, type: 'ABONNEMENT', libelle: 'TEST Abonnement à ligne matrice', dateDebut: ilYAUnMois,
-    periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+    periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false,
     // Correctif des montants (ordre de Nelson du 05-12-2026 : « Le choix « par an » disparaît pour les abonnements. ») : la
     // ligne ouverte de cet abonnement passe de « par an » à « par mois » (une ligne « par an » d'abonnement est refusée, 400).
     lignes: [{ designation: 'TEST Ligne ouverte matrice', nature: 'ARTICLE', quantite: 2, prixUnitaireHt: 12.5, periodePrix: 'MOIS', tauxTva: 10, unite: 'licence', dateDebut: ilYAUnMois }],

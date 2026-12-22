@@ -629,7 +629,7 @@ if (!TEST_DATABASE_URL) {
       const mm = String(moisPrecedent).padStart(2, '0');
       const contratEcheance = await api(SA, 'POST', '/api/contrats-recurrents', {
         clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Abonnement facturé de la matrice des factures', dateDebut: `01-${mm}-${anneePrecedente}`,
-        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false,
         lignes: [{ designation: 'TEST Ligne facturée de la matrice des factures', nature: 'PRESTATION', quantite: MONTANTS.echeance.quantite, prixUnitaireHt: MONTANTS.echeance.prixUnitaireHt, periodePrix: 'MOIS', tauxTva: 20, dateDebut: `01-${mm}-${anneePrecedente}` }],
       }, 201);
       d.contratEcheance = contratEcheance.id;

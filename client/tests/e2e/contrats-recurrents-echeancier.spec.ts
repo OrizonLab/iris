@@ -95,7 +95,7 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const astreinte = `Astreinte K1A4 ${suffixe}`;
     const contrat = await envoyer('post', '/contrats-recurrents', {
       clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance télésurveillance K1A4 ${suffixe}`, dateDebut: '15-03-2099',
-      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true,
+      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true, dureeReconductionMois: 24, preavisMois: 1, regimeConsommateur: false,
       lignes: [
         { designation: forfait, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '12000', periodePrix: 'AN', tauxTva: '20', dateDebut: '15-03-2099' },
         { designation: astreinte, nature: 'PRESTATION', quantite: '7', prixUnitaireHt: '10', periodePrix: 'MOIS', tauxTva: '10', unite: 'licence', dateDebut: '16-04-2099' },
@@ -189,7 +189,7 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const supervision = `Supervision annuelle K1A4 ${suffixe}`;
     const contrat = await envoyer('/contrats-recurrents', {
       clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance régularisée K1A4 ${suffixe}`, dateDebut: '01-01-2099',
-      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false,
       lignes: [
         { designation: entretien, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-01-2099' },
         { designation: supervision, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '1000', periodePrix: 'AN', tauxTva: '20', dateDebut: '01-02-2099' },
@@ -238,14 +238,14 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const maintenance = `Maintenance mensuelle K1A4 ${suffixe}`;
     const passe = await envoyer('post', '/contrats-recurrents', {
       clientId: client.id, type: 'MAINTENANCE', libelle: `Maintenance 2025 K1A4 ${suffixe}`, dateDebut: '15-01-2025',
-      periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null,
+      periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false,
       lignes: [{ designation: maintenance, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '30', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-01-2025' }],
     }) as Contrat;
     await envoyer('post', `/contrats-recurrents/${passe.id}/lignes/${passe.lignes[0].id}/cloture`, { dateFin: '01-04-2025', motif: 'Fin de la maintenance E2E' });
     const supervision = `Supervision K1A4 ${suffixe}`;
     const engage = await envoyer('post', '/contrats-recurrents', {
       clientId: client.id, type: 'ABONNEMENT', libelle: `Supervision engagée K1A4 ${suffixe}`, dateDebut: '15-03-2099',
-      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: false,
+      periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: false, preavisMois: 1, regimeConsommateur: false,
       lignes: [{ designation: supervision, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '30', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-03-2099' }],
     }) as Contrat;
     const assistante = await envoyer('post', '/users', { email: `k1a4.at.passe.${suffixe}@iris.test`, name: `Assistante technique K1A4 passé ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' }) as { id: string };
@@ -300,7 +300,7 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
     const client = await creerClient(`échéancier annulé ${suffixe}`, false);
     const corps = (libelle: string, lignes: object[]) => ({
-      clientId: client.id, type: 'ABONNEMENT', libelle: `${libelle} K1A4 ${suffixe}`, dateDebut: '15-03-2099', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, lignes,
+      clientId: client.id, type: 'ABONNEMENT', libelle: `${libelle} K1A4 ${suffixe}`, dateDebut: '15-03-2099', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false, lignes,
     });
     const ouverte = `Ligne ouverte K1A4 ${suffixe}`;
     const annule = await envoyer('post', '/contrats-recurrents', corps('Contrat annulé', [{ designation: ouverte, nature: 'ARTICLE', quantite: '2', prixUnitaireHt: '15', periodePrix: 'MOIS', tauxTva: '5,5', dateDebut: '15-03-2099' }])) as Contrat;
@@ -344,7 +344,7 @@ test.describe('contrats récurrents : échéancier de facturation prévisionnel 
     const client = await creerClient(`échéancier refusé ${suffixe}`, false);
     const enorme = `Ligne au-delà du plafond K1A4 ${suffixe}`;
     const plafond = await envoyer('/contrats-recurrents', {
-      clientId: client.id, type: 'ABONNEMENT', libelle: `Contrat au plafond K1A4 ${suffixe}`, dateDebut: '15-03-2099', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null,
+      clientId: client.id, type: 'ABONNEMENT', libelle: `Contrat au plafond K1A4 ${suffixe}`, dateDebut: '15-03-2099', periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false,
       lignes: [{ designation: enorme, nature: 'PRESTATION', quantite: '1,001', prixUnitaireHt: '9999999999,99', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '15-03-2099' }],
     }) as Contrat;
     const assistante = await envoyer('/users', { email: `k1a4.at.avenir.${suffixe}@iris.test`, name: `Assistante technique K1A4 à venir ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' }) as { id: string };

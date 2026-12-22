@@ -454,7 +454,7 @@ test('facturation automatique : « Noter la transmission » d’une facture émi
     const client = await clientDeType(request, a, session.token, 'ASSOCIATION', `facturation automatique K2D ${suffixe}`);
     const libelleContrat = `Télésurveillance K2D ${suffixe}`;
     const contrat = await a.envoyer<{ id: string }>('post', '/contrats-recurrents', {
-      clientId: client.id, type: 'ABONNEMENT', libelle: libelleContrat, dateDebut: aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+      clientId: client.id, type: 'ABONNEMENT', libelle: libelleContrat, dateDebut: aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1,
       lignes: [{ designation: `Ligne ${libelleContrat}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '310', periodePrix: 'MOIS', tauxTva: '20', dateDebut: aujourdhui }],
     });
     // Passage lancé par l'API : la facture de la période du jour, créée et émise par Iris, à transmettre.

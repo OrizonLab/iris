@@ -38,6 +38,7 @@ import {
   aplatir, banc, fr, lendemain,
 } from './aides/facture-echeance.mjs';
 import { COPIES_NULLES, outilsFe2b } from './aides/lignes-tva-zero.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 
 const TITRE = 'Lot CR-S1 : contrats récurrents, suites — quantité entière (RC-6), bornes de la période (QN-1), option pour les débits « Oui » (Q5 C), unité « période » (FE-2b Q4 A), mention (a’) (Q2)';
 
@@ -60,9 +61,10 @@ if (!process.env.TEST_DATABASE_URL) {
     const ligne = (extra = {}) => b.ligne(extra);
     const an = (extra = {}) => b.ligne({ periodePrix: 'AN', ...extra });
     const quantiteEnBase = async (ligneId) => (await b.sql.query('SELECT "quantite"::text AS q, "periodePrix" AS p FROM "ContratRecurrentLigne" WHERE "id" = $1', [ligneId])).rows[0];
-    const creationBrute = (corps, auth = b.par('SA')) => b.appeler('post', '/contrats-recurrents', {
+    // Lot K-3a-1 : options du cycle de vie complétées (aides/options-cycle-de-vie.mjs).
+    const creationBrute = (corps, auth = b.par('SA')) => b.appeler('post', '/contrats-recurrents', avecOptionsCycleDeVie({
       clientId: b.client.id, libelle: `TEST Contrat CR-S1 ${b.suffixe()}`, dateDebut: '01-01-2025', dureeEngagementMois: null, ...corps,
-    }, auth);
+    }), auth);
     const mc = () => import('../dist/src/domaines/factures/modeleCanonique.js');
     const signalDe = async (factureId, auth = b.par('SA')) => (await b.ok(b.appeler('get', '/factures', undefined, auth))).find((f) => f.id === factureId)?.signalFactureElectronique;
 

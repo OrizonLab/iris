@@ -103,7 +103,7 @@ async function ouvrirNouveauBrouillon(page: Page) {
 async function abonnementTrimestriel(a: Api, clientId: string, suffixe: string): Promise<Contrat> {
   const contrat = await a.envoyer<Contrat>('post', '/contrats-recurrents', {
     clientId, type: 'ABONNEMENT', libelle: `Abonnement échéance de paiement ${suffixe}`, dateDebut: '01-01-2025',
-    periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null,
+    periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, preavisMois: 1, regimeConsommateur: false,
     lignes: [{ designation: `Télésurveillance échéance ${suffixe}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025' }],
   });
   await a.envoyer('post', `/contrats-recurrents/${contrat.id}/lignes/${contrat.lignes[0].id}/cloture`, { dateFin: '31-12-2025', motif: 'Fin de l’abonnement du parcours' });

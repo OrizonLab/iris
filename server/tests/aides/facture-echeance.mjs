@@ -27,6 +27,7 @@ import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { empreinteBase, tablesChangees, tablesDeLaBase } from '../matrice-droits/outils.mjs';
 import { creerBaseMigree } from './base-modele.mjs';
+import { avecOptionsCycleDeVie } from './options-cycle-de-vie.mjs';
 
 export const FUSEAU = 'Europe/Paris';
 
@@ -330,10 +331,11 @@ export function banc(nomCourt) {
   // Ligne de contrat : chaque champ écrit (aucune valeur par défaut côté serveur), dates JJ-MM-AAAA.
   b.ligne = (extra = {}) => ({ designation: `TEST L ${b.suffixe()}`, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025', ...extra });
   // Contrat récurrent sans engagement, à échoir, mensuel par défaut ; `tauxRemise` toujours écrit (null hors abonnement remisable).
-  b.creerContrat = async ({ client = b.client, auth = b.par('SA'), lignes = [], ...extra } = {}) => b.ok(b.appeler('post', '/contrats-recurrents', {
+  // Lot K-3a-1 : préavis, durée de reconduction et régime du client complétés par `avecOptionsCycleDeVie` (valeurs de banc).
+  b.creerContrat = async ({ client = b.client, auth = b.par('SA'), lignes = [], ...extra } = {}) => b.ok(b.appeler('post', '/contrats-recurrents', avecOptionsCycleDeVie({
     clientId: client.id, type: 'ABONNEMENT', libelle: `TEST Contrat K-1b-1 ${b.suffixe()}`, dateDebut: '01-01-2025',
     periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, tauxRemise: null, ...extra, lignes,
-  }, auth), 201);
+  }, client.typeClient), auth), 201);
   b.ajouterLigne = (contratId, ligne, auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${contratId}/lignes`, { ...ligne, motif: 'TEST ajout de la ligne' }, auth);
   b.cloturerLigne = (contratId, ligneId, dateFin, auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${contratId}/lignes/${ligneId}/cloture`, { dateFin, motif: 'TEST clôture de la ligne' }, auth);
   b.modifierContrat = (contratId, corps, auth = b.par('SA')) => b.appeler('patch', `/contrats-recurrents/${contratId}`, { motif: 'TEST modification du contrat', ...corps }, auth);
