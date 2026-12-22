@@ -173,6 +173,14 @@ if (!process.env.TEST_DATABASE_URL) {
       return { ...ligne, auteurNom: auteurNom('passage de la facturation automatique') };
     };
     const TABLES_PASSAGES = new Set(['ExecutionGenerationVisites', 'ExecutionFacturationAutomatique']);
+    // Lot K-2d (migration 20261222160000) : transmission d'une facture ou d'un avoir notée hors d'Iris, gardée dix ans (règle (d))
+    // depuis la saisie ou, si elle est plus tardive, depuis son annulation ; l'instant est écrit en UTC (timestamptz), comme un envoi.
+    const transmission = (facture, createdAt, annuleeLe = null) => ({
+      id: randomUUID(), factureId: facture.id, canal: 'COURRIER', dateTransmission: createdAt.slice(0, 10), auteurId: b.secours.id,
+      auteurNom: auteurNom(`transmission ${facture.nom}`), createdAt: `${createdAt}+00`,
+      ...(annuleeLe ? { motifAnnulation: 'TEST annulation de conservation', annuleeLe: `${annuleeLe}+00`, annuleeParId: b.secours.id, annuleeParNom: auteurNom('annulation') } : {}),
+    });
+    const TABLES_UTC = new Set(['EnvoiDocument', 'TransmissionFacture']);
     const decrire = (l) => [l.detail ?? l.cible, l.detail ? null : l.action, l.objet, l.compteId && (l.type ?? 'compte'), l.statut, l.createdAt ?? l.jour, l.debut].filter(Boolean).join(' ');
 
     // Insertion antidatée : déclencheurs suspendus le temps d'une seule transaction ; témoins : horodatage demandé, déclencheurs
@@ -182,6 +190,8 @@ if (!process.env.TEST_DATABASE_URL) {
       JournalSaisieChantier: ['journal_saisie_chantier_horodatage'],
       JournalFacture: ['journal_facture_horodatage'],
       EnvoiDocument: ['envoi_document_horodatage'],
+      // Lot K-2d : le déclencheur de la table pose l'horodatage et contrôle la pièce et la date à l'ajout.
+      TransmissionFacture: ['transmission_facture_protegee'],
       JournalCompteComptable: ['journal_compte_comptable_horodatage'],
       JournalRegleComptable: ['journal_regle_comptable_horodatage', 'journal_regle_preuve'],
       ExecutionGenerationVisites: [],
@@ -205,7 +215,7 @@ if (!process.env.TEST_DATABASE_URL) {
         cx.release();
       }
       const texte = TABLES_PASSAGES.has(table) ? 'to_char("jour", \'YYYY-MM-DD\')'
-        : table === 'EnvoiDocument' ? 'to_char("createdAt" AT TIME ZONE \'UTC\', \'YYYY-MM-DD HH24:MI:SS\')' : 'to_char("createdAt", \'YYYY-MM-DD HH24:MI:SS\')';
+        : TABLES_UTC.has(table) ? 'to_char("createdAt" AT TIME ZONE \'UTC\', \'YYYY-MM-DD HH24:MI:SS\')' : 'to_char("createdAt", \'YYYY-MM-DD HH24:MI:SS\')';
       const { rows } = await b.sql.query(`SELECT "id", ${texte} AS t FROM "${table}" WHERE "id" = ANY($1::text[])`, [lignes.map((l) => l.id)]);
       assert.deepEqual(Object.fromEntries(rows.map((r) => [r.id, r.t])), Object.fromEntries(lignes.map((l) => [l.id, TABLES_PASSAGES.has(table) ? l.jour : l.createdAt.replace('+00', '')])), `${table} : entrées écrites à l’horodatage demandé`);
       if (SUSPENDUS[table].length) {
@@ -800,6 +810,8 @@ if (!process.env.TEST_DATABASE_URL) {
         JournalSaisieChantier: { purgees: [], gardees: [] },
         JournalFacture: { purgees: [], gardees: [] },
         EnvoiDocument: { purgees: [], gardees: [] },
+        // Lot K-2d : après les envois (ordre de la purge).
+        TransmissionFacture: { purgees: [], gardees: [] },
         JournalCompteComptable: { purgees: [], gardees: [] },
         JournalRegleComptable: { purgees: [], gardees: [] },
         ExecutionGenerationVisites: { purgees: [], gardees: [] },
@@ -831,6 +843,11 @@ if (!process.env.TEST_DATABASE_URL) {
       // planifier (chaîne ouverte), jamais.
       e.purgees.push(envoi('factureId', p.avec.id, D.vieux), envoi('devisId', p.devis.id, D.vieux), envoi('contratMaintenanceId', p.contrat.id, D.vieux), envoi('chantierId', p.chantier.id, D.vieux));
       e.gardees.push(envoi('interventionId', p.intervention.id, D.vieux), envoi('chantierId', p.chantier.id, D.recent), envoi('factureId', p.emise.id, D.recent), envoi('devisId', p.devis.id, D.inconnu));
+      // Lot K-2d : dix ans depuis la plus tardive de la saisie et de l'annulation. Lectures écartées : compter depuis la seule saisie
+      // (la transmission saisie il y a douze ans et annulée il y a dix ans partirait) ; supprimer sans exercice connu.
+      const t = jeu.TransmissionFacture;
+      t.purgees.push(transmission(p.emise, D.vieux), transmission(p.avec, D.vieux, `${Y - 12}-09-01 10:00:00`));
+      t.gardees.push(transmission(p.emise, D.recent), transmission(p.emise, D.inconnu), transmission(p.emise, D.vieux, D.recent));
       jeu.JournalCompteComptable.purgees.push(entreeCompte(D.vieux));
       jeu.JournalCompteComptable.gardees.push(entreeCompte(D.recent), entreeCompte(D.inconnu));
       jeu.JournalRegleComptable.purgees.push(entreeRegle(D.vieux));
@@ -886,9 +903,10 @@ if (!process.env.TEST_DATABASE_URL) {
       await insererJeu(jeu);
       const supprimees = await purger();
       assert.deepEqual(supprimees, Object.fromEntries(Object.entries(jeu).map(([table, { purgees }]) => [table, purgees.length])), 'nombre supprimé par table');
-      assert.deepEqual(supprimees, { InterventionRapport: 0, JournalSaisieChantier: 18, JournalFacture: 4, EnvoiDocument: 4, JournalCompteComptable: 1, JournalRegleComptable: 1, ExecutionGenerationVisites: 3, ExecutionFacturationAutomatique: 3 }, 'témoin : nombres écrits en dur');
-      // Lot C-a : ordre des tables (comptes rendus, puis journal des chantiers, puis envois), celui du résultat.
-      assert.deepEqual(Object.keys(supprimees), ['InterventionRapport', 'JournalSaisieChantier', 'JournalFacture', 'EnvoiDocument', 'JournalCompteComptable', 'JournalRegleComptable', 'ExecutionGenerationVisites', 'ExecutionFacturationAutomatique'], 'ordre de la purge');
+      assert.deepEqual(supprimees, { InterventionRapport: 0, JournalSaisieChantier: 18, JournalFacture: 4, EnvoiDocument: 4, TransmissionFacture: 2, JournalCompteComptable: 1, JournalRegleComptable: 1, ExecutionGenerationVisites: 3, ExecutionFacturationAutomatique: 3 }, 'témoin : nombres écrits en dur');
+      // Lot C-a : ordre des tables (comptes rendus, puis journal des chantiers, puis envois), celui du résultat. Lot K-2d : les
+      // transmissions notées hors d'Iris suivent les envois.
+      assert.deepEqual(Object.keys(supprimees), ['InterventionRapport', 'JournalSaisieChantier', 'JournalFacture', 'EnvoiDocument', 'TransmissionFacture', 'JournalCompteComptable', 'JournalRegleComptable', 'ExecutionGenerationVisites', 'ExecutionFacturationAutomatique'], 'ordre de la purge');
       await verifierJeu(jeu, 'après la purge');
       assert.deepEqual(await purger(), Object.fromEntries(Object.keys(jeu).map((table) => [table, 0])), 'une seconde purge ne supprime rien');
 

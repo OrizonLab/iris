@@ -9,8 +9,9 @@
 //    par les 16 comptes sur CHAQUE CIBLE RÉELLE de leur famille, et non plus sur un identifiant inexistant (cadrage
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
-//  - les 22 routes (a) marquées validation-avant-droit (19 avec une famille de cibles, dont l'abandon d'un brouillon de facture
-//    d'échéance depuis le lot CR-S2 ; POST /api/achats, /api/heures
+//  - les 24 routes (a) marquées validation-avant-droit (21 avec une famille de cibles, dont l'abandon d'un brouillon de facture
+//    d'échéance depuis le lot CR-S2, et la saisie et l'annulation d'une transmission notée hors d'Iris depuis le lot K-2d ;
+//    POST /api/achats, /api/heures
 //    et /api/devis sans famille ; 16 et 13 avant le lot #587, qui y range l'activation d'un compte, son accès
 //    financier et sa marque « aussi commercial »), rejouées AVEC UN CORPS VALIDE par les 16 comptes sur chaque cible
 //    réelle de leur famille, ou avec la cible portée par le corps (chantierId, clientId), dans et hors du périmètre. Le
@@ -176,6 +177,13 @@ const CORPS = {
   // d'échéance : la ligne enregistre le refus de nature (400), de périmètre (404) ou de garde (403), sans écriture ; l'abandon
   // admis est éprouvé par contrats-recurrents-abandon-brouillon.test.mjs.
   'POST /api/factures/:id/abandon': () => [{ nom: 'motif', corps: () => ({ motif: 'TEST abandon par la matrice des écritures' }) }],
+  // Transmission notée hors d'Iris (lot K-2d) : la plateforme agréée, qui ne déclenche jamais l'avertissement, datée du jour de
+  // la société (une pièce émise du jeu de données l'est au plus tard ce jour). Le corps est lu avant le périmètre du poste.
+  'POST /api/factures/:id/transmissions': (_cible, d) => [{ nom: 'canal plateforme agréée, date du jour', corps: () => ({ canal: 'PLATEFORME_AGREEE', dateTransmission: d.aujourdhui }) }],
+  // Annulation d'une transmission (lot K-2d) : un motif valide. L'identifiant de transmission est fixe et absent du jeu de
+  // données : la ligne enregistre le refus de garde (403), de périmètre ou d'existence (404), sans écriture ; l'annulation
+  // admise est éprouvée par factures-transmissions.test.mjs.
+  'POST /api/factures/:id/transmissions/:transmissionId/annulation': () => [{ nom: 'motif', corps: () => ({ motif: 'TEST annulation par la matrice des écritures' }) }],
   // Conversion d'un devis : chacune des trois cibles, sans champ d'ouverture du chantier (titulaire, commercial,
   // types, date), ni coût d'achat prévu.
   'POST /api/devis/:id/convertir': (_cible, d) => [
@@ -406,9 +414,11 @@ if (!TEST_DATABASE_URL) {
     // Lot C-b des durées de conservation (cadrage, point 9 ; N2) : la levée d'un gel en cas de litige (DELETE
     // /api/journal-administration/gels-conservation/:id, super administrateur seul) rejoint les (b), 19 ; sa seule cible est
     // l'identifiant absent (le jeu de données ne pose aucun gel).
-    testPrepare('périmètre : les 19 routes (b) et les 22 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+    // Lot K-2d (transmission notée hors d'Iris) : la saisie d'une transmission et son annulation lisent le corps avant le
+    // périmètre du poste : 24 routes marquées, dont 21 avec une famille.
+    testPrepare('périmètre : les 19 routes (b) et les 24 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
       assert.equal(ROUTES_B.length, 19, `routes (b) : ${ROUTES_B.join(', ')}`);
-      assert.equal(ROUTES_MARQUEES.length, 22, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
+      assert.equal(ROUTES_MARQUEES.length, 24, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');
       assert.deepEqual(ROUTES_B.filter((route) => !ROUTES_SESSION[route].famille), [ROUTE_MENTIONS], 'seule route (b) sans famille : la publication des mentions légales');

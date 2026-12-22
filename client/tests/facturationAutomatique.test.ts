@@ -22,6 +22,7 @@ import {
   libelleDeclenchement, montantPeriode, noteJourNonOuvre, periodeDe, refuseeAuDernierPassage, suitePeriode, titrePeriodesRefusees, type PeriodeRefusee,
 } from '../src/lib/facturationAutomatique.ts';
 import { JOURS_FERIES, JOURS_SEMAINE, libelleJoursFeries, libelleJoursOuvres } from '../src/lib/calendrier.ts';
+import { CANAUX_TRANSMISSION, LIBELLES_CANAL_TRANSMISSION } from '../src/lib/transmissionFacture.ts';
 
 const NNBSP = '\u202f'; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
 const NBSP = '\u00a0'; // espace insécable, avant « € » au centime en devise
@@ -152,16 +153,30 @@ test('la liste des refus du dernier passage s’intitule « Périodes refusées 
   assert.ok(!COMPOSANT.includes('à facturer à la main après correction'), 'ancien titre retiré du composant');
 });
 
-// R-984-1 de l'avis de l'expert-comptable sur #984 (levée (1), texte qu'il proposait) : la note de la liste des factures à
-// transmettre dit que seul un envoi par courriel enregistré l'en retire, à n'employer que pour un client qui peut recevoir ses
-// factures par courriel, et qu'une transmission par un autre canal ne s'enregistre pas encore. C'est le seul texte de la section
-// qui parle de courriel (C4 de K-2b et R-981-5 : les autres disent « transmettre », par le canal exigé). Lectures écartées :
-// l'ancienne note « Une facture sort de cette liste dès qu'un envoi est enregistré », qui laissait croire qu'une transmission par
-// un autre canal s'enregistre ; « courriel » écrit dans un autre texte de la section.
-test('la note de la liste des factures à transmettre dit que seul un envoi par courriel enregistré en retire une facture, et c’est le seul texte de la section qui parle de courriel (R-984-1)', () => {
-  assert.equal(NOTE_TRANSMISSION, 'Seul un envoi par courriel enregistré depuis l’écran Factures retire aujourd’hui une facture de cette liste : ne l’utilisez que pour un client qui peut recevoir ses factures par courriel. Une transmission par un autre canal (plateforme agréée, Chorus Pro, courrier, remise en main propre) ne s’enregistre pas encore dans Iris.');
-  assert.ok(!NOTE_TRANSMISSION.includes('dès qu’un envoi est enregistré'), 'ancienne note retirée');
-  assert.ok(!COMPOSANT.includes('dès qu’un envoi est enregistré'), 'ancienne note retirée du composant');
+// Note de la liste des factures à transmettre. Lot K-2d (réponse de Nelson du 22-12-2026 à Q-981-5, « Oui, date et canal ») : la
+// transmission notée hors d'Iris retire elle aussi une facture de la liste ; la note reprend mot pour mot le texte de N-989-1 de
+// l'avis de l'expert-comptable sur #989 (cinq canaux, dont le courriel envoyé hors d'Iris ; entité publique par Chorus Pro), qui
+// remplace celui de l'avis sur #986 (section 7, point 6), lui-même venu remplacer celui de R-984-1 (avis sur #984). Elle reste le
+// seul texte de la section qui parle de courriel (C4 de K-2b et R-981-5 : les autres disent « transmettre », par le canal exigé).
+// Lectures écartées : la note de R-984-1 (« Seul un envoi par courriel enregistré […] retire aujourd'hui une facture » ; « ne
+// s'enregistre pas encore dans Iris »), devenue fausse avec K-2d ; l'ancienne note « Une facture sort de cette liste dès qu'un
+// envoi est enregistré », qui taisait la transmission notée ; la note de l'avis sur #986, à quatre canaux (« remise en main
+// propre). ») et muette sur l'entité publique ; « courriel » écrit dans un autre texte de la section.
+test('la note de la liste des factures à transmettre dit qu’une facture en sort dès que sa transmission est enregistrée, par courriel depuis Factures ou notée ici avec sa date et l’un des cinq canaux, que l’entité publique reçoit par Chorus Pro, et c’est le seul texte de la section qui parle de courriel (K-2d, N-989-1)', () => {
+  assert.equal(NOTE_TRANSMISSION, 'Une facture sort de cette liste dès que sa transmission est enregistrée : envoi par courriel depuis l’écran Factures, ou transmission notée ici avec sa date et son canal (plateforme agréée, Chorus Pro, courrier, remise en main propre, courriel envoyé hors d’Iris). Le courriel ne convient qu’à un client qui peut recevoir ses factures par courriel ; une facture à un client assujetti établi en France se transmet par une plateforme agréée à partir de la date d’obligation de la société, et une facture à une entité publique, par Chorus Pro.');
+  // Les cinq canaux de la liste fermée (choix 1), nommés comme dans la liste de choix du panneau, dans le même ordre.
+  const parenthese = NOTE_TRANSMISSION.match(/avec sa date et son canal \(([^)]*)\)/);
+  assert.ok(parenthese, 'canaux énumérés entre parenthèses');
+  assert.deepEqual(parenthese[1].split(', '), CANAUX_TRANSMISSION.map((canal) => LIBELLES_CANAL_TRANSMISSION[canal]));
+  for (const ancienne of ['dès qu’un envoi est enregistré', 'ne s’enregistre pas encore', 'Seul un envoi par courriel', 'remise en main propre). ']) {
+    assert.ok(!NOTE_TRANSMISSION.includes(ancienne), `ancienne note retirée : ${ancienne}`);
+    assert.ok(!COMPOSANT.includes(ancienne), `ancienne note retirée du composant : ${ancienne}`);
+  }
+  // Chaque facture de la liste porte son bouton « Noter la transmission », nommé par son numéro, qui ouvre le panneau des
+  // transmissions de la pièce (le même que sur l'écran Factures).
+  assert.match(COMPOSANT, /aria-label=\{`Noter la transmission de la facture \$\{f\.numero \?\? ''\}`\.trim\(\)\}/);
+  assert.match(COMPOSANT, />Noter la transmission<\/button>/);
+  assert.match(COMPOSANT, /<TransmissionsFacture key=\{aTransmettre\.id\} factureId=\{aTransmettre\.id\}/);
   for (const texte of [TEXTE_ACTIVATION, TITRE_PERIODES_REFUSEES, MESSAGE_LECTURE_IMPOSSIBLE, PAR_IRIS, A_LA_MAIN, REFUSEE,
     suitePeriode({ repriseAutomatique: true, clientDesactive: false }, true), montantPeriode({ statutFacturation: 'COMPLEMENT_A_FACTURER', totalHt: 1 })]) {
     assert.doesNotMatch(texte, /courriel|e-mail|mail|envo[iy]/i, texte);

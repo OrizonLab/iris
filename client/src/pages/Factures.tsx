@@ -13,6 +13,7 @@ import ReglementsFacture from '../components/ReglementsFacture';
 import IdentiteEmission from '../components/IdentiteEmission';
 import LignesEtTva from '../components/LignesEtTva';
 import EnTeteFacture from '../components/EnTeteFacture';
+import TransmissionsFacture from '../components/TransmissionsFacture';
 import { ligneAvecTaux, uniteEtCasEnvoyes, type LigneTva } from '../lib/lignesEtTva';
 import { corpsFactureTempsPasse, type ApercuFactureTempsPasse } from '../lib/factureTempsPasse';
 import { lireReglagesPaiement, type ReglagesPaiement } from '../lib/echeancePaiement';
@@ -115,6 +116,8 @@ export default function Factures() {
   const [factureLignesId, setFactureLignesId] = useState<string | null>(null);
   // Pièce dont le panneau « En-tête de la facture » est ouvert (lot FE-2c-2), lue dans la liste relue : sortie de la page, il se ferme.
   const [factureEnTeteId, setFactureEnTeteId] = useState<string | null>(null);
+  // Panneau « Transmissions » d'une pièce numérotée (lot K-2d).
+  const [factureTransmissionsId, setFactureTransmissionsId] = useState<string | null>(null);
   // Lectures réussies de la liste : le panneau des règlements ouvert est relu avec elle (un avoir partiel créé ou une facture
   // annulée depuis cet écran, « Actualiser ») ; sinon ses lignes et son pied resteraient ceux d'avant, à côté du reste dû relu
   // de la liste (audit des montants de #534, R1).
@@ -447,6 +450,7 @@ export default function Factures() {
   const factureMentions = factures.find((facture) => facture.id === factureMentionsId && facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT');
   const factureLignes = factures.find((facture) => facture.id === factureLignesId);
   const factureEnTete = factures.find((facture) => facture.id === factureEnTeteId);
+  const factureTransmissions = factures.find((facture) => facture.id === factureTransmissionsId && facture.statut !== 'BROUILLON' && facture.statut !== 'ABANDONNEE');
   // Lignes rendues par le PATCH d'une ligne : les soldes, que la réponse ne porte pas, restent ceux de la liste (N14).
   const remplacerLignes = (id: string, lignesRendues: LigneTva[]) => setFactures((liste) => liste.map((facture) => (facture.id === id ? { ...facture, lignes: lignesRendues } : facture)));
   const echeanceTracee = periodeEcheancierDeTrace(trace?.facture);
@@ -505,7 +509,8 @@ export default function Factures() {
         annuler={annuler} telechargerDocument={telechargerDocument} factureReglements={factureReglements} setFactureReglements={setFactureReglements}
         libellePiece={libellePiece} ouvrirEnvoi={ouvrirEnvoi} factureIdentite={factureIdentite} setFactureIdentite={setFactureIdentite}
         factureLignesId={factureLignesId} setFactureLignesId={setFactureLignesId} factureEnTeteId={factureEnTeteId}
-        setFactureEnTeteId={setFactureEnTeteId} erreurListe={erreurListe} />
+        setFactureEnTeteId={setFactureEnTeteId} factureTransmissionsId={factureTransmissionsId} setFactureTransmissionsId={setFactureTransmissionsId}
+        erreurListe={erreurListe} />
       <nav data-testid="pagination-factures" aria-label="Pagination des factures" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <button type="button" className="btn btn-secondary" disabled={page <= 1} onClick={() => changerPage(page - 1)}>Page précédente</button>
         <span>{total === null ? `Page ${page}` : `Page ${page} sur ${nombrePages} — ${total} document(s)`}</span>
@@ -520,6 +525,8 @@ export default function Factures() {
         onFermer={() => setFactureEnTeteId(null)} onRelire={() => void charger()} />}
       {factureLignes && <LignesEtTva key={factureLignes.id} piece={factureLignes} titre={`Lignes et TVA de ${libellePiece(factureLignes)}`} onFermer={() => setFactureLignesId(null)}
         onLignes={(lignesRendues) => remplacerLignes(factureLignes.id, lignesRendues)} onRelire={() => void charger()} />}
+      {factureTransmissions && <TransmissionsFacture key={factureTransmissions.id} factureId={factureTransmissions.id} libellePiece={libellePiece(factureTransmissions)}
+        onFermer={() => setFactureTransmissionsId(null)} />}
       {factureIdentite && <IdentiteEmission key={factureIdentite.id} piece={factureIdentite} onFermer={() => setFactureIdentite(null)} />}
       {factureReglements && <ReglementsFacture key={`${factureReglements.id}:${lecturesListe}`} factureId={factureReglements.id} numero={factureReglements.numero} fuseauHoraire={fuseauHoraire} onFermer={() => setFactureReglements(null)} />}
       {factureTraceId && (

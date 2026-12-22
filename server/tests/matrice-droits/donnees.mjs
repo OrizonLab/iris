@@ -29,6 +29,8 @@ export const VALEURS_FIXES = {
   // Facture d'une échéance (K-1b-1) : début de période sans échéance, pour la cible inexistante ; contrat-recurrent-actif porte
   // le début de sa première période (ids.periodeDebut).
   periodeDebut: '2025-01-01',
+  // Annulation d'une transmission notée hors d'Iris (lot K-2d) : identifiant absent, sous chaque pièce de la famille.
+  transmissionId: '00000000-0000-4000-8000-00000000d2d0',
 };
 
 // Société du jeu de données (identité complète : un devis ne se signe et une facture ne s'émet qu'avec elle).
@@ -684,6 +686,14 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('facture', 'facture-at-brouillon', { id: factureAtBrouillon.id });
   fixer('facture', 'facture-at-emise', { id: factureAtEmise.id });
   fixer('facture', 'avoir-facture-at', { id: avoirAt.avoir?.id ?? avoirAt.id });
+  // Lot K-2d : transmissions notées hors d'Iris, pour que la matrice des données enregistre les clés d'une transmission et de son
+  // annulation (sans l'identifiant de l'auteur). Une transmission annulée et une en vigueur sur la facture émise de
+  // l'administration ; une en vigueur, notée par l'assistante, sur la sienne. Canal : la plateforme agréée, qui ne déclenche
+  // jamais l'avertissement ; date : le jour de la société, jour d'émission des deux pièces.
+  const transmissionAnnulee = await api(SA, 'POST', `/api/factures/${factureEmise.id}/transmissions`, { canal: 'PLATEFORME_AGREEE', dateTransmission: aujourdhui }, 201);
+  await api(SA, 'POST', `/api/factures/${factureEmise.id}/transmissions/${transmissionAnnulee.id}/annulation`, { motif: 'TEST transmission saisie par erreur (matrice)' });
+  await api(SA, 'POST', `/api/factures/${factureEmise.id}/transmissions`, { canal: 'PLATEFORME_AGREEE', dateTransmission: aujourdhui }, 201);
+  await api('AT', 'POST', `/api/factures/${factureAtEmise.id}/transmissions`, { canal: 'PLATEFORME_AGREEE', dateTransmission: aujourdhui }, 201);
   // Lot FE-2b-1 : lignes des pièces (couple pièce et ligne) ; un cas de TVA à 0 % et une correspondance d'unité, posés en base
   // (les deux listes sont vides à l'installation ; aucune entrée au journal d'administration, que les lectures du journal ne
   // voient donc pas). La version du cas (updatedAt) sert au corps valide de sa modification.

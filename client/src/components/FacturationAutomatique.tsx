@@ -13,6 +13,7 @@ import {
   type EtatFacturationAutomatique, type ExecutionFacturation,
 } from '../lib/facturationAutomatique';
 import { CalendrierSociete } from './CalendrierSociete';
+import TransmissionsFacture from './TransmissionsFacture';
 
 // ---------------------------------------------------------------------------
 // Facturation automatique des contrats récurrents (lot K-2b, écrans de K-2a, #981) : réglage, dernier passage, factures
@@ -71,6 +72,8 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
   const [succes, setSucces] = useState('');
   const [enCours, setEnCours] = useState(false);
   const [confirmation, setConfirmation] = useState(false);
+  // Facture dont le panneau « Transmissions » est ouvert (lot K-2d) ; il reste ouvert quand la facture sort de la liste.
+  const [aTransmettre, setATransmettre] = useState<{ id: string; libelle: string } | null>(null);
   // Un second clic avant la fin du premier envoi ne relance rien.
   const envoi = useRef(false);
 
@@ -146,10 +149,14 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
         {etat.facturesAEnvoyer.length === 0 ? <p className="text-sm text-gray-500">Aucune facture émise par Iris à transmettre.</p> : <>
           <ul className="divide-y rounded-lg border text-sm">{etat.facturesAEnvoyer.map((f) => <li key={f.id} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
             <span><span className="font-medium">{f.numero ?? 'Sans numéro'}</span> du {jourDe(f.dateEmission)} · {f.client.raisonSociale}{f.contrat ? ` · ${f.contrat.libelle}` : ''}</span>
-            <span className="flex items-center gap-2">{fmtMontantDocument(f.totalTtc)} TTC{f.enRetard && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">Non transmise le jour de son émission</span>}</span>
+            <span className="flex flex-wrap items-center gap-2">{fmtMontantDocument(f.totalTtc)} TTC{f.enRetard && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">Non transmise le jour de son émission</span>}
+              <button type="button" className="btn btn-secondary" aria-label={`Noter la transmission de la facture ${f.numero ?? ''}`.trim()} aria-expanded={aTransmettre?.id === f.id} aria-controls="transmissions-facture"
+                onClick={() => setATransmettre(aTransmettre?.id === f.id ? null : { id: f.id, libelle: `la facture ${f.numero ?? ''}`.trim() })}>Noter la transmission</button></span>
           </li>)}</ul>
           <p className="text-sm text-gray-600">{NOTE_TRANSMISSION} <Link to="/factures" className="underline">Factures</Link></p>
         </>}
+        {aTransmettre && <TransmissionsFacture key={aTransmettre.id} factureId={aTransmettre.id} libellePiece={aTransmettre.libelle}
+          onFermer={() => setATransmettre(null)} onModifiee={() => void charger()} />}
       </div>
 
       <div className="space-y-2">

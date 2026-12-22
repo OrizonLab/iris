@@ -125,6 +125,16 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_APPLIQUEE,
     },
     {
+      // Lot K-2d : transmissions faites hors d'Iris, notées à la main (choix 8 du commentaire 7953976007 de #980 : dix ans,
+      // règle (d), comme les envois, gel compris ; section 7, point 4, de l'avis de l'expert-comptable sur #986).
+      donnee: 'Transmissions des factures et des avoirs faites hors d’Iris (canal, date, avertissement confirmé, annulation et son motif)',
+      duree: regleDix,
+      depart: 'Date de la saisie ou, pour une transmission annulée, de son annulation',
+      nature: NATURE_LEGALE,
+      source: 'BOI-TVA-DECLA-30-20-30-20 § 120 et 220 ; Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20)',
+      application: APPLICATION_APPLIQUEE,
+    },
+    {
       donnee: 'Passages de la facturation automatique des contrats récurrents (factures émises, périodes refusées et leur motif)',
       duree: regleDix,
       depart: 'Jour du début du passage',
@@ -205,7 +215,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_A_VENIR,
     },
     {
-      donnee: 'Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois)',
+      donnee: 'Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois, transmissions notées hors d’Iris)',
       duree: 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt',
       depart: 'Pose du gel par le super administrateur, dans l’onglet « Journal »',
       nature: 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)',

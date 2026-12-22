@@ -845,6 +845,21 @@ AD | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés . | dev
 AD | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture | annee, categorieOperation, chantier, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenance, contratMaintenanceId, contratRecurrent, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, echeancesFacturees, ecrituresScellees, emisLe, estAvoirAnnulation, factureOrigineId, id, identiteEmetteurId, intervention, interventionId, joursFactures, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, mentionRegularisation, mentionsLegalesVersionId, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt
 AD | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture.client | id, raisonSociale
 AD | GET /api/factures/:id/tracabilite | facture-emise | défaut | éléments .interventionsLiees[] | (aucun)
+AD | GET /api/factures/:id/transmissions | avoir-emis | défaut | clés . | transmissions
+AD | GET /api/factures/:id/transmissions | avoir-emis | défaut | éléments .transmissions[] | (aucun)
+AD | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | clés . | transmissions
+AD | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | éléments .transmissions[] | (aucun)
+AD | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
+AD | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
+AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
+AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
+AD | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
+AD | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
+AD | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
+AD | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
+AD | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 AD | GET /api/factures/a-regler | — | défaut | clés . | factures
 AD | GET /api/factures/a-regler | — | défaut | clés .factures[] | client, dateEcheance, dateEmission, id, montantAvoirs, montantRegle, numero, resteDu, statut, totalTtc, type
 AD | GET /api/factures/a-regler | — | défaut | clés .factures[].client | actif, id, raisonSociale
@@ -2021,6 +2036,21 @@ AD-COM | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés . |
 AD-COM | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture | annee, categorieOperation, chantier, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenance, contratMaintenanceId, contratRecurrent, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, echeancesFacturees, ecrituresScellees, emisLe, estAvoirAnnulation, factureOrigineId, id, identiteEmetteurId, intervention, interventionId, joursFactures, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, mentionRegularisation, mentionsLegalesVersionId, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt
 AD-COM | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture.client | id, raisonSociale
 AD-COM | GET /api/factures/:id/tracabilite | facture-emise | défaut | éléments .interventionsLiees[] | (aucun)
+AD-COM | GET /api/factures/:id/transmissions | avoir-emis | défaut | clés . | transmissions
+AD-COM | GET /api/factures/:id/transmissions | avoir-emis | défaut | éléments .transmissions[] | (aucun)
+AD-COM | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | clés . | transmissions
+AD-COM | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | éléments .transmissions[] | (aucun)
+AD-COM | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
+AD-COM | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
+AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
+AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD-COM | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
+AD-COM | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
+AD-COM | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
+AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
+AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
+AD-COM | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 AD-COM | GET /api/factures/a-regler | — | défaut | clés . | factures
 AD-COM | GET /api/factures/a-regler | — | défaut | clés .factures[] | client, dateEcheance, dateEmission, id, montantAvoirs, montantRegle, numero, resteDu, statut, totalTtc, type
 AD-COM | GET /api/factures/a-regler | — | défaut | clés .factures[].client | actif, id, raisonSociale
@@ -3063,6 +3093,13 @@ AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | clés . | 
 AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | clés .facture | annee, categorieOperation, chantier, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenance, contratMaintenanceId, contratRecurrent, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, echeancesFacturees, ecrituresScellees, emisLe, estAvoirAnnulation, factureOrigineId, id, identiteEmetteurId, intervention, interventionId, joursFactures, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, mentionRegularisation, mentionsLegalesVersionId, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt
 AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | clés .facture.client | id, raisonSociale
 AT | GET /api/factures/:id/tracabilite | facture-at-emise | défaut | éléments .interventionsLiees[] | (aucun)
+AT | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | clés . | transmissions
+AT | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | éléments .transmissions[] | (aucun)
+AT | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
+AT | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
+AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
+AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+AT | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
 AT | GET /api/factures/chronologie | — | défaut | clés . | derniereDateEmission
 AT | GET /api/factures/reglages-paiement | — | défaut | clés . | delaiPaiementJours, seuilEcheancePaiementJours
 AT | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
@@ -5322,6 +5359,21 @@ DIR | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés . | de
 DIR | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture | annee, categorieOperation, chantier, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenance, contratMaintenanceId, contratRecurrent, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, echeancesFacturees, ecrituresScellees, emisLe, estAvoirAnnulation, factureOrigineId, id, identiteEmetteurId, intervention, interventionId, joursFactures, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, mentionRegularisation, mentionsLegalesVersionId, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt
 DIR | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture.client | id, raisonSociale
 DIR | GET /api/factures/:id/tracabilite | facture-emise | défaut | éléments .interventionsLiees[] | (aucun)
+DIR | GET /api/factures/:id/transmissions | avoir-emis | défaut | clés . | transmissions
+DIR | GET /api/factures/:id/transmissions | avoir-emis | défaut | éléments .transmissions[] | (aucun)
+DIR | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | clés . | transmissions
+DIR | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | éléments .transmissions[] | (aucun)
+DIR | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
+DIR | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
+DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
+DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+DIR | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
+DIR | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
+DIR | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
+DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
+DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
+DIR | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 DIR | GET /api/factures/a-regler | — | défaut | clés . | factures
 DIR | GET /api/factures/a-regler | — | défaut | clés .factures[] | client, dateEcheance, dateEmission, id, montantAvoirs, montantRegle, numero, resteDu, statut, totalTtc, type
 DIR | GET /api/factures/a-regler | — | défaut | clés .factures[].client | actif, id, raisonSociale
@@ -6795,6 +6847,21 @@ SA | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés . | dev
 SA | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture | annee, categorieOperation, chantier, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenance, contratMaintenanceId, contratRecurrent, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, echeancesFacturees, ecrituresScellees, emisLe, estAvoirAnnulation, factureOrigineId, id, identiteEmetteurId, intervention, interventionId, joursFactures, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, mentionRegularisation, mentionsLegalesVersionId, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt
 SA | GET /api/factures/:id/tracabilite | facture-emise | défaut | clés .facture.client | id, raisonSociale
 SA | GET /api/factures/:id/tracabilite | facture-emise | défaut | éléments .interventionsLiees[] | (aucun)
+SA | GET /api/factures/:id/transmissions | avoir-emis | défaut | clés . | transmissions
+SA | GET /api/factures/:id/transmissions | avoir-emis | défaut | éléments .transmissions[] | (aucun)
+SA | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | clés . | transmissions
+SA | GET /api/factures/:id/transmissions | avoir-facture-at | défaut | éléments .transmissions[] | (aucun)
+SA | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | clés . | transmissions
+SA | GET /api/factures/:id/transmissions | facture-at-brouillon | défaut | éléments .transmissions[] | (aucun)
+SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés . | transmissions
+SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+SA | GET /api/factures/:id/transmissions | facture-at-emise | défaut | éléments .transmissions[] | (sans libellé)
+SA | GET /api/factures/:id/transmissions | facture-brouillon | défaut | clés . | transmissions
+SA | GET /api/factures/:id/transmissions | facture-brouillon | défaut | éléments .transmissions[] | (aucun)
+SA | GET /api/factures/:id/transmissions | facture-emise | défaut | clés . | transmissions
+SA | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[] | annulation, apresEmission, auteurNom, avertissement, canal, createdAt, dateTransmission, id
+SA | GET /api/factures/:id/transmissions | facture-emise | défaut | clés .transmissions[].annulation | le, motif, parNom
+SA | GET /api/factures/:id/transmissions | facture-emise | défaut | éléments .transmissions[] | (sans libellé) ×2
 SA | GET /api/factures/a-regler | — | défaut | clés . | factures
 SA | GET /api/factures/a-regler | — | défaut | clés .factures[] | client, dateEcheance, dateEmission, id, montantAvoirs, montantRegle, numero, resteDu, statut, totalTtc, type
 SA | GET /api/factures/a-regler | — | défaut | clés .factures[].client | actif, id, raisonSociale

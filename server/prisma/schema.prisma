@@ -1023,6 +1023,8 @@ model Facture {
   affectationsReglement AffectationReglement[]
   // Envois préparés par la messagerie de l'utilisateur (lot 6a-3), en ajout seul.
   envois        EnvoiDocument[]
+  // Transmissions faites hors d'Iris, notées à la main (lot K-2d).
+  transmissions TransmissionFacture[]
   createdById   String?
   emisLe        DateTime?
   createdAt     DateTime       @default(now())
@@ -1151,6 +1153,36 @@ model EnvoiDocument {
   @@index([interventionId, createdAt])
   @@index([contratMaintenanceId, createdAt])
   @@index([chantierId, createdAt])
+}
+
+// Transmission d'une facture ou d'un avoir émis faite hors d'Iris, notée avec sa date et son canal (lot K-2d ; réponse de
+// Nelson du 22-12-2026 à Q-981-5, « Oui, date et canal » ; huit choix du commentaire 7953976007 de #980). Iris ne transmet
+// rien par ces canaux : la ligne dit qu'un compte a déclaré la pièce transmise, tel jour, par tel canal. Ajout seul, gardé en
+// base (migration 20261222160000_transmission_facture_hors_iris) : la seule modification admise est l'annulation motivée
+// d'une saisie erronée, une fois, sans rien effacer ; suppression une fois la conservation échue (dix ans, règle (d), gel
+// compris : transmission_facture_echue) ; vidage refusé.
+model TransmissionFacture {
+  id               String    @id @default(uuid())
+  factureId        String
+  facture          Facture   @relation(fields: [factureId], references: [id], onDelete: Restrict)
+  canal            String // PLATEFORME_AGREEE | CHORUS_PRO | COURRIER | REMISE_EN_MAIN_PROPRE | COURRIEL_HORS_IRIS (CHECK en base)
+  // Date civile déclarée : de la date d'émission de la pièce au jour civil de la société (contrôlé aussi en base).
+  dateTransmission DateTime  @db.Date
+  // Texte de l'avertissement montré et confirmé à la saisie (canal hors plateforme pour un client « B2B France » ou
+  // « Entité publique », choix 6), nul sans avertissement.
+  avertissement    String?
+  // Compte qui a noté la transmission, sans clé étrangère, et son nom copié (comme EnvoiDocument) ; horodatage imposé.
+  auteurId         String
+  auteurNom        String
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  // Annulation motivée (3 à 500 caractères), son instant (imposé par la base) et son auteur ; toutes nulles ou toutes
+  // renseignées (CHECK en base).
+  motifAnnulation  String?
+  annuleeLe        DateTime? @db.Timestamptz(3)
+  annuleeParId     String?
+  annuleeParNom    String?
+
+  @@index([factureId, createdAt])
 }
 
 model JournalFacture {

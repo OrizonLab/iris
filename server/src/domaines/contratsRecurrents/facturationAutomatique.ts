@@ -271,9 +271,10 @@ export async function etatFacturationAutomatique(role: string | undefined, insta
   const jourOuvre = estJourOuvre(aujourdhui, calendrier);
   const prochainJourOuvre = jourOuvre ? null : jourOuvreSuivant(aujourdhui, calendrier);
   const minuteurActif = minuteurFacturationActif();
-  // Factures émises par Iris sans envoi enregistré (messagerie ou Microsoft 365), à transmettre au client le jour même.
+  // Factures émises par Iris sans envoi enregistré (messagerie ou Microsoft 365) ni transmission notée hors d'Iris et non
+  // annulée (lot K-2d, factures/transmissions.ts), à transmettre au client le jour même.
   const nonEnvoyees = await prisma.facture.findMany({
-    where: { AND: [facturesVisibles(role), { creeParType: ROLE_SYSTEME, type: 'FACTURE', statut: { in: ['EMISE', 'REGLEE'] }, envois: { none: {} } }] },
+    where: { AND: [facturesVisibles(role), { creeParType: ROLE_SYSTEME, type: 'FACTURE', statut: { in: ['EMISE', 'REGLEE'] }, envois: { none: {} }, transmissions: { none: { motifAnnulation: null } } }] },
     select: { id: true, numero: true, dateEmission: true, totalTtc: true, client: { select: { id: true, raisonSociale: true } }, contratRecurrent: { select: { id: true, libelle: true } } },
     orderBy: [{ dateEmission: 'asc' }, { numero: 'asc' }],
   });
