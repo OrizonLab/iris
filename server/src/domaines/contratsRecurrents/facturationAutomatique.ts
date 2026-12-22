@@ -205,8 +205,8 @@ export function alerteFacturationAutomatique(etat: {
   }
   if (nonEnvoyeesEnRetard > 0) {
     return nonEnvoyeesEnRetard > 1
-      ? `${nonEnvoyeesEnRetard} factures émises par Iris n’ont pas été envoyées au client le jour de leur émission : envoyez-les sans attendre.`
-      : 'Une facture émise par Iris n’a pas été envoyée au client le jour de son émission : envoyez-la sans attendre.';
+      ? `${nonEnvoyeesEnRetard} factures émises par Iris n’ont pas été transmises au client le jour de leur émission : transmettez-les sans attendre, par le canal exigé pour chaque client.`
+      : 'Une facture émise par Iris n’a pas été transmise au client le jour de son émission : transmettez-la sans attendre, par le canal exigé pour ce client.';
   }
   return null;
 }
@@ -248,12 +248,23 @@ export async function etatFacturationAutomatique(role: string | undefined, insta
         if (error instanceof EcheancierHorsLimites) continue;
         throw error;
       }
-      for (const periode of periodes) {
-        if (!STATUTS_SANS_FACTURE.has(periode.statutFacturation)) continue;
+      const sansFacture = periodes.filter((periode) => STATUTS_SANS_FACTURE.has(periode.statutFacturation));
+      if (!sansFacture.length) continue;
+      // Périodes qui ont déjà porté une facture, quel qu'en soit le statut (brouillon abandonné compris) : le passage ne les
+      // reprend jamais (choix C1 et C3 de K-2), même lecture que periodesAFacturer.
+      const facturees = await tx.facture.findMany({
+        where: { contratRecurrentId: contrat.id, type: 'FACTURE', echeanceDebut: { in: sansFacture.map((p) => enDate(p.debut)) } }, select: { echeanceDebut: true },
+      });
+      const dejaFacturees = new Set(facturees.map((f) => jour(f.echeanceDebut!)));
+      for (const periode of sansFacture) {
+        const avantActivation = depuis === null || periode.dateFacturationPrevue < depuis;
         liste.push({
           contrat: { id: contrat.id, libelle: contrat.libelle, type: contrat.type }, client: contrat.client,
           periodeDebut: periode.debut, periodeFin: periode.fin, dateFacturationPrevue: periode.dateFacturationPrevue,
-          statutFacturation: periode.statutFacturation, totalHt: periode.totalHt, avantActivation: depuis === null || periode.dateFacturationPrevue < depuis,
+          statutFacturation: periode.statutFacturation, totalHt: periode.totalHt, avantActivation,
+          // Le passage la facturera (au plus tard au suivant) : réglage actif, prévue au plus tôt le jour d'activation, jamais
+          // facturée. Sinon, elle se facture à la main (lot K-2b ; N4 du contrôle avant fusion de #981).
+          repriseAutomatique: !avantActivation && periode.statutFacturation === 'A_FACTURER' && !dejaFacturees.has(periode.debut),
         });
       }
     }

@@ -26,6 +26,7 @@ import { FacturesAvoirPartiel } from '../components/FacturesAvoirPartiel';
 import { FacturesNouveauBrouillon } from '../components/FacturesNouveauBrouillon';
 import { FacturesListe } from '../components/FacturesListe';
 import { FacturesOrigine } from '../components/FacturesOrigine';
+import { AlerteFacturationAutomatique } from '../components/FacturationAutomatique';
 
 export default function Factures() {
   // L'administration gère toutes les pièces. L'assistante technique (AT-3) ne reçoit que celles de son poste, crée
@@ -467,6 +468,7 @@ export default function Factures() {
         </div>
       </div>
 
+      {gereLesContratsRecurrents(role) && gereLesFactures(role) && <AlerteFacturationAutomatique />}
       {erreur && <p role="alert" className="text-red-600">{erreur}</p>}
       {demandeAvoirEnSuspens && (
         <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-amber-800">

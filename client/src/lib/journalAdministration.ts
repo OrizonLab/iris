@@ -68,6 +68,8 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   tauxRemiseAnnuelle: 'Remise pour paiement d’avance : annuelle (%)',
   // Taux d'augmentation annuelle des abonnements (lot K-4a, NK-16).
   tauxAugmentationAbonnements: 'Augmentation annuelle des abonnements (%)',
+  // Facturation automatique des contrats récurrents (lots K-2a et K-2b) : jour d'activation, vide quand elle est désactivée.
+  facturationAutomatiqueDepuis: 'Facturation automatique depuis',
   // Texte de la mention de régularisation d'une facture d'échéance (lot (k), K-1b-1 ; libellé de K-1b-3, choix C13).
   mentionRegularisation: 'Mention de régularisation de fin d’année',
   pasTempsPasseMinutes: 'Pas du temps passé (minutes)',
@@ -185,6 +187,7 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   // Couleur de l'interface vide : la couleur d'Iris reprend (lot « couleurs paramétrables »), et non une couleur retirée.
   if ((champ === 'couleurInterfaceFoncee' || champ === 'couleurInterfacePrincipale' || champ === 'couleurInterfaceAccent')
     && (valeur === null || valeur === undefined || valeur === '')) return 'couleur d’Iris';
+  if (champ === 'facturationAutomatiqueDepuis' && (valeur === null || valeur === undefined || valeur === '')) return 'désactivée';
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (champ === 'modeEnvoi' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_MODE_ENVOI, valeur) ? LIBELLES_MODE_ENVOI[valeur] : valeur;
   if (champ === 'categorieEntreprise' && typeof valeur === 'string') return libelleCategorieEntreprise(valeur);
@@ -192,7 +195,7 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
   if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
-  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe' || champ === 'facturationAutomatiqueDepuis') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
   if (champ === 'tvaCategorie' && typeof valeur === 'string') return libelleCategorie(valeur);
   if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
