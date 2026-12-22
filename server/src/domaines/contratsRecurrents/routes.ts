@@ -10,7 +10,8 @@ import { getParametres } from '../parametres/metier';
 import { journaliserContrat, motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import {
   CHAMPS_FIGES, CONTRAT_RECURRENT_FICHE_INCLUDE, CONTRAT_RECURRENT_INCLUDE, SaisieContratRecurrentInvalide, journaliserContratRecurrent,
-  aujourdhuiSociete, lireModification, lireSaisieCreation, modificationSansEffet, periodiciteOuTermeChange, verrouillerContratRecurrent,
+  aujourdhuiSociete, lireModification, lireRegimeConsommateur, lireSaisieCreation, modificationSansEffet, periodiciteOuTermeChange,
+  verrouillerContratRecurrent,
 } from './metier';
 import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
 import { EcheancierHorsLimites, dernierJourFacture } from './echeancier';
@@ -43,7 +44,10 @@ const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de c
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
 const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
 const REFUS_FIGES = 'Le client, le type et la date de début d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.';
-const CHAMPS_MODIFIABLES = ['libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite', 'tauxRemise'];
+const CHAMPS_MODIFIABLES = [
+  'libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite', 'tauxRemise',
+  'preavisMois', 'dureeReconductionMois', 'regimeConsommateur',
+];
 const REFUS_TAUX_PAR_SA_ROUTE = 'Le taux d’augmentation annuelle se modifie par sa propre action, avec un motif.';
 const REFUS_PRIX_SAISI = 'Une ligne du contrat porte un prix de période saisi à la main : la périodicité et le terme ne changent plus. Pour les changer, annulez le contrat et créez-en un autre.';
 const REGLAGES_CREATION = {
@@ -148,9 +152,11 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const reglages = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: REGLAGES_CREATION });
         const saisie = lireSaisieCreation(body, decimalToNumber(reglages));
         const lignes = lireLignesCreation(body.lignes);
-        const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true } });
+        const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true, typeClient: true } });
         if (!client) return refus(404, 'Client introuvable.');
-        const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, createdById: req.user!.id } });
+        // Régime du client (lot K-3a-1) : imposé ou proposé selon le type du client, lu une fois le client trouvé.
+        const regimeConsommateur = lireRegimeConsommateur(body, client.typeClient);
+        const cree = await tx.contratRecurrent.create({ data: { ...saisie, regimeConsommateur, clientId: client.id, createdById: req.user!.id } });
         // Lignes facultatives à la création (lot K-1a-2), dans la même transaction et dans l'entrée de création ;
         // ensuite, une ligne s'ajoute par un ajout motivé (choix par défaut, à confirmer).
         await creerLignes(tx, cree, lignes, req.user!.id);
@@ -167,7 +173,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   });
 
   // Modification : libellé, date de signature et options de facturation (périodicité, terme, engagement,
-  // reconduction), avec un motif, tant qu'aucune facture n'est émise sur le contrat (réponse de Nelson du
+  // reconduction ; depuis K-3a-1, durée de reconduction, préavis et régime du client : metier.ts), avec un motif, tant qu'aucune facture n'est émise sur le contrat (réponse de Nelson du
   // 28-11-2026 à la question 12, « A ») : depuis K-1b-1, refus (409) dès qu'une facture d'échéance existe sur le contrat,
   // brouillon compris, même annulée depuis (K-1b Q6 b, option A ; même garde en base). Le client, le type et la date de
   // début sont figés. La durée d'engagement est
@@ -200,7 +206,10 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           return refus(409, 'Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.');
         }
         const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
-        const donnees = lireModification(body, contrat, bornes);
+        // Type du client, pour relire un régime envoyé (lot K-3a-1 : imposé pour un particulier).
+        const typeClient = Object.prototype.hasOwnProperty.call(body, 'regimeConsommateur')
+          ? (await tx.client.findUniqueOrThrow({ where: { id: contrat.clientId }, select: { typeClient: true } })).typeClient : null;
+        const donnees = lireModification(body, contrat, bornes, typeClient);
         if (modificationSansEffet(donnees, contrat)) return refus(409, 'Le contrat est inchangé.');
         if (periodiciteOuTermeChange(donnees, contrat)) {
           const lignes = await tx.contratRecurrentLigne.findMany({

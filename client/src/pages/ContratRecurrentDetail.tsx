@@ -12,6 +12,7 @@ import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
 import {
   augmentationLisible, contratActif, contratRemisable, jourDe, LIBELLE_AUGMENTATION, LIBELLE_REMISE, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat,
+  LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME, libelleDureeReconduction, libellePreavis, libelleRegime,
   LIBELLES_STATUT, LIBELLES_TERME, LIBELLES_TYPE, type ContratRecurrent, type Echeancier, type EntreeJournalContrat,
 } from '../lib/contratsRecurrents';
 
@@ -76,6 +77,8 @@ export default function ContratRecurrentDetail() {
     ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
     ['Périodicité de facturation', libellePeriodicite(contrat.periodiciteFacturationMois)], ['Terme', LIBELLES_TERME[contrat.terme]],
     ['Engagement', libelleEngagement(contrat)], ['Reconduction tacite', libelleReconduction(contrat)],
+    // Options du cycle de vie (lot K-3a-1) : « Non renseigné » sur un contrat créé avant le lot.
+    [LIBELLE_DUREE_RECONDUCTION, libelleDureeReconduction(contrat)], [LIBELLE_PREAVIS, libellePreavis(contrat)], [LIBELLE_REGIME, libelleRegime(contrat)],
     // Remise pour paiement d'avance : abonnement seulement (« — » s'il n'est pas à échoir et trimestriel, semestriel ou annuel).
     ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_REMISE, libelleRemiseContrat(contrat)] as [string, string]] : []),
     // Augmentation annuelle (K-4a) : abonnement seulement ; 0 : aucune augmentation.

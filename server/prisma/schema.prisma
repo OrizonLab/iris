@@ -1581,6 +1581,17 @@ model ContratRecurrent {
   // (PATCH /api/contrats-recurrents/:id/taux-augmentation ; A4 « toujours modifiable ou désactivable ») ; 0 : aucune
   // augmentation. Le calcul et la pose des augmentations viennent avec K-4b.
   tauxAugmentation           Decimal?  @db.Decimal(5, 2)
+  // Options du cycle de vie (lot K-3a-1 ; réponses de Nelson du 22-12-2026) : exigées à la création par l'API, vides sur
+  // un contrat créé avant le lot (« non renseigné »). Modifiables avec les autres options, avec un motif, tant qu'aucune
+  // facture d'échéance n'existe, puis figées (12 « A » ; déclencheur contrat_recurrent_facture).
+  // Préavis de résiliation, en mois entiers, un seul pour les deux parties (« Saisi sur chaque contrat » ; 0 : aucun préavis).
+  preavisMois                Int?
+  // Durée de chaque reconduction tacite, en mois (« De 12 à 60 mois » : mêmes bornes que l'engagement) ; vide sans
+  // reconduction tacite (CHECK en base).
+  dureeReconductionMois      Int?
+  // Client consommateur ou non-professionnel (droit de la consommation) : imposé pour un particulier, proposé pour une
+  // association, au choix sinon (« Oui, association proposée »).
+  regimeConsommateur         Boolean?
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
