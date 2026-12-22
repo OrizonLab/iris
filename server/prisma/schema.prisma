@@ -516,7 +516,9 @@ model Parametres {
   // Seuil d'avertissement : au-delà de ce nombre de jours entre la date de la facture et l'échéance de paiement, l'écran
   // avertit sans rien refuser ; vide à l'installation (aucun avertissement, aucune valeur inventée), de 0 à 365 (CHECK).
   // Réglés par un administrateur (PUT /api/parametres), journalisés ; lus aussi par l'assistante technique
-  // (GET /api/factures/reglages-paiement). Le serveur n'en déduit rien : il exige toujours les deux dates d'une facture.
+  // (GET /api/factures/reglages-paiement). Le serveur exige les deux dates d'une facture saisie ; seule la facturation
+  // automatique des contrats récurrents (lot K-2a) en déduit l'échéance de paiement de ses factures : jour de la facture plus
+  // ce délai (choix C2 de K-2, à confirmer).
   delaiPaiementJours         Int      @default(30)
   seuilEcheancePaiementJours Int?
   // Facturation automatique des contrats récurrents (lot (k), K-2a ; réponses de Nelson du 22-12-2026, issue #980) : jour civil

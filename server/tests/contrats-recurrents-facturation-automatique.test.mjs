@@ -500,6 +500,35 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ==================================================================================================================
+    // Critère 12, montant de l'état : total HT d'une période due sans facture.
+    // ==================================================================================================================
+
+    // R-K2-6 : l'état liste chaque période due sans facture avec le total HT que porterait sa facture, augmentation due de
+    // l'année comprise (avecAugmentationsDues, comme l'aperçu et la création, qui la pose d'abord), sans rien écrire. Abonnement à
+    // 2,5 % du 01-01 de l'année précédente, vieilli : la période du 01-01 de l'année est listée à 51,15 € (49,90 × 1,025 =
+    // 51,1475, au centime le plus proche), celle de décembre de l'année précédente à 49,90 €. Écarte un état calculé sur les
+    // lignes en base, au prix d'avant l'augmentation (49,90 € pour la période du 01-01), qui contredirait l'aperçu et la facture ;
+    // une augmentation appliquée aussi aux périodes d'avant le 01-01 (51,15 € en décembre) ; la troncature (51,14 €).
+    test('état : total HT d’une période due sans facture, augmentation due de l’année comprise, égal à l’aperçu, sans écriture', async () => {
+      const s = b.suffixe();
+      const debutAn = `${A()}-01-01`;
+      const decembre = `${A() - 1}-12-01`;
+      const contrat = await b.creerContrat({ ...ABO(`${A() - 1}-01-01`), tauxAugmentation: '2,5', libelle: `TEST K-2a état augmenté ${s}`, lignes: [ligne(`TEST État augmenté ${s}`, '49,90', `${A() - 1}-01-01`)] });
+      await vieillir(contrat.id, `${A() - 1}-06-01 10:00:00`);
+      try {
+        const listees = new Map((await lireEtat()).periodesSansFacture.filter((p) => p.contrat.id === contrat.id).map((p) => [p.periodeDebut, p]));
+        assert.ok(listees.has(debutAn) && listees.has(decembre), `périodes listées : ${[...listees.keys()].join(', ')}`);
+        assert.deepEqual([centimes(listees.get(decembre).totalHt), centimes(listees.get(debutAn).totalHt)], [4990n, exact.arrondi(4990n * 1025n, 1000n)], 'décembre au prix d’avant, janvier augmenté (51,15 €)');
+        const apercu = await b.sansEcriture(() => b.apercu(contrat.id, debutAn), 200, 'aperçu de la période du 01-01');
+        assert.equal(centimes(listees.get(debutAn).totalHt), centimes(apercu.totalHt), 'même total HT que l’aperçu de la création manuelle');
+        const prix = (await b.sql.query('SELECT "prixUnitaireHt"::text AS prix FROM "ContratRecurrentLigne" WHERE "contratRecurrentId" = $1', [contrat.id])).rows.map((l) => l.prix);
+        assert.deepEqual(prix, ['49.90'], 'l’état ne pose pas l’augmentation');
+      } finally {
+        await annuler(contrat);
+      }
+    });
+
+    // ==================================================================================================================
     // Critère 9 : un passage automatique par jour, idempotence.
     // ==================================================================================================================
 
@@ -640,6 +669,30 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(lu.periodesSansFacture.some((p) => p.contrat.id === duLendemain.id), false, 'pas encore due : non listée');
       assert.equal(lu.periodesSansFacture.some((p) => p.contrat.id === duJour.id && p.periodeDebut === J()), false, 'facturée : plus listée');
       await annuler(duLendemain);
+    });
+
+    // ==================================================================================================================
+    // C2, bord : délai de paiement à 0 jour.
+    // ==================================================================================================================
+
+    // C2 : échéance de paiement = jour de la facture + délai des paramètres ; un délai de 0 jour (paiement comptant, admis par le
+    // réglage, de 0 à 365) donne une échéance le jour même. Écarte un délai nul lu comme absent (« || 30 » : échéance à J + 30).
+    test('délai de paiement à 0 jour : échéance de paiement le jour de la facture émise par Iris', async () => {
+      await reglerDepuis(M0());
+      const s = b.suffixe();
+      const delaiAvant = (await b.ok(b.appeler('get', '/parametres'))).delaiPaiementJours;
+      assert.notEqual(delaiAvant, 0, 'témoin : délai non nul avant le test');
+      await b.ok(b.appeler('put', '/parametres', { delaiPaiementJours: 0 }));
+      try {
+        const contrat = await b.creerContrat({ ...ABO(J()), libelle: `TEST K-2a comptant ${s}`, lignes: [ligne(`TEST Comptant ${s}`, '100', J())] });
+        const passage = await passageManuel();
+        assert.deepEqual([passage.statut, passage.facturesEmises, passage.periodesRefusees, passage.erreurs], ['REUSSIE', 1, [], []]);
+        const [id] = await factureDePeriode(contrat.id, J());
+        const f = await factureEnBase(id);
+        assert.deepEqual([f.statut, f.dateEmission, f.dateEcheance], ['EMISE', J(), J()], 'échéance le jour de la facture');
+      } finally {
+        await b.ok(b.appeler('put', '/parametres', { delaiPaiementJours: delaiAvant }));
+      }
     });
 
     // ==================================================================================================================
@@ -847,6 +900,28 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const [methode, chemin] of [['get', CHEMINS.etat], ['post', CHEMINS.passages]]) {
         const res = await b.request(b.app)[methode](`/api/v1${chemin}`).set(cleAuth).send({});
         assert.equal(res.status, 404, `/api/v1${chemin} : aucune route (${res.status} ${JSON.stringify(res.body)})`);
+      }
+    });
+
+    // Audit des droits de #981 (T1) : le périmètre de l'assistante technique ne s'étend qu'aux factures d'échéance du compte système ;
+    // une facture d'échéance créée et émise par chaque compte de l'administration (et non par le seul super administrateur du banc)
+    // reste hors de son poste : liste, PDF et annulation répondent comme pour une pièce absente (404), sans écriture. Écarte un
+    // périmètre ouvert aux factures d'échéance d'un type de compte de l'administration (ADMIN, DIRECTEUR) en plus de SYSTEME.
+    test('droits (suite) : facture d’échéance créée et émise par AD, AD-COM et DIR hors du poste d’assistante technique', async () => {
+      const s = b.suffixe();
+      for (const code of ['AD', 'AD-COM', 'DIR']) {
+        const auth = b.par(code);
+        const contrat = await b.creerContrat({ ...ABO(M0()), libelle: `TEST K-2a droits ${code} ${s}`, auth, lignes: [ligne(`TEST droits ${code} ${s}`, '100', M0())] });
+        const facture = await b.facturer(contrat.id, M0(), { auth });
+        await b.emise(facture.id, auth);
+        const enBase = await factureEnBase(facture.id);
+        assert.deepEqual([enBase.origine, enBase.statut, enBase.creeParType, enBase.createdById], ['CONTRAT_RECURRENT', 'EMISE', b.comptes[code].role, b.comptes[code].id], `${code} : facture d’échéance émise à son nom (témoin)`);
+        for (const at of ASSISTANTES) {
+          const liste = new Set((await b.sansEcriture(() => b.appeler('get', '/factures', undefined, b.par(at)), 200, `${at} : liste des factures`)).map((x) => x.id));
+          assert.equal(liste.has(facture.id), false, `${at} : facture d’échéance de ${code} hors de sa liste`);
+          await b.refuse(() => pdfRefuse(facture.id, b.par(at)), 404, REFUS.factureIntrouvable, `${at} : PDF de la facture d’échéance de ${code}`);
+          await b.refuse(() => b.avoirTotal(facture.id, b.par(at)), 404, REFUS.factureIntrouvable, `${at} : annulation de la facture d’échéance de ${code}`);
+        }
       }
     });
 
@@ -1094,6 +1169,41 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal((await b.echeancesDuContrat(contrat.id)).length, 1, 'une seule échéance figée');
       });
     }
+
+    // Audit des droits de #981 (T2) : ordre des verrous du passage (paramétrage comptable, puis contrat) face à l'émission à la
+    // demande d'un brouillon du même contrat (paramétrage comptable, facture, société, puis contrat en partage). Le test tient le
+    // verrou du paramétrage comptable ; l'émission l'attend la première, puis le passage. Libérés, l'émission passe, puis le
+    // passage : aucun interblocage, chacun réussit. Écarte un passage qui prendrait le verrou du contrat avant celui du
+    // paramétrage comptable (interblocage avec l'émission, qui tient le second et attend le premier).
+    test('verrous : émission à la demande d’un brouillon du contrat pendant le passage, sans interblocage ; les deux réussissent', async () => {
+      await reglerDepuis(M0());
+      const s = b.suffixe();
+      const contrat = await b.creerContrat({ ...ABO(Mm1()), libelle: `TEST K-2a verrous ${s}`, lignes: [ligne(`TEST Verrous ${s}`, '100', Mm1())] });
+      const brouillon = await b.facturer(contrat.id, Mm1(), { auth: b.par('AD') });
+      const tenue = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT pg_advisory_xact_lock(814086)::text`, { contexte: 'verrou du paramétrage comptable tenu par le test' });
+      let rEmission; let rPassage;
+      try {
+        const emission = b.emettre(brouillon.id, b.par('AD')).then((r) => r);
+        assert.ok(await attendreArbre(b.sql, tenue.pid, { auMoins: 1 }), 'l’émission attend le verrou du paramétrage comptable');
+        const passage = lancer(b.par('AD')).then((r) => r);
+        assert.ok(await attendreArbre(b.sql, tenue.pid, { auMoins: 2 }), 'le passage attend aussi');
+        tenue.liberer();
+        await tenue.fin;
+        [rEmission, rPassage] = await Promise.all([emission, passage]);
+      } finally {
+        tenue.liberer();
+        await tenue.fin.catch(() => {});
+      }
+      assert.equal(rEmission.status, 200, `émission à la demande : ${JSON.stringify(rEmission.body)}`);
+      assert.equal(rPassage.status, 201, `passage : ${JSON.stringify(rPassage.body)}`);
+      const p = normaliser(passageDe(rPassage.body));
+      assert.deepEqual([p.statut, p.erreurs], ['REUSSIE', []], 'aucun interblocage ni erreur technique');
+      const ids = await factureDePeriode(contrat.id, M0());
+      assert.equal(ids.length, 1, 'une facture pour la période du mois');
+      const f = await factureEnBase(ids[0]);
+      assert.deepEqual([f.creeParType, f.statut], [COMPTE_SYSTEME.type, 'EMISE'], 'facture du mois émise par Iris');
+      assert.equal((await factureEnBase(brouillon.id)).statut, 'EMISE', 'brouillon du mois précédent émis à la demande');
+    });
 
     // ==================================================================================================================
     // Critère 15 : purge.

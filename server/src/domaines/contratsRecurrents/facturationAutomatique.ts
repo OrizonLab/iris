@@ -29,8 +29,8 @@ import { creerFactureEcheance, echeancierAvecFacturation } from './facturation';
 //   fonction de la création à la demande (augmentations dues posées d'abord, mêmes contrôles et même calcul ; datée du jour
 //   civil de la société, échéance de paiement à ce jour plus le délai des paramètres), puis émission par la fonction de
 //   POST /api/factures/:id/emettre. Un refus annule la transaction : aucune facture, aucun numéro consommé ; la période est
-//   consignée avec son motif (choix C5, à confirmer) et se facture à la main. Une erreur technique est consignée sans détail
-//   et met le passage en échec (alerte).
+//   consignée avec son motif (choix C5, à confirmer) ; elle reste due : le passage du lendemain la reprend, et elle peut se
+//   facturer à la main. Une erreur technique est consignée sans détail et met le passage en échec (alerte).
 // - Iris n'envoie rien : l'état liste les factures émises par Iris à envoyer au client le jour même (R-K2-3 de l'avis), avec
 //   une alerte pour celles qui ne l'ont pas été, et toutes les périodes dues sans facture (R-K2-6).
 
@@ -258,7 +258,7 @@ export async function etatFacturationAutomatique(role: string | undefined, insta
       }
     }
     return liste.sort((a, b) => a.dateFacturationPrevue.localeCompare(b.dateFacturationPrevue));
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
   return {
     aujourdhui, facturationAutomatiqueDepuis: depuis, minuteurActif, derniereExecution: derniere, derniereExecutionAutomatique: derniereAutomatique,
     alerte: alerteFacturationAutomatique({ depuis, minuteurActif, aujourdhui, instant, derniere, derniereAutomatique, nonEnvoyeesEnRetard: facturesAEnvoyer.filter((f) => f.enRetard).length }),

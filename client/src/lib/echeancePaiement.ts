@@ -6,7 +6,8 @@ import { planningDayToIso } from './contractPlanningDate';
 // RC-17 « 30jours par defaut mais reste parametrable », QN-4 « avertissement parametrable », seuil vide à
 // l'installation). Le délai de paiement par défaut préremplit l'échéance à la date de la facture plus ce délai ; le seuil,
 // s'il est réglé, fait afficher un avertissement non bloquant au-delà de ce nombre de jours. Lus par
-// GET /api/factures/reglages-paiement ; le serveur n'en déduit rien et exige toujours les deux dates.
+// GET /api/factures/reglages-paiement ; le serveur exige les deux dates d'une facture saisie, et seule la facturation
+// automatique des contrats récurrents (lot K-2a) en déduit l'échéance de ses factures (jour de la facture plus ce délai).
 // ---------------------------------------------------------------------------
 export type ReglagesPaiement = { delaiPaiementJours: number; seuilEcheancePaiementJours: number | null };
 

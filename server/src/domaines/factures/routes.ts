@@ -24,6 +24,7 @@ import {
 } from './metier';
 import { tempsPasseDeLaChaine } from './tempsPasse';
 import { champsIdentiteManquants, figerIdentiteEmetteur, IdentiteEmetteurIncompleteError } from '../documents/identite';
+import { IdentiteClientIncompleteError } from '../documents/identiteClient';
 import { avecSoldes, synchroniserStatutReglement } from '../reglements/metier';
 import { lireReglementsEtAvoirsDeLaFacture } from '../reglements/lectureFacture';
 import { FACTURE_A_ENVOYER, SaisieEnvoiInvalideError, lireDemandeEnvoi, lireEnvois, propositionDestinataire, repondreEnvoi, texteEnvoiFacture } from '../documents/envois';
@@ -35,11 +36,11 @@ import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
-import { avecSignaux, datesPreremplies } from './enTete';
+import { DatePrestationManquanteError, avecSignaux, datesPreremplies } from './enTete';
 import { avecSignalFactureElectronique, controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
 import { copiesAvoir } from './copiesEmission';
-import { emettreBrouillon, reponseErreurEmission, reponseRefusEmission } from './emission';
+import { REFUS_EMISSION_NUMERO_ATTRIBUE, emettreBrouillon, reponseRefusEmission } from './emission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
 import { casDistincts, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 
@@ -422,8 +423,14 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       }
       res.json(decimalToNumber(resultat.facture));
     } catch (error) {
-      const refus = reponseErreurEmission(error);
-      if (refus) return res.status(refus.statut).json({ error: refus.message });
+      // Refus typés, nommés ici pour que le contrôle des messages d'erreur (tests/messages-erreur-serveur.test.mjs) les lise typés :
+      // les mêmes que reponseErreurEmission (./emission.ts), qui sert à la facturation automatique (lot K-2a).
+      if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError
+        || error instanceof DatePrestationManquanteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) {
+        return res.status(409).json({ error: error.message });
+      }
+      if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
+      if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: REFUS_EMISSION_NUMERO_ATTRIBUE });
       res.status(500).json({ error: 'Émission de facture impossible.' });
     }
   });
