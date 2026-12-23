@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { apiFetch } from '../api';
+import { useCompanyTimezone } from '../companyTimezoneContext';
 import { planningDayToIso } from '../lib/contractPlanningDate';
+import { jourCivilEntrepriseIso } from '../lib/dateFormatting';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import {
   LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, type ContratRecurrent, type Echeancier, type InitiativeResiliation,
@@ -32,10 +34,13 @@ async function envoyer(url: string, corps: object, echec: string): Promise<{ ok:
   }
 }
 
-export function NoterResiliation({ contrat, echeancier, onFait, onFermer }: {
-  contrat: ContratRecurrent; echeancier: Echeancier | null; onFait: (avertissements: string[]) => void; onFermer: () => void;
+export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFermer }: {
+  contrat: ContratRecurrent; echeancier: Echeancier | null; aujourdhui?: string; onFait: (avertissements: string[]) => void; onFermer: () => void;
 }) {
   const id = useId();
+  const fuseau = useCompanyTimezone();
+  // Jour de la société rendu par le serveur : celui de la fiche (gardé aussi quand l'échéancier est refusé, 422), sinon celui de l'échéancier.
+  const jourSociete = aujourdhui ?? echeancier?.aujourdhui;
   const [saisie, setSaisie] = useState<SaisieResiliation>({ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '' });
   const [confirmation, setConfirmation] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -57,7 +62,7 @@ export function NoterResiliation({ contrat, echeancier, onFait, onFermer }: {
     if (!motif) { setErreur(MESSAGE_MOTIF); return; }
     setErreur('');
     // Date d'effet passée (ou jour de la société inconnu) : rien n'est envoyé sans la confirmation (R1 du contrôle du cadrage).
-    if (effetIso && effetPasse(effetIso, echeancier?.aujourdhui) && !confirmation) { setConfirmation(true); return; }
+    if (effetIso && effetPasse(effetIso, jourSociete, jourCivilEntrepriseIso(fuseau)) && !confirmation) { setConfirmation(true); return; }
     setEnvoi(true);
     const resultat = await envoyer(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/resiliation`, corpsResiliation(saisie, motif), 'Résiliation du contrat récurrent impossible.');
     setEnvoi(false);
@@ -101,7 +106,7 @@ export function NoterResiliation({ contrat, echeancier, onFait, onFermer }: {
         <input id={`${id}-motif`} className="form-input mt-1" value={saisie.motif} onChange={(e) => setSaisie({ ...saisie, motif: e.target.value })}
           placeholder={`De ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères`} />
       </label>
-      {confirmation && effetIso && <p role="alert" className="text-sm text-amber-900 font-medium m-0">{texteEffetPasse(effetIso)}</p>}
+      {confirmation && effetIso && <p role="alert" className="text-sm text-amber-900 font-medium m-0">{texteEffetPasse(effetIso, Boolean(jourSociete))}</p>}
       {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={envoi} className="btn btn-primary">

@@ -126,7 +126,7 @@ export default function ContratRecurrentDetail() {
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
       </div>}
     </section>
-    {actif && formulaireResiliation === 'NOTER' && !resilie && <NoterResiliation contrat={contrat} echeancier={echeancier}
+    {actif && formulaireResiliation === 'NOTER' && !resilie && <NoterResiliation contrat={contrat} echeancier={echeancier} aujourdhui={aujourdhui}
       onFermer={() => setFormulaireResiliation(null)} onFait={(liste) => { setFormulaireResiliation(null); setAvertissements(liste); void charger(); }} />}
     {actif && formulaireResiliation === 'ANNULER' && resilie && <AnnulerResiliation contrat={contrat}
       onFermer={() => setFormulaireResiliation(null)} onFait={() => { setFormulaireResiliation(null); setAvertissements([]); void charger(); }} />}

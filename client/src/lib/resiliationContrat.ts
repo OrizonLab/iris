@@ -65,9 +65,17 @@ export function avertissementEngagement(nature: NatureResiliation | '', initiati
 }
 
 // R1 du contrôle du cadrage : une date d'effet antérieure au jour de la société (ou ce jour inconnu) demande une confirmation.
-export const effetPasse = (effetIso: string, aujourdhui: string | undefined) => !aujourdhui || effetIso < aujourdhui.slice(0, 10);
-export const texteEffetPasse = (effetIso: string) =>
-  `La date d’effet, le ${jourFrancais(effetIso)}, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.`;
+// Jour de référence : le plus tardif du jour rendu par le serveur au chargement de la fiche et du jour civil de l'entreprise au
+// navigateur, lu à l'envoi : une fiche chargée avant minuit ne laisse pas passer sans confirmation un effet devenu passé.
+export const effetPasse = (effetIso: string, aujourdhui: string | undefined, jourNavigateur?: string) => {
+  if (!aujourdhui) return true;
+  const serveur = aujourdhui.slice(0, 10);
+  return effetIso < (jourNavigateur && jourNavigateur > serveur ? jourNavigateur : serveur);
+};
+// Jour de la société inconnu (échéancier illisible) : la confirmation ne dit pas la date passée, elle dit ce qui arrive si elle l'est.
+export const texteEffetPasse = (effetIso: string, jourConnu = true) => jourConnu
+  ? `La date d’effet, le ${jourFrancais(effetIso)}, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.`
+  : `Le jour de la société n’a pas pu être lu : si la date d’effet, le ${jourFrancais(effetIso)}, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et la facturation s’arrêtera à cette date.`;
 
 export type SaisieResiliation = { dateDemande: string; initiative: InitiativeResiliation | ''; nature: NatureResiliation | ''; dateEffet: string; motif: string };
 // Contrôle de la saisie avant envoi (message, ou null si elle est complète) ; le serveur juge les règles de dates.
