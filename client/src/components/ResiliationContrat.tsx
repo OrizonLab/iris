@@ -1,0 +1,173 @@
+import { useId, useState } from 'react';
+import { apiFetch } from '../api';
+import { planningDayToIso } from '../lib/contractPlanningDate';
+import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
+import {
+  LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, type ContratRecurrent, type Echeancier, type InitiativeResiliation,
+  type NatureResiliation,
+} from '../lib/contratsRecurrents';
+import {
+  AIDE_ANNULATION, aideDelaiRetractation, aideNature, avertissementEngagement, corpsAnnulation, corpsResiliation, effetPasse,
+  erreurSaisieAnnulation, erreurSaisieResiliation, MOYEN_ACCORD_MAX, MOYEN_ACCORD_MIN, naturesProposees, texteEffetPasse,
+  type SaisieAnnulation, type SaisieResiliation,
+} from '../lib/resiliationContrat';
+
+// ---------------------------------------------------------------------------
+// Formulaires de la résiliation d'un contrat récurrent, depuis sa fiche (lot K-3b-1, après K-3a-2a, #1000) : noter une
+// résiliation (POST /api/contrats-recurrents/:id/resiliation) et l'annuler avant sa date d'effet, avec l'accord du client
+// (…/resiliation/annulation ; « Avant l'effet, accord noté »). Mêmes droits que le registre ; le serveur juge les dates, la nature
+// et le contrat, et l'écran affiche son refus tel quel, saisie gardée. Les règles d'affichage (natures proposées, aides, T7,
+// confirmation d'une date d'effet passée) sont dans lib/resiliationContrat.ts.
+// ---------------------------------------------------------------------------
+const MESSAGE_MOTIF = `Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`;
+
+async function envoyer(url: string, corps: object, echec: string): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; erreur: string }> {
+  try {
+    const reponse = await apiFetch(url, { method: 'POST', body: JSON.stringify(corps) });
+    const data = await reponse.json().catch(() => ({}));
+    if (!reponse.ok) return { ok: false, erreur: (data as { error?: string })?.error || echec };
+    return { ok: true, data: data as Record<string, unknown> };
+  } catch {
+    return { ok: false, erreur: 'Impossible de joindre le serveur.' };
+  }
+}
+
+export function NoterResiliation({ contrat, echeancier, onFait, onFermer }: {
+  contrat: ContratRecurrent; echeancier: Echeancier | null; onFait: (avertissements: string[]) => void; onFermer: () => void;
+}) {
+  const id = useId();
+  const [saisie, setSaisie] = useState<SaisieResiliation>({ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '' });
+  const [confirmation, setConfirmation] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+
+  const natures = naturesProposees(saisie.initiative, contrat.reconductionTacite);
+  const effetIso = planningDayToIso(saisie.dateEffet.trim());
+  const engagement = avertissementEngagement(saisie.nature, saisie.initiative, effetIso, echeancier?.finEngagement, contrat.regimeConsommateur);
+  const aide = aideNature(saisie.nature, contrat);
+
+  const choisirInitiative = (initiative: InitiativeResiliation) =>
+    setSaisie((s) => ({ ...s, initiative, nature: s.nature && naturesProposees(initiative, contrat.reconductionTacite).includes(s.nature) ? s.nature : '' }));
+
+  const enregistrer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const incomplet = erreurSaisieResiliation(saisie, natures);
+    if (incomplet) { setErreur(incomplet); return; }
+    const motif = motifInterventionValide(saisie.motif);
+    if (!motif) { setErreur(MESSAGE_MOTIF); return; }
+    setErreur('');
+    // Date d'effet passée (ou jour de la société inconnu) : rien n'est envoyé sans la confirmation (R1 du contrôle du cadrage).
+    if (effetIso && effetPasse(effetIso, echeancier?.aujourdhui) && !confirmation) { setConfirmation(true); return; }
+    setEnvoi(true);
+    const resultat = await envoyer(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/resiliation`, corpsResiliation(saisie, motif), 'Résiliation du contrat récurrent impossible.');
+    setEnvoi(false);
+    if (!resultat.ok) { setErreur(resultat.erreur); return; }
+    const avertissements = Array.isArray(resultat.data.avertissements) ? resultat.data.avertissements.filter((a): a is string => typeof a === 'string') : [];
+    onFait(avertissements);
+  };
+
+  return (
+    <form aria-label="Noter une résiliation" onSubmit={enregistrer} noValidate className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-3 min-w-0">
+      <h2 className="font-semibold m-0">Noter une résiliation</h2>
+      <fieldset className="m-0 p-0 border-0">
+        <legend className="text-sm text-gray-700">Initiative</legend>
+        <div className="flex flex-wrap gap-4 mt-1">{(['CLIENT', 'SOCIETE'] as InitiativeResiliation[]).map((code) => (
+          <label key={code} className="text-sm flex items-center gap-2">
+            <input type="radio" name={`${id}-initiative`} value={code} checked={saisie.initiative === code} onChange={() => choisirInitiative(code)} />
+            {LIBELLES_INITIATIVE_RESILIATION[code]}
+          </label>))}</div>
+      </fieldset>
+      <label htmlFor={`${id}-nature`} className="text-sm text-gray-700 block">Nature
+        <select id={`${id}-nature`} className="form-input mt-1" value={saisie.nature} disabled={!saisie.initiative}
+          onChange={(e) => setSaisie({ ...saisie, nature: e.target.value as NatureResiliation | '' })}>
+          <option value="">Choisir la nature</option>
+          {natures.map((n) => <option key={n} value={n}>{LIBELLES_NATURE_RESILIATION[n]}</option>)}
+        </select>
+      </label>
+      {aide && <p className="text-sm text-gray-700 m-0">{aide}</p>}
+      {saisie.nature === 'RETRACTATION' && <p className="text-sm text-gray-700 m-0">{aideDelaiRetractation(contrat.dateSignature)}</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label htmlFor={`${id}-demande`} className="text-sm text-gray-700">Date de réception de la résiliation (JJ-MM-AAAA)
+          <input id={`${id}-demande`} inputMode="numeric" className="form-input mt-1" value={saisie.dateDemande}
+            onChange={(e) => setSaisie({ ...saisie, dateDemande: e.target.value })} />
+        </label>
+        <label htmlFor={`${id}-effet`} className="text-sm text-gray-700">Date d’effet (dernier jour du service, inclus) (JJ-MM-AAAA)
+          <input id={`${id}-effet`} inputMode="numeric" className="form-input mt-1" value={saisie.dateEffet}
+            onChange={(e) => { setSaisie({ ...saisie, dateEffet: e.target.value }); setConfirmation(false); }} />
+        </label>
+      </div>
+      {engagement && <p className="text-sm text-amber-800 m-0">{engagement}</p>}
+      <label htmlFor={`${id}-motif`} className="text-sm text-gray-700 block">Motif (obligatoire)
+        <input id={`${id}-motif`} className="form-input mt-1" value={saisie.motif} onChange={(e) => setSaisie({ ...saisie, motif: e.target.value })}
+          placeholder={`De ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères`} />
+      </label>
+      {confirmation && effetIso && <p role="alert" className="text-sm text-amber-900 font-medium m-0">{texteEffetPasse(effetIso)}</p>}
+      {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={envoi} className="btn btn-primary">
+          {envoi ? 'Enregistrement…' : confirmation ? 'Confirmer la date passée' : 'Noter la résiliation'}
+        </button>
+        <button type="button" disabled={envoi} className="btn btn-secondary" onClick={onFermer}>Fermer</button>
+      </div>
+    </form>
+  );
+}
+
+export function AnnulerResiliation({ contrat, onFait, onFermer }: { contrat: ContratRecurrent; onFait: () => void; onFermer: () => void }) {
+  const id = useId();
+  const [saisie, setSaisie] = useState<SaisieAnnulation>({ motif: '', dateAccordClient: '', moyenAccordClient: '' });
+  const [erreur, setErreur] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+
+  const enregistrer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const motif = motifInterventionValide(saisie.motif);
+    if (!motif) { setErreur(MESSAGE_MOTIF); return; }
+    const incomplet = erreurSaisieAnnulation(saisie);
+    if (incomplet) { setErreur(incomplet); return; }
+    setErreur('');
+    setEnvoi(true);
+    const resultat = await envoyer(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/resiliation/annulation`, corpsAnnulation(saisie, motif), 'Annulation de la résiliation impossible.');
+    setEnvoi(false);
+    if (!resultat.ok) { setErreur(resultat.erreur); return; }
+    onFait();
+  };
+
+  return (
+    <form aria-label="Annuler la résiliation" onSubmit={enregistrer} noValidate className="rounded-xl border border-blue-200 bg-blue-50 p-5 space-y-3 min-w-0">
+      <h2 className="font-semibold m-0">Annuler la résiliation</h2>
+      <p className="text-sm text-gray-700 m-0">{AIDE_ANNULATION}</p>
+      <label htmlFor={`${id}-motif`} className="text-sm text-gray-700 block">Motif (obligatoire)
+        <input id={`${id}-motif`} className="form-input mt-1" value={saisie.motif} onChange={(e) => setSaisie({ ...saisie, motif: e.target.value })}
+          placeholder={`De ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères`} />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label htmlFor={`${id}-accord`} className="text-sm text-gray-700">Date de l’accord du client (JJ-MM-AAAA)
+          <input id={`${id}-accord`} inputMode="numeric" className="form-input mt-1" value={saisie.dateAccordClient}
+            onChange={(e) => setSaisie({ ...saisie, dateAccordClient: e.target.value })} />
+        </label>
+        <label htmlFor={`${id}-moyen`} className="text-sm text-gray-700">Moyen de l’accord du client
+          <input id={`${id}-moyen`} className="form-input mt-1" value={saisie.moyenAccordClient}
+            onChange={(e) => setSaisie({ ...saisie, moyenAccordClient: e.target.value })} placeholder={`courriel du client (de ${MOYEN_ACCORD_MIN} à ${MOYEN_ACCORD_MAX} caractères)`} />
+        </label>
+      </div>
+      {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={envoi} className="btn btn-primary">{envoi ? 'Enregistrement…' : 'Confirmer l’annulation'}</button>
+        <button type="button" disabled={envoi} className="btn btn-secondary" onClick={onFermer}>Fermer</button>
+      </div>
+    </form>
+  );
+}
+
+// Avertissements rendus par le serveur après une résiliation notée, affichés sur la fiche jusqu'à leur fermeture.
+export function AvertissementsResiliation({ avertissements, onFermer }: { avertissements: string[]; onFermer: () => void }) {
+  if (avertissements.length === 0) return null;
+  return (
+    <section aria-label="Avertissements de la résiliation" className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-2 min-w-0">
+      <p className="font-semibold text-amber-900 m-0">Résiliation notée. Points à vérifier :</p>
+      <ul className="list-disc pl-5 m-0 space-y-1">{avertissements.map((a) => <li key={a} className="text-sm text-amber-900 break-words">{a}</li>)}</ul>
+      <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer les avertissements</button>
+    </section>
+  );
+}

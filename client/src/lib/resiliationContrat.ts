@@ -1,0 +1,127 @@
+import { planningDayToIso } from './contractPlanningDate';
+import { jourFrancais } from './dateFormatting';
+import {
+  horodatageEntree, type ContratRecurrent, type EntreeJournalContrat, type InitiativeResiliation, type NatureResiliation,
+} from './contratsRecurrents';
+
+// ---------------------------------------------------------------------------
+// Formulaires de la résiliation d'un contrat récurrent (lot K-3b-1, après K-3a-2a, #1000) : règles d'affichage qui reflètent
+// celles du serveur (POST /api/contrats-recurrents/:id/resiliation et …/resiliation/annulation), qui reste seul juge. Aucun
+// montant n'est calculé ici. Textes T4 et T7 : avis de l'expert-comptable du 23-12-2026, mot pour mot (apostrophes typographiques) ; les autres aides sont
+// rédigées d'après l'avis et les refus du serveur (choix par défaut, à confirmer).
+// ---------------------------------------------------------------------------
+
+export const ORDRE_NATURES_RESILIATION: NatureResiliation[] = ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'];
+
+// Natures proposées selon l'initiative : la société ne note qu'une résiliation ordinaire (les motifs légaux sont à l'initiative du
+// client, R3 de #1000) ; le défaut d'information n'est proposé que sur un contrat à reconduction tacite (refus du serveur sinon).
+// Le type du client (consommateur) reste jugé par le serveur. Sans initiative choisie : aucune nature.
+export function naturesProposees(initiative: InitiativeResiliation | '', reconductionTacite: boolean | null | undefined): NatureResiliation[] {
+  if (initiative === 'SOCIETE') return ['ORDINAIRE'];
+  if (initiative !== 'CLIENT') return [];
+  return ORDRE_NATURES_RESILIATION.filter((n) => n !== 'DEFAUT_INFORMATION' || reconductionTacite === true);
+}
+
+// T4 (avis du 23-12-2026, R-1000-2), mot pour mot.
+export const AIDE_RETRACTATION = 'Le client ne doit rien pour le service rendu avant sa rétractation si vous n’avez pas recueilli, sur papier ou sur support durable, sa demande expresse de commencer avant la fin du délai, ou si vous ne l’avez pas informé des frais dus dans ce cas. Date d’effet : la veille du début du contrat. Sinon : le jour où il vous a communiqué sa rétractation.';
+export const AIDE_MOTIF_LEGAL = 'Date d’effet au plus tôt le jour de la réception, sans préavis.';
+export const AIDE_DEFAUT_INFORMATION = 'Pour un client consommateur ou non-professionnel, après la reconduction tacite du contrat. Date d’effet au plus tôt le jour de la réception, sans préavis.';
+
+// Aide de la nature choisie (vide sans nature). Préavis « de date à date » : règle de #1000, carte encore en attente.
+export function aideNature(nature: NatureResiliation | '', contrat: Pick<ContratRecurrent, 'preavisMois'>): string {
+  if (nature === 'ORDINAIRE') {
+    const preavis = contrat.preavisMois;
+    if (preavis === null || preavis === undefined) return 'Renseignez d’abord le préavis du contrat.';
+    if (preavis === 0) return 'Aucun préavis : date d’effet au plus tôt le jour de la réception.';
+    return `Préavis du contrat : ${preavis} mois. Date d’effet au plus tôt le même quantième, ${preavis} mois après la réception (le dernier jour du mois s’il n’existe pas).`;
+  }
+  if (nature === 'RETRACTATION') return AIDE_RETRACTATION;
+  if (nature === 'DEFAUT_INFORMATION') return AIDE_DEFAUT_INFORMATION;
+  if (nature === 'FAUTE_PRESTATAIRE' || nature === 'MOTIF_CONTRAT') return AIDE_MOTIF_LEGAL;
+  return '';
+}
+
+// N-1000-3 : délai de rétractation rappelé avec la date de signature, sans refus ni date limite calculée.
+export function aideDelaiRetractation(dateSignature: string | null | undefined): string {
+  const regle = 'pour un contrat conclu à distance ou hors établissement, le délai de rétractation est de 14 jours après sa conclusion, prolongé de 12 mois si le client n’a pas reçu l’information sur ce droit';
+  const jour = dateSignature ? dateSignature.slice(0, 10) : '';
+  return jour
+    ? `Contrat signé le ${jourFrancais(jour)} : ${regle}.`
+    : `Date de signature non renseignée : ${regle}.`;
+}
+
+// T7 (avis du 23-12-2026, N-1000-1), mot pour mot : résiliation ordinaire dont la date d'effet précède la fin de l'engagement
+// initial (provisoire : la reconduction relève de Q2, en attente). Seconde phrase quand la société résilie le contrat d'un client
+// au régime « Oui » (lecture retenue de « consommateur »). Null sinon, ou si une date manque.
+export function avertissementEngagement(nature: NatureResiliation | '', initiative: InitiativeResiliation | '', effetIso: string | null,
+  finEngagement: string | null | undefined, regimeConsommateur: boolean | null | undefined): string | null {
+  if (nature !== 'ORDINAIRE' || !effetIso || !finEngagement) return null;
+  const fin = finEngagement.slice(0, 10);
+  if (effetIso >= fin) return null;
+  const texte = `La date d’effet précède la fin de l’engagement (${jourFrancais(fin)}) : la facturation s’arrête à la date d’effet et l’engagement restant n’est pas facturé.`;
+  return initiative === 'SOCIETE' && regimeConsommateur === true
+    ? `${texte} Sauf faute du client ou clause du contrat, un contrat à durée déterminée s’exécute jusqu’à son terme.`
+    : texte;
+}
+
+// R1 du contrôle du cadrage : une date d'effet antérieure au jour de la société (ou ce jour inconnu) demande une confirmation.
+export const effetPasse = (effetIso: string, aujourdhui: string | undefined) => !aujourdhui || effetIso < aujourdhui.slice(0, 10);
+export const texteEffetPasse = (effetIso: string) =>
+  `La date d’effet, le ${jourFrancais(effetIso)}, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.`;
+
+export type SaisieResiliation = { dateDemande: string; initiative: InitiativeResiliation | ''; nature: NatureResiliation | ''; dateEffet: string; motif: string };
+// Contrôle de la saisie avant envoi (message, ou null si elle est complète) ; le serveur juge les règles de dates.
+export function erreurSaisieResiliation(s: SaisieResiliation, natures: NatureResiliation[]): string | null {
+  if (!s.initiative) return 'Indiquez qui résilie : le client ou la société.';
+  if (!s.nature || !natures.includes(s.nature)) return 'Indiquez la nature de la résiliation.';
+  if (!planningDayToIso(s.dateDemande.trim())) return 'Date de réception de la résiliation invalide (JJ-MM-AAAA).';
+  if (!planningDayToIso(s.dateEffet.trim())) return 'Date d’effet invalide (JJ-MM-AAAA).';
+  return null;
+}
+// Corps envoyé : dates telles que saisies (le serveur lit JJ-MM-AAAA), jamais « jusqu'au terme » (K-3a-3).
+export const corpsResiliation = (s: SaisieResiliation, motif: string) => ({
+  dateDemande: s.dateDemande.trim(), initiative: s.initiative, nature: s.nature, dateEffet: s.dateEffet.trim(), motif,
+});
+
+export type SaisieAnnulation = { motif: string; dateAccordClient: string; moyenAccordClient: string };
+export const MOYEN_ACCORD_MIN = 3;
+export const MOYEN_ACCORD_MAX = 100;
+export function erreurSaisieAnnulation(s: SaisieAnnulation): string | null {
+  if (!planningDayToIso(s.dateAccordClient.trim())) return 'Date de l’accord du client invalide (JJ-MM-AAAA).';
+  const moyen = s.moyenAccordClient.trim();
+  const longueur = [...moyen].length;
+  if (longueur < MOYEN_ACCORD_MIN || longueur > MOYEN_ACCORD_MAX || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(moyen)) {
+    return `Le moyen de l’accord du client compte de ${MOYEN_ACCORD_MIN} à ${MOYEN_ACCORD_MAX} caractères, sans caractère de contrôle.`;
+  }
+  return null;
+}
+export const corpsAnnulation = (s: SaisieAnnulation, motif: string) => ({
+  motif, dateAccordClient: s.dateAccordClient.trim(), moyenAccordClient: s.moyenAccordClient.trim(),
+});
+export const AIDE_ANNULATION = 'La résiliation s’annule jusqu’au jour de sa date d’effet inclus, avec l’accord du client. Une facture d’échéance qui couvre la période raccourcie doit d’abord être annulée par un avoir total, ou son brouillon abandonné.';
+
+// Annulation proposée : contrat actif, résiliation notée, jour de la société au plus tard la date d'effet ; jour inconnu
+// (échéancier illisible) : proposée, le serveur juge.
+export function annulationProposee(c: Pick<ContratRecurrent, 'statut' | 'resiliationEffetLe'>, aujourdhui: string | undefined): boolean {
+  if (c.statut !== 'ACTIF' || !c.resiliationEffetLe) return false;
+  return !aujourdhui || aujourdhui.slice(0, 10) <= c.resiliationEffetLe.slice(0, 10);
+}
+
+// Liste « Résiliés à clôturer » (carte du choix 5, réponse « À la main ») : contrat actif, résiliation notée, date d'effet au plus
+// tard aujourd'hui (jour civil de l'entreprise), comme la règle de clôture du serveur ; la clôture peut rester refusée
+// (facture au-delà, contrat de maintenance).
+export const FILTRE_RESILIES_A_CLOTURER = 'RESILIES_A_CLOTURER';
+export function resilieACloturer(c: Pick<ContratRecurrent, 'statut' | 'resiliationEffetLe'>, aujourdhuiIso: string): boolean {
+  return c.statut === 'ACTIF' && Boolean(c.resiliationEffetLe) && c.resiliationEffetLe!.slice(0, 10) <= aujourdhuiIso;
+}
+export const ligneResiliationListe = (c: Pick<ContratRecurrent, 'resiliationEffetLe'>) =>
+  c.resiliationEffetLe ? `Résiliation notée : dernier jour du service le ${jourFrancais(c.resiliationEffetLe.slice(0, 10))}` : null;
+
+// N10 de l'audit de cohérence de #1000 : qui a noté la résiliation, et quand, lu dans la dernière entrée RESILIATION de
+// l'historique (le plus récent d'abord) ; null sans entrée.
+export function notationResiliation(journal: EntreeJournalContrat[], fuseau: string): string | null {
+  const entree = journal.find((e) => e.action === 'RESILIATION');
+  if (!entree) return null;
+  const instant = horodatageEntree(entree, fuseau);
+  return instant ? `Notée le ${instant} par ${entree.auteurNom}` : null;
+}
