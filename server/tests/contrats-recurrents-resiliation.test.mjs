@@ -19,9 +19,10 @@
 // seul préavis, et R212-2, 4° pour une résiliation par la société d'un contrat de consommateur ; R-K3-6 : annulation avant
 // l'effet avec l'accord du client noté) et du 23-12-2026 sur la PR (R-1000-1 : rétractation admise pour tout client, avec un
 // avertissement L221-3 pour un professionnel ; R-1000-2 : date d'effet d'une rétractation entre la veille du début, rien n'étant
-// dû, et le jour de sa réception ; R-1000-3 : préavis de date à date, exemple E2 : réception le 10-03-2027, préavis de 1 mois,
-// dernier jour le 10-04-2027, transposé ici en 2025, la date de réception ne pouvant pas être future ; R-1000-4 : la « date de
-// la demande » est la date de réception de la résiliation par l'autre partie ; R-1000-7 : R212-2, 4°, et R212-5).
+// dû, et le jour de sa réception, la veille du début seule quand elle est reçue avant (commit f1445570) ; R-1000-3 : préavis de
+// date à date, exemple E2 : réception le 10-03-2027, préavis de 1 mois, dernier jour le 10-04-2027, transposé ici en 2025, la
+// date de réception ne pouvant pas être future ; R-1000-4 : la « date de la demande » est la date de réception de la
+// résiliation par l'autre partie ; R-1000-7 : R212-2, 4°, et R212-5).
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier, chaque refus sans
 // aucune écriture (empreinte de toute la base) :
@@ -29,8 +30,8 @@
 //  - noter (POST …/:id/resiliation) : chaque compte du registre, journal RESILIATION (avant, après, motif) ; chaque refus de la
 //    spécification, son statut, son message et son ordre ; préavis de date à date (E2, dernier jour du mois, année bissextile,
 //    sans préavis, motif légal) ; bornes de la date d'effet (veille du début, fin d'engagement sans reconduction) ; rétractation
-//    (tout client, avertissement L221-3, effet entre la veille du début et la réception) ; défaut d'information (L215-1,
-//    consommateur seul) ; avertissements (contrat de maintenance actif ou suspendu, périodes déjà facturées au-delà, L221-3,
+//    (tout client, avertissement L221-3, effet entre la veille du début et la réception, la veille seule si elle est reçue
+//    avant) ; défaut d'information (L215-1, consommateur seul) ; avertissements (contrat de maintenance actif ou suspendu, périodes déjà facturées au-delà, L221-3,
 //    R212-2) ; date d'effet qui coupe une période d'un abonnement payé d'avance avec remise (409) ; clés en trop ignorées ;
 //  - annuler (POST …/:id/resiliation/annulation) : chaque compte, journal ANNULATION_RESILIATION (accord du client), chaque refus,
 //    jusqu'au jour d'effet inclus (horloge figée), refus qui casserait la concordance, échéancier hors limites (422) ;
@@ -62,8 +63,9 @@ import { tablesChangees } from './matrice-droits/outils.mjs';
 
 const TITRE = 'Lot K-3a-2a : résiliation d’un contrat récurrent — noter, annuler, borne de la facturation, prix gelé, clôture (réponses de Nelson du 22-12-2026)';
 
-// Messages exacts (apostrophe typographique), relevés dans le code du lot au commit ce7a1410 (contratsRecurrents/resiliation.ts,
-// routes.ts, lignes.ts, facturationCalcul.ts, augmentation.ts et la migration, apostrophe droite du SQL).
+// Messages exacts (apostrophe typographique), relevés dans le code du lot aux commits ce7a1410 et f1445570
+// (contratsRecurrents/resiliation.ts, routes.ts, lignes.ts, facturationCalcul.ts, augmentation.ts et la migration, apostrophe
+// droite du SQL).
 const REFUS = {
   garde: REFUS_BANC.garde,
   authentification: REFUS_BANC.authentification,
@@ -86,6 +88,7 @@ const REFUS = {
   effetAvantPreavis: (jourFr, mois) => `La date d’effet est au plus tôt le ${jourFr} (réception de la résiliation plus le préavis de ${mois} mois).`,
   effetAvantDemande: (jourFr) => `La date d’effet est au plus tôt le ${jourFr} (le jour de la réception de la résiliation).`,
   retractationApresReception: (receptionFr) => `La date d’effet d’une rétractation est au plus tard le jour de sa réception, le ${receptionFr} (la veille du début du contrat si rien n’est dû).`,
+  retractationAvantDebut: (veilleFr) => `Rétractation reçue avant le début du contrat : la date d’effet est la veille du début, le ${veilleFr} (rien n’est dû).`,
   remiseCoupee: (finFr) => `Une date d’effet en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le dernier jour de la période, le ${finFr}, ou la veille du début du contrat.`,
   effetAvantDebut: (jourFr) => `La date d’effet est au plus tôt la veille de la date de début du contrat, le ${jourFr}.`,
   effetApresEngagement: (finFr) => `Le contrat s’arrête déjà le ${finFr}, à la fin de son engagement sans reconduction tacite : la date d’effet ne peut pas être plus tardive.`,
@@ -421,21 +424,46 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Rétractation (avis de l'expert-comptable du 23-12-2026 : R-1000-1, admise pour tout client, un professionnel ne se rétractant
     // que dans les conditions de L221-3, que l'API ne voit pas, d'où un avertissement seul ; R-1000-2, sans demande expresse
-    // d'exécution anticipée, rien n'est dû : date d'effet entre la veille du début et le jour de la réception, inclus). Contrat du
-    // 01-01-2025, préavis de 1 mois (ignoré). Écarte : la rétractation refusée à une entreprise ou à une association au régime
-    // « Non » (règle d'avant ce7a1410) ; l'avertissement L221-3 absent pour un professionnel, ou servi à un consommateur ; une date
-    // d'effet après la réception admise (borne large), ou la réception elle-même refusée (borne stricte) ; un préavis appliqué à
-    // la rétractation ; une date d'effet avant la veille du début admise ; l'ordre des deux refus de date inversé.
-    test('rétractation : admise pour tout client, avertissement L221-3 pour un professionnel (entreprise, association au régime « Non ») et pas pour un consommateur ; date d’effet entre la veille du début et le jour de la réception inclus ; au-delà de la réception, 400 au message exact ; avant la veille du début, 400 ; rien d’écrit à chaque refus', async () => {
+    // d'exécution anticipée, rien n'est dû : date d'effet entre la veille du début et le jour de la réception, inclus ; commit
+    // f1445570 : reçue avant la veille du début, la date d'effet est la veille du début, seule admise, rien n'étant dû).
+    // Contrat du 01-01-2025, préavis de 1 mois (ignoré). Écarte : la rétractation refusée à une entreprise ou à une association au
+    // régime « Non » (règle d'avant ce7a1410) ; l'avertissement L221-3 absent pour un professionnel, ou servi à un consommateur ;
+    // une date d'effet après la réception admise (borne large), ou la réception elle-même refusée (borne stricte) ; un préavis
+    // appliqué à la rétractation ; une date d'effet avant la veille du début admise.
+    // Reçue avant la veille du début (contrat du 01-06-2025, réception le 10-01-2025, veille le 31-05-2025). Écarte : la veille
+    // refusée (règle d'avant f1445570 : effet au plus tard la réception, au plus tôt la veille, aucune date possible) ; une date
+    // d'effet avant la réception, le jour de la réception, entre la réception et la veille, ou après la veille admise ; avant la
+    // veille, le refus « au plus tôt la veille du début » servi au lieu du message de la rétractation (comparaison `>` au lieu de
+    // `!==`, ou branche absente) ; une période facturée malgré la veille (01-06-2025, un jour ou un mois). Reçue la veille même du
+    // début (contrat du 11-01-2025) : écarte cette réception traitée comme reçue avant le début (`<=` au lieu de `<` : le message de
+    // la veille servi au lieu de celui de la réception).
+    test('rétractation : admise pour tout client, avertissement L221-3 pour un professionnel (entreprise, association au régime « Non ») et pas pour un consommateur ; date d’effet entre la veille du début et le jour de la réception inclus ; au-delà de la réception, 400 au message exact ; avant la veille du début, 400 ; reçue avant la veille du début : la veille seule admise (aucune période, 0 €), toute autre date 400 au message exact ; rien d’écrit à chaque refus', async () => {
       const retractation = (extra) => ({ nature: 'RETRACTATION', dateDemande: '10-01-2025', ...extra });
       const entreprise = await contrat();
       for (const effet of ['11-01-2025', '10-02-2025']) {
         await b.refuse(() => resilier(entreprise.id, corpsResiliation(retractation({ dateEffet: effet }))), 400, REFUS.retractationApresReception('10-01-2025'), `entreprise, effet le ${effet}`);
       }
       await b.refuse(() => resilier(entreprise.id, corpsResiliation(retractation({ dateEffet: '30-12-2024' }))), 400, REFUS.effetAvantDebut('31-12-2024'), 'effet avant la veille du début');
-      // Ordre : un contrat qui commence après la réception, effet au lendemain de la réception, avant la veille du début.
+      // Reçue avant la veille du début : toute autre date que la veille refusée au message de la rétractation, puis la veille admise.
       const tardif = await contrat({ dateDebut: '01-06-2025', lignes: [b.ligne({ dateDebut: '01-06-2025' })] });
-      await b.refuse(() => resilier(tardif.id, corpsResiliation(retractation({ dateEffet: '11-01-2025' }))), 400, REFUS.retractationApresReception('10-01-2025'), 'deux bornes dépassées : la réception d’abord');
+      for (const [effet, quoi] of [['09-01-2025', 'avant la réception'], ['10-01-2025', 'le jour de la réception'], ['11-01-2025', 'le lendemain de la réception'],
+        ['30-05-2025', 'l’avant-veille du début'], ['01-06-2025', 'le jour du début'], ['10-02-2025', 'un mois après la réception']]) {
+        await b.refuse(() => resilier(tardif.id, corpsResiliation(retractation({ dateEffet: effet }))), 400, REFUS.retractationAvantDebut('31-05-2025'), `reçue avant le début, effet ${quoi} (${effet})`);
+      }
+      const avant = await ecriture(() => resilier(tardif.id, corpsResiliation(retractation({ dateEffet: '31-05-2025' }))), 200, 'reçue avant le début, effet la veille du début');
+      assert.deepEqual(avant.tables, ['ContratRecurrent', 'JournalSaisieChantier'], 'reçue avant le début : seuls le contrat et le journal');
+      assert.deepEqual(avant.nouvelles.map((e) => e.action), ['RESILIATION'], 'reçue avant le début : une entrée RESILIATION');
+      assert.deepEqual(avant.res.body.avertissements, [TEXTES.avertissementL2213], 'reçue avant le début, entreprise : avertissement L221-3');
+      assert.deepEqual(choisir(await enBase(tardif.id), ['demande', 'initiative', 'nature', 'effet']), { demande: '2025-01-10', initiative: 'CLIENT', nature: 'RETRACTATION', effet: '2025-05-31' });
+      const et = await b.echeancier(tardif.id);
+      assert.deepEqual([et.finFacturation, et.finResiliation, et.calculeJusquAu, et.sansFinConnue, et.periodes, et.ecartConcordance, et.periodesFactureesAuDelaResiliation],
+        ['2025-05-31', '2025-05-31', null, false, [], null, []], 'reçue avant le début : aucune période, rien à facturer');
+      await b.refuse(() => b.apercu(tardif.id, '2025-06-01'), 404, REFUS.echeanceIntrouvable, 'reçue avant le début : aperçu de juin');
+      // Reçue la veille même du début : la règle de la réception (au plus tard ce jour), et non celle d'une réception antérieure.
+      const borne = await contrat({ dateDebut: '11-01-2025', lignes: [b.ligne({ dateDebut: '11-01-2025' })] });
+      await b.refuse(() => resilier(borne.id, corpsResiliation(retractation({ dateEffet: '11-01-2025' }))), 400, REFUS.retractationApresReception('10-01-2025'), 'reçue la veille du début, effet le jour du début');
+      assert.deepEqual((await resilie(borne.id, retractation({ dateEffet: '10-01-2025' }))).avertissements, [TEXTES.avertissementL2213], 'reçue la veille du début, effet ce jour');
+      assert.equal((await enBase(borne.id)).effet, '2025-01-10', 'reçue la veille du début : date d’effet');
       // Le jour de la réception, malgré le préavis de 1 mois : admis, avec l'avertissement L221-3.
       const { res, tables } = await ecriture(() => resilier(entreprise.id, corpsResiliation(retractation({ dateEffet: '10-01-2025' }))), 200, 'entreprise, effet le jour de la réception');
       assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier']);
@@ -1164,13 +1192,17 @@ if (!process.env.TEST_DATABASE_URL) {
     // ==================================================================================================================
 
     // Écriture directe, dans une transaction annulée, sur un contrat sans résiliation (abonnement du 01-01-2025, sans engagement).
-    // CHECK des dates modifié par ce7a1410 (R-1000-2) : effet au plus tôt la veille du début, et, pour une rétractation, au plus
-    // tard le jour de sa réception ; pour toute autre nature, au plus tôt le jour de la réception. Écarte : une résiliation
-    // partielle admise ; une liste ouverte ; un motif légal à l'initiative de la société ; une date d'effet avant la réception
-    // (ordinaire, inexécution par le prestataire) ou avant la veille du début (rétractation comprise) ; une rétractation à effet
-    // après sa réception (CHECK d'avant ce7a1410, qui l'admettait) ; un défaut d'information sans reconduction tacite ; un motif
-    // rogné trop court ou trop long ; une contrainte trop stricte qui refuserait les cas admis (effet le jour de la réception ou la
-    // veille du début, rétractation à effet avant sa réception, société et nature ordinaire, motif de 3 ou de 500 caractères).
+    // CHECK des dates modifié par ce7a1410 (R-1000-2) puis par f1445570 : effet au plus tôt la veille du début, et, pour une
+    // rétractation, au plus tard le plus tardif du jour de sa réception et de la veille du début (GREATEST) ; pour toute autre
+    // nature, au plus tôt le jour de la réception. Écarte : une résiliation partielle admise ; une liste ouverte ; un motif légal à
+    // l'initiative de la société ; une date d'effet avant la réception (ordinaire, inexécution par le prestataire) ou avant la
+    // veille du début (rétractation comprise, reçue avant le début : le jour de la réception, entre la réception et la veille) ;
+    // une rétractation à effet après sa réception (CHECK d'avant ce7a1410, qui l'admettait), ou, reçue avant le début, après la
+    // veille du début (le jour du début : GREATEST avec la date de début, sans le jour retiré) ; une rétractation reçue avant le
+    // début refusée à la veille du début (CHECK d'avant f1445570, sans GREATEST) ; un défaut d'information sans reconduction
+    // tacite ; un motif rogné trop court ou trop long ; une contrainte trop stricte qui refuserait les cas admis (effet le jour de
+    // la réception ou la veille du début, rétractation à effet avant sa réception, société et nature ordinaire, motif de 3 ou de
+    // 500 caractères).
     test('base : CHECK de la résiliation (complète ou vide, initiative, nature et motif légal du client, dates selon la nature, rétractation comprise, défaut d’information, motif rogné de 3 à 500) refusent leurs cas sous leur nom et admettent les autres', async () => {
       const c = await contrat();
       const tacite = await contrat({ dureeEngagementMois: 12, reconductionTacite: true, regimeConsommateur: true });
@@ -1196,6 +1228,11 @@ if (!process.env.TEST_DATABASE_URL) {
         ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-02-11' })],
         ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-03-17' })],
         ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2024-12-30' })],
+        // Rétractation reçue avant le début (01-12-2024 ; veille du début : 31-12-2024) : le jour de la réception, entre les deux, le
+        // jour du début.
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationDemandeLe: '2024-12-01', resiliationEffetLe: '2024-12-01' })],
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationDemandeLe: '2024-12-01', resiliationEffetLe: '2024-12-15' })],
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationDemandeLe: '2024-12-01', resiliationEffetLe: '2025-01-01' })],
         ['ContratRecurrent_resiliation_defaut_information_check', c.id, complet({ resiliationNature: 'DEFAUT_INFORMATION' })],
         ['ContratRecurrent_resiliation_motif_check', c.id, complet({ resiliationMotif: '  ab  ' })],
         ['ContratRecurrent_resiliation_motif_check', c.id, complet({ resiliationMotif: 'x'.repeat(501) })],
@@ -1209,9 +1246,10 @@ if (!process.env.TEST_DATABASE_URL) {
         [c.id, complet({ resiliationMotif: 'x'.repeat(500) })], [c.id, complet({ resiliationNature: 'FAUTE_PRESTATAIRE' })],
         [tacite.id, complet({ resiliationNature: 'DEFAUT_INFORMATION' })],
         // Rétractation (le régime du client n'est pas vu par la base) : effet le jour de la réception, entre les deux, la veille du
-        // début.
+        // début ; reçue avant le début (01-12-2024), la veille du début.
         [c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-02-10' })], [c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-01-15' })],
         [tacite.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2024-12-31' })],
+        [c.id, complet({ resiliationNature: 'RETRACTATION', resiliationDemandeLe: '2024-12-01', resiliationEffetLe: '2024-12-31' })],
       ]) assert.equal(await essai(id, valeurs), null, `${JSON.stringify(valeurs).slice(0, 160)} admis`);
     });
 
