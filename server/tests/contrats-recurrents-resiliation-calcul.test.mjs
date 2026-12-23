@@ -1,8 +1,8 @@
 // Lot (k), sous-lot K-3a-2a : calcul pur de la résiliation d'un contrat récurrent (fonctions compilées importées de `dist`, sans
 // base de données) — borne de la facturation (echeancier.ts : finFacturationContrat, intervalleFactureLigne, dernierJourFacture,
 // calculerEcheancier), exemption de la concordance au-delà de la date d'effet (facturationCalcul.ts : ecartConcordance), date
-// d'effet au plus tôt (resiliation.ts : dateEffetAuPlusTot), période d'un abonnement remisé coupée par la date d'effet
-// (resiliation.ts : periodeRemiseeCoupee), prix gelé (augmentation.ts : evaluerAugmentation) et textes. Les
+// d'effet au plus tôt (resiliation.ts : dateEffetAuPlusTot), période d'un abonnement remisé coupée par la date d'effet, facturée
+// au prorata, remise au même taux (echeancier.ts : calculerEcheancier), prix gelé (augmentation.ts : evaluerAugmentation) et textes. Les
 // routes, la base et les montants rendus par l'API sont éprouvés sur PostgreSQL par contrats-recurrents-resiliation.test.mjs.
 //
 // Décisions appliquées, mot pour mot (réponses de Nelson du 22-12-2026 aux cartes de K-3, issue #995) : « Au jour près » ;
@@ -12,12 +12,12 @@
 // evaluerAugmentation, après NON_CONCERNEE et DATE_DE_FIN, avant FIN_ENGAGEMENT et PERIODE_FACTUREE). Corrections du commit
 // ce7a1410 (avis de l'expert-comptable du 23-12-2026), qui priment (le préavis « de date à date » qu'il posait, R-1000-3, est
 // remplacé par la réponse de Nelson du 23-12-2026 à 06:48:57 UTC, « La veille du même jour » : exemple E2, réception le
-// 10-03-2027, préavis de 1 mois, dernier jour du service le 09-04-2027, et non le 10-04) ; date d'effet
-// qui coupe une période d'un abonnement payé d'avance avec remise refusée (message de Nelson du 05-12-2026 : « Ne code pas le cas
-// d'une résiliation en cours de période payée d'avance avec remise : pose-moi la question au cadrage de la résiliation. ») ;
-// commit 69f2b692 (relecture de l'avis de l'expert-comptable du 23-12-2026, R-1000-8) : refus limité à la résiliation
-// ordinaire par la route, date admise la plus proche rendue (dernier jour de la période, ou fin de l'engagement sans
-// reconduction tacite si elle tombe avant) et message qui la propose.
+// 10-03-2027, préavis de 1 mois, dernier jour du service le 09-04-2027, et non le 10-04). Date d'effet qui coupe une période
+// d'un abonnement payé d'avance avec remise (message de Nelson du 05-12-2026 : « Ne code pas le cas d'une résiliation en cours de
+// période payée d'avance avec remise : pose-moi la question au cadrage de la résiliation. ») : réponse de Nelson du 23-12-2026 à
+// 06:48:25 UTC, « Remise au prorata, même taux » (lot K-3 « remise au prorata », qui retire periodeRemiseeCoupee et le refus
+// provisoire de #1000, R10) : la période coupée se facture par le calcul existant, comme pour un motif légal (relecture de
+// l'avis de l'expert-comptable du 23-12-2026, R-1000-8).
 //
 // Montants : chaque attendu est un entier de centimes recalculé par un témoin écrit ici (fractions exactes en BigInt, sans
 // importer le code), et choisi pour qu'une autre lecture plausible donne un autre résultat (commentaires « Écarte »).
@@ -32,7 +32,7 @@ const resiliationJs = await import('../dist/src/domaines/contratsRecurrents/resi
 const augmentationJs = await import('../dist/src/domaines/contratsRecurrents/augmentation.js');
 const { calculerEcheancier, finFacturationContrat, intervalleFactureLigne, dernierJourFacture } = echeancierJs.default ?? echeancierJs;
 const { ecartConcordance, factureeAuDelaResiliation, refusEmissionAuDelaResiliation } = calculJs.default ?? calculJs;
-const { dateEffetAuPlusTot, periodeRemiseeCoupee, refusResiliationRemiseeCoupee, INITIATIVES_RESILIATION, NATURES_RESILIATION } = resiliationJs.default ?? resiliationJs;
+const { dateEffetAuPlusTot, INITIATIVES_RESILIATION, NATURES_RESILIATION } = resiliationJs.default ?? resiliationJs;
 const { evaluerAugmentation, MESSAGES_SANS_AUGMENTATION } = augmentationJs.default ?? augmentationJs;
 
 const TITRE = 'Lot K-3a-2a : calcul pur de la résiliation d’un contrat récurrent — borne de la facturation au jour près, concordance au-delà de l’effet, date d’effet au plus tôt, prix gelé (réponses de Nelson du 22-12-2026)';
@@ -71,6 +71,13 @@ const arrondi = (n, d) => (2n * n + d) / (2n * d);
 const mensuel = (centimes, debut, fin) => { const [n, d] = fraction(debut, fin); return arrondi(centimes * n, d); };
 const annuel = (centimes, debut, fin) => { const [n, d] = fraction(debut, fin); return arrondi(centimes * n, 12n * d); };
 const enCentimes = (euros) => BigInt(Math.round(euros * 100));
+// Abonnement remisable, en centimes : q (millièmes) × pu (centimes) × F × (1 − t) (t en centièmes de pour cent), et prix de
+// période saisi S (centimes, par unité) × q × F / P ; base q × pu × F ; arrondi une fois. Lecture écartée : la base (remise
+// ignorée), et les jours de la période (prix de la période entière × jours couverts / jours du bloc civil).
+const remisee = (q, pu, t, debut, fin) => { const [n, d] = fraction(debut, fin); return arrondi(q * pu * n * (10000n - t), 1000n * d * 10000n); };
+const saisie = (q, s, p, debut, fin) => { const [n, d] = fraction(debut, fin); return arrondi(q * s * n, 1000n * d * p); };
+const base = (q, pu, debut, fin) => { const [n, d] = fraction(debut, fin); return arrondi(q * pu * n, 1000n * d); };
+const jours = (debut, fin) => BigInt((Date.parse(`${fin}T00:00:00Z`) - Date.parse(`${debut}T00:00:00Z`)) / 86_400_000 + 1);
 
 describe(TITRE, () => {
   // Écarte : la borne la plus tardive (max) au lieu de la plus proche ; une borne d'engagement appliquée avec reconduction
@@ -211,68 +218,59 @@ describe(TITRE, () => {
     }
   });
 
-  // Message de Nelson du 05-12-2026 (« Ne code pas le cas d'une résiliation en cours de période payée d'avance avec remise : […] ») ;
-  // corrections de ce7a1410 et de 69f2b692 : periodeRemiseeCoupee rend la date d'effet admise la plus proche de celle que la date
-  // d'effet couperait, pour un contrat remisable (abonnement à échoir, trimestriel, semestriel ou annuel) qui porte une remise
-  // (taux non nul, ou une ligne au prix de période saisi) : le dernier jour de la période (bloc civil de la périodicité), ou la
-  // fin de l'engagement sans reconduction tacite si elle tombe avant (la facturation s'y arrête déjà) ; null sinon, et pour une
-  // date d'effet égale à cette date admise ou avant la date de début. Écarte : un taux nul ou vide compté comme une remise ; un
-  // prix saisi ignoré (prix nul compris) ; un contrat de maintenance, échu ou mensuel retenu ; une période comptée depuis la
-  // date de début (contrat du 10-02 : le 31-03 n'est pas une fin de période de trois mois) ; une période trimestrielle pour un
-  // semestriel ou un annuel ; le premier jour du contrat compté « avant le début » ; une comparaison au début relue dans un
-  // fuseau (Date à minuit UTC) ; la borne de la fin d'engagement retirée (fin de période rendue, fin d'engagement coupée) ; la
-  // borne appliquée avec une reconduction tacite, ou une reconduction non renseignée (null) traitée comme « sans
-  // reconduction » ; la fin d'engagement rendue quand la période finit avant elle.
-  test('periodeRemiseeCoupee : date admise la plus proche — fin de la période coupée (bloc civil : 31-03, 30-06, 31-12), ou fin de l’engagement sans reconduction tacite si elle tombe avant — pour un abonnement à échoir remisé (taux non nul ou prix de période saisi) ; null à cette date, avant le début, sans remise ou pour un contrat non remisable', () => {
-    const abonnement = (extra = {}) => ({ type: 'ABONNEMENT', terme: 'A_ECHOIR', periodiciteFacturationMois: 3, tauxRemise: '10', dateDebut: '2025-01-01', reconductionTacite: null, dureeEngagementMois: null, ...extra });
-    // Engagement de 14 mois sans reconduction, du 01-01-2025 : fin le 28-02-2026, dans l'année 2026 ; de 4 mois en trimestriel :
-    // fin le 30-04-2025, dans T2 ; de 12 mois en annuel : fin le 31-12-2025, dernier jour de la période.
-    const engage = (extra = {}) => abonnement({ periodiciteFacturationMois: 12, dureeEngagementMois: 14, reconductionTacite: false, ...extra });
-    const sansPrix = [{ prixPeriodeHt: null }];
-    for (const [quoi, contrat, lignes, effet, attendu] of [
-      ['trimestriel, mi-mai', abonnement(), sansPrix, '2025-05-17', '2025-06-30'],
-      ['trimestriel, premier jour du contrat', abonnement(), sansPrix, '2025-01-01', '2025-03-31'],
-      ['trimestriel, fin de T1', abonnement(), sansPrix, '2025-03-31', null],
-      ['trimestriel, veille de la fin de T2', abonnement(), sansPrix, '2025-06-29', '2025-06-30'],
-      ['trimestriel, veille du début', abonnement(), sansPrix, '2024-12-31', null],
-      ['début en Date à minuit UTC, premier jour', abonnement({ dateDebut: new Date('2025-01-01T00:00:00.000Z') }), sansPrix, '2025-01-01', '2025-03-31'],
-      ['début en Date à minuit UTC, veille', abonnement({ dateDebut: new Date('2025-01-01T00:00:00.000Z') }), sansPrix, '2024-12-31', null],
-      ['contrat du 10-02, fin de sa première période', abonnement({ dateDebut: '2025-02-10' }), sansPrix, '2025-03-31', null],
-      ['contrat du 10-02, le 09-05', abonnement({ dateDebut: '2025-02-10' }), sansPrix, '2025-05-09', '2025-06-30'],
-      ['semestriel, mi-mars', abonnement({ periodiciteFacturationMois: 6 }), sansPrix, '2025-03-15', '2025-06-30'],
-      ['semestriel, fin du premier semestre', abonnement({ periodiciteFacturationMois: 6 }), sansPrix, '2025-06-30', null],
-      ['annuel, mi-mars', abonnement({ periodiciteFacturationMois: 12 }), sansPrix, '2025-03-15', '2025-12-31'],
-      ['annuel, 30-06', abonnement({ periodiciteFacturationMois: 12 }), sansPrix, '2025-06-30', '2025-12-31'],
-      ['taux en nombre, 0,01 %', abonnement({ tauxRemise: 0.01 }), sansPrix, '2025-05-17', '2025-06-30'],
-      ['taux nul', abonnement({ tauxRemise: '0' }), sansPrix, '2025-05-17', null],
-      ['taux nul en nombre', abonnement({ tauxRemise: 0 }), sansPrix, '2025-05-17', null],
-      ['taux vide', abonnement({ tauxRemise: null }), sansPrix, '2025-05-17', null],
-      ['taux vide, sans ligne', abonnement({ tauxRemise: null }), [], '2025-05-17', null],
-      ['taux vide, prix saisi', abonnement({ tauxRemise: null }), [{ prixPeriodeHt: null }, { prixPeriodeHt: '250' }], '2025-05-17', '2025-06-30'],
-      ['taux vide, prix saisi nul', abonnement({ tauxRemise: null }), [{ prixPeriodeHt: 0 }], '2025-05-17', '2025-06-30'],
-      ['taux nul, prix saisi', abonnement({ tauxRemise: '0' }), [{ prixPeriodeHt: '300' }], '2025-05-17', '2025-06-30'],
-      ['maintenance trimestrielle', abonnement({ type: 'MAINTENANCE' }), sansPrix, '2025-05-17', null],
-      ['abonnement échu', abonnement({ terme: 'ECHU' }), sansPrix, '2025-05-17', null],
-      ['abonnement mensuel', abonnement({ periodiciteFacturationMois: 1, tauxRemise: null }), [{ prixPeriodeHt: '90' }], '2025-05-17', null],
-      ['engagement de 14 mois sans reconduction, effet en 2026', engage(), sansPrix, '2026-01-31', '2026-02-28'],
-      ['engagement de 14 mois sans reconduction, veille de sa fin', engage(), sansPrix, '2026-02-27', '2026-02-28'],
-      ['engagement de 14 mois sans reconduction, effet à sa fin', engage(), sansPrix, '2026-02-28', null],
-      ['engagement de 14 mois sans reconduction, effet en 2025', engage(), sansPrix, '2025-06-30', '2025-12-31'],
-      ['engagement de 14 mois sans reconduction, fin de 2025', engage(), sansPrix, '2025-12-31', null],
-      ['engagement de 14 mois sans reconduction, début en Date', engage({ dateDebut: new Date('2025-01-01T00:00:00.000Z') }), sansPrix, '2026-01-31', '2026-02-28'],
-      ['engagement de 14 mois sans reconduction, prix saisi sans taux', engage({ tauxRemise: null }), [{ prixPeriodeHt: '1000' }], '2026-01-31', '2026-02-28'],
-      ['engagement de 14 mois avec reconduction tacite', engage({ reconductionTacite: true }), sansPrix, '2026-01-31', '2026-12-31'],
-      ['engagement de 14 mois avec reconduction tacite, effet le 28-02', engage({ reconductionTacite: true }), sansPrix, '2026-02-28', '2026-12-31'],
-      ['engagement de 14 mois, reconduction non renseignée', engage({ reconductionTacite: null }), sansPrix, '2026-01-31', '2026-12-31'],
-      ['engagement de 14 mois sans reconduction, taux nul', engage({ tauxRemise: '0' }), sansPrix, '2026-01-31', null],
-      ['engagement de 4 mois sans reconduction, trimestriel, mi-avril', abonnement({ dureeEngagementMois: 4, reconductionTacite: false }), sansPrix, '2025-04-15', '2025-04-30'],
-      ['engagement de 4 mois sans reconduction, trimestriel, mi-mars', abonnement({ dureeEngagementMois: 4, reconductionTacite: false }), sansPrix, '2025-03-15', '2025-03-31'],
-      ['engagement de 12 mois sans reconduction, annuel : fin le dernier jour de la période', engage({ dureeEngagementMois: 12 }), sansPrix, '2025-06-30', '2025-12-31'],
-      ['sans engagement, sans reconduction', abonnement({ periodiciteFacturationMois: 12, reconductionTacite: false }), sansPrix, '2026-01-31', '2026-12-31'],
-    ]) assert.equal(periodeRemiseeCoupee(contrat, lignes, effet), attendu, quoi);
-    // Message du refus (texte T11 adapté, commit 69f2b692) : la date proposée, au format JJ-MM-AAAA, et sa nature.
-    assert.equal(refusResiliationRemiseeCoupee('2025-06-30', true), 'Une résiliation ordinaire en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le 30-06-2025, dernier jour de la période.');
-    assert.equal(refusResiliationRemiseeCoupee('2026-02-28', false), 'Une résiliation ordinaire en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le 28-02-2026, fin de l’engagement.');
+  // Réponse de Nelson du 23-12-2026 à 06:48:25 UTC, carte « Comment facturer une période remisée coupée par une résiliation ? » :
+  // « Remise au prorata, même taux » (lot K-3 « remise au prorata » ; periodeRemiseeCoupee et le refus 409 de #1000 sont retirés).
+  // La date d'effet coupe une période d'un abonnement à échoir remisé (trimestriel, semestriel, annuel ; taux ou prix de période
+  // saisi) : calculerEcheancier la borne et la facture par le calcul existant, prix exact de la période entière × F / P (F mois par
+  // mois, Q4 A), remise au même taux ou prix saisi au même rapport (Q7 A, Q9 A), arrondi une seule fois ; base q × pu × F, remise
+  // = base − net. Mêmes cas que contrats-recurrents-resiliation.test.mjs (calculs et lectures écartées détaillés en tête de son
+  // test « période remisée coupée par une résiliation ordinaire »), recalculés par le témoin de ce fichier. Écarte : la remise
+  // ignorée sur la période coupée (la base : 330,73 € ; 225,67 € ; 259,97 € ; 661,47 € ; 309,65 € ; 98,19 €) ; un prorata aux
+  // jours de la période (annuel : 170/365 de 669,29 €, 311,73 €) ; le taux du contrat appliqué au lieu du prix saisi ; la fin
+  // d'engagement retenue au lieu de l'effet (89,98 €) ; une période après l'effet ; un montant qui dépendrait de la nature de la
+  // résiliation (ordinaire ou motif légal : même calcul).
+  test('calculerEcheancier, période remisée coupée par la date d’effet : au prorata, remise au même taux ou prix saisi au même rapport, arrondi une fois (annuel 5 % : 314,20 € ; trimestriel 4 % coupé aux deux bouts : 216,65 € ; semestriel 6 % : 244,38 € ; prix saisi annuel : 610,28 € ; prix saisi trimestriel : 294,93 € ; avant la fin d’un engagement : 88,38 €), base et remise ; même calcul quelle que soit la nature', () => {
+    const detail = (e) => e.periodes.map((p) => [p.debut, p.fin, p.dateFacturationPrevue, p.totalHt, p.lignes.map((l) => [l.montantHt, l.montantBaseHt, l.remiseHt])]);
+    for (const [quoi, champs, lignes, attendu, temoin] of [
+      ['annuel, 5 %, effet le 19-06-2025', { tauxRemise: '5', periodiciteFacturationMois: 12, dateDebut: '2025-01-01', resiliationEffetLe: minuit('2025-06-19') },
+        [ligne({ prixUnitaireHt: 58.71, dateDebut: '2025-01-01' })],
+        [['2025-01-01', '2025-06-19', '2025-01-01', 314.2, [[314.2, 330.73, 16.53]]]],
+        [remisee(1000n, 5871n, 500n, '2025-01-01', '2025-06-19'), base(1000n, 5871n, '2025-01-01', '2025-06-19')]],
+      ['trimestriel, 4 %, 2 unités, contrat du 10-02-2025, effet le 19-03-2025', { tauxRemise: '4', periodiciteFacturationMois: 3, dateDebut: '2025-02-10', resiliationEffetLe: minuit('2025-03-19') },
+        [ligne({ quantite: 2, prixUnitaireHt: 87.37, dateDebut: '2025-02-10' })],
+        [['2025-02-10', '2025-03-19', '2025-02-10', 216.65, [[216.65, 225.67, 9.02]]]],
+        [remisee(2000n, 8737n, 400n, '2025-02-10', '2025-03-19'), base(2000n, 8737n, '2025-02-10', '2025-03-19')]],
+      ['semestriel, 6 %, effet le 18-09-2025', { tauxRemise: '6', periodiciteFacturationMois: 6, dateDebut: '2025-01-01', resiliationEffetLe: minuit('2025-09-18') },
+        [ligne({ prixUnitaireHt: 99.99, dateDebut: '2025-01-01' })],
+        [['2025-01-01', '2025-06-30', '2025-01-01', 563.94, [[563.94, 599.94, 36]]], ['2025-07-01', '2025-09-18', '2025-07-01', 244.38, [[244.38, 259.97, 15.59]]]],
+        [remisee(1000n, 9999n, 600n, '2025-07-01', '2025-09-18'), base(1000n, 9999n, '2025-07-01', '2025-09-18')]],
+      ['annuel, prix saisi de 650,00 € l’unité (taux de 5 % non appliqué), 2 unités, effet le 19-06-2025', { tauxRemise: '5', periodiciteFacturationMois: 12, dateDebut: '2025-01-01', resiliationEffetLe: minuit('2025-06-19') },
+        [ligne({ quantite: 2, prixUnitaireHt: 58.71, prixPeriodeHt: 650, dateDebut: '2025-01-01' })],
+        [['2025-01-01', '2025-06-19', '2025-01-01', 610.28, [[610.28, 661.47, 51.19]]]],
+        [saisie(2000n, 65000n, 12n, '2025-01-01', '2025-06-19'), base(2000n, 5871n, '2025-01-01', '2025-06-19')]],
+      ['trimestriel sans taux, prix saisi de 285,71 €, 2 unités, effet le 17-05-2025', { tauxRemise: null, periodiciteFacturationMois: 3, dateDebut: '2025-01-01', resiliationEffetLe: minuit('2025-05-17') },
+        [ligne({ quantite: 2, prixUnitaireHt: 99.99, prixPeriodeHt: 285.71, dateDebut: '2025-01-01' })],
+        [['2025-01-01', '2025-03-31', '2025-01-01', 571.42, [[571.42, 599.94, 28.52]]], ['2025-04-01', '2025-05-17', '2025-04-01', 294.93, [[294.93, 309.65, 14.72]]]],
+        [saisie(2000n, 28571n, 3n, '2025-04-01', '2025-05-17'), base(2000n, 9999n, '2025-04-01', '2025-05-17')]],
+      ['annuel, 10 %, engagement de 14 mois sans reconduction (fin le 28-02-2026), effet le 27-02-2026', { tauxRemise: '10', periodiciteFacturationMois: 12, dateDebut: '2025-01-01', dureeEngagementMois: 14, reconductionTacite: false, resiliationEffetLe: minuit('2026-02-27') },
+        [ligne({ prixUnitaireHt: 49.99, dateDebut: '2025-01-01' })],
+        [['2025-01-01', '2025-12-31', '2025-01-01', 539.89, [[539.89, 599.88, 59.99]]], ['2026-01-01', '2026-02-27', '2026-01-01', 88.38, [[88.38, 98.19, 9.81]]]],
+        [remisee(1000n, 4999n, 1000n, '2026-01-01', '2026-02-27'), base(1000n, 4999n, '2026-01-01', '2026-02-27')]],
+    ]) {
+      const e = calculerEcheancier(contrat(champs), lignes, AUJOURDHUI);
+      const fin = attendu.at(-1)[1];
+      assert.deepEqual([e.finFacturation, e.finResiliation, e.calculeJusquAu, e.sansFinConnue], [fin, fin, fin, false], `${quoi} : bornes`);
+      assert.deepEqual(detail(e), attendu, `${quoi} : périodes, la dernière coupée`);
+      const [l] = e.periodes.at(-1).lignes;
+      assert.deepEqual([enCentimes(l.montantHt), enCentimes(l.montantBaseHt)], temoin, `${quoi} : témoin (net, base)`);
+      assert.notEqual(temoin[1], temoin[0], `${quoi} : la remise ignorée donnerait le même montant`);
+      for (const nature of ['ORDINAIRE', 'FAUTE_PRESTATAIRE']) {
+        assert.deepEqual(detail(calculerEcheancier(contrat({ ...champs, resiliationNature: nature }), lignes, AUJOURDHUI)), attendu, `${quoi} : même calcul pour la nature ${nature}`);
+      }
+    }
+    // Prorata aux jours de la période, écarté (annuel à 5 %) : 669,29 € × 170/365.
+    const joursPeriode = arrondi(5871n * 12n * 9500n * jours('2025-01-01', '2025-06-19'), 10000n * jours('2025-01-01', '2025-12-31'));
+    assert.deepEqual([joursPeriode, joursPeriode !== 31420n], [31173n, true], 'lecture écartée : les jours de la période donneraient 311,73 €');
   });
 
   // « Non, prix gelé à la résiliation » (B3 : garde après NON_CONCERNEE et DATE_DE_FIN, avant FIN_ENGAGEMENT et

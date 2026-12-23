@@ -199,6 +199,15 @@ export const exact = {
     const t = exact.unites(taux, 2);
     return { ht: arrondir(qp * n * (10000n - t), 1000n * d * 10000n), base: arrondir(qp * n, 1000n * d) };
   },
+  // Abonnement au prix de période saisi `prixPeriode` (par unité, contrat remisable de `periodicite` mois P ; le taux du contrat
+  // ne s'y applique pas) : HT = arrondi(q × prix saisi × F / P), base = arrondi(q × pu × F), la remise valant base − HT ; le prix
+  // saisi vaut au prorata, au même rapport que sur une période entière (Q9 et Q7, option A, du 06-12-2026 ; « Remise au prorata,
+  // même taux », réponse de Nelson du 23-12-2026). Rend des centimes.
+  prixSaisi: ({ quantite = '1', prixPeriode, prix, periodicite, debut, fin }, arrondir = exact.arrondi) => {
+    const [n, d] = exact.fraction(debut, fin);
+    const q = exact.unites(quantite, 3);
+    return { ht: arrondir(q * exact.unites(prixPeriode, 2) * n, 1000n * d * BigInt(periodicite)), base: arrondir(q * exact.unites(prix, 2) * n, 1000n * d) };
+  },
   // Maintenance, prix par an A = q × pu : part = arrondi(A / 12 × F). Rend des centimes.
   partAnnuelle: ({ quantite = '1', prix, debut, fin }, arrondir = exact.arrondi) => {
     const [n, d] = exact.fraction(debut, fin);

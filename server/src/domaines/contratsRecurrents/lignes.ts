@@ -13,7 +13,6 @@ import { motifContratValide } from '../contrats/metier';
 import { SaisieContratRecurrentInvalide, journaliserContratRecurrent, texteSansControle, verrouillerContratRecurrent } from './metier';
 import { contratRemisable, messageRegularisationNegative, prixPeriodeMaximumCentimes, regularisationAnnuelleNegative } from './remise';
 import { refusAjoutLigneFacturee, refusClotureLigneFacturee } from './facturation';
-import { periodeRemiseeCoupee } from './resiliation';
 
 // Lignes de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
 // réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
@@ -187,8 +186,7 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         await verrouillerContratRecurrent(tx, paramId(req));
         const contrat = await tx.contratRecurrent.findUnique({
           where: { id: paramId(req) }, select: {
-            id: true, statut: true, dateDebut: true, type: true, terme: true, periodiciteFacturationMois: true, tauxRemise: true,
-            reconductionTacite: true, dureeEngagementMois: true, resiliationEffetLe: true, resiliationNature: true,
+            id: true, statut: true, dateDebut: true, type: true, terme: true, periodiciteFacturationMois: true, resiliationEffetLe: true,
           },
         });
         if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
@@ -198,12 +196,6 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         if (contrat.resiliationEffetLe && new Date(ligne.dateDebut).getTime() > contrat.resiliationEffetLe.getTime()) {
           const effet = contrat.resiliationEffetLe.toISOString().slice(0, 10).split('-').reverse().join('-');
           return refus(409, `Une résiliation prend effet le ${effet} : aucune ligne ne commence après cette date.`);
-        }
-        // Résiliation ordinaire en cours de période : une ligne au prix de période saisi en ferait une période payée d'avance
-        // avec remise coupée, cas que Nelson s'est réservé (05-12-2026 ; même règle qu'à la saisie de la résiliation).
-        if (contrat.resiliationEffetLe && contrat.resiliationNature === 'ORDINAIRE'
-          && periodeRemiseeCoupee(contrat, [ligne], contrat.resiliationEffetLe.toISOString().slice(0, 10))) {
-          return refus(409, 'Une résiliation ordinaire prend effet en cours de période : une ligne au prix de période saisi ne s’ajoute pas encore à cet abonnement payé d’avance.');
         }
         const facturee = await refusAjoutLigneFacturee(tx, contrat, ligne.dateDebut);
         if (facturee) return refus(409, facturee);
